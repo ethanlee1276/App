@@ -19,6 +19,13 @@ WHERE IT READS (public explorers, by the server, so the page itself still talks 
   Solana    Solana's public RPC: SOL and the address's token accounts under both token programs; USDC, USDT and
             wrapped SOL are named by their mints, any other token by its mint, unpriced.
 
+A SECOND EXPLORER BEHIND EACH (21 December 2026; the owner: "I'm able to connect not even my wallet address, it's
+still not working"). Each chain hung on one explorer, so one that turned this box away was the whole feature down.
+When the first does not answer, Bitcoin is asked of blockstream.info (the same Esplora API), Solana of PublicNode's
+RPC, and each EVM network of PublicNode's RPC for its native coin and the dollar coins in EVM_DOLLARS; any other
+token there is named as not read ("ethereum tokens" in `missing`). `python3 -m engine.cryptowallet --check`, run on
+the box, says which of them answer it.
+
 PRIVACY: the address is held in memory CACHE_S seconds (a refresh costs the explorers nothing) and never written
 down; the server's error log names the chain, never the address. ONE BUDGET FOR EACH EXPLORER: UPSTREAM_PER_MIN calls
 a minute to each explorer across every reader (an EVM address costs two on each network's), so a script walking
@@ -40,8 +47,10 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -63,6 +72,28 @@ EVM_NETS = (("ethereum", "eth.blockscout.com", "ETH", "Ether", 18),
             ("polygon", "polygon.blockscout.com", "POL", "Polygon", 18))
 MEMPOOL = "https://mempool.space/api/address/"
 SOLANA_RPC = "https://api.mainnet-beta.solana.com"
+#: The second explorers, asked only when the first did not answer.
+MEMPOOL_BACK = "https://blockstream.info/api/address/"
+SOLANA_BACK = "https://solana-rpc.publicnode.com"
+EVM_BACK = {"ethereum": "https://ethereum-rpc.publicnode.com", "base": "https://base-rpc.publicnode.com",
+            "arbitrum": "https://arbitrum-one-rpc.publicnode.com", "optimism": "https://optimism-rpc.publicnode.com",
+            "polygon": "https://polygon-bor-rpc.publicnode.com"}
+#: The dollar coins a plain RPC is asked for, (contract, symbol, name, decimals): the page's own checked list
+#: (web/js/crypto.js CX_WALLET_TOKENS), whose contracts it knows and prices.
+EVM_DOLLARS = {
+    "ethereum": (("0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", "USDC", "USD Coin", 6),
+                 ("0xdac17f958d2ee523a2206206994597c13d831ec7", "USDT", "Tether USD", 6),
+                 ("0x6b175474e89094c44da98b954eedeac495271d0f", "DAI", "Dai", 18)),
+    "base": (("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "USDC", "USD Coin", 6),),
+    "arbitrum": (("0xaf88d065e77c8cc2239327c5edb3a432268e5831", "USDC", "USD Coin", 6),
+                 ("0xda10009cbd5d07dd0cecc66161fc93d7c9000da1", "DAI", "Dai", 18)),
+    "optimism": (("0x0b2c639c533813f4aa9d7837caf62653d097ff85", "USDC", "USD Coin", 6),
+                 ("0x94b008aa00579c1307b0ef2c499ad98a8ce58e58", "USDT", "Tether USD", 6),
+                 ("0xda10009cbd5d07dd0cecc66161fc93d7c9000da1", "DAI", "Dai", 18)),
+    "polygon": (("0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", "USDC", "USD Coin", 6),
+                ("0xc2132d05d31c914a87c6611c10748aeb04b58e8f", "USDT", "Tether USD", 6),
+                ("0x8f3cf7ad23cd3cadbd9735aff958023239c6a063", "DAI", "Dai", 18)),
+}
 SOL_PROGRAMS = ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",      # the token program
                 "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")      # token-2022
 #: Mints named here only where certain: a wrong name would value one token as another.
@@ -76,8 +107,19 @@ _SOL = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 _CTRL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 
 
+#: What a copied address can carry around it: characters nobody can see (a zero-width space, a direction mark, a
+#: byte-order mark), and the link a wallet's Share button or QR code makes (bitcoin:bc1…?amount=1, ethereum:0x…@1).
+_UNSEEN = re.compile(r"[\s\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
+_LINK = re.compile(r"^(?:bitcoin:|solana:|ethereum:(?:pay-)?|eip155:\d+:)([0-9A-Za-z]+)(?:@\d+)?(?:\?.*)?$", re.I)
+_B58 = {c: i for i, c in enumerate("123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz")}
+
+
 class Busy(Exception):
     """The box's explorer budget for this minute is spent."""
+
+
+class NotAnAddress(ValueError):
+    """The explorer itself says this is no address (a mistyped letter): the reader's to fix, not an outage."""
 
 
 _lock = threading.Lock()
@@ -85,23 +127,41 @@ _calls: dict = {}                  # explorer host -> [(time, reader)], the last
 _cache: dict = {}
 
 
+def bare(address: str) -> str:
+    """The address alone, out of what a copy brings with it: unseen characters go, and a wallet link gives up its
+    address. A link that names a token transfer (ethereum:0x…/transfer?…) is left whole, and so is refused: the
+    address in it is the token's contract, not the reader's."""
+    a = _UNSEEN.sub("", str(address or ""))
+    link = _LINK.match(a)
+    return link.group(1) if link else a
+
+
+def _b58_len(a: str) -> int:
+    """How many bytes a base58 string stands for."""
+    n = 0
+    for c in a:
+        n = n * 58 + _B58[c]
+    return (n.bit_length() + 7) // 8 + len(a) - len(a.lstrip("1"))
+
+
 def detect(address: str) -> str:
     """The chain an address belongs to, by its shape alone: "evm" (0x and 40 hex), "btc" (bc1…, or a 1… or 3…
-    address of Bitcoin's length), "sol" (base58 of Solana's length). Anything else is a ValueError, said plainly."""
-    a = (address or "").strip()
+    address of Bitcoin's length), "sol" (base58 of exactly 32 bytes: by length alone a Tron, Litecoin, Dogecoin or
+    XRP address passed for one, and read as an empty wallet). Anything else is a ValueError, said plainly."""
+    a = bare(address)
     if _EVM.match(a):
         return "evm"
     if a.lower().startswith("bc1") and _BTC.match(a.lower()):
         return "btc"
     if a[:1] in ("1", "3") and len(a) <= 34 and _BTC.match(a):
         return "btc"
-    if _SOL.match(a):
+    if _SOL.match(a) and _b58_len(a) == 32:
         return "sol"
     raise ValueError("That is not a Bitcoin, Ethereum-style or Solana address.")
 
 
 def _norm(address: str, chain: str) -> str:
-    a = address.strip()
+    a = bare(address)
     return a.lower() if chain == "evm" or a.lower().startswith("bc1") else a
 
 
@@ -172,8 +232,32 @@ def _num(v):
     return x if x == x and x not in (float("inf"), float("-inf")) else None
 
 
-def _btc(address: str, fetch) -> tuple:
-    d = fetch("GET", MEMPOOL + urllib.parse.quote(address), None)
+def _second(fetch, spend):
+    """`fetch` for the second explorers: each call is taken from that explorer's own minute first, and a full minute
+    is that explorer not answering (the first one's failure is what the reader is told)."""
+    def ask(method, url, body=None):
+        try:
+            spend({urllib.parse.urlsplit(url).hostname: 1})
+        except Busy:
+            raise OSError("the second explorer's minute is spent") from None
+        return fetch(method, url, body)
+    return ask
+
+
+def _btc(address: str, fetch, ask) -> tuple:
+    where = urllib.parse.quote(address)
+    try:
+        d = fetch("GET", MEMPOOL + where, None)
+        if not isinstance(d, dict) or not isinstance(d.get("chain_stats"), dict):
+            raise OSError("no balance in the answer")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 400:
+            raise NotAnAddress("No Bitcoin address reads like that: check it against your wallet.") from None
+        d = ask("GET", MEMPOOL_BACK + where)
+    except (OSError, ValueError):
+        d = ask("GET", MEMPOOL_BACK + where)
+    if not isinstance(d.get("chain_stats"), dict):
+        raise OSError("no balance in the answer")
     cs, ms = d.get("chain_stats") or {}, d.get("mempool_stats") or {}
     sat = lambda s: int(s.get("funded_txo_sum") or 0) - int(s.get("spent_txo_sum") or 0)
     amount = (sat(cs) + sat(ms)) / 1e8
@@ -213,22 +297,63 @@ def _evm_net(net: tuple, address: str, fetch) -> list:
     return out + tokens[:TOKENS_MAX]
 
 
-def _evm(address: str, fetch) -> tuple:
+def _evm_plain(net: tuple, address: str, ask) -> list:
+    """The network's native coin and its known dollar coins, from a plain RPC in one batched call. Every answer of the
+    batch must be there: one left out would show as a coin the wallet does not hold."""
+    name, _, sym, label, dec = net
+    coins = EVM_DOLLARS[name]
+    data = "0x70a08231" + "0" * 24 + address[2:].lower()                 # balanceOf(address)
+    batch = [{"jsonrpc": "2.0", "id": 0, "method": "eth_getBalance", "params": [address, "latest"]}]
+    batch += [{"jsonrpc": "2.0", "id": i, "method": "eth_call", "params": [{"to": c[0], "data": data}, "latest"]}
+              for i, c in enumerate(coins, 1)]
+    rows = ask("POST", EVM_BACK[name], batch)
+    by = {x.get("id"): x.get("result") for x in rows if isinstance(x, dict)} if isinstance(rows, list) else {}
+    got = [int(by[i], 16) for i in range(len(batch))]                     # KeyError, TypeError: not all answered
+    out = [{"net": name, "sym": sym, "name": label, "amount": got[0] / 10 ** dec, "usd": None, "native": True,
+            "contract": None}] if got[0] else []
+    return out + [{"net": name, "sym": c[1], "name": c[2], "amount": n / 10 ** c[3], "usd": 1.0, "native": False,
+                   "contract": c[0]} for c, n in zip(coins, got[1:]) if n]
+
+
+def _evm_one(net: tuple, address: str, fetch, ask) -> tuple:
+    """One network: Blockscout, else its plain RPC with the tokens nobody read named as missing. A 404 where the RPC
+    sees nothing either is an address that network has never met: empty, not missing."""
+    try:
+        return _evm_net(net, address, fetch), []
+    except Exception as exc:                           # noqa: BLE001 — whatever went wrong, the second is asked
+        assets = _evm_plain(net, address, ask)
+        unmet = isinstance(exc, urllib.error.HTTPError) and exc.code == 404 and not assets
+        return assets, [] if unmet else [net[0] + " tokens"]
+
+
+def _evm(address: str, fetch, ask) -> tuple:
     assets, missing = [], []
     with ThreadPoolExecutor(max_workers=len(EVM_NETS)) as pool:
-        futures = [(net[0], pool.submit(_evm_net, net, address, fetch)) for net in EVM_NETS]
+        futures = [(net[0], pool.submit(_evm_one, net, address, fetch, ask)) for net in EVM_NETS]
         for name, f in futures:
             try:
-                assets += f.result()
+                got, gone = f.result()
+                assets += got
+                missing += gone
             except Exception:                          # noqa: BLE001 — one network down leaves the others
                 missing.append(name)
     return assets, missing
 
 
-def _sol(address: str, fetch) -> tuple:
-    def rpc(method, params):
-        return fetch("POST", SOLANA_RPC, {"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-    bal = (rpc("getBalance", [address]).get("result") or {}).get("value")
+def _sol(address: str, fetch, ask) -> tuple:
+    def rpc(method, params, first=True):
+        """The answer's `value`. An RPC says no inside a 200 ({"error": …}), which read as an empty wallet."""
+        body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+        res = (fetch("POST", SOLANA_RPC, body) if first else ask("POST", SOLANA_BACK, body)).get("result")
+        if not isinstance(res, dict) or res.get("value") is None:
+            raise OSError("the RPC gave no balance")
+        return res["value"]
+    def either(method, params):
+        try:
+            return rpc(method, params)
+        except (OSError, ValueError, TypeError, AttributeError):
+            return rpc(method, params, first=False)
+    bal = either("getBalance", [address])
     assets = []
     if bal:
         assets.append({"net": "solana", "sym": "SOL", "name": "Solana", "amount": bal / 1e9, "usd": None,
@@ -237,11 +362,11 @@ def _sol(address: str, fetch) -> tuple:
     missing = []
     for prog in SOL_PROGRAMS:
         try:
-            res = rpc("getTokenAccountsByOwner", [address, {"programId": prog}, {"encoding": "jsonParsed"}])
+            accounts = either("getTokenAccountsByOwner", [address, {"programId": prog}, {"encoding": "jsonParsed"}])
         except Exception:                              # noqa: BLE001 — the coin's balance still stands
-            missing.append("solana tokens")
+            missing = ["solana tokens"]
             continue
-        for acc in (res.get("result") or {}).get("value") or []:
+        for acc in accounts:
             info = ((((acc or {}).get("account") or {}).get("data") or {}).get("parsed") or {}).get("info") or {}
             mint = _clean(info.get("mint"), 44)
             amt = _num((info.get("tokenAmount") or {}).get("uiAmount"))
@@ -271,12 +396,15 @@ def read(address: str, fetch=None, now: float | None = None, reader=None) -> dic
             return hit[1]
     _spend(_cost(chain), now, reader)
     fetch = fetch or _wire
+    ask = _second(fetch, lambda cost: _spend(cost, now, reader))
     try:
-        assets, missing = {"btc": _btc, "evm": _evm, "sol": _sol}[chain](address, fetch)
+        assets, missing = {"btc": _btc, "evm": _evm, "sol": _sol}[chain](address, fetch, ask)
+    except NotAnAddress:
+        raise
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         # The address was checked above: anything that fails to read now is the explorer's answer, not the reader's.
         raise OSError(f"the explorer's answer did not read ({type(exc).__name__})") from None
-    if chain == "evm" and len(missing) == len(EVM_NETS):
+    if chain == "evm" and all(net[0] in missing for net in EVM_NETS):
         raise OSError("no network answered")
     out = {"chain": chain, "address": address, "assets": assets, "missing": missing, "as_of": int(now)}
     with _lock:
@@ -285,3 +413,46 @@ def read(address: str, fetch=None, now: float | None = None, reader=None) -> dic
                 _cache.pop(k, None)
         _cache[key] = (now, out)
     return out
+
+
+# --- run by hand on the box: which explorers answer it ----------------------------------------------------------------
+
+#: Addresses everybody knows, nobody's wallet: Bitcoin's first block, the EVM burn address, Solana's USDC mint.
+CHECK = {"btc": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "evm": "0x000000000000000000000000000000000000dead",
+         "sol": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"}
+
+
+def check(fetch=None, say=print) -> int:
+    """Each explorer asked once, first and second, and a line for each: answered, or what it said instead. Reads only
+    and writes nothing. Returns how many did not answer."""
+    fetch = fetch or _wire
+    sol = {"jsonrpc": "2.0", "id": 1, "method": "getBalance", "params": [CHECK["sol"]]}
+
+    def value(d):
+        return d["result"]["value"]
+    asks = [("mempool.space", lambda: fetch("GET", MEMPOOL + CHECK["btc"], None)["chain_stats"]),
+            ("blockstream.info (second)", lambda: fetch("GET", MEMPOOL_BACK + CHECK["btc"], None)["chain_stats"])]
+    for net in EVM_NETS:
+        asks.append((net[1], lambda net=net: _evm_net(net, CHECK["evm"], fetch)))
+        asks.append((urllib.parse.urlsplit(EVM_BACK[net[0]]).hostname + " (second)",
+                     lambda net=net: _evm_plain(net, CHECK["evm"], fetch)))
+    asks += [("api.mainnet-beta.solana.com", lambda: value(fetch("POST", SOLANA_RPC, sol))),
+             ("solana-rpc.publicnode.com (second)", lambda: value(fetch("POST", SOLANA_BACK, sol)))]
+    down = 0
+    for name, ask in asks:
+        t = time.time()
+        try:
+            ask()
+            said = "answered"
+        except Exception as exc:                       # noqa: BLE001 — the line is the point
+            down += 1
+            said = f"NO: {type(exc).__name__} {_clean(exc, 120)}"
+        say(f"{name:42} {time.time() - t:5.1f}s  {said}")
+    say(f"{len(asks) - down} of {len(asks)} explorers answer this box.")
+    return down
+
+
+if __name__ == "__main__":
+    if "--check" not in sys.argv[1:]:
+        sys.exit("usage: python3 -m engine.cryptowallet --check")
+    sys.exit(1 if check() else 0)
