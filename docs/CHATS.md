@@ -65,8 +65,15 @@ or merged by the others.
 - The owner's bug ("not even my wallet address") is not confirmed fixed: the page and the server work end to end on an
   emulated phone with the explorers faked, and which explorers answer the box cannot be seen from a chat.
 - For the owner, optional and read-only: RUN_NEXT 01j, now with `python3 -m engine.cryptowallet --check`.
-- Open: web/privacy.html does not name the explorers a wallet's address is sent to (true since 15 December; the card on
-  the page does). The wording is the owner's to approve, and the file is reserved by codex/social-login.
+- **For Codex (web/privacy.html is reserved by codex/social-login).** The policy does not say where a wallet's address
+  goes (true since 15 December; the card on the page does). The owner approved this wording on 22 December. Please add
+  it to that branch as an item of section 2, after your sign-in item, with the explorers named again in section 6; or
+  release the file and this chat will add it. The owner approved the words only: whether the "Last updated" date moves
+  is not settled, and that date is the version engine/consent.py records with each yes.
+
+  > If you add a crypto wallet, its public address is sent to our server, held in memory for about two minutes and not
+  > written down. We send the address to public blockchain explorers to read its balance: mempool.space, Blockstream,
+  > Blockscout, Solana's public RPC and PublicNode. Your list of wallets stays in your browser.
 
 ### 2026-12-21, 13:30 UTC · Main chat (Pick of the Day / box speed) · live
 
