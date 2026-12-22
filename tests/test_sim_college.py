@@ -260,7 +260,7 @@ def test_the_college_board_s_pulled_players_and_expected_passer():
 
 def test_a_passer_no_book_prices_does_not_take_the_starter_s_seat():
     """22 December 2026: the board rows every passer with four games on file at a proxy line, and the sims started
-    the one with the most throws a game. Off until the owner says so (SB.CFB_BOOKED_ONLY)."""
+    the one with the most throws a game. On since that day with the owner's OK (SB.CFB_BOOKED_ONLY)."""
     T = _sim_tests()
     starter, benched = T._team("HOM")["qb"], "HOM Benched Passer"
 
@@ -279,8 +279,8 @@ def test_a_passer_no_book_prices_does_not_take_the_starter_s_seat():
         finally:
             SB.CFB_BOOKED_ONLY = was
 
-    assert SB.CFB_BOOKED_ONLY is False, "switched on only with the owner's OK"
-    assert S.league_version("cfb") == 22, "the switch and college's engine version 23 go on together"
+    assert SB.CFB_BOOKED_ONLY is True, "on with the owner's OK, 22 December 2026"
+    assert S.league_version("cfb") == 23, "the switch and college's engine version 23 came together"
     ours = [row(benched, "pass_att", 34.0, False), row(starter, "pass_att", 27.0, False)]
     assert seat(ours, on=False)["qb"] == benched, "switched off, the sims read the board as they did"
     # nobody priced: the starter the board names, and without one the man who has been throwing

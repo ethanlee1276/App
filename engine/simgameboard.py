@@ -438,11 +438,12 @@ PASS_ROWS = ("pass_att", "pass_yds", "pass_cmp", "pass_int")
 YDS_A_THROW = 7.4
 
 #: College's sims seat only a passer a book prices, else the starter the board names (`team_inputs` has the measure).
-#: OFF until the owner says so: the sims are one of the reads behind the Over/Under page's picks
-#: (engine/overunder.lean_sims), so turning it on can change which college picks that page posts, and the Simplified
-#: View's and the live tracker's copies of them. Turned on WITH college's next engine version (simgame.LEAGUE_VERSION,
-#: 23), so the ranges the sims learned from games the wrong passer started are not laid over the right ones.
-CFB_BOOKED_ONLY = False
+#: On since 22 December 2026, with the owner's OK: the sims are one of the reads behind the Over/Under page's picks
+#: (engine/overunder.lean_sims), so it can change which college picks that page posts, and the Simplified View's and
+#: the live tracker's copies of them. It came WITH college's engine version 23 (simgame.LEAGUE_VERSION), so the ranges
+#: the sims learned from games the wrong passer started are not laid over the right ones: turned off, the version
+#: moves again.
+CFB_BOOKED_ONLY = True
 
 
 def booked(board: dict | None) -> dict:

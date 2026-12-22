@@ -203,7 +203,7 @@ def test_every_file_is_played_once_more_from_the_same_seeds():
     assert (S.VERSION, C.VERSION, R.VERSION, Dm.VERSION) == (33, 3, 3, 1)
     # college's 8: who sits tonight (tests/test_college_sims_draw_who_sits)
     assert C.league_version("nba") == 7 and C.league_version("cbb") == 8 and C.league_version("wnba") == 3
-    assert S.league_version("cfb") == 22 and S.league_version("nfl") == 33
+    assert S.league_version("cfb") == 23 and S.league_version("nfl") == 33
 
 
 if __name__ == "__main__":

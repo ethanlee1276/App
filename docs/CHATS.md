@@ -54,6 +54,23 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, 16:20 UTC · Fantasy & CFB · college sims start the right quarterback
+
+- College's sims were starting the wrong passer for about half the teams. Our board has a row for every passer with
+  four games on file, hurt or benched ones too, and the sims took each for a man a book had priced. Now only a passer a
+  book prices starts, else the starter the board names; and receivers and backs who had stopped playing, whom no book
+  prices, are left out.
+- Measured on twenty December games replayed with stand-in lines and projections: the right starter for 35 of 40
+  sides (21 before), 19.5 throws a passer against 25.9 real (14.4 before), a receiver's catches 2.29 against 3.25
+  (2.17 before). Closer, still low.
+- What a user sees: college Sim Games pages and the simulation numbers in college reports change as each game is
+  played again (once each, upcoming games only). **Some college picks on the Over/Under page can change before they
+  post**, and the Simplified View's and live tracker's copies with them; the owner approved it. Posted picks keep their
+  side. Report picks, parlays, SGPX, Most Likely and Pick of the Day do not read these sims.
+- Files: engine/simgameboard.py (CFB_BOOKED_ONLY), engine/simgame.py (college's version 22 to 23), test_sim_college.py,
+  and the version number in the sim tests that name it. The NFL's sims are as they were.
+- Commits f1f9a9a7 and 49fef556 (built off), and the one that turns it on. Nothing to run on the box.
+
 ### 2026-12-22, 15:25 UTC · Main chat · release of Codex's paywall spacing
 
 - Codex's `b4a3564f` and `fe19b81d` merged onto live `cccab36a` at the owner's request, code and test unchanged.

@@ -190,7 +190,7 @@ def test_college_keeps_its_game_to_the_bit():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION >= 25 and S.league_version("cfb") == 22
+    assert S.VERSION >= 25 and S.league_version("cfb") == 23
 
 
 if __name__ == "__main__":

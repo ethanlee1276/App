@@ -115,7 +115,7 @@ def test_on_the_field_third_down_is_sacked_more_caught_less_and_converts_as_the_
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION >= 32 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
+    assert S.VERSION >= 32 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 23
 
 
 if __name__ == "__main__":
