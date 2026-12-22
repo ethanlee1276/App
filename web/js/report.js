@@ -1187,17 +1187,20 @@
       odds ? `<span class="grl-tag odds">${escapeHtml(odds)}</span>` : ""}${
       p.read_only ? `<span class="grl-tag read" title="A read, not a bet: on the report and followed here; the record passes it by">Read</span>` : ""}</span>`;
   }
-  // How a game's picks stand, in a few words: "2 in · 1 missed · 4 to go".
-  function pickTally(picks) {
+  // How a game's picks stand, in a few words: "2 in · 1 missed · 4 to go"; what a finished game has not decided is
+  // "unsettled" (22 December 2026): nothing is still to go in it.
+  function pickTally(picks, over) {
     const n = (r) => picks.filter((p) => p.result === r).length;
     const left = picks.filter((p) => !LIVE_LEG[p.result]).length;
-    return [[n("won"), "in"], [n("lost"), "missed"], [n("push"), "pushed"], [left, "to go"]]
+    return [[n("won"), "in"], [n("lost"), "missed"], [n("push"), "pushed"], [left, over ? "unsettled" : "to go"]]
       .filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(" · ");
   }
-  // How a game's tickets stand: "1 won · 2 alive · 3 lost".
+  // How a game's tickets stand: "1 won · 2 alive · 3 lost"; one whose games are over with a leg undecided (``over``,
+  // engine/reportlive.standing) is "unsettled", not alive.
   function ticketTally(tickets) {
-    return ["won", "alive", "lost", "push"].map((s) => [tickets.filter((t) => t.state === s).length, s])
-      .filter(([k]) => k).map(([k, s]) => `${k} ${LIVE_TICKET[s].toLowerCase()}`).join(" · ");
+    const at = (t) => (t.over ? "over" : t.state);
+    return ["won", "alive", "over", "lost", "push"].map((s) => [tickets.filter((t) => at(t) === s).length, s])
+      .filter(([k]) => k).map(([k, s]) => `${k} ${s === "over" ? "unsettled" : LIVE_TICKET[s].toLowerCase()}`).join(" · ");
   }
   function liveTicketHTML(t, key) {
     const state = LIVE_TICKET[t.state] ? t.state : "alive";
@@ -1238,7 +1241,7 @@
     const pickRows = (a, b) => picks.slice(a, b).map((p, i) => liveLegHTML(p, `${key}|p${i + a}`, { tags: pickTags(p) })).join("");
     const ticketRows = (a, b) => tickets.slice(a, b).map((t, i) => liveTicketHTML(t, `${key}|${t.kind}${i + a}`)).join("");
     const picksHead = picks.length ? `<div class="grl-sub"><b>Picks</b><span class="mini">${picks.length}</span><span class="grl-sub-st">${
-        escapeHtml(pickTally(picks))}</span></div>` : "";
+        escapeHtml(pickTally(picks, g.state === "final"))}</span></div>` : "";
     const parlaysHead = tickets.length ? `<div class="grl-sub"><b>Parlays</b><span class="mini">${tickets.length}</span><span class="grl-sub-st">${
         escapeHtml(ticketTally(tickets))}</span></div>` : "";
     const list = (rows) => rows ? `<ol class="grl-legs grl-picks">${rows}</ol>` : "";
@@ -1285,7 +1288,8 @@
     if (!games.length) return "";
     const on = games.filter((g) => g.state === "live"), done = games.filter((g) => g.state === "final");
     const soon = games.filter((g) => g.state === "upcoming").sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
-    // A fold the Live tab keeps as the reader left it (opts.open), closed by default, the finals open while no game is.
+    // A fold the Live tab keeps as the reader left it (opts.open), closed by default: the finals too since 22 December
+    // 2026 (the owner: "not disappearing when the game is over"), a tap away with nothing being played.
     const open = (k, dflt) => (opts && typeof opts.open === "function" ? opts.open(k, dflt) : dflt);
     // The panel opens on the games being played, else on the next ones to start; the games still to come, and the
     // finished ones, each fold under one line.
@@ -1299,7 +1303,7 @@
         open(`rl:${league}:soon`, false) ? " open" : ""}><summary>${later.length} ${
         later.length === 1 ? "game" : "games"} still to come — their bets as posted</summary>${draw(later)}</details>` : "";
     const fold = done.length ? `<details class="lv-done grl-done" data-lv="${escapeAttr(`rl:${league}:done`)}"${
-        open(`rl:${league}:done`, !on.length) ? " open" : ""}><summary>${done.length} finished ${
+        open(`rl:${league}:done`, false) ? " open" : ""}><summary>${done.length} finished ${
         done.length === 1 ? "game" : "games"} — waiting on the official result<span class="lv-done-note">graded on the Record page</span></summary>${
         draw(done)}</details>` : "";
     return `<div class="grl grl-panel">${draw(lead.slice(0, show))}${more}${next}${fold}</div>`;
@@ -1324,7 +1328,7 @@
     const k = `rl:${league}:sgpx`, rest = going.length - show;
     const more = rest > 0 ? `<details class="lv-more grl-more" data-lv="${escapeAttr(`${k}:more`)}"${open(`${k}:more`, false) ? " open" : ""}><summary>Show ${
         rest} more SGPX ${rest === 1 ? "parlay" : "parlays"}</summary>${draw(going.slice(show))}</details>` : "";
-    const fold = done.length ? `<details class="lv-done grl-done" data-lv="${escapeAttr(`${k}:done`)}"${open(`${k}:done`, !going.length) ? " open" : ""}><summary>${
+    const fold = done.length ? `<details class="lv-done grl-done" data-lv="${escapeAttr(`${k}:done`)}"${open(`${k}:done`, false) ? " open" : ""}><summary>${
         done.length} finished — waiting on the official result<span class="lv-done-note">graded on the Record page</span></summary>${draw(done)}</details>` : "";
     const live = ts.filter((t) => t.phase === "live").length;
     return { html: `<div class="grl grl-panel"><div class="card grl-game${live ? " live" : ""}">${draw(going.slice(0, show))}${more}${fold}</div></div>`,

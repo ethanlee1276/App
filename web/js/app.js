@@ -7050,7 +7050,7 @@ function renderLivePicks() {
       followed live from kickoff to the final. A game not started yet lists its bets as
       posted.`,
     `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
-    `${rlHTML ? rl.foot(reportLeft.length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
+    `${rlHTML ? rl.foot(reportLeft.filter((r) => r.phase !== "final").length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
         card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
   + (sg ? panel([], "SGPX parlays",
     `every SGPX parlay posted on today’s card, leg by leg as a report’s parlays are, each leg off its own game, from

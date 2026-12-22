@@ -32,6 +32,7 @@ far, and every ticket leg by leg (js/report.js liveGameHTML).
 """
 from __future__ import annotations
 
+import datetime as _dt
 import math
 import re
 import threading
@@ -39,6 +40,7 @@ import time
 
 from . import gameparlays as GP
 from . import reportbets as RB
+from .slateday import baseball_day
 from .sliplive import GAME_MARKETS, SCORER_MARKETS, live_state
 
 #: The board's lists a game's posted tickets sit in, with the kind `gameparlays.card` titles each by, in the
@@ -69,6 +71,28 @@ def _num(v) -> str:
     return f"{float(v):g}"
 
 
+def left_the_page(start, now: float | None = None) -> bool:
+    """Whether a FINISHED game's night is over: 5 AM Eastern after the slate day it started on (engine/slateday), the
+    hour every board and tracker rolls at.
+
+    A FINISHED TICKET LEAVES THE LIVE PAGE (22 December 2026). The owner, on a Monday night, over 48 finished NFL SGPX
+    parlays of the weekend's games: "not being tracked live and not disappearing when the game is over". The NFL and
+    college scoreboards list a whole week, so a game stayed followed until its week ended, while its box file is
+    deleted 36 hours after its last write (livescore_build.PBP_MAX_AGE_S): past that every leg read "not in the box
+    score" and every ticket "Alive: no leg in yet", for good. The night's own finals stay, folded, until this hour;
+    the Record page has them graded after it. A start that will not read says nothing (False): the game stays."""
+    try:
+        began = _dt.datetime.fromisoformat(str(start or "").replace("Z", "+00:00"))
+        if began.tzinfo is None:
+            return False
+        from zoneinfo import ZoneInfo
+        et = ZoneInfo("America/New_York")
+        at = _dt.datetime.fromtimestamp(time.time() if now is None else now, et)
+        return baseball_day(at) > baseball_day(began.astimezone(et))
+    except Exception:                                            # noqa: BLE001
+        return False
+
+
 def need_words(side: str, line, cur) -> str:
     """A leg in play, in one plain line: how many more an over needs, how many an under can still give up, or
     that it is already decided. A whole-number line pushes at the number, so an over needs one past it. The
@@ -90,9 +114,11 @@ def need_words(side: str, line, cur) -> str:
     return "Past the number" if cur > last else f"Can give up {_num(last - cur)} more"
 
 
-def standing(legs: list) -> dict:
+def standing(legs: list, over: bool = False) -> dict:
     """Where a ticket stands from its legs' results: lost at the first leg that missed, won when every leg that
-    counted is in, else alive with how many are in and how many are still to be decided."""
+    counted is in, else alive with how many are in and how many are still to be decided. With ``over`` (every game of
+    it has ended) a leg nothing has decided is waiting on the official box, and the words say so: "Alive" and "one
+    leg to go" are for a ticket still being played, and ``over`` rides on it for the page's own count."""
     res = [l.get("result") for l in legs]
     lost, won = res.count("lost"), res.count("won")
     left = sum(1 for r in res if r not in ("won", "lost", "push"))
@@ -106,6 +132,9 @@ def standing(legs: list) -> dict:
             else f"Won: {won} of {len(legs)} legs hit, the other pushed"
     elif state == "push":
         out["words"] = "Every leg landed on its number: a push"
+    elif over:
+        out["over"] = True
+        out["words"] = f"Over: {won} of {len(legs)} legs in, waiting on the official result"
     elif left == 1 and len(legs) > 1:
         last = next(l for l in legs if l.get("result") not in ("won", "lost", "push"))
         out["words"] = f"One leg to go: {last.get('player') or 'the last one'}"
@@ -229,6 +258,8 @@ def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None, p
         st = dict(st, state="upcoming")
     elif st.get("state") not in FOLLOWED:
         return None
+    elif st["state"] == "final" and left_the_page(st.get("start"), now):
+        return None
     tickets = []
     for key, kind in LISTS:
         for n, t in enumerate(g.get(key) or [], 1):
@@ -238,7 +269,7 @@ def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None, p
             said = GP.card(t, n, kind, sport)
             legs = [_leg(sport, g, l, c, fast_dir, now) for l, c in zip(raw, said["legs"])]
             tickets.append({"kind": kind, "title": said["title"], "chance": round(float(t.get("joint") or 0), 4),
-                            "legs": legs, **standing(legs)})
+                            "legs": legs, **standing(legs, st["state"] == "final")})
     rows = []
     for b in picks:
         try:
@@ -266,7 +297,9 @@ def sgpx_tickets(sport: str, board: dict | None, fast_dir=None, now: float | Non
     the Live tab showed none of the day's SGPX parlays before the first tip, and Ethan found them missing. Each ticket
     now says where it is (``phase``: "upcoming" before any of its games starts, with the first one's ``start``;
     "live" while any is under way or one is still to come; "final" once every one is over), and the group is "live"
-    while any ticket is, "upcoming" while none has started, "final" once all are over. None with no posted ticket."""
+    while any ticket is, "upcoming" while none has started, "final" once all are over. None with no posted ticket.
+
+    A ticket leaves once every game of it is over and the last one's night is (`left_the_page`)."""
     from . import sgpx as SG
     sg = (board or {}).get(SG.KEY)
     if not isinstance(sg, dict):
@@ -281,21 +314,28 @@ def sgpx_tickets(sport: str, board: dict | None, fast_dir=None, now: float | Non
                 if len(raw) < 2:
                     continue
                 said = SG.card(t, n, kind, bool(e.get("day")), sport=sport)
-                legs, states, starts = [], [], []
+                legs, states, starts, nights = [], [], [], []
                 for leg, words in zip(raw, said["legs"]):
                     away, _at, home = str(leg.get("sgpx_game") or "").partition("@")
                     g = {"home": leg.get("home") or home, "away": leg.get("away") or away}
                     got = live_state({"league": sport, "row": g}, fast_dir, now) or {}
                     states.append(got.get("state"))
+                    if got.get("state") == "final":
+                        nights.append(left_the_page(got.get("start"), now))
                     if got.get("state") in UPCOMING and got.get("start"):
                         starts.append(str(got["start"]))
                     legs.append(dict(_leg(sport, g, leg, words, fast_dir, now), game=f"{g['away']}@{g['home']}"))
-                if not any(st in FOLLOWED or st in UPCOMING for st in states):
+                # A game the scoreboard has dropped says nothing: a weekend's early game leaves the list first (the
+                # second feed keeps a finished one 18 hours), and the ticket it was on is no more alive for it.
+                known = [st for st in states if st in FOLLOWED or st in UPCOMING]
+                if not known:
                     continue                                     # no leg's game on the scoreboard: not today's
-                phase = ("final" if all(st == "final" for st in states)
-                         else "upcoming" if not any(st in FOLLOWED for st in states) else "live")
+                phase = ("final" if all(st == "final" for st in known)
+                         else "upcoming" if not any(st in FOLLOWED for st in known) else "live")
+                if phase == "final" and all(nights):
+                    continue                                     # its games' night is over: the Record page's now
                 ticket = {"kind": "sgpx", "title": said["title"], "chance": round(float(t.get("joint") or 0), 4),
-                          "legs": legs, "phase": phase, **standing(legs)}
+                          "legs": legs, "phase": phase, **standing(legs, phase == "final")}
                 if phase == "upcoming" and starts:
                     ticket["start"] = min(starts)
                 tickets.append(ticket)
