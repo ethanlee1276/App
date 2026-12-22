@@ -198,6 +198,15 @@
 /* Bet the whole ticket (js/report.js parlayBet): the Bet it button at the head's end. */
 .gr-parlay-head .gr-betit { flex: none; margin-left: auto; align-self: center; }
 .gr-parlay-price { margin: 4px 0 6px; font-size: .86em; color: var(--text-mute); }
+/* The least price to take a ticket at (report.js takeSays): a box of its own, a tint from its left edge toned by
+   whether a book is likely to pay that much. */
+.gr-parlay-take { --tone: var(--text-mute); display: grid; gap: 2px; margin: 6px 0 8px; padding: 8px 10px; border-radius: 8px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 20%, transparent), color-mix(in srgb, var(--tone) 6%, transparent)); }
+.gr-parlay-take.short { --tone: var(--warn); }
+.gr-parlay-take.close { --tone: var(--gold); }
+.gr-parlay-take.clears { --tone: var(--good); }
+.gr-parlay-take b { font-size: 1.05em; color: var(--text); font-variant-numeric: tabular-nums; }
+.gr-parlay-take span { font-size: var(--fs-xs); color: var(--text-mute); line-height: 1.45; }
 /* A ticket's class (engine/gameparlays.ticket_class): Safe, Balanced, Pop or a long shot, beside its title;
    why under its price; then the one book that has every leg (one_book). */
 .gr-parlay-title { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }

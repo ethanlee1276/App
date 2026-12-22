@@ -54,6 +54,17 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22, 20:30 UTC · Fantasy & CFB · the least price to take a parlay stands out
+
+- Read 01h: this season's graded game tickets made money at our take price in all four leagues, and the NFL's and the
+  NBA's lost at the legs' own prices multiplied. The price decides a ticket, and the card said it in small grey words.
+- What a user sees: on a game report's parlays, before the game, a box: "Only at +206 or better. Pass if your book pays
+  less for the whole parlay", with what the legs multiply to now and whether a book is likely to pay enough after its
+  same-game cut. The repeated words are gone. The parlays page and the Simplified View say to pass on less too.
+- Which tickets post, their prices and the record are unchanged. Files: web/js/report.js, bestparlays.js, simple.js,
+  web/css/report.css and tests. This push also carries the 19:30 docs entry below.
+- Nothing to run on the box.
+
 ### 2026-12-22, 19:30 UTC · Fantasy & CFB · read 01h answered, and a correction (docs only)
 
 - The owner ran 01h. Red-priced legs do not drag hockey's tickets, and college's heavy legs are not proven to: no
