@@ -258,6 +258,42 @@ def test_the_college_board_s_pulled_players_and_expected_passer():
     assert "league" not in nfl
 
 
+def test_a_passer_no_book_prices_does_not_take_the_starter_s_seat():
+    """22 December 2026: the board rows every passer with four games on file at a proxy line, and the sims started
+    the one with the most throws a game. Off until the owner says so (SB.CFB_BOOKED_ONLY)."""
+    T = _sim_tests()
+    starter, benched = T._team("HOM")["qb"], "HOM Benched Passer"
+
+    def row(player, market, projection, priced):
+        return {"player": player, "team": "HOM", "market": market, "projection": projection, "has_market": priced}
+
+    def seat(recs, starters=None, on=True):
+        g = {"home": "HOM", "away": "AWY", "spread": -7.0, "total": 52.5, "date": "2026-12-06",
+             "starters": starters or {}}
+        board = {"games": [g], "recommendations": recs}
+        logs = SB.team_logs(_cfb_db(":memory:"), ["HOM", "AWY"], (2025, 2026), "cfb")
+        was, SB.CFB_BOOKED_ONLY = SB.CFB_BOOKED_ONLY, on
+        try:
+            return SB.game_inputs(g, logs, SB.projections(board), {}, set(), board, None, "cfb")["teams"]["HOM"]
+        finally:
+            SB.CFB_BOOKED_ONLY = was
+
+    assert SB.CFB_BOOKED_ONLY is False, "switched on only with the owner's OK"
+    ours = [row(benched, "pass_att", 34.0, False), row(starter, "pass_att", 27.0, False)]
+    assert seat(ours, on=False)["qb"] == benched, "switched off, the sims read the board as they did"
+    # nobody priced: the starter the board names, and without one the man who has been throwing
+    assert seat(ours, {"HOM": starter})["qb"] == starter
+    assert seat(ours)["qb"] == starter
+    # a book's passer starts over both our own rows and the starter named earlier in the week
+    assert seat(ours + [row("HOM Booked Passer", "pass_yds", 210.0, True)], {"HOM": starter})["qb"] \
+        == "HOM Booked Passer"
+    # a price on his legs says nothing of who throws
+    assert seat(ours + [row(benched, "rush_yds", 20.0, True)], {"HOM": starter})["qb"] == starter
+    # a row with no word on its price (an older board's) is taken as priced
+    assert SB.booked({"recommendations": [{"player": "A", "team": "T", "market": "pass_yds"}]}) \
+        == {"T": {"A": {"pass_yds"}}}
+
+
 def test_college_s_files_index_record_and_counts_are_its_own():
     g = {"date": "2026-12-06", "away": "AWY", "home": "HOM"}
     assert SB.file_name(g, "cfb") == "cfb_sim_2026-12-06_AWY_HOM.json"
