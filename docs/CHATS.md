@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-22, late afternoon UTC · Reports & crypto · the privacy policy names where a wallet's address goes
+### 2026-12-22, 21:15 UTC · Reports & crypto · the privacy policy names where a wallet's address goes
 
 - web/privacy.html, section 2: one item in the words the owner approved on 22 December, after "Your settings". The "Last
   updated" date is unchanged; whether it moves is the owner's to say.
