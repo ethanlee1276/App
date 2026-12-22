@@ -54,6 +54,21 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-22 UTC · Fantasy & CFB · finished parlays leave the Live page
+
+- The owner, 21 December 9:33 PM ET, over 48 finished NFL SGPX parlays: "not being tracked live and not disappearing
+  when the game is over". The NFL's and college's scoreboards list a whole week, so a ticket stayed until the week
+  ended, while a game's box file is deleted 36 hours after its last write: every leg then read "not in the box score"
+  under "Alive".
+- What a user sees: once every game of an SGPX parlay is over it folds into a closed "finished" line, and at 5 AM
+  Eastern it leaves the Live tab (graded on the Record page). A finished game's report bets do the same. A finished
+  ticket with a leg not settled says "Over ... waiting on the official result", never "Alive".
+- Hockey: past the eight games whose box a pass reads, a game keeps the lines of its last read, so every game of a
+  full night is followed. An ended game is asked fresh, so its legs are not called on mid-game numbers.
+- Which tickets post, their prices and the record are unchanged. Files: engine/reportlive.py, web/js/report.js,
+  web/js/app.js (the report panel's footer count), livescore_build.py (nhl_box_pass), and their tests.
+- Nothing to run on the box.
+
 ### 2026-12-21, 13:30 UTC · Main chat (Pick of the Day / box speed) · live
 
 - Commits `86cd2dd8`, `67151e5a`, `43e77ab4` (live earlier today as f34d07ad), then `4e34c0f4`, and now the
