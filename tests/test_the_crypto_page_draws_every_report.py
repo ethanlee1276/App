@@ -1442,7 +1442,7 @@ globalThis.fetch = async (url, opts) => {{ asked.push({{ url, method: opts.metho
         ("ethereum", "ETH", 6000), ("base", "ETH", 1500), ("ethereum", "USDC", 250), ("polygon", "POL", 50)], v
     assert v["total"] == 7800 and [r["name"] for r in v["unpriced"]] == ["Visit <b>claim</b> now"]
     assert v["missing"] == ["arbitrum"] and abs(sum(r["share"] for r in v["priced"]) - 1) < 1e-9
-    assert got["bad"] == "That is not a Bitcoin, Ethereum-style or Solana address."
+    assert got["bad"].startswith("An Ethereum-style address is 0x and 40 characters")
     assert got["add1"] == "" and got["dupe"] == "That wallet is already on your list." and got["add2"] == ""
     assert got["saved"] == [evm.lower(), btc, sol]                               # folded by case, trimmed
     assert "Add a Bitcoin, Ethereum-style or Solana address" not in got["empty"]  # three saved: no empty word

@@ -1267,8 +1267,12 @@ NHL_BOX_FILE = "live_nhl_box.json"
 #: id. Not every pass — the rink below is what is on the screen.
 NHL_BOX_TTL = 15
 NHL_FINAL_TTL = 600
-#: The most games one pass reads a box for — in progress first. A full
-#: hockey night is sixteen; they start over three hours.
+#: The most games one pass reads a box for — a game just ended once, then
+#: those in progress, the one read longest ago leading. A full hockey night is sixteen; they start over three
+#: hours. A game past the cap keeps the lines of its last read (22 December
+#: 2026): until then it had none, so on a night of more than eight games the
+#: ninth on read "not in the box score" on the Live tab, every final among
+#: them once eight others were being played.
 NHL_BOX_MAX_GAMES = 8
 
 
@@ -1313,10 +1317,11 @@ def nhl_box_pass(games: list[dict], out_dir: Path, fetch_day=None,
         def fetch_day(d):
             return fetch_json(f"{nhldata.API}/score/{d}", f"nhl_live_score_{d}.json", ttl=NHL_BOX_TTL)
     if fetch_box is None:
-        def fetch_box(gid, final=False):
+        def fetch_box(gid, final=False, fresh=False):
+            # ``fresh``: the league's answer now or none at all, never the last copy of a game being played.
             return fetch_json(f"{nhldata.API}/gamecenter/{gid}/boxscore",
-                              f"nhl_live_box_{gid}.json",
-                              ttl=NHL_FINAL_TTL if final else NHL_BOX_TTL)
+                              f"nhl_live_box_{gid}.json", stale_ok=not fresh,
+                              ttl=0 if fresh else NHL_FINAL_TTL if final else NHL_BOX_TTL)
     names = _nhl_names() if names is None else names
     day = today or _et_today()
     feed: dict = {}
@@ -1327,18 +1332,47 @@ def nhl_box_pass(games: list[dict], out_dir: Path, fetch_day=None,
             continue
         for r in rows:
             feed.setdefault((r.get("away"), r.get("home")), r)
-    on.sort(key=lambda g: 0 if (g.get("live") or {}).get("state") == "live" else 1)
-    out_games, failed, missing = [], 0, 0
-    for g in on[:NHL_BOX_MAX_GAMES]:
+    try:
+        was = json.loads((Path(out_dir) / NHL_BOX_FILE).read_text(encoding="utf-8")).get("games") or []
+    except (OSError, ValueError, AttributeError):
+        was = []
+    held = {str(x["nhl_id"]): x for x in was if isinstance(x, dict) and x.get("nhl_id")}
+
+    def turn(g):
+        # A game the league has just called final (its result is called off these lines), then the games being played
+        # (and one the scoreboard ended before the league did, in its turn), then the finals already read as finals;
+        # in each, the longest unread first.
+        r = feed.get((g.get("away"), g.get("home"))) or {}
+        h = held.get(str(r.get("game_id") or "")) or {}
+        band = 2 if h.get("state") == "final" else 0 if r.get("final") else 1
+        return band, h.get("read_at") or 0
+    on.sort(key=turn)
+    out_games, failed, missing, asked, kept = [], 0, 0, 0, 0
+    for g in on:
         r = feed.get((g.get("away"), g.get("home")))
         if not r or not r.get("game_id"):
             missing += 1
             continue
+        if asked >= NHL_BOX_MAX_GAMES:
+            h = held.get(str(r["game_id"]))
+            # Never a mid-game line under a final: no number is better than a leg called lost on one.
+            if h and (h.get("ended") or (g.get("live") or {}).get("state") == "live"):
+                out_games.append(h)
+                kept += 1
+            continue
+        asked += 1
         final = bool(r.get("final"))
+        ended = final or (g.get("live") or {}).get("state") == "final"
         try:
-            rows = nhldata.parse_boxscore(fetch_box(r["game_id"], final=final))
+            # An ended game is asked fresh until it is read as a final: a mid-game copy kept under the final's ten
+            # minutes, or handed back because the league did not answer, called a leg lost that had won.
+            settled = final and (held.get(str(r["game_id"])) or {}).get("state") == "final"
+            rows = nhldata.parse_boxscore(fetch_box(r["game_id"], final=settled, fresh=ended and not settled))
         except Exception:                                    # noqa: BLE001
             failed += 1
+            h = held.get(str(r["game_id"])) or {}
+            if h.get("ended"):
+                out_games.append(h)                          # read once since it ended: those lines stand
             continue
         players = []
         for p in rows:
@@ -1347,7 +1381,8 @@ def nhl_box_pass(games: list[dict], out_dir: Path, fetch_day=None,
                             "team": p.get("team") or "", "position": p.get("position") or "",
                             "stats": {k: p[k] for k in keys if isinstance(p.get(k), (int, float))}})
         out_games.append({"away": g.get("away"), "home": g.get("home"), "nhl_id": r["game_id"],
-                          "state": "final" if final else "live", "players": players})
+                          "state": "final" if final else "live", "ended": ended, "read_at": _time.time(),
+                          "players": players})
     doc = {"generated_at": utc_stamp(), "games": out_games}
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / NHL_BOX_FILE
@@ -1355,6 +1390,8 @@ def nhl_box_pass(games: list[dict], out_dir: Path, fetch_day=None,
     tmp.write_text(json.dumps(doc))
     os.replace(tmp, out)
     note = f"nhl box: {len(out_games)} of {len(on)} game(s)"
+    if kept:
+        note += f", {kept} as last read"
     if failed:
         note += f", {failed} unreachable"
     if missing:

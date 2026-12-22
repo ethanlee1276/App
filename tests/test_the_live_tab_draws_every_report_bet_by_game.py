@@ -279,8 +279,21 @@ def test_the_finished_games_fold_under_one_line():
     assert html.index("<b>DAL 3 – 14 SEA</b>") < html.index('<details class="lv-done grl-done" data-lv="rl:nfl:done">')
     assert "1 finished game — waiting on the official result" in html, "folded while a game is still being played"
     done = _league(_doc(state="final"))
-    assert '<details class="lv-done grl-done" data-lv="rl:nfl:done" open>' in done, \
-        "nothing being played: the finals shown open"
+    # Closed with nothing being played too (22 December 2026; the owner: "not disappearing when the game is over").
+    assert '<details class="lv-done grl-done" data-lv="rl:nfl:done">' in done
+    # A leg a finished game has not decided is unsettled there, never "alive" or "to go".
+    half = _doc(state="final")
+    for g in half["leagues"][0]["games"]:
+        for t in g["tickets"]:
+            t.update(RL.standing([dict(l, result=None) for l in t["legs"]], True))
+        g["picks"][0].pop("result", None)
+    undecided = _league(half)
+    assert "3 unsettled" in undecided and " alive" not in undecided and "1 unsettled" in undecided
+    over = {"leagues": [{"league": "nfl", "games": [{"sgpx": True, "state": "final", "tickets": [
+        {"title": "SGPX day parlay 1", "state": "won", "phase": "final", "words": "Won: both legs hit", "legs": []}]}]}]}
+    sg = " ".join(json.loads(_node(STUBS + REPORT_JS + "\nprocess.stdout.write(JSON.stringify(window.QBReport.liveSgpx("
+                                   f"{json.dumps(over)}, 'nfl', {{ show: 2 }}).html));")).split())
+    assert '<details class="lv-done grl-done" data-lv="rl:nfl:sgpx:done"><summary>1 finished' in sg
     assert '<span class="grl-clock">Final</span>' in done and "grl-on" not in done
     assert _league({"locked": True, "tickets": 3, "picks": 8}) == "" and _league({}) == ""
 
@@ -362,6 +375,10 @@ def test_the_report_panel_draws_the_followed_game_once_and_keeps_the_games_to_co
     assert "CeeDee Lamb OVER 5.5 Receptions" not in tail and "<b>CeeDee Lamb</b>" in tail
     assert '<details class="lv-more grl-soon" data-lv="rl:nfl:soon"><summary>1 game still to come — their bets as posted' in tail
     assert "2 games followed (1 being played, 1 still to come; 8 picks, 3 parlays) on today’s card." in tail
+    # A pick of a game that is over and off the panel is in the finished fold, not counted as one still to come.
+    gone = dict(ROW, player="Josh Allen", phase="final", status="final_pending", game={"home": "BUF", "away": "CHI"})
+    over = " ".join(_panel(_doc(), [ROW, LATER, gone])["html"].split())
+    assert "other games still to come" not in over and "1 finished — waiting on" in over
     # Compact: the game's first two picks, the rest with its tickets a tap away.
     assert '<details class="lv-more grl-more" data-lv="rl:nfl:HOU@PIT:more"><summary>Show 5 more picks' in tail
     assert got["ticked"] == 1, "a followed game's numbers tick on each draw"

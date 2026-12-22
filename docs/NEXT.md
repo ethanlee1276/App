@@ -303,7 +303,7 @@ Verify with the command that found it:
 $ time python3 mlb_build.py <date> --cached-odds --out /tmp/x.json
 ```
 
-## Crypto: DCA on the holdings (the owner, 17 December 2026; build after the weekly limit resets)
+## Crypto: DCA on the holdings (the owner, 17 December 2026) — LIVE 21 December (e85e3a60)
 The owner: "I want to have an option where we can implement someone's DCAing, it'll add to their value every day
 on their account, so they can track that as well instead of having to update their own balance every single day."
 Plan (Reports & crypto chat):
@@ -315,3 +315,6 @@ Plan (Reports & crypto chat):
 - Tests: the sum over a known candle series, a buy date with no candle (the next day's close), weekly/monthly dates,
   turning it off keeps the typed balance; control against the code before.
 Also reported the same day: adding a wallet address "still not working" — reproduce on the live page first.
+22 December: run end to end on an emulated phone, the page and the server work when the explorers answer. Second
+explorers, copied links and named refusals are built; what is left to learn is which explorers answer the box
+(`python3 -m engine.cryptowallet --check`, docs/RUN_NEXT.md 01j).
