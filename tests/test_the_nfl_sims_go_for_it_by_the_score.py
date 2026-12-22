@@ -118,7 +118,7 @@ def test_fourth_and_long_in_its_own_half_takes_its_share_of_the_shift():
     src = (ROOT / "engine" / "simgame.py").read_text()
     assert ("if sh > 0.0 and dist >= 8 and ytg >= 50:\n                        sh *= GO_LONG[1 if ytg >= 75 else 0]"
             in src), "a positive shift only, fourth and 8 or more, the side's own half"
-    assert S.VERSION >= 27 and S.league_version("cfb") == 22, "the NFL's games played again, college's kept"
+    assert S.VERSION >= 27 and S.league_version("cfb") == 23, "the NFL's games played again, college's kept"
 
     def chance(ytg, dist, q, diff):
         pg = _cell(ytg, dist)
@@ -214,7 +214,7 @@ def test_the_second_halfs_shell_and_the_box_kept_off():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION >= 21 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
+    assert S.VERSION >= 21 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 23
 
 
 if __name__ == "__main__":

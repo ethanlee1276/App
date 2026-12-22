@@ -175,7 +175,7 @@ def test_college_keeps_both_goal_lines_to_the_bit():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION >= 29 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
+    assert S.VERSION >= 29 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 23
 
 
 if __name__ == "__main__":

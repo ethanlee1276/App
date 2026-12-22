@@ -571,8 +571,46 @@
          ticket by read like a footnote. The number now stands large beside a bar filled to it, toned by
          how likely the ticket is (40% and up, 25% and up, a long shot), and the rest of the line follows.
          The number is the line's own (the build's rounding), so the two cannot disagree. */
-      const odds = (t) => {
-        const line = String(t.price_line || "");
+      /* THE LEAST PRICE TO TAKE, ON ITS OWN (22 December 2026). A read of the season's graded game tickets had the
+         four leagues' at +9% to +28% at our take price and, at the legs' own prices multiplied, the NFL's and the
+         NBA's under water: the price a book pays decides a ticket, and the card said it mid-line in small grey
+         words. Before the game it stands in a box of its own, with what the legs multiply to now and whether a book
+         is likely to pay enough after its same-game cut (engine/parlays BEST_CASE_SGP_TAX, WORST_CASE_SGP_TAX). The
+         box says it once: the price line's own words on it and the caveat that says the same are left out. */
+      const TAKE_RE = /(?:^|\s*·\s*)take it at ([+\u2212-]\d+) or better/, OWN_RE = /own prices multiplied pay/;
+      const decOf = (w) => {
+        const m = /(?:^|\s)([+\u2212-])(\d{3,})(?=\s|$)/.exec(String(w || ""));
+        return !m ? null : m[1] === "+" ? 1 + Number(m[2]) / 100 : 1 + 100 / Number(m[2]);
+      };
+      const takeSays = (t) => {
+        const m = !CLOSED && TAKE_RE.exec(String(t.price_line || ""));
+        const need = m && decOf(m[1]);
+        if (!need) return null;
+        const legs = t.legs || [], out = { words: m[1], tone: "", now: "" };
+        // Legs of different games (an SGPX ticket) take no same-game cut; a leg no book lists now has no price.
+        if (cross || ![2, 3].includes(legs.length) || legs.some((l) => l.now_gone)) return out;
+        const decs = legs.map((l) => decOf(l.now || l.price));
+        if (decs.some((d) => !d)) return out;
+        const pays = decs.reduce((a, d) => a * d, 1), two = legs.length === 2;
+        const best = pays * (two ? 0.96 : 0.88), worst = pays * (two ? 0.85 : 0.70);
+        const multiplied = `The legs multiply to ${oddsWords(Math.round(pays >= 2 ? (pays - 1) * 100 : -100 / (pays - 1)))} now`;
+        out.tone = best < need ? "short" : worst >= need ? "clears" : "close";
+        out.now = best < need ? `${multiplied}. Even a small same-game cut puts that under our price: likely a pass.`
+          : worst >= need ? `${multiplied}, enough even after a big same-game cut.`
+          : `${multiplied}. After a book’s same-game cut it can land on either side, so check first.`;
+        return out;
+      };
+      const takeBox = (say) => (say ? `<div class="gr-parlay-take${say.tone ? ` ${say.tone}` : ""}"><b>Only at ${
+        escapeHtml(say.words)} or better</b><span>Pass if your book pays less for the whole parlay.${
+        say.now ? ` ${escapeHtml(say.now)}` : ""}</span></div>` : "");
+      const caveats = (t) => ((takeSays(t) || {}).now ? (t.caveats || []).filter((c) => !OWN_RE.test(String(c)))
+        : t.caveats || []);
+      const odds = (t, say) => {
+        let line = String(t.price_line || "");
+        if (say) {
+          line = line.replace(TAKE_RE, "");
+          if (say.now) line = line.split(" · ").filter((x) => !OWN_RE.test(x)).join(" · ");
+        }
         const m = /^(\d{1,3})% by our numbers\s*/.exec(line);
         if (!m) return line ? `<p class="gr-parlay-price">${escapeHtml(line)}</p>` : "";
         const pct = Math.min(100, Number(m[1])), rest = line.slice(m[0].length).replace(/^·\s*/, "");
@@ -633,7 +671,7 @@
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
           cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone
           ? parlayBet(t.bet_legs, `${t.title || "Parlay"} · ${(t.legs || []).map((l) => l.pick).filter(Boolean).join(" + ")}`, t.mains) : ""}</div>
-        ${odds(t)}
+        ${odds(t, takeSays(t))}${takeBox(takeSays(t))}
         ${t.cls_why ? `<p class="gr-parlay-classwhy">${escapeHtml(t.cls_why)}</p>` : ""}
         ${t.one_book && !CLOSED ? `<p class="gr-parlay-book${t.one_book_gone ? " gone" : ""}">${escapeHtml(t.one_book)}</p>` : ""}
         ${!CLOSED && mainsWays(t.mains).length ? `<p class="gr-parlay-way">${escapeHtml(mainsWays(t.mains).join(". "))}.</p>` : ""}
@@ -651,7 +689,7 @@
         ${t.rule_note ? `<p class="gr-parlay-rule${t.td_rule ? " ok" : ""}">${escapeHtml(t.rule_note)}</p>` : ""}
         ${(t.links || []).length ? `<ul class="gr-list gr-parlay-links">${items(t.links)}</ul>` : ""}
         ${(t.backups || []).length ? `<div class="gr-parlay-sub">Backups</div><ul class="gr-list">${items(backupLines(t))}</ul>` : ""}
-        ${(t.caveats || []).length ? `<div class="gr-parlay-sub">Caveats</div><ul class="gr-list">${items(t.caveats)}</ul>` : ""}
+        ${caveats(t).length ? `<div class="gr-parlay-sub">Caveats</div><ul class="gr-list">${items(caveats(t))}</ul>` : ""}
       </div>`).join("")}</div>`;
     }
     return "";

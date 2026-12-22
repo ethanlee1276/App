@@ -10,7 +10,7 @@ What is held here:
   * the lean is a table by the distance for each down (a yard, 2-3, 4-6, 7-10, 11 or more), college keeping its
     straight line;
   * on the suite's games each down's calls land near the league's, and third and one converts as the league's does;
-  * every kept NFL game is played again (VERSION 23), college's as they were (22).
+  * every kept NFL game is played again (VERSION 23), college's as they were (22 then, 23 since 22 December).
 What remains (docs/SIM_DATA_AUDIT.md 2b): the sims' fourth and long converts less than the league's (where a
 passer throws at the sticks), and their drives run a little shorter and more often (10.9 a side, the league's 10.3).
 
@@ -89,9 +89,9 @@ def test_the_calls_land_near_the_leagues_and_third_and_one_converts_as_its_does(
 
 
 def test_every_kept_nfl_game_is_played_again_and_colleges_are_not():
-    assert S.VERSION >= 23 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 22
+    assert S.VERSION >= 23 and S.league_version("nfl") == S.VERSION and S.league_version("cfb") == 23
     import simgame_build as B
-    assert B.engine_version("nfl") == S.VERSION and B.engine_version("cfb") == 22
+    assert B.engine_version("nfl") == S.VERSION and B.engine_version("cfb") == 23
 
 
 if __name__ == "__main__":

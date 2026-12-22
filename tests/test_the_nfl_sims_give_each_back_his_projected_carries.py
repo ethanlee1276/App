@@ -98,7 +98,7 @@ def test_backs_projected_past_the_runs_each_fall_about_as_short():
 
 
 def test_every_kept_nfl_game_is_played_again():
-    assert S.VERSION >= 31 and S.league_version("nfl") >= 31 and S.league_version("cfb") == 22
+    assert S.VERSION >= 31 and S.league_version("nfl") >= 31 and S.league_version("cfb") == 23
 
 
 if __name__ == "__main__":

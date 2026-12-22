@@ -119,8 +119,10 @@ VERSION = 33
 #: 27 (GO_LONG and GO_SCORE are the NFL's) and its 28 (GO_GOAL, OWN_END, PLAIN_FROM and DAY_SD are the NFL's) and
 #: its 29 (GO_MID) and its 30 (TWO_CHART) and its 31 (FIRST_ZONE, ODDS_GOAL_LINE, DROP_START and RUN_GAP) and its 32
 #: (SACK_DOWN, CATCH_DOWN and STICKS3) and its 33 (RUN_FILL_GROW is the NFL's: college's passers run far more, and
-#: their fill waits on its own measurement).
-LEAGUE_VERSION = {"cfb": 22}
+#: their fill waits on its own measurement). 23, the men a book prices and the starter the board names are in the game,
+#: not every man we have a row for (simgameboard.CFB_BOOKED_ONLY), so the ranges learned from the wrong passers' games
+#: are not kept.
+LEAGUE_VERSION = {"cfb": 23}
 
 
 def league_version(league: str) -> int:
