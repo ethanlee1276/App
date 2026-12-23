@@ -824,15 +824,20 @@ RESET_MAIL_PER_DAY = 90
 #: AND NO ONE CALLER MAY SPEND IT (23 December 2026). Anybody can make an
 #: account on any address, so one network with thirty of them could use the
 #: day's ninety in an hour, and every member who forgot a password that day
-#: would be told a link was coming that never came. One network asks for
-#: this many an hour and a day; accounts under a day old get this many of
-#: the ninety between them, which leaves the rest for everybody else.
-RESET_NET_PER_HOUR = 5
-RESET_NET_PER_DAY = 15
+#: would be told a link was coming that never came. One address asks for
+#: this many an hour and a day, one account is sent this many a day, and
+#: accounts under a day old get this many of the ninety between them,
+#: which leaves the rest for everybody else. The caller's own address and
+#: not its /24: a phone carrier puts thousands of people behind one, and a
+#: member past somebody else's share is told a link is coming too.
+RESET_NET_PER_HOUR = 6
+RESET_NET_PER_DAY = 20
+RESET_ACCOUNT_PER_DAY = 5
 RESET_YOUNG_PER_DAY = 20
 _RESET_SENT: list = []
 _RESET_YOUNG: list = []
 _RESET_NETS: dict = {}
+_RESET_ACCTS: dict = {}
 _RESET_LOCK = threading.Lock()
 
 
@@ -851,20 +856,25 @@ def _reset_budget_ok(young: bool = False) -> bool:
 
 
 def _reset_net_ok(ip) -> bool:
-    """Whether this caller's network may ask for another link. The network
-    as the security log keeps it (a /24, or a /64), in memory only."""
-    from engine import seclog
-    net = seclog.mask_ip(ip)
-    if not net:
+    """Whether this caller may ask for another link: one address, or one
+    home's /64, in memory only."""
+    try:
+        a = ipaddress.ip_address(str(ip).strip())
+    except ValueError:
         return True
+    net = str(a) if a.version == 4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
+    return _reset_share(_RESET_NETS, net, RESET_NET_PER_HOUR, RESET_NET_PER_DAY)
+
+
+def _reset_share(book: dict, key: str, hour: int, day: int) -> bool:
     now = time.time()
     with _RESET_LOCK:
-        for k in [k for k, v in _RESET_NETS.items() if now - v[-1] >= 86400]:
-            del _RESET_NETS[k]
-        asked = [t for t in _RESET_NETS.get(net, []) if now - t < 86400]
-        if len(asked) >= RESET_NET_PER_DAY or sum(now - t < 3600 for t in asked) >= RESET_NET_PER_HOUR:
+        for k in [k for k, v in book.items() if now - v[-1] >= 86400]:
+            del book[k]
+        asked = [t for t in book.get(key, []) if now - t < 86400]
+        if len(asked) >= day or sum(now - t < 3600 for t in asked) >= hour:
             return False
-        _RESET_NETS[net] = asked + [now]
+        book[key] = asked + [now]
         return True
 
 
@@ -884,7 +894,7 @@ def _send_reset(email: str, ip=None) -> None:
 
     Nothing happens for an address with no account, or one past its hourly
     limit — engine.accounts.start_reset returns None for both — or for a
-    network that has asked for its share (_reset_net_ok). A failed send is
+    caller that has asked for its share (_reset_net_ok). A failed send is
     logged by kind only: the token and the link never reach a log.
     """
     A = _acct()
@@ -899,6 +909,9 @@ def _send_reset(email: str, ip=None) -> None:
         finally:
             conn.close()
         if not token:
+            return
+        if not _reset_share(_RESET_ACCTS, str(email), RESET_ACCOUNT_PER_DAY, RESET_ACCOUNT_PER_DAY):
+            _seclog("password_reset_mail", "account_cap", email=email)
             return
         young = bool(made) and time.time() - float(made[0] or 0) < 86400
         if not _reset_budget_ok(young):

@@ -127,7 +127,6 @@ def test_one_network_cannot_spend_the_days_reset_emails():
     """23 December 2026: thirty throwaway accounts from one network used the whole day's allowance, three links each."""
     import server
     from engine import accounts as A
-    from engine import seclog
     sent, said = [], []
     real = M.send, server._seclog
     M.send = lambda to, subject, text, html="": sent.append(to)
@@ -135,6 +134,7 @@ def test_one_network_cannot_spend_the_days_reset_emails():
 
     def clear():
         server._RESET_SENT.clear(), server._RESET_YOUNG.clear(), server._RESET_NETS.clear(), sent.clear(), said.clear()
+        server._RESET_ACCTS.clear()
     try:
         clear()
         c = A.connect()
@@ -144,20 +144,41 @@ def test_one_network_cannot_spend_the_days_reset_emails():
                   ("member@example.com", "x", time.time() - 30 * 86400))
         c.commit()
         c.close()
-        # One network, a new address in it each time: its hour's share and no more.
-        for i in range(40):
-            server._send_reset(f"n{i}@example.com", f"203.0.113.{i + 1}")
-        assert len(sent) == server.RESET_NET_PER_HOUR == 5 and set(said) == {"sent", "network_cap"}, (len(sent), set(said))
-        # The hours of a day, and then the next day.
-        for h in range(1, 5):
-            server._RESET_NETS[seclog.mask_ip("203.0.113.9")] = [t - 3600 for t in server._RESET_NETS[seclog.mask_ip("203.0.113.9")]]
-            for i in range(5 * h, 5 * h + 5):
+        # One address, another account each time: its hour's share and no more. A home's IPv6 is one address.
+        for ips in (["203.0.113.9"] * 40, [f"2001:db8:1:2::{i + 1:x}" for i in range(40)]):
+            clear()
+            for i, ip in enumerate(ips):
+                server._send_reset(f"n{i}@example.com", ip)
+            assert len(sent) == server.RESET_NET_PER_HOUR == 6 and set(said) == {"sent", "network_cap"}, (len(sent), set(said))
+        # Its neighbours behind the same phone carrier still get theirs.
+        server._send_reset("member@example.com", "203.0.113.10")
+        assert sent[-1] == "member@example.com", said[-1]
+        # The hours of a day (as a member's own account: no young accounts' share in the way).
+        clear()
+        c = A.connect()
+        c.execute("DELETE FROM password_resets")
+        c.execute("UPDATE users SET created_at = created_at - 90000")
+        c.commit()
+        c.close()
+        for h in range(5):
+            server._RESET_NETS.update({k: [t - 3600 for t in v] for k, v in server._RESET_NETS.items()})
+            for i in range(6 * h, 6 * h + 6):
                 server._send_reset(f"n{i}@example.com", "203.0.113.9")
-        assert len(sent) == server.RESET_NET_PER_DAY == 15, len(sent)
+        assert len(sent) == server.RESET_NET_PER_DAY == 20, len(sent)
+        # One account's inbox: five a day, from anywhere.
+        clear()
+        for i in range(9):
+            c = A.connect()
+            c.execute("DELETE FROM password_resets")
+            c.commit()
+            c.close()
+            server._send_reset("member@example.com", f"198.51.100.{i}")
+        assert len(sent) == server.RESET_ACCOUNT_PER_DAY == 5 and said[-1] == "account_cap", (len(sent), said)
         # Forty networks: the accounts made today share twenty, and a member still gets theirs.
         clear()
         c = A.connect()
         c.execute("DELETE FROM password_resets")
+        c.execute("UPDATE users SET created_at = created_at + 90000 WHERE email LIKE 'n%'")
         c.commit()
         c.close()
         for i in range(40):
