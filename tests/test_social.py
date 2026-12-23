@@ -392,8 +392,8 @@ def test_the_social_api_carries_the_request_paths():
 
 def test_display_name_never_repeats_the_full_address():
     conn, (a, b, _) = _db()
-    assert SOC.display_name(conn, a) == "ethan"
-    assert "@" not in SOC.display_name(conn, b)
+    # Nor its first half (23 December 2026): a request can come from anybody.
+    assert SOC.display_name(conn, a) == SOC.display_name(conn, b) == SOC.NO_NAME
 
 
 # --- account promises --------------------------------------------------------
@@ -547,8 +547,14 @@ def test_the_export_carries_your_words_and_never_your_friends():
 # label, applied everywhere the viewer reads that friend's name, and
 # invisible from the other side.
 
+def _handles(conn, a, b):
+    from engine import socialfeed as SF
+    assert SF.profile_set(conn, a, "ethan", "")[0] == SF.profile_set(conn, b, "sam", "")[0] == 200
+
+
 def test_a_nickname_is_yours_alone_and_reads_through_everywhere():
     conn, (a, b, _) = _db()
+    _handles(conn, a, b)
     _befriend(conn, a, b)
     code, out = SOC.nickname_set(conn, a, b, "The Sharp One")
     assert code == 200 and out["name"] == "The Sharp One"
@@ -569,6 +575,7 @@ def test_a_nickname_is_yours_alone_and_reads_through_everywhere():
 
 def test_a_stranger_cannot_be_labelled_and_empty_clears():
     conn, (a, b, c) = _db()
+    _handles(conn, a, b)
     _befriend(conn, a, b)
     code, _out = SOC.nickname_set(conn, a, c, "Rando")
     assert code == 403, "a nickname landed across no friendship"

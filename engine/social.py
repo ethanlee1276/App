@@ -176,15 +176,19 @@ def _has(conn, table: str) -> bool:
                         (table,)).fetchone() is not None
 
 
+#: Somebody with no profile and no streak name.
+NO_NAME = "New member"
+
+
 def display_name(conn, user_id: int) -> str:
     """What a friend sees.
 
     ONE PROFILE FOR THE WHOLE SITE (Ethan, 2026-10-07: "it should all be
     one main profile for the whole site"): the site profile's display
-    name, else its handle. An account that has not made one yet keeps
-    what it had — the streak name when one was chosen, else the email's
-    LOCAL PART (a friend got here through your invite link, but the full
-    address is still not the app's to repeat)."""
+    name, else its handle. An account that has not made one yet shows the
+    streak name when one was chosen, else NO_NAME: never a part of its
+    email (23 December 2026). A request can come from anybody now, and the
+    start of an address is most of an address."""
     if _has(conn, "feed_profiles"):
         p = conn.execute("SELECT handle, display_name FROM feed_profiles WHERE user_id=?",
                          (int(user_id),)).fetchone()
@@ -198,9 +202,9 @@ def display_name(conn, user_id: int) -> str:
                           (int(user_id),)).fetchone()
         if st and (st["name"] or "").strip():
             return st["name"].strip()[:24]
-    u = conn.execute("SELECT email FROM users WHERE id=?",
+    u = conn.execute("SELECT 1 FROM users WHERE id=?",
                      (int(user_id),)).fetchone()
-    return (u["email"].split("@", 1)[0][:24] if u else "someone")
+    return NO_NAME if u else "someone"
 
 
 def name_for(conn, viewer: int, other: int) -> str:

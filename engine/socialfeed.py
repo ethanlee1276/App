@@ -691,8 +691,8 @@ def friend_notice(conn, to_id, from_id, kind: str) -> None:
     2026-10-28, asking for a way "to add people": a request the other side
     never hears of was a badge on an icon. A sender with no username is
     named in Activity as the Messages inbox names it (engine/social.
-    display_name) and on a lock screen as "Someone", since that name can
-    be the start of an email address; a block either way stops it."""
+    display_name) and on a lock screen as "Someone"; a block either way
+    stops it."""
     if kind not in FRIEND_WORDS:
         return
     try:

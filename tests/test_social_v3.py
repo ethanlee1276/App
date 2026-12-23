@@ -78,7 +78,10 @@ def test_friends_see_the_profile_name_not_the_email_or_an_old_streak_name():
     STK.ensure_tables(conn)
     STK.set_name(conn, a, "OldStreakName")
     assert SOC.display_name(conn, a) == "OldStreakName"
-    assert SOC.display_name(conn, b) == "u1"                  # the email's local part, as before
+    # Nothing of the address: until 23 December 2026 this was the email's local part.
+    assert SOC.display_name(conn, b) == SOC.NO_NAME == "New member"
+    mail = conn.execute("SELECT email FROM users WHERE id=?", (b,)).fetchone()["email"]
+    assert mail.split("@")[0] not in SOC.display_name(conn, b)
     SF.profile_set(conn, a, "EthanLocks", "", name="Ethan L")
     assert SOC.display_name(conn, a) == "Ethan L"
     SF.profile_set(conn, a, "EthanLocks", "", name="")
