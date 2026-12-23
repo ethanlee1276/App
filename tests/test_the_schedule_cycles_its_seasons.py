@@ -52,6 +52,11 @@ class _Fake:
     def _send(self, code, body, kind, mtime=None, headers=None):
         self.sent = (code, body, kind)
 
+    def _client_ip(self):
+        return "127.0.0.1"
+
+    _made = server.Handler._made
+
 
 def _call(**params):
     conn = _conn()

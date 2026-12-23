@@ -252,6 +252,10 @@ RATE_SEASON_PER_MIN = 6
 #: feed they poll. A final already kept costs a file read either way.
 RATE_GAME_PER_MIN = 30
 RATE_GAME_ALL_PER_MIN = 300
+#: A player's or a team's page nobody has asked for lately is made for the asker: 0.5 to 4 s of the one processor, and
+#: anybody may ask. One address gets this many NEW pages a minute (a player's page is three); one already made is an
+#: ordinary read and never counted here. 300 different teams a minute used to be let through (23 December 2026).
+RATE_BUILD_PER_MIN = 60
 #: A member's lookup of any coin (/api/crypto/search and /api/crypto/coin, engine/cryptolookup): a search per
 #: keystroke pause and a coin per tap. CoinGecko itself is guarded by the engine's own budget for the whole box;
 #: this keeps one reader from spending all of it.
@@ -1412,6 +1416,39 @@ def _kept_load(kind: str, key: tuple, store: dict):
     return store.get(key)
 
 
+#: ONE PAGE MADE ONCE, HOWEVER MANY ASK FOR IT AT THE SAME MOMENT (23 December 2026). A video names a player and twenty
+#: people open him together: nothing is kept yet, so each of the twenty made the whole page, twenty times the work in
+#: the one process every reader waits behind. The first makes it and the rest are handed the same answer.
+_MAKING: dict = {}
+_MAKING_LOCK = threading.Lock()
+#: How long a reader waits for somebody else's build before giving up on it (a cold page's worst on the box was 125 s).
+MAKING_WAIT_S = 150.0
+
+
+def _made_once(key, make, may_start=lambda: True):
+    """(`make()`'s answer, whether this caller made it), run once for everybody asking for `key` meanwhile; an error is
+    everybody's too. (None, None) when nobody is making it and `may_start()` says this caller may not."""
+    with _MAKING_LOCK:
+        flight = _MAKING.get(key)
+        mine = flight is None
+        if mine:
+            if not may_start():
+                return None, None
+            flight = _MAKING[key] = {"done": threading.Event()}
+    if not mine:
+        flight["done"].wait(MAKING_WAIT_S)
+        if "answer" not in flight:
+            raise RuntimeError(f"{key[0]}: the build this one waited for gave no answer")
+        return flight["answer"], False
+    try:
+        flight["answer"] = make()
+    finally:
+        with _MAKING_LOCK:
+            _MAKING.pop(key, None)
+        flight["done"].set()
+    return flight["answer"], True
+
+
 def _behind(key, build) -> bool:
     """`build()` once in the background for `key`; False when one is already running."""
     with _BEHIND_LOCK:
@@ -1954,6 +1991,16 @@ class Handler(BaseHTTPRequestHandler):
                 path=urlparse(self.path).path)
         self._send(429, _RATE_LIMITED.encode(), ".json")
         return True
+
+    def _made(self, key, make):
+        """`_made_once` for a page this reader asked for, inside their minute's new pages; (None, None) once the
+        refusal has been sent."""
+        ip = self._client_ip()
+        got = _made_once(key, make, lambda: rate_ok(f"build:{ip}", RATE_BUILD_PER_MIN))
+        if got[1] is None:
+            _seclog("rate_limit", "blocked", ip, bucket="build", path=urlparse(self.path).path)
+            self._send(429, _RATE_LIMITED.encode(), ".json")
+        return got
 
     def _session_over(self) -> bool:
         """The same for one signed-in browser's own posts, wherever it is
@@ -5817,9 +5864,12 @@ class Handler(BaseHTTPRequestHandler):
                 hit[2] is None or _player_games_stamp(sport, player) == hit[2]):
             _behind(("logs", key), lambda: _player_logs_keep(key, sport, player, _player_logs_made(sport, player, club)))
             return self._send(200, hit[1], ".json", headers=[("Server-Timing", "stale;dur=0")])
-        body = _player_logs_made(sport, player, club)
-        _player_logs_keep(key, sport, player, body)
-        return self._send(200, body, ".json")
+        def made():
+            body = _player_logs_made(sport, player, club)
+            _player_logs_keep(key, sport, player, body)
+            return body
+        body, mine = self._made(("logs", key), made)
+        return None if mine is None else self._send(200, body, ".json")
 
     def _players_gamelog(self, q):
         """One player's season, a line a game (engine/gamelog): the day, the
@@ -5849,12 +5899,15 @@ class Handler(BaseHTTPRequestHandler):
                 hit[2] is None or _player_games_stamp(sport, hit[2][0]) == hit[2]):
             _behind(("gamelog", key), lambda: _gamelog_keep(key, _gamelog_made(sport, player, club, season)))
             return self._send(200, hit[1], ".json", headers=[("Server-Timing", "stale;dur=0")])
-        try:
+        def made():
             body = _gamelog_made(sport, player, club, season)
+            _gamelog_keep(key, body)
+            return body
+        try:
+            body, mine = self._made(("gamelog", key), made)
         except Exception:                                # noqa: BLE001
             return self._send(503, b'{"error":"the game log could not be read"}', ".json")
-        _gamelog_keep(key, body)
-        return self._send(200, body, ".json")
+        return None if mine is None else self._send(200, body, ".json")
 
     def _players_page(self, q):
         """One player's page (engine/playerpage): the roster's facts, his
@@ -5889,13 +5942,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, hit[1], ".json", headers=[("Server-Timing", "stale;dur=0")])
         took: list = []
         t0 = time.perf_counter()
-        try:
+
+        def made():
             body = _player_page_made(sport, player, team, season, took=took)
+            took.append(("build", (time.perf_counter() - t0) * 1000.0))
+            if _player_page_whole(body):
+                _player_page_keep(key, body, _player_games_stamp(sport, body))
+            return body
+        try:
+            body, mine = self._made(("player", key), made)
         except Exception:                                # noqa: BLE001
             return self._send(503, b'{"error":"the player page could not be read"}', ".json")
-        took.append(("build", (time.perf_counter() - t0) * 1000.0))
-        if _player_page_whole(body):
-            _player_page_keep(key, body, _player_games_stamp(sport, body))
+        if mine is None:
+            return None
+        if not mine:
+            took = [("shared", (time.perf_counter() - t0) * 1000.0)]      # somebody else's build, waited for
         timing = ", ".join(f"{part};dur={ms:.0f}" for part, ms in took)
         return self._send(200, body, ".json", headers=[("Server-Timing", timing)])
 
@@ -7400,8 +7461,9 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             return self._send(400, b'{"error":"team is required"}', ".json")
         if only:
             # One season's schedule (the Schedule tab's chips): small, never kept.
-            code, out, headers, _team_code = _team_made(sport, name, opp, only, season)
-            return self._send(code, out, ".json", headers=headers)
+            answer, mine = self._made(("team", sport, name.strip().lower(), opp.strip().lower(), only, season),
+                                      lambda: _team_made(sport, name, opp, only, season))
+            return None if mine is None else self._send(answer[0], answer[1], ".json", headers=answer[2])
         # KEPT AS A PLAYER'S PAGE IS (step AHA, 25 November 2026; Ethan: "Ok keep going and work more on these issues
         # as they are not fixed"). A team's page was built again on every visit: 0.5 s of the server's own time warm on
         # the live site (Knicks, Oilers), 1.3 s for the Yankees, and 2.3 to 3.8 s the first time, in the one process
@@ -7416,10 +7478,13 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         if hit and now - hit[0] < PLAYER_PAGE_STALE_MAX and _team_games_stamp(sport, hit[3]) == hit[2]:
             _behind(("team", key), lambda: _team_rebuild(key, sport, name, opp))
             return self._send(200, hit[1], ".json", headers=[("Server-Timing", "stale;dur=0")])
-        code, out, headers, team = _team_made(sport, name, opp)
-        if code == 200 and team:
-            _team_keep(key, out, sport, team)
-        return self._send(code, out, ".json", headers=headers)
+        def made():
+            code, out, headers, team = _team_made(sport, name, opp)
+            if code == 200 and team:
+                _team_keep(key, out, sport, team)
+            return code, out, headers
+        answer, mine = self._made(("team", key), made)
+        return None if mine is None else self._send(answer[0], answer[1], ".json", headers=answer[2])
 
     def _game(self, q):
         """Any game's page — every game on every team's schedule
