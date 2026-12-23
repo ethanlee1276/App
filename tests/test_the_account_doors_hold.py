@@ -1,12 +1,13 @@
 """The account's own doors, under a crowd and from another site's page (23 December 2026).
 
-Three things the review before the social push found, all on /api/account/ and /api/passkey/:
+What the review before the social push found on /api/account/ and /api/passkey/:
 
   * another site's page could sign its visitor in to an account the page's maker holds (signing in needs no cookie, so
     the cookie's SameSite does not guard it), and the bets kept in that visitor's browser were then saved there;
   * saving bets, settings and sign-outs spent the same twenty a minute as password guesses, so a dorm of members shut
     the sign-in door on the next one;
-  * sign-ins past the hashing budget waited without a limit, each holding one of the site's workers.
+  * sign-ins past the hashing budget waited without a limit, each holding one of the site's workers;
+  * one address could make 1,200 accounts an hour, and each could keep five megabytes here.
 
     python3 tests/test_the_account_doors_hold.py
 """
@@ -146,6 +147,53 @@ def test_a_flood_of_sign_ins_says_it_is_busy_and_costs_the_account_nothing():
             A._AUTH_SLOTS.release()
     assert _post("/api/account/login", login, ip="192.0.2.9")[0] == 200, "a busy answer is not a wrong password"
     assert A.AUTH_CONCURRENCY + A.AUTH_WAITING < S.MAX_INFLIGHT / 2, "most of the workers are for the site"
+
+
+def test_one_address_makes_a_hundred_accounts_an_hour_and_no_more():
+    said, saved = [], (S.SIGNUPS_PER_HOUR, S.SIGNUPS_PER_DAY, S._seclog)
+    assert S.SIGNUPS_PER_HOUR == 100 and S.SIGNUPS_PER_DAY == 300, "a dorm or a phone carrier watching one video"
+    S.SIGNUPS_PER_HOUR, S.SIGNUPS_PER_DAY = 3, 5
+    S._seclog = lambda kind, outcome, ip=None, **kw: said.append((kind, outcome))
+    ip = "192.0.2.77"
+    try:
+        make = lambda e, ip=ip, pw=GOOD: _post("/api/account/signup", {"email": e, "password": pw, "confirmed": True}, ip=ip)
+        assert make("nope@example.com", pw="short")[0] == 400 and not S._SIGNUPS.get(ip), "nothing was made"
+        assert [make(f"s{i}@example.com")[0] for i in range(4)] == [200, 200, 200, 429]
+        code, out, _h = make("s9@example.com")
+        assert code == 429 and "an hour" in out["error"] and ("signup", "network_cap") in said, (code, out)
+        assert make("other@example.com", ip="192.0.2.78")[0] == 200, "the next address"
+        assert _post("/api/account/login", {"email": "s1@example.com", "password": GOOD}, ip=ip)[0] == 200, "signing in"
+        S._SIGNUPS[ip] = [t - 3700 for t in S._SIGNUPS[ip]]
+        assert [make(f"t{i}@example.com")[0] for i in range(3)] == [200, 200, 429], "and a day's"
+        # A home's IPv6 is one address.
+        assert S._one_caller("2001:db8:1:2::9") == S._one_caller("2001:db8:1:2:ffff::1") == "2001:db8:1:2::/64"
+        assert S._one_caller("192.0.2.4") == "192.0.2.4" and S._one_caller("") == S._one_caller(None) == ""
+    finally:
+        S.SIGNUPS_PER_HOUR, S.SIGNUPS_PER_DAY, S._seclog = saved
+
+
+def test_an_account_keeps_its_bets_and_not_five_megabytes_of_anything():
+    said, real = [], S._seclog
+    S._seclog = lambda kind, outcome, ip=None, **kw: said.append((kind, outcome, kw.get("sections")))
+    cookie = _join("full@example.com", "192.0.2.90")
+    try:
+        ranks = {"list": ["a player" * 4] * 5000}
+        big = {"sections": {"fantasy": {"ts": 5, "data": ranks}, "settings": {"ts": 5, "data": {"x": "y" * 270_000}},
+                            "search": {"ts": 5, "data": {"q": ["bears"]}},
+                            "mybets": {"ts": 5, "data": {"rows": [{"id": str(i), "desc": f"{i} " + "z" * 400, "book": "b", "odds": -110,
+                                                                   "stake": 1, "result": "win"} for i in range(900)],
+                                                         "deleted": []}}}}
+        assert 150_000 < len(json.dumps(ranks)) < A.MAX_OTHER_BYTES < 300_000
+        code, out, _h = _post("/api/account/data", big, ip="192.0.2.90", cookie=cookie)
+        assert code == 200, (code, out)
+        conn = A.connect()
+        kept = {r[0]: r[1] for r in conn.execute(
+            "SELECT section, length(payload) FROM user_data WHERE user_id=(SELECT id FROM users WHERE email='full@example.com')")}
+        conn.close()
+        assert set(kept) == {"fantasy", "search", "mybets"} and kept["mybets"] > 400_000, kept
+        assert ("account_data", "too_big", ["settings"]) in said, said
+    finally:
+        S._seclog = real
 
 
 if __name__ == "__main__":

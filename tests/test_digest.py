@@ -327,7 +327,9 @@ def test_the_endpoint_answers_the_post_the_header_promises():
     server = _read("server.py")
     assert 'if parsed.path in ("/unsubscribe", "/unsubscribe/"):' in server
     i = server.index("def do_POST")
-    assert "do_POST_unsubscribe" in server[i:i + 1200]
+    post = server[i:server.index("\n    def ", i + 10)]
+    # Before the rate limiter and before every door that asks who you are.
+    assert post.index("do_POST_unsubscribe") < post.index("_from_elsewhere()") < post.index("_rate_limited(")
 
 
 def test_the_unsubscribe_page_never_asks_who_you_are():

@@ -140,6 +140,11 @@ SITE_URL = "https://qellysbook.com"
 #: be lost the way a journaled bet can.
 SECTIONS = ("mybets", "fantasy", "bankroll", "search", "settings")
 MAX_SECTION_BYTES = 1_000_000
+#: Every section but the bets: a megabyte is thousands of bets, and four
+#: more of them let each throwaway account keep five on a box with a few
+#: gigabytes free (23 December 2026). The largest honest one is an imported
+#: rankings list, well under this.
+MAX_OTHER_BYTES = 256_000
 
 _EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)+$")
 
@@ -892,8 +897,9 @@ def one_writer(conn):
         conn.commit()
 
 
-def save_sections(conn, user_id: int, sections: dict) -> None:
-    """Whole sections, already merged by the caller.
+def save_sections(conn, user_id: int, sections: dict) -> list:
+    """Whole sections, already merged by the caller. Returns the names of
+    any too big to keep, whose saved copy stays as it was.
 
     The merge policy lives in `server.py` next to the bet-signature rules
     it depends on — union by signature, tombstones, a graded bet never
@@ -901,11 +907,13 @@ def save_sections(conn, user_id: int, sections: dict) -> None:
     profile store rather than reimplemented here, because two
     implementations of "never lose a logged bet" is one too many.
     """
+    over = []
     for name, sec in (sections or {}).items():
         if name not in SECTIONS or not isinstance(sec, dict):
             continue
         blob = json.dumps(sec.get("data"))
-        if len(blob) > MAX_SECTION_BYTES:
+        if len(blob) > (MAX_SECTION_BYTES if name == "mybets" else MAX_OTHER_BYTES):
+            over.append(name)
             continue
         conn.execute(
             "INSERT INTO user_data (user_id, section, ts, payload) "
@@ -913,6 +921,7 @@ def save_sections(conn, user_id: int, sections: dict) -> None:
             "ts=excluded.ts, payload=excluded.payload",
             (int(user_id), name, int(sec.get("ts") or 0), blob))
     conn.commit()
+    return over
 
 
 def delete_user(conn, user_id: int) -> None:

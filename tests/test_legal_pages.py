@@ -234,7 +234,11 @@ def test_the_privacy_policy_names_every_table_that_holds_personal_data():
          "activity.py", "policynotice.py"))
     tables = set(re.findall(r"CREATE TABLE IF NOT EXISTS ([a-z_]+)", schema))
     assert tables, "no schema found — this test has stopped checking anything"
-    for table in sorted(tables):
+    # feed_kept (engine/socialfeed, 23 December 2026): "the owner looked at this
+    # post and kept it", as the post's kind, its number and when. Nobody's
+    # account is in it, and it goes when the post does.
+    assert "feed_kept ( kind TEXT NOT NULL, item_id INTEGER NOT NULL, made REAL NOT NULL" in re.sub(r"\s+", " ", schema)
+    for table in sorted(tables - {"feed_kept"}):
         assert table in PRIVACY, (
             f"the table `{table}` stores something about a person and the "
             "Privacy Policy does not name it. Add it to §2, or explain in "

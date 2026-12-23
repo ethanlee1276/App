@@ -839,6 +839,12 @@ _RESET_YOUNG: list = []
 _RESET_NETS: dict = {}
 _RESET_ACCTS: dict = {}
 _RESET_LOCK = threading.Lock()
+#: Accounts one address may make in an hour and in a day. The sign-in
+#: allowance alone is 1,200 an hour. Well past a dorm or a phone carrier
+#: watching the same video, and never counted for an address that refused.
+SIGNUPS_PER_HOUR = 100
+SIGNUPS_PER_DAY = 300
+_SIGNUPS: dict = {}
 
 
 def _reset_budget_ok(young: bool = False) -> bool:
@@ -858,15 +864,21 @@ def _reset_budget_ok(young: bool = False) -> bool:
 def _reset_net_ok(ip) -> bool:
     """Whether this caller may ask for another link: one address, or one
     home's /64, in memory only."""
+    net = _one_caller(ip)
+    return not net or _share_ok(_RESET_NETS, net, RESET_NET_PER_HOUR, RESET_NET_PER_DAY)
+
+
+def _one_caller(ip) -> str:
+    """One address, or one home's or phone's IPv6 /64; "" when it is not one."""
     try:
         a = ipaddress.ip_address(str(ip).strip())
     except ValueError:
-        return True
-    net = str(a) if a.version == 4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
-    return _reset_share(_RESET_NETS, net, RESET_NET_PER_HOUR, RESET_NET_PER_DAY)
+        return ""
+    return str(a) if a.version == 4 else str(ipaddress.ip_network(f"{a}/64", strict=False))
 
 
-def _reset_share(book: dict, key: str, hour: int, day: int) -> bool:
+def _share_ok(book: dict, key: str, hour: int, day: int) -> bool:
+    """Take one from this key's hour and day, or say there is none left."""
     now = time.time()
     with _RESET_LOCK:
         for k in [k for k, v in book.items() if now - v[-1] >= 86400]:
@@ -910,7 +922,7 @@ def _send_reset(email: str, ip=None) -> None:
             conn.close()
         if not token:
             return
-        if not _reset_share(_RESET_ACCTS, str(email), RESET_ACCOUNT_PER_DAY, RESET_ACCOUNT_PER_DAY):
+        if not _share_ok(_RESET_ACCTS, str(email), RESET_ACCOUNT_PER_DAY, RESET_ACCOUNT_PER_DAY):
             _seclog("password_reset_mail", "account_cap", email=email)
             return
         young = bool(made) and time.time() - float(made[0] or 0) < 86400
@@ -4191,9 +4203,20 @@ class Handler(BaseHTTPRequestHandler):
                         hc, why = SF.handle_problem(conn, handle)
                         if hc:
                             return self._send(hc, json.dumps({"error": why, "field": "handle"}).encode(), ".json")
+                    net = _one_caller(self._client_ip())
+                    if net and not _share_ok(_SIGNUPS, net, SIGNUPS_PER_HOUR, SIGNUPS_PER_DAY):
+                        _seclog("signup", "network_cap", self._client_ip(), email=body.get("email"))
+                        return self._send(429, b'{"error":"A lot of accounts were just made from your network. Try '
+                                               b'again in an hour, or on your phone\'s own data."}', ".json")
                     code, out = A.create_user(
                         conn, body.get("email"), body.get("password"),
                         confirmed=bool(body.get("confirmed")))
+                    if code != 200 and net:
+                        with _RESET_LOCK:            # nothing was made: it is not one of theirs
+                            if _SIGNUPS.get(net):
+                                _SIGNUPS[net].pop()
+                                if not _SIGNUPS[net]:
+                                    del _SIGNUPS[net]
                     if code == 200 and handle:
                         SF.profile_set(conn, out["id"], handle, "")
                     # A FRIEND'S REFERRAL CODE (engine/referrals), typed or
@@ -4258,7 +4281,9 @@ class Handler(BaseHTTPRequestHandler):
                 with A.one_writer(conn):
                     stored = A.get_sections(conn, who["id"])
                     merged = merge_sections(stored, sections)
-                    A.save_sections(conn, who["id"], merged)
+                    over = A.save_sections(conn, who["id"], merged)
+                if over:
+                    _seclog("account_data", "too_big", self._client_ip(), email=who["email"], sections=over)
                 # A weekly limit set, changed or cleared (engine/limits) goes
                 # in the consent log with the policy's date.
                 from engine import consensus as CN, consent as CS, limits as LM
