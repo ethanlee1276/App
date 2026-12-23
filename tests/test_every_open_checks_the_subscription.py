@@ -149,8 +149,10 @@ def test_the_status_call_reads_stripe_on_an_open_and_waits_otherwise():
 def test_the_page_opens_with_fresh_on_boot_sign_in_and_return():
     check = _body(APP, "async function paywallCheck(fresh)")
     assert '"/api/billing/status" + (fresh ? "?fresh=1" : "")' in check
-    assert "paidReturnWait().then((paid) => paywallCheck(1).then((walled) => {" in APP, \
+    assert "paidReturnWait().then((paid) => paywallCheckBoot().then((walled) => {" in APP, \
         "opening the site does not ask Stripe"
+    boot = _body(APP, "async function paywallCheckBoot(")
+    assert boot.count("await paywallCheck(1)") == boot.count("paywallCheck(") == 2, "each asking is an open's"
     assert "const walled = await paywallCheck(1);" in _body(APP, "async function acctLandAfterAuth("), \
         "signing in does not ask Stripe"
     ret = _body(APP, "function refreshOnReturn(")

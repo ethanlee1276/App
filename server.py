@@ -2159,7 +2159,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._clock = (time.perf_counter(), time.thread_time(), time.process_time())  # _send (steps AFL, AGK)
         parsed = urlparse(self.path)
-        self.rfile = _Body(self.rfile, self.connection, self._client_ip())
+        if getattr(self, "connection", None) is not None:      # none in a test that hands a body straight in
+            self.rfile = _Body(self.rfile, self.connection, self._client_ip())
         # The billing webhook (/api/billing/webhook — Stripe; Paddle is
         # retired, audit E-19) is exempt from the rate limiter below: it is
         # authenticated by signature, and a retry burst during an incident
