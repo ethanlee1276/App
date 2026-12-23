@@ -450,18 +450,39 @@ def quiet_now(now: _dt.datetime | None = None) -> bool:
     return h >= QUIET[0] or h < QUIET[1]
 
 
-#: What each of the desk's own phones has been shown, newest last (in memory; `latest_for`).
+#: What each of the desk's own phones has been shown, newest last, and what it was knocked for and has not asked about
+#: yet (both in memory; `latest_for`).
 _SHOWN: dict = {}
+_OWED: dict = {}
 _SHOWN_LOCK = threading.Lock()
 SHOWN_KEPT = 60
 
 
+def owe(phone: str, ids: list, desk: bool = False) -> None:
+    """These are what the phone is about to be knocked for, one knock each: they go before anything else it could be
+    shown. What it has seen is not enough to go by: an alert shown before a restart, or while no hourly line was in the
+    queue, came round again at nine and took the knock of one held since midnight. ``desk``: with the hourly line, a new
+    list; any other knock of such a phone joins the list it has, and a phone with none keeps none."""
+    with _SHOWN_LOCK:
+        if not desk and phone not in _OWED:
+            return
+        was = [] if desk else _OWED.pop(phone)
+        _OWED.pop(phone, None)
+        _OWED[phone] = (was + [str(i) for i in ids])[-SHOWN_KEPT:]
+        while len(_OWED) > SHOWN_KEPT:
+            _OWED.pop(next(iter(_OWED)))
+
+
 def _show_once(phone: str, msgs: list) -> dict:
-    """The newest of ``msgs`` (newest first) this phone has not been shown, and note it; the newest when it has seen all."""
+    """The newest of ``msgs`` (newest first) this phone was knocked for; else the newest it has not been shown; else the
+    newest. Noted, so the next knock is the next one."""
     key = lambda m: (str(m.get("id") or ""), float(m.get("at") or 0))  # noqa: E731
     with _SHOWN_LOCK:
-        seen = _SHOWN.setdefault(phone, [])
-        pick = next((m for m in msgs if key(m) not in seen), msgs[0])
+        seen, owed = _SHOWN.setdefault(phone, []), _OWED.get(phone) or []
+        pick = next((m for m in msgs if key(m)[0] in owed), None) \
+            or next((m for m in msgs if key(m) not in seen), msgs[0])
+        if key(pick)[0] in owed:
+            owed.remove(key(pick)[0])
         seen.append(key(pick))
         del seen[:-SHOWN_KEPT]
         while len(_SHOWN) > SHOWN_KEPT:
@@ -581,6 +602,7 @@ def send(conn, msgs: list, knock=webpush.knock, apns=webpush.apns_send, log=prin
         else:
             # One knock is enough: the worker shows the newest message it wants.
             out = mine[-1:]
+            owe(endpoint, [out[0]["id"]])
             codes = [knock(endpoint, k, topic=mine[-1]["id"].replace(":", "-"))]
         if all(c in (200, 201) for c in codes):
             stats["sent"] += 1

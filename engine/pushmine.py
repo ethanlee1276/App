@@ -856,7 +856,9 @@ def flush(conn, knock=webpush.knock, apns=webpush.apns_send, vapid: dict | None 
             else:
                 # One knock says "ask me what is new". With the owner's hourly line among them it is one each, and
                 # the phone is shown each once (pushalerts.latest_for).
-                each = want if any(m["kind"] == PA.HOURLY for m in want) else want[-1:]
+                desk = any(m["kind"] == PA.HOURLY for m in want)
+                each = want if desk else want[-1:]
+                PA.owe(endpoint, [m["id"] for m in each], desk=desk)
                 codes = [knock(endpoint, k, topic=m["id"].replace(":", "-")[:32]) for m in each]
             if all(c in (200, 201) for c in codes):
                 stats["sent"] += 1

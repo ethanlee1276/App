@@ -404,7 +404,7 @@ def test_the_hourly_line_hides_no_other_alert():
     with Box() as b:
         b.phone(b.owner)
         was, PA.LATEST = PA.LATEST, b.d / "latest.json"
-        PA._SHOWN.clear()
+        PA._SHOWN.clear(), PA._OWED.clear()
         phone, shown = b.conn.execute("SELECT endpoint FROM push_subs").fetchone()[0], []
 
         def minute(at):
@@ -432,13 +432,44 @@ def test_the_hourly_line_hides_no_other_alert():
             assert sorted(minute(nine + H)) == ["bet:1", "owner:hour:10"], shown
             assert PA.latest_for(PA.subscription(b.conn, phone), now=nine + H, phone=phone,
                                  mine=PM.mine(b.conn, b.owner, nine + H))["tag"] == "bet:1", "all seen: the newest"
+            # What it saw before a restart, or while no hourly line was about, takes no other's place at nine.
+            b.conn.execute("UPDATE push_subs SET topics = 'posted,settled,bets'")
+            for forget in (True, False):
+                held = nine + 24 * H - 9.5 * H + (0 if forget else 24 * H)           # half past eleven at night
+                PM.tell(b.conn, b.owner, f"owner:grading:{forget}", PA.ACCOUNT, "Grading stopped", "b", "/", now=held)
+                PM.tell(b.conn, b.owner, f"won:{forget}", "bets", "Won", "b", "/", ttl="settled", now=held + 3.5 * H)
+                if forget:
+                    PM.tell(b.conn, b.owner, "owner:hour:3am", PA.HOURLY, "3 AM", "b", "/#owner", now=held + 3.5 * H - 1)
+                assert f"won:{forget}" in minute(held + 3.5 * H), shown
+                if forget:
+                    PA._SHOWN.clear(), PA._OWED.clear()
+                else:
+                    b.conn.execute("DELETE FROM push_mine WHERE id LIKE 'owner:hour:%'")
+                PM.tell(b.conn, b.owner, f"owner:hour:9:{forget}", PA.HOURLY, "9 AM", "b", "/#owner", now=held + 9.5 * H - 1)
+                assert sorted(minute(held + 9.5 * H)) == [f"owner:grading:{forget}", f"owner:hour:9:{forget}"], (forget, shown)
+            # Nor does the site's own alert, knocked for a moment before.
+            late = nine + 72 * H
+            PM.tell(b.conn, b.owner, "owner:stale", PA.ACCOUNT, "A board is stale", "b", "/", now=late - 5 * H)
+            PM.tell(b.conn, b.owner, "owner:hour:late", PA.HOURLY, "9 AM", "b", "/#owner", now=late - 1)
+            PA._save(PA.LATEST, {"messages": [{"id": "settled:x", "kind": "settled", "title": "Last night", "body": "b",
+                                               "url": "/", "at": int(late) + 1}]})
+            PA._SHOWN.clear()
+            assert sorted(minute(late + 2)) == ["owner:hour:late", "owner:stale"], shown
+            # A knock the phone never asked about takes nobody's place later: the site's alert is shown on its own.
+            PA.owe(phone, ["owner:hour:late"], desk=True)
+            shown.clear()
+            PA.send(b.conn, PA._load(PA.LATEST)["messages"], vapid={"k": 1}, apns_cfg={}, now_s=late + 3,
+                    knock=lambda e, _k, topic="": shown.append(PA.latest_for(
+                        PA.subscription(b.conn, e), now=late + 3, mine=PM.mine(b.conn, b.owner, late + 3), phone=e)["tag"]) or 201)
+            assert shown == ["settled:x"], shown
+            PA.LATEST.unlink()
             # A reader's phone is knocked once and shown the newest, as it always was.
             b.phone(b.other)
             for k in (1, 2):
                 PM.tell(b.conn, b.other, f"mine:{k}", PA.ACCOUNT, "t", "b", "/", now=nine + H + k)
             knocks = []
             PM.flush(b.conn, knock=lambda e, k, topic="": knocks.append(topic) or 201, vapid={"k": 1}, apns_cfg={}, now=nine + H + 9)
-            assert knocks == ["mine-2"], knocks
+            assert knocks == ["mine-2"] and list(PA._OWED) == list(PA._SHOWN) == [phone], (knocks, PA._OWED)
         finally:
             PA.LATEST = was
     assert 'phone=endpoint if sub else ""' in READ("server.py")
