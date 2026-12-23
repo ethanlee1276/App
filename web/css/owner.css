@@ -31,6 +31,13 @@
 .od-bars { display: flex; align-items: flex-end; gap: 3px; height: 54px; margin: 4px 0 8px; }
 .od-bars i { flex: 1; min-width: 0; border-radius: 4px 4px 2px 2px; background: color-mix(in oklab, var(--brand) 70%, transparent); }
 .od-bars i:last-child { background: var(--brand); }
+/* A day of hours (engine/ownerhours): 24 bars, an hour nobody counted a line on the floor, the first and last hour named. */
+.od-hrs { height: 72px; gap: 2px; margin: 14px 0 4px; }
+.od-hrs i.gap { height: 2px; border-radius: 1px; background: color-mix(in oklab, var(--text) 18%, transparent); }
+.od-axis { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: var(--fs-xs); color: var(--text-mute); }
+.od-hrs-all { margin: 0 0 8px; }
+.od-hrs-all .od-tbl th, .od-hrs-all .od-tbl td { padding-left: 3px; padding-right: 3px; }
+.od-hrs-all summary { cursor: pointer; padding: 8px 0; font-size: var(--fs-sm); font-weight: 700; }
 .od-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .od-tbl th, .od-tbl td { padding: 7px 4px; text-align: right; border-top: var(--hairline) solid var(--border-soft);
   font-variant-numeric: tabular-nums; white-space: nowrap; }

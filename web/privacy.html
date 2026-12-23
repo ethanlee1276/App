@@ -32,7 +32,7 @@
         scripts.</b> We count how the site is used — visits, which pages and
         games are opened, questions asked in Ask, bets put in My Bets, alerts
         turned on and sent, limits and breaks set, plan buttons pressed, and
-        trials and subscriptions started or ended — as daily totals only. The
+        trials and subscriptions started or ended — as hourly and daily totals only. The
         totals carry no cookie, no identifier and no IP address, and cannot
         say what any one person did. Nothing on this site follows you anywhere
         else.</li>
@@ -224,10 +224,18 @@
         event name, the name of the page (or, for a few events, one detail of
         it: a game’s league, how a bet was put in My Bets, what the “Make it
         yours” card was answered with), a broad source (direct, search,
-        social, another site, a campaign link, or one of our alerts) and
+        social — Instagram, X, TikTok and YouTube each by name — another
+        site, a campaign link, or one of our alerts) and
         whether the visitor was signed in or subscribed, with a count; and
         how many alerts reached phones, by kind (picks up, a final score
         and so on), as a count. No identifier of any kind.</li>
+      <li><b>Each hour’s totals</b>, for the site’s owner
+        (<code>desk_hours</code>): how many visits, how many browsers and how
+        many of them were signed in, where the visits came from, and how many
+        log-ins, new accounts and plans or trials there were. Kept 35 days.
+        So that a browser counts once an hour and not once a page, it
+        remembers the last hour and day it was counted (§5) and tells us only
+        that this is its first time in that hour or that day.</li>
     </ul>
 
     <h3>2.6 Crash reports</h3>
@@ -683,7 +691,8 @@
     <p>Some preferences (theme, bankroll display), the profiles you
       opened from Social’s Search (its Recent list: a username, display
       name and colour, eight at most), a pick’em group’s invite you opened
-      before you could join it (until you join) and how many times this phone has
+      before you could join it (until you join), the last hour and day this
+      browser was counted (§2.5) and how many times this phone has
       asked you to turn alerts on, and when it last did (so it asks three
       times at most, two weeks apart) are kept in your browser’s local
       storage. That never leaves your device and we cannot read it.</p>

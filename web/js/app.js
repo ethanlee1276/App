@@ -18546,6 +18546,17 @@ const AN_SEARCH = ["google.", "bing.com", "duckduckgo.com", "search.yahoo.com", 
   "search.brave.com", "yandex.", "baidu.com"];
 const AN_SOCIAL = ["instagram.com", "facebook.com", "fb.com", "t.co", "twitter.com", "x.com", "tiktok.com",
   "reddit.com", "youtube.com", "discord.com", "snapchat.com", "threads.net", "linkedin.com"];
+// The networks the site posts on, each counted by its own name so the owner
+// can tell which posts bring people; every other one stays "social". By the
+// address a link was followed from, by the mark a link of ours carries
+// (utm_source), and, inside the apps' own browsers, which often send no
+// address at all, by the browser's own name. The name alone goes out.
+const AN_NETS = { "instagram.com": "instagram", "com.instagram.android": "instagram",
+  "t.co": "x", "x.com": "x", "twitter.com": "x", "com.twitter.android": "x",
+  "tiktok.com": "tiktok", "com.zhiliaoapp.musically": "tiktok",
+  "youtube.com": "youtube", "youtu.be": "youtube", "com.google.android.youtube": "youtube" };
+const AN_UTM = { instagram: "instagram", ig: "instagram", x: "x", twitter: "x", tiktok: "tiktok", youtube: "youtube" };
+const AN_INAPP = [[/\bInstagram\b/, "instagram"], [/\bTwitter/, "x"], [/\b(?:musical_ly|BytedanceWebview|TikTok)/, "tiktok"]];
 let _anQueue = [];
 let _anSrc = "";
 let _anFrom = "";
@@ -18566,9 +18577,16 @@ function anSource() {
   try {
     if (_anAlert) return "alert";
     const q = new URLSearchParams(location.search);
-    if (q.get("utm_source") || q.get("utm_campaign")) return "campaign";
+    const utm = String(q.get("utm_source") || "").toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(AN_UTM, utm)) return AN_UTM[utm];
+    if (utm || q.get("utm_campaign")) return "campaign";
     const host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, "") : "";
-    if (!host || host === location.hostname.replace(/^www\./, "")) return "direct";
+    if (!host || host === location.hostname.replace(/^www\./, "")) {
+      const app = AN_INAPP.find(([re]) => re.test(String(navigator.userAgent || "")));
+      return app ? app[1] : "direct";
+    }
+    const net = Object.keys(AN_NETS).find((d) => host === d || host.endsWith(`.${d}`));
+    if (net) return AN_NETS[net];
     const is = (list) => list.some((d) => host === d || host.endsWith(`.${d}`) || (d.endsWith(".") && host.includes(d)));
     if (is(AN_SEARCH)) return "search";
     if (is(AN_SOCIAL)) return "social";
@@ -18599,6 +18617,27 @@ function track(e, page) {
   if (_anQueue.length < AN_QUEUE_MAX) _anQueue.push([e, page]);
 }
 
+/* Somebody is here: once an hour for this browser, so the owner's hours can
+   say people and not only visits (engine/ownerhours). The browser keeps the
+   last hour and day it said so in its own storage; what goes out is "first
+   time this hour" or "first time today", and nothing that could tell one
+   browser from another. Asked when the page opens and each minute it is in
+   front of somebody (js/here.js). */
+const AN_ON_KEY = "qb.on";
+let _anOn = "";                  // the same, where storage is blocked: this page's life
+function anPerson() {
+  if (!_pwStatus || _pwStatus.analytics !== true) return;
+  let was = _anOn;
+  try { was = localStorage.getItem(AN_ON_KEY) || was; } catch (e) { /* memory, then */ }
+  const hour = new Date().toISOString().slice(0, 13);
+  const [h, d] = String(was).split("|");
+  if (h === hour) return;
+  const day = etToday();
+  _anOn = `${hour}|${day}`;
+  try { localStorage.setItem(AN_ON_KEY, _anOn); } catch (e) { /* memory, then */ }
+  anSend("person", d === day ? "hour" : "new");
+}
+
 // The server has answered: send what waited, or drop it. One visit a tab.
 function anFlush() {
   if (!_pwStatus || typeof _pwStatus.analytics !== "boolean") return;
@@ -18611,6 +18650,7 @@ function anFlush() {
     try { counted = sessionStorage.getItem("qb.visit") === "1"; sessionStorage.setItem("qb.visit", "1"); } catch (e) { /* counted once in memory */ }
     if (!counted) anSend("visit", state.view);
   }
+  anPerson();
   // A bare address shows the default page without ever switching to it,
   // so the page a visit lands on is counted here when nothing else did.
   if (!_anLanded) {

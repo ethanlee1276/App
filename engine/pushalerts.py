@@ -76,6 +76,10 @@ PERSONAL = ("watches", "bets", "clutch", "finals", "lineup", "karma", "mentions"
 #: you (Ethan, 2026-10-29: this audience reads its notifications, not its
 #: email). Never promotional, so a weekly limit leaves it alone.
 ACCOUNT = "account"
+#: The hour's visits, to the site's owner alone (engine/ownerhours): queued only for the accounts the desk opens for,
+#: switched on the desk, and no choice in anybody's list. It uses up none of the phone's day (DAY_CAP), and is not
+#: one of the alerts the site counts as sent to its readers.
+HOURLY = "hourly"
 #: The boards, as the site names them, plus hockey (digest predates it).
 LEAGUES = tuple((s, f, label) for s, f, label in digest.BOARDS) + (("nhl", "nhl.json", "NHL"),)
 SCAN_EVERY_S = 300
@@ -317,7 +321,7 @@ def subscription(conn, endpoint: str) -> dict | None:
 def wants(sub_topics: str, sub_leagues: str, msg: dict) -> bool:
     # A membership notice is only ever queued for the member's own phones
     # (engine/pushmine.flush picks them by account), and every one wants it.
-    if msg.get("kind") == ACCOUNT:
+    if msg.get("kind") in (ACCOUNT, HOURLY):
         return True
     if msg.get("kind") not in str(sub_topics).split(","):
         return False
@@ -484,7 +488,7 @@ def counted(msgs: list) -> None:
     (engine/analytics: nothing while it is switched off, never a person)."""
     try:
         from engine import analytics
-        for kind in {str(m.get("kind") or "") for m in msgs or []}:
+        for kind in {str(m.get("kind") or "") for m in msgs or []} - {HOURLY}:
             analytics.record("push_sent", page=kind)
     except Exception:                                         # noqa: BLE001 — a count is never worth an alert
         pass

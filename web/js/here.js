@@ -42,6 +42,8 @@
   let last = "";
   const tell = (force) => {
     if (document.visibilityState === "hidden") return;
+    // Still here as the hour turns: counted once in it (app.js anPerson).
+    if (typeof anPerson === "function") anPerson();
     const w = where();
     const key = `${w.view}|${w.detail}`;
     if (!force && key === last) return;

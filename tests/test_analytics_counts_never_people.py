@@ -83,7 +83,8 @@ def test_off_by_default_and_the_policy_still_says_so():
     # flipped on the box, so the page never counts something the policy
     # does not say. What it must still never claim is that it counts people.
     privacy = (ROOT / "web" / "privacy.html").read_text()
-    assert "as daily totals only" in privacy and "analytics.counts" in privacy
+    # Hourly too since the owner's hour-by-hour desk (engine/ownerhours, 23 December 2026).
+    assert "as hourly and daily totals only" in privacy and "analytics.counts" in privacy
     assert "cannot say\n        what any one person did" in privacy or "cannot say what any one person did" in " ".join(privacy.split())
     assert "We run no analytics, no advertising" not in privacy
 
@@ -217,6 +218,8 @@ def _node(js):
       globalThis.fetch = (url, opt) => { sent.push([url, JSON.parse(opt.body)]); return Promise.resolve({}); };
       const store = {};
       globalThis.sessionStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+      globalThis.localStorage = { getItem: (k) => store["l." + k] ?? null, setItem: (k, v) => { store["l." + k] = String(v); } };
+      const etToday = () => "2026-12-23";
       globalThis.location = { search: "", hostname: "qellysbook.com" };
       globalThis.document = { referrer: "" };
       let _pwStatus = null;
@@ -248,10 +251,12 @@ def test_the_page_sends_nothing_until_the_server_says_on():
         return
     assert got["before"] == 0 and got["off"] == 0, "queued, then thrown away when the answer is no"
     assert got["sent"] == [["/api/event", {"e": "visit", "page": "home", "src": "direct"}],
+                           ["/api/event", {"e": "person", "page": "new", "src": "direct"}],
                            ["/api/event", {"e": "view", "page": "home", "src": "direct"}],
                            ["/api/event", {"e": "view", "page": "record", "src": "direct"}],
                            ["/api/event", {"e": "checkout_click", "page": "prop", "src": "direct"}]], \
-        "one visit a tab, the page it landed on (a bare address never switches to it), then what waited, " \
+        "one visit a tab, one person an hour a browser (test_the_owner_hears_the_hours_visits), the page it " \
+        "landed on (a bare address never switches to it), then what waited, " \
         "then the rest — an event, a page name and a bucket, nothing else"
 
 
@@ -263,7 +268,9 @@ def test_where_a_visit_came_from_is_a_bucket_never_the_address():
               at("https://www.google.com/", "?utm_source=ig&utm_campaign=launch"), at("not a url")];""")
     if got is None:
         return
-    assert got == ["direct", "direct", "search", "social", "social", "referral", "campaign", ""]
+    # The networks the site posts on go by their own names (test_the_owner_hears_the_hours_visits), a link of ours
+    # marked for one (?utm_source=ig) included; the address itself still never leaves the page.
+    assert got == ["direct", "direct", "search", "instagram", "x", "referral", "instagram", ""]
 
 
 def test_the_views_the_ask_and_the_plan_button_are_counted_where_they_happen():

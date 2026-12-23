@@ -16,7 +16,8 @@ switch and the new wording go live together.
 
 WHAT IS KEPT, when on: one row per (day, event, page, source, who) and a
 count. No user id, no IP address, no cookie, no URL or referrer, no device,
-no time finer than the day. `source` is a coarse bucket the page works out
+no time finer than the day (the owner's hours, engine/ownerhours, are the
+difference between two readings of these totals an hour apart: totals too). `source` is a coarse bucket the page works out
 from where the visit came from (direct · search · social · referral ·
 campaign); `who` is the server's own reading of the request (visitor ·
 member · subscriber). Nothing here can say what one person did.
@@ -63,6 +64,10 @@ CLIENT_EVENTS = ("visit", "view", "ask", "checkout_click",
                  # The second paper's (the ESPN Playbook): "Make it yours"
                  # answered (what they are here for), a limit or break set.
                  "onboarding", "limit_set",
+                 # This browser's first time here this hour ("hour") or today
+                 # ("new"), by its own memory of when it last said so: people,
+                 # for the owner's hours, without an identifier (engine/ownerhours).
+                 "person",
                  # A live game opened as the phone's second screen (detail.js).
                  "second_screen", "sample_trial_click")
 #: What only the server knows: a Stripe status change (see transition()).
@@ -72,6 +77,8 @@ SERVER_EVENTS = ("trial_started", "subscribed", "trial_converted", "canceled", "
                  "push_sent")
 EVENTS = CLIENT_EVENTS + SERVER_EVENTS
 SOURCES = ("direct", "search", "social", "referral", "campaign",
+           # The networks the site posts on, each by name (js/app.js AN_NETS).
+           "instagram", "x", "tiktok", "youtube",
            # A visit opened by tapping one of our alerts (sw.js and the iOS
            # app add ?from=alert to the address the alert opens).
            "alert")

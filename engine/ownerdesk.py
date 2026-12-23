@@ -908,7 +908,9 @@ def retention(conn, now: float | None = None) -> dict:
 # --- the owner's own switches, and the morning summary ---------------------------------------
 #: What the owner has switched on the desk (data/cache: gitignored, the box's own).
 PREFS_PATH = ROOT / "data" / "cache" / "owner_desk.json"
-PREFS = {"morning": True}
+PREFS = {"morning": True,
+         # The hour's visits, pushed every hour (engine/ownerhours), and whether the night's hours go too.
+         "hourly": True, "hourly_night": True}
 #: The morning summary goes from this hour, Eastern (engine/owneralerts.morning_pass).
 MORNING_HOUR = 8
 
@@ -1167,7 +1169,7 @@ def desk(conn, lconn=None, now: float | None = None) -> dict:
                 "health": h, "needs": _section(_needs, h, t), "alerts": _section(_alerts, conn),
                 "community": _section(community, conn, t), "reports": _section(reports, conn),
                 "switches": _section(switches), "notice": _section(_notice),
-                "usage": _section(usage, t), "trend": _section(_trend, conn, t),
+                "usage": _section(usage, t), "hours": _section(_hours, conn, t), "trend": _section(_trend, conn, t),
                 "retention": _section(retention, conn, t), "prefs": _section(prefs),
                 "morning": _section(morning, conn, lconn, t), "run_next": _section(run_next),
                 "weekly": h.get("weekly") if isinstance(h, dict) else None,
@@ -1349,6 +1351,11 @@ def run_next(path=None) -> dict:
     items = [i for i in items if i["commands"]]
     hit = _re.search(r"Last updated (\d{4}-\d{2}-\d{2})", text)
     return {"items": items[:RUN_NEXT_MAX], "n": len(items), "updated": hit.group(1) if hit else ""}
+
+
+def _hours(conn, t: float) -> dict:
+    from . import ownerhours as OH
+    return OH.desk(conn, t)
 
 
 def _trend(conn, t: float) -> dict:
