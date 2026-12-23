@@ -40,6 +40,7 @@
     "tests/test_forgot_password.py",
     "tests/test_gate_leak.py",
     "tests/test_load_shedding.py",
+    "tests/test_nobody_keeps_paid_access_without_paying.py",
     "tests/test_passkeys.py",
     "tests/test_public_server.py",
     "tests/test_social.py",
