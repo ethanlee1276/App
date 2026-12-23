@@ -28,6 +28,7 @@
     "tests/test_nba_recap.py",
     "tools/nba_recap.py",
     "web/js/recap-nba.js",
+    "web/recap-nba-0022600421.html",
     "web/recap-nba-0041500407.html"
   ],
   "codex/nfl-post": [
