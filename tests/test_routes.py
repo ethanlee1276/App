@@ -232,6 +232,36 @@ def test_a_shared_link_is_looked_up_not_searched_for():
         shutil.rmtree(os.path.dirname(web), ignore_errors=True)
 
 
+def test_a_link_checker_asking_for_headers_alone_is_told_the_page_is_there():
+    """23 December 2026: HEAD /record, /nfl and every /player link answered 404 while the page itself opened, so a
+    tool that checks a link before posting it could call the owner's own links broken."""
+    import http.client
+    import threading
+    import server
+    srv = server.BoundedHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def head(path):
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+        c.request("HEAD", path)
+        r = c.getresponse()
+        got = r.status, r.getheader("Content-Type"), r.read()
+        c.close()
+        return got
+    try:
+        for path in ("/record", "/nfl", "/nfl/", "/player/lebron-james", "/game/ne-sea-0909", "/pick/a-b", "/sim/x"):
+            assert head(path) == (200, "text/html; charset=utf-8", b""), (path, head(path))
+        for path in ("/nosuchpage", "/player", "/player/a/b", "/js/gone.js", "/record/gone.png", "/data/gone.json"):
+            assert head(path)[0] == 404, path
+        assert head("/index.html")[0] == 200
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    # The shape says what the lookup says, wherever the lookup needs no file.
+    for path in [f"/{n}" for n in routes.SECTIONS] + ["/player/x", "/game/x", "/pick/x", "/sim/x", "/", "/zz", "/zz/x"]:
+        assert routes.is_address(path) == (routes.resolve(path) is not None), path
+
+
 # --- what is and is not a route ----------------------------------------------
 
 def test_an_unknown_path_is_not_a_route():

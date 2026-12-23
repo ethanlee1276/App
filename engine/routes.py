@@ -503,6 +503,15 @@ def section_meta(name: str) -> dict:
     }
 
 
+def is_address(path: str) -> bool:
+    """Whether `path` is one of ours by its shape alone, no file read: what `resolve` opens, but for a live game's page,
+    where the game has to be one we know."""
+    segs = [s for s in str(path or "").split("/") if s]
+    if len(segs) == 1:
+        return segs[0].lower() in SECTIONS
+    return len(segs) == 2 and segs[0].lower() in ("player", "game", "pick", "sim")
+
+
 def resolve(path: str, web: Path = WEB) -> dict | None:
     """A URL path → what to render, or None when this is not our route.
 

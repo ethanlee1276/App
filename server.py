@@ -8235,8 +8235,17 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             path = "/index.html"
         target = (WEB / path.lstrip("/")).resolve()
         if not target.is_relative_to(WEB.resolve()) or not target.is_file():
-            self.send_response(404)
-            self.send_header("Content-Length", "0")
+            # A real address (/record, /player/<name>) is a page, and a link checker that asks for the headers alone
+            # was told it does not exist (23 December 2026). By its shape: who the name is costs nothing here.
+            page = "." not in path.rsplit("/", 1)[-1] and routes.is_address(path)
+            self.send_response(200 if page else 404)
+            if page:
+                self.send_header("Content-Type", CONTENT_TYPES[".html"])
+                self.send_header("Cache-Control", "no-store")
+                for name, value in SECURITY_HEADERS:
+                    self.send_header(name, value)
+            else:
+                self.send_header("Content-Length", "0")
             self.end_headers()
             return
         st = target.stat()
