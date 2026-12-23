@@ -493,6 +493,8 @@ function odHoursHTML(x, prefs) {
       odTile(odN(live ? live.visits : null), live ? `Visits since ${escapeHtml(live.since)}` : "Visits this hour")}</div>
     ${x.yesterday_kept ? `<p class="od-note">Yesterday: ${odN(y.fresh)} people, ${odN(y.visits)} visits, ${odN(y.accounts)} new accounts${
       x.yesterday_kept < 24 ? ` (${odN(x.yesterday_kept)} of its hours were counted)` : ""}.</p>` : ""}
+    ${t.busy ? `<p class="od-live warn">The site was too busy to answer ${odN(t.busy)} requests today. Those people saw a busy message and
+      are in none of the counts here.</p>` : ""}
     ${bars || `<p class="od-note">The first full hour draws here once it ends.</p>`}
     ${table}${src ? `<h3 class="wo-h">Where today’s visits came from</h3><ul class="od-list">${src}</ul>` : ""}
     <div class="od-form-row">${sw("hourly", on, "Turn the hourly alert off", "Turn the hourly alert on")}${

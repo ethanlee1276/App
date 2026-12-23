@@ -8518,6 +8518,8 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         super().__init__(*a, **kw)
         self._slots = threading.Semaphore(MAX_INFLIGHT)
         self.shed = 0
+        from engine import ownerhours
+        self._turned_away = ownerhours.turned_away             # said in the owner's hourly line and on the desk
         # A thread that dies leaves a line in the site's own record
         # (engine/bugscan): the journal is not readable to the weekly scan.
         from engine import bugscan
@@ -8536,6 +8538,7 @@ class BoundedHTTPServer(ThreadingHTTPServer):
     def process_request(self, request, client_address):
         if not self._slots.acquire(blocking=False):
             self.shed += 1
+            self._turned_away()
             try:
                 request.sendall(_BUSY)
             except Exception:                                # noqa: BLE001

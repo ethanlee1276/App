@@ -24,6 +24,11 @@ read off the tables and the log that already hold them, by their time.
              visit came from
   log-ins    passwords, passkeys and phone codes accepted (engine/seclog)
   accounts, trials   made and started in the hour
+  too busy   requests turned away because every one of the server's answer
+             slots was taken (server.BoundedHTTPServer says so here as it
+             happens). Those people are in none of the counts above, so a
+             rush the site could not carry would read as a quiet hour. Kept
+             in memory: a restart forgets the hour under way's
 
 WHAT IS KEPT. `desk_hours`: one row an hour, totals only, KEEP_DAYS days. No
 account, address, browser or page is in it (Privacy Policy §2.5).
@@ -61,7 +66,7 @@ SOURCE_WORDS = {"instagram": "Instagram", "x": "X", "tiktok": "TikTok", "youtube
 SOURCES_SAID = 4
 #: The service worker shows this much of a push (web/sw.js).
 BODY_MAX = 200
-COLS = ("visits", "member_visits", "people", "members", "fresh", "views", "reports", "logins", "accounts", "trials")
+COLS = ("visits", "member_visits", "people", "members", "fresh", "views", "reports", "logins", "accounts", "trials", "busy")
 #: The columns that are differences of analytics' running totals.
 COUNTED = COLS[:7]
 
@@ -195,8 +200,25 @@ def _between(conn, table: str, col: str, a: float, b: float) -> int:
         return 0
 
 
+#: Requests turned away, by the second. One thread writes it (the one that takes connections in).
+_BUSY: dict = {}
+_BUSY_KEPT_S = 2 * 86400
+
+
+def turned_away(now: float | None = None) -> None:
+    s = int(time.time() if now is None else now)
+    if s not in _BUSY:
+        for old in [k for k in _BUSY if k < s - _BUSY_KEPT_S]:
+            del _BUSY[old]
+    _BUSY[s] = _BUSY.get(s, 0) + 1
+
+
+def busy(a: float, b: float) -> int:
+    return sum(n for s, n in list(_BUSY.items()) if a <= s < b)
+
+
 def _rest(conn, a: float, b: float, seclog=None) -> dict:
-    return {"logins": logins(a, b, seclog), "accounts": _between(conn, "users", "created_at", a, b),
+    return {"busy": busy(a, b), "logins": logins(a, b, seclog), "accounts": _between(conn, "users", "created_at", a, b),
             "trials": _between(conn, "subscriptions", "started_at", a, b)}
 
 
@@ -303,6 +325,8 @@ def words(row: dict, today: dict | None = None, title: str = "") -> tuple[str, s
         parts.append(_n(row["trials"], "plan or trial", "plans or trials") + " started")
     if row["reports"]:
         parts.append(_n(row["reports"], "free report view"))
+    if row.get("busy"):
+        parts.append(f"too busy for {_n(row['busy'], 'request')}")
     body = " · ".join(parts)
     lines = [body]
     frm = sources_line(row.get("src") or {})

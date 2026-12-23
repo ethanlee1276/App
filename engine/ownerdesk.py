@@ -400,6 +400,9 @@ def health(now: float | None = None) -> dict:
         out["settled_ago_s"] = int(t - float(last)) if last else None
     except (OSError, ValueError, TypeError):
         out["settled_ago_s"] = None
+    # Requests turned away in the past hour because every answer slot was taken (engine/ownerhours).
+    from . import ownerhours as OH
+    out["busy"] = OH.busy(t - 3600, t + 1)
     # Odds credits this month (engine/oddsbudget's pool).
     try:
         from . import oddsbudget as OB

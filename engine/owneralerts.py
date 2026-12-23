@@ -58,6 +58,9 @@ STALE_H = 6
 GRADE_H = 2
 DISK_PCT = 90
 ODDS_LEFT = 2000
+#: Requests turned away in an hour before the owner hears of it (23 December 2026, the daily videos): a page asks for
+#: about eight, so this is a handful of people, not one blip.
+BUSY_N = 40
 CRASHES_24H = 50
 SERVER_ERRORS_24H = 25
 OWNER_EVERY_S = 15 * 60
@@ -118,6 +121,14 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
         out.append({"key": "disk", "title": f"The disk is {float(d['used_pct']):g}% full",
                     "body": f"{d.get('free_gb', '?')} GB left. A full disk took the site down on 1 November; "
                             "the desk has the details."})
+    try:
+        busy = int(h.get("busy") or 0)
+    except (TypeError, ValueError):
+        busy = 0
+    if busy >= BUSY_N:
+        out.append({"key": "busy", "title": f"The site was too busy for {busy:,} requests this past hour",
+                    "body": "Every answer slot was taken: a rush, or somebody hammering it. Those visitors saw a busy "
+                            "message and are not in the visit counts. The desk has the hour."})
     s = h.get("settled_ago_s")
     if s is not None and float(s) >= GRADE_H * 3600:
         out.append({"key": "grading", "title": f"Bets have not been graded in {_hours(float(s))} hours",

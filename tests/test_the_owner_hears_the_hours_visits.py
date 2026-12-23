@@ -128,7 +128,7 @@ def test_an_hour_is_the_difference_between_two_readings():
         row = b.close(T + H + 40)
         got = {k: row[k] for k in OH.COLS}
         assert got == {"visits": 4, "member_visits": 1, "people": 3, "members": 1, "fresh": 2, "views": 7, "reports": 4,
-                       "logins": 2, "accounts": 1, "trials": 0}, got
+                       "logins": 2, "accounts": 1, "trials": 0, "busy": 0}, got
         assert row["src"] == {"instagram": [3, 2], "x": [1, 0]}, row["src"]
         assert b.close(T + H + 100) is None, "once an hour"
         quiet = b.close(T + 2 * H + 5)
@@ -252,9 +252,58 @@ def test_the_iphone_app_hears_it_past_a_full_day_and_the_days_room_goes_to_the_r
         assert b.conn.execute("SELECT day_n FROM push_subs").fetchone()[0] == 1
 
 
+def test_a_rush_the_site_could_not_carry_is_said_and_not_read_as_a_quiet_hour():
+    """People turned away at the door are in no count, so a video that brought more than the site could answer read as
+    a quiet hour, and nobody was told (the traffic review, 23 December 2026)."""
+    import socket
+
+    import server as S
+    from engine import owneralerts as OA
+    OH._BUSY.clear()
+    srv = S.BoundedHTTPServer(("127.0.0.1", 0), S.Handler)
+    held = 0
+    try:
+        while srv._slots.acquire(blocking=False):
+            held += 1
+        for _ in range(3):
+            a, b = socket.socketpair()
+            srv.process_request(a, ("127.0.0.1", 1))
+            assert b" 503 " in b.recv(400).split(b"\r\n")[0], "told, and to come back"
+            b.close()
+        now = OH.time.time()
+        assert srv.shed == 3 and OH.busy(now - 60, now + 1) == 3
+        assert OD.health(now)["busy"] == 3
+    finally:
+        for _ in range(held):
+            srv._slots.release()
+        srv.server_close()
+        OH._BUSY.clear()
+    try:
+        with Box() as b:
+            b.phone(b.owner)
+            b.go(T + 5)
+            b.count("visit", n=6)
+            for k in range(1200):
+                OH.turned_away(T + 100 + k % 7)
+            assert OH.desk(b.conn, T + 900, b.db, b.sec)["today"]["busy"] == 1200, "on the desk as it happens"
+            b.go(T + H + 30)
+            assert "too busy for 1,200 requests" in b.queued()[0][3], b.queued()[0]
+            b.go(T + 2 * H + 30)
+            assert "busy" not in b.queued()[0][3], "that hour's, once"
+        OH.turned_away(T + 3 * 86400)
+        assert len(OH._BUSY) == 1, "two days kept, no more"
+    finally:
+        OH._BUSY.clear()
+    keys = lambda n: [p["key"] for p in OA.problems({"busy": n}, now=T)]  # noqa: E731
+    assert "busy" in keys(OA.BUSY_N) and "busy" not in keys(OA.BUSY_N - 1) and "busy" not in keys(None)
+
+
 def test_a_long_line_drops_whole_parts_and_never_a_number():
     row = dict({c: 1234567 for c in OH.COLS}, hour=T, since=T, until=T + H,
                src={s: [1234567, 1] for s in AN.SOURCES})
+    title, body = OH.words(row, dict(row, word="Today"))
+    assert len(body) <= OH.BODY_MAX and body.endswith("too busy for 1,234,567 requests"), body
+    row["busy"] = 0
     title, body = OH.words(row, dict(row, word="Today"))
     assert len(body) <= OH.BODY_MAX and body.endswith("Today: 1,234,567 people, 1,234,567 visits"), body
     assert OH.sources_line({"x": [2, 0], "direct": [9, 1], "": [5, 5], "search": [0, 4]}) == "direct 9, X 2"
