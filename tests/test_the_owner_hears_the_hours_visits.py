@@ -455,13 +455,22 @@ def test_the_hourly_line_hides_no_other_alert():
                                                "url": "/", "at": int(late) + 1}]})
             PA._SHOWN.clear()
             assert sorted(minute(late + 2)) == ["owner:hour:late", "owner:stale"], shown
-            # A knock the phone never asked about takes nobody's place later: the site's alert is shown on its own.
-            PA.owe(phone, ["owner:hour:late"], desk=True)
-            shown.clear()
-            PA.send(b.conn, PA._load(PA.LATEST)["messages"], vapid={"k": 1}, apns_cfg={}, now_s=late + 3,
-                    knock=lambda e, _k, topic="": shown.append(PA.latest_for(
-                        PA.subscription(b.conn, e), now=late + 3, mine=PM.mine(b.conn, b.owner, late + 3), phone=e)["tag"]) or 201)
-            assert shown == ["settled:x"], shown
+            # A knock the phone never asked about takes nobody's place later. The site's alerts are sent by the chores'
+            # process (launch._lane_child): this one hears of no knock, only that the phone asks.
+            def ask(at):
+                return PA.latest_for(PA.subscription(b.conn, phone), now=at, mine=PM.mine(b.conn, b.owner, at), phone=phone)["tag"]
+            PA.owe(phone, ["owner:stale"], late + 60, desk=True)
+            PA._save(PA.LATEST, {"messages": [{"id": f"settled:{n}", "kind": "settled", "title": "Last night", "body": "b",
+                                               "url": "/", "at": int(late) + at} for n, at in (("x", 1), ("y", 300))]})
+            assert [ask(late + 301), ask(late + 302)] == ["settled:y", "owner:stale"], "then the one it still waited for"
+            # Nor does one it was shown in the night, when the last hourly line had left the queue.
+            PM.tell(b.conn, b.owner, "won:late", "bets", "Won", "b", "/", ttl="settled", now=late + 3 * H)
+            assert minute(late + 3 * H) == ["won:late"], shown
+            PM.tell(b.conn, b.owner, "owner:hour:later", PA.HOURLY, "3 PM", "b", "/#owner", now=late + 6 * H - 2)
+            PA._save(PA.LATEST, {"messages": [{"id": "settled:z", "kind": "settled", "title": "Last night", "body": "b",
+                                               "url": "/", "at": int(late + 6 * H) - 1}]})
+            assert ask(late + 6 * H) == "settled:z", "its knock came before the hour's own"
+            assert minute(late + 6 * H + 1) == ["owner:hour:later"], "each once"
             PA.LATEST.unlink()
             # A reader's phone is knocked once and shown the newest, as it always was.
             b.phone(b.other)

@@ -858,7 +858,7 @@ def flush(conn, knock=webpush.knock, apns=webpush.apns_send, vapid: dict | None 
                 # the phone is shown each once (pushalerts.latest_for).
                 desk = any(m["kind"] == PA.HOURLY for m in want)
                 each = want if desk else want[-1:]
-                PA.owe(endpoint, [m["id"] for m in each], desk=desk)
+                PA.owe(endpoint, [m["id"] for m in each], t, desk=desk)
                 codes = [knock(endpoint, k, topic=m["id"].replace(":", "-")[:32]) for m in each]
             if all(c in (200, 201) for c in codes):
                 stats["sent"] += 1
