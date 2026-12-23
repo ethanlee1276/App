@@ -39,11 +39,25 @@
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
     } catch (e) { /* never worth an error */ }
   };
+  // Signed in, said once an hour like "here this hour" and kept beside it
+  // (qb.on's third part, which the next hour's own word drops). Its own
+  // word: whoever a video sends arrives signed out and joins a minute later.
+  let inAt = "";
+  const signedIn = () => {
+    if (typeof acctSignedIn !== "function" || !_pwStatus || _pwStatus.analytics !== true || !acctSignedIn()) return;
+    let on = "";
+    try { on = localStorage.getItem(AN_ON_KEY) || ""; } catch (e) { on = ""; }
+    const [h, d, was] = (on || _anOn).split("|");
+    if (was || inAt === h) return;
+    inAt = h;
+    try { localStorage.setItem(AN_ON_KEY, `${h}|${d}|in`); } catch (e) { /* this page's memory, then */ }
+    anSend("person", "in");
+  };
   let last = "";
   const tell = (force) => {
     if (document.visibilityState === "hidden") return;
     // Still here as the hour turns: counted once in it (app.js anPerson).
-    if (typeof anPerson === "function") anPerson();
+    if (typeof anPerson === "function") { anPerson(); signedIn(); }
     const w = where();
     const key = `${w.view}|${w.detail}`;
     if (!force && key === last) return;

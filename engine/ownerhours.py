@@ -9,8 +9,10 @@ WHERE EACH NUMBER COMES FROM. Nothing here counts anybody. The page already
 sends its counts to engine/analytics, which keeps a running total a day; an
 hour is the difference between two readings of those totals, so every visit
 lands in exactly one hour and a restart loses none (the last reading is kept
-beside the accounts, `desk_hour_mark`). New accounts, trials and log-ins are
-read off the tables and the log that already hold them, by their time.
+beside the accounts, `desk_hour_mark`). The reading is the one analytics took
+as the hour turned (`edge`), not the one a minute later when this looks: every
+page still open says it is here in between. New accounts, trials and log-ins
+are read off the tables and the log that already hold them, by their time.
 
   visits     a tab opened on the site (analytics' `visit`: once a tab)
   people     different browsers on the site in the hour (`person`). The
@@ -18,7 +20,10 @@ read off the tables and the log that already hold them, by their time.
              own storage, and says "first time this hour" (page `hour`) or
              "first time today" (page `new`): the server is told nothing
              that could tell two of them apart
-  signed in  the people who were signed in to an account
+  signed in  browsers with an account open at some time in the hour (page
+             `in`, said once an hour like the others: js/here.js). Its own
+             word and not the arrival's: nearly everybody a video sends
+             arrives signed out and makes the account a minute later
   new today  browsers here for the first time that day (`person`/`new`),
              which is what adds up to a day's people; each carries where the
              visit came from
@@ -93,19 +98,24 @@ def _utc_day(t: float) -> str:
     return _dt.datetime.fromtimestamp(t, _dt.timezone.utc).date().isoformat()
 
 
-def totals(since_day: str, path=None) -> dict:
+def totals(since_day: str, path=None, edge: int | None = None) -> dict:
     """analytics' totals from ``since_day`` on (its days are UTC), as
-    {day: {"visits": n, ..., "src": {source: [visits, new today]}}}."""
+    {day: {"visits": n, ..., "src": {source: [visits, new today]}}}: as they
+    stand, or as they stood when the clock hour ``edge`` began."""
     from . import analytics as AN
     p = Path(path or AN.DB_PATH)
     if not p.is_file():
         return {}
     conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)
     try:
-        rows = conn.execute("SELECT day, event, page, source, who, n FROM counts WHERE day >= ? AND event IN "
-                            "('visit', 'view', 'report_view', ?)", (since_day, PERSON)).fetchall()
+        rows = conn.execute("SELECT day, event, page, source, who, n FROM counts WHERE day >= ?", (since_day,)).fetchall()
     finally:
         conn.close()
+    # Asked after the table was read: a count that went in between has left its edge by now.
+    if edge is not None:
+        kept = AN.edge(edge, path)
+        if kept is not None and since_day >= _utc_day(edge - (AN.EDGE_DAYS - 1) * 86400):
+            rows = [r for r in kept if r[0] >= since_day]
     out: dict = {}
     for day, event, page, source, who, n in rows:
         d = out.setdefault(day, dict({c: 0 for c in COUNTED}, src={}))
@@ -115,9 +125,10 @@ def totals(since_day: str, path=None) -> dict:
             d["visits"] += n
             d["member_visits"] += n if inside else 0
             d["src"].setdefault(source or "", [0, 0])[0] += n
+        elif event == PERSON and page == "in":
+            d["members"] += n if inside else 0
         elif event == PERSON and page in ("hour", "new"):
             d["people"] += n
-            d["members"] += n if inside else 0
             if page == "new":
                 d["fresh"] += n
                 d["src"].setdefault(source or "", [0, 0])[1] += n
@@ -169,9 +180,9 @@ def _mark(conn) -> dict | None:
     return {"at": float(r[0]), "day": str(r[1]), "totals": got if isinstance(got, dict) else {}}
 
 
-def since_mark(mark: dict, t: float, path=None) -> tuple[dict, dict]:
-    """(what the page counted since the mark, today's totals as they stand)."""
-    got = totals(min(mark["day"], _utc_day(t)), path)
+def since_mark(mark: dict, t: float, path=None, edge: int | None = None) -> tuple[dict, dict]:
+    """(what the page counted since the mark, the totals of ``t``'s day): as they stand, or up to ``edge``."""
+    got = totals(min(mark["day"], _utc_day(t)), path, edge)
     out = _less(got.get(mark["day"]) or _empty(), mark["totals"])
     for day, d in got.items():
         if day > mark["day"]:
@@ -238,13 +249,13 @@ def close_hour(conn, now: float | None = None, path=None, seclog=None) -> dict |
         _save_mark(conn, t, today, totals(today, path).get(today) or _empty())
         conn.commit()
         return None
-    counted, standing = since_mark(mark, t, path)
-    row = dict(counted, hour=this - HOUR_S, since=mark["at"], until=t, **_rest(conn, mark["at"], t, seclog))
+    counted, standing = since_mark(mark, this, path, this)
+    row = dict(counted, hour=this - HOUR_S, since=mark["at"], until=this, **_rest(conn, mark["at"], this, seclog))
     conn.execute(f"INSERT OR REPLACE INTO desk_hours (hour, since, until, {', '.join(COLS)}, src) "
                  f"VALUES (?, ?, ?{', ?' * len(COLS)}, ?)",
                  (row["hour"], row["since"], row["until"], *[row[c] for c in COLS], json.dumps(row["src"])))
     conn.execute("DELETE FROM desk_hours WHERE hour < ?", (this - KEEP_DAYS * 86400,))
-    _save_mark(conn, t, _utc_day(t), standing)
+    _save_mark(conn, this, _utc_day(this), standing)
     conn.commit()
     return row
 
@@ -311,14 +322,16 @@ def sources_line(src: dict) -> str:
 
 
 def words(row: dict, today: dict | None = None, title: str = "") -> tuple[str, str]:
-    """An hour as a push says it: (title, body)."""
+    """An hour as a push says it: (title, body). Several hours, when ``title`` names them."""
     # A tab still open from before the page learned to say "person" sends
     # visits only: the visits head the line then, never "0 people".
     head = (_n(row["people"], "person", "people") if row["people"] or not row["visits"] else _n(row["visits"], "visit"))
     # Most members stay signed in for weeks, so the two are different numbers:
     # on the site with an account open, and logging in during the hour.
     parts = [_n(row["visits"], "visit"),
-             f"{row['members']:,} signed in" + (f" ({row['logins']:,} just logged in)" if row["logins"] else "")]
+             f"{row['members']:,} signed in" + (f" ({row['logins']:,} just logged in)" if row["logins"] else "")
+             # The same member here for five hours is in all five: log-ins add up, who was signed in does not.
+             if not title else f"{row['logins']:,} logged in"]
     if row["accounts"]:
         parts.append(_n(row["accounts"], "new account"))
     if row["trials"]:
@@ -367,17 +380,17 @@ def hour_pass(conn, now: float | None = None, path=None, seclog=None) -> int:
         if not PM.asked(conn, uid, PA.HOURLY):
             continue
         ended = row["hour"] + HOUR_S - 60                     # the ended hour's last minute
-        if not prefs["hourly_night"] and PA.quiet_for(conn, uid, t):
+        # The hour that ran up to the quiet ones is told as they begin: it is in no night's line.
+        asleep = not prefs["hourly_night"] and PA.quiet_for(conn, uid, ended)
+        if asleep and PA.quiet_for(conn, uid, t):
             continue
-        if not prefs["hourly_night"] and PA.quiet_for(conn, uid, ended):
-            title, body = _night(conn, uid, row)
-        else:
-            title, body = words(row, _today(conn, row, t))
+        title, body = _night(conn, uid, row) if asleep else words(row, _today(conn, row, t))
         # Only the newest is worth a phone's queue (pushmine.KEEP_PER_USER):
         # a day of these must not push the owner's own alerts out of it.
         conn.execute("DELETE FROM push_mine WHERE user_id = ? AND kind = ?", (uid, PA.HOURLY))
-        # A second older than whatever else this minute queued, so a phone
-        # that asks "what is new?" is shown the bet that settled first.
+        # A second older than whatever else this minute queued. With another
+        # alert it is a knock of its own, and the phone is shown each once
+        # (pushmine.flush, pushalerts.latest_for).
         told += bool(PM.tell(conn, uid, f"owner:hour:{row['hour']}", PA.HOURLY, title, body, "/#owner", now=t - 1))
     return told
 

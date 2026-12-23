@@ -91,7 +91,7 @@ class Box:
 
     def count(self, event, page="", source="direct", who="visitor", n=1, at=T):
         for _ in range(n):
-            assert AN.record(event, page, source, who, day=OH._utc_day(at), path=self.db)
+            assert AN.record(event, page, source, who, day=OH._utc_day(at), path=self.db, at=at)
 
     def login(self, at, kind="login", outcome="ok"):
         with self.sec.open("a") as fh:
@@ -116,7 +116,8 @@ def test_an_hour_is_the_difference_between_two_readings():
         b.count("visit", "home", "instagram", n=3)
         b.count("visit", "home", "x", "member")
         b.count("person", "new", "instagram", n=2)
-        b.count("person", "hour", "x", "subscriber")
+        b.count("person", "hour", "x")                        # came signed out...
+        b.count("person", "in", "x", "subscriber")            # ...and signed in here
         b.count("view", "record", n=7)
         b.count("view", "sample_nfl_instagram", "campaign", n=4)
         assert b.close(T + 1800) is None, "the hour is not over"
@@ -143,12 +144,12 @@ def test_no_visit_is_lost_or_counted_twice_over_midnight_and_a_stop():
         b.count("visit", n=6, at=m - 60)
         b.count("visit", n=2, at=m + 5)                       # the counts' new day, before the pass that closes the hour
         first = b.close(m + 30)
-        assert first["visits"] == 8 and OH.span(first) == "6–7 PM", (first["visits"], OH.span(first))
+        assert first["visits"] == 6 and OH.span(first) == "6–7 PM", (first["visits"], OH.span(first))
         b.count("visit", n=1, at=m + 60)
         # Nothing ran for three hours.
         b.count("visit", n=9, at=m + 100)
         late = b.close(m + 4 * H + 50)
-        assert late["visits"] == 10 and OH.span(late) == "7–11 PM", (late["visits"], OH.span(late))
+        assert late["visits"] == 12 and OH.span(late) == "7–11 PM", (late["visits"], OH.span(late))
         assert OH.summed(OH.rows(b.conn, m - H, m + 5 * H))["visits"] == 18, "every visit once"
         assert len(OH.rows(b.conn, m - H, m + 5 * H)) == 2, "the hours nobody was counting are not written as noughts"
         # A counts file replaced (a restore) starts again and never goes negative.
@@ -166,6 +167,7 @@ def test_the_line_goes_to_the_desks_phones_once_an_hour_and_to_nobody_elses():
         b.count("visit", "home", "direct", "member", n=11)
         b.count("person", "new", "instagram", n=38)
         b.count("person", "hour", "direct", "member", n=4)
+        b.count("person", "in", "direct", "member", n=4)
         b.login(T + 60)
         b.user("new@example.com", T + 90)
         assert b.go(T + H + 30) == 1
@@ -213,7 +215,7 @@ def test_through_the_night_or_one_line_for_it():
         assert b.go(ten + 11 * H + 5) == 1, "nine in the morning"
         title, body = b.queued()[-1][2:4]
         assert title == "Overnight, 11 PM to 9 AM: 7 visits", title
-        assert body.startswith("7 visits · 0 signed in") and "Busiest 12–1 AM, 5 visits" in body, body
+        assert body.startswith("7 visits · 0 logged in") and "Busiest 12–1 AM, 5 visits" in body, body
         assert b.go(ten + 12 * H + 5) == 1 and b.queued()[-1][2].startswith("9–10 AM:"), "then the hours again"
     assert PA.HOURLY not in PM.HELD, "the night's lines are not held to the morning one by one"
 
@@ -352,6 +354,50 @@ def test_the_minutes_pass_runs_it_with_or_without_a_phone():
         assert [r["hour"] for r in OH.rows(b.conn, T, T + H)] == [T]
 
 
+def test_somebody_here_as_the_hour_turns_is_one_person_in_each_hour():
+    """23 December 2026: every page left open says it is here within a minute of the turn, and the hour was closed at
+    the next look, so 100 people watching at four were 159 in the hour before and 41 in their own."""
+    with Box() as b:
+        b.phone(b.owner)
+        b.go(T + 5)
+        b.count("person", "new", "instagram", n=100, at=T + 1800)
+        b.count("visit", "home", "instagram", n=100, at=T + 1800)
+        b.count("person", "hour", "instagram", n=59, at=T + H + 20)      # their own word, before the pass looks
+        assert b.go(T + H + 40) == 1
+        assert b.queued()[-1][2].startswith("3–4 PM: 100 people") and "Today: 100 people, 100 visits" in b.queued()[-1][3]
+        b.count("person", "hour", "instagram", n=41, at=T + H + 50)
+        assert b.go(T + 2 * H + 40) == 1
+        assert b.queued()[-1][2].startswith("4–5 PM: 100 people"), b.queued()[-1][2]
+        # Eastern midnight, where the word is "new": the day that ended keeps its own.
+        late = T + 8 * H
+        b.go(late + 5)
+        b.count("person", "new", "x", n=20, at=late + 60)
+        b.count("person", "new", "x", n=12, at=late + H + 10)
+        b.go(late + H + 40)
+        assert "The whole day: 120 people" in b.queued()[-1][3], b.queued()[-1][3]
+        b.go(late + 2 * H + 40)
+        assert b.queued()[-1][2].startswith("12–1 AM: 12 people") and "Today: 12 people" in b.queued()[-1][3], b.queued()[-1][2:4]
+    # A site started again with nothing in memory measures from its next look, as before.
+    AN._EDGE.clear()
+    assert AN.edge(T) is None
+
+
+def test_the_hour_that_runs_up_to_the_quiet_ones_is_told_as_they_begin():
+    """23 December 2026: with the night paused, 10 to 11 PM was skipped at eleven and was in no morning line."""
+    with Box() as b:
+        b.phone(b.owner)
+        OD.set_prefs({"hourly_night": False})
+        ten = T + 7 * H
+        b.go(ten + 5)
+        b.count("visit", n=120, at=ten + 60)
+        assert b.go(ten + H + 5) == 1 and b.queued()[-1][2].startswith("10–11 PM: 120 visits"), b.queued()
+        b.count("person", "in", "direct", "member", n=3, at=ten + H + 60)
+        assert [b.go(ten + k * H + 5) for k in range(2, 11)] == [0] * 9
+        b.go(ten + 11 * H + 5)
+        assert b.queued()[-1][2] == "Overnight, 11 PM to 9 AM: 0 visits", b.queued()[-1][2]
+        assert "signed in" not in b.queued()[-1][3], "the same three in five hours are not fifteen"
+
+
 def _node(body):
     if not shutil.which("node"):
         print("      (skipped: no node)")
@@ -396,9 +442,20 @@ def test_the_page_says_first_this_hour_once_an_hour_a_browser():
         return
     assert got == [[], [], ["person:new"], [], ["person:hour"], ["person:hour"], ["person:new"],
                    "2026-12-24T05|2026-12-24", [], ["person:hour"]], got
-    for ev, page in (("person", "new"), ("person", "hour")):
-        assert AN.clean(ev, page, "x", "visitor") == (ev, page, "x", "visitor")
+    # Whoever a video sends arrives signed out: signing in is a word of its own, once an hour (js/here.js).
     here = READ("web", "js", "here.js")
+    fn = here[here.index('  let inAt = "";'):here.index('  let last = "";')]
+    got = _node("let acct = false; const acctSignedIn = () => acct;" + fn + """
+      const at = (iso) => { now = RealDate.parse(iso); anPerson(); signedIn(); return sent.splice(0).map((x) => `${x.e}:${x.page}`); };
+      const r = []; r.push(at("2026-12-23T20:01:00Z")); _pwStatus = { analytics: true };
+      r.push(at("2026-12-23T20:02:00Z")); acct = true; r.push(at("2026-12-23T20:03:00Z"), at("2026-12-23T20:04:00Z"));
+      r.push(store["qb.on"], at("2026-12-23T21:00:30Z"));
+      blocked = true; r.push(at("2026-12-23T22:00:00Z"), at("2026-12-23T22:01:00Z"));
+      return r;""")
+    assert got == [[], ["person:new"], ["person:in"], [], "2026-12-23T20|2026-12-23|in", ["person:hour", "person:in"],
+                   ["person:hour", "person:in"], []], got
+    for ev, page in (("person", "new"), ("person", "hour"), ("person", "in")):
+        assert AN.clean(ev, page, "x", "visitor") == (ev, page, "x", "visitor")
     tell = here[here.index("const tell = (force) => {"):]
     assert tell.index('"hidden") return;') < tell.index("anPerson();") < tell.index("post({ tab"), "only while in front of somebody"
 

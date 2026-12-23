@@ -65,8 +65,9 @@ CLIENT_EVENTS = ("visit", "view", "ask", "checkout_click",
                  # answered (what they are here for), a limit or break set.
                  "onboarding", "limit_set",
                  # This browser's first time here this hour ("hour") or today
-                 # ("new"), by its own memory of when it last said so: people,
-                 # for the owner's hours, without an identifier (engine/ownerhours).
+                 # ("new"), or signed in this hour ("in"), by its own memory of
+                 # when it last said so: people, for the owner's hours, without
+                 # an identifier (engine/ownerhours).
                  "person",
                  # A live game opened as the phone's second screen (detail.js).
                  "second_screen", "sample_trial_click")
@@ -172,8 +173,32 @@ def clean(event: str, page: str = "", source: str = "", who: str = "") -> tuple 
             who if who in WHO else "")
 
 
+#: The days an hour's edge is read back over: a site stopped longer than this measures from the reading it takes itself.
+EDGE_DAYS = 8
+_EDGE: dict = {}
+
+
+def _edge(conn, path, t: float) -> None:
+    """The totals as they stood when this clock hour began, read before its first count goes in. Call with _LOCK held.
+
+    engine/ownerhours closes an hour at its next look, up to a minute late and more after a restart, and every page left
+    open says it is here within a minute of the turn: 100 people watching at four were 159 in the hour before and 41 in
+    their own (23 December 2026). In memory; what is on the disk still says a day and nothing finer."""
+    p, hour = str(path or DB_PATH), int(t // 3600) * 3600
+    if (_EDGE.get("path"), _EDGE.get("hour")) != (p, hour):
+        day = _dt.datetime.fromtimestamp(t - EDGE_DAYS * DAY_S, _dt.timezone.utc).date().isoformat()
+        rows = conn.execute("SELECT day, event, page, source, who, n FROM counts WHERE day >= ?", (day,)).fetchall()
+        _EDGE.update(path=p, hour=hour, rows=rows)
+
+
+def edge(hour: float, path=None) -> list | None:
+    """The rows as they stood when `hour` began, or None when nothing has been counted since."""
+    with _LOCK:
+        return _EDGE["rows"] if (_EDGE.get("path"), _EDGE.get("hour")) == (str(path or DB_PATH), hour) else None
+
+
 def record(event: str, page: str = "", source: str = "", who: str = "", day: str | None = None,
-           path=None) -> bool:
+           path=None, at: float | None = None) -> bool:
     """Add one to a count. False, and nothing written, while switched off or for an unknown event."""
     key = clean(event, page, source, who) if enabled() else None
     if key is None:
@@ -182,6 +207,7 @@ def record(event: str, page: str = "", source: str = "", who: str = "", day: str
         with _LOCK:
             try:
                 conn = _writer(path)
+                _edge(conn, path, time.time() if at is None else at)
                 conn.execute("INSERT INTO counts (day, event, page, source, who, n) VALUES (?,?,?,?,?,1) "
                              "ON CONFLICT(day, event, page, source, who) DO UPDATE SET n = n + 1",
                              (day or today(), *key))
