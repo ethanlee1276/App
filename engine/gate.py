@@ -104,6 +104,10 @@ PAID_KEYS = (
     # THE TOUCHDOWN SCENARIOS (engine/tdscenarios): our chance, our
     # reasons, ranked — the paid product under another name.
     "td_scenarios",
+    # …AND THE SAME PROPS TWICE OVER, if an unsure quarterback plays and if
+    # he sits (engine/qbscenario): our chance on each, the member's report's
+    # own section. A new view of the board under a new key, once more.
+    "qb_scenarios",
     "matchup_picks",
     # THE ONE MOST LIKELY BOARD (engine/likelyboard): every pick, tiered.
     "likely_board",
@@ -1530,12 +1534,21 @@ _PRODUCT_FIELDS = ("stake_units", "stake_fraction", "units", "stake",
                    "edge", "hit_prob", "ev")
 
 
-def _looks_staked(value) -> bool:
-    """Is this a list of rows carrying our opinion of a market?"""
+def _looks_staked(value, deep: bool = True) -> bool:
+    """Is this a list of rows carrying our opinion of a market?
+
+    ONE LIST DEEPER TOO (23 December 2026): the if-he-sits versions are a
+    list of teams, each holding its own list of priced props, and this
+    looked at the teams only. A chance both ways (`plays` and `sits`) is
+    our number whatever it is called."""
     if not isinstance(value, list) or not value:
         return False
     for row in value[:8]:
-        if isinstance(row, dict) and any(f in row for f in _PRODUCT_FIELDS):
+        if not isinstance(row, dict):
+            continue
+        if any(f in row for f in _PRODUCT_FIELDS) or ("plays" in row and "sits" in row):
+            return True
+        if deep and any(_looks_staked(v, deep=False) for v in row.values()):
             return True
     return False
 

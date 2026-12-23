@@ -118,6 +118,31 @@ def test_stripping_one_and_not_the_other_is_what_broke():
 
 
 # --- and the college board carries the same furniture ---------------------
+def test_the_if_he_sits_chances_are_a_members():
+    """23 December 2026: the football boards carried every other prop on an unsure quarterback's team, our chance if
+    he plays and if he sits, in the public file. The leak check read the teams and never the props inside them."""
+    was = os.environ.get("QB_PAYWALL")
+    os.environ["QB_PAYWALL"] = "1"
+    try:
+        for name in ("recommendations.json", "cfb.json"):
+            board = {"games": [{"home": "KC"}], "qb_scenarios": [
+                {"team": "KC", "starter": "A Passer", "status": "QUESTIONABLE", "headline": "h",
+                 "rows": [{"player": SENTINEL, "market": "rush_yds", "line": 25.5, "plays": 0.6789, "sits": 0.5512}]}]}
+            out = gate.redact(board, name)
+            said = json.dumps(out)
+            assert SENTINEL not in said and "0.6789" not in said and "0.5512" not in said, said
+            assert out["games"] == [{"home": "KC"}] and out["locked"].get("qb_scenarios") == 1, out
+            assert gate._paid_rows(board, name) > 0 and gate._paid_rows(out, name) == 0, \
+                "the seal at start cleans a file already out"
+            # The next one, under a name nobody listed, is found by its shape.
+            assert gate.leaks({"next_view": board["qb_scenarios"]}, name) == ["next_view"]
+            assert gate.leaks({"games": [{"home": "KC", "lines": [{"book": "DK", "odds": -110}]}]}, name) == []
+    finally:
+        os.environ.pop("QB_PAYWALL", None)
+        if was is not None:
+            os.environ["QB_PAYWALL"] = was
+
+
 def test_college_serves_the_guide_and_the_shelves():
     """CFB published `most_likely` with neither, so its board drew with
     no trust line at all — no "picked on how likely it is", no
