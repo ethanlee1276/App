@@ -3614,7 +3614,10 @@
     }
     const g = boardGames().find((x) => slugOf(x) === slug);
     if (!g) {
-      host.innerHTML = st.data ? `<p class="empty">That ${league === "ufc" ? "fight is not on the card" : "game is not on the board"} any more. <a href="#sim">See every ${league === "ufc" ? "fight" : "game"}</a>.</p>`
+      host.innerHTML = st.data ? `<p class="empty">That ${league === "ufc" ? "fight is not on the card" : "game is not on the board"} any more. <a href="#sim">See every ${league === "ufc" ? "fight" : "game"}</a>.${
+        // An address that named no league (a shared link the page opened by itself, the site too busy to answer:
+        // app.js routeFromPath): the server knows which one it is.
+        !want && /^[a-z0-9][a-z0-9-]*$/.test(slug) ? ` <a href="/sim/${slug}">Ask for this game again</a>.` : ""}</p>`
         : `<div class="card sg-wait"><span class="sg-spin"></span>Loading the board…</div>`;
       return;
     }

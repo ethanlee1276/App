@@ -341,6 +341,23 @@ def test_an_address_the_page_opens_by_itself_lands_where_the_server_sends_it():
     assert 'href="/game/por-bos-1223"' in link and bad == old == "", (link, bad, old)
     for kind, slug in (("game", "gameId"), ("pick", "propId")):
         assert f'askAgainHTML("{kind}", state.{slug})' in detail
+    # The sim page is a file of its own, drawn here with another league's board up.
+    js = """const vm = require("vm"), host = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
+      const ctx = { console, setTimeout, Promise, URL, fetch: () => Promise.reject(1), addEventListener() {},
+        matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} },
+        navigator: { userAgent: "" }, location: { hash: "", pathname: "/" }, document: { addEventListener() {},
+          getElementById: (x) => x === "sim-body" ? host : null, querySelector: () => null, querySelectorAll: () => [],
+          createElement: () => ({ style: {}, getContext: () => null }), body: {} } };
+      ctx.window = ctx.globalThis = ctx; vm.createContext(ctx);
+      vm.runInContext(`let state = { sport: "nfl", simGame: "", data: { games: [] } }; const escapeHtml = (s) => s;`, ctx);
+      vm.runInContext(require("fs").readFileSync(process.argv[1], "utf8"), ctx);
+      console.log(JSON.stringify(["por-bos-1223", "nfl/por-bos-1223", 'a"><b>'].map((g) => {
+        ctx.g = g; vm.runInContext("state.simGame = g; renderSim()", ctx); return host.innerHTML; })));"""
+    out = subprocess.run([node, "-e", js, os.path.join(ROOT, "web", "js", "simgame.js")], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-1500:]
+    alone, named, bad = json.loads(out.stdout)
+    assert all("not on the board any more" in x for x in (alone, named, bad)), (alone, named, bad)
+    assert 'href="/sim/por-bos-1223"' in alone and 'href="/sim/' not in named + bad, (alone, named, bad)
 
 
 def test_the_proxy_and_the_table_name_the_same_sections():
