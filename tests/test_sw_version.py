@@ -149,6 +149,34 @@ def test_the_worker_is_served_through_the_stamp():
     assert "const SHELL" in body, "the stamp mangled the file"
 
 
+def test_the_list_of_files_is_worked_out_once_for_a_version():
+    """23 December 2026: it was worked out on every request, 5.4 ms each, and
+    a first visit asks twice. What a deploy changes still shows at once, and
+    a list with a file missing (halfway through one) is never kept."""
+    calls, real = [], server._sw_shell
+    with tempfile.TemporaryDirectory() as tmp:
+        web = Path(tmp) / "web"
+        (web / "js").mkdir(parents=True)
+        sw = web / "sw.js"
+        sw.write_text('const VERSION = "qb-v9";\nconst SHELL = [\n  "/js/a.js",\n];\nconst LAZY = [\n  "/js/b.js",\n];\n')
+        (web / "js" / "a.js").write_text("one")
+        server._sw_shell = lambda *a, **k: calls.append(1) or real(*a, **k)
+        try:
+            half = _version(server.sw_body(web).decode())          # b.js has not landed yet
+            (web / "js" / "b.js").write_text("two")
+            whole = _version(server.sw_body(web).decode())
+            assert whole != half, "the file that landed late is in the version"
+            calls.clear()
+            assert _version(server.sw_body(web).decode()) == whole and not calls, "worked out again for nothing"
+            (web / "js" / "b.js").write_text("two, changed")
+            changed = _version(server.sw_body(web).decode())
+            assert changed != whole and not calls, "a changed file renames the version"
+            sw.write_text(sw.read_text().replace('  "/js/b.js",\n', ""))
+            assert _version(server.sw_body(web).decode()) != changed and calls, "a new list is read"
+        finally:
+            server._sw_shell = real
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):

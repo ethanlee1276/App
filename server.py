@@ -1020,6 +1020,18 @@ def board_bytes(name: str):
     return body, st.st_mtime, etag
 
 
+#: THE LIST IS READ WHEN SW.JS MOVES, NOT EVERY TIME (23 December 2026). Working out the ninety-odd paths the worker
+#: names cost 5.4 ms a request, the most of any address a first visit asks for, and register-sw.js asks twice: 13 of the
+#: 45 ms of the app's time a new visitor took. Looking at the files' times, which is what says a deploy happened, is 0.1.
+_SW_FILES: dict = {}
+
+
+def _sw_named(body: str) -> int:
+    """How many files sw.js names, on disk or not."""
+    return sum(len(re.findall(r'"([^"]+)"', m.group(1))) for m in
+               (re.search(r"const %s = \[(.*?)\];" % n, body, re.S) for n in ("SHELL", "LAZY")) if m)
+
+
 def _sw_shell(body: str, web: Path = WEB) -> list[Path]:
     """The files sw.js precaches, as paths on disk.
 
@@ -1051,9 +1063,24 @@ def sw_body(web: Path = WEB) -> bytes:
     every page load.
     """
     src = web / "sw.js"
-    body = src.read_text()
-    files = [src] + _sw_shell(body, web)
-    stamp = tuple((str(f), f.stat().st_mtime_ns, f.stat().st_size) for f in files)
+    st = src.stat()
+    at = (str(web), st.st_mtime_ns, st.st_size)
+    with _SW_LOCK:
+        kept = _SW_FILES.get("now")
+    try:
+        if kept is None or kept[0] != at:
+            raise FileNotFoundError
+        body, files = kept[1:]
+        stamp = tuple((str(f), t.st_mtime_ns, t.st_size) for f, t in ((f, f.stat()) for f in files))
+    except FileNotFoundError:                  # sw.js moved, or a file it names did
+        body = src.read_text()
+        named = _sw_shell(body, web)
+        files = [src] + named
+        stamp = tuple((str(f), f.stat().st_mtime_ns, f.stat().st_size) for f in files)
+        with _SW_LOCK:
+            _SW_FILES.clear()
+            if len(named) == _sw_named(body):  # none missing, as one is halfway through a deploy
+                _SW_FILES["now"] = (at, body, files)
     with _SW_LOCK:
         hit = _SW_CACHE.get(stamp)
         if hit is not None:
