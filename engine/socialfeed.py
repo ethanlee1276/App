@@ -331,13 +331,16 @@ def _looks_like(name) -> str:
 
 _RESERVED_LOOKS = frozenset(_looks_like(r) for r in RESERVED)
 _PARTS_LOOK = tuple(_looks_like(p) for p in RESERVED_PARTS)
+#: "Picks_Support" and "HelpdeskTeam" ask a new member for a password as
+#: well as "support" does. A supporter of a team is somebody else.
+_HELP_RE = re.compile(r"support(?!er|ing)|" + _looks_like("helpdesk"))
 
 
 def _reserved(name: str) -> bool:
     """A name that reads as the site speaking, however it is spelled
     (23 December 2026: QeIIys_Book, with two capital i's, was free)."""
     low = _looks_like(name)
-    return low in _RESERVED_LOOKS or any(p in low for p in _PARTS_LOOK)
+    return low in _RESERVED_LOOKS or any(p in low for p in _PARTS_LOOK) or bool(_HELP_RE.search(low))
 
 
 def profile_set(conn, user_id: int, handle, bio, name=None, color=None,
