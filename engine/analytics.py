@@ -64,7 +64,7 @@ CLIENT_EVENTS = ("visit", "view", "ask", "checkout_click",
                  # answered (what they are here for), a limit or break set.
                  "onboarding", "limit_set",
                  # A live game opened as the phone's second screen (detail.js).
-                 "second_screen", "sample_trial_click")
+                 "second_screen", "sample_trial_click", "report_view", "engaged_visit")
 #: What only the server knows: a Stripe status change (see transition()).
 SERVER_EVENTS = ("trial_started", "subscribed", "trial_converted", "canceled", "renewed",
                  # An alert that reached a phone, by its kind (the page column
@@ -114,6 +114,15 @@ def clean(event: str, page: str = "", source: str = "", who: str = "") -> tuple 
     if event not in EVENTS:
         return None
     page = str(page or "").strip().lower()
+    if event in ("report_view", "engaged_visit"):
+        if page == "nba_0041500407_direct":
+            source = "direct"
+        elif page in ("nba_0041500407_instagram", "nba_0041500407_tiktok",
+                      "nba_0041500407_youtube", "nba_0041500407_threads"):
+            source = "campaign"
+        else:
+            return None
+        who = "visitor"
     return (event, page if PAGE.match(page) else "", source if source in SOURCES else "",
             who if who in WHO else "")
 
