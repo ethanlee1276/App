@@ -276,6 +276,96 @@ def test_a_full_server_sheds_instead_of_growing():
             pass
 
 
+def _half_post(port, frm=""):
+    """A post whose body never comes: the headers say 4,000 bytes, one is sent."""
+    s = socket.create_connection(("127.0.0.1", port), timeout=5)
+    who = f"X-Forwarded-For: {frm}\r\n" if frm else ""
+    s.sendall((f"POST /api/feed/like HTTP/1.1\r\nHost: x\r\n{who}Content-Type: application/json\r\n"
+               "Content-Length: 4000\r\n\r\n{").encode())
+    return s
+
+
+def test_unfinished_posts_from_one_caller_leave_the_site_to_everybody_else():
+    """23 December 2026: 66 posts that never sent their body took every worker, from one address with no account, and
+    every other visitor was told the site was busy for as long as it kept them open."""
+    port = _free_port()
+    srv = S.BoundedHTTPServer(("127.0.0.1", port), S.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def get(path="/api/billing/status"):
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"X-Forwarded-For": "198.51.100.7"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status
+        except urllib.error.HTTPError as exc:
+            return exc.code
+    held = []
+    try:
+        assert get() == 200
+        t0 = time.time()
+        held = [_half_post(port, "203.0.113.9") for _ in range(S.MAX_INFLIGHT + 2)]
+        said = []
+        while time.time() - t0 < 6:
+            said.append((round(time.time() - t0, 1), get()))
+            time.sleep(0.2)
+        busy = [t for t, code in said if code != 200]
+        assert not [t for t in busy if t > 3], f"still turned away while one caller held its posts open: {said}"
+        assert 0 < sum(S._SLOW.values()) <= S.SLOW_BODIES_EACH, S._SLOW
+        # Many callers at it share a ceiling too, well under the workers there are.
+        held += [_half_post(port, f"192.0.2.{i}") for i in range(40)]
+        time.sleep(2.5)
+        assert S.SLOW_BODIES_EACH < sum(S._SLOW.values()) <= S.SLOW_BODIES_ALL < S.MAX_INFLIGHT / 2, S._SLOW
+        assert get() == 200
+    finally:
+        for s in held:
+            s.close()
+        end = time.time() + 5
+        while S._SLOW and time.time() < end:
+            time.sleep(0.05)
+        left = dict(S._SLOW)
+        srv.shutdown()
+        srv.server_close()
+    assert left == {}, "a caller that hangs up is let go of at once"
+
+
+def test_a_body_that_comes_in_pieces_still_arrives():
+    """A phone on a bad line: pieces with gaps past the first half second, read whole; and one cut off is not."""
+    a, b = socket.socketpair()
+    rfile = a.makefile("rb", -1)
+    b.sendall(b"POST / HTTP/1.1\r\n\r\nab")
+    assert rfile.readline() and rfile.readline() == b"\r\n"
+    a.settimeout(30)
+
+    def drip():
+        for piece in (b"cd", b"ef", b"gh"):
+            time.sleep(S.BODY_GRACE_S * 0.8)
+            b.sendall(piece)
+    threading.Thread(target=drip, daemon=True).start()
+    body = S._Body(rfile, a, "phone")
+    assert body.read(8) == b"abcdefgh"
+    assert S._SLOW == {} and a.gettimeout() == 30, "nothing left held, and the reply writes as it always did"
+    b.sendall(b"xy")
+    assert body.read(2) == b"xy" and body.read(0) == b""
+    b.sendall(b"cut")
+    b.close()
+    assert S._Body(rfile, a, "phone").read(10) == b"cut"
+    a.close()
+    # Past its time, the wait ends.
+    a, b = socket.socketpair()
+    was, S.BODY_MAX_S = S.BODY_MAX_S, 1.0
+    try:
+        t0 = time.time()
+        try:
+            S._Body(a.makefile("rb", -1), a, "phone").read(5)
+            raise AssertionError("it waited for ever, or made something up")
+        except TimeoutError:
+            assert 0.8 < time.time() - t0 < 3
+        assert S._SLOW == {}
+    finally:
+        S.BODY_MAX_S = was
+        a.close(), b.close()
+
+
 def test_a_holder_the_server_has_answered_is_told_apart():
     """The full-server test replaces the holders the ceiling turned away,
     so it has to tell them from the ones still waiting on the server."""

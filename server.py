@@ -20,6 +20,7 @@ import ipaddress
 import json
 import os
 import re
+import select
 import sys
 import threading
 import time
@@ -1729,6 +1730,78 @@ def _firstlook_kept() -> bool:
     _FIRSTLOOK.setdefault("took", [("disk", 0.0)])
     return True
 
+#: A BODY THAT DOES NOT COME HOLDS NOBODY UP (23 December 2026). A worker
+#: is taken when the headers arrive and waits for the body, so one computer
+#: that opened 66 posts and finished none of them took every worker there
+#: is, and everybody else on the site was told it was busy for as long as it
+#: kept that up. A body gets BODY_GRACE_S to arrive with its headers, as one
+#: from the site's own pages does. Past that it is a slow one: this many at
+#: once from one caller, this many in all, and BODY_MAX_S to finish.
+BODY_GRACE_S = 0.5
+BODY_MAX_S = 15.0
+SLOW_BODIES_EACH = 6
+SLOW_BODIES_ALL = 20
+_SLOW: dict = {}
+_SLOW_LOCK = threading.Lock()
+
+
+class _Body:
+    """A POST's body, read whole within those limits. TimeoutError when it
+    runs past them: the base handler closes the connection on one."""
+
+    def __init__(self, rfile, sock, who):
+        self._rfile, self._sock, self._who = rfile, sock, who
+        self._t0 = time.monotonic()
+
+    def __getattr__(self, name):
+        return getattr(self._rfile, name)
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            return self._rfile.read(n)
+        got, held, was = [], False, self._sock.gettimeout()
+        left = n
+        try:
+            self._sock.settimeout(0)                   # take what is here; the waiting is ours
+            waited = False
+            while left > 0:
+                chunk = self._rfile.read1(left)
+                if chunk:
+                    got.append(chunk)
+                    left -= len(chunk)
+                    waited = False
+                    continue
+                if waited:
+                    break                              # readable and empty: the caller hung up
+                until = self._t0 + (BODY_MAX_S if held else BODY_GRACE_S)
+                if not self._ready(until - time.monotonic()):
+                    if held or not self._hold():
+                        raise TimeoutError("the request's body did not arrive in time")
+                    held = True
+                    continue
+                waited = True
+            return b"".join(got)
+        finally:
+            self._sock.settimeout(was)
+            if held:
+                with _SLOW_LOCK:
+                    _SLOW[self._who] = _SLOW.get(self._who, 1) - 1
+                    if _SLOW[self._who] <= 0:
+                        _SLOW.pop(self._who, None)
+
+    def _ready(self, wait: float) -> bool:
+        p = select.poll()
+        p.register(self._sock, select.POLLIN)
+        return bool(p.poll(max(0, int(wait * 1000))))
+
+    def _hold(self) -> bool:
+        with _SLOW_LOCK:
+            if _SLOW.get(self._who, 0) >= SLOW_BODIES_EACH or sum(_SLOW.values()) >= SLOW_BODIES_ALL:
+                return False
+            _SLOW[self._who] = _SLOW.get(self._who, 0) + 1
+            return True
+
+
 class Handler(BaseHTTPRequestHandler):
     #: Seconds a socket may sit idle mid-request before the thread gives up
     #: (audit 2026-09-30, E-2). Without it a slow client held a worker for
@@ -2003,6 +2076,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._clock = (time.perf_counter(), time.thread_time(), time.process_time())  # _send (steps AFL, AGK)
         parsed = urlparse(self.path)
+        self.rfile = _Body(self.rfile, self.connection, self._client_ip())
         # The billing webhook (/api/billing/webhook — Stripe; Paddle is
         # retired, audit E-19) is exempt from the rate limiter below: it is
         # authenticated by signature, and a retry burst during an incident
