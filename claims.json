@@ -3,20 +3,6 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
-  "claude/owner-hourly-traffic": [
-    "engine/owneralerts.py",
-    "engine/ownerdesk.py",
-    "engine/ownerhours.py",
-    "engine/pushalerts.py",
-    "engine/pushmine.py",
-    "tests/test_analytics_counts_never_people.py",
-    "tests/test_the_owner_desk_round_two.py",
-    "tests/test_the_owner_hears_the_hours_visits.py",
-    "web/css/owner.css",
-    "web/js/app.js",
-    "web/js/here.js",
-    "web/js/owner.js"
-  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
