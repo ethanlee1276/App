@@ -829,15 +829,19 @@ RESET_MAIL_PER_DAY = 90
 #: account on any address, so one network with thirty of them could use the
 #: day's ninety in an hour, and every member who forgot a password that day
 #: would be told a link was coming that never came. One address asks for
-#: this many an hour and a day, one account is sent this many a day, and
-#: accounts under a day old get this many of the ninety between them,
-#: which leaves the rest for everybody else. The caller's own address and
-#: not its /24: a phone carrier puts thousands of people behind one, and a
-#: member past somebody else's share is told a link is coming too.
+#: this many an hour and a day, one account is sent this many a day for
+#: any one caller and RESET_INBOX_PER_DAY for all of them (a stranger's
+#: five do not use up the member's own), and accounts under a day old get
+#: this many of the ninety between them, which keeps twenty-five for
+#: everybody else: a video sends new members, and most of a busy day's
+#: forgotten passwords are theirs. The caller's own address and not its
+#: /24: a phone carrier puts thousands of people behind one, and a member
+#: past somebody else's share is told a link is coming too.
 RESET_NET_PER_HOUR = 6
 RESET_NET_PER_DAY = 20
 RESET_ACCOUNT_PER_DAY = 5
-RESET_YOUNG_PER_DAY = 20
+RESET_INBOX_PER_DAY = 15
+RESET_YOUNG_PER_DAY = 65
 _RESET_SENT: list = []
 _RESET_YOUNG: list = []
 _RESET_NETS: dict = {}
@@ -926,7 +930,8 @@ def _send_reset(email: str, ip=None) -> None:
             conn.close()
         if not token:
             return
-        if not _share_ok(_RESET_ACCTS, str(email), RESET_ACCOUNT_PER_DAY, RESET_ACCOUNT_PER_DAY):
+        if not (_share_ok(_RESET_ACCTS, f"{email} {_one_caller(ip)}", RESET_ACCOUNT_PER_DAY, RESET_ACCOUNT_PER_DAY)
+                and _share_ok(_RESET_ACCTS, str(email), RESET_INBOX_PER_DAY, RESET_INBOX_PER_DAY)):
             _seclog("password_reset_mail", "account_cap", email=email)
             return
         young = bool(made) and time.time() - float(made[0] or 0) < 86400

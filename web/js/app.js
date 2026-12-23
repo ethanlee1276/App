@@ -19358,7 +19358,8 @@ function resetHTML() {
           is on its way. It works once, for an hour.</div></div></div>
       <p class="acct-reset-help">Nothing after a few minutes? Look in spam
         or promotions, check the address, or
-        <button type="button" class="acct-forgot" data-act="acctForgotAgain">send another</button>.</p>
+        <button type="button" class="acct-forgot" data-act="acctForgotAgain">send another</button>.
+        Or email <a href="mailto:qellysbook@gmail.com?subject=Password%20reset">qellysbook@gmail.com</a>.</p>
       ${back}
     </div>`;
   }

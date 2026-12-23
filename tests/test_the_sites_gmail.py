@@ -138,7 +138,7 @@ def test_one_network_cannot_spend_the_days_reset_emails():
     try:
         clear()
         c = A.connect()
-        for i in range(40):
+        for i in range(80):
             c.execute("INSERT INTO users (email, verifier, created_at) VALUES (?,?,?)", (f"n{i}@example.com", "x", time.time()))
         c.execute("INSERT INTO users (email, verifier, created_at) VALUES (?,?,?)",
                   ("member@example.com", "x", time.time() - 30 * 86400))
@@ -165,27 +165,39 @@ def test_one_network_cannot_spend_the_days_reset_emails():
             for i in range(6 * h, 6 * h + 6):
                 server._send_reset(f"n{i}@example.com", "203.0.113.9")
         assert len(sent) == server.RESET_NET_PER_DAY == 20, len(sent)
-        # One account's inbox: five a day, from anywhere.
-        clear()
-        for i in range(9):
+        # One account: five a day to one caller, and a stranger's five are not the member's own.
+        def ask(ip):
             c = A.connect()
             c.execute("DELETE FROM password_resets")
             c.commit()
             c.close()
-            server._send_reset("member@example.com", f"198.51.100.{i}")
+            server._send_reset("member@example.com", ip)
+        clear()
+        for _ in range(6):
+            ask("198.51.100.1")
         assert len(sent) == server.RESET_ACCOUNT_PER_DAY == 5 and said[-1] == "account_cap", (len(sent), said)
-        # Forty networks: the accounts made today share twenty, and a member still gets theirs.
+        ask("198.51.100.2")
+        assert len(sent) == 6 and said[-1] == "sent", "the member asks from their own phone the same day"
+        # And one inbox has an end, however many ask.
+        for i in range(20):
+            ask(f"198.51.{i}.9")
+        assert len(sent) == server.RESET_INBOX_PER_DAY == 15 and said[-1] == "account_cap", (len(sent), said)
+        # Eighty networks: the accounts made today have most of the day's, and a member still gets theirs.
         clear()
         c = A.connect()
         c.execute("DELETE FROM password_resets")
         c.execute("UPDATE users SET created_at = created_at + 90000 WHERE email LIKE 'n%'")
         c.commit()
         c.close()
-        for i in range(40):
+        for i in range(80):
             server._send_reset(f"n{i}@example.com", f"198.51.{i}.7")
-        assert len(sent) == server.RESET_YOUNG_PER_DAY == 20 and said.count("new_accounts_cap") == 20, (len(sent), said[-1])
+        assert len(sent) == server.RESET_YOUNG_PER_DAY == 65 and said.count("new_accounts_cap") == 15, (len(sent), said[-1])
         server._send_reset("member@example.com", "192.0.2.4")
-        assert sent[-1] == "member@example.com" and server.RESET_YOUNG_PER_DAY < server.RESET_MAIL_PER_DAY / 2
+        assert sent[-1] == "member@example.com" and server.RESET_MAIL_PER_DAY - server.RESET_YOUNG_PER_DAY == 25
+        # A link that was held is not promised for ever: the card says where to write, to every address alike.
+        app = _read("web", "js", "app.js")
+        card = app[app.index("  if (_resetSent) {"):]
+        assert "mailto:qellysbook@gmail.com" in card[card.index("Check your email"):card.index("${back}")]
         # The page's own request says where it came from.
         src = _read("server.py")
         assert "args=(A.normalize_email(email), self._client_ip())" in src
