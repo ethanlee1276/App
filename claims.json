@@ -1,9 +1,4 @@
 {
-  "claude/cfb-game-bets-suppression-p98d85": [
-    "docs/GAME_REPORTS_2026-12-16.md",
-    "engine/gameparlays.py",
-    "tests/test_nba_rebound_overs_can_be_benched.py"
-  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
