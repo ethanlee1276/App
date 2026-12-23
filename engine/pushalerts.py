@@ -41,6 +41,7 @@ import datetime as _dt
 import json
 import os
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -449,13 +450,39 @@ def quiet_now(now: _dt.datetime | None = None) -> bool:
     return h >= QUIET[0] or h < QUIET[1]
 
 
+#: What each of the desk's own phones has been shown, newest last (in memory; `latest_for`).
+_SHOWN: dict = {}
+_SHOWN_LOCK = threading.Lock()
+SHOWN_KEPT = 60
+
+
+def _show_once(phone: str, msgs: list) -> dict:
+    """The newest of ``msgs`` (newest first) this phone has not been shown, and note it; the newest when it has seen all."""
+    key = lambda m: (str(m.get("id") or ""), float(m.get("at") or 0))  # noqa: E731
+    with _SHOWN_LOCK:
+        seen = _SHOWN.setdefault(phone, [])
+        pick = next((m for m in msgs if key(m) not in seen), msgs[0])
+        seen.append(key(pick))
+        del seen[:-SHOWN_KEPT]
+        while len(_SHOWN) > SHOWN_KEPT:
+            _SHOWN.pop(next(iter(_SHOWN)))
+        return pick
+
+
 def latest_for(sub: dict | None, path: Path | None = None, now: float | None = None,
-               mine: list | None = None, skip=()) -> dict:
+               mine: list | None = None, skip=(), phone: str = "") -> dict:
     """What a knocked phone shows: its newest wanted message, fresh; the
     newest of all when it is not subscribed here; a plain line otherwise.
     ``mine`` is the member's own queue (engine/pushmine.mine), read with
     the shared one, newest first; ``skip`` the kinds it may not show (a
-    member at their own weekly limit, engine/limits.PROMO)."""
+    member at their own weekly limit, engine/limits.PROMO).
+
+    THE HOURLY LINE HIDES NOTHING (23 December 2026). A web phone's knock
+    carries no words, so it was always shown the newest message: at nine in
+    the morning that was the owner's hourly line, over the morning summary
+    and every alert the night had held, all marked sent. While an hourly
+    line is in the queue (the desk's own accounts and nobody else's) the
+    phone is knocked once for each, and ``phone`` is shown each once."""
     msgs = sorted((_load(path or LATEST).get("messages") or []) + list(mine or []),
                   key=lambda m: float(m.get("at") or 0))[::-1]
     msgs = [m for m in msgs if m.get("kind") not in skip]
@@ -463,7 +490,12 @@ def latest_for(sub: dict | None, path: Path | None = None, now: float | None = N
     fresh = [m for m in msgs if now - float(m.get("at") or 0) < FRESH_S]
     def mine_(m):
         return not sub or wants(",".join(sub.get("topics") or []), ",".join(sub.get("leagues") or []), m)
-    for m in fresh:
+    if phone and any(m.get("kind") == HOURLY for m in mine or []):
+        wanted = [m for m in fresh if mine_(m)]
+        pick = _show_once(phone, wanted) if wanted else None
+    else:
+        pick = None
+    for m in [pick] if pick else fresh:
         if mine_(m):
             if m.get("kind") == "posted":
                 # Every board up today that this phone wants, in one line.

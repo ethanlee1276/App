@@ -3499,7 +3499,7 @@ class Handler(BaseHTTPRequestHandler):
                 sub = PA.subscription(conn, endpoint) if endpoint else None
                 uid = (sub or {}).get("user_id")
                 st = LM.standing(conn, uid) if uid else None
-                out = PA.latest_for(sub, mine=PM.mine(conn, uid),
+                out = PA.latest_for(sub, mine=PM.mine(conn, uid), phone=endpoint if sub else "",
                                     skip=LM.PROMO if st and st["staked"] >= st["limit"] else ())
                 return self._send(200, json.dumps(out).encode(), ".json")
             if path == "game-activity":

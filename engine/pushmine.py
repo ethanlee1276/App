@@ -198,13 +198,17 @@ def lineup_forget(conn) -> int:
 
 def mine(conn, user_id, now: float | None = None) -> list[dict]:
     """A member's messages still worth showing, oldest first, in
-    pushalerts' shape (each with its `at`) — what latest_for reads."""
+    pushalerts' shape (each with its `at`) — what latest_for reads. With
+    the desk's hourly line among them, one that waits for the morning is
+    not shown in place of the one the phone was knocked for at night."""
     if not user_id:
         return []
     t = time.time() if now is None else now
     try:
         rows = conn.execute("SELECT id, kind, title, body, url, at FROM push_mine WHERE user_id = ? "
                             "AND until > ? ORDER BY at", (int(user_id), t)).fetchall()
+        if any(r[1] == PA.HOURLY for r in rows) and PA.quiet_for(conn, int(user_id), t):
+            rows = [r for r in rows if r[1] not in HELD]
     except sqlite3.Error:
         return []
     return [{"id": r[0], "kind": r[1], "league": "", "title": r[2], "body": r[3], "url": r[4], "at": r[5]}
@@ -850,7 +854,10 @@ def flush(conn, knock=webpush.knock, apns=webpush.apns_send, vapid: dict | None 
                 want = [m for m in want if m["kind"] != PA.HOURLY][:left] + free
                 codes = [apns(endpoint, m, cfg) for m in want]
             else:
-                codes = [knock(endpoint, k, topic=want[-1]["id"].replace(":", "-")[:32])]
+                # One knock says "ask me what is new". With the owner's hourly line among them it is one each, and
+                # the phone is shown each once (pushalerts.latest_for).
+                each = want if any(m["kind"] == PA.HOURLY for m in want) else want[-1:]
+                codes = [knock(endpoint, k, topic=m["id"].replace(":", "-")[:32]) for m in each]
             if all(c in (200, 201) for c in codes):
                 stats["sent"] += 1
                 # The owner's hourly line uses up none of the day's alerts.

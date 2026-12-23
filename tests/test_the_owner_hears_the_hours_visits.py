@@ -398,6 +398,52 @@ def test_the_hour_that_runs_up_to_the_quiet_ones_is_told_as_they_begin():
         assert "signed in" not in b.queued()[-1][3], "the same three in five hours are not fifteen"
 
 
+def test_the_hourly_line_hides_no_other_alert():
+    """23 December 2026: a web phone's knock has no words and was answered with the newest message, so the nine o'clock
+    line covered the morning summary and every alert held overnight, all of them marked sent."""
+    with Box() as b:
+        b.phone(b.owner)
+        was, PA.LATEST = PA.LATEST, b.d / "latest.json"
+        PA._SHOWN.clear()
+        phone, shown = b.conn.execute("SELECT endpoint FROM push_subs").fetchone()[0], []
+
+        def minute(at):
+            """One pass, each knock answered as the server answers the phone."""
+            def knock(e, _k, topic=""):
+                sub = PA.subscription(b.conn, e)
+                shown.append(PA.latest_for(sub, now=at, mine=PM.mine(b.conn, b.owner, at), phone=e)["tag"])
+                return 201
+            shown.clear()
+            PM.flush(b.conn, knock=knock, vapid={"k": 1}, apns_cfg={}, now=at)
+            return list(shown)
+        try:
+            three = T + 12 * H                                # 3 AM Eastern
+            PM.tell(b.conn, b.owner, "owner:disk", PA.ACCOUNT, "Disk", "b", "/", now=three)
+            PM.tell(b.conn, b.owner, "owner:hour:3", PA.HOURLY, "3 AM", "b", "/#owner", now=three - 1)
+            assert minute(three) == ["owner:hour:3"], "at night: the hour's line, not the one that waits for the morning"
+            nine = T + 18 * H
+            PM.tell(b.conn, b.owner, "owner:morning", PA.ACCOUNT, "Yesterday", "b", "/", now=nine - 3000)
+            PM.tell(b.conn, b.owner, "owner:hour:9", PA.HOURLY, "9 AM", "b", "/#owner", now=nine - 1)
+            assert sorted(minute(nine)) == ["owner:disk", "owner:hour:9", "owner:morning"], shown
+            assert minute(nine + 60) == [], "each once"
+            # One that is newer than the hourly line does not take its place either.
+            PM.tell(b.conn, b.owner, "bet:1", PA.ACCOUNT, "t", "b", "/", now=nine + H)
+            PM.tell(b.conn, b.owner, "owner:hour:10", PA.HOURLY, "10 AM", "b", "/#owner", now=nine + H - 1)
+            assert sorted(minute(nine + H)) == ["bet:1", "owner:hour:10"], shown
+            assert PA.latest_for(PA.subscription(b.conn, phone), now=nine + H, phone=phone,
+                                 mine=PM.mine(b.conn, b.owner, nine + H))["tag"] == "bet:1", "all seen: the newest"
+            # A reader's phone is knocked once and shown the newest, as it always was.
+            b.phone(b.other)
+            for k in (1, 2):
+                PM.tell(b.conn, b.other, f"mine:{k}", PA.ACCOUNT, "t", "b", "/", now=nine + H + k)
+            knocks = []
+            PM.flush(b.conn, knock=lambda e, k, topic="": knocks.append(topic) or 201, vapid={"k": 1}, apns_cfg={}, now=nine + H + 9)
+            assert knocks == ["mine-2"], knocks
+        finally:
+            PA.LATEST = was
+    assert 'phone=endpoint if sub else ""' in READ("server.py")
+
+
 def _node(body):
     if not shutil.which("node"):
         print("      (skipped: no node)")
