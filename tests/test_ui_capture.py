@@ -12,6 +12,16 @@ sys.path.insert(0, str(ROOT))
 from tools import ui_capture as ui
 
 
+def test_map():
+    from tools.capture_map import build
+    data = json.loads((ROOT / "docs/capture-map.json").read_text())
+    assert data == build()
+    assert data["capture_default"] == "blocked" and data["publish"] is False
+    assert set(data["verified_local_fixture_crops"]) == set(ui.ROOMS)
+    for rows in data["catalogue"].values():
+        assert all(target is None or target in data["shell_view_ids"] for _, target in rows)
+
+
 def test_projection():
     for scope, data in ui.FIXTURES.items():
         assert ui.payload(scope, data)

@@ -77,7 +77,9 @@ def capture(browser, base, scope, width, folder, snapshot=None):
     if snapshot is not None and scope == "audit":
         check(data["date"] <= asof[:10])
     kind = "archived" if asof else "illustrative"
-    label = f"Qellys Book · {scope.title()} · " + ("Archive " + asof[:10] if asof else "Illustrative")
+    title = {"audit": "Game Report audit", "injuries": "Injuries & News",
+             "crypto": "Crypto market", "compare": "Fantasy Compare"}[scope]
+    label = f"Qellys Book · {title} · " + ("Archive " + asof[:10] if asof else "Illustrative")
     feeds.update(status=rendercheck.SWEEP_MEMBER, me={"signed_in": True})
     page = browser.new_page(viewport={"width": width, "height": 844}, device_scale_factor=2,
                             is_mobile=width == 390, has_touch=width == 390, service_workers="block")
@@ -111,6 +113,12 @@ def capture(browser, base, scope, width, folder, snapshot=None):
     check(required.lower() in text.lower())
     check(not re.search(r"bet|pick[s]? of|odds|stake|wallet|holding|@|https?://|plan[s]?\b|subscribe|[+-]\d{3}", text, re.I))
     check(not node.locator("a,iframe,img,canvas,video,.ffc-chip,.ffc-call,.rpk-fact-bets:not(:empty)").count())
+    if scope == "crypto":
+        # Chromium can pick a missing glyph from the app font. Keep the site's
+        # actual text, sign and colour. Only the arrow gets a local symbol font.
+        node.locator(".cx-arrow").evaluate_all("""arrows => arrows.forEach(el => {
+          el.style.fontFamily = '"DejaVu Sans", "DejaVu Sans Mono", "Segoe UI Symbol", sans-serif';
+        })""")
     if scope == "crypto" and width == 390:
         # The phone uses a horizontal rail. Crop at the second tile boundary.
         node.evaluate("""el => {
@@ -123,7 +131,7 @@ def capture(browser, base, scope, width, folder, snapshot=None):
       el.style.paddingTop=(parseFloat(getComputedStyle(el).paddingTop)+38)+'px';
       const strip=document.createElement('div');
       strip.textContent=label;
-      strip.style.cssText='position:absolute;inset:0 0 auto;height:34px;background:#342911;color:#ffcf70;font:bold 13px/34px sans-serif;text-align:center';
+      strip.style.cssText='position:absolute;inset:0 0 auto;height:34px;background:#342911;color:#ffcf70;font:bold 12px/34px sans-serif;text-align:center';
       el.prepend(strip);
       el.scrollIntoView({block:'center',behavior:'instant'});
     }""", label)

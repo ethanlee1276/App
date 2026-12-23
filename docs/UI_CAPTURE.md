@@ -58,3 +58,24 @@ from base for an up/down lean. Annual never earns one. Overlapping windows are
 dependent. data/crypto/outlook_log.jsonl stores d,c,t,x,h for prospective grading.
 Outlooks and reports are member data and excluded. Public market tiles do not
 establish a forecast, a validated edge or a trading recommendation.
+
+## Feature catalogue for video planning
+
+Regenerate with `python3 tools/capture_map.py > docs/capture-map.json`. Check the diff and
+run the tests above. The JSON names the actual web view IDs. Each Features row pairs a
+display label with its data-ftview target or null when it has no direct destination.
+Do not fabricate a route from a title. Many rows share a destination. Navigation IDs
+and sport switches are separate namespaces. Marketing labels do not prove access.
+
+The web #features page (web/js/more.js FEATURES) supplied 94 rows in ten groups at
+4dff2cbf. Its 62 buttons and 32 text rows matched the phone render in order. Store
+app exclusions are listed separately. The welcome screen links here from account.js.
+WF_FEATURES and PLAN_FEATURES are curated subsets. docs/INVENTORY.md is the older
+redesign preservation baseline of 24 views, not the full 54 current shell sections.
+Preview and sample HTML pages are not current events.
+
+Only verified_local_fixture_crops keys are capture jobs. No full view is cleared by
+its presence on the list. The audit score and crypto prices in illustrative images
+are synthetic. Keep the visible strip and never use them as evidence of game results
+or market moves. The capture tool requests a local symbol font for crypto arrows.
+Verify those pixels on every rendering host. No automatic publication is authorized.

@@ -1,0 +1,621 @@
+{
+ "schema": 1,
+ "source": "web/js/more.js FEATURES rendered at #features",
+ "scope": "web catalogue, not entitlements or production verification",
+ "capture_default": "blocked",
+ "publish": false,
+ "columns": [
+  "display_label",
+  "data-ftview or null"
+ ],
+ "catalogue": {
+  "The game reports": [
+   [
+    "Game report",
+    "reportpicks"
+   ],
+   [
+    "The report’s picks and parlays",
+    "reportpicks"
+   ],
+   [
+    "How our reports did",
+    "record"
+   ],
+   [
+    "Fact checks",
+    "record"
+   ]
+  ],
+  "The boards": [
+   [
+    "Tonight’s board",
+    "recommended"
+   ],
+   [
+    "Pick of the Day",
+    "potd"
+   ],
+   [
+    "Ask Qellys",
+    "ask"
+   ],
+   [
+    "Most Likely",
+    "likely"
+   ],
+   [
+    "Long Shots",
+    "longshots"
+   ],
+   [
+    "Tonight",
+    "tonight"
+   ],
+   [
+    "Over / Under",
+    "props"
+   ],
+   [
+    "Edge Picks",
+    "edge"
+   ],
+   [
+    "Game Lines",
+    "futures"
+   ],
+   [
+    "Best price per book",
+    null
+   ],
+   [
+    "Reserve tier",
+    null
+   ],
+   [
+    "Report Picks",
+    "reportpicks"
+   ],
+   [
+    "Parlays",
+    "bestparlays"
+   ],
+   [
+    "SGPX parlays",
+    "bestparlays"
+   ]
+  ],
+  "Live": [
+   [
+    "Live Now",
+    "live"
+   ],
+   [
+    "Play-by-play",
+    "pbp"
+   ],
+   [
+    "Game center",
+    "game"
+   ],
+   [
+    "Sim Games",
+    "sim"
+   ],
+   [
+    "The sweat",
+    null
+   ],
+   [
+    "Under pressure",
+    null
+   ],
+   [
+    "Fast scoreboards",
+    null
+   ],
+   [
+    "Remind me",
+    "live"
+   ],
+   [
+    "Watch parties and crew watch",
+    "live"
+   ]
+  ],
+  "Research": [
+   [
+    "Player search",
+    "players"
+   ],
+   [
+    "Player page",
+    "prop"
+   ],
+   [
+    "Past stats against a specific team",
+    null
+   ],
+   [
+    "Next man up, on the card",
+    null
+   ],
+   [
+    "A quarterback’s passing touchdowns",
+    null
+   ],
+   [
+    "Sim lab",
+    null
+   ],
+   [
+    "Team page",
+    "team"
+   ],
+   [
+    "Rosters",
+    "rosters"
+   ],
+   [
+    "Standings & rankings",
+    "standings"
+   ],
+   [
+    "The races",
+    "race"
+   ],
+   [
+    "Trending",
+    "trending"
+   ],
+   [
+    "Injuries & news",
+    "injuries"
+   ],
+   [
+    "Weather",
+    "weather"
+   ],
+   [
+    "Game scripts",
+    null
+   ],
+   [
+    "Plain-English explainer",
+    null
+   ]
+  ],
+  "Fantasy football": [
+   [
+    "Draft kit",
+    "fantasy"
+   ],
+   [
+    "Mock draft simulator",
+    null
+   ],
+   [
+    "Auction values",
+    null
+   ],
+   [
+    "Usage",
+    null
+   ],
+   [
+    "Waivers & starts",
+    null
+   ],
+   [
+    "Trade targets",
+    null
+   ],
+   [
+    "Rankings",
+    null
+   ],
+   [
+    "Start calendar",
+    null
+   ],
+   [
+    "Start or bench",
+    null
+   ],
+   [
+    "Around the league",
+    null
+   ]
+  ],
+  "Beyond sport": [
+   [
+    "Prediction market",
+    "intel"
+   ],
+   [
+    "Informed flow",
+    null
+   ],
+   [
+    "Top traders",
+    null
+   ],
+   [
+    "Crypto markets",
+    "crypto"
+   ],
+   [
+    "Rocket Radar",
+    "memes"
+   ],
+   [
+    "UFC",
+    "ufc"
+   ]
+  ],
+  "Finding the wrong price": [
+   [
+    "Line shopping",
+    "scanner"
+   ],
+   [
+    "Stale & arb scanner",
+    null
+   ],
+   [
+    "Line movement",
+    null
+   ],
+   [
+    "Book report card",
+    null
+   ]
+  ],
+  "Your account": [
+   [
+    "My Bets",
+    "mybets"
+   ],
+   [
+    "Toolbox",
+    "tools"
+   ],
+   [
+    "Bankroll",
+    "bankroll"
+   ],
+   [
+    "Alerts",
+    "alerts"
+   ],
+   [
+    "Social",
+    "feed"
+   ],
+   [
+    "Messages & friends",
+    "messages"
+   ],
+   [
+    "The Discord",
+    "discord"
+   ],
+   [
+    "The Streak",
+    "streak"
+   ],
+   [
+    "Share cards",
+    null
+   ],
+   [
+    "Email digests",
+    null
+   ],
+   [
+    "Install it",
+    null
+   ],
+   [
+    "Edge Report",
+    "account"
+   ],
+   [
+    "Your data",
+    "account"
+   ],
+   [
+    "Weekly limit",
+    "account"
+   ]
+  ],
+  "Play along": [
+   [
+    "Weekly pick’em",
+    "feed"
+   ],
+   [
+    "Call it",
+    "live"
+   ],
+   [
+    "Today’s question and trivia",
+    "live"
+   ],
+   [
+    "Player of the game",
+    "live"
+   ],
+   [
+    "Karma and levels",
+    "account"
+   ],
+   [
+    "Closing-line leaderboards",
+    "feed"
+   ]
+  ],
+  "The receipts": [
+   [
+    "Record",
+    "record"
+   ],
+   [
+    "Zeno’s Picks",
+    "zeno"
+   ],
+   [
+    "By product",
+    null
+   ],
+   [
+    "Calibration",
+    null
+   ],
+   [
+    "What it learned",
+    null
+   ],
+   [
+    "Model vs market",
+    null
+   ],
+   [
+    "The lab",
+    "lab"
+   ],
+   [
+    "Method",
+    "methodology"
+   ],
+   [
+    "Status",
+    "status"
+   ],
+   [
+    "Verify",
+    "verify"
+   ],
+   [
+    "Why us",
+    "why"
+   ],
+   [
+    "What this is",
+    "about"
+   ]
+  ]
+ },
+ "store_app_exclusions": [
+  "Prediction market",
+  "Informed flow",
+  "Top traders",
+  "Crypto markets",
+  "Rocket Radar"
+ ],
+ "shell_view_ids": [
+  "about",
+  "account",
+  "alerts",
+  "ask",
+  "bankroll",
+  "bestparlays",
+  "checkout",
+  "crypto",
+  "discord",
+  "edge",
+  "fantasy",
+  "features",
+  "feed",
+  "futures",
+  "game",
+  "injuries",
+  "intel",
+  "lab",
+  "likely",
+  "live",
+  "longshots",
+  "memes",
+  "messages",
+  "methodology",
+  "mybets",
+  "owner",
+  "paywall",
+  "pbp",
+  "players",
+  "potd",
+  "prop",
+  "props",
+  "race",
+  "recommended",
+  "record",
+  "reportpicks",
+  "reset",
+  "rosters",
+  "scanner",
+  "signup",
+  "sim",
+  "simple",
+  "standings",
+  "status",
+  "streak",
+  "team",
+  "tonight",
+  "tools",
+  "trending",
+  "ufc",
+  "verify",
+  "weather",
+  "why",
+  "zeno"
+ ],
+ "nav_data_view": [
+  "alerts",
+  "ask",
+  "bankroll",
+  "bestparlays",
+  "edge",
+  "feed",
+  "futures",
+  "injuries",
+  "likely",
+  "live",
+  "longshots",
+  "players",
+  "props",
+  "race",
+  "recommended",
+  "reportpicks",
+  "rosters",
+  "scanner",
+  "sim",
+  "standings",
+  "streak",
+  "tools",
+  "trending",
+  "weather",
+  "zeno"
+ ],
+ "nav_data_sport": [
+  "about",
+  "cbb",
+  "cfb",
+  "crypto",
+  "fantasy",
+  "features",
+  "intel",
+  "lab",
+  "methodology",
+  "mlb",
+  "mybets",
+  "nba",
+  "nfl",
+  "nhl",
+  "record",
+  "status",
+  "ufc",
+  "why",
+  "wnba"
+ ],
+ "marketing_only": {
+  "web/js/account.js WF_FEATURES": [
+   "Every game, live",
+   "Pick of the Day",
+   "The Record",
+   "Playoff races",
+   "Fantasy and your bets",
+   "Alerts for your teams",
+   "Most Likely and Edge",
+   "A page for every player",
+   "Ask Qellys",
+   "UFC, fight by fight"
+  ],
+  "web/js/app.js PLAN_FEATURES": [
+   "Every sport: NFL, CFB, NBA, NCAAB, NHL, MLB, WNBA and UFC",
+   "Ask Qellys, the AI assistant — any team, player or game",
+   "All of Zeno’s props and parlays, posted as they are placed — verified on Pikkit",
+   "Every pick: Most Likely, Edge, Over/Under and the long shots, every league",
+   "A report on every game, its parlays ranked on the Parlays page, and SGPX tickets across games",
+   "Sim Games: every game played 10,000 times before it starts",
+   "Every bet we post followed live, leg by leg",
+   "Player pages, matchups and game scripts",
+   "Line movement, line shopping, the price tape and bankroll tools",
+   "The fantasy draft kit, rankings and trade values",
+   "Prediction markets and the meme-coin scanner",
+   "Alerts when picks post, and the nightly summary",
+   "The members’ Discord"
+  ]
+ },
+ "legacy_baseline": {
+  "source": "docs/INVENTORY.md via docs/inventory-baseline.json",
+  "view_ids": [
+   "recommended",
+   "live",
+   "edge",
+   "scanner",
+   "longshots",
+   "futures",
+   "trending",
+   "players",
+   "rosters",
+   "injuries",
+   "weather",
+   "alerts",
+   "standings",
+   "bankroll",
+   "record",
+   "lab",
+   "intel",
+   "fantasy",
+   "memes",
+   "mybets",
+   "ufc",
+   "why",
+   "about",
+   "game"
+  ],
+  "absent_from_shell": []
+ },
+ "sample_or_preview_only": [
+  "og-card.html",
+  "preview-nightform.html",
+  "preview-overhead.html",
+  "sample-nfl.html"
+ ],
+ "verified_local_fixture_crops": {
+  "compare": {
+   "route": "/#fantasy",
+   "selector": "#ffc",
+   "boundary": "Start A or B? Empty chooser and scoring controls only",
+   "modes": [
+    "illustrative"
+   ]
+  },
+  "injuries": {
+   "route": "/#injuries",
+   "selector": "#injuries-body > .stats",
+   "boundary": "Injuries & News. Aggregate NFL designation tiles only",
+   "modes": [
+    "illustrative"
+   ]
+  },
+  "crypto": {
+   "route": "/#crypto",
+   "selector": ".cx-hero .cx-stats",
+   "boundary": "Crypto market. Aggregate tiles only, no holdings, outlook or recommendations",
+   "modes": [
+    "illustrative",
+    "approved_archive"
+   ]
+  },
+  "audit": {
+   "route": "/?sport=nba#record",
+   "selector": ".rpk-fact-row",
+   "boundary": "Game reports. Single public NBA fact-check row only, no picks or report expansion",
+   "modes": [
+    "illustrative",
+    "approved_archive"
+   ]
+  }
+ }
+}
