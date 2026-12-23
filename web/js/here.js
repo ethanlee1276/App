@@ -48,7 +48,8 @@
     let on = "";
     try { on = localStorage.getItem(AN_ON_KEY) || ""; } catch (e) { on = ""; }
     const [h, d, was] = (on || _anOn).split("|");
-    if (was || inAt === h) return;
+    // Beside this hour's own word and never the last one's: the new hour's is a moment away.
+    if (was || inAt === h || h !== new Date().toISOString().slice(0, 13)) return;
     inAt = h;
     try { localStorage.setItem(AN_ON_KEY, `${h}|${d}|in`); } catch (e) { /* this page's memory, then */ }
     anSend("person", "in");
@@ -68,6 +69,9 @@
   addEventListener("hashchange", () => setTimeout(() => tell(false), 60));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tell(true); });
   setInterval(() => tell(true), 60000);
+  // The sign-up stays on its page while it asks for their teams, so nothing above hears it: a look every five seconds,
+  // which costs a read of this browser's own storage, and nobody who joins and leaves inside a minute is missed.
+  setInterval(() => { if (document.visibilityState !== "hidden") signedIn(); }, 5000);
   addEventListener("pagehide", () => {
     const body = JSON.stringify({ tab, leave: true });
     try {

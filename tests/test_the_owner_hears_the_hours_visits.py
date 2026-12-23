@@ -496,12 +496,16 @@ def test_the_page_says_first_this_hour_once_an_hour_a_browser():
       const r = []; r.push(at("2026-12-23T20:01:00Z")); _pwStatus = { analytics: true };
       r.push(at("2026-12-23T20:02:00Z")); acct = true; r.push(at("2026-12-23T20:03:00Z"), at("2026-12-23T20:04:00Z"));
       r.push(store["qb.on"], at("2026-12-23T21:00:30Z"));
-      blocked = true; r.push(at("2026-12-23T22:00:00Z"), at("2026-12-23T22:01:00Z"));
+      acct = false; at("2026-12-23T22:59:00Z"); acct = true; now = RealDate.parse("2026-12-23T23:00:02Z"); signedIn();
+      r.push(sent.splice(0).map((x) => x.page), at("2026-12-23T23:00:40Z"));
+      blocked = true; r.push(at("2026-12-24T00:00:00Z"), at("2026-12-24T00:01:00Z"));
       return r;""")
     assert got == [[], ["person:new"], ["person:in"], [], "2026-12-23T20|2026-12-23|in", ["person:hour", "person:in"],
+                   [], ["person:hour", "person:in"],                # not in the moment before the new hour's own word
                    ["person:hour", "person:in"], []], got
     for ev, page in (("person", "new"), ("person", "hour"), ("person", "in")):
         assert AN.clean(ev, page, "x", "visitor") == (ev, page, "x", "visitor")
+    assert 'setInterval(() => { if (document.visibilityState !== "hidden") signedIn(); }, 5000);' in here, "a sign-up stays put"
     tell = here[here.index("const tell = (force) => {"):]
     assert tell.index('"hidden") return;') < tell.index("anPerson();") < tell.index("post({ tab"), "only while in front of somebody"
 
