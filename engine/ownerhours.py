@@ -108,7 +108,7 @@ def totals(since_day: str, path=None, edge: int | None = None) -> dict:
         return {}
     conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=5)
     try:
-        rows = conn.execute("SELECT day, event, page, source, who, n FROM counts WHERE day >= ?", (since_day,)).fetchall()
+        rows = conn.execute(AN.HOUR_ROWS, (since_day,)).fetchall()
     finally:
         conn.close()
     # Asked after the table was read: a count that went in between has left its edge by now.

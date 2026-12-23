@@ -85,6 +85,12 @@ SOURCES = ("direct", "search", "social", "referral", "campaign",
            "alert")
 WHO = ("visitor", "member", "subscriber")
 PAGE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+#: What a "person" may say, and nothing else is counted.
+PERSON_SAYS = ("hour", "new", "in")
+#: Different rows one day may hold. Everything the site's own pages can say, from every source and kind of reader, comes
+#: to about 6,400 (54 pages, 23 December 2026); a page name is whatever the caller types, and one address could file a
+#: quarter of a million made-up ones a day, each kept for good. Past this, a page nobody has named yet today is "other".
+DAY_ROWS = 10_000
 #: Browsers that are nobody's: link previews, crawlers, page testers, our own
 #: checks. A CUBOT is a phone.
 ROBOT = re.compile(r"(?<!cu)bot|crawl|spider|headless|lighthouse|preview|facebookexternalhit|qellys-check", re.I)
@@ -156,6 +162,7 @@ def _writer(path=None) -> sqlite3.Connection:
 
 
 def _drop() -> None:
+    _NAMES.clear()
     kept = _KEPT.pop("conn", None)
     if kept:
         try:
@@ -166,7 +173,7 @@ def _drop() -> None:
 
 def clean(event: str, page: str = "", source: str = "", who: str = "") -> tuple | None:
     """The row's key, every part checked against its list, or None for an unknown event."""
-    if event not in EVENTS:
+    if event not in EVENTS or event == "person" and str(page or "").strip().lower() not in PERSON_SAYS:
         return None
     page = str(page or "").strip().lower()
     return (event, page if PAGE.match(page) else "", source if source in SOURCES else "",
@@ -176,6 +183,31 @@ def clean(event: str, page: str = "", source: str = "", who: str = "") -> tuple 
 #: The days an hour's edge is read back over: a site stopped longer than this measures from the reading it takes itself.
 EDGE_DAYS = 8
 _EDGE: dict = {}
+#: What engine/ownerhours adds up, a row for each thing it tells apart and not one for each page: read as they stand and
+#: at the hour's edge by the same words, so the two can never disagree, and a thousand rows to keep and not every one.
+HOUR_ROWS = """
+SELECT day, event,
+       CASE WHEN event = 'person' THEN page WHEN event = 'view' AND substr(page, 1, 7) = 'sample_' THEN 'sample_'
+            ELSE '' END,
+       source, who, SUM(n)
+FROM counts WHERE day >= ? AND event IN ('visit', 'view', 'report_view', 'person') GROUP BY 1, 2, 3, 4, 5"""
+_NAMES: dict = {}
+
+
+def _room(conn, path, day: str, key: tuple) -> tuple:
+    """The key to count under: its own, or its event's "other" once the day is full of names. Call with _LOCK held."""
+    if key[0] == "person":
+        return key
+    if _NAMES.get("of") != (str(path or DB_PATH), day):
+        _NAMES.update(of=(str(path or DB_PATH), day), keys={tuple(r) for r in conn.execute(
+            "SELECT event, page, source, who FROM counts WHERE day = ? LIMIT ?", (day, DAY_ROWS))})
+    keys = _NAMES["keys"]
+    if key in keys:
+        return key
+    if len(keys) >= DAY_ROWS:
+        return key[0], "other", key[2], key[3]
+    keys.add(key)
+    return key
 
 
 def _edge(conn, path, t: float) -> None:
@@ -183,12 +215,12 @@ def _edge(conn, path, t: float) -> None:
 
     engine/ownerhours closes an hour at its next look, up to a minute late and more after a restart, and every page left
     open says it is here within a minute of the turn: 100 people watching at four were 159 in the hour before and 41 in
-    their own (23 December 2026). In memory; what is on the disk still says a day and nothing finer."""
+    their own (23 December 2026). In memory; what is on the disk still says a day and nothing finer, so after a restart
+    inside that minute the hour is measured at the next look, as it always was: nothing is lost, some of it moves."""
     p, hour = str(path or DB_PATH), int(t // 3600) * 3600
     if (_EDGE.get("path"), _EDGE.get("hour")) != (p, hour):
         day = _dt.datetime.fromtimestamp(t - EDGE_DAYS * DAY_S, _dt.timezone.utc).date().isoformat()
-        rows = conn.execute("SELECT day, event, page, source, who, n FROM counts WHERE day >= ?", (day,)).fetchall()
-        _EDGE.update(path=p, hour=hour, rows=rows)
+        _EDGE.update(path=p, hour=hour, rows=conn.execute(HOUR_ROWS, (day,)).fetchall())
 
 
 def edge(hour: float, path=None) -> list | None:
@@ -210,7 +242,7 @@ def record(event: str, page: str = "", source: str = "", who: str = "", day: str
                 _edge(conn, path, time.time() if at is None else at)
                 conn.execute("INSERT INTO counts (day, event, page, source, who, n) VALUES (?,?,?,?,?,1) "
                              "ON CONFLICT(day, event, page, source, who) DO UPDATE SET n = n + 1",
-                             (day or today(), *key))
+                             (day or today(), *_room(conn, path, day or today(), key)))
                 conn.commit()
             except (sqlite3.Error, OSError):
                 _drop()                   # the next one starts with a fresh connection

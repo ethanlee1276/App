@@ -343,6 +343,39 @@ def test_a_crowds_counts_share_one_open_file_and_none_is_lost():
         _on(False)
 
 
+def test_made_up_page_names_do_not_fill_the_counts():
+    """23 December 2026: a page is whatever the caller types, and each made-up one was a row kept for good, and read
+    back into memory every hour for the owner's line: one address could add a quarter of a million a day."""
+    from engine import ownerhours as OH
+    was, AN.DAY_ROWS = AN.DAY_ROWS, 40
+    env = os.environ.get(AN.ENV)
+    os.environ[AN.ENV] = "1"
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            db, t = Path(d) / "a.db", 1_766_520_000
+            count = lambda e, page, who="visitor", at=t: AN.record(e, page, "instagram", who, day=OH._utc_day(at), path=db, at=at)  # noqa: E731
+            assert count("view", "record") and count("visit", "home")
+            assert all(count("view", f"zz{i}") for i in range(200)), "each is still counted"
+            assert count("view", "record") and count("person", "new") and count("person", "in", "member")
+            assert not count("person", "zz1"), "a person says one of three things"
+            conn = sqlite3.connect(db)
+            assert conn.execute("SELECT COUNT(*) FROM counts").fetchone()[0] == 40 + 1 + 2, "the day's rows, \"other\", the people"
+            assert conn.execute("SELECT n FROM counts WHERE page = 'record'").fetchone()[0] == 2, "a real page keeps its own"
+            assert conn.execute("SELECT SUM(n) FROM counts WHERE event = 'view'").fetchone()[0] == 202
+            AN._drop()                                       # a restart: the day is as full as it was
+            assert count("view", "zzz") and conn.execute("SELECT COUNT(*) FROM counts").fetchone()[0] == 43
+            # The owner's hours keep a row for each thing they add up, however many pages there are.
+            assert count("view", "home", at=t + 3600)
+            assert len(AN.edge(t + 3600, db)) == 4, AN.edge(t + 3600, db)
+            got = OH.totals(OH._utc_day(t), db, t + 3600)[OH._utc_day(t)]
+            assert (got["visits"], got["views"], got["people"], got["members"], got["fresh"]) == (1, 203, 1, 1, 1), got
+            conn.close()
+            AN._drop()
+    finally:
+        AN.DAY_ROWS = was
+        os.environ.pop(AN.ENV, None) if env is None else os.environ.update({AN.ENV: env})
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
