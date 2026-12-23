@@ -239,9 +239,9 @@ def test_a_robot_is_nobody_and_a_full_house_behind_one_address_is_counted():
         server._RATE.clear()
         n = 40
         codes = [_post(base, {"e": e, "page": p, "src": "instagram"})
-                 for _ in range(n) for e, p in (("visit", "home"), ("person", "new"), ("view", "signup"))]
+                 for _ in range(n) for e, p in (("visit", "home"), ("person", "new"), ("person", "in"), ("view", "signup"))]
         got = _counts()
-        assert got["visit"] == n + 1 and got["person"] == n and got["view"] == n, (got, codes.count(429))
+        assert got["visit"] == n + 1 and got["person"] == 2 * n and got["view"] == n, (got, codes.count(429))
     finally:
         httpd.shutdown()
     src = READ("server.py")

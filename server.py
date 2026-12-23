@@ -3626,7 +3626,10 @@ class Handler(BaseHTTPRequestHandler):
         # Visits and people have allowances of their own (23 December 2026):
         # behind one dorm's or phone carrier's address, twenty arrivals in a
         # minute spent the lot on page views and the rest went uncounted.
+        # Signing in too: everybody open as the hour turns says both within a minute.
         kind = got["e"] if got and got["e"] in ("visit", "person") else ""
+        if kind == "person" and got.get("page") == "in":
+            kind = "in"
         if self._rate_limited(RATE_EVENT_PER_MIN, "event" + kind):
             return                                      # the limiter has answered 429
         # A robot that runs the page is not somebody. Read here and kept nowhere.
