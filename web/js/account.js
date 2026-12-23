@@ -2270,7 +2270,12 @@ async function renderPaywall() {
     // no-cache, not no-store: revalidate every time, but let a 304
     // reuse the cached body — the record only moves when a cycle
     // grades something. Same trade fetchAllLive documents.
-    const r = await boardFetch("/data/record.json", { cache: "no-cache" });
+    // THE SLIM COPY FIRST (23 December 2026, before the daily videos): the
+    // plans are drawn under the sign-up on every stranger's first page, and
+    // read the whole record there, 354 KB down the wire, for the seven parts
+    // the slim copy also holds. The two draw the same page.
+    let r = await boardFetch("/data/record_head.json", { cache: "no-cache" });
+    if (!r.ok) r = await boardFetch("/data/record.json", { cache: "no-cache" });
     // The same record every other surface shows — the pooled book
     // (adoptPooledRecord). This read the file raw and kept quoting the
     // edge book after the site had moved on; Ethan, 2026-09-22: "make

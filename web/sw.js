@@ -112,9 +112,12 @@ async function appMode() {
 }
 const SHELL_PATHS = new Set(SHELL);
 const LAZY_PATHS = new Set(LAZY);
-/* The next version's copies are fetched fresh, past the browser's own cache. */
+/* The next version's copies are checked with the server, every one: "no-cache" asks whether the browser's own copy is
+ * still the file, and downloads it when it is not. It was "reload", which downloads it whatever the answer: on a first
+ * visit the page had fetched the same files seconds before, and 700 KB of them came down a second time (23 December
+ * 2026, one third of what a new visitor cost the box). */
 function fill(box, urls) {
-  return Promise.allSettled(urls.map((u) => box.add(new Request(u, { cache: "reload" }))));
+  return Promise.allSettled(urls.map((u) => box.add(new Request(u, { cache: "no-cache" }))));
 }
 async function fromThisVersion(req, url) {
   const box = await caches.open(VERSION);

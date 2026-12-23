@@ -70,7 +70,7 @@ def test_only_the_installed_app_asks_and_the_worker_keeps_the_mark():
     assert 'e.data.type !== "app-mode"' in SW and '.put("/app", new Response("1"))' in SW
     at = SW.index('self.addEventListener("install"')
     assert "(await appMode()) ? [...SHELL, ...LAZY] : SHELL" in SW[at:SW.index("\n});", at)]
-    assert 'new Request(u, { cache: "reload" })' in SW, "a new version is fetched past the browser's cache"
+    assert 'new Request(u, { cache: "no-cache" })' in SW, "every file of a new version is checked with the server"
 
 
 def test_the_record_is_the_one_data_file_kept_and_it_says_from_when():
