@@ -980,6 +980,43 @@ Or the race check through the catch-up:
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
 
+## 01k. Once the 23 December evening push is on the box: the visitors' hours, the names already taken (both read-only), and the web server's new settings (one write)
+
+The first two open the accounts file for reading only and print no email address.
+
+The first prints the last twelve hours the desk keeps, one a line: the hour (UTC), visits, people, accounts that
+signed in, new accounts. A line comes every hour even when nobody was counted: if every line says 0 visits while people
+are using the site, the counting is off (`QB_ANALYTICS=1` in the box's environment turns it on; the desk's hourly card
+says so too). No line at all an hour and a few minutes after the push means the hourly job is not running: tell the chat.
+
+```bash
+cd /srv/qellys && sudo -u qellys python3 -c 'import sqlite3, time
+from engine import accounts as A
+c = sqlite3.connect("file:%s?mode=ro" % A.DB_PATH, uri=True); c.row_factory = sqlite3.Row
+for r in c.execute("SELECT * FROM desk_hours ORDER BY hour DESC LIMIT 12"):
+    d = dict(r); print(time.strftime("%d %b %H:%MZ", time.gmtime(d["hour"])), {k: d[k] for k in d if k not in ("hour", "since", "until")})'
+```
+
+The second lists the names on profiles that the new rules would refuse, because they read like the site or its
+support: the username, then the display name. Tell the chat which ones are not yours. It changes none of them, and
+whoever has one keeps it.
+
+```bash
+cd /srv/qellys && sudo -u qellys python3 -c 'import sqlite3
+from engine import accounts as A, socialfeed as F
+c = sqlite3.connect("file:%s?mode=ro" % A.DB_PATH, uri=True)
+for h, n in c.execute("SELECT handle, display_name FROM feed_profiles"):
+    if F._reserved(h) or (n and F._reserved(n)): print(h, "|", n)'
+```
+
+**One time, and this one writes:** the web server's settings changed (a missing board answers 404; /record, /nfl and
+player links open the page even while the app is busy; the visit log leaves out the headers every reply repeats). A push does not install them. This checks the file first and changes
+nothing if the check fails; the site stays up through the reload.
+
+```bash
+cd /srv/qellys && sudo caddy validate --config deploy/Caddyfile --adapter caddyfile && sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+```
+
 ## 01j. Any time: why a wallet address will not add, and what one crypto build costs the box (read-only)
 
 The first command lists the answer code of every wallet call in the web server's log, newest last. It prints no

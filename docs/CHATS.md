@@ -54,6 +54,55 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-23, 22:30 UTC · The main chat · the owner's hourly visitors alert, a security round, and the site ready for the daily videos
+
+The owner's request, with a ChatGPT agent about to post daily videos on Instagram and X. Commits `4dff2cbf..68f57767`.
+
+- **The owner's phones and desk:** a push every hour with the people who came, their visits, the accounts that signed
+  in, new accounts and trials, and which network sent them; a card on the owner's desk with the last two days hour by
+  hour, and two switches (hourly on or off, at night too). engine/ownerhours.py keeps totals only: no account, address
+  or browser. The policy's analytics section says so. Somebody who arrives signed out and signs up is "signed in" that
+  hour, and a phone is knocked once for each of its owner's alerts, so the hourly line covers no other.
+- **What a visit is now:** each arrival once, under Instagram, X, TikTok, YouTube, search and so on; coming back after
+  half an hour is another; robots and the page behind the sign-up are not counted. Page views read lower from this
+  date for that reason. The free sample page counts its visitors too.
+- **What a user sees:** a new password, or signing out everywhere, also removes passkeys, phone alerts and the
+  calendar and widget links, and says so. Names that look like the site's or like support are refused. Three reports
+  from accounts a day old, or eight from any, hide a post. The sign-up is usable about a second sooner on a slow phone.
+  Shared links show their picture everywhere, the free sample's included.
+- **Under the hood:** the if-he-sits chances are for members only; a slow or half-sent request no longer holds up
+  everybody else; sign-in tries, reset emails and sign-ups have limits by address and by account (a stranger cannot use
+  up a member's own, and members a day old get 65 of the day's 90 reset emails); another site cannot
+  post a sign-in; a Stripe message that failed is applied when Stripe sends it again; the sign-up screen's first look
+  is built once for a crowd instead of once each; the minute's slip check reads one member at a time.
+- **Boards that vanished at each restart:** the check after the paywall's seal counted "picks": 4, a plain number the
+  seal leaves on purpose, as a leaked row, and took the NBA's and college basketball's boards off the site, for members
+  too, until their next build. It reads what the seal reads now (engine/gate.py `_count_paid`).
+- **A new visitor downloads 1.4 MB, not 2.1:** the app's own copy asks whether the browser's file still stands instead
+  of downloading it twice, and the plans read the slim record. /sw.js costs the app 0.2 ms, not 5.4, and a visit's
+  count no longer waits on the disk.
+- **Phone alerts no longer hold up sign-ups:** a send kept the accounts file locked from its first phone to its last
+  (23 s for 150 phones), and every sign-up, sign-in and saved bet in that time failed. Each phone is its own save now.
+- **Shared player links:** /player/<name> cost 127 ms of the one processor a visit and costs 0.5: engine/routes.py keeps
+  the names in a table instead of searching 57,000 of them. A player's or a team's page that nobody has open yet is
+  made once for a crowd, not once each, and one address gets 60 new ones a minute. A tool that checks a link by its
+  headers alone is told /record, /nfl and the player links exist.
+- **A rush the site could not carry is said:** requests turned away because every slot was taken are in the hourly
+  line, on the desk, and an alert of their own from 40 in an hour. Those people are in no visit count.
+- **Caddy, for the owner to install (docs/RUN_NEXT.md 01k):** a missing board is a 404 and not the home page; /record,
+  /nfl and player links open the page even while the app is busy or restarting; and the visit log leaves out the
+  headers every reply repeats, so the same space holds about three and a half times as many visits.
+- **For codex/social-login:** posts to the account doors from another site are refused now (server.py
+  `_from_elsewhere`). Apple's sign-in callback arrives as exactly that, so `/api/account/social/apple` has to be let
+  through there when that branch lands, with its own state check.
+- **Files other tasks have reserved:** codex/growth-nfl holds web/index.html, the free sample page (web/sample-nfl.html,
+  web/js/sample-nfl.js) and engine/analytics.py; codex/social-login holds server.py, web/privacy.html and
+  web/js/account.js. Asked on 23 December, the owner said yes to changing those seven while they are reserved. The
+  claims are left as they were, and this merges with both branches without a conflict.
+- **The privacy policy's new words and going live:** approved by the owner on 23 December, the exact words shown first,
+  to go out without an email to members (totals only, nothing about a person). Its "last updated" date is unchanged.
+- Box: read-only checks in docs/RUN_NEXT.md 01k.
+
 ### 2026-12-22, 22:30 UTC · Fantasy & CFB · the least price to take a parlay stands out
 
 - Read 01h: this season's graded game tickets made money at our take price in all four leagues, and the NFL's and the
