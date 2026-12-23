@@ -199,6 +199,8 @@ def _reported_room(conn):
     GC.ensure_tables(conn)
     poster = _user(conn, "rposter@example.com", handle="RPoster")
     readers = [_user(conn, f"reader{i}@example.com") for i in range(3)]
+    # A day old and more: a report from a newer account waits for the owner (engine/socialfeed.reports_hide).
+    conn.execute("UPDATE users SET created_at=?", (time.time() - 3 * 86400,))
     conn.execute("INSERT INTO feed_posts (user_id, sport, legs, caption, created_at) VALUES (?,?,?,?,?)",
                  (poster, "nfl", "[]", "Lock of the <b>century</b>", NOW - 600))
     post = conn.execute("SELECT MAX(id) FROM feed_posts").fetchone()[0]
@@ -361,6 +363,29 @@ def test_the_desk_and_the_notice_answer_the_site_account_and_nobody_else():
     finally:
         httpd.shutdown()
         SN.clear()
+
+
+def test_the_owner_is_told_when_a_much_reported_thing_is_still_up():
+    from engine import owneralerts as OA
+    d = Path(tempfile.mkdtemp())
+    conn = A.connect(str(d / "a.db"))
+    try:
+        ids = _reported_room(conn)
+        assert OA.flagged(conn) == [], "two reports, and one already down"
+        new = [_user(conn, f"fresh{i}@example.com") for i in range(3)]
+        for who in new:
+            assert SF.report(conn, who, "post", ids["post"], "spam")[0] == 200
+        assert conn.execute("SELECT hidden FROM feed_posts WHERE id=?", (ids["post"],)).fetchone()[0] == 0
+        got = OA.flagged(conn)
+        assert [p["key"] for p in got] == ["reported"] and got[0]["title"] == "1 reported post still up", got
+        flat = json.dumps(got)
+        assert "century" not in flat and "RPoster" not in flat, "a lock screen says how many, never what or who"
+        OD.moderate(conn, "feed", "post", ids["post"], True)
+        assert OA.flagged(conn) == []
+        src = (ROOT / "engine" / "owneralerts.py").read_text(encoding="utf-8")
+        assert "room = flagged(conn)" in src and "problems(h, data_dir, t) + room" in src
+    finally:
+        conn.close()
 
 
 def test_the_reports_queue_answers_the_site_account_and_nobody_else():

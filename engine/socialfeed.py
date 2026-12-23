@@ -15,8 +15,9 @@ asked for the public version, so this module is that moderation product:
   see the strong ones.
 * **Public posts need a handle**, so nobody is named in public by their
   email's local part.
-* **Report, block and hide.** Three different accounts reporting a post
-  or comment hides it; a block hides two people from each other both
+* **Report, block and hide.** Three different accounts a day old or more
+  reporting a post or comment hide it, or eight of any age
+  (:func:`reports_hide`); a block hides two people from each other both
   ways; the owner can hide or restore anything.
 * **Rate caps** on posts, comments and follows, tighter for accounts
   under a day old.
@@ -91,6 +92,9 @@ NEW_ACCOUNT_S = 86400
 COMMENTS_PER_HOUR = 30
 FOLLOWS_PER_DAY = 100
 REPORTS_TO_HIDE = 3
+#: …or this many from accounts of any age: on a day when nearly everybody is
+#: new, something vile still comes down while the owner sleeps.
+REPORTS_TO_HIDE_ANY = 8
 EDIT_WINDOW_S = 15 * 60
 MAX_MENTIONS = 5
 PAGE = 20
@@ -200,6 +204,13 @@ def ensure_tables(conn) -> None:
         user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         created_at REAL NOT NULL,
         PRIMARY KEY (kind, item_id, user_id)
+      );
+      -- What the owner looked at and kept up: no reader's report hides it again.
+      CREATE TABLE IF NOT EXISTS feed_kept (
+        kind       TEXT NOT NULL,
+        item_id    INTEGER NOT NULL,
+        made       REAL NOT NULL,
+        PRIMARY KEY (kind, item_id)
       );
       CREATE TABLE IF NOT EXISTS feed_follows (
         follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -992,6 +1003,8 @@ def _prune(conn, now: float) -> None:
     for t in ("feed_likes", "feed_tails", "feed_comments"):
         conn.execute(f"DELETE FROM {t} WHERE post_id NOT IN (SELECT id FROM feed_posts)")
     conn.execute("DELETE FROM feed_comment_likes WHERE comment_id NOT IN (SELECT id FROM feed_comments)")
+    conn.execute("DELETE FROM feed_kept WHERE (kind='post' AND item_id NOT IN (SELECT id FROM feed_posts)) "
+                 "OR (kind='comment' AND item_id NOT IN (SELECT id FROM feed_comments))")
 
 
 def create_post(conn, user_id: int, sport, date, legs_in, caption,
@@ -1939,20 +1952,66 @@ def delete(conn, user_id: int, kind: str, item_id: int) -> tuple[int, dict]:
     return 200, {"ok": True}
 
 
+def reports_hide(conn, kind: str, item_id: int, author_id, reporters) -> bool:
+    """Whether readers' reports take a thing down before the owner has looked.
+
+    THREE THROWAWAY ACCOUNTS WERE ENOUGH (23 December 2026), for any post on
+    the site and again an hour after the owner put it back. A report always
+    reaches the desk's queue; reports hide a thing on their own only when
+    REPORTS_TO_HIDE come from accounts a day old or more, or
+    REPORTS_TO_HIDE_ANY from any, and never a verified or founder account's,
+    nor what the owner has already kept up (`feed_kept`). engine/owneralerts
+    pushes the owner about one still up with that many on it."""
+    a = profile_of(conn, author_id) or {}
+    if a.get("verified") or a.get("founder"):
+        return False
+    if _kept(conn, kind, item_id):
+        return False
+    ids = [int(x) for x in reporters][:500]
+    if len(ids) < REPORTS_TO_HIDE or len(ids) >= REPORTS_TO_HIDE_ANY:
+        return len(ids) >= REPORTS_TO_HIDE_ANY
+    n = conn.execute(f"SELECT COUNT(*) FROM users WHERE id IN ({','.join('?' * len(ids))}) AND created_at<=?",
+                     (*ids, time.time() - NEW_ACCOUNT_S)).fetchone()[0]
+    return n >= REPORTS_TO_HIDE
+
+
+#: Where each kind lives, and so when it was written.
+_KEPT_IN = {"post": "feed_posts", "comment": "feed_comments", "message": "chat_msgs"}
+
+
+def _made(conn, kind: str, item_id: int) -> float:
+    r = conn.execute(f"SELECT created_at FROM {_KEPT_IN[kind]} WHERE id=?", (int(item_id),)).fetchone()
+    return float(r[0]) if r else 0.0
+
+
+def _kept(conn, kind: str, item_id: int) -> bool:
+    """Whether the owner kept THIS one up: SQLite may give a deleted post's
+    number to the next, so the note carries when its post was written."""
+    r = conn.execute("SELECT made FROM feed_kept WHERE kind=? AND item_id=?", (kind, int(item_id))).fetchone()
+    return bool(r) and float(r[0]) == _made(conn, kind, item_id)
+
+
+def keep_up(conn, kind: str, item_id: int) -> None:
+    """The owner looked and kept it: noted, in the caller's transaction."""
+    conn.execute("INSERT OR REPLACE INTO feed_kept (kind, item_id, made) VALUES (?,?,?)",
+                 (kind, int(item_id), _made(conn, kind, item_id)))
+
+
 def report(conn, user_id: int, kind: str, item_id: int, reason: str = "other") -> tuple[int, dict]:
     ensure_tables(conn)
     _add(conn, "feed_reports", "reason", "TEXT NOT NULL DEFAULT ''")
     table = {"post": "feed_posts", "comment": "feed_comments"}.get(kind)
     if not table:
         return 400, {"error": "Unknown kind."}
-    if not conn.execute(f"SELECT 1 FROM {table} WHERE id=?", (int(item_id),)).fetchone():
+    item = conn.execute(f"SELECT user_id FROM {table} WHERE id=?", (int(item_id),)).fetchone()
+    if not item:
         return 404, {"error": "That is gone already."}
     reason = reason if reason in REPORT_REASONS else "other"
     conn.execute("INSERT OR IGNORE INTO feed_reports (kind, item_id, user_id, created_at, reason) "
                  "VALUES (?,?,?,?,?)", (kind, int(item_id), int(user_id), time.time(), reason))
-    n = conn.execute("SELECT COUNT(*) FROM feed_reports WHERE kind=? AND item_id=?",
-                     (kind, int(item_id))).fetchone()[0]
-    if n >= REPORTS_TO_HIDE:
+    by = [r[0] for r in conn.execute("SELECT user_id FROM feed_reports WHERE kind=? AND item_id=?",
+                                     (kind, int(item_id)))]
+    if reports_hide(conn, kind, item_id, item["user_id"], by):
         conn.execute(f"UPDATE {table} SET hidden=1 WHERE id=?", (int(item_id),))
     conn.commit()
     return 200, {"ok": True}
@@ -1967,6 +2026,8 @@ def set_hidden(conn, kind: str, item_id: int, hidden: bool) -> tuple[int, dict]:
     cur = conn.execute(f"UPDATE {table} SET hidden=? WHERE id=?", (1 if hidden else 0, int(item_id)))
     if not hidden:
         conn.execute("DELETE FROM feed_reports WHERE kind=? AND item_id=?", (kind, int(item_id)))
+        if cur.rowcount:
+            keep_up(conn, kind, item_id)
     conn.commit()
     return (200, {"ok": True}) if cur.rowcount else (404, {"error": "No such item."})
 

@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -233,6 +234,46 @@ def test_three_reports_hide_a_post_and_the_owner_can_restore_it():
     assert not SF.feed(conn)["posts"]
     assert SF.set_hidden(conn, "post", out["id"], False)[0] == 200
     assert SF.feed(conn)["posts"]
+
+
+def test_throwaway_accounts_cannot_hide_a_post_by_reporting_it():
+    """23 December 2026: three accounts made that minute hid any post on the site, the founder's pinned one too, and
+    hid it again an hour after it was put back."""
+    conn, (a, *old) = _db()
+    d = _board_dir()
+
+    def fresh(n):
+        return [A.create_user(conn, f"new{i}@example.com", GOOD, confirmed=True)[1]["id"] for i in range(n)]
+    new = fresh(SF.REPORTS_TO_HIDE_ANY)
+    _, p1 = _post(conn, a, d)
+    hidden = lambda pid: conn.execute("SELECT hidden FROM feed_posts WHERE id=?", (pid,)).fetchone()[0]   # noqa: E731
+    for who in new[:-1]:
+        SF.report(conn, who, "post", p1["id"])
+    assert not hidden(p1["id"]), "new accounts' reports wait for the owner"
+    assert SF.reported(conn)[0]["reports"] == len(new) - 1, "and reach the desk's queue"
+    SF.report(conn, new[-1], "post", p1["id"])
+    assert hidden(p1["id"]), "a crowd of them is a crowd"
+    # Put back by the owner: it stays, whoever reports it next.
+    assert SF.set_hidden(conn, "post", p1["id"], False)[0] == 200
+    for who in old + new:
+        SF.report(conn, who, "post", p1["id"])
+    assert not hidden(p1["id"])
+    # A new post that is handed the old one's number was never looked at.
+    conn.execute("DELETE FROM feed_posts WHERE id=?", (p1["id"],))
+    conn.execute("DELETE FROM feed_reports")
+    conn.execute("INSERT INTO feed_posts (id, user_id, sport, legs, caption, created_at) VALUES (?,?,?,?,?,?)",
+                 (p1["id"], a, "nfl", "[]", "another", time.time() + 5))
+    for who in old:
+        SF.report(conn, who, "post", p1["id"])
+    assert hidden(p1["id"]), "three accounts a day old, as ever"
+    # A verified account's post is the owner's call alone.
+    conn.execute("UPDATE feed_profiles SET verified=1 WHERE user_id=?", (a,))
+    conn.execute("INSERT INTO feed_posts (user_id, sport, legs, caption, created_at) VALUES (?,?,?,?,?)",
+                 (a, "nfl", "[]", "pinned", time.time()))
+    pid = conn.execute("SELECT MAX(id) FROM feed_posts").fetchone()[0]
+    for who in old + new:
+        SF.report(conn, who, "post", pid)
+    assert not hidden(pid)
 
 
 def test_only_the_author_deletes_a_post():

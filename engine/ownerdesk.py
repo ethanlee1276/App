@@ -1081,10 +1081,10 @@ def reports(conn) -> dict:
     """What readers flagged, the feed and the game chat in one queue, for the
     desk's Hide / Keep it up / Restore (server.py `/api/owner/hide`).
 
-    Still up first, the most-reported first; then what is hidden (three
-    reports hide a thing on their own until somebody looks — engine/socialfeed
-    and engine/gamechat REPORTS_TO_HIDE — and the founder's menu hides some
-    by hand). The words and the reasons, never who wrote or who reported:
+    Still up first, the most-reported first; then what is hidden (enough
+    reports hide a thing on their own until somebody looks — engine/
+    socialfeed.reports_hide, the feed's and the chat's rule — and the
+    founder's menu hides some by hand). The words and the reasons, never who wrote or who reported:
     the decision is about what was said. Until now the game chat's queue had
     no screen at all; only the feed's showed, on the founder's Account tab."""
     from . import gamechat as GC

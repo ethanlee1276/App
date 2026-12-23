@@ -173,6 +173,24 @@ def test_three_reports_hide_a_message_and_the_founder_can_restore_it():
     assert len(v["messages"]) == 1
 
 
+def test_the_rooms_reports_follow_the_feeds_rule():
+    """Three accounts made that minute could empty a room (23 December 2026)."""
+    conn, ids = _db()
+    new = [A.create_user(conn, f"new{i}@example.com", GOOD, confirmed=True)[1]["id"] for i in range(3)]
+    mid = GC.send(conn, ids[0], ROOM, "what a throw", now=1000.0)[1]["id"]
+    up = lambda: len(GC.room_view(conn, ROOM, None, now=1002.0)[1]["messages"])   # noqa: E731
+    for uid in new:
+        GC.report(conn, uid, mid, "spam", now=1001.0)
+    assert up() == 1 and GC.reported(conn)[0]["reports"] == 3
+    for uid in ids[1:4]:
+        GC.report(conn, uid, mid, "spam", now=1001.0)
+    assert up() == 0
+    GC.set_hidden(conn, mid, False)
+    for uid in ids[1:4]:
+        GC.report(conn, uid, mid, "spam", now=1003.0)
+    assert up() == 1, "the owner kept it"
+
+
 def test_a_block_hides_both_ways_and_delete_is_your_own():
     conn, ids = _db()
     _, a = GC.send(conn, ids[0], ROOM, "from ethan", now=1000.0)

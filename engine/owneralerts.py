@@ -284,6 +284,20 @@ def morning_pass(conn, now: float | None = None) -> int:
     return told
 
 
+def flagged(conn) -> list[dict]:
+    """A post, comment or chat message several readers reported and that is
+    still up: new accounts' reports, a verified account's post, or one the
+    owner kept before (engine/socialfeed.reports_hide leaves each to them)."""
+    from . import ownerdesk as OD
+    from . import socialfeed as SF
+    n = sum(1 for x in OD.reports(conn)["open"] if x["reports"] >= SF.REPORTS_TO_HIDE)
+    if not n:
+        return []
+    return [{"key": "reported", "title": f"{n} reported post{'s' if n != 1 else ''} still up",
+             "body": f"{SF.REPORTS_TO_HIDE} or more people reported {'each' if n != 1 else 'it'}. The desk's Reports card "
+                     "hides it or keeps it up."}]
+
+
 def alerts_pass(conn, now: float | None = None, health: dict | None = None, data_dir: Path | None = None) -> int:
     """Queue today's alert for each problem not yet told today; how many."""
     from . import ownerdesk as OD
@@ -305,7 +319,11 @@ def alerts_pass(conn, now: float | None = None, health: dict | None = None, data
     h = health if health is not None else OD.health(t)
     day = _eastern_day(t)
     told = 0
-    for p in problems(h, data_dir, t):
+    try:
+        room = flagged(conn)
+    except Exception:                                        # noqa: BLE001 — the box's own problems still go
+        room = []
+    for p in problems(h, data_dir, t) + room:
         for uid in uids:
             told += bool(PM.tell(conn, uid, f"owner:{p['key']}:{day}", PA.ACCOUNT, p["title"], p["body"],
                                  "/#owner", now=t))

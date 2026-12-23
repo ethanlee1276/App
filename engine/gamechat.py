@@ -65,7 +65,6 @@ MSG_GAP_S = 3
 MSGS_PER_MIN = 12
 NEW_MSGS_PER_MIN = 5
 NEW_ACCOUNT_S = 86400
-REPORTS_TO_HIDE = 3
 REPORT_REASONS = ("spam", "abuse", "hate", "scam", "other")
 #: The four faces a message or a play can wear (Real's reaction counter,
 #: theScore's cheer and boo). Codes on the wire, emoji on the page.
@@ -725,11 +724,16 @@ def report(conn, user_id: int, msg_id, reason="other", now: float | None = None)
     reason = reason if reason in REPORT_REASONS else "other"
     conn.execute("INSERT OR IGNORE INTO chat_reports (msg_id, user_id, reason, created_at) VALUES (?,?,?,?)",
                  (int(msg_id), int(user_id), reason, now))
-    n = conn.execute("SELECT COUNT(*) FROM chat_reports WHERE msg_id=?", (int(msg_id),)).fetchone()[0]
-    if n >= REPORTS_TO_HIDE:
+    # The feed's own rule (engine/socialfeed.reports_hide): who wrote it, how
+    # old the accounts reporting it are, and whether the owner already kept it.
+    from . import socialfeed as SF
+    SF.ensure_tables(conn)
+    by = [r[0] for r in conn.execute("SELECT user_id FROM chat_reports WHERE msg_id=?", (int(msg_id),))]
+    down = SF.reports_hide(conn, "message", msg_id, m["user_id"], by)
+    if down:
         conn.execute("UPDATE chat_msgs SET hidden=1 WHERE id=?", (int(msg_id),))
     conn.commit()
-    if n >= REPORTS_TO_HIDE:
+    if down:
         _unpay(conn, msg_id)
     return 200, {"ok": True}
 
@@ -753,6 +757,10 @@ def set_hidden(conn, msg_id, hidden: bool) -> tuple[int, dict]:
     cur = conn.execute("UPDATE chat_msgs SET hidden=? WHERE id=?", (1 if hidden else 0, int(msg_id or 0)))
     if not hidden:
         conn.execute("DELETE FROM chat_reports WHERE msg_id=?", (int(msg_id or 0),))
+        if cur.rowcount:
+            from . import socialfeed as SF
+            SF.ensure_tables(conn)
+            SF.keep_up(conn, "message", msg_id)
     conn.commit()
     if hidden and cur.rowcount:
         _unpay(conn, msg_id)
