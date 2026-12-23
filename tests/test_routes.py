@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -149,7 +150,7 @@ def test_a_pick_preview_never_carries_the_pick():
 
 
 def test_the_pick_resolver_has_exactly_one_caller():
-    """`find_pick` returns the whole row. A second caller is a second
+    """`find_pick` reads the member copy. A second caller is a second
     place to print it, and this is the file that would not notice."""
     src = _read("engine", "routes.py")
     assert src.count("find_pick(") == 2, \
@@ -183,6 +184,51 @@ def test_a_player_page_works_for_somebody_nobody_priced():
         assert meta["sport"] == "nfl"
         assert meta["hash"] == "player/nfl/chris-olave"
     finally:
+        shutil.rmtree(os.path.dirname(web), ignore_errors=True)
+
+
+def test_a_shared_link_is_looked_up_not_searched_for():
+    """23 December 2026, before the daily videos: each visit to a shared player link turned every roster name into an
+    address until one matched, 41,990 college football players before the first basketball player, 146 ms of the one
+    processor a visit."""
+    made = {"n": 0}
+    real = routes.slugify
+
+    def counted(text):
+        made["n"] += 1
+        return real(text)
+    college = {f"T{t}": {"players": [{"player": f"Player {t} {i}", "team": f"T{t}", "position": "WR"} for i in range(100)]}
+               for t in range(50)}
+    pick = {"player": "Jalen Example", "team": "BOS", "opponent": "NYK", "market": "points", "market_label": "Points",
+            "side": "OVER", "line": 21.5, "odds": -110, "hit_prob": 0.6}
+    web = _tree({"rosters_cfb.json": {"teams": college},
+                 "rosters_nba.json": {"teams": {"LAL": {"players": [{"player": "José Star", "team": "LAL", "position": "F"},
+                                                                    {"player": "Player 3 7", "team": "LAL"}]}}},
+                 "nba.json": {"recommendations": [pick, dict(pick, opponent="second")],
+                              "games": [{"away": "NYK", "home": "BOS", "date": "2026-12-25", "total": 221.5}]}})
+    routes.slugify = counted
+    try:
+        first = routes.player_meta("jose-star", web)
+        assert first["hash"] == "player/nba/jose-star" and "F · LAL" in first["description"], first
+        made["n"] = 0
+        assert routes.player_meta("jose-star", web) == first
+        assert routes.player_meta("nobody-by-that-name", web)["sport"] == ""
+        assert made["n"] < 20, f"{made['n']} names turned into addresses for two visits"
+        # The answers are the search's own: the leagues in their order, the board before the roster, the first of two.
+        assert routes.find_player("player-3-7", web)["sport"] == "cfb"
+        assert routes.find_player("jalen-example", web) == {"player": "Jalen Example", "team": "BOS", "position": None,
+                                                            "sport": "nba", "opponent": "NYK"}
+        assert "NYK at BOS" in routes.game_meta("nyk-bos-1225", web)["title"]
+        assert "BOS vs NYK" in routes.pick_meta("jalen-example-points", web)["description"]
+        # A kept table is one more copy of a board: the pick itself is not in it.
+        assert not set(routes._links("nba", web)["picks"]["jalen-example-points"]) & {"side", "line", "odds", "hit_prob"}
+        # A board written again is read again.
+        time.sleep(0.01)
+        with open(os.path.join(web, "data", "nba.json"), "w") as fh:
+            json.dump({"recommendations": [dict(pick, player="Somebody Else")]}, fh)
+        assert routes.find_player("somebody-else", web) and not routes.find_player("jalen-example", web)
+    finally:
+        routes.slugify = real
         shutil.rmtree(os.path.dirname(web), ignore_errors=True)
 
 

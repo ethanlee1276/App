@@ -51,7 +51,9 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
+import threading
 import unicodedata
 from pathlib import Path
 
@@ -227,6 +229,85 @@ def _roster(sport: str, web: Path = WEB) -> dict:
     return rosterfile.doc(Path(web) / "data" / f"rosters_{sport}.json", behind=True) or {}
 
 
+#: WHAT A LINK NEEDS OF EACH FILE, WORKED OUT ONCE PER WRITE OF IT (23 December 2026, before the daily videos). Every
+#: visit to a shared player link parsed the leagues' boards again and turned every roster name into an address until one
+#: matched: for a basketball player that is all 41,990 college football players first, 146 ms of the one processor a
+#: visit against 1 ms for /record, so eight visitors a second on one link were the whole box. Each file's addresses are
+#: a table now, and a table keeps the few fields a preview prints, never a pick's side, line or price.
+_LINKS: dict = {}
+_ROSTER_LINKS: dict = {}
+_LINKS_LOCK = threading.Lock()
+_PLAYER_FIELDS = ("player", "team", "position", "opponent")
+_GAME_FIELDS = ("away", "home", "date", "game_number", "favorite", "spread", "total")
+_PICK_FIELDS = ("player", "team", "opponent", "market", "market_label")
+_BIG_BOARD = 2_000_000
+_NO_LINKS: dict = {"players": {}, "games": {}, "picks": {}}
+
+
+def _few(row: dict, fields) -> dict:
+    return {k: row[k] for k in fields if k in row}
+
+
+def _links(sport: str, web: Path = WEB) -> dict:
+    """One board's players, games and picks by address; the first of two that share one, as the boards list them."""
+    name = BOARD_FILES.get(sport)
+    if not name:
+        return _NO_LINKS
+    path = gate.board_source(Path(web) / "data" / name)
+    try:
+        st = os.stat(path)
+    except OSError:
+        return _NO_LINKS
+    seen = (st.st_mtime_ns, st.st_size)
+    hit = _LINKS.get(str(path))
+    if hit and hit[0] == seen:
+        return hit[1]
+    with _LINKS_LOCK:                                          # one reader builds it; the rest wait for that one
+        hit = _LINKS.get(str(path))
+        if hit and hit[0] == seen:
+            return hit[1]
+        board = _load(path)
+        out: dict = {"players": {}, "games": {}, "picks": {}}
+        for row in board.get("recommendations") or []:
+            if isinstance(row, dict):
+                out["players"].setdefault(slugify(row.get("player")), _few(row, _PLAYER_FIELDS))
+        for g in board.get("games") or []:
+            if isinstance(g, dict):
+                out["games"].setdefault(game_slug(g), _few(g, _GAME_FIELDS))
+        for key in ("recommendations", "long_shots", "longshot_watch"):
+            for row in board.get(key) or []:
+                if isinstance(row, dict):
+                    out["picks"].setdefault(pick_slug(row), _few(row, _PICK_FIELDS))
+        _LINKS[str(path)] = (seen, out)
+        del board
+        if st.st_size > _BIG_BOARD:                            # a member's football board parsed is a hundred megabytes
+            from .served import release_memory
+            release_memory()
+        return out
+
+
+def _roster_links(sport: str, web: Path = WEB) -> dict:
+    """One league's roster by address, kept for as long as the parse it was made from (rosterfile hands back the same
+    object until the rosters change)."""
+    doc = _roster(sport, web)
+    if not doc:
+        return {}
+    key = (sport, str(web))
+    hit = _ROSTER_LINKS.get(key)
+    if hit and hit[0] is doc:
+        return hit[1]
+    with _LINKS_LOCK:
+        hit = _ROSTER_LINKS.get(key)
+        if hit and hit[0] is doc:
+            return hit[1]
+        out: dict = {}
+        for block in (doc.get("teams") or {}).values():
+            for p in (block or {}).get("players") or []:
+                out.setdefault(slugify(p.get("player")), p)
+        _ROSTER_LINKS[key] = (doc, out)
+        return out
+
+
 def find_player(slug: str, web: Path = WEB) -> dict | None:
     """Who this slug means, from the rosters and boards already published.
 
@@ -239,19 +320,16 @@ def find_player(slug: str, web: Path = WEB) -> dict | None:
     if not slug:
         return None
     for sport in SPORT_ORDER:
-        board = _board(sport, web)
-        for row in board.get("recommendations") or []:
-            if isinstance(row, dict) and slugify(row.get("player")) == slug:
-                return {"player": row.get("player"), "team": row.get("team"),
-                        "position": row.get("position"), "sport": sport,
-                        "opponent": row.get("opponent")}
-        teams = (_roster(sport, web).get("teams") or {})
-        for _abbr, block in teams.items():
-            for p in (block or {}).get("players") or []:
-                if slugify(p.get("player")) == slug:
-                    return {"player": p.get("player"), "team": p.get("team"),
-                            "position": p.get("position"), "sport": sport,
-                            "opponent": ""}
+        row = _links(sport, web)["players"].get(slug)
+        if row is not None:
+            return {"player": row.get("player"), "team": row.get("team"),
+                    "position": row.get("position"), "sport": sport,
+                    "opponent": row.get("opponent")}
+        p = _roster_links(sport, web).get(slug)
+        if p is not None:
+            return {"player": p.get("player"), "team": p.get("team"),
+                    "position": p.get("position"), "sport": sport,
+                    "opponent": ""}
     return None
 
 
@@ -260,19 +338,17 @@ def find_game(slug: str, web: Path = WEB) -> dict | None:
     if not slug:
         return None
     for sport in SPORT_ORDER:
-        for g in _board(sport, web).get("games") or []:
-            if isinstance(g, dict) and game_slug(g) == slug:
-                out = dict(g)
-                out["sport"] = sport
-                return out
+        g = _links(sport, web)["games"].get(slug)
+        if g is not None:
+            return dict(g, sport=sport)
     return None
 
 
 def find_pick(slug: str, web: Path = WEB) -> dict | None:
-    """The row a pick permalink points at.
+    """The row a pick permalink points at: its player, market and matchup.
 
-    Returns the whole row — the caller needs the matchup off it — and
-    the only caller is `pick_meta`, which prints three fields of it.
+    Not the side, the line or the price, which `_PICK_FIELDS` leaves out.
+    The only caller is `pick_meta`, which prints three fields of it.
     Nothing else in the repo calls this, and nothing else should: a
     second caller is a second place to leak the board.
     """
@@ -280,13 +356,9 @@ def find_pick(slug: str, web: Path = WEB) -> dict | None:
     if not slug:
         return None
     for sport in SPORT_ORDER:
-        board = _board(sport, web)
-        for key in ("recommendations", "long_shots", "longshot_watch"):
-            for row in board.get(key) or []:
-                if isinstance(row, dict) and pick_slug(row) == slug:
-                    out = dict(row)
-                    out["sport"] = sport
-                    return out
+        row = _links(sport, web)["picks"].get(slug)
+        if row is not None:
+            return dict(row, sport=sport)
     return None
 
 
