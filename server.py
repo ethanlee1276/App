@@ -2307,7 +2307,7 @@ class Handler(BaseHTTPRequestHandler):
                                   ".json")
             try:
                 return self._account_post(
-                    parsed.path[len("/api/account/"):].strip("/"), body)
+                    parsed.path[len("/api/account/"):].rstrip("/"), body)   # as GUESS_DOORS reads it: no "//login"
             except _acct().AuthBusy:
                 return self._send(503, b'{"error":"A lot of people are signing in right now. Try again in a few '
                                        b'seconds."}', ".json", headers=[("Retry-After", "3")])
@@ -2325,7 +2325,7 @@ class Handler(BaseHTTPRequestHandler):
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
-            return self._passkey(parsed.path[len("/api/passkey/"):].strip("/"), body)
+            return self._passkey(parsed.path[len("/api/passkey/"):].rstrip("/"), body)
         if parsed.path.startswith("/api/streak/"):
             try:
                 length = int(self.headers.get("Content-Length") or 0)

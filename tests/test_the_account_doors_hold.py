@@ -114,6 +114,10 @@ def test_a_room_of_members_saving_bets_leaves_the_sign_in_door_open():
         assert "/api/account/" + door in S.GUESS_DOORS, door
         assert _post(f"/api/account/{door}/", {}, ip="198.51.100.7")[0] == 429, door
     assert "/api/passkey/login" in S.GUESS_DOORS
+    # A door spelled another way is no door: "//login" reached the password check on the roomy allowance.
+    for path in ("/api/account//login", "/api/account//signup", "/api/account//reset/", "/api/passkey//login"):
+        code, out, _h = _post(path, {"email": "m2@example.com", "password": GOOD}, ip="198.51.100.8")
+        assert code == 404, (path, code, out)
     assert _post("/api/account/data", {"sections": {}}, ip="198.51.100.7", cookie=cookies[3])[0] == 200
 
 
