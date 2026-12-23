@@ -165,6 +165,14 @@ def test_one_network_cannot_spend_the_days_reset_emails():
             for i in range(6 * h, 6 * h + 6):
                 server._send_reset(f"n{i}@example.com", "203.0.113.9")
         assert len(sent) == server.RESET_NET_PER_DAY == 20, len(sent)
+        # A stranger asking all hour: two links and no more, so one of the account's three is still the member's.
+        clear()
+        for _ in range(4):
+            server._send_reset("member@example.com", "198.51.100.1")
+        assert len(sent) == server.RESET_ACCOUNT_PER_HOUR == 2 < A.RESET_PER_HOUR and said[-1] == "account_cap", (len(sent), said)
+        server._send_reset("member@example.com", "198.51.100.2")
+        assert len(sent) == 3 and said[-1] == "sent", "the member asks from their own phone the same hour"
+
         # One account: five a day to one caller, and a stranger's five are not the member's own.
         def ask(ip):
             c = A.connect()
@@ -173,7 +181,8 @@ def test_one_network_cannot_spend_the_days_reset_emails():
             c.close()
             server._send_reset("member@example.com", ip)
         clear()
-        for _ in range(6):
+        for _ in range(6):                                   # an hour apart
+            server._RESET_ACCTS.update({k: [t - 3600 for t in v] for k, v in server._RESET_ACCTS.items()})
             ask("198.51.100.1")
         assert len(sent) == server.RESET_ACCOUNT_PER_DAY == 5 and said[-1] == "account_cap", (len(sent), said)
         ask("198.51.100.2")
