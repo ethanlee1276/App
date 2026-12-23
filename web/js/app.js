@@ -19032,6 +19032,16 @@ window.acctSearchClear = function () {
    way out goes through here: sign out, sign out everywhere, a password
    change (it ends every session) and deleting the account. */
 const ACCT_OUT_KEY = "qb_signed_out_note";
+/* What a new password, or signing out everywhere, took with it (engine/
+   accounts._drop_other_ways_in): said, so a passkey that stopped working is
+   not a mystery at the next sign-in. */
+function acctAlsoGone(body) {
+  const g = ((body && body.removed) || []).map(String);
+  if (!g.length) return "";
+  const list = g.length > 1 ? `${g.slice(0, -1).join(", ")} and ${g[g.length - 1]}` : g[0];
+  return ` ${list[0].toUpperCase()}${list.slice(1)} ${g.length > 1 || /s$/.test(list) ? "were" : "was"} removed too. `
+    + "Set up again in Settings.";
+}
 function acctLeave(note) {
   _acctUser = { signed_in: false };
   _acctNote = note;
@@ -19065,7 +19075,7 @@ window.acctSignOutAll = async function (btn) {
     // This session went with the rest, so the page has to stop believing
     // it is signed in. A reload is the honest version of that.
     acctLeave(`You’ve been signed out of ${said.ended || "all"} session${
-      said.ended === 1 ? "" : "s"}, this one included.`);
+      said.ended === 1 ? "" : "s"}, this one included.${acctAlsoGone(said)}`);
   } catch (e) {
     btn.disabled = false;
     btn.textContent = was;
@@ -19398,7 +19408,7 @@ window.acctResetSave = async function (btn) {
     pushRelink();
     await acctMeAgain();
     _resetNote = "";
-    _acctNote = "Password changed — you are signed in.";
+    _acctNote = "Password changed — you are signed in." + acctAlsoGone(body);
     say(_acctNote);
     a2hsArm();
     pushAskArm();
@@ -20375,7 +20385,7 @@ window.acctChangePassword = async function (btn) {
     const body = await r.json().catch(() => null);
     if (!r.ok) return say((body && body.error) || `Failed (${r.status}).`);
     acctLeave("Password changed. Every device is signed out, including "
-              + "this one — sign in with the new one.");
+              + "this one — sign in with the new one." + acctAlsoGone(body));
   } catch (e) { say("Server not reachable."); }
 };
 

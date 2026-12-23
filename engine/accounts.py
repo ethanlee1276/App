@@ -589,28 +589,33 @@ def authenticate(conn, email, password, where: str | None = None) -> tuple[int, 
     return 200, {"id": int(row["id"]), "email": e}
 
 
-def _drop_other_ways_in(conn, user_id: int) -> int:
-    """Everything besides the password that opens this account or carries
-    its alerts, dropped in the caller's transaction; returns how many
-    passkeys went.
+def _drop_other_ways_in(conn, user_id: int) -> list:
+    """Everything besides the password that opens this account, shows what
+    is in it or carries its alerts, dropped in the caller's transaction;
+    returns what went, in the page's words.
 
-    A NEW PASSWORD CLOSES EVERY DOOR (23 December 2026). It dropped the
+    A NEW PASSWORD CLOSES EVERY DOOR (23 December 2026), and so does
+    signing out everywhere, for a phone that was sold. It dropped the
     sessions and the reset links and left the passkeys, and whoever had been
     signed in could have added their own: the password was changed, every
     device was "signed out", and theirs signed straight back in. Their phone
-    kept the account's own alerts too. A passkey is added again in Settings
-    in a tap, and a phone says whose it is when its owner signs in
-    (js/app.js pushRelink)."""
+    kept the account's own alerts too, and a copied calendar or widget link
+    went on showing the account's bets. Each is made again in Settings in a
+    tap, and a phone says whose it is when its owner signs in (js/app.js
+    pushRelink)."""
     uid = int(user_id)
     have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    n = 0
-    if "passkeys" in have:
-        n = conn.execute("DELETE FROM passkeys WHERE user_id=?", (uid,)).rowcount
+    gone = []
+    for table, one, many in (("passkeys", "your passkey", "your passkeys"),
+                             ("calendar_links", "your calendar link", ""), ("widget_links", "your widget link", "")):
+        n = conn.execute(f"DELETE FROM {table} WHERE user_id=?", (uid,)).rowcount if table in have else 0
+        if n > 0:
+            gone.append(many if n > 1 and many else one)
     if "passkey_challenges" in have:
         conn.execute("DELETE FROM passkey_challenges WHERE user_id=?", (uid,))
     if "push_subs" in have:
         conn.execute("UPDATE push_subs SET user_id=NULL WHERE user_id=?", (uid,))
-    return max(0, n)
+    return gone
 
 
 def change_password(conn, user_id: int, old: str, new: str) -> tuple[int, dict]:
@@ -634,7 +639,7 @@ def change_password(conn, user_id: int, old: str, new: str) -> tuple[int, dict]:
     conn.execute("DELETE FROM password_resets WHERE user_id=?", (int(user_id),))
     gone = _drop_other_ways_in(conn, user_id)
     conn.commit()
-    return 200, dict({"ok": True}, **({"passkeys_removed": gone} if gone else {}))
+    return 200, dict({"ok": True}, **({"removed": gone} if gone else {}))
 
 
 # --- a forgotten password ------------------------------------------------------
@@ -719,7 +724,7 @@ def finish_reset(conn, token, new_password) -> tuple[int, dict]:
     e = str(row["email"])
     for k in [k for k in _fails if k == e or k.startswith(e + "|")]:
         _fails.pop(k, None)
-    return 200, dict({"id": uid, "email": e}, **({"passkeys_removed": gone} if gone else {}))
+    return 200, dict({"id": uid, "email": e}, **({"removed": gone} if gone else {}))
 
 
 def site_url() -> str:
@@ -764,8 +769,9 @@ def reset_message(link: str) -> tuple[str, str, str]:
     return subject, text, html
 
 
-def end_all_sessions(conn, user_id: int) -> int:
-    """Sign this account out everywhere, including here. Returns how many.
+def end_all_sessions(conn, user_id: int, removed: list | None = None) -> int:
+    """Sign this account out everywhere, including here. Returns how many;
+    ``removed`` is given the other ways in that went with them.
 
     A password change already does this, and does it for the same reason.
     This is the version for somebody who does NOT want to change their
@@ -776,6 +782,9 @@ def end_all_sessions(conn, user_id: int) -> int:
     n = conn.execute("SELECT COUNT(*) FROM sessions WHERE user_id=?",
                      (int(user_id),)).fetchone()[0]
     conn.execute("DELETE FROM sessions WHERE user_id=?", (int(user_id),))
+    gone = _drop_other_ways_in(conn, user_id)
+    if removed is not None:
+        removed.extend(gone)
     conn.commit()
     return int(n)
 

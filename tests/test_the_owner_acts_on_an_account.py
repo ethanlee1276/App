@@ -174,8 +174,7 @@ def test_every_way_in_refuses_a_suspended_account():
     src = READ("server.py")
     # Password sign-in is refused by accounts.authenticate; the reset link,
     # the texted code and the passkey are refused before a session is made.
-    for at in ("token = A.start_session(conn, out[\"id\"])\n                return self._send(200, json.dumps(\n"
-               "                    {\"signed_in\": True, \"email\": out[\"email\"]}).encode(),",):
+    for at in ("token = A.start_session(conn, out[\"id\"])\n                said = {\"signed_in\": True, ",):
         i = src.index(at)
         assert "A.suspended(conn, out[\"id\"])" in src[i - 400:i], "the reset link"
     for marker in ('_seclog("phone_verify", "ok"', '_seclog("passkey_login", "ok"'):

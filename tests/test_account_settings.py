@@ -169,6 +169,29 @@ def test_the_four_that_matter_are_still_there():
         assert fn in card, "no way to %s" % what
 
 
+def test_the_page_says_what_went_with_the_sessions():
+    """A passkey that stopped working is not a mystery at the next sign-in."""
+    import json
+    import shutil
+    import subprocess
+    with open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8") as fh:
+        app = fh.read()
+    i = app.index("function acctAlsoGone(body) {")
+    fn = app[i:app.index("\n}\n", i) + 3]
+    assert app.count("acctAlsoGone(") == 4, "the change, the reset link and signing out everywhere each say it"
+    if not shutil.which("node"):
+        return
+    cases = [None, {}, {"removed": []}, {"removed": ["your passkey"]}, {"removed": ["your passkeys"]},
+             {"removed": ["your passkeys", "your calendar link", "your widget link"]}]
+    r = subprocess.run(["node", "-e", fn + f"console.log(JSON.stringify({json.dumps(cases)}.map(acctAlsoGone)))"],
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [
+        "", "", "", " Your passkey was removed too. Set up again in Settings.",
+        " Your passkeys were removed too. Set up again in Settings.",
+        " Your passkeys, your calendar link and your widget link were removed too. Set up again in Settings."]
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

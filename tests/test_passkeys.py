@@ -225,9 +225,12 @@ def test_a_passkey_is_added_and_signs_in():
 
 def test_a_new_password_removes_the_passkeys_and_lets_go_of_the_phones():
     """23 December 2026: whoever had been signed in could have added a passkey of their own, and a password reset or
-    change ended the sessions and left it working. Both close it now, and unlink the account's phones."""
+    change ended the sessions and left it working. Both close it now, and unlink the account's phones; so does signing
+    out everywhere. A calendar or widget link copied from the account stops with it."""
+    from engine import calfeed as CF
     from engine import pushalerts as PA
-    for how in ("reset", "change"):
+    from engine import widgetfeed as WF
+    for how in ("reset", "change", "everywhere"):
         conn, (fan, other) = _db()
         theirs, mine = Device(seed=1), Device(seed=2)
         _add(conn, fan, theirs)
@@ -235,13 +238,24 @@ def test_a_new_password_removes_the_passkeys_and_lets_go_of_the_phones():
         PA.ensure_tables(conn)
         for uid, n in ((fan, 1), (other, 2)):
             assert PA.subscribe(conn, f"https://web.push.apple.com/{'a' * 40}{n}", user_id=uid)[0] == 200
+        CF.ensure_tables(conn), WF.ensure_tables(conn)
+        for table in ("calendar_links", "widget_links"):
+            for uid in (fan, other):
+                conn.execute(f"INSERT INTO {table} (user_id, salt, made) VALUES (?,?,?)", (uid, "s", 1.0))
+        conn.commit()
         PK.register_options(conn, fan, "fan@example.com", RP, now=NOW + 3)
         assert PK.login(conn, theirs.get(PK.login_options(conn, RP, now=NOW + 5)), RP, ORIGIN, now=NOW + 6) == fan
         if how == "reset":
             code, out = A.finish_reset(conn, A.start_reset(conn, "fan@example.com"), "a-brand-new-passphrase")
-        else:
+        elif how == "change":
             code, out = A.change_password(conn, fan, PASSWORD, "a-brand-new-passphrase")
-        assert code == 200 and out["passkeys_removed"] == 1, (how, out)
+        else:
+            code, out = 200, {"removed": []}
+            A.start_session(conn, fan)
+            assert A.end_all_sessions(conn, fan, out["removed"]) == 1
+        assert code == 200 and out["removed"] == ["your passkey", "your calendar link", "your widget link"], (how, out)
+        for table in ("calendar_links", "widget_links"):
+            assert [r[0] for r in conn.execute(f"SELECT user_id FROM {table}")] == [other], (how, table)
         _refused(PK.login, conn, theirs.get(PK.login_options(conn, RP, now=NOW + 15)), RP, ORIGIN)
         assert PK.mine(conn, fan) == [] and not conn.execute(
             "SELECT 1 FROM passkey_challenges WHERE user_id=?", (fan,)).fetchone(), how

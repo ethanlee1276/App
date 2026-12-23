@@ -4158,8 +4158,8 @@ class Handler(BaseHTTPRequestHandler):
                                       ".json")
                 token = A.start_session(conn, out["id"])
                 said = {"signed_in": True, "email": out["email"]}
-                if out.get("passkeys_removed"):
-                    said["passkeys_removed"] = out["passkeys_removed"]
+                if out.get("removed"):
+                    said["removed"] = out["removed"]
                 return self._send(200, json.dumps(said).encode(),
                                   ".json", headers=self._session_cookie(token))
             if path in ("phone-start", "phone-verify"):
@@ -4229,9 +4229,10 @@ class Handler(BaseHTTPRequestHandler):
                 # THIS session too, so the browser is told to forget
                 # itself as well — anything else leaves a page showing an
                 # account for a session that no longer exists.
-                n = A.end_all_sessions(conn, who["id"])
+                gone: list = []
+                n = A.end_all_sessions(conn, who["id"], gone)
                 return self._send(
-                    200, json.dumps({"ended": n}).encode(), ".json",
+                    200, json.dumps({"ended": n, **({"removed": gone} if gone else {})}).encode(), ".json",
                     headers=self._session_cookie("", clear=True))
             if path == "data":
                 sections = body.get("sections")
