@@ -169,6 +169,16 @@ def test_one_address_makes_a_hundred_accounts_an_hour_and_no_more():
         assert _post("/api/account/login", {"email": "s1@example.com", "password": GOOD}, ip=ip)[0] == 200, "signing in"
         S._SIGNUPS[ip] = [t - 3700 for t in S._SIGNUPS[ip]]
         assert [make(f"t{i}@example.com")[0] for i in range(3)] == [200, 200, 429], "and a day's"
+        # A door too busy to look makes nobody, and costs the address nothing.
+        held = [A._AUTH_SLOTS.acquire(blocking=False) for _ in range(A.AUTH_CONCURRENCY)]
+        was, A.AUTH_WAIT_S = A.AUTH_WAIT_S, 0.05
+        try:
+            assert [make(f"u{i}@example.com", ip="192.0.2.79")[0] for i in range(4)] == [503] * 4
+        finally:
+            A.AUTH_WAIT_S = was
+            for _ in held:
+                A._AUTH_SLOTS.release()
+        assert not S._SIGNUPS.get("192.0.2.79") and make("u9@example.com", ip="192.0.2.79")[0] == 200
         # A home's IPv6 is one address.
         assert S._one_caller("2001:db8:1:2::9") == S._one_caller("2001:db8:1:2:ffff::1") == "2001:db8:1:2::/64"
         assert S._one_caller("192.0.2.4") == "192.0.2.4" and S._one_caller("") == S._one_caller(None) == ""

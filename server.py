@@ -4310,15 +4310,19 @@ class Handler(BaseHTTPRequestHandler):
                         _seclog("signup", "network_cap", self._client_ip(), email=body.get("email"))
                         return self._send(429, b'{"error":"A lot of accounts were just made from your network. Try '
                                                b'again in an hour, or on your phone\'s own data."}', ".json")
-                    code, out = A.create_user(
-                        conn, body.get("email"), body.get("password"),
-                        confirmed=bool(body.get("confirmed")))
-                    if code != 200 and net:
-                        with _RESET_LOCK:            # nothing was made: it is not one of theirs
-                            if _SIGNUPS.get(net):
-                                _SIGNUPS[net].pop()
-                                if not _SIGNUPS[net]:
-                                    del _SIGNUPS[net]
+                    code = 0
+                    try:
+                        code, out = A.create_user(
+                            conn, body.get("email"), body.get("password"),
+                            confirmed=bool(body.get("confirmed")))
+                    finally:
+                        # Nothing was made, a door too busy to look (AuthBusy) among them: it is not one of theirs.
+                        if code != 200 and net:
+                            with _RESET_LOCK:
+                                if _SIGNUPS.get(net):
+                                    _SIGNUPS[net].pop()
+                                    if not _SIGNUPS[net]:
+                                        del _SIGNUPS[net]
                     if code == 200 and handle:
                         SF.profile_set(conn, out["id"], handle, "")
                     # A FRIEND'S REFERRAL CODE (engine/referrals), typed or
