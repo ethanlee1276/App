@@ -22,6 +22,12 @@
     "engine/yourplayers.py",
     "tests/test_your_players_live.py"
   ],
+  "codex/nba-recap": [
+    "docs/NBA_RECAP.md",
+    "tests/test_nba_recap.py",
+    "web/js/recap-nba.js",
+    "web/recap-nba-0041500407.html"
+  ],
   "codex/nfl-post": [
     "launch.py",
     "tests/test_nfl_post_window.py"
