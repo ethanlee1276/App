@@ -29,6 +29,20 @@
 	}
 }
 
+# The headers on everything served from here; the reasons are where the site
+# imports it, below.
+(guards) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' https: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-src https://dexscreener.com https://www.dexscreener.com https://geckoterminal.com https://www.geckoterminal.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+}
+
 # BOTH NAMES, and the bare one is the canonical site. Caddy issues a
 # certificate for each. The www redirect is at the bottom of this file:
 # serving the same content on two hostnames splits sessions (a cookie set
@@ -194,6 +208,7 @@ qellysbook.com {
 	# `path` matchers take the list; `handle` takes the matcher's name.
 	@entity path /player/* /game/* /pick/* /live/* /sim/*
 	handle @entity {
+		vars page yes
 		reverse_proxy 127.0.0.1:8000 {
 			# HOLD THE REQUEST WHILE THE APP RESTARTS.
 			#
@@ -219,10 +234,15 @@ qellysbook.com {
 			header_up X-Forwarded-Proto {scheme}
 			header_up X-Forwarded-For {remote_host}
 			header_up X-Forwarded-Host {host}
+			@busy status 502 503 504
+			handle_response @busy {
+				error 503
+			}
 		}
 	}
 	@sections path /mlb /nfl /nba /wnba /cfb /cbb /nhl /ufc /record /live /sim /tonight /streak /feed /scanner /longshots /futures /injuries /weather /standings /rosters /players /mybets /bankroll /lab /intel /fantasy /about /why /methodology /status /changelog
 	handle @sections {
+		vars page yes
 		reverse_proxy 127.0.0.1:8000 {
 			# HOLD THE REQUEST WHILE THE APP RESTARTS.
 			#
@@ -248,6 +268,37 @@ qellysbook.com {
 			header_up X-Forwarded-Proto {scheme}
 			header_up X-Forwarded-For {remote_host}
 			header_up X-Forwarded-Host {host}
+			@busy status 502 503 504
+			handle_response @busy {
+				error 503
+			}
+		}
+	}
+
+	# --- a page the app could not answer: the page, off disk ----------
+	# The two blocks above ask the app for one thing, the preview words in
+	# the head. The page opens those addresses by itself when they are
+	# missing (js/app.js routeFromPath), and yet a person who tapped
+	# /record or a player's link in a video's caption while every slot was
+	# taken was shown `{"error":"The site is busy..."}` on a white screen,
+	# and nothing at all while the app was down (23 December 2026, before
+	# the daily videos). The front page never had that: it is a file.
+	# `vars page` marks those addresses; every other error answers as it
+	# always did.
+	handle_errors {
+		@page {
+			vars page yes
+			expression `{err.status_code} in [502, 503, 504]`
+		}
+		handle @page {
+			root * /srv/qellys/web
+			try_files /min/index.html /index.html
+			import guards
+			header Cache-Control "no-store"
+			file_server {
+				status 200
+				precompressed gzip
+			}
 		}
 	}
 
@@ -323,15 +374,10 @@ qellysbook.com {
 	# Duplicated from server.py's SECURITY_HEADERS, which is a real cost:
 	# two copies drift. tests/test_public_server.py compares them
 	# character for character so they cannot.
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		X-Frame-Options "DENY"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
-		Content-Security-Policy "default-src 'self'; img-src 'self' https: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-src https://dexscreener.com https://www.dexscreener.com https://geckoterminal.com https://www.geckoterminal.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-		-Server
-	}
+	#
+	# A snippet, because an error's own route starts without them (measured:
+	# the page served below for a busy app came with no CSP at all).
+	import guards
 
 	# THE SERVICE WORKER MUST NOT BE CACHED. It is the one file that can
 	# make every other file stale: a worker cached for a year keeps

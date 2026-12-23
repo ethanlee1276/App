@@ -344,7 +344,8 @@ def test_no_handle_directive_carries_a_path_list():
     matchers = set()
     for raw in CADDY.splitlines():
         ln = raw.strip()
-        if ln.startswith("@") and " path " in ln:
+        # `@name path …`, a reply's `@name status …`, or a block of conditions `@name {`.
+        if re.match(r"@\w+ (path |status |\{$)", ln):
             matchers.add(ln.split()[0])
         if ln.startswith("#") or not ln.startswith("handle"):
             continue
@@ -353,7 +354,7 @@ def test_no_handle_directive_carries_a_path_list():
             f"handle takes one matcher, this line hands it {len(args)}: {ln!r}"
         if args and args[0].startswith("@"):
             assert args[0] in matchers, \
-                f"{args[0]} is referenced before any `@name path …` defines it"
+                f"{args[0]} is referenced before any `@name …` defines it"
 
 
 def test_a_real_file_beats_a_route():

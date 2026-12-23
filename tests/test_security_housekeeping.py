@@ -165,6 +165,28 @@ def test_the_visit_log_keeps_the_visit_and_not_every_replys_headers():
     assert set(gone) <= {"resp_headers", "request>tls"}, f"who asked, for what and the answer stay: {gone}"
 
 
+def test_a_tapped_link_gets_the_page_when_the_app_cannot_answer():
+    """23 December 2026, before the daily videos: with every slot taken, a
+    person who tapped /record or a player's link was shown a line of JSON on
+    a white page, and nothing at all while the app was down. The front page
+    is a file and always opened; those addresses fall back to it now."""
+    code = "\n".join(line for line in CADDY.splitlines() if not line.strip().startswith("#"))
+    for name in ("@entity", "@sections"):
+        block = code[code.index(f"\thandle {name} {{"):]
+        block = block[:block.index("\n\t}\n")]
+        assert "vars page yes" in block and "@busy status 502 503 504" in block, name
+        assert re.search(r"handle_response @busy \{\s*error 503\s*\}", block), name
+    assert code.count("vars page yes") == 3, "marked in those two, asked about once: nothing else falls back"
+    back = code[code.index("\thandle_errors {"):]
+    back = back[:back.index("\n\t}\n")]
+    assert re.search(r"@page \{\s*vars page yes\s*expression `\{err\.status_code\} in \[502, 503, 504\]`\s*\}", back)
+    assert back.count("handle ") == 1 and "handle @page {" in back
+    assert "try_files /min/index.html /index.html" in back and "status 200" in back
+    assert 'Cache-Control "no-store"' in back, "a stand-in is never kept"
+    assert "import guards" in back, "an error's route starts without the security headers, and this one is a page"
+    assert code.count("import guards") == 2 and "Content-Security-Policy" in code[code.index("(guards) {"):code.index("qellysbook.com {")]
+
+
 def test_a_restart_leaves_a_sealed_board_where_it_is():
     """23 December 2026: the NBA's public board says "picks": 4, a count the
     sealer leaves there for the free tile. The restart's check read it as a
