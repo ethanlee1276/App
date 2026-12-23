@@ -27,6 +27,7 @@
     "tests/test_gate_leak.py",
     "tests/test_passkeys.py",
     "tests/test_social_feed.py",
+    "tests/test_social_full.py",
     "tests/test_social_v3.py"
   ],
   "codex/campaign-pipeline": [
