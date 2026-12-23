@@ -1409,6 +1409,16 @@ def already_handled(conn, event_id: str) -> bool:
     return False
 
 
+def forget_event(conn, event_id: str) -> None:
+    """Take back `already_handled`'s mark: the work it stood for did not
+    happen (23 December 2026). The mark goes in first, so two deliveries at
+    once are one grant; but an event that then failed was called a duplicate
+    when Stripe sent it again, and a payment or a chargeback was never read."""
+    conn.rollback()
+    conn.execute("DELETE FROM billing_events WHERE event_id=?", (str(event_id or ""),))
+    conn.commit()
+
+
 def user_for_customer(conn, customer_id: str) -> int | None:
     if not customer_id:
         return None
@@ -1531,7 +1541,8 @@ def apply_dispute(conn, event: dict, fetch=None, now: float | None = None) -> bo
     (DISPUTE_CLEARED); lost, the wall stays. A new subscription starts clean (`apply_event`).
 
     The dispute names its charge, not its customer, so Stripe is asked whose charge it is (``fetch(charge_id)``
-    replaces the call in tests). True when a row was walled or unwalled. Never raises for Stripe's sake."""
+    replaces the call in tests). True when a row was walled or unwalled. Raises BillingUnavailable when Stripe could
+    not be asked, so the webhook has the event sent again; an answer of "no" (a 4xx) is an answer."""
     cust = event.get("customer_id")
     if not cust:
         ch = str(event.get("dispute_charge") or "")
@@ -1539,6 +1550,10 @@ def apply_dispute(conn, event: dict, fetch=None, now: float | None = None) -> bo
             return False
         try:
             charge = fetch(ch) if fetch is not None else _get(f"{API}/charges/{ch}", keys()[0], timeout=5)
+        except BillingUnavailable as exc:
+            if 400 <= int(getattr(exc, "http", 0) or 0) < 500 and exc.http != 429:
+                return False
+            raise
         except Exception:                                    # noqa: BLE001
             return False
         got = (charge or {}).get("customer")

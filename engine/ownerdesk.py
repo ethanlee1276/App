@@ -577,6 +577,7 @@ SEC_LINES = (("login", "ok", "Sign-ins"), ("login", "fail", "Failed sign-ins"),
              ("rate_limit", "blocked", "Requests slowed by the rate limit"),
              ("owner_token", "refused", "Owner doors refused"), ("founder", "refused", "Founder doors refused"),
              ("webhook", "bad_signature", "Stripe messages failing their signature"),
+             ("webhook", "failed", "Stripe messages not applied (Stripe sends them again)"),
              ("redeem", "refused", "Codes refused"),
              ("account_delete", "wrong_password", "Deletes with a wrong password"))
 #: Failed sign-ins in the last hour that need the owner: somebody trying passwords.

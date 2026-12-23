@@ -6915,6 +6915,15 @@ class Handler(BaseHTTPRequestHandler):
             # acknowledged or it comes back forever.
             return self._send(200, json.dumps(
                 {"received": True, "applied": bool(applied)}).encode(), ".json")
+        except (BrokenPipeError, ConnectionError):
+            raise                                    # applied; only the answer was lost, and a retry is a duplicate
+        except Exception as exc:                             # noqa: BLE001
+            # NOT DONE IS NOT RECEIVED. The mark comes off, so Stripe's own
+            # retry (for three days) applies it instead of hearing "duplicate".
+            BI.forget_event(conn, payload.get("id") or payload.get("event_id"))
+            _seclog("webhook", "failed", provider="stripe", event=str(payload.get("type") or "")[:60],
+                    error=type(exc).__name__)
+            return self._fail(500, "not applied; send it again", exc, "billing webhook")
         finally:
             conn.close()
 

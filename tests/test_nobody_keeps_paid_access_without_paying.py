@@ -271,6 +271,77 @@ def test_the_paywall_says_why_for_each_new_wall():
     assert run(f"pwLapseHTML({{ signed_in: true, entitled: true, status: 'active', note: 'Active.' }}, null)") == ""
 
 
+def test_a_stripe_message_that_failed_is_applied_when_it_comes_again():
+    """23 December 2026: the event was marked done before the work. When Stripe could not be asked whose charge was
+    disputed, or the write failed, the retry was answered "duplicate" and the chargeback was never read."""
+    import hashlib
+    import hmac
+    import json
+    import server as S
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "acc.db")
+    conn = A.connect(path)
+    B.init(conn)
+    _code, who = A.create_user(conn, "paid@example.com", "correct-horse-battery", confirmed=True)
+    now = time.time()
+    _row(conn, who["id"], period_end=now + 20 * DAY, event_at=now - DAY, updated_at=now - DAY)
+    said, logged = [], []
+
+    def deliver(payload):
+        raw = json.dumps(payload).encode()
+        ts = int(time.time())
+        sig = hmac.new(b"whsec_x", f"{ts}.".encode() + raw, hashlib.sha256).hexdigest()
+        h = S.Handler.__new__(S.Handler)
+        h.headers = {"Stripe-Signature": f"t={ts},v1={sig}"}
+        h.client_address = ("127.0.0.1", 1)
+        h._send = lambda code, body, *a, **k: said.append((code, json.loads(body)))
+        h._billing_webhook(raw)
+        return said[-1]
+
+    def down(url, key, timeout=20, headers=None):
+        raise B.BillingUnavailable("Could not reach Stripe: timed out")
+
+    def gone(url, key, timeout=20, headers=None):
+        exc = B.BillingUnavailable("Stripe refused the request (HTTP 404).")
+        exc.http = 404
+        raise exc
+    event = {"id": "evt_dispute", "type": "charge.dispute.created", "created": now,
+             "data": {"object": {"id": "dp_1", "charge": "ch_Paid1", "status": "needs_response"}}}
+    saved = (B._get, B.keys, B.apply_event, A.connect, S._seclog)
+    from engine import bugscan
+    kept, bugscan.record_server = bugscan.record_server, lambda *a, **k: None
+    try:
+        A.connect = lambda *a, **k: saved[3](path)
+        B.keys = lambda: ("sk_test_x", "whsec_x", "price_x")
+        S._seclog = lambda kind, outcome, ip=None, **kw: logged.append((kind, outcome))
+        B._get = down
+        assert deliver(event)[0] == 500 and logged == [("webhook", "failed")], (said, logged)
+        assert B.status_for(conn, who["id"], now=now)["entitled"] is True, "nothing was read yet"
+        B._get = lambda url, key, timeout=20, headers=None: {"id": "ch_Paid1", "customer": "cus_P1"}
+        assert deliver(event) == (200, {"received": True, "applied": True}), said
+        assert B.status_for(conn, who["id"], now=now)["entitled"] is False
+        assert deliver(event) == (200, {"received": True, "duplicate": True}), "applied once"
+        # Stripe's own "no such charge" is an answer: asked for ever would be a loop.
+        B._get = gone
+        assert deliver(dict(event, id="evt_gone")) == (200, {"received": True, "applied": False}), said
+        # A payment whose write failed halfway leaves nothing behind, and is applied the next time.
+        sub = {"id": "evt_sub", "type": "customer.subscription.updated", "created": now + 5, "data": {"object": {
+            "id": SUB, "customer": "cus_P1", "status": "canceled", "current_period_end": now + 9 * DAY}}}
+
+        def half(c, ev):
+            c.execute("UPDATE subscriptions SET status='nonsense'")
+            raise RuntimeError("disk I/O error")
+        B.apply_event = half
+        assert deliver(sub)[0] == 500
+        B.apply_event = saved[2]
+        assert B.status_for(conn, who["id"], now=now)["status"] == "active"
+        assert deliver(sub) == (200, {"received": True, "applied": True}), said
+        assert B.status_for(conn, who["id"], now=now)["status"] == "canceled"
+    finally:
+        B._get, B.keys, B.apply_event, A.connect, S._seclog = saved
+        bugscan.record_server = kept
+
+
 if __name__ == "__main__":
     import inspect
     fns = [fn for name, fn in list(globals().items()) if name.startswith("test_") and inspect.isfunction(fn)]
