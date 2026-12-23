@@ -209,3 +209,28 @@ multiplied, a ticket, with one standard error (tickets of one game share legs, s
   (2.1), so loosening the filter as it stands is not supported.
 - **Hockey's singles, by our own chance against the price** (public receipts to 21 December): report picks where our
   chance covers the price 472 at +4.5% (3.2), where it does not 909 at -1.3% (2.3).
+
+## The report picks since they became the parlays' legs (23 December 2026)
+
+A report's picks have been its parlays' legs since 3 December (commit cead8ad7). Every figure above for "the report's
+picks" pools them with the picks of other kinds before that. Split there (public record to 22 December, one flat stake
+a pick, one standard error; the NFL from week 13, the others from 4 December):
+
+| | before | since | break-even since |
+|---|---|---|---|
+| NFL | 113-78, -6.3% (5.7) | 142-60, +5.2% (4.8) | 66.8%, won 70.3% |
+| College football | 281-209, -5.6% (3.8) | 49-25, +0.9% (8.4) | 66.6%, won 66.2% |
+| NHL | 408-205, -0.9% (2.9) | 591-266, +1.7% (2.3) | 68.0%, won 69.0% |
+| NBA | 527-277, -1.6% (2.5) | 646-360, -4.3% (2.3) | 66.9%, won 64.2% |
+
+- **Football's and hockey's report picks are ahead since the change**, each within about one standard error of even, so
+  it is encouraging and not proven. The NFL by week: +4.6%, +12.9%, -3.1%.
+- **The Edge props since the same day:** NFL 121-122, +2.1% (6.6); college 36-22, +18.6% (12.3). Season: NFL 483-451,
+  +3.7% (3.3); college 185-139, +9.3% (5.3).
+- **Built and dropped the same day: a line on the football cards telling a one-pick bettor to start with the value
+  picks.** It compared the Edge book with the pooled report book, and since 3 December the NFL's own picks have done
+  better than its Edge props. A review found it before it went anywhere. Read any report figure from the change on.
+- **No split of college's picks is a rule:** the worst, receiving yards overs (38 at -23.0%, 11.9), is what the worst of
+  some thirty splits looks like by chance.
+- **The college sims' passer fix, first real games:** 6 passers in 2 games, 16.5 simulated throws each against 16.1
+  real (13.2 against 25.1 over the 47 before).

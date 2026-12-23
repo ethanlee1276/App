@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-23, 17:00 UTC · Fantasy & CFB · the report picks, split at 3 December (docs only)
+
+- A report's picks have been its parlays' legs since 3 December. Since then, bet one at a time: NFL 142-60 (+5.2% a
+  bet), NHL 591-266 (+1.7%), college football 49-25 (+0.9%), NBA 646-360 (-4.3%). Before, football's lost about 6%.
+  **When you quote a report record, split it there.** Numbers and errors: the end of docs/GAME_REPORTS_2026-12-16.md.
+- Checked this morning: last night's finished games left the Live page, and the college sims' quarterbacks throw as
+  often as the real ones in their first two games since the fix.
+- Nothing changes on the site and nothing to run on the box.
+
 ### 2026-12-22, 22:30 UTC · Fantasy & CFB · the least price to take a parlay stands out
 
 - Read 01h: this season's graded game tickets made money at our take price in all four leagues, and the NFL's and the
