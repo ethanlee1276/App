@@ -23,16 +23,24 @@
     "web/js/owner.js"
   ],
   "claude/traffic-readiness": [
+    "deploy/Caddyfile",
     "engine/accounts.py",
+    "engine/billing.py",
+    "engine/closeboard.py",
+    "engine/consensus.py",
     "engine/gamechat.py",
     "engine/gate.py",
+    "engine/limits.py",
+    "engine/slipwatch.py",
     "engine/social.py",
     "engine/socialfeed.py",
     "tests/test_accounts.py",
+    "tests/test_billing.py",
     "tests/test_every_game_has_a_chat.py",
     "tests/test_forgot_password.py",
     "tests/test_gate_leak.py",
     "tests/test_passkeys.py",
+    "tests/test_public_server.py",
     "tests/test_social.py",
     "tests/test_social_feed.py",
     "tests/test_social_full.py",
@@ -40,6 +48,7 @@
     "tests/test_the_owner_desk.py",
     "tests/test_the_owner_desk_sees_more.py",
     "tests/test_the_owner_hears_first.py",
+    "tests/test_the_site_tells_its_owner.py",
     "tests/test_the_sites_gmail.py"
   ],
   "codex/campaign-pipeline": [
