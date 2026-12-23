@@ -315,6 +315,34 @@ def test_hockey_has_its_own_address():
     assert sorted(re.findall(r'"([a-z]+)"', codes)) == sorted(routes.BOARD_FILES)
 
 
+def test_an_address_the_page_opens_by_itself_lands_where_the_server_sends_it():
+    """23 December 2026: with the site too busy to answer, Caddy hands over the plain page and the page reads its own
+    address. /sim/… and /changelog opened the first screen, and a game in another league said it was not on the slate
+    with no way back to the server, which knows the league."""
+    node = _node()
+    if not node:
+        print("      (skipped: no node)")
+        return
+    lift = lambda src, name: src[src.index(f"function {name}("):src.index("\n}\n", src.index(f"function {name}(")) + 3]  # noqa: E731
+    detail = _read("web", "js", "detail.js")
+    codes = APP[APP.index("const SPORT_CODES = ["):]
+    views = APP[APP.index("const VIEW_ORDER = ["):]
+    prog = (codes[:codes.index("];") + 2] + views[:views.index("];") + 2] + lift(APP, "routeFromPath") + lift(detail, "askAgainHTML")
+            + f"\nconsole.log(JSON.stringify([{json.dumps(sorted(routes.SECTIONS))}.map((s) => routeFromPath('/' + s)),"
+              "['/sim/hou-phi-1224', '/game/por-bos-1223', '/live/nba/401', '/nowhere/x'].map(routeFromPath),"
+              "askAgainHTML('game', 'por-bos-1223'), askAgainHTML('pick', '\"><b>'), askAgainHTML('game', '2026-12-23_POR@BOS')]));")
+    out = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-1500:]
+    sections, entities, link, bad, old = json.loads(out.stdout)
+    for name, got in zip(sorted(routes.SECTIONS), sections):
+        want = routes.resolve("/" + name)
+        assert got and got["hash"] == want["hash"], (name, got, want["hash"])
+    assert [e and e["hash"] for e in entities] == ["sim/hou-phi-1224", "game/por-bos-1223", "pbp/nba/401", None], entities
+    assert 'href="/game/por-bos-1223"' in link and bad == old == "", (link, bad, old)
+    for kind, slug in (("game", "gameId"), ("pick", "propId")):
+        assert f'askAgainHTML("{kind}", state.{slug})' in detail
+
+
 def test_the_proxy_and_the_table_name_the_same_sections():
     """Caddy has to hand these paths to the app or the preview tags
     never get written — the page would still work, off disk, unfurling

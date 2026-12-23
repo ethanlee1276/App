@@ -855,6 +855,14 @@ function pickOnPlayerHTML(p) {
     </article>`;
 }
 
+/* A shared link opened while the site was too busy to answer was opened by the page itself, which cannot know the
+   league a game or a pick belongs to (app.js routeFromPath; 23 December 2026: tonight's NBA game read "not on the
+   current slate" on a phone whose league was the NFL). The server can: this asks it for the same address. */
+function askAgainHTML(kind, slug) {
+  return /^[a-z0-9][a-z0-9-]*$/.test(slug || "")
+    ? `<a class="btn ghost" href="/${kind}/${slug}">Ask for this ${kind} again</a>` : "";
+}
+
 function renderPropPage() {
   const host = document.getElementById("prop-body");
   if (!host) return;
@@ -889,6 +897,7 @@ function renderPropPage() {
       <h3>That pick is not on tonight’s board</h3>
       <p>Props are rebuilt every slate, so a link to one only lives as long
       as the pick does.</p>
+      ${askAgainHTML("pick", state.propId)}
       <button class="btn ghost gp-back" id="pp-back">${escapeHtml(detailBackLabel())}</button></div>`;
     const b0 = document.getElementById("pp-back");
     if (b0) b0.addEventListener("click", detailBack);
@@ -2375,6 +2384,7 @@ function renderGamePage() {
       <div class="es-title">That game isn’t on the current slate</div>
       <div class="es-sub">Slates roll over each day. Head back to the board for
       today’s games.</div></div>
+      ${askAgainHTML("game", state.gameId)}
       <button class="btn ghost gp-back" id="gp-back" style="margin-top:14px">${escapeHtml(detailBackLabel())}</button>`;
     const b = document.getElementById("gp-back");
     if (b) b.addEventListener("click", detailBack);

@@ -26003,10 +26003,11 @@ function routeFromPath(path) {
     const n = segs[0].toLowerCase();
     if (SPORT_CODES.includes(n)) return { hash: n, sport: n };
     if (n === "feed") return { hash: "alerts", sport: "" };
+    if (n === "changelog") return { hash: "methodology", sport: "" };
     if (VIEW_ORDER.includes(n)) return { hash: n, sport: "" };
     return null;
   }
-  if (segs.length === 2 && ["player", "game", "pick"].includes(segs[0].toLowerCase()))
+  if (segs.length === 2 && ["player", "game", "pick", "sim"].includes(segs[0].toLowerCase()))
     return { hash: `${segs[0].toLowerCase()}/${segs[1]}`, sport: "" };
   // A live game's own address (engine/routes.live_meta): /live/nba/401…
   if (segs.length === 3 && segs[0].toLowerCase() === "live" && /^\d{1,14}$/.test(segs[2]))
