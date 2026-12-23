@@ -97,6 +97,7 @@ def test_warm_leaves_a_table_being_built_to_that_build_and_marks_its_own():
 def _handler(path):
     import server
     h = object.__new__(server.Handler)
+    h.headers, h.client_address = {}, ("127.0.0.1", 0)
     sent = []
     h.send_response = lambda code, *a: sent.append(("status", code))
     h.send_header = lambda k, v: sent.append((k, v))

@@ -34,6 +34,7 @@ def _until(check, secs=5.0):
 def _handler(sent):
     import server
     h = object.__new__(server.Handler)
+    h.headers, h.client_address = {}, ("127.0.0.1", 0)
     h._send = lambda code, body, ext=".json", headers=None: sent.append((code, json.loads(body), headers))
     return h
 

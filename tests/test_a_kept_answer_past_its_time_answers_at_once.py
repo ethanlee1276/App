@@ -124,6 +124,7 @@ def test_a_rebuild_that_fails_says_so_once_and_the_kept_chart_stands():
 def _handler(sent):
     import server
     h = object.__new__(server.Handler)
+    h.headers, h.client_address = {}, ("127.0.0.1", 0)
     h._send = lambda code, body, ext=".json", mtime=None, headers=None: sent.append((code, body, headers or []))
     return h
 
