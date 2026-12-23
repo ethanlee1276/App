@@ -195,6 +195,19 @@ def test_a_restart_leaves_a_sealed_board_where_it_is():
             os.environ.pop("QB_PAYWALL", None) if had is None else os.environ.__setitem__("QB_PAYWALL", had)
 
 
+def test_a_board_that_is_not_there_is_a_404_and_not_the_home_page():
+    """23 December 2026: /data/nba_picks.json, gone, answered 200 with the
+    108 KB page. The boards have a door of their own, before the fallback,
+    with no fallback in it and the same files kept back."""
+    code = "\n".join(line for line in CADDY.splitlines() if not line.strip().startswith("#"))
+    at = code.index("\thandle /data/* {")
+    door = code[at:code.index("\n\t}", at)]
+    assert "file_server" in door and "try_files" not in door and "index.html" not in door
+    assert at < code.index("try_files {path} /index.html")
+    hides = re.findall(r"^\s*(hide .*)$", code, re.M)
+    assert len(hides) == 2 and hides[0] == hides[1] and ".env" in hides[0], hides
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):

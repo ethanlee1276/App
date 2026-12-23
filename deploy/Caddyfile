@@ -251,6 +251,19 @@ qellysbook.com {
 		}
 	}
 
+	# --- the boards: a file, or nothing -------------------------------
+	# A board that is not there is a 404 (23 December 2026). The fallback
+	# below is for addresses a person types, and it answered for a missing
+	# board too: 200, and the 108 KB page where the reader asked for
+	# numbers, compressed again for every phone that asked. The page saw
+	# "found", then failed to read it.
+	handle /data/* {
+		root * /srv/qellys/web
+		file_server {
+			hide .DS_Store *.bak *.orig *.swp *.tmp *~ .env .env.* .git .gitignore *.py *.pyc
+		}
+	}
+
 	# --- everything else: files straight off disk --------------------
 	# Python is not in the path for static files at all. The app is a
 	# stdlib http.server; Caddy serves assets far better and it keeps the
