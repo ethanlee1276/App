@@ -208,7 +208,7 @@ def hash_password(password: str, salt: bytes | None = None) -> str:
     recipe.
     """
     salt = salt or secrets.token_bytes(16)
-    with _AUTH_SLOTS:                       # 16MB a call — see AUTH_CONCURRENCY
+    with _auth_slot():                      # 16MB a call — see AUTH_CONCURRENCY
         dk = hashlib.scrypt(str(password).encode("utf-8"), salt=salt,
                             n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P,
                             dklen=SCRYPT_DKLEN, maxmem=SCRYPT_MAXMEM)
@@ -225,7 +225,7 @@ def verify_password(stored: str, password: str) -> bool:
         algo, n, r, p, salt_hex, want = str(stored or "").split("$")
         if algo != "scrypt":
             return False
-        with _AUTH_SLOTS:                   # 16MB a call — see AUTH_CONCURRENCY
+        with _auth_slot():                  # 16MB a call — see AUTH_CONCURRENCY
             dk = hashlib.scrypt(str(password).encode("utf-8"),
                                 salt=bytes.fromhex(salt_hex),
                                 n=int(n), r=int(r), p=int(p),
@@ -269,6 +269,35 @@ def verify_password(stored: str, password: str) -> bool:
 #: remembered to wrap.
 AUTH_CONCURRENCY = max(1, int(os.environ.get("QB_AUTH_CONCURRENCY", "") or 8))
 _AUTH_SLOTS = threading.Semaphore(AUTH_CONCURRENCY)
+
+#: AND HOW MANY MAY WAIT, FOR HOW LONG (23 December 2026). Every caller
+#: waiting here holds one of the server's workers, and waited without a
+#: limit: enough sign-ins at once and the whole site is waiting on password
+#: checks. Past these the sign-in says it is busy and everything else goes
+#: on being served.
+AUTH_WAITING = 16
+AUTH_WAIT_S = 3.0
+_AUTH_LINE = threading.Semaphore(AUTH_CONCURRENCY + AUTH_WAITING)
+
+
+class AuthBusy(Exception):
+    """Too many password checks at once: nothing was checked, so it counts
+    for nothing against the account."""
+
+
+@contextlib.contextmanager
+def _auth_slot():
+    if not _AUTH_LINE.acquire(blocking=False):
+        raise AuthBusy()
+    try:
+        if not _AUTH_SLOTS.acquire(timeout=AUTH_WAIT_S):
+            raise AuthBusy()
+        try:
+            yield
+        finally:
+            _AUTH_SLOTS.release()
+    finally:
+        _AUTH_LINE.release()
 
 
 #: Burned when the email does not exist, so a login against an unknown

@@ -46,6 +46,11 @@ sys.path.insert(0, ROOT)
 from engine import accounts  # noqa: E402
 
 
+#: The most that may be hashing or waiting at once; the next is told it is busy
+#: (tests/test_the_account_doors_hold.py has that half).
+FULL = accounts.AUTH_CONCURRENCY + accounts.AUTH_WAITING
+
+
 class _Watcher:
     """Stands in for scrypt and remembers the high-water concurrency."""
 
@@ -85,8 +90,8 @@ def _burst(fn, n, hold=0.01):
 
 
 def test_hashing_a_password_is_bounded_under_a_burst():
-    w = _burst(lambda: accounts.hash_password("a-password"), 40)
-    assert w.calls == 40, w.calls
+    w = _burst(lambda: accounts.hash_password("a-password"), FULL)
+    assert w.calls == FULL, w.calls
     assert w.peak <= accounts.AUTH_CONCURRENCY, (
         f"{w.peak} hashes ran at once against a limit of "
         f"{accounts.AUTH_CONCURRENCY} — at 16MB each that is "
@@ -96,8 +101,8 @@ def test_hashing_a_password_is_bounded_under_a_burst():
 def test_verifying_a_password_is_bounded_too():
     """Sign-IN is the busier of the two, and the one a burst lands on."""
     stored = "scrypt$16384$8$1$" + ("aa" * 16) + "$" + ("00" * 32)
-    w = _burst(lambda: accounts.verify_password(stored, "guess"), 40)
-    assert w.calls == 40, w.calls
+    w = _burst(lambda: accounts.verify_password(stored, "guess"), FULL)
+    assert w.calls == FULL, w.calls
     assert w.peak <= accounts.AUTH_CONCURRENCY, w.peak
 
 
@@ -116,7 +121,7 @@ def test_the_two_share_one_budget():
         else:
             accounts.verify_password(stored, "x")
 
-    w = _burst(mixed, 40)
+    w = _burst(mixed, FULL)
     assert w.peak <= accounts.AUTH_CONCURRENCY, w.peak
 
 

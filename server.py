@@ -265,6 +265,18 @@ RATE_WALLET_PER_MIN = 12
 #: This sits ON TOP of the per-email throttle in `engine.accounts` — that
 #: one stops guessing at one account, this one stops spraying across many.
 RATE_AUTH_PER_MIN = 20
+#: The doors where a password, a code or an email can be guessed at, or an
+#: email sent: the ones that allowance is for.
+GUESS_DOORS = frozenset("/api/account/" + p for p in (
+    "signup", "login", "password", "delete", "forgot", "reset", "referral", "phone-start", "phone-verify")
+) | {"/api/passkey/login"}
+#: The rest of an account's own posts: saving bets and settings, signing
+#: out, the email switches. They need a signed-in browser, so there is
+#: nothing in them to guess, and on the sign-in allowance a dorm or a phone
+#: carrier full of members saving bets shut the sign-in door on the next
+#: one (23 December 2026). Per address, and per signed-in browser.
+RATE_ACCOUNT_PER_MIN = 120
+RATE_ACCOUNT_EACH_PER_MIN = 30
 _RATE: dict = {}
 _RATE_LOCK = threading.Lock()
 
@@ -1877,6 +1889,38 @@ class Handler(BaseHTTPRequestHandler):
         self._send(429, _RATE_LIMITED.encode(), ".json")
         return True
 
+    def _session_over(self) -> bool:
+        """The same for one signed-in browser's own posts, wherever it is
+        calling from. A hash of the cookie, so the counter holds no key."""
+        tok = self._cookie(SESSION_COOKIE)
+        if not tok or rate_ok("session:" + hashlib.sha256(tok.encode("utf-8", "replace")).hexdigest()[:32],
+                              RATE_ACCOUNT_EACH_PER_MIN):
+            return False
+        self._send(429, _RATE_LIMITED.encode(), ".json")
+        return True
+
+    def _from_elsewhere(self) -> bool:
+        """True when another site's page sent this, by the browser's own word.
+
+        Signing in needs no cookie, so the cookie's SameSite does not guard
+        it: any page could sign its visitor in to an account the page's
+        maker holds, and the bets kept in that visitor's browser were then
+        saved to it (23 December 2026). A browser says where a post comes
+        from in headers a page cannot write; a caller that sends neither is
+        not a browser with somebody's cookies in it."""
+        site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if site in ("same-origin", "cross-site"):
+            return site == "cross-site"
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return False
+        try:
+            host = urlparse(origin.strip()).netloc.lower()
+        except ValueError:
+            return True
+        ours = {(self.headers.get(h) or "").split(",")[-1].strip().lower() for h in ("Host", "X-Forwarded-Host")}
+        return not host or host not in ours
+
     def do_GET(self):
         self._clock = (time.perf_counter(), time.thread_time(), time.process_time())  # _send (steps AFL, AGK)
         parsed = urlparse(self.path)
@@ -2096,11 +2140,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.do_POST_unsubscribe({"t": [parsed.path[13:]]})
             return self.do_POST_unsubscribe(parse_qs(parsed.query))
         if not parsed.path.startswith("/api/billing/webhook"):
-            # Passkeys (engine/passkeys) sign people in: the auth bucket too.
-            auth = parsed.path.startswith(("/api/account/", "/api/passkey/"))
+            own = parsed.path.startswith(("/api/account/", "/api/passkey/"))
+            if own and self._from_elsewhere():
+                self.close_connection = True         # the body goes unread
+                return self._send(403, b'{"error":"That came from another site. Open Qellys Book and try again."}',
+                                  ".json")
+            auth = parsed.path.rstrip("/") in GUESS_DOORS
             if self._rate_limited(
-                    RATE_AUTH_PER_MIN if auth else RATE_READ_PER_MIN,
-                    "auth" if auth else "read"):
+                    RATE_AUTH_PER_MIN if auth else RATE_ACCOUNT_PER_MIN if own else RATE_READ_PER_MIN,
+                    "auth" if auth else "account" if own else "read"):
+                return
+            if own and not auth and self._session_over():
                 return
         if parsed.path.startswith("/api/yahoo/"):
             return self._yahoo_post(
@@ -2135,8 +2185,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
                                   ".json")
-            return self._account_post(
-                parsed.path[len("/api/account/"):].strip("/"), body)
+            try:
+                return self._account_post(
+                    parsed.path[len("/api/account/"):].strip("/"), body)
+            except _acct().AuthBusy:
+                return self._send(503, b'{"error":"A lot of people are signing in right now. Try again in a few '
+                                       b'seconds."}', ".json", headers=[("Retry-After", "3")])
         if parsed.path.startswith("/api/passkey/"):
             # PASSKEYS (engine/passkeys), counted in the auth bucket above.
             try:

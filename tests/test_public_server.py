@@ -324,7 +324,7 @@ def test_reads_and_auth_have_separate_budgets():
     assert 'f"{bucket}:{self._client_ip()}"' in body
     post = SERVER[SERVER.index("def do_POST("):]
     post = post[:post.index("\n    def ", 1)]
-    assert '"auth" if auth else "read"' in post
+    assert '"auth" if auth else "account" if own else "read"' in post
 
 
 def test_the_limits_are_generous_enough_for_normal_use():

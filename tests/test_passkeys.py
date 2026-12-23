@@ -451,8 +451,9 @@ def test_the_server_runs_the_ceremonies_and_signs_the_browser_in():
         me = {**site, "Cookie": cookie.split(";")[0]}
         assert _req(base, "/api/passkey/register-options", {}, site)[0] == 401, "an account first"
         assert _req(base, "/api/passkey/list", None, site)[0] == 401
-        for bad in ({"Host": f"localhost:{port}", "Origin": "https://evil.example"},
-                    {"Host": f"127.0.0.1:{port}", "Origin": f"http://127.0.0.1:{port}"},
+        assert _req(base, "/api/passkey/login-options", {},
+                    {"Host": f"localhost:{port}", "Origin": "https://evil.example"})[0] == 403, "another site's page"
+        for bad in ({"Host": f"127.0.0.1:{port}", "Origin": f"http://127.0.0.1:{port}"},
                     {"Host": f"fan.example:{port}", "Origin": f"http://fan.example:{port}"},
                     {"Host": f"localhost:{port}"}):
             code, body, _c = _req(base, "/api/passkey/login-options", {}, bad)
@@ -485,7 +486,7 @@ def test_the_server_runs_the_ceremonies_and_signs_the_browser_in():
 
 def test_the_ceremonies_count_against_the_sign_in_allowance():
     src = (ROOT / "server.py").read_text(encoding="utf-8")
-    assert 'auth = parsed.path.startswith(("/api/account/", "/api/passkey/"))' in src
+    assert '| {"/api/passkey/login"}' in src and "auth = parsed.path.rstrip(\"/\") in GUESS_DOORS" in src
     i = src.index("    def _passkey_site(self):")
     site = src[i:src.index("\n    def ", i + 10)]
     assert 'self.headers.get("Origin")' in site and "ipaddress.ip_address(" in site

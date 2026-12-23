@@ -1,0 +1,156 @@
+"""The account's own doors, under a crowd and from another site's page (23 December 2026).
+
+Three things the review before the social push found, all on /api/account/ and /api/passkey/:
+
+  * another site's page could sign its visitor in to an account the page's maker holds (signing in needs no cookie, so
+    the cookie's SameSite does not guard it), and the bets kept in that visitor's browser were then saved there;
+  * saving bets, settings and sign-outs spent the same twenty a minute as password guesses, so a dorm of members shut
+    the sign-in door on the next one;
+  * sign-ins past the hashing budget waited without a limit, each holding one of the site's workers.
+
+    python3 tests/test_the_account_doors_hold.py
+"""
+
+import json
+import os
+import socket
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ["QB_ACCOUNTS_DB"] = os.path.join(tempfile.mkdtemp(), "accounts.db")
+for _k in ("QB_PAYWALL", "QB_SITE_URL"):
+    os.environ.pop(_k, None)
+
+import server as S                                                # noqa: E402
+from engine import accounts as A                                  # noqa: E402
+
+GOOD = "correct horse battery"
+_SRV: list = []
+
+
+def _site():
+    if not _SRV:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = int(s.getsockname()[1])
+        srv = S.BoundedHTTPServer(("127.0.0.1", port), S.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        _SRV.append((srv, port))
+    return _SRV[0][1]
+
+
+def _post(path, body, ip="203.0.113.5", cookie="", raw=None, **headers):
+    port = _site()
+    h = {"Content-Type": "application/json", "X-Forwarded-For": ip, "X-Forwarded-Proto": "https",
+         "Host": "qellys.example", **{k.replace("_", "-"): v for k, v in headers.items()}}
+    if cookie:
+        h["Cookie"] = cookie
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=raw or json.dumps(body).encode(), headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, json.loads(r.read() or b"{}"), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}"), e.headers
+
+
+def _join(email, ip):
+    code, out, h = _post("/api/account/signup", {"email": email, "password": GOOD, "confirmed": True}, ip=ip)
+    assert code == 200, (code, out)
+    return h["Set-Cookie"].split(";")[0]
+
+
+def test_another_sites_page_cannot_sign_its_visitor_in():
+    _join("fan@example.com", "203.0.113.1")
+    login = {"email": "fan@example.com", "password": GOOD}
+    # What a form on another page sends: a body the server reads as JSON, and the browser's own words about it.
+    form = json.dumps(login).encode()[:-1] + b', "x": "="}'
+    for i, said in enumerate(({"Origin": "https://evil.example", "Sec_Fetch_Site": "cross-site"},
+                              {"Origin": "https://evil.example"}, {"Origin": "null"},
+                              {"Origin": "https://qellys.example.evil.example"},
+                              {"Origin": "http://[bad"},
+                              {"Sec_Fetch_Site": "cross-site"})):
+        code, out, h = _post("/api/account/login", None, ip=f"203.0.113.{20 + i}", raw=form,
+                             Content_Type="text/plain", **said)
+        assert code == 403 and "another site" in out["error"] and not h["Set-Cookie"], (said, code, out)
+    assert _post("/api/passkey/login-options", {}, Origin="https://evil.example")[0] == 403
+    # The site's own pages, the Home Screen app, and a caller that is not a browser.
+    for i, said in enumerate(({"Origin": "https://qellys.example", "Sec_Fetch_Site": "same-origin"},
+                              {"Origin": "https://qellys.example"}, {"Origin": "https://QELLYS.example"}, {},
+                              {"Origin": "https://qellys.example", "Host": "127.0.0.1:8000",
+                               "X_Forwarded_Host": "qellys.example"})):
+        code, out, h = _post("/api/account/login", login, ip=f"203.0.113.{40 + i}", **said)
+        assert code == 200 and h["Set-Cookie"], (said, code, out)
+    # Mail programs and the payment company post from elsewhere, and are meant to.
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    post = src[src.index("    def do_POST(self):"):]
+    assert post.index('"/unsubscribe/"') < post.index("self._from_elsewhere()")
+    assert 'own = parsed.path.startswith(("/api/account/", "/api/passkey/"))' in post
+
+
+def test_a_room_of_members_saving_bets_leaves_the_sign_in_door_open():
+    ip = "198.51.100.9"
+    cookies = [_join(f"m{i}@example.com", f"198.51.100.{100 + i}") for i in range(4)]
+    codes = [_post("/api/account/data", {"sections": {}}, ip=ip, cookie=c)[0] for c in cookies for _ in range(10)]
+    assert codes == [200] * 40, codes
+    assert _post("/api/account/login", {"email": "m1@example.com", "password": GOOD}, ip=ip)[0] == 200
+    # One browser's own posts have a ceiling, wherever they come from; nobody else's is spent.
+    codes = [_post("/api/account/data", {"sections": {}}, ip=f"198.51.100.{50 + i}", cookie=cookies[0])[0]
+             for i in range(S.RATE_ACCOUNT_EACH_PER_MIN)]
+    assert codes.count(429) == 10, codes
+    assert _post("/api/account/data", {"sections": {}}, ip=ip, cookie=cookies[1])[0] == 200
+    # Guessing keeps the tight one, and every door a guess can be made at is on it.
+    codes = [_post("/api/account/login", {"email": "m2@example.com", "password": "x"}, ip="198.51.100.7")[0]
+             for _ in range(S.RATE_AUTH_PER_MIN + 3)]
+    assert codes[-3:] == [429] * 3, codes
+    for door in ("signup", "login", "password", "delete", "forgot", "reset", "referral", "phone-start", "phone-verify"):
+        assert "/api/account/" + door in S.GUESS_DOORS, door
+        assert _post(f"/api/account/{door}/", {}, ip="198.51.100.7")[0] == 429, door
+    assert "/api/passkey/login" in S.GUESS_DOORS
+    assert _post("/api/account/data", {"sections": {}}, ip="198.51.100.7", cookie=cookies[3])[0] == 200
+
+
+def test_a_flood_of_sign_ins_says_it_is_busy_and_costs_the_account_nothing():
+    _join("busy@example.com", "192.0.2.1")
+    login = {"email": "busy@example.com", "password": GOOD}
+    held = [A._AUTH_SLOTS.acquire(blocking=False) for _ in range(A.AUTH_CONCURRENCY)]
+    assert all(held)
+    was, A.AUTH_WAIT_S = A.AUTH_WAIT_S, 0.4
+    try:
+        t0 = time.time()
+        for i in range(A.MAX_FAILS + 1):
+            code, out, h = _post("/api/account/login", login, ip="192.0.2.9")
+            assert code == 503 and h["Retry-After"] and "right now" in out["error"], (code, out)
+        assert 0.4 * A.MAX_FAILS < time.time() - t0 < 12
+        # The line itself is bounded: past it, nobody waits at all.
+        A.AUTH_WAIT_S, line = 2.0, A.AUTH_CONCURRENCY + A.AUTH_WAITING
+        done = []
+        ts = [threading.Thread(target=lambda i=i: done.append((_post("/api/account/login", login, ip=f"192.0.2.{20 + i}")[0],
+                                                               time.time()))) for i in range(line + 6)]
+        t0 = time.time()
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        quick = [c for c, at in done if at - t0 < 1.5]
+        assert [c for c, _at in done] == [503] * len(ts) and len(quick) == 6, (len(quick), done)
+    finally:
+        A.AUTH_WAIT_S = was
+        for _ in held:
+            A._AUTH_SLOTS.release()
+    assert _post("/api/account/login", login, ip="192.0.2.9")[0] == 200, "a busy answer is not a wrong password"
+    assert A.AUTH_CONCURRENCY + A.AUTH_WAITING < S.MAX_INFLIGHT / 2, "most of the workers are for the site"
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for fn in fns:
+        fn()
+        print(f"  ok  {fn.__name__}")
+    print(f"\n{len(fns)} tests passed.")
