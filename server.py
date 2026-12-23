@@ -1753,6 +1753,20 @@ def _firstlook_build() -> None:
         pass                     # it still answers from memory; only the next restart builds it first
 
 
+#: ONE BUILD FOR A CROWD (23 December 2026, before the daily videos). Every stranger's first page asks for this, and
+#: after a quiet half hour each of them built it for themselves, side by side: thirty at once on one processor had
+#: their first answer after 66 s, and one build for the thirty after a couple. The first asks for the build; the rest
+#: wait for that one and take its answer.
+_FIRSTLOOK_LOCK = threading.Lock()
+
+
+def _firstlook_once() -> None:
+    with _FIRSTLOOK_LOCK:
+        if _FIRSTLOOK.get("body") is not None and time.time() - _FIRSTLOOK.get("at", 0) <= FIRSTLOOK_TTL_S:
+            return                                           # somebody ahead of us built it while we waited
+        _firstlook_build()
+
+
 def _firstlook_kept() -> bool:
     """The build kept on disk, into memory, when it is young enough to answer (step AGU); False otherwise."""
     try:
@@ -7649,7 +7663,7 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         age = time.time() - _FIRSTLOOK.get("at", 0)
         if _FIRSTLOOK.get("body") is None or age > FIRSTLOOK_STALE_MAX_S:
             try:
-                _firstlook_build()
+                _firstlook_once()
             except Exception:                                # noqa: BLE001
                 return self._send(503, b'{"error":"unavailable"}', ".json")
         elif age > FIRSTLOOK_TTL_S:

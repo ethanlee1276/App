@@ -272,6 +272,37 @@ def test_the_first_look_past_its_minute_answers_now():
         server._FIRSTLOOK.update(keep)
 
 
+def test_a_crowd_after_a_quiet_spell_shares_one_build():
+    """23 December 2026: thirty first visitors at once each built it, and the first answer took 66 s."""
+    import server
+    real, built = server._firstlook_build, []
+
+    def build():
+        built.append(1)
+        time.sleep(0.4)
+        server._FIRSTLOOK.update(at=time.time(), body=json.dumps({"n": len(built)}).encode())
+    keep, keep_file = dict(server._FIRSTLOOK), server.FIRSTLOOK_FILE
+    server.FIRSTLOOK_FILE = Path(tempfile.mkdtemp()) / "firstlook.json"
+    server._firstlook_build = build
+    try:
+        for was in ({}, {"at": time.time() - server.FIRSTLOOK_STALE_MAX_S - 5, "body": b'{"n": 0}'}):
+            built.clear()
+            server._FIRSTLOOK.clear()
+            server._FIRSTLOOK.update(was)
+            sent = []
+            crowd = [threading.Thread(target=lambda: _handler(sent)._firstlook()) for _ in range(30)]
+            for t in crowd:
+                t.start()
+            for t in crowd:
+                t.join(20)
+            assert len(built) == 1, f"{len(built)} builds for one crowd"
+            assert len(sent) == 30 and {json.loads(s[1])["n"] for s in sent} == {1}, "and all thirty have its answer"
+    finally:
+        server._firstlook_build, server.FIRSTLOOK_FILE = real, keep_file
+        server._FIRSTLOOK.clear()
+        server._FIRSTLOOK.update(keep)
+
+
 def test_the_first_looks_last_build_answers_after_a_restart():
     """Step AGU: the first look lived in memory alone, and the first visitor after each update waited for a whole
     build (4.4 s live after the 17:1x UTC update). Each build is written to disk; with none in memory, one younger than
