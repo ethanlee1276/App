@@ -812,6 +812,7 @@ def flush(conn, knock=webpush.knock, apns=webpush.apns_send, vapid: dict | None 
     today, paid = PA.eastern_day(t), PA.paid_ids(conn)
     from engine import limits as LM
     limited = LM.reached(conn, t, among=set(by_user))
+    conn.commit()                 # and after every phone below: pushalerts.send says what holding the file through a knock did
     for uid, msgs in by_user.items():
         # Their own weekly limit reached (engine/limits): the promotional
         # kinds are dropped, not held for Monday.
@@ -865,8 +866,10 @@ def flush(conn, knock=webpush.knock, apns=webpush.apns_send, vapid: dict | None 
                 conn.execute("UPDATE push_subs SET fails = fails + 1 WHERE endpoint = ?", (endpoint,))
                 if fails + 1 >= PA.MAX_FAILS:
                     conn.execute("DELETE FROM push_subs WHERE endpoint = ?", (endpoint,))
+            conn.commit()
         conn.executemany("UPDATE push_mine SET sent = 1 WHERE user_id = ? AND id = ?",
                          [(uid, m["id"]) for m in msgs])
+        conn.commit()
     conn.commit()
     return stats
 

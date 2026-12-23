@@ -8061,7 +8061,7 @@ approved). If you never flipped it, these two lines do (the first must
 print `1` before you run the second):
 
 ```
-curl -s https://qellysbook.com/privacy.html | grep -c "as daily totals only"
+curl -s https://qellysbook.com/privacy.html | grep -c "daily totals only"
 cd /srv/qellys && sudo ./deploy/setenv.sh QB_ANALYTICS 1 && sudo systemctl restart qellys
 ```
 
@@ -29485,7 +29485,7 @@ totals, no cookie, no id, no IP). Check the live policy says so first,
 then flip the switch:
 
 ```
-curl -s https://qellysbook.com/privacy.html | grep -c "as daily totals only"
+curl -s https://qellysbook.com/privacy.html | grep -c "daily totals only"
 sudo ./deploy/setenv.sh QB_ANALYTICS 1 && sudo systemctl restart qellys
 ```
 

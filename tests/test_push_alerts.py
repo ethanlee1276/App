@@ -288,6 +288,37 @@ def test_sending_drops_a_refused_address_and_a_flaky_one_after_five():
     assert z not in {r[0] for r in c.execute("SELECT endpoint FROM push_subs")}
 
 
+def test_the_accounts_file_is_free_while_a_phone_is_knocked():
+    """23 December 2026: the first phone's row took the accounts file for writing and the commit came after the last
+    phone, so for a whole send (23 s for 150 phones) nobody could sign up, sign in or save a bet."""
+    from engine import pushmine as PM
+    path = os.path.join(tempfile.mkdtemp(), "accounts.db")
+    c, other = sqlite3.connect(path), sqlite3.connect(path, timeout=0, isolation_level=None)
+    PA.ensure_tables(c)
+    PM.ensure_tables(c)
+    other.execute("CREATE TABLE sign_ups (n INTEGER)")
+    for i, uid in enumerate((1, 1, 2, 2)):
+        PA.subscribe(c, f"{FCM}phone{i}", user_id=uid)
+    c.commit()
+    met = []
+
+    def knock(endpoint, k, topic=""):
+        try:
+            other.execute("INSERT INTO sign_ups VALUES (1)")
+            met.append("free")
+        except sqlite3.OperationalError as exc:
+            met.append(str(exc))
+        return (201, 410, 500, 201)[int(endpoint[-1])]
+    st = PA.send(c, [{"id": "settled:d", "kind": "settled", "league": ""}], knock=knock, vapid=W.new_key(), apns_cfg=False)
+    assert (st["sent"], st["gone"], st["failed"]) == (2, 1, 1) and met == ["free"] * 4, (st, met)
+    met.clear()
+    for uid in (1, 2):
+        assert PM.tell(c, uid, f"charge:{uid}", PA.ACCOUNT, "Your card is charged tomorrow", "b", "/#account")
+    st = PM.flush(c, knock=knock, vapid=W.new_key(), apns_cfg=False, quiet=False)
+    assert st["sent"] >= 1 and met == ["free"] * 3, (st, met)
+    assert c.execute("SELECT COUNT(*) FROM push_mine WHERE sent = 0").fetchone()[0] == 0
+
+
 def test_the_cycle_looks_every_five_minutes_and_records_what_it_said():
     real = gate.board_source
     gate.board_source = lambda p: p

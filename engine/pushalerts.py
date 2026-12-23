@@ -568,6 +568,10 @@ def send(conn, msgs: list, knock=webpush.knock, apns=webpush.apns_send, log=prin
                 conn.execute("DELETE FROM push_subs WHERE endpoint = ?", (endpoint,))
             else:
                 conn.execute("UPDATE push_subs SET fails = fails + 1 WHERE endpoint = ?", (endpoint,))
+        # ONE PHONE AT A TIME (2026-12-23). The first phone's row takes the accounts file for writing, and a commit
+        # after the last one held it for the whole send: with 150 phones at 0.15 s each, every sign-up, sign-in and
+        # saved bet in those 23 s waited ten seconds and failed. No knock is made with the file held.
+        conn.commit()
     conn.commit()
     if capped:
         stats["capped"] = capped
