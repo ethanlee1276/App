@@ -23,12 +23,16 @@
     "engine/gate.py",
     "engine/social.py",
     "engine/socialfeed.py",
+    "tests/test_accounts.py",
     "tests/test_every_game_has_a_chat.py",
+    "tests/test_forgot_password.py",
     "tests/test_gate_leak.py",
     "tests/test_passkeys.py",
+    "tests/test_social.py",
     "tests/test_social_feed.py",
     "tests/test_social_full.py",
-    "tests/test_social_v3.py"
+    "tests/test_social_v3.py",
+    "tests/test_the_owner_desk.py"
   ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
