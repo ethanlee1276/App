@@ -316,6 +316,33 @@ def test_the_report_says_what_it_counts():
         SS.ask = keep
 
 
+def test_a_crowds_counts_share_one_open_file_and_none_is_lost():
+    """23 December 2026: each count opened the file, checked its table, wrote
+    and closed, and waited on the disk four times, one after the other for
+    everybody. A first visit sends three."""
+    import threading
+    _on(True)
+    db, opened, real = _TMP / "crowd.db", [], sqlite3.connect
+    sqlite3.connect = lambda *a, **k: opened.append(1) or real(*a, **k)
+    try:
+        def many():
+            for _ in range(50):
+                assert AN.record("visit", "home", "x", path=db)
+        crowd = [threading.Thread(target=many) for _ in range(8)]
+        [t.start() for t in crowd]
+        [t.join() for t in crowd]
+        assert len(opened) == 1, f"the file was opened {len(opened)} times for 400 counts"
+        read = lambda: real(str(db)).execute("SELECT sum(n) FROM counts").fetchone()[0]     # noqa: E731
+        assert read() == 400, "another connection (the owner's hours) sees every one"
+        # The file put back from a backup under a running site.
+        for extra in ("", "-wal", "-shm"):
+            Path(str(db) + extra).unlink(missing_ok=True)
+        assert AN.record("visit", "home", "x", path=db) and read() == 1, "a new file is counted in, not the old one"
+    finally:
+        sqlite3.connect = real
+        _on(False)
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]

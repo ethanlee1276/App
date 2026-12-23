@@ -119,6 +119,50 @@ def _connect(path=None) -> sqlite3.Connection:
     return conn
 
 
+_KEPT: dict = {}
+
+
+def _writer(path=None) -> sqlite3.Connection:
+    """The one connection counts are written through, kept open. Call with _LOCK held.
+
+    A COUNT IS NOT WORTH FOUR WAITS ON THE DISK (23 December 2026, before the daily videos). Each one opened the file,
+    checked its table, wrote and closed, and made the disk confirm four times before the next could start; on the site
+    one took 67 ms, half a second at worst, and a first visit sends three. Kept open, in SQLite's write-ahead mode, a
+    count waits on the disk not at all. A power cut can lose the last few; a restart loses none. The file being
+    replaced under it (a restore) is seen by its own number on the disk, and the new one opened."""
+    p = str(path or DB_PATH)
+
+    def number():
+        try:
+            st = os.stat(p)
+            return p, st.st_dev, st.st_ino
+        except OSError:
+            return None
+    kept = _KEPT.get("conn")
+    if kept and kept[0] == number():
+        return kept[1]
+    _drop()
+    conn = sqlite3.connect(p, timeout=5, check_same_thread=False)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.executescript(SCHEMA)
+    except sqlite3.Error:
+        conn.close()
+        raise
+    _KEPT["conn"] = (number(), conn)
+    return conn
+
+
+def _drop() -> None:
+    kept = _KEPT.pop("conn", None)
+    if kept:
+        try:
+            kept[1].close()
+        except sqlite3.Error:
+            pass
+
+
 def clean(event: str, page: str = "", source: str = "", who: str = "") -> tuple | None:
     """The row's key, every part checked against its list, or None for an unknown event."""
     if event not in EVENTS:
@@ -136,14 +180,15 @@ def record(event: str, page: str = "", source: str = "", who: str = "", day: str
         return False
     try:
         with _LOCK:
-            conn = _connect(path)
             try:
+                conn = _writer(path)
                 conn.execute("INSERT INTO counts (day, event, page, source, who, n) VALUES (?,?,?,?,?,1) "
                              "ON CONFLICT(day, event, page, source, who) DO UPDATE SET n = n + 1",
                              (day or today(), *key))
                 conn.commit()
-            finally:
-                conn.close()
+            except (sqlite3.Error, OSError):
+                _drop()                   # the next one starts with a fresh connection
+                raise
     except (sqlite3.Error, OSError):
         return False                  # a lost count is never worth a failed page or payment
     return True
