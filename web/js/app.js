@@ -20005,6 +20005,23 @@ function renderPaywall(...a) { return roomCall(renderPaywall, "renderPaywall", "
 
 let _pwStatus = null;
 
+/* THE FIRST ANSWER IS WAITED FOR (23 December 2026). The one question the
+   page opens on was asked once: when the server was busy or restarting at
+   that moment, a new visitor got the whole site over boards that are
+   redacted, no sign-up, and was not counted until the five-minute timer
+   asked again. Asked three times now, over ten seconds; the page is drawn
+   and usable meanwhile. */
+const BOOT_ASK_MS = [3000, 7000];
+async function paywallCheckBoot() {
+  let walled = await paywallCheck(1);
+  for (const ms of BOOT_ASK_MS) {
+    if (_pwStatus || state.static) break;
+    await new Promise((done) => setTimeout(done, ms));
+    walled = await paywallCheck(1);
+  }
+  return walled;
+}
+
 /* Should the wall be up for this visitor? Asked of the SERVER, never
    decided here — the client cannot be trusted with the answer and does
    not have to be, because the data it can reach is already redacted.
@@ -31826,7 +31843,7 @@ function buzzOnSettle(rows) {
      webhook to land. That wait is the difference between "you are in"
      and "please subscribe" for somebody whose card cleared four seconds
      ago, and it grants nothing on its own — see the function. */
-  paidReturnWait().then((paid) => paywallCheck(1).then((walled) => {
+  paidReturnWait().then((paid) => paywallCheckBoot().then((walled) => {
     // boot.js's guess at the sign-up (html.walled.on-wall) gives way to the server's answer, in this same task, and
     // learns whether this site walls at all (qb_nowall)
     document.documentElement.classList.remove("walled", "on-wall");
