@@ -322,12 +322,18 @@ def test_a_name_that_only_looks_like_the_site_is_refused_too():
         assert code == 400 and "not available" in out["error"], n
     # Names people really use are still theirs.
     for i, h in enumerate(("Will1am", "Lil_Mike", "Bill_Simmons", "helpful_hal", "Coach_Modell", "here4picks", "Owen", "Vladimir",
-                           "Bears_Supporter")):
+                           "Bears_Supporter", "SupportingCast")):
         assert SF.handle_problem(conn, h) == (0, ""), h
         assert SF.profile_set(conn, a, "ann_picks", "", name=h.replace("_", " "))[0] == 200, h
     # A handle its owner already holds is kept.
     conn.execute("UPDATE feed_profiles SET handle='Bi11ing' WHERE user_id=?", (a,))
     assert SF.profile_set(conn, a, "Bi11ing", "a new bio")[0] == 200
+    # So is a display name chosen before it was reserved: the form sends it back with a new bio. Nobody else may take it.
+    conn.execute("UPDATE feed_profiles SET display_name='Zen0' WHERE user_id=?", (a,))
+    assert SF.profile_set(conn, a, "Bi11ing", "another bio", name="Zen0")[0] == 200
+    assert SF.profile_set(conn, a, None, None, team="nfl:DET")[0] == 200
+    assert SF.profile_set(conn, b, "bob_picks", "", name="Zen0")[0] == 400
+    assert SF.profile_set(conn, a, "Bi11ing", "", name="Zen0 Book")[0] == 400
 
 
 def test_slurs_are_refused_everywhere_text_is_written():

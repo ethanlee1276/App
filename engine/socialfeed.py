@@ -332,8 +332,9 @@ def _looks_like(name) -> str:
 _RESERVED_LOOKS = frozenset(_looks_like(r) for r in RESERVED)
 _PARTS_LOOK = tuple(_looks_like(p) for p in RESERVED_PARTS)
 #: "Picks_Support" and "HelpdeskTeam" ask a new member for a password as
-#: well as "support" does. A supporter of a team is somebody else.
-_HELP_RE = re.compile(r"support(?!er|ing)|" + _looks_like("helpdesk"))
+#: well as "support" does. A supporter of a team is somebody else (and is
+#: read folded, like the name: "supporting" is "supportlng" by here).
+_HELP_RE = re.compile(rf"support(?!er|{_looks_like('ing')})|" + _looks_like("helpdesk"))
 
 
 def _reserved(name: str) -> bool:
@@ -376,7 +377,10 @@ def profile_set(conn, user_id: int, handle, bio, name=None, color=None,
     keep = old.get("handle", "").lower() == handle.lower()   # an owner-claimed name stays
     if not profanity.clean_name(handle) or (_reserved(handle) and not (_owner or keep)):
         return 400, {"error": "That handle is not available."}
-    if name and (not profanity.clean_name(name) or (_reserved(name) and not (_owner or old.get("verified")))):
+    # A name they had before it was reserved stays too: the form sends it back with every change, so refusing it would
+    # stop a member's bio and colour from ever saving.
+    same = name == (old.get("name") or "")
+    if name and (not profanity.clean_name(name) or (_reserved(name) and not (_owner or same or old.get("verified")))):
         return 400, {"error": "That display name is not available."}
     why = profanity.check(bio, "Your bio")
     if why:
