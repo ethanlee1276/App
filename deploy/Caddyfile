@@ -427,10 +427,24 @@ qellysbook.com {
 	@fast path /data/live_*.json /data/pbp/*.json
 	header @fast Cache-Control "no-cache"
 
+	# WHAT A LINE KEEPS (23 December 2026, before the daily videos). Every
+	# reply carries the same security headers, and a line kept them all:
+	# 1,020 of its 1,416 bytes, on 5,321 lines of a measured crowd. A visit
+	# is about ninety lines, so the fifty megabytes this keeps were gone in
+	# a few hundred of them, and a busy evening wrote over the day somebody
+	# would want to look back at. Who asked, for what, when, how long it
+	# took and what it answered all stay.
 	log {
 		output file /var/log/caddy/qellys.log {
 			roll_size 10mb
 			roll_keep 5
+		}
+		format filter {
+			wrap json
+			fields {
+				resp_headers delete
+				request>tls delete
+			}
 		}
 	}
 }

@@ -154,6 +154,17 @@ def test_e20_vendored_libraries_match_their_recorded_hash():
         assert hashlib.sha256((ROOT / "web" / "vendor" / name).read_bytes()).hexdigest() == sha, name
 
 
+def test_the_visit_log_keeps_the_visit_and_not_every_replys_headers():
+    """23 December 2026: 1,020 of a line's 1,416 bytes were the same reply
+    headers, so a few hundred visits wrote over everything the log kept."""
+    code = "\n".join(line for line in CADDY.splitlines() if not line.strip().startswith("#"))
+    block = code[code.index("\tlog {"):]
+    block = block[:block.index("\n\t}")]
+    assert "format filter" in block and re.search(r"^\s*resp_headers delete$", block, re.M)
+    gone = re.findall(r"^\s*(\S+) delete$", block, re.M)
+    assert set(gone) <= {"resp_headers", "request>tls"}, f"who asked, for what and the answer stay: {gone}"
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):
