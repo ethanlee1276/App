@@ -174,6 +174,10 @@ def test_a_restart_leaves_a_sealed_board_where_it_is():
     counted = {"sport": "nba", "date": "2026-12-23", "games": [{"home": "BOS"}],
                "counts": {"picks": 4, "near_misses": 896}, "picks": [], "near_misses": []}
     assert gate._paid_rows(gate.redact(counted, "nba.json"), "nba.json") == 0
+    for name, counts in (("cfb.json", {"game_bets": 3}), ("nhl.json", {"game_bets": 2}), ("ufc.json", {"picks": 3})):
+        board = {"sport": name[:-5], "date": "2026-12-23", "games": [{"home": "X"}], "counts": counts}
+        kept = gate.redact(board, name)
+        assert kept["counts"] == counts and gate._paid_rows(kept, name) == 0, name
     leaky = dict(counted, extra={"picks": [{"player": "A"}], "near_misses": 896})
     assert gate._paid_rows(leaky, "nba.json") == 1, "a row under a paid name one level down still counts"
     had = os.environ.get("QB_PAYWALL")
