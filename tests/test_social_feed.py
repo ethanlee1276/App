@@ -267,6 +267,26 @@ def test_handles_are_unique_clean_and_not_reserved():
     assert SF.profile_set(conn, b, "assassin", "")[0] == 200
 
 
+def test_a_name_that_only_looks_like_the_site_is_refused_too():
+    """23 December 2026: capital i's for l's, a zero for an o, a Cyrillic letter or a space nobody sees all passed,
+    in front of readers about to be sent here by the site's own videos."""
+    conn, (a, b, *_) = _db()
+    for h in ("QeIIys_Book", "Qe11ysBook", "Adm1n_Team", "0fficial_picks", "M0derator", "supp0rt", "HeIp", "Bi11ing", "z3no"):
+        assert SF.profile_set(conn, a, h, "")[0] == 400 and SF.handle_problem(conn, h)[0] == 400, h
+    assert SF.profile_set(conn, a, "ann_picks", "")[0] == 200
+    for n in ("Q\u0435llys Book", "Qellys\u200b Book", "Q.e.l.l.y.s", "Q\u00e9llys", "\uff31\uff45\uff4c\uff4c\uff59\uff53",
+              "Customer Service", "Supp\u043ert"):
+        code, out = SF.profile_set(conn, a, "ann_picks", "", name=n)
+        assert code == 400 and "not available" in out["error"], n
+    # Names people really use are still theirs.
+    for i, h in enumerate(("Will1am", "Lil_Mike", "Bill_Simmons", "helpful_hal", "Coach_Modell", "here4picks", "Owen", "Vladimir")):
+        assert SF.handle_problem(conn, h) == (0, ""), h
+        assert SF.profile_set(conn, a, "ann_picks", "", name=h.replace("_", " "))[0] == 200, h
+    # A handle its owner already holds is kept.
+    conn.execute("UPDATE feed_profiles SET handle='Bi11ing' WHERE user_id=?", (a,))
+    assert SF.profile_set(conn, a, "Bi11ing", "a new bio")[0] == 200
+
+
 def test_slurs_are_refused_everywhere_text_is_written():
     conn, (a, b, *_) = _db()
     d = _board_dir()

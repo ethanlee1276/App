@@ -50,6 +50,7 @@ import math
 import re
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -68,7 +69,9 @@ MAX_BODY = 2000
 HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 MENTION_RE = re.compile(r"(?<![A-Za-z0-9_])@([A-Za-z0-9_]{3,20})")
 RESERVED = {"qellys", "qellysbook", "admin", "owner", "zeno", "moderator", "mod",
-            "support", "official", "staff", "system", "everyone", "here"}
+            "support", "official", "staff", "system", "everyone", "here",
+            "help", "helpdesk", "helpcenter", "customerservice", "customersupport", "supportteam",
+            "billing", "billingsupport", "refunds", "security", "securityteam"}
 #: Names nobody may take for themselves, anywhere in a handle: they would
 #: read as the site speaking. The owner claims one with :func:`claim`.
 RESERVED_PARTS = ("qellys", "zeno", "admin", "moderator", "official")
@@ -299,9 +302,31 @@ def profile_of(conn, user_id: int) -> dict | None:
             "verified": bool(r["verified"]), "founder": bool(r["founder"])}
 
 
+#: Letters that read as another at a glance: a capital I or a 1 for an l, a
+#: 0 for an o, and the Cyrillic and Greek ones drawn as the Latin's.
+_LOOKS = str.maketrans({"1": "l", "i": "l", "|": "l", "!": "l", "0": "o", "3": "e", "4": "a", "@": "a", "5": "s", "$": "s",
+                        "7": "t", "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "l", "ӏ": "l",
+                        "ѕ": "s", "ј": "j", "к": "k", "м": "m", "н": "h", "т": "t", "в": "b", "ԛ": "q", "ԁ": "d", "ո": "n",
+                        "α": "a", "ε": "e", "ο": "o", "ι": "l", "ν": "v", "ρ": "p", "υ": "y", "κ": "k", "τ": "t", "χ": "x",
+                        "ı": "l", "ł": "l"})
+
+
+def _looks_like(name) -> str:
+    """The name as a glance reads it: accents, spaces, dots and characters
+    nobody sees dropped, and look-alike letters folded together."""
+    s = unicodedata.normalize("NFKD", str(name or "")).casefold()
+    return re.sub(r"[^a-z]", "", s.translate(_LOOKS))
+
+
+_RESERVED_LOOKS = frozenset(_looks_like(r) for r in RESERVED)
+_PARTS_LOOK = tuple(_looks_like(p) for p in RESERVED_PARTS)
+
+
 def _reserved(name: str) -> bool:
-    low = str(name or "").lower().replace(" ", "").replace("_", "")
-    return low in RESERVED or any(p in low for p in RESERVED_PARTS)
+    """A name that reads as the site speaking, however it is spelled
+    (23 December 2026: QeIIys_Book, with two capital i's, was free)."""
+    low = _looks_like(name)
+    return low in _RESERVED_LOOKS or any(p in low for p in _PARTS_LOOK)
 
 
 def profile_set(conn, user_id: int, handle, bio, name=None, color=None,
