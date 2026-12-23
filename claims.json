@@ -30,6 +30,7 @@
     "engine/social.py",
     "engine/socialfeed.py",
     "engine/yahoo.py",
+    "tests/test_a_first_visit_downloads_a_file_once.py",
     "tests/test_a_kept_answer_past_its_time_answers_at_once.py",
     "tests/test_a_saved_slip_on_its_last_leg_says_so.py",
     "tests/test_a_visit_is_somebody_arriving.py",
@@ -55,7 +56,9 @@
     "tests/test_social_feed.py",
     "tests/test_social_full.py",
     "tests/test_social_v3.py",
+    "tests/test_sw_version.py",
     "tests/test_the_account_doors_hold.py",
+    "tests/test_the_app_opens_offline.py",
     "tests/test_the_first_paint_has_a_budget.py",
     "tests/test_the_first_screen_waits_for_its_answer.py",
     "tests/test_the_owner_acts_on_an_account.py",
@@ -66,7 +69,8 @@
     "tests/test_the_site_tells_its_owner.py",
     "tests/test_the_sites_gmail.py",
     "tests/test_the_venue_heads_the_proof_pages.py",
-    "web/js/boot.js"
+    "web/js/boot.js",
+    "web/sw.js"
   ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
