@@ -73,6 +73,11 @@ from . import digest as DG
 #: One account's open slips the sweep reads: the newest, as the Live tab
 #: follows them (server.MAX_TRACK_SLIPS).
 MAX_SLIPS_PER_USER = 10
+#: Slips read in one minute's pass, about two seconds of the one CPU the
+#: site answers from (3.2 ms a twelve-leg slip, measured 23 December 2026).
+#: Past it the next pass goes on from the member this one stopped at.
+MAX_SLIPS_A_PASS = 600
+_NEXT_AFTER = [0]
 #: Emails a day, all members together. A slate night with every member's
 #: parlay on its last leg at once is a few dozen; past this the alert is
 #: still noted and the Live tab still says so — only the email waits.
@@ -176,18 +181,18 @@ def unsubscribe(conn, token: str) -> bool:
 
 # --- the slips ------------------------------------------------------------------
 
-def pending_slips(conn, limit: int = MAX_SLIPS_PER_USER, user_id: int | None = None) -> list[dict]:
-    """Every member's open saved slips as ``{user_id, email, bet}`` rows —
-    the newest ``limit`` per member — read from the synced My Bets
-    section; one member's alone with ``user_id``. A bet logged by hand
-    (no legs, src not "slip") is not one."""
-    out = []
-    one = "" if user_id is None else " AND d.user_id = ?"
-    rows = conn.execute(
-        "SELECT d.user_id, u.email, d.payload FROM user_data d "
-        "JOIN users u ON u.id = d.user_id WHERE d.section = 'mybets'" + one,
-        () if user_id is None else (int(user_id),)).fetchall()
-    for r in rows:
+def _open_slips(conn, limit: int, where: str, args: tuple):
+    """One member's newest open slips at a time.
+
+    ONE ROW AT A TIME (23 December 2026). A member's bets may be a megabyte,
+    and every member's were read into memory together every minute: 300
+    accounts of settled bets and not one open slip took the site from 34 MB
+    to 357 MB, on a box with one gigabyte. An account with no saved slip
+    among its bets is not read at all."""
+    for r in conn.execute(
+            "SELECT d.user_id, u.email, d.payload FROM user_data d "
+            "JOIN users u ON u.id = d.user_id WHERE d.section = 'mybets' "
+            "AND instr(d.payload, '\"src\": \"slip\"') > 0" + where + " ORDER BY d.user_id", args):
         try:
             data = json.loads(r["payload"])
         except ValueError:
@@ -199,8 +204,24 @@ def pending_slips(conn, limit: int = MAX_SLIPS_PER_USER, user_id: int | None = N
                 and str(b.get("result") or "pending") == "pending"
                 and isinstance(b.get("legs"), list) and b["legs"] and b.get("id")]
         mine.sort(key=lambda b: str(b["id"]), reverse=True)
-        out.extend({"user_id": int(r["user_id"]), "email": r["email"], "bet": b}
-                   for b in mine[:limit])
+        yield [{"user_id": int(r["user_id"]), "email": r["email"], "bet": b} for b in mine[:limit]]
+
+
+def pending_slips(conn, limit: int = MAX_SLIPS_PER_USER, user_id: int | None = None,
+                  cap: int | None = None, after: int = 0) -> list[dict]:
+    """Every member's open saved slips as ``{user_id, email, bet}`` rows —
+    the newest ``limit`` per member — read from the synced My Bets
+    section; one member's alone with ``user_id``. A bet logged by hand
+    (no legs, src not "slip") is not one. With ``cap``, whole members until
+    that many slips are in hand, from the one after ``after`` and round."""
+    if user_id is not None:
+        return [x for mine in _open_slips(conn, limit, " AND d.user_id = ?", (int(user_id),)) for x in mine]
+    out: list = []
+    for where in (" AND d.user_id > ?", " AND d.user_id <= ?"):
+        for mine in _open_slips(conn, limit, where, (int(after),)):
+            if cap is not None and len(out) >= cap:
+                return out
+            out.extend(mine)
     return out
 
 
@@ -528,7 +549,8 @@ def run_once(entitled=None, log=print) -> dict:
         # The replay's table exists from the first pass, slips or none, so
         # the box check reads "no slip yet" rather than "no table".
         SR.ensure_table(conn)
-        rows = pending_slips(conn)
+        rows = pending_slips(conn, cap=MAX_SLIPS_A_PASS, after=_NEXT_AFTER[0])
+        _NEXT_AFTER[0] = rows[-1]["user_id"] if len(rows) >= MAX_SLIPS_A_PASS else 0
         if not rows:
             return {"slips": 0, "noted": 0, "mailed": 0, "failed": 0, "settled": 0}
         boards, live = boards_and_live()

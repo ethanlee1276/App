@@ -104,7 +104,7 @@ def reached(conn, now: float | None = None, among=None) -> set:
     send reads the few it is sending to, not every member's settings."""
     try:
         if among is None:
-            rows = conn.execute("SELECT user_id, payload FROM user_data WHERE section = 'settings'").fetchall()
+            rows = conn.execute("SELECT user_id, payload FROM user_data WHERE section = 'settings'")
         else:
             ids = sorted({int(u) for u in among if u is not None})
             rows = []

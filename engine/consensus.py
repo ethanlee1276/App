@@ -101,30 +101,30 @@ def game_key(sport, game) -> str | None:
 
 
 def _members(conn, now: float | None = None) -> dict:
-    """{user_id: (settings, mybets rows)} for every member counted: in, and
+    """{user_id: (settings, open mybets rows)} for every member counted: in, and
     told of the change a week ago or more, or joined after it
     (engine/policynotice.may_count, the Privacy Policy's §13)."""
-    out: dict = {}
-    try:
-        rows = conn.execute("SELECT user_id, section, payload FROM user_data WHERE section IN ('settings', 'mybets')"
-                            ).fetchall()
-    except sqlite3.Error:
-        return out
-    for uid, section, payload in rows:
-        try:
-            data = json.loads(payload)
-        except (TypeError, ValueError):
-            continue
-        s, b = out.get(uid, ({}, []))
-        if section == "settings":
-            s = data if isinstance(data, dict) else {}
-        else:
-            got = data.get("rows") if isinstance(data, dict) else data
-            b = got if isinstance(got, list) else []
-        out[uid] = (s, b)
-    out = {u: v for u, v in out.items() if counted(v[0])}
+    def read(section):
+        # One member's row at a time: a bets section may be a megabyte (engine/slipwatch._open_slips).
+        for uid, payload in conn.execute("SELECT user_id, payload FROM user_data WHERE section = ?", (section,)):
+            try:
+                yield uid, json.loads(payload)
+            except (TypeError, ValueError):
+                continue
     from engine import policynotice as PN
     try:
+        said = {uid: d if isinstance(d, dict) else {} for uid, d in read("settings")}
+        out: dict = {}
+        for uid, data in read("mybets"):
+            s = said.get(uid, {})
+            if counted(s):
+                got = data.get("rows") if isinstance(data, dict) else data
+                # Only what is counted is kept: a settled bet has had its say.
+                out[uid] = (s, [b for b in got if isinstance(b, dict) and b.get("result") == "pending"]
+                            if isinstance(got, list) else [])
+        for uid, s in said.items():
+            if uid not in out and counted(s):
+                out[uid] = (s, [])
         ok = PN.may_count(conn, out, now)
     except sqlite3.Error:
         return {}

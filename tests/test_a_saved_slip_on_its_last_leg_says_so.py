@@ -121,6 +121,42 @@ def test_the_box_notices_a_slip_down_to_its_last_leg_once_and_mails_who_asked():
         conn.close()
 
 
+def test_a_minutes_pass_reads_one_member_at_a_time_and_only_so_many_slips():
+    """23 December 2026: every member's bets were read into memory together every minute. 300 accounts of settled bets,
+    a megabyte each, took the site from 34 MB to 357 MB, and one address could make ten such accounts a minute."""
+    import tracemalloc
+    from engine import consensus as CN
+    conn = A.connect(os.path.join(tempfile.mkdtemp(), "acc.db"))
+    big = json.dumps({"rows": [{"id": str(i), "result": "win", "desc": "x" * 200} for i in range(3600)]})
+    slips = json.dumps({"rows": [dict(ONE_LEFT, id=str(i)) for i in range(15)] + [BY_HAND, SETTLED]})
+    assert 800_000 < len(big) < A.MAX_SECTION_BYTES
+    for n in range(1, 101):
+        conn.execute("INSERT INTO users (id, email, verifier, created_at) VALUES (?,?,?,?)", (n, f"m{n}@example.com", "x", 1.0))
+        conn.execute("INSERT INTO user_data (user_id, section, ts, payload) VALUES (?,?,?,?)",
+                     (n, "mybets", 1, slips if n % 20 == 0 else big))
+    conn.commit()
+    for read, want in ((lambda: SW.pending_slips(conn), 50), (lambda: CN.build(conn, NOW), None)):
+        tracemalloc.start()
+        got = read()
+        peak = tracemalloc.get_traced_memory()[1] / 1e6
+        tracemalloc.stop()
+        assert want is None or len(got) == want, len(got)
+        assert peak < 20, f"{peak:.0f} MB at once for 95 MB of settled bets"
+    # A pass takes whole members up to its ceiling, and the next goes on from there, round to the first.
+    seen, after = [], 0
+    for _ in range(4):
+        part = SW.pending_slips(conn, cap=15, after=after)
+        assert len(part) == 20, len(part)
+        after = part[-1]["user_id"]
+        seen.append(sorted({r["user_id"] for r in part}))
+    assert seen == [[20, 40], [60, 80], [20, 100], [40, 60]], seen
+    assert [r["user_id"] for r in SW.pending_slips(conn, cap=1000, after=40)] == \
+        [u for u in (60, 80, 100, 20, 40) for _ in range(SW.MAX_SLIPS_PER_USER)]
+    assert len(SW.pending_slips(conn, user_id=20)) == SW.MAX_SLIPS_PER_USER and SW.pending_slips(conn, user_id=1) == []
+    src = (ROOT / "engine" / "slipwatch.py").read_text(encoding="utf-8")
+    assert "pending_slips(conn, cap=MAX_SLIPS_A_PASS, after=_NEXT_AFTER[0])" in src
+
+
 def test_the_gate_the_switch_and_the_days_allowance_each_hold_the_email():
     sent = []
     send = lambda *a: sent.append(a)                                  # noqa: E731

@@ -98,7 +98,7 @@ def opted(conn) -> set:
     """Every account that put itself on the board."""
     out = set()
     try:
-        rows = conn.execute("SELECT user_id, payload FROM user_data WHERE section = 'settings'").fetchall()
+        rows = conn.execute("SELECT user_id, payload FROM user_data WHERE section = 'settings'")
     except sqlite3.Error:
         return out
     for uid, payload in rows:
