@@ -1,4 +1,11 @@
 {
+  "claude/cfb-game-bets-suppression-p98d85": [
+    "docs/GAME_REPORTS_2026-12-16.md",
+    "engine/gamereport.py",
+    "engine/valuepick.py",
+    "tests/test_a_report_names_its_games_value_picks.py",
+    "tests/test_a_report_says_which_pick_to_bet_alone.py"
+  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
