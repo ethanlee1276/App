@@ -50,5 +50,10 @@
     "web/css/account.css",
     "web/js/account.js",
     "web/privacy.html"
+  ],
+  "codex/ui-capture": [
+    "docs/UI_CAPTURE.md",
+    "tests/test_ui_capture.py",
+    "tools/ui_capture.py"
   ]
 }
