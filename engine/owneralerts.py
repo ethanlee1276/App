@@ -181,6 +181,10 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
                     "body": (f"Up to {int(sec.get('fails_one_network') or 0):,} from one network and "
                              f"{int(sec.get('fails_one_account') or 0):,} on one account. Somebody may be trying "
                              "passwords; the rate limit slows each network.")})
+    if int(sec.get("resets_held_day") or 0) > 0:
+        out.append({"key": "resetmail", "title": "Password reset emails are being held back",
+                    "body": (f"{int(sec['resets_held_day']):,} not sent in the last day: somebody is asking for a lot of "
+                             "them, or many people are locked out. The desk's sign-ins card has the counts.")})
     if int(sec.get("stripe_bad_day") or 0) >= OD.WEBHOOK_BAD:
         out.append({"key": "webhook", "title": "Stripe's messages are failing their signature check",
                     "body": (f"{int(sec['stripe_bad_day']):,} in a day. If the webhook's signing secret changed "

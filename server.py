@@ -808,18 +808,50 @@ SUPPORT_EMAIL = "qellysbook@gmail.com"
 #: suspended. Past the cap the page answers exactly as before and nothing
 #: is sent; the security log says why.
 RESET_MAIL_PER_DAY = 90
+#: AND NO ONE CALLER MAY SPEND IT (23 December 2026). Anybody can make an
+#: account on any address, so one network with thirty of them could use the
+#: day's ninety in an hour, and every member who forgot a password that day
+#: would be told a link was coming that never came. One network asks for
+#: this many an hour and a day; accounts under a day old get this many of
+#: the ninety between them, which leaves the rest for everybody else.
+RESET_NET_PER_HOUR = 5
+RESET_NET_PER_DAY = 15
+RESET_YOUNG_PER_DAY = 20
 _RESET_SENT: list = []
+_RESET_YOUNG: list = []
+_RESET_NETS: dict = {}
 _RESET_LOCK = threading.Lock()
 
 
-def _reset_budget_ok() -> bool:
+def _reset_budget_ok(young: bool = False) -> bool:
     """Take one send from today's allowance, or say there is none left."""
     now = time.time()
     with _RESET_LOCK:
         _RESET_SENT[:] = [t for t in _RESET_SENT if now - t < 86400]
-        if len(_RESET_SENT) >= RESET_MAIL_PER_DAY:
+        _RESET_YOUNG[:] = [t for t in _RESET_YOUNG if now - t < 86400]
+        if len(_RESET_SENT) >= RESET_MAIL_PER_DAY or (young and len(_RESET_YOUNG) >= RESET_YOUNG_PER_DAY):
             return False
         _RESET_SENT.append(now)
+        if young:
+            _RESET_YOUNG.append(now)
+        return True
+
+
+def _reset_net_ok(ip) -> bool:
+    """Whether this caller's network may ask for another link. The network
+    as the security log keeps it (a /24, or a /64), in memory only."""
+    from engine import seclog
+    net = seclog.mask_ip(ip)
+    if not net:
+        return True
+    now = time.time()
+    with _RESET_LOCK:
+        for k in [k for k, v in _RESET_NETS.items() if now - v[-1] >= 86400]:
+            del _RESET_NETS[k]
+        asked = [t for t in _RESET_NETS.get(net, []) if now - t < 86400]
+        if len(asked) >= RESET_NET_PER_DAY or sum(now - t < 3600 for t in asked) >= RESET_NET_PER_HOUR:
+            return False
+        _RESET_NETS[net] = asked + [now]
         return True
 
 
@@ -834,24 +866,31 @@ def _mail_on() -> bool:
         return False
 
 
-def _send_reset(email: str) -> None:
+def _send_reset(email: str, ip=None) -> None:
     """Mint a reset link for ``email`` and mail it, off the request thread.
 
     Nothing happens for an address with no account, or one past its hourly
-    limit — engine.accounts.start_reset returns None for both. A failed
-    send is logged by kind only: the token and the link never reach a log.
+    limit — engine.accounts.start_reset returns None for both — or for a
+    network that has asked for its share (_reset_net_ok). A failed send is
+    logged by kind only: the token and the link never reach a log.
     """
     A = _acct()
     try:
+        if not _reset_net_ok(ip):
+            _seclog("password_reset_mail", "network_cap", ip, email=email)
+            return
         conn = A.connect()
         try:
             token = A.start_reset(conn, email)
+            made = conn.execute("SELECT created_at FROM users WHERE email=?", (email,)).fetchone() if token else None
         finally:
             conn.close()
         if not token:
             return
-        if not _reset_budget_ok():
-            _seclog("password_reset_mail", "daily_cap", email=email)
+        young = bool(made) and time.time() - float(made[0] or 0) < 86400
+        if not _reset_budget_ok(young):
+            _seclog("password_reset_mail", "daily_cap" if len(_RESET_SENT) >= RESET_MAIL_PER_DAY else "new_accounts_cap",
+                    email=email)
             return
         from engine import mailer
         subject, text, html = A.reset_message(A.reset_link(token))
@@ -4203,7 +4242,7 @@ class Handler(BaseHTTPRequestHandler):
                  "contact": SUPPORT_EMAIL}).encode(), ".json")
         _seclog("password_reset_request", "asked", self._client_ip(),
                 email=email)
-        threading.Thread(target=_send_reset, args=(A.normalize_email(email),),
+        threading.Thread(target=_send_reset, args=(A.normalize_email(email), self._client_ip()),
                          daemon=True, name="password-reset").start()
         return self._send(200, json.dumps({"sent": True, "by_email": True}
                                           ).encode(), ".json")

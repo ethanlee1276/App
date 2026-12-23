@@ -25,6 +25,7 @@ import smtplib
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import redirect_stdout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -118,8 +119,58 @@ def test_reset_emails_stop_at_a_daily_cap():
     assert sent == ["a@example.com", "b@example.com"], sent
     src = _read("server.py")
     body = src[src.index("def _send_reset("):src.index("\ndef ", src.index("def _send_reset(") + 1)]
-    assert body.index("if not token:") < body.index("_reset_budget_ok()"), \
+    assert body.index("if not token:") < body.index("_reset_budget_ok("), \
         "an address with no account never spends the allowance"
+
+
+def test_one_network_cannot_spend_the_days_reset_emails():
+    """23 December 2026: thirty throwaway accounts from one network used the whole day's allowance, three links each."""
+    import server
+    from engine import accounts as A
+    from engine import seclog
+    sent, said = [], []
+    real = M.send, server._seclog
+    M.send = lambda to, subject, text, html="": sent.append(to)
+    server._seclog = lambda kind, outcome, ip=None, **kw: said.append(outcome)
+
+    def clear():
+        server._RESET_SENT.clear(), server._RESET_YOUNG.clear(), server._RESET_NETS.clear(), sent.clear(), said.clear()
+    try:
+        clear()
+        c = A.connect()
+        for i in range(40):
+            c.execute("INSERT INTO users (email, verifier, created_at) VALUES (?,?,?)", (f"n{i}@example.com", "x", time.time()))
+        c.execute("INSERT INTO users (email, verifier, created_at) VALUES (?,?,?)",
+                  ("member@example.com", "x", time.time() - 30 * 86400))
+        c.commit()
+        c.close()
+        # One network, a new address in it each time: its hour's share and no more.
+        for i in range(40):
+            server._send_reset(f"n{i}@example.com", f"203.0.113.{i + 1}")
+        assert len(sent) == server.RESET_NET_PER_HOUR == 5 and set(said) == {"sent", "network_cap"}, (len(sent), set(said))
+        # The hours of a day, and then the next day.
+        for h in range(1, 5):
+            server._RESET_NETS[seclog.mask_ip("203.0.113.9")] = [t - 3600 for t in server._RESET_NETS[seclog.mask_ip("203.0.113.9")]]
+            for i in range(5 * h, 5 * h + 5):
+                server._send_reset(f"n{i}@example.com", "203.0.113.9")
+        assert len(sent) == server.RESET_NET_PER_DAY == 15, len(sent)
+        # Forty networks: the accounts made today share twenty, and a member still gets theirs.
+        clear()
+        c = A.connect()
+        c.execute("DELETE FROM password_resets")
+        c.commit()
+        c.close()
+        for i in range(40):
+            server._send_reset(f"n{i}@example.com", f"198.51.{i}.7")
+        assert len(sent) == server.RESET_YOUNG_PER_DAY == 20 and said.count("new_accounts_cap") == 20, (len(sent), said[-1])
+        server._send_reset("member@example.com", "192.0.2.4")
+        assert sent[-1] == "member@example.com" and server.RESET_YOUNG_PER_DAY < server.RESET_MAIL_PER_DAY / 2
+        # The page's own request says where it came from.
+        src = _read("server.py")
+        assert "args=(A.normalize_email(email), self._client_ip())" in src
+    finally:
+        M.send, server._seclog = real
+        clear()
 
 
 def test_the_test_command_sends_and_explains_a_refused_login():

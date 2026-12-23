@@ -363,6 +363,15 @@ def test_the_security_log_as_counts_and_a_spraying_hour_needs_the_owner():
         assert "signins" in keys and "webhook" not in keys, keys
         s["stripe_bad_day"] = OD.WEBHOOK_BAD
         assert "webhook" in [p["key"] for p in OA.problems({"security": s}, now=NOW)]
+        # Reset emails held back by the day's allowance reach the owner; one network's share does not (23 Dec 2026).
+        assert s["resets_held_day"] == 0 and "resetmail" not in [p["key"] for p in OA.problems({"security": s}, now=NOW)]
+        log.write_text(_sec(NOW - 60, "password_reset_mail", "network_cap") + "\n")
+        quiet = OD.security(NOW, path=log)
+        log.write_text("\n".join(_sec(NOW - 60, "password_reset_mail", o) for o in ("daily_cap", "new_accounts_cap")) + "\n")
+        loud = OD.security(NOW, path=log)
+        assert (quiet["resets_held_day"], loud["resets_held_day"]) == (0, 2), (quiet, loud)
+        assert "resetmail" not in [p["key"] for p in OA.problems({"security": quiet}, now=NOW)]
+        assert "resetmail" in [p["key"] for p in OA.problems({"security": loud}, now=NOW)]
         assert OD.security(NOW, path=d / "none.jsonl")["lines"] == []
     finally:
         shutil.rmtree(d, ignore_errors=True)

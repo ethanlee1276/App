@@ -569,6 +569,10 @@ SEC_LINES = (("login", "ok", "Sign-ins"), ("login", "fail", "Failed sign-ins"),
              ("signup", "ok", "Accounts made"), ("signup", "fail", "Sign-ups refused"),
              ("password_reset_request", "asked", "Password resets asked for"),
              ("password_reset", "ok", "Passwords reset"),
+             ("password_reset_mail", "network_cap", "Reset emails held: one network past its share"),
+             ("password_reset_mail", "new_accounts_cap", "Reset emails held: new accounts past their share"),
+             ("password_reset_mail", "daily_cap", "Reset emails held: the day’s allowance used"),
+             ("password_reset_mail", "failed", "Reset emails that failed to send"),
              ("rate_limit", "blocked", "Requests slowed by the rate limit"),
              ("owner_token", "refused", "Owner doors refused"), ("founder", "refused", "Founder doors refused"),
              ("webhook", "bad_signature", "Stripe messages failing their signature"),
@@ -618,7 +622,9 @@ def security(now: float | None = None, path: Path | None = None) -> dict:
             "fails_hour": hours.get(0, 0), "fails_worst_hour": max(hours.values(), default=0),
             "fails_one_network": max(nets.values(), default=0), "networks_failing": len(nets),
             "fails_one_account": max(whos.values(), default=0),
-            "stripe_bad_day": counts.get(("webhook", "bad_signature"), [0, 0])[0]}
+            "stripe_bad_day": counts.get(("webhook", "bad_signature"), [0, 0])[0],
+            "resets_held_day": counts.get(("password_reset_mail", "daily_cap"), [0, 0])[0]
+            + counts.get(("password_reset_mail", "new_accounts_cap"), [0, 0])[0]}
 
 
 # --- how people use the site ----------------------------------------------------------
