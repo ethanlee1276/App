@@ -48,7 +48,7 @@ def test_the_band_is_low_gone_on_a_phone_and_the_phone_card_leads_with_prices():
 
 def test_the_share_card_carries_the_render_under_a_new_name():
     assert "img/venues/variants/football-gold.webp" in CARD
-    assert HTML.count('content="og-card-v3.png"') == 2
+    assert HTML.count('content="https://qellysbook.com/og-card-v3.png"') == 2
     assert 'og-card-v3.png' in (ROOT / "tools" / "ogcard.py").read_text()
     assert 'og-card-v3.png' in (ROOT / "engine" / "routes.py").read_text()
     head = (ROOT / "web" / "og-card-v3.png").read_bytes()[:24]

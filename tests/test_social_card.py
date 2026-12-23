@@ -16,11 +16,10 @@ numbers are real and current. The durable claim (every pick journaled at
 its real price, graded in public) is true on any day, so that is what the
 card says.
 
-**The URLs are relative on purpose.** There is no host yet — `launch.py`
-serves the site from a local directory — so there is no origin to write.
-A placeholder domain would resolve to nothing, which is worse than a
-relative path that every major scraper resolves against the page it found
-it on. These begin working the moment the site has an address.
+**The URLs are full ones** (23 December 2026). They were relative while the
+site had no address; it has one, the Open Graph protocol asks for a full
+URL, and some previews show no picture without it. A placeholder domain
+would still be worse than none.
 """
 
 import os
@@ -54,6 +53,26 @@ REQUIRED_OG = ["og:type", "og:site_name", "og:title", "og:description",
 REQUIRED_TW = ["twitter:card", "twitter:title", "twitter:description", "twitter:image"]
 
 
+SITE = "https://qellysbook.com/"
+
+
+def _card(head):
+    """The card's file name, out of its full address."""
+    url = _meta(head, "property", "og:image") or ""
+    assert url.startswith(SITE), f"og:image must be a full address: {url!r}"
+    return url[len(SITE):]
+
+
+def test_the_free_sample_has_a_card_of_its_own():
+    """The page the daily videos can link to went out with no picture."""
+    head = _head(_read("web", "sample-nfl.html"))
+    for k in REQUIRED_OG:
+        assert _meta(head, "property", k), f"sample-nfl.html is missing {k}"
+    assert _card(head) == _card(_head(_read("web", "index.html")))
+    assert _meta(head, "name", "twitter:card") == "summary_large_image"
+    assert _meta(head, "property", "og:url") == SITE + "sample-nfl.html"
+
+
 def test_a_pasted_link_has_something_to_show():
     head = _head(_read("web", "index.html"))
     missing = [k for k in REQUIRED_OG if _meta(head, "property", k) is None]
@@ -79,12 +98,12 @@ def test_the_card_image_is_the_size_every_scraper_expects():
     # showing the old card — and a test naming one version pins the site
     # to it. It checks the file the page actually points at.
     head = _head(_read("web", "index.html"))
-    name = _meta(head, "property", "og:image")
+    name = _card(head)
     assert name and name.endswith(".png"), f"og:image is {name!r}"
     path = _root("web", name)
     assert os.path.exists(path), (
         f"{name} is missing; regenerate it with tools/ogcard.py")
-    assert _meta(head, "name", "twitter:image") == name, (
+    assert _meta(head, "name", "twitter:image") == SITE + name, (
         "og:image and twitter:image point at different files, so half the "
         "clients show the old card")
     with open(path, "rb") as fh:
@@ -137,8 +156,7 @@ def test_the_card_is_rendered_from_the_real_design_system():
 
 
 def test_no_invented_domain():
-    """Relative until there is a real origin. A guessed host resolves to
-    nothing, which is strictly worse than a relative path."""
+    """A guessed host resolves to nothing."""
     head = _head(_read("web", "index.html"))
     for attr, keys in (("property", REQUIRED_OG), ("name", REQUIRED_TW)):
         for k in keys:
@@ -186,7 +204,7 @@ def test_the_card_filename_is_versioned():
     showing the OLD card to everybody who has already shared the link,
     which is the one audience a redesign is for."""
     head = _head(_read("web", "index.html"))
-    name = _meta(head, "property", "og:image") or ""
+    name = _card(head)
     assert re.search(r"-v\d+\.png$", name), (
         f"{name!r} is unversioned, so the redesign will not reach anyone "
         "whose client already cached the old one")
