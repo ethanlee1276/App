@@ -115,13 +115,13 @@ def clean(event: str, page: str = "", source: str = "", who: str = "") -> tuple 
         return None
     page = str(page or "").strip().lower()
     if event in ("report_view", "engaged_visit"):
-        if page == "nba_0041500407_direct":
-            source = "direct"
-        elif page in ("nba_0041500407_instagram", "nba_0041500407_tiktok",
-                      "nba_0041500407_youtube", "nba_0041500407_threads"):
-            source = "campaign"
-        else:
+        # Register reviewed editions explicitly. Never store arbitrary game or source strings.
+        game, _, channel = page.rpartition("_")
+        if game not in ("nba_0041500407", "nba_0022600421"):
             return None
+        if channel not in ("instagram", "tiktok", "youtube", "threads", "x", "direct"):
+            return None
+        source = "direct" if channel == "direct" else "campaign"
         who = "visitor"
     return (event, page if PAGE.match(page) else "", source if source in SOURCES else "",
             who if who in WHO else "")

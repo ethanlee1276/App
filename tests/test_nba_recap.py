@@ -24,7 +24,7 @@ def test_source_and_boundaries():
         assert token not in html.lower()
     for event in ("report_view", "engaged_visit"):
         assert analytics.clean(event, "someone@example.org") is None
-        for platform in ("instagram", "youtube", "tiktok", "threads", "direct"):
+        for platform in ("instagram", "youtube", "tiktok", "threads", "x", "direct"):
             key = "nba_0041500407_" + platform
             src = "direct" if platform == "direct" else "campaign"
             assert analytics.clean(event, key, "garbage", "member") == (event, key, src, "visitor")
@@ -46,15 +46,17 @@ def test_public_archive():
             opts["executable_path"] = "/opt/pw-browsers/chromium"
         try:
             browser = pw.chromium.launch(**opts)
-            for width, channel in ((390, "instagram"), (1440, "youtube")):
+            for width, channel in ((390, "instagram"), (1440, "youtube"), (390, "x"), (1440, "x")):
+                game = "0022600421" if channel == "x" else "0041500407"
+                target = url.replace("0041500407", game)
                 page = browser.new_page(viewport={"width": width, "height": 844},
                                         is_mobile=width == 390, service_workers="block")
                 page.clock.install()
                 events = []
                 page.on("request", lambda req: events.append(req) if req.url.endswith("/api/event") else None)
-                tags = f"?utm_source={channel}&utm_medium=organic_social&utm_campaign=nba_0041500407"
+                tags = f"?utm_source={channel}&utm_medium=organic_social&utm_campaign=nba_{game}"
                 with page.expect_response("**/api/event", timeout=5000):
-                    assert page.goto(url + tags).status == 200
+                    assert page.goto(target + tags).status == 200
                 page.evaluate("document.fonts.ready")
                 assert page.locator("h1").is_visible()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -63,24 +65,24 @@ def test_public_archive():
                     page.clock.fast_forward(16000)
                 page.clock.fast_forward(30000)
                 assert [req.post_data_json for req in events] == [
-                    {"e": e, "page": "nba_0041500407_" + channel}
+                    {"e": e, "page": f"nba_{game}_" + channel}
                     for e in ("report_view", "engaged_visit")]
                 assert all("cookie" not in r.all_headers() and "referer" not in r.all_headers() for r in events)
                 with patch.dict(os.environ, QB_ANALYTICS="0"):
-                    page.goto(url, wait_until="networkidle")
+                    page.goto(target, wait_until="networkidle")
                     page.clock.fast_forward(30000)
                     assert len(events) == 2
                 with page.expect_response("**/api/event", timeout=5000):
-                    page.goto(url + tags + "&utm_source=unknown")
-                assert events[-1].post_data_json == {"e": "report_view", "page": "nba_0041500407_direct"}
+                    page.goto(target + tags + "&utm_source=unknown")
+                assert events[-1].post_data_json == {"e": "report_view", "page": f"nba_{game}_direct"}
                 page.add_init_script("Object.defineProperty(navigator,'globalPrivacyControl',{value:true})")
-                page.goto(url + tags, wait_until="networkidle")
+                page.goto(target + tags, wait_until="networkidle")
                 page.clock.fast_forward(30000)
                 assert len(events) == 3
                 page.close()
             browser.close()
             with sqlite3.connect(analytics.DB_PATH) as db:
-                assert db.execute("SELECT SUM(n) FROM counts").fetchone() == (6,)
+                assert db.execute("SELECT SUM(n) FROM counts").fetchone() == (12,)
         finally:
             httpd.shutdown()
 
