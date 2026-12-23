@@ -830,8 +830,9 @@ RESET_MAIL_PER_DAY = 90
 #: day's ninety in an hour, and every member who forgot a password that day
 #: would be told a link was coming that never came. One address asks for
 #: this many an hour and a day, one account is sent this many an hour and a
-#: day for any one caller and RESET_INBOX_PER_DAY for all of them (a stranger's
-#: five do not use up the member's own), and accounts under a day old get
+#: day for any one caller and RESET_INBOX_PER_DAY for all of them, then one an
+#: hour (a stranger's five do not use up the member's own, and nobody's fifteen
+#: shut an account for the day), and accounts under a day old get
 #: this many of the ninety between them, which keeps twenty-five for
 #: everybody else: a video sends new members, and most of a busy day's
 #: forgotten passwords are theirs. The caller's own address and not its
@@ -899,6 +900,15 @@ def _share_ok(book: dict, key: str, hour: int, day: int) -> bool:
         return True
 
 
+def _share_back(book: dict, key: str) -> None:
+    """Give back the last one taken."""
+    with _RESET_LOCK:
+        if book.get(key):
+            book[key].pop()
+            if not book[key]:
+                del book[key]
+
+
 def _mail_on() -> bool:
     """Whether the mail relay is configured (engine.mailer), reading
     secrets.local first — that is where the SMTP settings are written."""
@@ -919,15 +929,18 @@ def _send_reset(email: str, ip=None) -> None:
     logged by kind only: the token and the link never reach a log.
     """
     A = _acct()
+    share = ""
     try:
         if not _reset_net_ok(ip):
             _seclog("password_reset_mail", "network_cap", ip, email=email)
             return
         # One caller's share of one account, taken before a link is made: an account has three links an hour from
         # everybody together (accounts.RESET_PER_HOUR), and a stranger asking three times an hour used them all.
+        # Given back when no mail went: a member asking in vain while strangers held the three was refused for hours after.
         if not _share_ok(_RESET_ACCTS, f"{email} {_one_caller(ip)}", RESET_ACCOUNT_PER_HOUR, RESET_ACCOUNT_PER_DAY):
             _seclog("password_reset_mail", "account_cap", ip, email=email)
             return
+        share = f"{email} {_one_caller(ip)}"
         conn = A.connect()
         try:
             token = A.start_reset(conn, email)
@@ -936,7 +949,8 @@ def _send_reset(email: str, ip=None) -> None:
             conn.close()
         if not token:
             return
-        if not _share_ok(_RESET_ACCTS, str(email), RESET_INBOX_PER_DAY, RESET_INBOX_PER_DAY):
+        if not (_share_ok(_RESET_ACCTS, str(email), RESET_INBOX_PER_DAY, RESET_INBOX_PER_DAY)
+                or _share_ok(_RESET_ACCTS, f"{email} hourly", 1, 24)):
             _seclog("password_reset_mail", "account_cap", email=email)
             return
         young = bool(made) and time.time() - float(made[0] or 0) < 86400
@@ -947,10 +961,14 @@ def _send_reset(email: str, ip=None) -> None:
         from engine import mailer
         subject, text, html = A.reset_message(A.reset_link(token))
         mailer.send(email, subject, text, html)
+        share = ""
         _seclog("password_reset_mail", "sent", email=email)
     except Exception as exc:                                  # noqa: BLE001
         _seclog("password_reset_mail", "failed", email=email,
                 error=type(exc).__name__)
+    finally:
+        if share:
+            _share_back(_RESET_ACCTS, share)
 
 
 def _calendar_link(conn, user_id) -> dict:

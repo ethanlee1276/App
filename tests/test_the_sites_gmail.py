@@ -172,6 +172,31 @@ def test_one_network_cannot_spend_the_days_reset_emails():
         assert len(sent) == server.RESET_ACCOUNT_PER_HOUR == 2 < A.RESET_PER_HOUR and said[-1] == "account_cap", (len(sent), said)
         server._send_reset("member@example.com", "198.51.100.2")
         assert len(sent) == 3 and said[-1] == "sent", "the member asks from their own phone the same hour"
+        # Asks that brought no mail are not the member's to pay for: three strangers held the hour's links, or the relay
+        # was down. And a made-up address leaves nothing behind.
+        def hour_on():
+            c = A.connect()
+            c.execute("UPDATE password_resets SET created_at = created_at - 3700")
+            c.commit()
+            c.close()
+            server._RESET_NETS.clear()
+        hour_on(), clear()
+        for i in range(3):
+            server._send_reset("member@example.com", f"198.51.100.{i + 1}")
+        for _ in range(5):
+            server._send_reset("member@example.com", "192.0.2.4")
+        assert len(sent) == 3, said
+        hour_on()
+        M.send = lambda *a, **k: 1 / 0
+        for _ in range(2):
+            server._send_reset("member@example.com", "192.0.2.4")
+        assert said[-2:] == ["failed", "failed"], said
+        M.send = lambda to, subject, text, html="": sent.append(to)
+        server._send_reset("member@example.com", "192.0.2.4")
+        assert len(sent) == 4 and said[-1] == "sent", (len(sent), said)
+        clear()
+        server._send_reset("nobody@example.com", "192.0.2.4")
+        assert server._RESET_ACCTS == {}, server._RESET_ACCTS
 
         # One account: five a day to one caller, and a stranger's five are not the member's own.
         def ask(ip):
@@ -187,10 +212,14 @@ def test_one_network_cannot_spend_the_days_reset_emails():
         assert len(sent) == server.RESET_ACCOUNT_PER_DAY == 5 and said[-1] == "account_cap", (len(sent), said)
         ask("198.51.100.2")
         assert len(sent) == 6 and said[-1] == "sent", "the member asks from their own phone the same day"
-        # And one inbox has an end, however many ask.
+        # And one inbox has an end, however many ask: fifteen, then one an hour, so nobody can shut it for the day.
         for i in range(20):
             ask(f"198.51.{i}.9")
-        assert len(sent) == server.RESET_INBOX_PER_DAY == 15 and said[-1] == "account_cap", (len(sent), said)
+        assert len(sent) == server.RESET_INBOX_PER_DAY + 1 == 16 and said[-1] == "account_cap", (len(sent), said)
+        hourly = server._RESET_ACCTS["member@example.com hourly"]
+        hourly[:] = [t - 3600 for t in hourly]
+        ask("198.51.100.2")
+        assert len(sent) == 17 and said[-1] == "sent", "the member, an hour on"
         # Eighty networks: the accounts made today have most of the day's, and a member still gets theirs.
         clear()
         c = A.connect()
