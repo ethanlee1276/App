@@ -1384,7 +1384,12 @@ def _count_paid(node: dict, paid, path: str = "") -> int:
     """
     n = 0
     for key, value in node.items():
-        if key in paid:
+        # A COUNT IS NOT A PICK HERE EITHER (23 December 2026). The stripper
+        # leaves "picks": 4 where the free tile prints it, and this counted it
+        # as a row, so every restart found the NBA's and college basketball's
+        # sealed boards "unsealed" and took them off the site, for members
+        # too, until their next build.
+        if key in paid and not isinstance(value, int):
             n += _rows(value)
         elif key == "pick_of_the_day" and isinstance(value, dict):
             # The card is free; its members' half is what `free_potd` takes.

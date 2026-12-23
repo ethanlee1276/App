@@ -165,6 +165,36 @@ def test_the_visit_log_keeps_the_visit_and_not_every_replys_headers():
     assert set(gone) <= {"resp_headers", "request>tls"}, f"who asked, for what and the answer stay: {gone}"
 
 
+def test_a_restart_leaves_a_sealed_board_where_it_is():
+    """23 December 2026: the NBA's public board says "picks": 4, a count the
+    sealer leaves there for the free tile. The restart's check read it as a
+    leaked row and took the board off the site, for members too, until the
+    next build. A list under a paid name is still a leak, wherever it sits."""
+    from engine import gate
+    counted = {"sport": "nba", "date": "2026-12-23", "games": [{"home": "BOS"}],
+               "counts": {"picks": 4, "near_misses": 896}, "picks": [], "near_misses": []}
+    assert gate._paid_rows(gate.redact(counted, "nba.json"), "nba.json") == 0
+    leaky = dict(counted, extra={"picks": [{"player": "A"}], "near_misses": 896})
+    assert gate._paid_rows(leaky, "nba.json") == 1, "a row under a paid name one level down still counts"
+    had = os.environ.get("QB_PAYWALL")
+    with tempfile.TemporaryDirectory() as tmp:
+        web = Path(tmp) / "web"; (web / "data").mkdir(parents=True)
+        for n in ("nba.json", "cbb_picks.json"):
+            (web / "data" / n).write_text(json.dumps(counted))
+        old = (srv.WEB, srv.UNSEALED_DIR, srv.UNSEALED_FLAG, gate.record_state)
+        srv.WEB, srv.UNSEALED_DIR, srv.UNSEALED_FLAG = web, Path(tmp) / "unsealed", Path(tmp) / "UNSEALED.json"
+        gate.record_state = lambda *a, **k: None
+        os.environ["QB_PAYWALL"] = "1"
+        try:
+            srv.seal_on_boot()
+            for n in ("nba.json", "cbb_picks.json"):
+                assert json.loads((web / "data" / n).read_text())["counts"]["picks"] == 4, n
+            assert not srv.UNSEALED_FLAG.exists()
+        finally:
+            srv.WEB, srv.UNSEALED_DIR, srv.UNSEALED_FLAG, gate.record_state = old
+            os.environ.pop("QB_PAYWALL", None) if had is None else os.environ.__setitem__("QB_PAYWALL", had)
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):
