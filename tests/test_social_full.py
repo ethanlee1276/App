@@ -61,7 +61,7 @@ def _ledger(rows):
 
 def _post(conn, uid, d, legs=(T.PROP_FREE, T.GAME), caption="", now=None):
     return SF.create_post(conn, uid, "nfl", "2026-10-11", [T._leg(r) for r in legs], caption,
-                          data_dir=d, now=now)
+                          data_dir=d, now=now, entitled=True)
 
 
 def _age(conn, pid, seconds):

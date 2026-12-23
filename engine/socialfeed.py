@@ -877,10 +877,17 @@ def _leg_from(row: dict, paid: bool) -> dict:
     return base
 
 
-def resolve_legs(sport: str, legs_in, data_dir: Path | None = None, now: float | None = None) -> tuple[list, str]:
-    """([leg, ...], '') or ([], why). Every leg is a row on today's board."""
+def resolve_legs(sport: str, legs_in, data_dir: Path | None = None, now: float | None = None,
+                 entitled: bool = False) -> tuple[list, str]:
+    """([leg, ...], '') or ([], why). Every leg is a row on today's board:
+    the whole board for a member, the public one for anybody else.
+
+    "Is not on today's board" is an answer about the board it was looked up
+    on. Asked of the private one by an account with no plan, it told them
+    which paid picks exist, one name at a time (23 December 2026)."""
     full, public = boards(sport, data_dir)
-    if not full:
+    rows = full if entitled else public
+    if not rows:
         return [], "That board has nothing on it right now."
     out, seen = [], set()
     for l in legs_in if isinstance(legs_in, list) else []:
@@ -889,7 +896,7 @@ def resolve_legs(sport: str, legs_in, data_dir: Path | None = None, now: float |
         gid = str(l.get("gid") or "")[:160]
         key = gid if gid else prop_key(str(l.get("player") or "")[:60], str(l.get("market") or "")[:40],
                                        str(l.get("side") or "")[:12], l.get("line"))
-        row = full.get(key)
+        row = rows.get(key)
         if row is None:
             who = l.get("player") or l.get("label") or "One leg"
             return [], f"{str(who)[:60]} is not on today’s board at that line any more."
@@ -963,7 +970,8 @@ def _prune(conn, now: float) -> None:
 
 
 def create_post(conn, user_id: int, sport, date, legs_in, caption,
-                data_dir: Path | None = None, now: float | None = None) -> tuple[int, dict]:
+                data_dir: Path | None = None, now: float | None = None,
+                entitled: bool = False) -> tuple[int, dict]:
     """A parlay (or single) of board legs, with an optional caption."""
     ensure_tables(conn)
     if not profile_of(conn, user_id):
@@ -980,7 +988,7 @@ def create_post(conn, user_id: int, sport, date, legs_in, caption,
     why = _post_cap(conn, user_id, now)
     if why:
         return 429, {"error": why}
-    legs, why = resolve_legs(sport, legs_in, data_dir, now=now)
+    legs, why = resolve_legs(sport, legs_in, data_dir, now=now, entitled=entitled)
     if why:
         return 400, {"error": why}
     # The composer posts without a board date; the legs carry their own.

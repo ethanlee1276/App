@@ -75,7 +75,7 @@ def _leg(r):
 
 def _post(conn, uid, d, legs=(PROP_FREE, GAME), caption="lock it in"):
     SF.profile_set(conn, uid, f"user{uid}", "")
-    return SF.create_post(conn, uid, "nfl", "2026-10-11", [_leg(r) for r in legs], caption, data_dir=d)
+    return SF.create_post(conn, uid, "nfl", "2026-10-11", [_leg(r) for r in legs], caption, data_dir=d, entitled=True)
 
 
 # --- legs come from the board, never from the client -------------------------
@@ -99,7 +99,7 @@ def test_a_leg_not_on_the_board_or_at_a_proxy_price_is_refused():
     moved = dict(_leg(PROP_FREE), line=70.5)
     code, out = SF.create_post(conn, a, "nfl", "", [moved], "", data_dir=d)
     assert code == 400 and "not on today" in out["error"]
-    code, out = SF.create_post(conn, a, "nfl", "", [_leg(PROXY)], "", data_dir=d)
+    code, out = SF.create_post(conn, a, "nfl", "", [_leg(PROXY)], "", data_dir=d, entitled=True)
     assert code == 400 and "real book price" in out["error"]
 
 
@@ -137,6 +137,28 @@ def test_a_paid_leg_shows_only_its_identity_to_an_unentitled_reader():
     assert locked["combined"] is None and locked["locked"]
     full = SF.feed(conn, b, entitled=True)["posts"][0]
     assert full["legs"][1]["side"] == "OVER" and full["combined"] is not None
+
+
+def test_posting_a_bet_never_says_what_is_on_the_paid_board():
+    """23 December 2026: a free account could post a guess and read the answer: "not on today's board" for a prop we
+    do not hold, a post that went up for one we do. The composer's own picker already searched the public board."""
+    conn, (a, *_) = _db()
+    d = _board_dir()
+    SF.profile_set(conn, a, "ethan", "")
+    guess = dict(_leg(PROP_PAID), player="Not A Player")
+    began = dict(PROP_PAID, player="Began Already", kickoff="2020-01-01T00:00:00Z")
+    full = json.loads((d / "built" / "recommendations.json").read_text())
+    full["recommendations"].append(began)
+    (d / "built" / "recommendations.json").write_text(json.dumps(full))
+    said = {}
+    for name, leg in (("paid", _leg(PROP_PAID)), ("began", _leg(began)), ("proxy", _leg(PROXY)), ("nobody", guess)):
+        code, out = SF.create_post(conn, a, "nfl", "", [leg], "", data_dir=d)
+        said[name] = (code, str(out.get("error")).replace(str(leg["player"]), "X"))
+    assert len(set(said.values())) == 1 and said["paid"][0] == 400, said
+    assert conn.execute("SELECT COUNT(*) FROM feed_posts").fetchone()[0] == 0
+    # What anybody can see, anybody can post; a member posts from the whole board.
+    assert SF.create_post(conn, a, "nfl", "", [_leg(PROP_FREE), _leg(GAME)], "", data_dir=d)[0] == 200
+    assert SF.create_post(conn, a, "nfl", "", [_leg(PROP_PAID)], "", data_dir=d, entitled=True)[0] == 200
 
 
 def test_an_unentitled_reader_cannot_tail_a_post_with_paid_legs():
@@ -308,6 +330,8 @@ def test_the_server_routes_exist_and_hide_is_owner_only():
     reads = src[src.index("def _feed_get"):src.index("def _feed_post")]
     rep = reads[reads.index('if path == "reported":'):]
     assert rep.index("_founder_or_owner(conn)") < rep.index("SF.reported(conn)")
+    # …and the board it is looked up on is the one this account may read.
+    assert "entitled=self._entitled(conn, who)" in body.split('if path == "post":')[1].split("elif")[0]
     # The client's leg is reduced to its identity before the engine sees it.
     assert '"odds"' not in body.split('if path == "post":')[1].split("elif")[0]
 

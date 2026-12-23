@@ -57,7 +57,7 @@ def _db(n=4, profiles=True):
 
 
 def _post(conn, uid, d, legs=(T.PROP_FREE, T.GAME), caption=""):
-    return SF.create_post(conn, uid, "nfl", "2026-10-11", [T._leg(r) for r in legs], caption, data_dir=d)
+    return SF.create_post(conn, uid, "nfl", "2026-10-11", [T._leg(r) for r in legs], caption, data_dir=d, entitled=True)
 
 
 def _graded(conn, uid, results, days_ago=1):

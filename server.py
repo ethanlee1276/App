@@ -4979,7 +4979,7 @@ class Handler(BaseHTTPRequestHandler):
                          "line": l.get("line") if isinstance(l.get("line"), (int, float, str)) else None}
                         for l in (body.get("legs") or []) if isinstance(l, dict)][:6]
                 code, out = SF.create_post(conn, uid, body.get("sport"), body.get("date"),
-                                           legs, body.get("caption"))
+                                           legs, body.get("caption"), entitled=self._entitled(conn, who))
             elif path == "talk":
                 poll = [o for o in body.get("poll") or [] if isinstance(o, str)][:6] \
                     if isinstance(body.get("poll"), list) else None
