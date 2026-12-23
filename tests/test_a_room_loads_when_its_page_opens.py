@@ -7,7 +7,10 @@ More menu moved out of app.js into rooms loaded on first use (app.js
 loadRoom), as Fantasy and Rocket Radar had: app.js 450.5 -> 284.2 KB gz, a
 first visit 570 -> 398.9. What these hold:
 
-  - the first screen fetches none of the rooms;
+  - the first screen fetches none of the rooms, except where the first
+    screen is one: a device that has never signed in here lands on the
+    sign-up, and is handed the account room's files with the page
+    (js/boot.js, 23 December 2026) and once;
   - opening a room's page fetches its script once (and its styles first,
     when it has any), and a second visit fetches nothing;
   - after a deploy the service worker takes over an open page still running
@@ -80,16 +83,29 @@ def test_in_a_browser_a_room_loads_once_when_its_page_opens():
             if os.path.exists("/opt/pw-browsers/chromium"):
                 kw["executable_path"] = "/opt/pw-browsers/chromium"
             browser = pw.chromium.launch(**kw)
+            rooms = ("/js/record.js", "/js/detail.js", "/js/account.js", "/js/more.js")
             try:
+                # A device that has never signed in: its first screen is the sign-up, so that room alone comes early.
+                ctx = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+                page = ctx.new_page()
+                new = []
+                page.on("request", lambda r: new.append(r.url.split("?")[0].replace(origin, "")))
+                page.goto(origin + "/index.html", wait_until="load")
+                page.wait_for_timeout(1500)
+                page.evaluate("switchView('account')")
+                page.wait_for_timeout(1200)
+                got["new"] = {r: new.count(r) for r in rooms if r in new}
+                ctx.close()
+                # One that has been through that screen: none of them.
                 ctx = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
                 page = ctx.new_page()
                 asked, errors = [], []
                 page.on("request", lambda r: asked.append(r.url.split("?")[0].replace(origin, "")))
                 page.on("pageerror", lambda e: errors.append(str(e)[:200]))
-                page.add_init_script("try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
+                page.add_init_script("try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb.tour', 'done');"
+                                     " localStorage.setItem('qb_welcome_v1', '1'); } catch (e) {}")
                 page.goto(origin + "/index.html#recommended", wait_until="load")
                 page.wait_for_timeout(1500)
-                rooms = ("/js/record.js", "/js/detail.js", "/js/account.js", "/js/more.js")
                 got["first"] = [r for r in rooms if r in asked]
                 page.evaluate("switchView('record')")
                 page.wait_for_timeout(1500)
@@ -142,6 +158,7 @@ def test_in_a_browser_a_room_loads_once_when_its_page_opens():
     finally:
         srv.shutdown()
     assert got["first"] == [], ("the first screen fetched a room", got["first"])
+    assert got["new"] == {"/js/account.js": 1}, ("a new device's first screen", got["new"])
     assert got["record"] == 1 and got["record_drawn"], got
     assert got["account"] == 1, got
     assert not got["errors"], got["errors"]
