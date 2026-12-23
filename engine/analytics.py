@@ -89,8 +89,10 @@ PAGE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 PERSON_SAYS = ("hour", "new", "in")
 #: Different rows one day may hold. Everything the site's own pages can say, from every source and kind of reader, comes
 #: to about 6,400 (54 pages, 23 December 2026); a page name is whatever the caller types, and one address could file a
-#: quarter of a million made-up ones a day, each kept for good. Past this, a page nobody has named yet today is "other".
+#: quarter of a million made-up ones a day, each kept for good. Past this, a page nobody has named yet today is "other",
+#: but for what only the server says and the pages the reports ask for by name.
 DAY_ROWS = 10_000
+OWN_PAGES = ("paywall", "sample_nfl", "sample_nfl_instagram", "sample_nfl_newsletter", "sample_nfl_partner")
 #: Browsers that are nobody's: link previews, crawlers, page testers, our own
 #: checks. A CUBOT is a phone.
 ROBOT = re.compile(r"(?<!cu)bot|crawl|spider|headless|lighthouse|preview|facebookexternalhit|qellys-check", re.I)
@@ -196,11 +198,11 @@ _NAMES: dict = {}
 
 def _room(conn, path, day: str, key: tuple) -> tuple:
     """The key to count under: its own, or its event's "other" once the day is full of names. Call with _LOCK held."""
-    if key[0] == "person":
+    if key[0] == "person" or key[0] in SERVER_EVENTS or key[1] in OWN_PAGES:
         return key
     if _NAMES.get("of") != (str(path or DB_PATH), day):
         _NAMES.update(of=(str(path or DB_PATH), day), keys={tuple(r) for r in conn.execute(
-            "SELECT event, page, source, who FROM counts WHERE day = ? LIMIT ?", (day, DAY_ROWS))})
+            "SELECT event, page, source, who FROM counts WHERE day = ?", (day,))})
     keys = _NAMES["keys"]
     if key in keys:
         return key
@@ -373,7 +375,7 @@ def report(days: int = 7, path=None, accounts_path=None) -> str:
     for _day, event, page, source, _who, n in rows:
         if source != "campaign" or event not in ("view", "sample_trial_click"):
             continue
-        if page in ("sample_nfl_instagram", "sample_nfl_newsletter", "sample_nfl_partner"):
+        if page in OWN_PAGES[2:]:
             counts = sample.setdefault(page[len("sample_nfl_"):], [0, 0])
             counts[int(event == "sample_trial_click")] += n
     if sample:

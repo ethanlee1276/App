@@ -364,11 +364,17 @@ def test_made_up_page_names_do_not_fill_the_counts():
             assert conn.execute("SELECT SUM(n) FROM counts WHERE event = 'view'").fetchone()[0] == 202
             AN._drop()                                       # a restart: the day is as full as it was
             assert count("view", "zzz") and conn.execute("SELECT COUNT(*) FROM counts").fetchone()[0] == 43
+            assert AN._room(sqlite3.connect(db), db, OH._utc_day(t), ("visit", "home", "instagram", "visitor"))[1] == "home", \
+                "one named today keeps its name"
+            # What only the server says, and the pages the reports ask for by name, are never "other".
+            assert count("push_sent", "settled") and count("view", "paywall") and count("view", "sample_nfl_instagram")
+            assert {r[0] for r in conn.execute("SELECT page FROM counts WHERE event = 'push_sent' OR page LIKE 'sample%' "
+                                               "OR page = 'paywall'")} == {"settled", "paywall", "sample_nfl_instagram"}
             # The owner's hours keep a row for each thing they add up, however many pages there are.
             assert count("view", "home", at=t + 3600)
-            assert len(AN.edge(t + 3600, db)) == 4, AN.edge(t + 3600, db)
+            assert len(AN.edge(t + 3600, db)) == 5, AN.edge(t + 3600, db)
             got = OH.totals(OH._utc_day(t), db, t + 3600)[OH._utc_day(t)]
-            assert (got["visits"], got["views"], got["people"], got["members"], got["fresh"]) == (1, 203, 1, 1, 1), got
+            assert (got["visits"], got["views"], got["reports"], got["people"], got["members"], got["fresh"]) == (1, 204, 1, 1, 1, 1), got
             conn.close()
             AN._drop()
     finally:
