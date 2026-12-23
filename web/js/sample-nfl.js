@@ -26,12 +26,58 @@
           row.style.cssText = "display:flex;justify-content:center;padding:16px 0 12px";
           row.append(link);
           anchor.before(row);
-        } else anchor.after(link);
+        } else {
+          link.style.cssText = "display:flex;align-items:center;justify-content:center;text-decoration:none";
+          anchor.after(link);
+        }
       }
       new MutationObserver(showSample).observe(host, {childList: true});
       showSample();
     }
     return;
+  }
+  // Where they came from, as app.js anSource says it, for the visit alone.
+  function cameFrom() {
+    const named = {instagram: "instagram", ig: "instagram", x: "x", twitter: "x", tiktok: "tiktok", youtube: "youtube"};
+    const utm = (incoming.get("utm_source") || "").toLowerCase();
+    if (Object.hasOwn(named, utm)) return named[utm];
+    if (!utm && incoming.get("utm_medium") === "social") return "social";
+    if (utm || incoming.get("utm_campaign")) return "campaign";
+    const nets = [[/(^|\.)instagram\.com$|^com\.instagram\.android$/, "instagram"],
+      [/(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/, "x"], [/(^|\.)tiktok\.com$|musically$/, "tiktok"],
+      [/(^|\.)(youtube\.com|youtu\.be)$|android\.youtube$/, "youtube"],
+      [/^(mail|inbox|outlook)\./, "referral"], [/google\.|bing\.com$|duckduckgo\.com$|search\.yahoo\.com$/, "search"],
+      [/(facebook|fb|reddit|discord|snapchat|threads|linkedin)\.(com|net)$|barcelona$/, "social"]];
+    let host = "";
+    try { host = new URL(document.referrer).hostname.replace(/^www\./, ""); } catch (e) { /* none was sent */ }
+    if (host && host !== location.hostname.replace(/^www\./, "")) return (nets.find(([re]) => re.test(host)) || [0, "referral"])[1];
+    const ua = navigator.userAgent || "";
+    if (/\bInstagram\b/.test(ua) || (incoming.has("igsh"))) return "instagram";
+    if (/\bTwitter/.test(ua) || incoming.has("twclid")) return "x";
+    if (/\b(musical_ly|BytedanceWebview|TikTok)/.test(ua) || incoming.has("ttclid")) return "tiktok";
+    return incoming.has("fbclid") ? "social" : "direct";
+  }
+  // One visit a tab and one person an hour a browser, on the keys app.js
+  // keeps (anVisit, anPerson), so going on into the site is not a second.
+  function arrived() {
+    if (document.visibilityState === "hidden") {
+      document.addEventListener("visibilitychange", arrived, {once: true});
+      return;
+    }
+    const src = cameFrom();
+    const send = (e, page) => fetch("/api/event", {method: "POST", keepalive: true, referrerPolicy: "no-referrer",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify({e, page, src})}).catch(() => {});
+    try {
+      if (!sessionStorage.getItem("qb.visit")) send("visit", "sample_nfl");
+      sessionStorage.setItem("qb.visit", "1");
+      const hour = new Date().toISOString().slice(0, 13);
+      const day = new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York"}).format(new Date());
+      const was = (localStorage.getItem("qb.on") || "").split("|");
+      if (was[0] !== hour) {
+        localStorage.setItem("qb.on", hour + "|" + day);
+        send("person", was[1] === day ? "hour" : "new");
+      }
+    } catch (e) { send("visit", "sample_nfl"); }
   }
   const trial = document.getElementById("trial");
   for (const link of [trial, document.getElementById("record")]) link.search = query;
@@ -53,6 +99,7 @@
             src: tags.has("utm_source") || tags.has("utm_campaign") ? "campaign" : "direct"})
         }).catch(() => {});
       }
+      arrived();
       count("view");
       trial.addEventListener("click", () => count("sample_trial_click"));
     }).catch(() => {});

@@ -84,6 +84,9 @@ SOURCES = ("direct", "search", "social", "referral", "campaign",
            "alert")
 WHO = ("visitor", "member", "subscriber")
 PAGE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+#: Browsers that are nobody's: link previews, crawlers, page testers, our own
+#: checks. A CUBOT is a phone.
+ROBOT = re.compile(r"(?<!cu)bot|crawl|spider|headless|lighthouse|preview|facebookexternalhit|qellys-check", re.I)
 #: A signed-in visit refreshes last_seen at most this often.
 SEEN_EVERY_S = 20 * 3600
 DAY_S = 86400

@@ -2171,7 +2171,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(403, b'{"error":"That came from another site. Open Qellys Book and try again."}',
                                   ".json")
             auth = parsed.path.rstrip("/") in GUESS_DOORS
-            if self._rate_limited(
+            # A count has its own allowance (_event), and is not a read.
+            if parsed.path.rstrip("/") != "/api/event" and self._rate_limited(
                     RATE_AUTH_PER_MIN if auth else RATE_ACCOUNT_PER_MIN if own else RATE_READ_PER_MIN,
                     "auth" if auth else "account" if own else "read"):
                 return
@@ -3522,13 +3523,20 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(length) if 0 < length <= 2000 else b""
         if not AN.enabled():
             return self._send(204, b"", ".json")
-        if self._rate_limited(RATE_EVENT_PER_MIN, "event"):
-            return                                      # the limiter has answered 429
         try:
             got = json.loads(body or b"{}")
         except ValueError:
             got = None
         if not isinstance(got, dict) or got.get("e") not in AN.CLIENT_EVENTS:
+            got = None
+        # Visits and people have allowances of their own (23 December 2026):
+        # behind one dorm's or phone carrier's address, twenty arrivals in a
+        # minute spent the lot on page views and the rest went uncounted.
+        kind = got["e"] if got and got["e"] in ("visit", "person") else ""
+        if self._rate_limited(RATE_EVENT_PER_MIN, "event" + kind):
+            return                                      # the limiter has answered 429
+        # A robot that runs the page is not somebody. Read here and kept nowhere.
+        if got is None or AN.ROBOT.search(self.headers.get("User-Agent") or ""):
             return self._send(204, b"", ".json")
         A = _acct()
         conn = A.connect()

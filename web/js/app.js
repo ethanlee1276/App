@@ -18545,7 +18545,12 @@ const AN_NOT_FROM = ["paywall", "plans", "checkout", "account", "discord"];
 const AN_SEARCH = ["google.", "bing.com", "duckduckgo.com", "search.yahoo.com", "ecosia.org",
   "search.brave.com", "yandex.", "baidu.com"];
 const AN_SOCIAL = ["instagram.com", "facebook.com", "fb.com", "t.co", "twitter.com", "x.com", "tiktok.com",
-  "reddit.com", "youtube.com", "discord.com", "snapchat.com", "threads.net", "linkedin.com"];
+  "reddit.com", "youtube.com", "discord.com", "snapchat.com", "threads.net", "threads.com",
+  "com.instagram.barcelona", "linkedin.com"];
+// A link in a mail is no search, though Google's mail wears its name.
+const AN_MAIL = /^(?:mail|inbox|outlook)\./;
+// What an app adds to the end of a link opened from it, when it says nothing else.
+const AN_CLICK = { igsh: "instagram", twclid: "x", ttclid: "tiktok", fbclid: "social" };
 // The networks the site posts on, each counted by its own name so the owner
 // can tell which posts bring people; every other one stays "social". By the
 // address a link was followed from, by the mark a link of ours carries
@@ -18579,12 +18584,15 @@ function anSource() {
     const q = new URLSearchParams(location.search);
     const utm = String(q.get("utm_source") || "").toLowerCase();
     if (Object.prototype.hasOwnProperty.call(AN_UTM, utm)) return AN_UTM[utm];
+    if (!utm && q.get("utm_medium") === "social") return "social";
     if (utm || q.get("utm_campaign")) return "campaign";
     const host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, "") : "";
     if (!host || host === location.hostname.replace(/^www\./, "")) {
       const app = AN_INAPP.find(([re]) => re.test(String(navigator.userAgent || "")));
-      return app ? app[1] : "direct";
+      const mark = app ? "" : Object.keys(AN_CLICK).find((k) => q.has(k));
+      return app ? app[1] : mark ? AN_CLICK[mark] : "direct";
     }
+    if (AN_MAIL.test(host)) return "referral";
     const net = Object.keys(AN_NETS).find((d) => host === d || host.endsWith(`.${d}`));
     if (net) return AN_NETS[net];
     const is = (list) => list.some((d) => host === d || host.endsWith(`.${d}`) || (d.endsWith(".") && host.includes(d)));
@@ -18593,6 +18601,8 @@ function anSource() {
     return "referral";
   } catch (e) { return ""; }
 }
+// Read now, while the address still says it: a page may rewrite its own.
+_anSrc = anSource();
 
 // A tap on a marked link (data-an="discord") is that event, from this page.
 if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("click", (e) => {
@@ -18638,26 +18648,72 @@ function anPerson() {
   anSend("person", d === day ? "hour" : "new");
 }
 
-// The server has answered: send what waited, or drop it. One visit a tab.
+/* ONE VISIT A TAB, AND ANOTHER WHEN SOMEBODY COMES BACK (23 December 2026).
+   A phone never closes the page it left: a member who opened the app on
+   Monday and came back every evening was one visit all week. The tab keeps
+   when it was last put away (qb.visit: "1" while it is in front), and
+   coming back after half an hour is a new visit, filed as direct: the link
+   that brought them days ago did not bring them now. Only a return counts,
+   never the clock, so a tab left open and untouched adds nothing; and a
+   page nobody has seen yet (opened behind another, or by a robot) waits
+   until it is seen. An alert's tap is always a visit of its own. */
+const AN_AWAY_MS = 30 * 60000;
+const AN_VISIT_KEY = "qb.visit";
+let _anAway = null;              // the same, where storage is blocked
+function anAway(set) {
+  let was = _anAway;
+  try { was = sessionStorage.getItem(AN_VISIT_KEY) || was; if (set) sessionStorage.setItem(AN_VISIT_KEY, set); } catch (e) { /* memory, then */ }
+  if (set) _anAway = set;
+  return was;
+}
+const anJustOpened = () => {
+  try { return performance.getEntriesByType("navigation")[0].type === "navigate"; } catch (e) { return false; }
+};
+const anGoneLong = (was) => Number(was) > 1 && Date.now() - Number(was) >= AN_AWAY_MS;
+function anVisit() {
+  if (_anVisited || document.visibilityState === "hidden") return;
+  _anVisited = true;
+  const was = anAway("1");
+  if (was && !_anAlert && !anGoneLong(was)) return;
+  // A phone that dropped the tab brings its page back with the first
+  // visit's link still on it; a link just followed is the real one.
+  if (was && !_anAlert && !anJustOpened()) _anSrc = "direct";
+  anSend("visit", state.view);
+}
+function anSeen() {
+  if (!_pwStatus || _pwStatus.analytics !== true) return;
+  if (!_anVisited) { anVisit(); return anPerson(); }
+  if (!anGoneLong(anAway("1"))) return;
+  _anSrc = "direct";
+  anSend("visit", state.view);
+  anPerson();
+}
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") anSeen();
+    else if (_anVisited) anAway(String(Date.now()));
+  });
+  if (typeof addEventListener === "function") addEventListener("pageshow", (e) => { if (e.persisted) anSeen(); });
+}
+
+// The server has answered: send what waited, or drop it.
 function anFlush() {
   if (!_pwStatus || typeof _pwStatus.analytics !== "boolean") return;
   const waiting = _anQueue;
   _anQueue = [];
   if (!_pwStatus.analytics) return;
-  if (!_anVisited) {
-    _anVisited = true;
-    let counted = false;
-    try { counted = sessionStorage.getItem("qb.visit") === "1"; sessionStorage.setItem("qb.visit", "1"); } catch (e) { /* counted once in memory */ }
-    if (!counted) anSend("visit", state.view);
-  }
-  anPerson();
+  anVisit();
+  if (document.visibilityState !== "hidden") anPerson();
+  // The page the sign-up is about to stand in front of was not read by
+  // anybody: only the sign-up is a view (_switchViewNow counts it).
+  const held = typeof acctWallUp === "function" && acctWallUp() && !ACCOUNT_OPEN.includes(state.view) ? state.view : null;
   // A bare address shows the default page without ever switching to it,
   // so the page a visit lands on is counted here when nothing else did.
   if (!_anLanded) {
     _anLanded = true;
-    anSend("view", state.view);
+    if (!held) anSend("view", state.view);
   }
-  waiting.forEach(([e, p]) => anSend(e, p));
+  waiting.forEach(([e, p]) => { if (!(e === "view" && held && p === held)) anSend(e, p); });
 }
 
 /* ============================================================
