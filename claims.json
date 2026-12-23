@@ -32,7 +32,9 @@
     "tests/test_social_feed.py",
     "tests/test_social_full.py",
     "tests/test_social_v3.py",
-    "tests/test_the_owner_desk.py"
+    "tests/test_the_owner_desk.py",
+    "tests/test_the_owner_desk_sees_more.py",
+    "tests/test_the_sites_gmail.py"
   ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
