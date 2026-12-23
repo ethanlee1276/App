@@ -3990,9 +3990,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(403, json.dumps({"error": A.SUSPENDED_MSG, "suspended": True}).encode(),
                                       ".json")
                 token = A.start_session(conn, out["id"])
-                return self._send(200, json.dumps(
-                    {"signed_in": True, "email": out["email"]}).encode(),
-                    ".json", headers=self._session_cookie(token))
+                said = {"signed_in": True, "email": out["email"]}
+                if out.get("passkeys_removed"):
+                    said["passkeys_removed"] = out["passkeys_removed"]
+                return self._send(200, json.dumps(said).encode(),
+                                  ".json", headers=self._session_cookie(token))
             if path in ("phone-start", "phone-verify"):
                 return self._phone_auth(A, conn, path, body)
             if path in ("signup", "login"):

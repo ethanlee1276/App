@@ -223,6 +223,40 @@ def test_a_passkey_is_added_and_signs_in():
     assert PK.mine(conn, other) == []
 
 
+def test_a_new_password_removes_the_passkeys_and_lets_go_of_the_phones():
+    """23 December 2026: whoever had been signed in could have added a passkey of their own, and a password reset or
+    change ended the sessions and left it working. Both close it now, and unlink the account's phones."""
+    from engine import pushalerts as PA
+    for how in ("reset", "change"):
+        conn, (fan, other) = _db()
+        theirs, mine = Device(seed=1), Device(seed=2)
+        _add(conn, fan, theirs)
+        _add(conn, other, mine)
+        PA.ensure_tables(conn)
+        for uid, n in ((fan, 1), (other, 2)):
+            assert PA.subscribe(conn, f"https://web.push.apple.com/{'a' * 40}{n}", user_id=uid)[0] == 200
+        PK.register_options(conn, fan, "fan@example.com", RP, now=NOW + 3)
+        assert PK.login(conn, theirs.get(PK.login_options(conn, RP, now=NOW + 5)), RP, ORIGIN, now=NOW + 6) == fan
+        if how == "reset":
+            code, out = A.finish_reset(conn, A.start_reset(conn, "fan@example.com"), "a-brand-new-passphrase")
+        else:
+            code, out = A.change_password(conn, fan, PASSWORD, "a-brand-new-passphrase")
+        assert code == 200 and out["passkeys_removed"] == 1, (how, out)
+        _refused(PK.login, conn, theirs.get(PK.login_options(conn, RP, now=NOW + 15)), RP, ORIGIN)
+        assert PK.mine(conn, fan) == [] and not conn.execute(
+            "SELECT 1 FROM passkey_challenges WHERE user_id=?", (fan,)).fetchone(), how
+        rows = sorted((r[0][-1], r[1]) for r in conn.execute("SELECT endpoint, user_id FROM push_subs"))
+        assert rows == [("1", None), ("2", other)], (how, rows)
+        # Nobody else's is touched, and the owner of the account adds theirs again.
+        assert PK.login(conn, mine.get(PK.login_options(conn, RP, now=NOW + 20)), RP, ORIGIN, now=NOW + 21) == other
+        _add(conn, fan, Device(seed=3), now=NOW + 30)
+        assert len(PK.mine(conn, fan)) == 1
+    # A file with none of these tables changes its password as it always did.
+    bare = A.connect(os.path.join(tempfile.mkdtemp(), "acc.db"))
+    _, who = A.create_user(bare, "bare@example.com", PASSWORD, confirmed=True)
+    assert A.change_password(bare, who["id"], PASSWORD, "a-brand-new-passphrase") == (200, {"ok": True})
+
+
 def test_each_answer_is_checked_before_a_key_is_kept():
     conn, (fan, other) = _db()
     dev = Device()

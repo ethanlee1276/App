@@ -560,6 +560,30 @@ def authenticate(conn, email, password, where: str | None = None) -> tuple[int, 
     return 200, {"id": int(row["id"]), "email": e}
 
 
+def _drop_other_ways_in(conn, user_id: int) -> int:
+    """Everything besides the password that opens this account or carries
+    its alerts, dropped in the caller's transaction; returns how many
+    passkeys went.
+
+    A NEW PASSWORD CLOSES EVERY DOOR (23 December 2026). It dropped the
+    sessions and the reset links and left the passkeys, and whoever had been
+    signed in could have added their own: the password was changed, every
+    device was "signed out", and theirs signed straight back in. Their phone
+    kept the account's own alerts too. A passkey is added again in Settings
+    in a tap, and a phone says whose it is when its owner signs in
+    (js/app.js pushRelink)."""
+    uid = int(user_id)
+    have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    n = 0
+    if "passkeys" in have:
+        n = conn.execute("DELETE FROM passkeys WHERE user_id=?", (uid,)).rowcount
+    if "passkey_challenges" in have:
+        conn.execute("DELETE FROM passkey_challenges WHERE user_id=?", (uid,))
+    if "push_subs" in have:
+        conn.execute("UPDATE push_subs SET user_id=NULL WHERE user_id=?", (uid,))
+    return max(0, n)
+
+
 def change_password(conn, user_id: int, old: str, new: str) -> tuple[int, dict]:
     row = conn.execute("SELECT verifier FROM users WHERE id=?",
                        (int(user_id),)).fetchone()
@@ -579,8 +603,9 @@ def change_password(conn, user_id: int, old: str, new: str) -> tuple[int, dict]:
     # …and any reset link still sitting in an inbox dies with the old
     # password, for the same reason.
     conn.execute("DELETE FROM password_resets WHERE user_id=?", (int(user_id),))
+    gone = _drop_other_ways_in(conn, user_id)
     conn.commit()
-    return 200, {"ok": True}
+    return 200, dict({"ok": True}, **({"passkeys_removed": gone} if gone else {}))
 
 
 # --- a forgotten password ------------------------------------------------------
@@ -633,7 +658,8 @@ def finish_reset(conn, token, new_password) -> tuple[int, dict]:
     can try a better one. A good one spends it in the same transaction that
     writes the new verifier, so two tabs racing the same link cannot both
     win. Every session is ended (the old password may be the reason they
-    are here) and every other link for the account dies with it.
+    are here) and every other link for the account dies with it, and so do
+    its passkeys (_drop_other_ways_in).
     """
     t = str(token or "")
     row = conn.execute(
@@ -656,6 +682,7 @@ def finish_reset(conn, token, new_password) -> tuple[int, dict]:
     conn.execute("UPDATE users SET verifier=? WHERE id=?", (verifier, uid))
     conn.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
     conn.execute("DELETE FROM password_resets WHERE user_id=?", (uid,))
+    gone = _drop_other_ways_in(conn, uid)
     conn.commit()
     # Whatever wrong guesses they made before giving up are forgiven: the
     # owner of the address just proved it, and a lockout left standing
@@ -663,7 +690,7 @@ def finish_reset(conn, token, new_password) -> tuple[int, dict]:
     e = str(row["email"])
     for k in [k for k in _fails if k == e or k.startswith(e + "|")]:
         _fails.pop(k, None)
-    return 200, {"id": uid, "email": e}
+    return 200, dict({"id": uid, "email": e}, **({"passkeys_removed": gone} if gone else {}))
 
 
 def site_url() -> str:
