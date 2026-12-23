@@ -335,7 +335,8 @@ function odTrendHTML(t) {
 }
 
 /* How people use the site (engine/analytics: counts by day, page, source). */
-const OD_SOURCES = { direct: "Typed in or a bookmark", search: "A search engine", social: "Social media", referral: "Another site",
+const OD_SOURCES = { instagram: "Instagram", x: "X", tiktok: "TikTok", youtube: "YouTube",
+  direct: "Typed in or a bookmark", search: "A search engine", social: "Other social media", referral: "Another site",
   campaign: "A campaign link", alert: "One of our alerts", unknown: "Not known" };
 const OD_DID_SHOWN = 8;
 function odUsageHTML(u) {
@@ -449,6 +450,75 @@ function odMailHTML(m) {
       m.transport ? ` Sent through ${m.transport === "resend" ? "Resend" : "SMTP"}.` : ""}</p>`);
 }
 
+/* VISITORS, HOUR BY HOUR (engine/ownerhours; the owner, 23 December 2026: "I
+   want to get a notification every hour knowing how many accounts have
+   logged into the site per hour, how many visits"). The same rows the
+   hour's push is written from: the day so far, the hour under way, a day of
+   hours as bars with every number in the table under them, where the
+   visits came from, and the two switches. An hour with no row (the site
+   was down, or before it was counted) is a gap, never a nought. */
+let _odHrsOpen = false;
+function odHoursHTML(x, prefs) {
+  const title = "Visitors, hour by hour";
+  if (!x || x.error) return odCard(title, odErr(x));
+  const p = prefs && !prefs.error ? prefs : {};
+  const on = p.hourly !== false, night = p.hourly_night !== false;
+  const t = x.today || {}, y = x.yesterday || {}, live = x.live, hours = x.hours || [];
+  const kept = hours.filter((h) => !h.none);
+  const last = kept[kept.length - 1];
+  const top = Math.max(1, ...kept.map((h) => h.visits || 0));
+  const say = (h) => (h.none ? `${h.span}: not counted` : `${h.span}: ${odN(h.visits)} visits, ${odN(h.people)} people, ${
+    odN(h.members)} signed in`);
+  const bars = kept.length ? `<div class="od-bars od-hrs" role="img" aria-label="${escapeAttr(
+    `Visits an hour, last ${hours.length} hours. Every hour is in the table below.`)}">${hours.map((h) => (h.none
+    ? `<i class="gap" title="${escapeAttr(say(h))}"></i>`
+    : `<i style="height:${Math.max(4, Math.round((100 * (h.visits || 0)) / top))}%" title="${escapeAttr(say(h))}"></i>`)).join("")}</div>
+    <p class="od-axis"><span>${escapeHtml(hours[0].span)}</span><span>busiest ${odN(top)}</span><span>${
+      escapeHtml(hours[hours.length - 1].span)}</span></p>` : "";
+  const row = (name, h) => `<tr><th scope="row">${escapeHtml(name)}</th><td>${odN(h.people)}</td><td>${odN(h.visits)}</td>
+    <td>${odN(h.members)}</td><td>${odN(h.logins)}</td><td>${odN(h.accounts)}</td></tr>`;
+  const table = kept.length || live ? `<details class="od-hrs-all"${_odHrsOpen ? " open" : ""}><summary>Every hour</summary>
+    <div class="tbl-scroll"><table class="od-tbl"><thead><tr><th scope="col">Eastern</th><th scope="col">People</th>
+      <th scope="col">Visits</th><th scope="col">Signed in</th><th scope="col">Log-ins</th><th scope="col">Joined</th></tr></thead>
+      <tbody>${live ? row(`Since ${live.since}`, live) : ""}${kept.slice().reverse().map((h) => row(h.span, h)).join("")}</tbody></table></div>
+    </details>` : "";
+  const src = Object.entries(t.src || {}).filter(([k, v]) => k && v[0]).sort((a, b) => b[1][0] - a[1][0])
+    .map(([k, v]) => odRow(escapeHtml(OD_SOURCES[k] || k), `${odN(v[0])}${v[1] ? ` · ${odN(v[1])} new` : ""}`)).join("");
+  const sw = (key, isOn, off, turn) => `<button type="button" class="btn${isOn ? "" : " primary"}" data-od-pref="${key}"
+    data-on="${isOn ? 1 : 0}" aria-pressed="${isOn}">${isOn ? off : turn}</button>`;
+  return odCard(title, `${x.on ? "" : `<p class="od-live warn">The usage counts are switched off (QB_ANALYTICS), so visits and
+      people stay at nought here. Log-ins and new accounts still count.</p>`}
+    <div class="od-tiles four">${odTile(odN(t.fresh), "People today")}${odTile(odN(t.visits), "Visits today")}${
+      odTile(odN(last ? last.people : null), last ? `People, ${escapeHtml(last.span)}` : "People, last hour")}${
+      odTile(odN(live ? live.visits : null), live ? `Visits since ${escapeHtml(live.since)}` : "Visits this hour")}</div>
+    ${x.yesterday_kept ? `<p class="od-note">Yesterday: ${odN(y.fresh)} people, ${odN(y.visits)} visits, ${odN(y.accounts)} new accounts${
+      x.yesterday_kept < 24 ? ` (${odN(x.yesterday_kept)} of its hours were counted)` : ""}.</p>` : ""}
+    ${bars || `<p class="od-note">The first full hour draws here once it ends.</p>`}
+    ${table}${src ? `<h3 class="wo-h">Where today’s visits came from</h3><ul class="od-list">${src}</ul>` : ""}
+    <div class="od-form-row">${sw("hourly", on, "Turn the hourly alert off", "Turn the hourly alert on")}${
+      on ? sw("hourly_night", night, "Pause it overnight", "Send it overnight too") : ""}</div>
+    ${on && !x.phone ? `<p class="od-live warn">No phone signed in to this account has alerts on, so the hourly line has nowhere to go.
+      Open Alerts on your phone and turn on “Alerts on this phone”.</p>` : ""}
+    <p class="od-note">${!on ? "Off: the hours are still kept here, and nothing goes to your phone."
+      : night ? "Goes to this account’s phones a minute or two after every hour, day and night."
+        : "Goes to this account’s phones after every hour outside your quiet hours; one line when they end says what the night brought."}
+      A person is one browser, so somebody on a phone and a laptop is two. Signed in is everybody here with an account open; log-ins are the
+      ones who logged in during that hour. Totals only: no account, address or device (Privacy Policy §2.5).</p>`);
+}
+// One of the desk's switches (engine/ownerdesk.set_prefs), then the desk redrawn as it now stands.
+async function odPrefSet(key, on) {
+  try {
+    const r = await fetch("/api/owner/prefs", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: on }) });
+    const got = await r.json().catch(() => ({}));
+    if (r.ok && _odLast) {
+      _odLast.prefs = got.prefs || Object.assign({}, _odLast.prefs, { [key]: on });
+      const host = document.getElementById("owner-body");
+      if (host) host.innerHTML = odHTML(_odLast);
+    }
+  } catch (e) { /* the next minute's redraw says where it stands */ }
+}
+
 /* The morning summary (engine/owneralerts.morning_pass) and the downloads. */
 const OD_EXPORTS = [["days", "Day by day"], ["sports", "Each sport"], ["usage", "Usage"], ["retention", "Signup weeks"]];
 function odMorningHTML(mo, prefs) {
@@ -484,19 +554,6 @@ function odExportsHTML() {
     `<a class="od-chip" href="/api/owner/export?what=${what}" download>${escapeHtml(word)}</a>`).join("")}</div>
     <p class="od-note">Each as a spreadsheet (CSV) of what the desk shows: counts and the business’s own numbers.</p>`);
 }
-async function odMorningSet(on) {
-  try {
-    const r = await fetch("/api/owner/prefs", { method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ morning: on }) });
-    const got = await r.json().catch(() => ({}));
-    if (r.ok && _odLast) {
-      _odLast.prefs = got.prefs || { morning: on };
-      const host = document.getElementById("owner-body");
-      if (host) host.innerHTML = odHTML(_odLast);
-    }
-  } catch (e) { /* the next minute's redraw says where it stands */ }
-}
-
 function odMoneyHTML(m, u, a, t) {
   if (!m || m.error) return odCard("Money", odErr(m));
   const plans = Object.entries(m.by_plan || {}).map(([k, n]) => odRow(`On ${escapeHtml((m.plans || {})[k] || k)}`, odN(n))).join("");
@@ -1302,6 +1359,7 @@ function odHTML(d) {
   const waiting = !!(d.reports && d.reports.open_n);
   const reps = odReportsHTML(d.reports);
   return `${odNeedsHTML(d.needs)}<section class="od-card od-who" id="od-who" aria-label="Who’s on now">${odWhoInner(d.now)}</section>
+    ${odHoursHTML(d.hours, d.prefs)}
     <section class="od-card od-acct" id="od-acct" aria-label="Accounts">${oaInner()}</section>
     ${odNoticeHTML(d.notice)}${waiting ? reps : ""}${odPicksHTML(d.picks)}${odTicketsHTML(d.tickets)}${odSportsHTML(d.sports)}${
       odMoneyHTML(d.money, d.usage, d.accounts, d.trend)}${odUsageHTML(d.usage)}${odRetentionHTML(d.retention)}${
@@ -1428,7 +1486,9 @@ document.addEventListener("click", (e) => {
     return;
   }
   const mor = t && t.closest("#od-morning");
-  if (mor) { odMorningSet(mor.dataset.on !== "1"); return; }
+  if (mor) { odPrefSet("morning", mor.dataset.on !== "1"); return; }
+  const pref = t && t.closest("[data-od-pref]");
+  if (pref) { odPrefSet(pref.dataset.odPref, pref.dataset.on !== "1"); return; }
   if (e.target && e.target.id === "od-clear") odNotice({ clear: true });
   const b = e.target && e.target.closest && e.target.closest("[data-od-mod]");
   if (b && !b.disabled) odMod(b);
@@ -1437,6 +1497,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("toggle", (e) => {
   if (e.target && e.target.classList && e.target.classList.contains("od-hid")) _odHidOpen = e.target.open;
   if (e.target && e.target.classList && e.target.classList.contains("od-all")) _odAllOpen = e.target.open;
+  if (e.target && e.target.classList && e.target.classList.contains("od-hrs-all")) _odHrsOpen = e.target.open;
   if (e.target && e.target.classList && e.target.classList.contains("od-run")) {
     if (!_odRunOpen) {           // the first toggle starts from what is open on the page now
       _odRunOpen = new Set();

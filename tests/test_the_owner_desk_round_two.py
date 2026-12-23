@@ -279,7 +279,7 @@ def test_the_switch_and_the_spreadsheets_answer_the_owner_and_nobody_else():
             assert _http(base, "/api/owner/export?what=days", cookie=who)[0] == 404
         assert OD.prefs()["morning"] is True, "nobody else switched it"
         code, _h, raw = _http(base, "/api/owner/prefs", {"morning": False}, site_c)
-        assert code == 200 and json.loads(raw)["prefs"] == {"morning": False}
+        assert code == 200 and json.loads(raw)["prefs"] == {"morning": False, "hourly": True, "hourly_night": True}
         assert OD.prefs()["morning"] is False
         assert _http(base, "/api/owner/prefs", {"nothing": 1}, site_c)[0] == 400
         for what, head in (("days", "day,accounts,new,seen,paying"), ("usage", "day (UTC),visits"),

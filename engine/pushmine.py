@@ -68,7 +68,8 @@ WEB = ROOT / "web"
 TOPICS = PA.PERSONAL
 #: Wanted by every signed-in phone, never a switch (pushalerts.ACCOUNT: a
 #: member's own membership notices, engine/lifecycle).
-IMPLIED = (PA.ACCOUNT,)
+#: Nor the owner's hourly line (pushalerts.HOURLY), queued for the desk's own accounts alone.
+IMPLIED = (PA.ACCOUNT, PA.HOURLY)
 #: The watches look at most this often (the feed changes on a build, minutes apart).
 WATCH_EVERY_S = 120
 #: The lineup alert's pass (engine/lineupalerts) looks at most this often.
@@ -99,7 +100,9 @@ TTL_S = {"watches": 12 * 3600, "on": 30 * 60, "last": 3 * 3600, "settled": 12 * 
          "close": 20 * 60, "lines": 3 * 3600, "closegame": 15 * 60, "news": 6 * 3600, "today": 8 * 3600,
          # A notice about the member's own membership (engine/lifecycle):
          # held overnight, still worth it the next morning.
-         "account": 20 * 3600}
+         "account": 20 * 3600,
+         # The hour's visits (engine/ownerhours): until the next hour's.
+         "hourly": 55 * 60}
 #: Held through quiet hours where the member is; the rest go at any hour
 #: (their own bet, a game they asked to be told about, a final).
 HELD = ('watches', 'clutch', 'lineup', 'karma', 'mentions', 'away', 'lines', 'closegame', 'news', 'account')
@@ -144,7 +147,7 @@ def asked(conn, user_id, topic: str) -> bool:
     of them wants a notice about their own membership (pushalerts.ACCOUNT)."""
     ensure_tables(conn)
     for (topics,) in conn.execute("SELECT topics FROM push_subs WHERE user_id = ?", (int(user_id),)):
-        if topic == PA.ACCOUNT or topic in str(topics).split(","):
+        if topic in IMPLIED or topic in str(topics).split(","):
             return True
     return False
 
@@ -833,7 +836,7 @@ def flush(conn, knock=webpush.knock, apns=webpush.apns_send, vapid: dict | None 
                 stats["held"] = stats.get("held", 0) + 1
                 continue
             if left <= 0:
-                want = [m for m in want if m["kind"] == PA.ACCOUNT]
+                want = [m for m in want if m["kind"] in IMPLIED]
                 if not want:
                     stats["held"] = stats.get("held", 0) + 1
                     continue
@@ -842,13 +845,17 @@ def flush(conn, knock=webpush.knock, apns=webpush.apns_send, vapid: dict | None 
                 if not cfg:
                     stats["skipped_apns"] += 1
                     continue
-                want = want[:left]
+                free = [m for m in want if m["kind"] == PA.HOURLY]
+                want = [m for m in want if m["kind"] != PA.HOURLY][:left] + free
                 codes = [apns(endpoint, m, cfg) for m in want]
             else:
                 codes = [knock(endpoint, k, topic=want[-1]["id"].replace(":", "-")[:32])]
             if all(c in (200, 201) for c in codes):
                 stats["sent"] += 1
-                PA.spend(conn, endpoint, len(want) if kind == "apns" else 1, today)
+                # The owner's hourly line uses up none of the day's alerts.
+                paid_for = sum(m["kind"] != PA.HOURLY for m in want)
+                if paid_for:
+                    PA.spend(conn, endpoint, paid_for if kind == "apns" else 1, today)
                 PA.counted(want)
             elif any(c in (404, 410) for c in codes) or (kind == "apns" and 400 in codes):
                 stats["gone"] += 1
@@ -881,12 +888,21 @@ def run_once(entitled=None, log=print, connect=None, now: float | None = None, w
     try:
         ensure_tables(conn)
         lineup_forget(conn)
+        # The hour's visits, to the desk and the owner's phones (engine/ownerhours): looked at every minute, so the line
+        # goes in the first minutes of the next hour; the look is one row when none has ended. Ahead of the return
+        # below: the desk keeps its hours whether or not anybody has a phone with alerts on.
+        from engine import ownerhours as _oh
+        hourly = 0
+        try:
+            hourly = _oh.hour_pass(conn, now=t)
+        except Exception as exc:                                  # noqa: BLE001 — the rest of the minute still runs
+            log(f"  ⚠️  owner's hourly visits: {type(exc).__name__}: {exc}")
         if not conn.execute("SELECT 1 FROM push_subs WHERE user_id IS NOT NULL LIMIT 1").fetchone():
             return {"messages": 0}
-        told = 0
+        told = hourly
         if t - _looked["watches"] >= WATCH_EVERY_S:
             _looked["watches"] = t
-            told = watch_pass(conn, _feed(web), entitled=entitled, now=t)
+            told += watch_pass(conn, _feed(web), entitled=entitled, now=t)
         if t - _looked["lineup"] >= LINEUP_EVERY_S:
             _looked["lineup"] = t
             from engine import lineupalerts as _la
