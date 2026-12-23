@@ -18658,18 +18658,17 @@ function anPerson() {
    page nobody has seen yet (opened behind another, or by a robot) waits
    until it is seen. An alert's tap is always a visit of its own. */
 const AN_AWAY_MS = 30 * 60000;
-const AN_VISIT_KEY = "qb.visit";
 let _anAway = null;              // the same, where storage is blocked
 function anAway(set) {
   let was = _anAway;
-  try { was = sessionStorage.getItem(AN_VISIT_KEY) || was; if (set) sessionStorage.setItem(AN_VISIT_KEY, set); } catch (e) { /* memory, then */ }
-  if (set) _anAway = set;
+  _anAway = set;
+  try { was = sessionStorage.getItem("qb.visit") || was; sessionStorage.setItem("qb.visit", set); } catch (e) { /* memory, then */ }
   return was;
 }
 const anJustOpened = () => {
   try { return performance.getEntriesByType("navigation")[0].type === "navigate"; } catch (e) { return false; }
 };
-const anGoneLong = (was) => Number(was) > 1 && Date.now() - Number(was) >= AN_AWAY_MS;
+const anGoneLong = (was) => was > 1 && Date.now() - was >= AN_AWAY_MS;
 function anVisit() {
   if (_anVisited || document.visibilityState === "hidden") return;
   _anVisited = true;
@@ -18688,12 +18687,12 @@ function anSeen() {
   anSend("visit", state.view);
   anPerson();
 }
-if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+if (document.addEventListener) {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "hidden") anSeen();
     else if (_anVisited) anAway(String(Date.now()));
   });
-  if (typeof addEventListener === "function") addEventListener("pageshow", (e) => { if (e.persisted) anSeen(); });
+  addEventListener("pageshow", (e) => { if (e.persisted) anSeen(); });
 }
 
 // The server has answered: send what waited, or drop it.
@@ -20506,59 +20505,6 @@ window.acctDelete = async function (btn) {
 
 // renderAccount is in js/account.js, loaded the first time its page opens (loadRoom).
 function renderAccount(...a) { return roomCall(renderAccount, "renderAccount", "js/account.js", "css/account.css", a); }
-
-/* A linked platform, drawn the same for both: what it is, what it is
-   linked to, and the one button that undoes it. A connect with no
-   disconnect is a setting somebody has to clear site data to change. */
-function fflLinkedHTML(title, detail, offId) {
-  return `<div class="card" style="margin-bottom:16px">
-    <div class="card-head">
-      <div><div class="player">${title}</div>
-        <div class="subtitle">${detail}</div></div>
-      <button class="btn ghost" id="${offId}">Disconnect</button>
-    </div></div>`;
-}
-
-function renderFflEspn(errMsg) {
-  const zone = document.getElementById("ffl-espn");
-  if (!zone) return;
-  const league = localStorage.getItem(ESPN_LEAGUE_KEY);
-  if (!league) {
-    zone.innerHTML = espnConnectHTML(errMsg);
-    const btn = document.getElementById("espn-connect");
-    if (btn) btn.addEventListener("click", () => {
-      const id = (document.getElementById("espn-league-id").value || "").trim();
-      // The server refuses anything that is not digits; saying so here
-      // costs a keystroke instead of a round trip and an error card that
-      // reads like the league is missing.
-      if (!/^\d{1,25}$/.test(id))
-        return renderFflEspn("A league id is the number after leagueId= in "
-                             + "your ESPN league URL — digits only.");
-      const team = (document.getElementById("espn-team-id").value || "").trim();
-      localStorage.setItem(ESPN_LEAGUE_KEY, id);
-      if (team) localStorage.setItem(ESPN_TEAM_KEY, team);
-      else localStorage.removeItem(ESPN_TEAM_KEY);
-      // Into the synced section, so linking on the phone is linking
-      // everywhere — the whole point of "connect it once".
-      acctTouch("fantasy");
-      renderFflEspn();
-    });
-    return;
-  }
-  const team = localStorage.getItem(ESPN_TEAM_KEY) || "";
-  zone.innerHTML = fflLinkedHTML(
-    `ESPN — league ${escapeHtml(league)}`,
-    `${team ? `your team id ${escapeHtml(team)} · ` : ""}public read, no `
-    + `credential stored`,
-    "ffl-espn-off");
-  const off = document.getElementById("ffl-espn-off");
-  if (off) off.addEventListener("click", () => {
-    localStorage.removeItem(ESPN_LEAGUE_KEY);
-    localStorage.removeItem(ESPN_TEAM_KEY);
-    acctTouch("fantasy");
-    renderFflEspn();
-  });
-}
 
 function menuDiagCopy(btn) {
   const box = document.querySelector(".mdg-raw");
@@ -23074,7 +23020,7 @@ function ffNorm(s) {
     .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/\s+/g, " ").trim();
 }
 
-/* ESPN, WHICH WAS BUILT AND UNREACHABLE.
+/* ESPN, WHICH WAS BUILT AND UNREACHABLE (its card is espnConnectHTML, js/account.js).
    engine/sources/espnfantasy.py has 20 passing tests, server.py routes
    /api/leaguedesk?platform=espn to it, and renderLeagueDesk has taken a
    platform argument since the day it was written. Nothing on the page
@@ -23092,29 +23038,6 @@ function ffNorm(s) {
    place somebody can find it without being told twice. */
 const ESPN_LEAGUE_KEY = "ff_espn_league";
 const ESPN_TEAM_KEY = "ff_espn_team";
-
-function espnConnectHTML(msg) {
-  return `<div class="card" style="margin-bottom:16px">
-    <div class="card-head"><div><div class="player">My league — ESPN sync</div>
-      <div class="subtitle">Read-only and no password. Paste your league id — it is the
-        number after <code>leagueId=</code> in your ESPN league URL. Your league has to be
-        set <b>Viewable by the public</b> (League Settings → Basic Settings);
-        ESPN gives no other way in without handing over an account cookie,
-        and this site does not ask for those.</div></div></div>
-    <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
-      <input id="espn-league-id" type="text" inputmode="numeric"
-        placeholder="ESPN league id"
-        style="flex:1;min-width:160px;background:var(--panel-2);color:inherit;
-        border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;font-family:inherit"/>
-      <input id="espn-team-id" type="text" inputmode="numeric"
-        placeholder="Your team id (optional)"
-        style="flex:1;min-width:150px;background:var(--panel-2);color:inherit;
-        border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;font-family:inherit"/>
-      <button class="btn" id="espn-connect">Connect</button>
-    </div>
-    ${msg ? `<div class="warning" style="margin-top:10px">${icon("warn")} ${escapeHtml(msg)}</div>` : ""}
-  </div>`;
-}
 
 /* One number from Ethan's UFC render: mark, label, value, caption.
 

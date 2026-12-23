@@ -454,6 +454,10 @@ APP_JS_BUDGET_KB = 290
 #: and its page clear of the strip, 485 B over): the Sleeper league's fetch and its two panels (sleeperGet,
 #: renderSleeperZone, renderSleeperPanel) moved to js/fantasy.js, the only file that calls them. The first visit
 #: went 393,701 -> 391,442 B.
+#: 384 kept on 2026-12-23, TRIMMED UNDER IT (visits counted by who sent them and when somebody comes back, people by the
+#: hour, and the opening question asked again when the server is busy, 838 B over): the ESPN half of the linked leagues
+#: (renderFflEspn, espnConnectHTML, fflLinkedHTML) moved to js/account.js, the only file that draws it. The first visit
+#: went 394,054 -> 393,157 B.
 BOOT_BUDGET_KB = 384
 
 

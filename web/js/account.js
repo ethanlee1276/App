@@ -4762,6 +4762,84 @@ function renderFantasyLinks() {
   renderYahooZone();
 }
 
+/* THE ESPN HALF OF THE LINKED LEAGUES, moved here on 23 December 2026 from js/app.js:
+   the Account page is the only page that draws it. */
+/* A linked platform, drawn the same for both: what it is, what it is
+   linked to, and the one button that undoes it. A connect with no
+   disconnect is a setting somebody has to clear site data to change. */
+function fflLinkedHTML(title, detail, offId) {
+  return `<div class="card" style="margin-bottom:16px">
+    <div class="card-head">
+      <div><div class="player">${title}</div>
+        <div class="subtitle">${detail}</div></div>
+      <button class="btn ghost" id="${offId}">Disconnect</button>
+    </div></div>`;
+}
+
+function renderFflEspn(errMsg) {
+  const zone = document.getElementById("ffl-espn");
+  if (!zone) return;
+  const league = localStorage.getItem(ESPN_LEAGUE_KEY);
+  if (!league) {
+    zone.innerHTML = espnConnectHTML(errMsg);
+    const btn = document.getElementById("espn-connect");
+    if (btn) btn.addEventListener("click", () => {
+      const id = (document.getElementById("espn-league-id").value || "").trim();
+      // The server refuses anything that is not digits; saying so here
+      // costs a keystroke instead of a round trip and an error card that
+      // reads like the league is missing.
+      if (!/^\d{1,25}$/.test(id))
+        return renderFflEspn("A league id is the number after leagueId= in "
+                             + "your ESPN league URL — digits only.");
+      const team = (document.getElementById("espn-team-id").value || "").trim();
+      localStorage.setItem(ESPN_LEAGUE_KEY, id);
+      if (team) localStorage.setItem(ESPN_TEAM_KEY, team);
+      else localStorage.removeItem(ESPN_TEAM_KEY);
+      // Into the synced section, so linking on the phone is linking
+      // everywhere — the whole point of "connect it once".
+      acctTouch("fantasy");
+      renderFflEspn();
+    });
+    return;
+  }
+  const team = localStorage.getItem(ESPN_TEAM_KEY) || "";
+  zone.innerHTML = fflLinkedHTML(
+    `ESPN — league ${escapeHtml(league)}`,
+    `${team ? `your team id ${escapeHtml(team)} · ` : ""}public read, no `
+    + `credential stored`,
+    "ffl-espn-off");
+  const off = document.getElementById("ffl-espn-off");
+  if (off) off.addEventListener("click", () => {
+    localStorage.removeItem(ESPN_LEAGUE_KEY);
+    localStorage.removeItem(ESPN_TEAM_KEY);
+    acctTouch("fantasy");
+    renderFflEspn();
+  });
+}
+
+function espnConnectHTML(msg) {
+  return `<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><div><div class="player">My league — ESPN sync</div>
+      <div class="subtitle">Read-only and no password. Paste your league id — it is the
+        number after <code>leagueId=</code> in your ESPN league URL. Your league has to be
+        set <b>Viewable by the public</b> (League Settings → Basic Settings);
+        ESPN gives no other way in without handing over an account cookie,
+        and this site does not ask for those.</div></div></div>
+    <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+      <input id="espn-league-id" type="text" inputmode="numeric"
+        placeholder="ESPN league id"
+        style="flex:1;min-width:160px;background:var(--panel-2);color:inherit;
+        border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;font-family:inherit"/>
+      <input id="espn-team-id" type="text" inputmode="numeric"
+        placeholder="Your team id (optional)"
+        style="flex:1;min-width:150px;background:var(--panel-2);color:inherit;
+        border:1px solid var(--border);border-radius:var(--radius);padding:9px 12px;font-family:inherit"/>
+      <button class="btn" id="espn-connect">Connect</button>
+    </div>
+    ${msg ? `<div class="warning" style="margin-top:10px">${icon("warn")} ${escapeHtml(msg)}</div>` : ""}
+  </div>`;
+}
+
 function renderFflSleeper(errMsg) {
   const zone = document.getElementById("ffl-sleeper");
   if (!zone) return;

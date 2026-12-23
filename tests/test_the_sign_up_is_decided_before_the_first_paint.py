@@ -44,7 +44,7 @@ def test_boot_guesses_the_wall_only_for_a_device_that_will_land_on_it():
 
 
 def test_the_server_answer_takes_the_guess_off_in_the_same_task():
-    start = APP.index("  paidReturnWait().then((paid) => paywallCheck(1).then((walled) => {\n")
+    start = APP.index("  paidReturnWait().then((paid) => paywallCheckBoot().then((walled) => {\n")
     code = [ln.strip() for ln in APP[start:start + 600].splitlines()[1:6] if not ln.strip().startswith("//")]
     assert code[0] == 'document.documentElement.classList.remove("walled", "on-wall");', code
     # and it learns whether this site walls at all, so a site with the wall off stops the guess (qb_nowall)

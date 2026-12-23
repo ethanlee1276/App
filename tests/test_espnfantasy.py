@@ -314,7 +314,8 @@ def test_unmapped_scoring_reaches_the_page():
 def _app():
     return open(os.path.join(ROOT, "web", "js", "fantasy.js"),
                 encoding="utf-8").read() + "\n" + open(os.path.join(ROOT, "web", "js", "app.js"),
-                encoding="utf-8").read()
+                encoding="utf-8").read() + "\n" + open(os.path.join(ROOT, "web", "js", "account.js"),
+                encoding="utf-8").read()          # its card moved there on 23 December 2026
 
 
 def _fn(src, name):
