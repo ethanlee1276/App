@@ -234,3 +234,41 @@ a pick, one standard error; the NFL from week 13, the others from 4 December):
   some thirty splits looks like by chance.
 - **The college sims' passer fix, first real games:** 6 passers in 2 games, 16.5 simulated throws each against 16.1
   real (13.2 against 25.1 over the 47 before).
+
+## Why the NBA's report picks slipped (23 December 2026)
+
+Public record to 22 December, 15 November on, one flat stake a pick, one standard error. Split at 4 December, when a
+report's picks became its parlays' legs. An independent recount of the first draft of this section corrected it.
+
+| | picks | won | needed | our chance | return | our chance expected |
+|---|---|---|---|---|---|---|
+| before | 804 | 65.5% | 66.5% | 62.9% | -1.6% (2.5) | -5.3% |
+| since | 1,006 | 64.2% | 66.9% | 63.9% | -4.3% (2.3) | -4.5% |
+
+- **The slide itself is not shown.** The drop is 2.7 points; resampling whole days puts it between -9.6 and +5.5.
+- **The picks hit what we say, at prices that need more.** Since the change they won 64.2% where we said 63.9%, and the
+  prices needed 66.9%. By our own number they were always due to lose about 4.5%; before the change they ran ahead of it.
+  A report seats its likeliest picks, and nothing in it asks whether the price pays for the chance. The other leagues'
+  picks have beaten what our chance expected since the change (NFL -0.4% against -4.6%, college +0.9% against -5.8%,
+  hockey +1.7% against -2.5%); the NBA's have not.
+- **Rebound overs carry the loss, and that is not proven either.** They took 36 of the 43 units lost since: 466 at -7.8%
+  (3.3), won 62.7%, needed 67.7%; the other picks 540 at -1.2% (3.1). Before the change they were the better half (188
+  at +2.1%), and their own drop runs from -19.6 to +0.8. Every rebounds over priced -150 or shorter, each bet once:
+  -3.0% before (942; +0.1% without the one week of 16 November) and -7.4% since (633).
+- **How they came to be 55% of the picks:** 23% before, 38% from 4 to 14 December (the picks had become legs), 55% from
+  15 December (the steals and blocks unders and the threes overs came off). The return did not move with the second
+  step: -4.4% from 4 to 14 December, -4.2% after it.
+- **What would take their seats is not shown to be better.** Players on no report whom we rated 60% or better: +5.7% (219)
+  before, -9.7% (146) since. Each day's board seated again by chance, without rebound overs: +0.2% against -1.3% before,
+  -2.6% against -3.0% since, on 500 picks where there were 816.
+- **Seating by price instead of chance is no rule yet:** with a floor of 55% it gave +0.1% and -0.2%, with 57% -4.8% and
+  -1.4%, with 60% -2.1% and -3.2%.
+- **Tickets, the set standing at game start:** three-leg +13.0% at our take price and -8.0% at the legs' own prices
+  multiplied (660), two-leg +6.1% and -9.3% (632). Every graded version of a three-leg ticket: -4.9% at our take price.
+
+A switch that kept rebound overs off the tickets was built and dropped the same day: it would have taken about half the
+NBA's report picks away for a gain the record does not show.
+
+**The test, set before the results:** count the NBA reports' rebound overs from 23 December. At 250 settled, if they
+return under -3% and at least 5 points a bet less than the other NBA report picks over the same days, put taking them
+off the tickets to the owner. If not, leave them alone.
