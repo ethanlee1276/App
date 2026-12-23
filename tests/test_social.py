@@ -549,7 +549,7 @@ def test_the_export_carries_your_words_and_never_your_friends():
 
 def _handles(conn, a, b):
     from engine import socialfeed as SF
-    assert SF.profile_set(conn, a, "ethan", "")[0] == SF.profile_set(conn, b, "sam", "")[0] == 200
+    assert SF.profile_set(conn, a, "rowan", "")[0] == SF.profile_set(conn, b, "sam", "")[0] == 200
 
 
 def test_a_nickname_is_yours_alone_and_reads_through_everywhere():
@@ -566,11 +566,11 @@ def test_a_nickname_is_yours_alone_and_reads_through_everywhere():
     _, t = SOC.thread(conn, a, b)
     assert t["friend"] == "The Sharp One" and t["username"] == "sam"
     assert SOC.inbox(conn, a)["shares"][0]["from"] == "The Sharp One"
-    # THE OTHER DIRECTION NEVER SEES IT: sam still reads ethan's real
+    # THE OTHER DIRECTION NEVER SEES IT: sam still reads rowan's real
     # name, and nothing sam can fetch says a label exists at all.
-    assert SOC.threads(conn, b)[0]["name"] == "ethan"
+    assert SOC.threads(conn, b)[0]["name"] == "rowan"
     _, tb = SOC.thread(conn, b, a)
-    assert tb["friend"] == "ethan"
+    assert tb["friend"] == "rowan"
 
 
 def test_a_stranger_cannot_be_labelled_and_empty_clears():

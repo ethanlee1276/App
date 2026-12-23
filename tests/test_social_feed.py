@@ -145,7 +145,7 @@ def test_posting_a_bet_never_says_what_is_on_the_paid_board():
     do not hold, a post that went up for one we do. The composer's own picker already searched the public board."""
     conn, (a, *_) = _db()
     d = _board_dir()
-    SF.profile_set(conn, a, "ethan", "")
+    SF.profile_set(conn, a, "rowan", "")
     guess = dict(_leg(PROP_PAID), player="Not A Player")
     began = dict(PROP_PAID, player="Began Already", kickoff="2020-01-01T00:00:00Z")
     full = json.loads((d / "built" / "recommendations.json").read_text())
