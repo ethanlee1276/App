@@ -916,7 +916,10 @@ def redact(payload: dict, name: str = "") -> dict:
         if n:
             locked[f"{rows[0]}[].fields"] = n
     if locked:
-        out["locked"] = locked
+        # A board already sealed keeps the counts it carries. When a new key becomes a paid one, the first restart
+        # seals it over a sealed file, and a free reader's page forgot there were picks to unlock until the next build.
+        was = payload.get("locked")
+        out["locked"] = {**(was if isinstance(was, dict) else {}), **locked}
         out["locked_reason"] = "subscription"
     return out
 

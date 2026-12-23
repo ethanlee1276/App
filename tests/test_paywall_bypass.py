@@ -402,6 +402,10 @@ def test_sealing_a_sealed_board_keeps_its_disclosure_intact():
     twice = gate.redact(once, "cfb.json")
     assert once["locked"] == {"game_bets": 2, "cfb.pass_list": 1}
     assert twice == once, "re-sealing changed a correctly sealed board"
+    # A key made a paid one later is sealed over the sealed file at the next restart, and forgets nothing.
+    later = gate.redact(dict(once, qb_scenarios=[{"p": 1}, {"p": 2}, {"p": 3}]), "cfb.json")
+    assert later["locked"] == {"game_bets": 2, "cfb.pass_list": 1, "qb_scenarios": 3}, later["locked"]
+    assert later["qb_scenarios"] == []
 
 
 def test_redaction_does_not_descend_into_the_rows_of_free_keys():
