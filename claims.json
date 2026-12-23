@@ -4,7 +4,8 @@
     "engine/gamereport.py",
     "engine/valuepick.py",
     "tests/test_a_report_names_its_games_value_picks.py",
-    "tests/test_a_report_says_which_pick_to_bet_alone.py"
+    "tests/test_a_report_says_which_pick_to_bet_alone.py",
+    "tests/test_silent_failures.py"
   ],
   "claude/ignore-crypto-data": [
     ".gitignore",
