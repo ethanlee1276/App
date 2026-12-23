@@ -85,6 +85,7 @@
     "tests/test_the_venue_heads_the_proof_pages.py",
     "web/js/boot.js",
     "web/js/detail.js",
+    "web/js/simgame.js",
     "web/sw.js"
   ],
   "codex/campaign-pipeline": [
