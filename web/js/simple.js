@@ -319,11 +319,13 @@ function sfFillBets(host) {
 function sfMore(host) {
   const list = host.querySelector(".sf-list");
   if (!list) return;
-  const from = list.querySelectorAll(".sf-card:not(.sf-top)").length;
-  const next = _sf.order.slice(from, from + SF_PAGE);
-  if (!next.length) return;
+  // The next ones still to start: the order may be from before a start (a change waiting behind the button).
+  const next = [];
+  while (next.length < SF_PAGE && _sf.shown < _sf.order.length) {
+    const x = _sf.order[_sf.shown++];
+    if (!sfStarted(x.c)) next.push(x);
+  }
   list.insertAdjacentHTML("beforeend", next.map(sfCardHTML).join(""));
-  _sf.shown = from + next.length;
   sfFillBets(list);
   const end = host.querySelector(".sf-end");
   if (end) end.hidden = _sf.shown < _sf.order.length;
@@ -387,6 +389,7 @@ async function renderSimple(opts = {}) {
   if (opts.background) {
     const sub = host.querySelector(".sf-age");
     if (sub) sub.textContent = sfAge(feed);
+    sfArm();
     // THE SAME CARDS DRAW NOTHING: the file is rewritten every cycle, but a redraw is only for a change a reader
     // can see (a card in or out, a price or a chance moved).
     if (sig === _sf.seen) return;
@@ -394,7 +397,7 @@ async function renderSimple(opts = {}) {
     // into the feed, the change waits behind a button at the top, as a feed app's new posts do; back at the top,
     // the next refresh draws it.
     const pill = host.querySelector(".sf-new");
-    if (pill && window.scrollY > SF_HOLD_Y) { pill.hidden = false; return; }
+    if (pill && window.scrollY > SF_HOLD_Y) { pill.hidden = false; sfNoBets(host); return; }
   }
   _sf.order = order;
   _sf.bets = [];
@@ -436,15 +439,33 @@ function sfNextWords(feed) {
           "Picks and parlays land here as each league’s board builds."].filter(Boolean).join(" ");
 }
 
+/* A card that stays under a reader's thumb past its start offers no bet any more (24 December 2026; the owner: "those
+   parlays are still showing as able too bet"): its button goes, the card where it is. */
+function sfNoBets(host) {
+  const gone = new Set(_sf.order.filter((x) => sfStarted(x.c)).map((x) => String(x.c.id || "")));
+  host.querySelectorAll("[data-sf-id]").forEach((el) => {
+    if (!gone.has(el.dataset.sfId) || el.dataset.sfOff) return;
+    el.dataset.sfOff = "1";
+    const acts = el.querySelector(".sf-acts");
+    if (!acts) return;
+    // The row keeps its height: what the reader is looking at does not move.
+    acts.style.minHeight = `${acts.offsetHeight}px`;
+    [...acts.children].forEach((b) => { if (!b.classList.contains("sf-open")) b.remove(); });
+    acts.insertAdjacentHTML("afterbegin", `<span class="sf-line">Its game has started: no longer up to bet</span>`);
+  });
+}
+
+/* Looked at again every SF_POLL_MS, and as the next card on the page starts. */
 function sfArm() {
   clearTimeout(_sf.timer);
+  const next = Math.min(..._sf.order.map((x) => Date.parse(x.c.starts_at || "")).filter((t) => t > Date.now()));
   _sf.timer = setTimeout(async () => {
     _sf.timer = null;
     if (state.view !== "simple") return;
     if (document.hidden) { sfArm(); return; }
     await sfLoad(true);
     if (state.view === "simple") renderSimple({ background: true, keep: true });
-  }, SF_POLL_MS);
+  }, Math.min(SF_POLL_MS, next - Date.now() + 500));
 }
 
 document.addEventListener("click", (e) => {

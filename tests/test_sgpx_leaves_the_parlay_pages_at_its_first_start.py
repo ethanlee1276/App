@@ -181,10 +181,13 @@ def test_in_a_browser_a_started_ticket_is_gone_and_one_goes_as_its_game_starts()
                     # The today list names the likeliest one still open; the tabs list every one.
                     want = ["Starting"] if "today" in sel else ["Starting", "Later"]
                     assert before == want, (hash_, sel, before)
-                    # To a second past its start, before any refresh of the board is due: the page's own clock.
+                    # To five seconds past its start (the scoreboard is asked first, and the page waits for a still
+                    # moment), before any refresh of the board is due: the page's own clock.
                     left = (now + dt.timedelta(seconds=25)).timestamp() * 1000 - page.evaluate("Date.now()")
                     assert left > 0, left
-                    page.clock.run_for(int(left) + 1000)
+                    page.clock.run_for(int(left) + 3500)
+                    page.wait_for_timeout(200)
+                    page.clock.run_for(1500)
                     page.wait_for_timeout(200)
                     after = page.evaluate(seen, sel)
                     assert "Starting" not in after and ("Later" in after or "today" in sel), (hash_, sel, after)

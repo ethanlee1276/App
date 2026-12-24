@@ -64,11 +64,12 @@
      how it went, but there is nothing left to bet, so no "Bet it". */
   let CLOSED = false;
   //: …or started by the reader's own clock, before the build that says so (24 December 2026). The clock speaks for a
-  //: day: an older board is the build's to say.
+  //: day: an older board is the build's to say; and a fresh scoreboard still before the start outranks it, for a late
+  //: tip (app.js gameKickedOff).
   const begun = (g) => {
     const t = g && typeof gameStartMs === "function" ? gameStartMs(g) : null;
     const ago = Number.isFinite(t) ? Date.now() - t : -1;
-    return ago >= 0 && ago < 864e5;
+    return ago >= 0 && ago < 864e5 && (typeof gameKickedOff !== "function" || gameKickedOff(g));
   };
   /* AN SGPX TICKET IS FOR BETTING UNTIL THE FIRST OF ITS GAMES STARTS (engine/sgpx ``starts_at``; 24 December 2026;
      the owner: "they need to be removed when the games start"). A set's blocks without the tickets already begun:
@@ -119,7 +120,7 @@
       const box = el.closest("[data-until-box]");
       el.remove();
       if (box && !box.querySelector("[data-until]")) {
-        box.innerHTML = `<p class="gr-note">These parlays’ games have started, so there is none here to bet now. Follow them on the Live tab.</p>`;
+        box.innerHTML = `<p class="gr-note">These parlays’ games have started, so there is none here to bet now. The Live tab follows them through their games; the Record has them after.</p>`;
       }
     });
   }

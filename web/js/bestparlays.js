@@ -121,7 +121,8 @@ const bpStarted = (g) => {
   if (s === "live" || s === "final") return true;
   const t = g && typeof gameStartMs === "function" ? gameStartMs(g) : null;
   const ago = Number.isFinite(t) ? Date.now() - t : -1;
-  return ago >= 0 && ago < 864e5;
+  // …and past its printed start it stays while a fresh scoreboard says the ball is not up (app.js gameKickedOff).
+  return ago >= 0 && ago < 864e5 && (typeof gameKickedOff !== "function" || gameKickedOff(g));
 };
 
 // WHEN THE NEXT GAME'S PARLAYS POST, in the reader's zone (step ABF): its clock, and its day as well when that
@@ -255,7 +256,8 @@ function bpSgpxCardHTML(row, n) {
   // A day ticket says what it is (Ethan, 8 December: "I'm just confused on what they are"): its legs span the day's
   // start windows and it posts with the first, so a later game's legs are picked before that game posts its own.
   const sw = startWord(state.sport);
-  const where = e.day ? `Across ${e.label}’s ${sw.replace(" ", "-")} windows · posted with the first`
+  const where = t.later ? `From ${e.label}’s later games · posted after the first ones started`
+    : e.day ? `Across ${e.label}’s ${sw.replace(" ", "-")} windows · posted with the first`
     : `${sw[0].toUpperCase()}${sw.slice(1)} ${e.label}`;
   const ob = t.one_book || {};
   return `<article class="bp-card">
@@ -362,15 +364,28 @@ function bpSectionHTML(rows, kind, sport, section) {
 }
 
 /* THE PAGE KEEPS ITS OWN CLOCK: drawn again when the next game on it starts, so its tickets go then and not at the
-   next build or the next visit. */
+   next build or the next visit. The scoreboard is asked first (app.js tipWatch: a late tip is not a start yet), and the
+   page is never redrawn under a moving thumb (app.js whenStill): the cards leave where the reader is standing. */
 let _bpClock = null;
 function bpWatch(d, host, sgpx) {
   clearTimeout(_bpClock);
-  const at = (d.games || []).map((g) => (typeof gameStartMs === "function" ? gameStartMs(g) : null))
+  const mine = new Set(((d.game_parlays || {}).games || []).map((x) => `${x.away}@${x.home}`));
+  const at = (d.games || []).filter((g) => mine.has(`${g.away}@${g.home}`))
+    .map((g) => (typeof gameStartMs === "function" ? gameStartMs(g) : null))
     .concat(sgpx.map((r) => Date.parse(r.t.starts_at))).filter((t) => Number.isFinite(t) && t > Date.now());
+  if (!at.length) return;
+  const draw = async () => {
+    if (!host.offsetParent || state.data !== d) return;
+    const place = typeof placeHold === "function" ? placeHold() : null, was = state.quiet;
+    state.quiet = true;
+    try { await renderBestParlays(); } finally { state.quiet = was; }
+    if (place) placeKeep(place);
+  };
   // A wait past what a timer holds (24 days) would fire at once.
-  if (at.length) _bpClock = setTimeout(() => { if (host.offsetParent) renderBestParlays(); },
-    Math.min(Math.min(...at) - Date.now() + 500, 2 ** 31 - 1));
+  _bpClock = setTimeout(() => {
+    if (typeof tipWatch === "function") tipWatch();
+    _bpClock = setTimeout(() => (typeof whenStill === "function" ? whenStill("bestparlays", draw) : draw()), 2500);
+  }, Math.min(Math.min(...at) - Date.now() + 500, 2 ** 31 - 1));
 }
 
 async function renderBestParlays() {
@@ -427,7 +442,7 @@ async function renderBestParlays() {
   const sgNext = (((d.sgpx || {}).slots || []).find((e) => e && e.next_note) || {}).next_note || "";
   const sgGone = sgPosted - bpSgpxRows(d, "twos").length - bpSgpxRows(d, "threes").length;
   const foot = [waiting, started ? `${plural(started, "game")} already under way ${started === 1 ? "is" : "are"} not listed` : "",
-                sgGone > 0 ? `${plural(sgGone, "SGPX ticket")} whose first game has started ${sgGone === 1 ? "is" : "are"} on the Live tab, not here` : "",
+                sgGone > 0 ? `${plural(sgGone, "SGPX ticket")} whose first game has started ${sgGone === 1 ? "is" : "are"} on the Live tab, then the Record` : "",
                 left.gone ? `${plural(left.gone, "ticket")} with a leg no book lists now ${left.gone === 1 ? "is" : "are"} left off` : ""]
     .filter(Boolean).join(" · ");
   if (sub) sub.textContent = "— every report parlay, ranked best to worst";
@@ -444,7 +459,7 @@ async function renderBestParlays() {
        <p class="bp-lead">Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a ${startWord(state.sport).replace(" ", "-")} window’s tickets post once its games have posted their picks, the day’s with its first games and again from the later ones as games start. One book that has every leg first, then our chance of the whole ticket.</p>
        ${sg.map((r, i) => bpSgpxCardHTML(r, i + 1)).join("")}`
     : sgGone > 0
-    ? `<p class="bp-lead">Every SGPX parlay posted so far has a game that has started, so there is none to bet now. Follow them on the Live tab.${
+    ? `<p class="bp-lead">Every SGPX parlay posted so far has a game that has started, so there is none to bet now. The Live tab follows them through their games; the Record has them after.${
       sgNext ? ` ${escapeHtml(sgNext)}.` : ""}</p>`
     : "";
   const al2 = bpAllRows(d, "twos"), al3 = bpAllRows(d, "threes");

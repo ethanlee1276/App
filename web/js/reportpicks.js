@@ -212,10 +212,11 @@ const rpSgpxOpen = (t) => !!t && !t.begun && !(Date.parse(t.starts_at) <= Date.n
 function rpSgpxTodayHTML(d) {
   // The likeliest of each kind a window (the day's first): a phone's screen, not every ticket; the tab has them all.
   const rows = [];
-  let all = 0;
+  let all = 0, until = "";
   ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at).forEach((e) => ["props", "props2", "tds", "tds2"].forEach((k) => {
     const open = (e[k] || []).map((t, i) => ({ e, k, t, n: i + 1 })).filter((r) => rpSgpxOpen(r.t));
     all += open.length;
+    open.forEach((r) => { if (String(r.t.starts_at || "") > until) until = String(r.t.starts_at); });
     if (open[0]) rows.push(open[0]);
   }));
   if (!rows.length) return "";
@@ -223,13 +224,15 @@ function rpSgpxTodayHTML(d) {
     <h4 class="rpk-top-h">SGPX parlays<span>our strongest picks from different games, combined</span></h4>
     ${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx"${
       t.starts_at ? ` data-until="${escapeAttr(t.starts_at)}"` : ""}>
-        <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(e.day ? `Across ${e.label}’s ${startWord(state.sport).replace(" ", "-")} windows`
+        <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(t.later ? `From ${e.label}’s later games`
+          : e.day ? `Across ${e.label}’s ${startWord(state.sport).replace(" ", "-")} windows`
           : `${startWord(state.sport)} ${e.label}`)}</span>
         <span class="rpk-top-legs">${(t.legs || []).map((l) => rpBetWords(l)).join(" + ")}</span>
         <span class="rpk-top-p"><b>${Math.round(100 * Number(t.joint))}%</b> by our numbers${t.take_words
           ? ` · take it at ${escapeHtml(t.take_words)} or better` : ""}</span>
       </button>`).join("")}
-    ${all > rows.length ? `<button type="button" class="btn ghost rpk-sgpx-all" data-rpk-tab="sgpx">All ${all} SGPX tickets ›</button>` : ""}
+    ${all > rows.length ? `<button type="button"${until ? ` data-until="${escapeAttr(until)}"` : ""
+      } class="btn ghost rpk-sgpx-all" data-rpk-tab="sgpx">All ${all} SGPX tickets ›</button>` : ""}
   </section>`;
 }
 
@@ -924,7 +927,7 @@ async function renderReportPicks() {
     : sgpxSlots.map((e, i) => `<div class="rpk-sgpx"><div class="rr-head">${escapeHtml(e.day
         ? `${e.label || ""}’s games, all day` : `Kickoff ${e.label || ""}`)}</div>
         <div data-rpk-sgpx="${i}"></div></div>`).join("");
-  const sgpxDone = !locked && sgpxPosted.length ? `<p class="set-note">Every SGPX parlay posted so far has a game that has started, so there is none to bet now. Follow them on the Live tab.</p>` : "";
+  const sgpxDone = !locked && sgpxPosted.length ? `<p class="set-note">Every SGPX parlay posted so far has a game that has started, so there is none to bet now. The Live tab follows them through their games; the Record has them after.</p>` : "";
   host.innerHTML = `${paper}${subtabbedHTML("reportpicks", [
       ["today", "Today’s picks", "Every game’s picks, then its parlays and pairs", `<div data-rpk-slate></div>${today}`],
       ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined",
