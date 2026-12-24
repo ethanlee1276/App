@@ -26,6 +26,7 @@
     "tests/test_the_best_parlays_are_ranked_on_their_own_page.py",
     "tests/test_the_parlays_page_lists_every_games_tickets_by_game.py",
     "tests/test_the_simple_view_leads_with_sgpx.py",
+    "tests/test_the_win_back_line.py",
     "web/css/bestparlays.css",
     "web/css/simple.css",
     "web/js/app.js",
