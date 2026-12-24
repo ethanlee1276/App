@@ -709,7 +709,7 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
         likelier here."""
         legs, least = [], LEG_FLOOR if POOLS[kind] == "props" else 0.0
         for x in ahead:
-            game, at = _label(x), posts[_label(x)]
+            at = posts[_label(x)]
             if at is not None and (not early or at <= now):
                 continue
             mine_now = legs_in(x, kind)
