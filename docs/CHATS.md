@@ -54,21 +54,30 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-24, 04:00 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
+### 2026-12-24, 05:00 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
 
 The owner's request, every sport: "those parlays are still showing as able too bet on the parlay pages so they need to
-be removed when the games start and new parlays can replace them if there is later games in the day", chosen "just how
-we select the other parlays and picks", with the timing worked out. Commits `f6201260`, `164e803e` and the docs beside
-them. Pushed in the evening's games because the owner asked for it at once.
+be removed when the games start and new parlays can replace them if there is later games in the day", filled "with other
+game report parlays and picks just how we select the other parlays and picks, I don't want too just force random
+parlays", with the timing worked out. Commits `f6201260` to the one with this entry. Pushed at once because the owner
+asked for it at once.
 
-- **What a user sees:** an SGPX parlay is off the Parlays page, Report Picks and the game reports the moment its first
-  game starts, by the reader's own clock, on a page left open too. The Live tab still follows it and the Record still
-  grades it. When none is left to bet, the page says so and when the next ones are due. A game's own report parlays
-  lose their Bet it button at the start the same way.
-- **New ones:** once one of the day's windows has started and every game of the next has posted its own picks (75
-  minutes before an NFL game, 90 before the others), the day's SGPX are topped back up to three of each kind from the
-  games still to start. The same picks, rules and caps as the day's first ones; a leg its report did not pick is never
-  used, and when nothing qualifies nothing posts. One set a window started, none within 20 minutes of a start.
+- **What a user sees:** an SGPX parlay is off the Parlays page, Report Picks and the game reports at the listed start
+  of its first game, by the reader's own clock, on a page left open too. In the Simple view a card somebody is scrolled
+  past keeps its place and loses its Bet it button. The Live tab still follows it and the Record still grades it. When
+  none is left to bet, the page says so, and when the next ones are due. A game's own report parlays leave the same way,
+  waiting for a late tip when the scoreboard says the ball is not up yet.
+- **New ones:** once one of the day's windows has started, the day's SGPX are topped back up to three of each kind from
+  the games still to start: the reports' own posted picks, the same rules and caps as the day's first ones. Never a leg
+  a report only filled a ticket with, one under 60%, a player ruled out since, a number the books have left, the other
+  side of an open ticket, or a leg already on two of the day's tickets of that kind. When nothing qualifies nothing
+  posts. Each says "From Saturday's later games" on its card.
+- **The timing:** a game posts its picks 75 minutes before an NFL kickoff and 90 before the others, so the ones already
+  posted are used first; a ticket waits for a game about to post when that leaves half an hour to bet it; a game that
+  posts too late for that (Sunday night's beside a 4:05 kickoff) gives its leg as built now, beside one that has
+  posted, and the ticket says so. None posts within 15 minutes of a start.
+- **How many:** replayed on 14 kinds of day, 5 to 8 on an NFL or a three-window day, 12 on a busy NBA night, 18 on a
+  college football Saturday, 51 on a 40-game college basketball Saturday.
 - **On the record:** they are graded with the day's SGPX, marked "later" in the ledger's `fill` column, so the two can
   be read apart (docs/RUN_NEXT.md 01l). Off without a push: QB_SGPX_LATER=off (01l has the command).
 - **For the owner:** the list of what is waiting is at the top of docs/WHEN_YOU_ARE_HOME.md.

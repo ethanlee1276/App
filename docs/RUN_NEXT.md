@@ -985,7 +985,7 @@ cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ## 01l. A few days after 24 December: how the SGPX parlays from later games are doing (read-only), and their off switch
 
 Since 24 December an SGPX parlay leaves the parlay pages when its first game starts, and new ones post from the games
-later that day once those have posted their own picks. This prints, league by league, the day's first tickets beside the
+later that day, chosen from the reports' own picks as the day's first ones are. This prints, league by league, the day's first tickets beside the
 later ones: how many are settled, won and lost, and the units. It opens the record for reading only. Paste it back.
 
 ```bash

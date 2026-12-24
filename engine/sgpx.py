@@ -94,8 +94,9 @@ removed when the games start"). A posted entry stays on the board through its ga
 (15 December, the end of `attach`), and the picking pages drew every posted entry, a Bet it button and all, hours
 after no book would take it. Now each ticket says when the first of its games starts (``starts_at``, read again off the
 board each build, so a moved start moves it), and one already past it is ``begun``. The Parlays page, Report Picks and a
-game's report leave a ticket out from that moment by the reader's own clock, so it goes at the tip and not at the next
-build (web/js/bestparlays.js, reportpicks.js, report.js); the Live tab and the Record keep it.
+game's report leave a ticket out from that moment by the reader's own clock, so it goes at the listed start, a late tip
+or not, and not at the next build (web/js/bestparlays.js, reportpicks.js, report.js); the Live tab and the Record keep
+it.
 
 AND NEW ONES FROM THE LATER GAMES TAKE THEIR PLACE (24 December 2026; the owner: "new parlays can replace them if there
 is later games in the day that can be parlayed with other later games in the day", then "fill with other game report
@@ -118,17 +119,17 @@ tickets are topped back up to PER_KIND a kind still to be bet (`later_tickets`),
     waited for where its picks, or any other game's, will be up with LATER_ROOM_MIN left to bet the ticket (a build may
     be BUILD_GAP_MIN away): a college Saturday's 3:30 games wait for the 4:00 one's. One that posts too late for that
     (Sunday night's beside a 4:05 kickoff) gives its leg as built now, beside at least one that has posted, and the
-    ticket says so. On the record to 24 December the day's three-leg tickets, which carry such legs, hit 277 of 396 legs and the
-    windows' 498 of 724. While everything left waits, the page says for which games and about when (``next_note``), and
-    only where two windows' games will still be there to combine.
+    ticket says so. On the record to 24 December the day's three-leg tickets, which carry such legs, hit 277 of 396
+    legs and the windows' 498 of 724. While everything left waits, the page says for which games and about when
+    (``next_note``), and only where two windows' games will still be there to combine.
   * WITH TIME TO BET THEM. A ticket whose first start is LATER_ROOM_MIN away or more goes ahead of one with less, and
     none posts within LATER_LEAD_MIN of a start.
   * ONE SET A WINDOW STARTED: no more than PER_KIND of a kind are open at once or go up between one window's start and
     the next (and as many again from games that could not wait for the next window's picks).
 
 Replayed at every build phase 10, 13 and 15 minutes apart on 14 kinds of day (24 December 2026): 5 or 6 new tickets on a
-three-window day, 12 on an NBA night of 7:00 to 9:30 tips or a Christmas five, 18 on a college football Saturday, about
-50 on a 40-game college basketball Saturday that goes on nine hours; none without a set, and no time said that was not
+three-window day, 12 on an NBA night of 7:00 to 9:30 tips, 16 on a Christmas five, 18 on a college football Saturday, 51
+on a 40-game college basketball Saturday that goes on nine hours; none without a set, and no time said that was not
 kept.
 
 A ticket once posted never changes, as before. They are journaled with the day's (DAY_SOURCES), each marked ``later``.
