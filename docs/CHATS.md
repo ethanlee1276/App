@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-24, 05:15 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
+### 2026-12-24, 11:40 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
 
 The owner's request, every sport: "those parlays are still showing as able too bet on the parlay pages so they need to
 be removed when the games start and new parlays can replace them if there is later games in the day", filled "with other
