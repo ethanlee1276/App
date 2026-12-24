@@ -123,6 +123,8 @@ def test_in_a_browser_a_lapsed_member_sees_what_they_missed():
                 page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
                 page.route("**/api/account/me*", ful(json.dumps(me)))
                 page.route("**/api/billing/status*", ful(json.dumps(bill)))
+                # The page asks for the slim copy first: one another test left in web/data must not stand in for this one.
+                page.route("**/data/record_head.json*", lambda r: r.fulfill(status=404, body=""))
                 page.route("**/data/record.json*", ful(json.dumps(rec)))
                 page.add_init_script("try{localStorage.setItem('qb_intro_v1','1');}catch(e){}")
                 page.goto(f"http://127.0.0.1:{port}/index.html#paywall", wait_until="load")
