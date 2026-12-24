@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-24, 05:00 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
+### 2026-12-24, 05:15 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
 
 The owner's request, every sport: "those parlays are still showing as able too bet on the parlay pages so they need to
 be removed when the games start and new parlays can replace them if there is later games in the day", filled "with other
@@ -64,18 +64,20 @@ asked for it at once.
 
 - **What a user sees:** an SGPX parlay is off the Parlays page, Report Picks and the game reports at the listed start
   of its first game, by the reader's own clock, on a page left open too. In the Simple view a card somebody is scrolled
-  past keeps its place and loses its Bet it button. The Live tab still follows it and the Record still grades it. When
+  past keeps its place and loses its Bet it button, at once on coming back to a phone that slept through the start. A
+  page redraws at the start, never while it is being scrolled, and what the reader is on stays where it is. The Live tab still follows it and the Record still grades it. When
   none is left to bet, the page says so, and when the next ones are due. A game's own report parlays leave the same way,
   waiting for a late tip when the scoreboard says the ball is not up yet.
 - **New ones:** once one of the day's windows has started, the day's SGPX are topped back up to three of each kind from
   the games still to start: the reports' own posted picks, the same rules and caps as the day's first ones. Never a leg
-  a report only filled a ticket with, one under 60%, a player ruled out since, a number the books have left, the other
+  a report only filled a ticket with, one under 60%, a player ruled out since or taken down by the books, a number they have left, the other
   side of an open ticket, or a leg already on two of the day's tickets of that kind. When nothing qualifies nothing
   posts. Each says "From Saturday's later games" on its card.
 - **The timing:** a game posts its picks 75 minutes before an NFL kickoff and 90 before the others, so the ones already
   posted are used first; a ticket waits for a game about to post when that leaves half an hour to bet it; a game that
   posts too late for that (Sunday night's beside a 4:05 kickoff) gives its leg as built now, beside one that has
-  posted, and the ticket says so. None posts within 15 minutes of a start.
+  posted, and the ticket says so. None posts within 15 minutes of a start, and the page names a time only for games
+  the books have priced props in.
 - **How many:** replayed on 14 kinds of day, 5 to 8 on an NFL or a three-window day, 12 on a busy NBA night, 18 on a
   college football Saturday, 51 on a 40-game college basketball Saturday.
 - **On the record:** they are graded with the day's SGPX, marked "later" in the ledger's `fill` column, so the two can
@@ -83,7 +85,8 @@ asked for it at once.
 - **For the owner:** the list of what is waiting is at the top of docs/WHEN_YOU_ARE_HOME.md.
 - **Other chats:** engine/sgpx.py `attach` can now add tickets to a posted `day:` entry (each carries `later` and
   `posted_at`); a posted ticket itself still never changes. engine/gameparlays.py marks a leg its report did not pick
-  `filler`.
+  `filler`. web/js/report.js `startWatch(view, times, draw)` is the one clock the Parlays page, Report Picks and a
+  game's page redraw by as games start; web/js/app.js `tipWatch` (a late tip) now waits for a still page too.
 
 ### 2026-12-23, 22:30 UTC · The main chat · the owner's hourly visitors alert, a security round, and the site ready for the daily videos
 
