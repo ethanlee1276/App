@@ -5,6 +5,7 @@
   ],
   "claude/record-calendar": [
     "tests/test_profit_calendar.py",
+    "tests/test_report_picks_have_a_calendar.py",
     "tests/test_the_record_calendar_shows_big_days.py",
     "tests/test_the_report_calendar_carries_its_parlays.py",
     "web/css/record.css",
