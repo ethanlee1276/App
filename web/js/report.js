@@ -63,6 +63,66 @@
      from before the start, `kept`): its tickets are still drawn, each saying
      how it went, but there is nothing left to bet, so no "Bet it". */
   let CLOSED = false;
+  //: …or started by the reader's own clock, before the build that says so (24 December 2026). The clock speaks for a
+  //: day: an older board is the build's to say.
+  const begun = (g) => {
+    const t = g && typeof gameStartMs === "function" ? gameStartMs(g) : null;
+    const ago = Number.isFinite(t) ? Date.now() - t : -1;
+    return ago >= 0 && ago < 864e5;
+  };
+  /* AN SGPX TICKET IS FOR BETTING UNTIL THE FIRST OF ITS GAMES STARTS (engine/sgpx ``starts_at``; 24 December 2026;
+     the owner: "they need to be removed when the games start"). A set's blocks without the tickets already begun:
+     a heading goes with its last card and the opening line with the set's last heading. */
+  function openSgpx(blocks) {
+    const out = [], all = blocks || [];
+    let lead = null, head = null, cards = 0;
+    all.forEach((b, i) => {
+      if (!b) return;
+      if (b.type === "p" && (all[i + 1] || {}).type === "h") { lead = b; head = null; return; }
+      if (b.type === "h") { head = b; return; }
+      if (b.type !== "parlays") {
+        if (b.type !== "note" || cards) out.push(b);
+        return;
+      }
+      const items = (b.items || []).filter((t) => !(Date.parse((t || {}).starts_at) <= Date.now()));
+      if (!items.length) return;
+      out.push(...[lead, head].filter(Boolean), Object.assign({}, b, { items }));
+      lead = head = null;
+      cards += items.length;
+    });
+    return out;
+  }
+  function sgpxBlocks(blocks) {
+    const was = RESULTS, shut = CLOSED;
+    RESULTS = null;
+    CLOSED = false;
+    try { return openSgpx(blocks).map(block).join(""); } finally {
+      RESULTS = was;
+      CLOSED = shut;
+    }
+  }
+  //: …and a card or row already on the page goes at that start too: anything wearing ``data-until`` (an ISO time) is
+  //: taken off then, and the last of its box ("data-until-box") leaves a line in its place.
+  let _untilAt = Infinity, _untilTimer = null;
+  function untilStart(iso) {
+    const at = Date.parse(iso);
+    if (!(at > Date.now()) || at >= _untilAt) return;
+    _untilAt = at;
+    clearTimeout(_untilTimer);
+    _untilTimer = setTimeout(sweepStarted, Math.min(at - Date.now() + 500, 2 ** 31 - 1));
+    if (_untilTimer && _untilTimer.unref) _untilTimer.unref();
+  }
+  function sweepStarted() {
+    _untilAt = Infinity;
+    document.querySelectorAll("[data-until]").forEach((el) => {
+      if (Date.parse(el.dataset.until) > Date.now()) { untilStart(el.dataset.until); return; }
+      const box = el.closest("[data-until-box]");
+      el.remove();
+      if (box && !box.querySelector("[data-until]")) {
+        box.innerHTML = `<p class="gr-note">These parlays’ games have started, so there is none here to bet now. Follow them on the Live tab.</p>`;
+      }
+    });
+  }
   const RES_TAG = { won: "gr-res won", lost: "gr-res lost", push: "gr-res even", void: "gr-res even",
                     pending: "gr-res even" };
   function resTag(bet) {
@@ -666,7 +726,9 @@
         ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}${
           l.early ? ` · ${escapeHtml(typeof l.early === "string" ? l.early : "picked before its inactives")}` : ""}</span>`
         : "");
-      return `<div class="gr-parlays">${(b.items || []).map((t) => (!cross && settled(t)) || `<div class="gr-parlay">
+      const until = (t) => (cross && !CLOSED && t.starts_at
+        ? (untilStart(t.starts_at), ` data-until="${escapeAttr(t.starts_at)}"`) : "");
+      return `<div class="gr-parlays"${cross && !CLOSED ? " data-until-box" : ""}>${(b.items || []).map((t) => (!cross && settled(t)) || `<div class="gr-parlay"${until(t)}>
         <div class="gr-parlay-head"><span class="gr-parlay-title"><b>${escapeHtml(t.title || "")}</b>${t.cls
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
           cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone
@@ -703,8 +765,10 @@
   function toText(r, url) {
     const out = [r.title + (r.when ? ` — ${r.when}` : ""), "The Qellys Book game report"];
     for (const s of r.sections || []) {
+      const own = s.key === "sgpx" && !r.kept ? openSgpx(s.blocks) : s.blocks || [];
+      if (s.key === "sgpx" && !own.length) continue;
       out.push("", String(s.title || "").toUpperCase());
-      for (const b of s.blocks || []) {
+      for (const b of own) {
         if (!b || !b.type) continue;
         if (b.type === "p" || b.type === "note" || b.type === "track") out.push(b.text);
         else if (b.type === "winner") {
@@ -954,7 +1018,9 @@
     RANK_OF = Number(r.rank_of) || 0;
     RESULTS = (extras && extras.results) || null;
     CLOSED = !!(r.kept || RESULTS);
-    const secs = (r.sections || []).filter((s) => s && (s.blocks || []).length);
+    if (begun(r)) CLOSED = true;
+    const secs = (r.sections || []).map((s) => (s && s.key === "sgpx" && !CLOSED ? Object.assign({}, s, { blocks: openSgpx(s.blocks) }) : s))
+      .filter((s) => s && (s.blocks || []).length);
     const body = secs.map((s) => {
       let blocks = s.blocks || [];
       let extra = "";
@@ -1145,6 +1211,7 @@
     const was = RESULTS, shut = CLOSED;
     RESULTS = (opts && typeof opts.results === "function" && opts.results(g)) || null;
     CLOSED = !!((g && g.kept) || RESULTS);
+    if (begun(g)) CLOSED = true;
     try {
       // Every game posts three three-leg tickets, three two-leg ones and three scorer pairs (THREELEG1,
       // 2026-11-19; ZR and "we want 3 two-leg parlays for each game report as well", 2026-11-20;
@@ -1407,4 +1474,6 @@
   // parlayBet: the Best Parlays page's cards wear the same Bet it button (js/bestparlays.js, 21 November 2026).
   window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, livePanel, liveSgpx,
     parlayBet };
+  // …and an SGPX set as Report Picks draws it, only what a book still takes; ``untilStart``: a row's own clock.
+  Object.assign(window.QBReport, { sgpxBlocks, untilStart });
 })();

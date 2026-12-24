@@ -88,6 +88,15 @@ and posted their legs a second time, after the first tip, and so did the day's t
     picked before that game posted its own. So the night's SGPX are all up before its first tip. They are journaled
     under the windows' own kinds, as before. Off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX_EARLY off``.
 
+A TICKET LEAVES THE PARLAY PAGES AT ITS FIRST START (24 December 2026; the owner: "one issue is SGPX parlays where the
+game is started or completed, those parlays are still showing as able too bet on the parlay pages so they need to be
+removed when the games start"). A posted entry stays on the board through its games so the Live tab can follow it
+(15 December, the end of `attach`), and the picking pages drew every posted entry, a Bet it button and all, hours
+after no book would take it. Now each ticket says when the first of its games starts (``starts_at``, read again off the
+board each build, so a moved start moves it), and one already past it is ``begun``. The Parlays page, Report Picks and a
+game's report leave a ticket out from that moment by the reader's own clock, so it goes at the tip and not at the next
+build (web/js/bestparlays.js, reportpicks.js, report.js); the Live tab and the Record keep it.
+
 Off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX off``.
 """
 
@@ -536,6 +545,68 @@ def _on_slate(e: dict, board_games: list) -> bool:
         return False
 
 
+def _when(iso):
+    """An ISO time as an aware UTC datetime; None when it cannot be read."""
+    try:
+        t = dt.datetime.fromisoformat(str(iso or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def _starts(result: dict, games: list, now) -> dict:
+    """{"AWAY@HOME": [its start]}: each game of the board (its own list, else its game parlays), two for a
+    doubleheader. A game the board says is under way or over before its listed time started now at the latest."""
+    from .gameparlays import game_start, game_started
+    board = [g for g in result.get("games") or [] if isinstance(g, dict) and g.get("home") and g.get("away")]
+    have = {_label(g) for g in board}
+    naive = now.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    out: dict = {}
+    for g in board + [x for x in games if _label(x) not in have]:
+        start = game_start(g)
+        if (start is None or start > now) and game_started(g, naive):
+            start = now
+        if start is not None:
+            out.setdefault(_label(g), []).append(start)
+    return out
+
+
+def first_start(t: dict, starts: dict, now):
+    """When the first of a ticket's games starts (`_starts`), or None when no game of it says. A game the board
+    lists once is read off it; one it lists twice (a doubleheader) or no longer lists is the time the ticket went up
+    with (``starts_at``), or at its posting the next of the two still to come."""
+    was = _when(t.get("starts_at"))
+    out, sure = [], True
+    for game in {str(leg.get("sgpx_game") or "") for leg in t.get("legs") or [] if isinstance(leg, dict)}:
+        mine = starts.get(game) or []
+        if len(mine) == 1:
+            out.append(mine[0])
+            continue
+        sure = False
+        if was is None and mine:
+            out.append(min([s for s in mine if s > now] or mine))
+    if not sure and was is not None:
+        out.append(was)
+    return min(out) if out else None
+
+
+def _say_starts(entries: list, starts: dict, now) -> int:
+    """Each ticket's ``starts_at`` (`first_start`), and ``begun`` once it is past: a ticket no book takes any more,
+    which the parlay pages leave out and the Live tab keeps. Returns the tickets begun."""
+    n = 0
+    for e in entries:
+        for t in (t for k in KINDS for t in e.get(k) or [] if isinstance(t, dict)):
+            first = first_start(t, starts, now)
+            t.pop("begun", None)
+            if first is None:
+                continue
+            t["starts_at"] = first.strftime("%Y-%m-%dT%H:%M:%SZ")
+            if first <= now:
+                t["begun"] = True
+                n += 1
+    return n
+
+
 def _posted(x: dict) -> bool:
     """A game that posted its picks: no post time still ahead of it (gameparlays.hold_until_post)."""
     return not x.get("post_at")
@@ -705,6 +776,8 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 entries.append(as_now(kept[k]))
         # The day's tickets first, then each window by its start, as they post.
         entries.sort(key=lambda e: (0 if e.get("day") else 1, str(e.get("key") or "")))
+        # When each ticket's first game starts, before the posted ones are kept with it (24 December 2026).
+        begun = _say_starts(entries, _starts(result, games, now), now)
         if made and path:
             write_kept(path, kept, now)
         # Each slot as a report draws it (`section`), for the Report Picks page's SGPX tab, in its league's words
@@ -721,6 +794,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 f"{sum(1 for e in entries if e.get('posted') and not e.get('day'))} kickoff slot(s)"
                 + (" and the day" if any(e.get("posted") and e.get("day") for e in entries) else "")
                 + (f", {made} posted now" if made else "")
+                + (f", {begun} with a game under way (off the parlay pages)" if begun else "")
                 + (f", {sum(1 for e in entries if e.get('post_note'))} waiting" if any(e.get('post_note')
                                                                                       for e in entries) else ""))
     except Exception as exc:                                 # noqa: BLE001
@@ -753,6 +827,7 @@ def card(t: dict, n: int, kind: str, day: bool = False, sport: str = "nfl") -> d
             "legs": legs,
             **({"one_book": ob["words"]} if ob.get("words") else {}), **({"one_book_gone": True} if ob.get("gone") else {}),
             **({"mains": t["mains"]} if t.get("mains") else {}),
+            **({"starts_at": t["starts_at"]} if t.get("starts_at") else {}),
             "games": list(t.get("games") or []), "links": list(t.get("links") or []),
             "caveats": list(t.get("caveats") or []), "joint": joint, "fair": t.get("fair"),
             "take": t.get("take"), "take_dec": t.get("take_dec"), "bet_legs": list(t.get("legs") or [])}
@@ -765,14 +840,15 @@ def for_game(result: dict, game: str) -> list:
 
 
 def _entry_blocks(entry: dict) -> list:
-    """One entry's blocks: when it posts, or its tickets of each kind under a line that says whose they are."""
+    """One entry's blocks: when it posts, or its tickets of each kind under a line that says whose they are, a ticket
+    whose first game has started left out (``begun``)."""
     day = bool(entry.get("day"))
     sport = str(entry.get("sport") or "nfl")
     if entry.get("post_note"):
         return [{"type": "p", "text": entry["post_note"] + "."}]
     blocks = []
     for kind in KINDS:
-        cards = [card(t, i, kind, day, sport) for i, t in enumerate(entry.get(kind) or [], 1)]
+        cards = [card(t, i, kind, day, sport) for i, t in enumerate(entry.get(kind) or [], 1) if not t.get("begun")]
         if cards:
             blocks += [{"type": "h", "text": (f"{entry.get('label')}'s games: " if day else "") + head_of(kind, sport)},
                        {"type": "parlays", "kind": "sgpx", "items": cards}]
