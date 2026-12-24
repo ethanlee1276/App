@@ -1,15 +1,17 @@
 """A parlay page left open takes a parlay off as its game starts, where the reader is, and not before the ball is up
-(web/js/bestparlays.js `bpWatch`, web/js/simple.js `sfArm` / `sfNoBets` / `sfMore`, web/js/report.js `begun`,
-web/js/reportpicks.js `rpSgpxTodayHTML`; 24 December 2026).
+(web/js/report.js `startWatch` / `begun`, web/js/bestparlays.js `bpWatch`, web/js/reportpicks.js, web/js/simple.js
+`sfArm` / `sfNoBets` / `sfMore` / `sfBack`, web/js/app.js `tipWatch`; 24 December 2026).
 
 The owner: "those parlays are still showing as able too bet on the parlay pages so they need to be removed when the
-games start". The first version took them off at the printed start; a review of it found four holes, each held here:
+games start". The first version took them off at the printed start; two reviews of it found these, each held here:
 
-  * the Simple view kept a started ticket's Bet it while the reader was scrolled into the feed, and could add one as
-    they scrolled on;
-  * a report's parlays left at the printed time though a fresh scoreboard said the ball was not up yet;
-  * the page was drawn again under a moving thumb;
-  * Report Picks lost its door to every SGPX ticket when the likeliest ones had started.
+  * the Simple view kept a started ticket's Bet it while the reader was scrolled into the feed, for up to 90 seconds
+    after a start its tab slept through, and could add one as they scrolled on;
+  * a report's parlays left at the printed time though a fresh scoreboard said the ball was not up yet, or stayed for
+    up to two minutes on Report Picks and the game's own page once it was;
+  * the page was drawn again under a moving thumb, by its own clock and by the late tip's, and what a reader was on
+    moved up by the height of what had gone from above it (345px on Report Picks);
+  * Report Picks named no ticket, and lost its door to the rest, when the likeliest ones had started.
 
 And a ticket made from the day's later games says so, not that it posted with the first.
 
@@ -138,6 +140,13 @@ def test_the_simple_view_offers_no_bet_on_a_started_ticket_wherever_the_reader_i
         more = page.evaluate(seen)["ids"][len(first):]
         want = [i for i in range(len(first), 26) if i not in gone][:len(more)]
         assert len(more) >= 8 and more == want, (more, want)
+        # A start the tab slept through: gone as the reader comes back, not at the next look.
+        page.evaluate("""() => { window._hid = true; Object.defineProperty(document, 'hidden', { get: () => window._hid });
+          _sf.order.forEach((x) => { if (x.c.id === 'c7') x.c.starts_at = new Date(Date.now() + 20000).toISOString(); }); }""")
+        _run(page, 100)
+        assert 7 in page.evaluate(seen)["bets"], "hidden: nothing is drawn"
+        page.evaluate("window._hid = false; document.dispatchEvent(new Event('visibilitychange'))")
+        assert 7 not in page.evaluate(seen)["bets"], "back, and it still says Bet it"
         # Back at the top the button draws the feed without them.
         page.evaluate("document.querySelector('.sf-new').click()")
         _run(page, 2)
@@ -199,9 +208,21 @@ def test_a_reports_parlays_wait_for_the_ball():
           routes={"recommendations": lambda: board, "live_nfl.json": live})
 
 
-def test_nothing_is_drawn_under_a_moving_thumb():
+def _a_moving_thumb(first):
+    """The page scrolled over the printed start with the scoreboard saying ``first`` of the game, then with it live."""
     board = _football()
     kick = dt.datetime(2099, 11, 13, 1, 15, tzinfo=UTC)
+    state = {"is": first}
+    live = lambda: {"games": [] if not state["is"] else [
+        dict(copy.deepcopy(g), live={"state": state["is"] if g["away"] == "WAS" else "pre"}) for g in board["games"]]}
+    early = """[...document.querySelectorAll('#bestparlays-body .bp-card')]
+      .filter((c) => !c.textContent.includes('Late ')).length"""
+
+    def thumb(page, seconds):
+        for _ in range(int(seconds * 2)):
+            page.evaluate("_scrolledAt = Date.now()")
+            page.clock.run_for(500)
+            page.wait_for_timeout(15)
 
     def checks(page):
         _until(page, "document.querySelectorAll('#bestparlays-body .bp-card').length > 1")
@@ -210,21 +231,91 @@ def test_nothing_is_drawn_under_a_moving_thumb():
             { childList: true }); }""")
         left = (kick.timestamp() * 1000 - page.evaluate("Date.now()")) / 1000
         _run(page, max(0, left - 1))
-        for _ in range(20):                                           # a finger moving for ten seconds over the start
-            page.evaluate("_scrolledAt = Date.now()")
-            page.clock.run_for(500)
-            page.wait_for_timeout(15)
+        thumb(page, 10)                                               # a finger moving for ten seconds over the start
         assert page.evaluate("window._draws") == 0, "drawn under the thumb"
         _run(page, 4)
         assert page.evaluate("window._draws") >= 1, "drawn once it is still"
-        got = page.evaluate("""[...document.querySelectorAll('#bestparlays-body .bp-card')]
-          .filter((c) => !c.textContent.includes('Late ')).length""")
-        assert got == 0, got
+        if state["is"]:
+            assert page.evaluate(early), "the ball is not up: still to bet"
+            # It goes up while the reader scrolls on: the watch reads it within thirty seconds.
+            state["is"] = "live"
+            seen = 0
+            for _ in range(40):
+                page.evaluate("window._draws = 0")
+                thumb(page, 1)
+                seen += page.evaluate("window._draws")
+                if page.evaluate("typeof _tipRead === 'object' && _tipRead.games.some((g) => g.live.state === 'live')"):
+                    break
+            thumb(page, 5)
+            assert not seen and page.evaluate("window._draws") == 0, "the late tip's redraw came under the thumb"
+            _run(page, 4)
+        assert page.evaluate(early) == 0
     _play(checks, now=kick - dt.timedelta(seconds=12), url="index.html?sport=nfl#bestparlays",
-          routes={"recommendations": lambda: board, "live_nfl.json": lambda: {"games": []}})
+          routes={"recommendations": lambda: board, "live_nfl.json": live})
 
 
-def test_report_picks_keeps_its_door_while_a_ticket_is_open_and_a_later_card_says_when_it_posted():
+def test_nothing_is_drawn_under_a_moving_thumb():
+    _a_moving_thumb("")
+
+
+def test_nor_when_the_scoreboard_says_the_ball_is_not_up_yet():
+    _a_moving_thumb("pre")
+
+
+def test_report_picks_and_the_games_own_page_drop_bet_it_as_the_game_starts():
+    board = _football()
+    kick = dt.datetime(2099, 11, 13, 1, 15, tzinfo=UTC)
+    live = lambda: {"games": [dict(copy.deepcopy(g), live={"state": "live" if g["away"] == "WAS" else "pre"})
+                              for g in board["games"]]}
+    board["game_reports"] = [{
+        "title": "Washington at New York", "home": "NYG", "away": "WAS", "date": board["games"][0]["date"],
+        "kickoff": "20:15", "sections": [{"key": "parlays", "title": "Parlays", "blocks": [
+            {"type": "parlays", "kind": "two", "items": [{"title": "Two-leg parlay 1", "price_line": "x", "legs": [
+                {"pick": "A over 1.5"}, {"pick": "B over 1.5"}]}]}]}]}]
+    bets = {"reportpicks": """document.querySelectorAll('[data-rpk-tix="WAS@NYG"] .betit').length""",
+            "game/was-nyg-1112": "document.querySelectorAll('#gp-sec-report .betit').length"}
+    for hash_, js in bets.items():
+        def checks(page):
+            _until(page, f"{js} > 0")
+            left = (kick.timestamp() * 1000 - page.evaluate("Date.now()")) / 1000
+            assert left > 1, left
+            _run(page, left - 1)
+            assert page.evaluate(js), (hash_, "gone before the start")
+            _run(page, 6)
+            assert not page.evaluate(js), (hash_, "still says Bet it")
+        _play(checks, now=kick - dt.timedelta(seconds=25), url=f"index.html?sport=nfl#{hash_}",
+              routes={"recommendations": lambda: board, "live_nfl.json": live})
+
+
+def test_what_the_reader_is_on_stays_where_it_is():
+    B = __import__("test_sgpx_leaves_the_parlay_pages_at_its_first_start")
+    now = dt.datetime(2030, 12, 17, 23, 0, tzinfo=UTC)
+    soon = now + dt.timedelta(seconds=30)
+    board = B._board(now, soon)
+    e = board["sgpx"]["slots"][0]
+    for k in ("props", "tds", "tds2"):                                # four named above the games, three of them to start
+        e[k] = [dict(copy.deepcopy(e["props2"][1]), starts_at=_iso(soon))]
+    e["props2"][0]["starts_at"] = _iso(soon)
+    at = """() => { const c = [...document.querySelectorAll('#view-reportpicks [data-rpk-tix]')]
+      .find((x) => x.getBoundingClientRect().height); return { game: c.dataset.rpkTix,
+      top: c.getBoundingClientRect().top, rows: document.querySelectorAll('.rpk-sgpx-today .rpk-top-row').length }; }"""
+
+    def checks(page):
+        _until(page, "!!window.QBReport && !!document.querySelector('#view-reportpicks [data-rpk-tix] .betit')")
+        # As Safari draws it: no hold of the browser's own.
+        page.add_style_tag(content="*{overflow-anchor:none !important}")
+        page.evaluate(f"window.scrollBy({{ top: ({at})().top - 200, behavior: 'instant' }})")
+        _run(page, 2)
+        was = page.evaluate(at)
+        assert abs(was["top"] - 200) < 3 and was["rows"] > 1, was
+        _run(page, 34)
+        got = page.evaluate(at)
+        assert got["rows"] < was["rows"], ("nothing left the box above", was, got)
+        assert got["game"] == was["game"] and abs(got["top"] - was["top"]) < 3, (was, got)
+    _play(checks, now=now, url="index.html?sport=nfl#reportpicks", routes={"recommendations": lambda: board})
+
+
+def test_report_picks_names_the_next_open_ticket_and_a_later_card_says_when_it_posted():
     B = __import__("test_sgpx_leaves_the_parlay_pages_at_its_first_start")
     now = dt.datetime(2030, 12, 17, 23, 0, tzinfo=UTC)
     soon = now + dt.timedelta(seconds=30)
@@ -243,8 +334,8 @@ def test_report_picks_keeps_its_door_while_a_ticket_is_open_and_a_later_card_say
         assert "From Tuesday’s later games" in box and page.evaluate(door), box
         _run(page, 34)
         box = page.evaluate("document.querySelector('.rpk-sgpx-today').textContent")
-        assert "P0" not in box and page.evaluate(door), ("the door goes with the last open ticket", box)
-    # Both tickets it names start; one it does not name is still open.
+        assert "Later P" in box and "Starting P" not in box and "later games" not in box, ("the next ones named", box)
+    # Both tickets it names start; one it does not name is still open, and is named in their place.
     first = copy.deepcopy(board)
     first["sgpx"]["slots"][0]["props2"][0]["starts_at"] = _iso(soon)
     _play(picks, now=now, url="index.html?sport=nfl#reportpicks", routes={"recommendations": lambda: first})

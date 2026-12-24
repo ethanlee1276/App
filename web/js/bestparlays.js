@@ -364,28 +364,13 @@ function bpSectionHTML(rows, kind, sport, section) {
 }
 
 /* THE PAGE KEEPS ITS OWN CLOCK: drawn again when the next game on it starts, so its tickets go then and not at the
-   next build or the next visit. The scoreboard is asked first (app.js tipWatch: a late tip is not a start yet), and the
-   page is never redrawn under a moving thumb (app.js whenStill): the cards leave where the reader is standing. */
-let _bpClock = null;
-function bpWatch(d, host, sgpx) {
-  clearTimeout(_bpClock);
+   next build or the next visit (js/report.js startWatch). */
+function bpWatch(d, sgpx) {
+  if (typeof loadReport !== "function") return;
   const mine = new Set(((d.game_parlays || {}).games || []).map((x) => `${x.away}@${x.home}`));
-  const at = (d.games || []).filter((g) => mine.has(`${g.away}@${g.home}`))
-    .map((g) => (typeof gameStartMs === "function" ? gameStartMs(g) : null))
-    .concat(sgpx.map((r) => Date.parse(r.t.starts_at))).filter((t) => Number.isFinite(t) && t > Date.now());
-  if (!at.length) return;
-  const draw = async () => {
-    if (!host.offsetParent || state.data !== d) return;
-    const place = typeof placeHold === "function" ? placeHold() : null, was = state.quiet;
-    state.quiet = true;
-    try { await renderBestParlays(); } finally { state.quiet = was; }
-    if (place) placeKeep(place);
-  };
-  // A wait past what a timer holds (24 days) would fire at once.
-  _bpClock = setTimeout(() => {
-    if (typeof tipWatch === "function") tipWatch();
-    _bpClock = setTimeout(() => (typeof whenStill === "function" ? whenStill("bestparlays", draw) : draw()), 2500);
-  }, Math.min(Math.min(...at) - Date.now() + 500, 2 ** 31 - 1));
+  const at = (d.games || []).filter((g) => mine.has(`${g.away}@${g.home}`)).map(gameStartMs)
+    .concat(sgpx.map((r) => Date.parse(r.t.starts_at)));
+  loadReport().then((R) => { if (R && R.startWatch) R.startWatch("bestparlays", at, renderBestParlays); }).catch(() => {});
 }
 
 async function renderBestParlays() {
@@ -450,7 +435,7 @@ async function renderBestParlays() {
   const sg2 = bpSgpxRows(d, "twos"), sg3 = bpSgpxRows(d, "threes");
   const sgSize = _bpSgpxSize === "threes" || !sg2.length ? (sg3.length ? "threes" : "twos") : "twos";
   const sg = sgSize === "twos" ? sg2 : sg3;
-  bpWatch(d, host, sg2.concat(sg3));
+  bpWatch(d, sg2.concat(sg3));
   const sgChips = [["twos", "Two-leg", sg2.length], ["threes", "Three-leg", sg3.length]].filter(([, , n]) => n)
     .map(([k, label, n]) => `<button type="button" class="bp-size${k === sgSize ? " on" : ""}" data-bp-sgpx-size="${k}" aria-pressed="${
       k === sgSize}">${escapeHtml(label)} <span>${n}</span></button>`).join("");

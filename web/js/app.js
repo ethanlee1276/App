@@ -3162,9 +3162,8 @@ function tipWatch() {
       const r = await boardFetch(url, { cache: "no-cache" });
       if (r.ok) _tipRead = { league: sport, at: Date.now(), games: ((await r.json()).games || []) };
     } catch (e) { /* the clock decides until a read lands */ }
-    if (state.sport === sport && verdicts() !== before) {
-      try { renderAll(); } catch (e) {}
-    }
+    // Never under a moving thumb (24 December 2026).
+    if (state.sport === sport && verdicts() !== before) whenStill("tip", renderAll);
     tipWatch();
   }, due);
 }

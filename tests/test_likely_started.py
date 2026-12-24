@@ -236,7 +236,8 @@ def test_a_board_watches_a_late_tip_and_draws_again_when_it_goes_up():
     src = _fn("tipWatch")
     assert "LIVE_FAST[state.sport]" in src and "TIP_GRACE_MS" in src and "PREGAME_STATES" in src
     assert "kickoffEpoch(" in src, "the printed time read the started check's way"
-    assert "gameKickedOff(g)" in src and "renderAll()" in src, "draws again only when a verdict changes"
+    assert "gameKickedOff(g)" in src and 'verdicts() !== before) whenStill("tip", renderAll);' in src, \
+        "draws again only when a verdict changes, and never under a moving thumb"
     assert "_tipRead = { league: sport, at: Date.now()" in src
     assert "tipWatch();" in _fn("manageAutoRefresh"), "every board load arms the watch"
     fresh = _fn("freshTipState")

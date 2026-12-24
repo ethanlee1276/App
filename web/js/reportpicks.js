@@ -212,18 +212,16 @@ const rpSgpxOpen = (t) => !!t && !t.begun && !(Date.parse(t.starts_at) <= Date.n
 function rpSgpxTodayHTML(d) {
   // The likeliest of each kind a window (the day's first): a phone's screen, not every ticket; the tab has them all.
   const rows = [];
-  let all = 0, until = "";
+  let all = 0;
   ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at).forEach((e) => ["props", "props2", "tds", "tds2"].forEach((k) => {
     const open = (e[k] || []).map((t, i) => ({ e, k, t, n: i + 1 })).filter((r) => rpSgpxOpen(r.t));
     all += open.length;
-    open.forEach((r) => { if (String(r.t.starts_at || "") > until) until = String(r.t.starts_at); });
     if (open[0]) rows.push(open[0]);
   }));
   if (!rows.length) return "";
-  return `<section class="rpk-top rpk-sgpx-today" aria-label="SGPX parlays today" data-until-box>
+  return `<section class="rpk-top rpk-sgpx-today" aria-label="SGPX parlays today">
     <h4 class="rpk-top-h">SGPX parlays<span>our strongest picks from different games, combined</span></h4>
-    ${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx"${
-      t.starts_at ? ` data-until="${escapeAttr(t.starts_at)}"` : ""}>
+    ${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx">
         <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(t.later ? `From ${e.label}’s later games`
           : e.day ? `Across ${e.label}’s ${startWord(state.sport).replace(" ", "-")} windows`
           : `${startWord(state.sport)} ${e.label}`)}</span>
@@ -231,8 +229,7 @@ function rpSgpxTodayHTML(d) {
         <span class="rpk-top-p"><b>${Math.round(100 * Number(t.joint))}%</b> by our numbers${t.take_words
           ? ` · take it at ${escapeHtml(t.take_words)} or better` : ""}</span>
       </button>`).join("")}
-    ${all > rows.length ? `<button type="button"${until ? ` data-until="${escapeAttr(until)}"` : ""
-      } class="btn ghost rpk-sgpx-all" data-rpk-tab="sgpx">All ${all} SGPX tickets ›</button>` : ""}
+    ${all > rows.length ? `<button type="button" class="btn ghost rpk-sgpx-all" data-rpk-tab="sgpx">All ${all} SGPX tickets ›</button>` : ""}
   </section>`;
 }
 
@@ -964,8 +961,10 @@ async function renderReportPicks() {
       const e = sgpxSlots[Number(el.dataset.rpkSgpx)];
       if (e && R.sgpxBlocks) el.innerHTML = R.sgpxBlocks(e.blocks);
     });
-    // Each row and card here leaves as its first game starts (js/report.js untilStart).
-    host.querySelectorAll("[data-until]").forEach((el) => R.untilStart(el.dataset.until));
+    // Drawn again as the next game on the page starts (js/report.js startWatch).
+    if (!locked && R.startWatch) R.startWatch("reportpicks", (d.games || []).filter((g) => byGame.has(`${g.away}@${g.home}`)).map(gameStartMs)
+      .concat(sgpxPosted.flatMap((e) => ["props", "props2", "tds", "tds2"].flatMap((k) => (e[k] || []).map((t) => Date.parse(t.starts_at))))),
+    renderReportPicks);
     host.querySelectorAll("[data-rpk-tix]").forEach((el) => {
       const x = byGame.get(el.dataset.rpkTix);
       if (!x || !x.tix) return;

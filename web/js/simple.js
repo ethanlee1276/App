@@ -468,6 +468,16 @@ function sfArm() {
   }, Math.min(SF_POLL_MS, next - Date.now() + 500));
 }
 
+/* Back to the page after a start it slept through: the started cards lose their Bet it at once, then the usual look. */
+function sfBack() {
+  const host = document.getElementById("view-simple");
+  if (document.hidden || state.view !== "simple" || !host || !_sf.data) return;
+  sfNoBets(host);
+  renderSimple({ background: true, keep: true });
+}
+document.addEventListener("visibilitychange", sfBack);
+window.addEventListener("pageshow", (e) => { if (e.persisted) sfBack(); });
+
 document.addEventListener("click", (e) => {
   const t = e.target;
   if (!t || !t.closest) return;

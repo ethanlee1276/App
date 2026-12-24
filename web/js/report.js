@@ -102,28 +102,65 @@
       CLOSED = shut;
     }
   }
-  //: …and a card or row already on the page goes at that start too: anything wearing ``data-until`` (an ISO time) is
-  //: taken off then, and the last of its box ("data-until-box") leaves a line in its place.
-  let _untilAt = Infinity, _untilTimer = null;
-  function untilStart(iso) {
-    const at = Date.parse(iso);
-    if (!(at > Date.now()) || at >= _untilAt) return;
-    _untilAt = at;
-    clearTimeout(_untilTimer);
-    _untilTimer = setTimeout(sweepStarted, Math.min(at - Date.now() + 500, 2 ** 31 - 1));
-    if (_untilTimer && _untilTimer.unref) _untilTimer.unref();
+  /* A PAGE LEFT OPEN OVER A START (24 December 2026): ``draw`` runs again as the next of ``times`` (epoch ms) comes, so
+     what can no longer be bet goes then and not at the page's next poll. The scoreboard is asked first, for up to 2.5 s
+     (a late tip is not a start yet; app.js tipWatch draws again when it goes up), nothing is drawn under a moving thumb
+     (whenStill), and the reader's place and folds are kept. The Parlays page, Report Picks and a game's page each arm it
+     as they draw. */
+  const _starts = {};
+  async function askScores() {
+    const sport = state.sport, url = state.static ? "" : LIVE_FAST[sport];
+    if (!url) return;
+    try {
+      const r = await boardFetch(url, { cache: "no-cache" });
+      if (r.ok) _tipRead = { league: sport, at: Date.now(), games: (await r.json()).games || [] };
+    } catch (e) { /* the clock decides */ }
+    tipWatch();
   }
-  function sweepStarted() {
-    _untilAt = Infinity;
-    document.querySelectorAll("[data-until]").forEach((el) => {
-      if (Date.parse(el.dataset.until) > Date.now()) { untilStart(el.dataset.until); return; }
-      const box = el.closest("[data-until-box]");
-      el.remove();
-      if (box && !box.querySelector("[data-until]")) {
-        box.innerHTML = `<p class="gr-note">These parlays’ games have started, so there is none here to bet now. The Live tab follows them through their games; the Record has them after.</p>`;
-      }
-    });
+  /* The page's cards by what they are, with where each is on the screen. placeKeep keeps how far down the page the
+     reader is, which moves them when what has gone stood above; a browser's own hold does not outlive a redraw, and
+     Safari has none. */
+  function cardsAt(view) {
+    const n = {}, out = new Map();
+    for (const el of document.querySelectorAll(["[id^=gp-sec-]", ".gr-sec", ".gr-parlay", ".bp-card", ".rpk-game"]
+      .map((s) => `#view-${view} ${s}`).join())) {
+      const r = el.getBoundingClientRect();
+      if (!r.height) continue;
+      const key = el.id || el.textContent.replace(/Bet it|\s+/g, " ").replace(/ +/g, " ").slice(0, 160);
+      n[key] = (n[key] || 0) + 1;
+      out.set(`${key}#${n[key]}`, r.top);
+    }
+    return out;
   }
+  function startWatch(view, times, draw) {
+    clearTimeout(_starts[view]);
+    const at = Math.min(...times.filter((t) => t > Date.now()));
+    if (!Number.isFinite(at)) return;
+    const again = async () => {
+      if (state.view !== view) return;
+      const place = placeHold(), was = state.quiet;
+      // What is on the screen, the first card from its top down before one that began above it.
+      const seen = window.scrollY > 0 ? [...cardsAt(view)].filter(([, top]) => top < window.innerHeight)
+        .sort(([, a], [, b]) => (a < 0) - (b < 0) || (a < 0 ? b - a : a - b)) : [];
+      state.quiet = true;
+      try { draw(); } finally { state.quiet = was; }
+      // The Bet it buttons and the report's own cards are filled in just after: the place is kept once they are.
+      await loadReport();
+      await null;
+      placeKeep(place);
+      const now = seen.length && state.view === view ? cardsAt(view) : null;
+      const kept = now && seen.find(([key]) => now.has(key));
+      if (kept) window.scrollBy({ top: now.get(kept[0]) - kept[1], behavior: "instant" });
+    };
+    // A wait past what a timer holds (24 days) would fire at once.
+    _starts[view] = setTimeout(async () => {
+      if (state.view !== view) return;
+      await Promise.race([askScores(), new Promise((done) => setTimeout(done, 2500))]);
+      whenStill(`start-${view}`, again);
+    }, Math.min(at - Date.now() + 500, 2 ** 31 - 1));
+  }
+  const sgpxStarts = (blocks) => (blocks || []).flatMap((b) => ((b && b.type === "parlays" && b.items) || [])
+    .map((t) => Date.parse((t || {}).starts_at)));
   const RES_TAG = { won: "gr-res won", lost: "gr-res lost", push: "gr-res even", void: "gr-res even",
                     pending: "gr-res even" };
   function resTag(bet) {
@@ -727,9 +764,7 @@
         ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}${
           l.early ? ` · ${escapeHtml(typeof l.early === "string" ? l.early : "picked before its inactives")}` : ""}</span>`
         : "");
-      const until = (t) => (cross && !CLOSED && t.starts_at
-        ? (untilStart(t.starts_at), ` data-until="${escapeAttr(t.starts_at)}"`) : "");
-      return `<div class="gr-parlays"${cross && !CLOSED ? " data-until-box" : ""}>${(b.items || []).map((t) => (!cross && settled(t)) || `<div class="gr-parlay"${until(t)}>
+      return `<div class="gr-parlays">${(b.items || []).map((t) => (!cross && settled(t)) || `<div class="gr-parlay">
         <div class="gr-parlay-head"><span class="gr-parlay-title"><b>${escapeHtml(t.title || "")}</b>${t.cls
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
           cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone
@@ -1020,6 +1055,10 @@
     RESULTS = (extras && extras.results) || null;
     CLOSED = !!(r.kept || RESULTS);
     if (begun(r)) CLOSED = true;
+    if (!CLOSED && typeof renderGamePage === "function" && !(extras && extras.fight)) {
+      startWatch("game", [gameStartMs(r)].concat(...(r.sections || []).filter((s) => s && s.key === "sgpx")
+        .map((s) => sgpxStarts(s.blocks))), renderGamePage);
+    }
     const secs = (r.sections || []).map((s) => (s && s.key === "sgpx" && !CLOSED ? Object.assign({}, s, { blocks: openSgpx(s.blocks) }) : s))
       .filter((s) => s && (s.blocks || []).length);
     const body = secs.map((s) => {
@@ -1475,6 +1514,6 @@
   // parlayBet: the Best Parlays page's cards wear the same Bet it button (js/bestparlays.js, 21 November 2026).
   window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, livePanel, liveSgpx,
     parlayBet };
-  // …and an SGPX set as Report Picks draws it, only what a book still takes; ``untilStart``: a row's own clock.
-  Object.assign(window.QBReport, { sgpxBlocks, untilStart });
+  // …and an SGPX set as Report Picks draws it, only what a book still takes; ``startWatch``: a page's own clock.
+  Object.assign(window.QBReport, { sgpxBlocks, startWatch });
 })();
