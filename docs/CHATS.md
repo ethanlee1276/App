@@ -54,6 +54,28 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-24, 04:00 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
+
+The owner's request, every sport: "those parlays are still showing as able too bet on the parlay pages so they need to
+be removed when the games start and new parlays can replace them if there is later games in the day", chosen "just how
+we select the other parlays and picks", with the timing worked out. Commits `f6201260`, `164e803e` and the docs beside
+them. Pushed in the evening's games because the owner asked for it at once.
+
+- **What a user sees:** an SGPX parlay is off the Parlays page, Report Picks and the game reports the moment its first
+  game starts, by the reader's own clock, on a page left open too. The Live tab still follows it and the Record still
+  grades it. When none is left to bet, the page says so and when the next ones are due. A game's own report parlays
+  lose their Bet it button at the start the same way.
+- **New ones:** once one of the day's windows has started and every game of the next has posted its own picks (75
+  minutes before an NFL game, 90 before the others), the day's SGPX are topped back up to three of each kind from the
+  games still to start. The same picks, rules and caps as the day's first ones; a leg its report did not pick is never
+  used, and when nothing qualifies nothing posts. One set a window started, none within 20 minutes of a start.
+- **On the record:** they are graded with the day's SGPX, marked "later" in the ledger's `fill` column, so the two can
+  be read apart (docs/RUN_NEXT.md 01l). Off without a push: QB_SGPX_LATER=off (01l has the command).
+- **For the owner:** the list of what is waiting is at the top of docs/WHEN_YOU_ARE_HOME.md.
+- **Other chats:** engine/sgpx.py `attach` can now add tickets to a posted `day:` entry (each carries `later` and
+  `posted_at`); a posted ticket itself still never changes. engine/gameparlays.py marks a leg its report did not pick
+  `filler`.
+
 ### 2026-12-23, 22:30 UTC · The main chat · the owner's hourly visitors alert, a security round, and the site ready for the daily videos
 
 The owner's request, with a ChatGPT agent about to post daily videos on Instagram and X. Commits `4dff2cbf..68f57767`.
