@@ -16,8 +16,9 @@ enough too game time so figure that out too". What these hold, whole days replay
     no more of the day's tickets than the caps allow, those with time to bet them first;
   * one game that has posted keeps its place beside a big night slate that has not;
   * no leg its report did not pick (gameparlays "filler"), under the 60% a report builds a leg to, of a player ruled out
-    since, at a number the books have moved off, or against a leg already up; a line that moved is the same bet; and where
-    nothing else is left no ticket is;
+    since (a build drops his rows: his game's own injury list names him), that the books have taken down or moved off its
+    number, or against a leg already up; a line that moved is the same bet; and where nothing else is left no ticket is;
+  * nothing is promised from games no book has priced a prop in, and nothing waits for them;
   * one window under way with games still to tip combines those; one window still to start makes none of its own;
   * QB_SGPX_LATER off posts none, and each is journaled with the day's, marked "later".
 
@@ -56,8 +57,9 @@ def _at(clock):
 class Day:
     """One league's day, built at each clock in turn, its kept file carried from build to build."""
 
-    def __init__(self, sport, slate, filler=(), change=None, board=None):
+    def __init__(self, sport, slate, filler=(), change=None, board=None, unpriced=(), on_game=None):
         self.sport, self.slate, self.out, self.filler = sport, slate, N._out(), set(filler)
+        self.unpriced, self.on_game = set(unpriced), on_game  # (games no book prices; what the board's own game holds)
         self.change, self.board = change, board              # (a leg's own change; more of the board a build reads)
         self.start = {f"{a}@{h}": _at(t) for a, h, t in slate}
 
@@ -73,10 +75,14 @@ class Day:
                         leg["filler"] = True
                     if self.change:
                         self.change(leg)
+            if t in self.unpriced:                            # as gameparlays.build leaves a game with no priced prop
+                x.update(threes=[], twos=[], no_props="no_props_priced")
             return x
 
         def attach(res, *args, **kw):
             res.update(self.board or {})
+            for g in res["games"]:
+                g.update((self.on_game or {}).get(f"{g['away']}@{g['home']}") or {})
             return was_attach(res, *args, **kw)
         was_attach = S.attach
         N._game, GP.ticket, S.attach = game, N._pair, attach
@@ -156,6 +162,27 @@ def test_games_that_cannot_wait_for_a_late_window_go_up_as_the_first_ones_tip():
                                                   "about Mon 8:30 PM ET"), d.day
     d.build("20:35")
     assert len(d.tickets(later=True)) == 12, len(d.tickets(later=True))
+
+
+def test_nothing_is_promised_from_games_no_book_has_priced():
+    # College basketball lists every game and prices a few: noon's and 2:30's here, none of 5:00's or 7:30's.
+    slate = ([(f"A{i}", f"H{i}", "12:00") for i in range(3)] + [(f"B{i}", f"J{i}", "14:30") for i in range(3)]
+             + [(f"C{i}", f"K{i}", "17:00") for i in range(3)] + [(f"D{i}", f"L{i}", "19:30") for i in range(3)])
+    notes = {}
+    for priced, unpriced in (("two", ("17:00", "19:30")), ("all", ())):
+        d = Day("cbb", slate, unpriced=unpriced)
+        for clock in ("10:35", "12:10", "13:05", "14:35", "15:35"):
+            notes[priced, clock] = d.build(clock).get("next_note")
+        notes[priced] = len(d.tickets(later=True))
+    assert notes["all", "12:10"] and notes["all"], notes
+    assert not any(notes["two", c] for c in ("12:10", "13:05", "14:35", "15:35")) and not notes["two"], notes
+    # Beside an unpriced game that posts later, a priced one's tickets do not wait.
+    slate = [("A0", "H0", "17:00"), ("A1", "H1", "17:00"), ("B0", "J0", "18:30"), ("B1", "J1", "18:30"),
+             ("C0", "K0", "21:00"), ("C1", "K1", "21:00"), ("X0", "Y0", "18:45")]
+    d = Day("cbb", slate, unpriced=("18:45",))
+    d.build("15:35")
+    d.build("17:05")
+    assert d.tickets(later=True), d.day.get("next_note")
 
 
 def test_waiting_is_judged_ticket_by_ticket():
@@ -252,6 +279,11 @@ def test_a_leg_that_cannot_be_bet_now_is_never_taken():
     # Ruled out since it posted.
     row = {"player": "J2 P0", "market": "points", "injury_status": "Out"}
     assert not {p for p, _m in new(board={"recommendations": [row]})} & {"J2 P0"}
+    # The build has dropped his rows, as hockey's does at once: his game's own injury list names him.
+    out = lambda status: {"B2@J2": {"nhl_tape": {"sides": {"J2": {"injuries": [
+        {"player": "J2 P0", "status": status}]}}}}}
+    assert ("J2 P0", "points") not in new(on_game=out("Out"))
+    assert ("J2 P0", "points") in new(on_game=out("Day-To-Day")), "one who may play stays"
     # At a number the books have moved off (their rows quote 5.5): with one posted leg left at 4.5, it rides alone. (A
     # ticket one book has whole is chosen first anyway; this is a night short of those.)
     def rows(ok):
@@ -262,6 +294,9 @@ def test_a_leg_that_cannot_be_bet_now_is_never_taken():
     posted = {f"{h} P{j}" for _a, h, t in TIPS if t != "21:30" for j in range(5)}
     assert len({p for p, _m in new(board={"recommendations": rows(posted)})} & posted) > 1
     assert {p for p, _m in new(board={"recommendations": rows({"J2 P0"})})} & posted == {"J2 P0"}
+    # Taken down: no book quotes him at all, and the pull has his game's others.
+    left = [r for r in rows(posted) if r["player"] != "J2 P0"]
+    assert "J2 P0" not in {p for p, _m in new(board={"recommendations": left})}
     # Under the chance a report builds a leg to.
     assert not new(change=lambda leg: leg["player"] == "J2 P0" and leg.update(p=0.59)) & {("J2 P0", "points")}
 

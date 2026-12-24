@@ -611,18 +611,28 @@ def _prop(leg: dict) -> tuple:
 
 
 def _ruled_out(result: dict) -> set:
-    """The players the board's rows list as out (gameparlays._OUT), by name."""
+    """The players listed as out or doubtful, by name: on the board's own rows (gameparlays._OUT) and on what each game
+    holds, read as its report reads it (engine/availability.statuses). A build drops a man's rows once he is ruled out
+    (hockey's at once, basketball's as the books take his props down), so the rows alone miss him."""
+    from types import SimpleNamespace
+    from .availability import DOUBTFUL, OUT, statuses
     from .gameparlays import _OUT
     from .sliplive import _key
-    return {_key(r.get("player")) for k in ("recommendations", "most_likely") for r in result.get(k) or []
+    gone = {_key(r.get("player")) for k in ("recommendations", "most_likely") for r in result.get(k) or []
             if isinstance(r, dict) and str(r.get("injury_status") or "").strip().upper() in _OUT}
+    for g in result.get("games") or []:
+        if isinstance(g, dict):
+            listed = statuses(SimpleNamespace(g=g, scan=g.get("scan"), result=result))
+            gone |= {_key(name) for name, word in listed.items() if word in (OUT, DOUBTFUL)}
+    return gone
 
 
-def _moved_off(leg: dict, index: dict) -> bool:
-    """Do the books quote a leg's prop on its side now, and none at its number? (One they do not quote at all is not
-    said to have moved: the pull may not have it.)"""
+def _moved_off(leg: dict, index: dict, listed: bool = False) -> bool:
+    """Can a posted leg not be bet as written now: the books quote its prop on its side and none at its number, or none
+    quotes it at all though they do its game's others (``listed``: a player taken down). Where they quote none of the
+    game's the pull may not have it, and nothing is said."""
     from .gameparlays import _side_quotes, book_prices
-    return bool(_side_quotes(leg, index)) and not book_prices(leg, index)
+    return not book_prices(leg, index) if _side_quotes(leg, index) else listed
 
 
 def _fair_share(legs: list, group) -> list:
@@ -645,19 +655,28 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
     the day's tickets as `attach` holds them, by kind; ``others``: its windows'. The second is when they post, while
     they wait for games that have not posted their picks; "" otherwise. A game the board lists twice (a doubleheader)
     gives none: its legs do not say which of the two they are for."""
-    from .gameparlays import HELD_KEY, LEG_FLOOR, game_start
+    from .gameparlays import HELD_KEY, LEG_FLOOR, _side_quotes, game_start
     lead, gap, room = (dt.timedelta(minutes=m) for m in (LATER_LEAD_MIN, BUILD_GAP_MIN, LATER_ROOM_MIN))
     held = result.get(HELD_KEY) if isinstance(result.get(HELD_KEY), dict) else {}
     by_game = {_label(g): g for g in result.get("games") or [] if isinstance(g, dict)}
     memo = {} if memo is None else memo
     index, _carried, rank = books or (None, None, None)
     gone = _ruled_out(result)
+
+    def legs_in(x, kind: str) -> list:
+        """The legs a game's own picks hold: as posted, or as built where it has yet to post."""
+        return legs_of(x if _posted(x) else held.get(_label(x)) or {}, POOLS[kind], sport, game=_label(x))
+
+    def gives(x) -> bool:
+        """Has it picks, or can it have? A game no book has priced a prop in (college basketball lists every game, and
+        prices a few) has none, so nothing waits for it and nothing is promised from it."""
+        return any(legs_in(x, kind) for kind in KINDS) or not (_posted(x) or x.get("no_props"))
     ahead, window, start, posts = [], {}, {}, {}
     for i, s in enumerate(mine):
         for x in s["games"]:
             game, at = _label(x), game_start(x)
             if (x.get("tipped") or x.get("kept") or at is None or at < now + lead
-                    or len(starts.get(game) or []) != 1 or starts[game][0] < now + lead):
+                    or len(starts.get(game) or []) != 1 or starts[game][0] < now + lead or not gives(x)):
                 continue
             ahead.append(x)
             # When it starts, and when it posts its picks: None once it has.
@@ -666,7 +685,8 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
     under_way = {i for i, s in enumerate(mine) if _started(s, now)}
     # When the next window's games will all have posted; None once they have.
     nxt = next((s for i, s in enumerate(mine) if i not in under_way and i in window.values()), None)
-    due = [max(_when(x.get("post_at")) or now, now) for x in (nxt or {}).get("games") or [] if not _posted(x)]
+    due = [max(_when(x.get("post_at")) or now, now) for x in (nxt or {}).get("games") or []
+           if not _posted(x) and gives(x)]
     ready = max(due, default=None)
     # The window they go up after, so each start brings one set at most, and a set from games that will not wait for
     # the next window's picks leaves that window's its own.
@@ -685,16 +705,18 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
     def pool_of(kind: str, early: bool, up: list, used: dict) -> list:
         """The legs a ticket may take, each game's own picks as it posted them, or as built where it has yet to:
         none its report did not pick or under the chance a report builds a leg to, none of a player since ruled out,
-        none at a number the books have moved off, and never the other side of a leg on a ticket ``up`` or likelier
-        here."""
+        none the books have taken down or moved off its number, and never the other side of a leg on a ticket ``up`` or
+        likelier here."""
         legs, least = [], LEG_FLOOR if POOLS[kind] == "props" else 0.0
         for x in ahead:
             game, at = _label(x), posts[_label(x)]
             if at is not None and (not early or at <= now):
                 continue
-            for leg in legs_of(x if at is None else held.get(game) or {}, POOLS[kind], sport, game=game):
+            mine_now = legs_in(x, kind)
+            listed = bool(index) and at is None and any(_side_quotes(leg, index) for leg in mine_now)
+            for leg in mine_now:
                 if (leg.get("filler") or float(leg["p"]) < least or used.get(_bet(leg), 0) >= MAX_USES
-                        or _prop(leg)[0][0] in gone or (at is None and index and _moved_off(leg, index))):
+                        or _prop(leg)[0][0] in gone or (at is None and index and _moved_off(leg, index, listed))):
                     continue
                 if at is not None:
                     leg["sgpx_early"], leg["sgpx_early_words"] = True, early_words(sport)
