@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_profit_calendar as P                                      # noqa: E402
+P = __import__("test_profit_calendar")
 
 DAYS = "[" + ",".join(f'{{date: "2026-12-{i:02d}", day_u: {u}, n: 2, w: 1, l: 1}}'
                       for i, u in enumerate((165.3, 56.7, 24.2, 9.3, -28.3, -74.3, -120), 1)) + "]"

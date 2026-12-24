@@ -995,6 +995,11 @@
    draws it, fantasy.js ffRoomIcons adds the mark. */
 .room-index { display: grid; gap: var(--sp-2); margin: 0 0 var(--sp-4);
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+/* The tiles go up with the page (24 December 2026; the owner: "they just stay there, and it takes up about 75% of the real
+   estate on the screen"). Every tab row holds under the bar (styles.css, "THE TABS HOLD STILL"); that is for a row one
+   line tall, and this one is a grid of them. */
+.subnav-wrap:has(> .room-index) { position: static; }
+.subnav-wrap:has(> .room-index)::before, .subnav-wrap:has(> .room-index)::after { display: none; }
 .room-card { position: relative; justify-content: center; gap: 1px; min-height: 58px; padding: 9px 12px 9px 56px;
   border-radius: var(--radius); }
 .rc-ic { position: absolute; left: 12px; top: 50%; display: inline-grid; place-items: center; width: 34px; height: 34px;
