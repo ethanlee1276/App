@@ -8,11 +8,16 @@ enough too game time so figure that out too". What these hold, whole days replay
   * a college Saturday: nothing new until every game of the next window has posted its picks, the page saying when;
     then a set of the day's size, numbered on, from games still to start, each across windows or marked; a posted one
     never changes;
-  * a game still to post is waited for when its picks will be up in time, and gives its leg as built, said so and
-    beside one that has posted, when they will not;
+  * games that cannot wait for a much later window's picks go up as the first ones tip, at whatever minute the build
+    lands, and no time is said for tickets that will not come;
+  * a game still to post is waited for, ticket by ticket, when its picks will be up with time left to bet, and gives its
+    leg as built, said so and beside one that has posted, when they will not;
   * a night of staggered tips: one set a window started, never more than the day's size open, no ticket twice, a leg on
-    no more open day tickets than the caps allow, none within LATER_LEAD_MIN of its start;
-  * a leg its report did not pick (gameparlays "filler") is never taken, and where nothing else is left no ticket is;
+    no more of the day's tickets than the caps allow, those with time to bet them first;
+  * one game that has posted keeps its place beside a big night slate that has not;
+  * no leg its report did not pick (gameparlays "filler"), under the 60% a report builds a leg to, of a player ruled out
+    since, at a number the books have moved off, or against a leg already up; a line that moved is the same bet; and where
+    nothing else is left no ticket is;
   * one window under way with games still to tip combines those; one window still to start makes none of its own;
   * QB_SGPX_LATER off posts none, and each is journaled with the day's, marked "later".
 
@@ -51,8 +56,9 @@ def _at(clock):
 class Day:
     """One league's day, built at each clock in turn, its kept file carried from build to build."""
 
-    def __init__(self, sport, slate, filler=()):
+    def __init__(self, sport, slate, filler=(), change=None, board=None):
         self.sport, self.slate, self.out, self.filler = sport, slate, N._out(), set(filler)
+        self.change, self.board = change, board              # (a leg's own change; more of the board a build reads)
         self.start = {f"{a}@{h}": _at(t) for a, h, t in slate}
 
     def build(self, clock):
@@ -65,12 +71,19 @@ class Day:
                 for leg in tk["legs"]:
                     if f"{a}@{h}" in self.filler:
                         leg["filler"] = True
+                    if self.change:
+                        self.change(leg)
             return x
-        N._game, GP.ticket = game, N._pair
+
+        def attach(res, *args, **kw):
+            res.update(self.board or {})
+            return was_attach(res, *args, **kw)
+        was_attach = S.attach
+        N._game, GP.ticket, S.attach = game, N._pair, attach
         try:
             self.entries = N._build(self.sport, self.out, _at(clock), self.slate)
         finally:
-            N._game, GP.ticket = was_game, was_ticket
+            N._game, GP.ticket, S.attach = was_game, was_ticket, was_attach
         self.day = next((e for e in self.entries if e.get("day")), {})
         return self.day
 
@@ -118,33 +131,55 @@ def test_a_college_saturday_waits_for_the_next_windows_picks_then_posts_a_set():
     assert [_who(t) for t in d.tickets(later=True)] == up, "one window left makes its own tickets, not the day's"
 
 
-def test_a_game_that_will_post_in_time_is_waited_for():
-    # 5:30, 7:00 and 8:15 starts: the 8:15 game posts at 6:45, five minutes past the last a 7:00 ticket can go up, so it
-    # is used as built; the 8:00 one posts at 6:30, in time, so no ticket takes it early.
-    base = [("A0", "H0", "17:30"), ("A1", "H1", "17:30"), ("B0", "J0", "19:00"), ("B1", "J1", "19:00")]
-    for clock, waits in (("20:15", False), ("20:00", True)):
-        d = Day("cfb", base + [("C0", "K0", clock)])
-        d.build("16:05")
-        d.build("17:35")
-        used = [leg for t in d.tickets(later=True) for leg in t["legs"] if leg.get("sgpx_early")]
-        assert bool(used) != waits, (clock, len(used))
-        for t in d.tickets(later=True):
-            assert any(not leg.get("sgpx_early") for leg in t["legs"]), "always beside a game that has posted"
-        d.build("18:35")
-        fresh = [t for t in d.tickets(later=True) if {"C0@K0"} <= {leg["sgpx_game"] for leg in t["legs"]}]
-        assert fresh, (clock, "once it has posted, or as built")
-        if waits:
-            assert not any(leg.get("sgpx_early") for t in fresh for leg in t["legs"]), "its own posted picks"
+def test_games_that_cannot_wait_for_a_late_window_go_up_as_the_first_ones_tip():
+    # 7:00, 7:30 and 10:00: the 10:00 games post at 8:30, long after the 7:30 ones start.
+    slate = [(f"A{i}", f"H{i}", "19:00") for i in range(3)] + [("B0", "J0", "19:30"), ("B1", "J1", "19:30"),
+                                                               ("C0", "K0", "22:00"), ("C1", "K1", "22:00")]
+    for first in range(1, S.BUILD_GAP_MIN + 1):
+        d = Day("nhl", slate)
+        d.build("18:05")
+        d.build("18:50")
+        for m in range(60 * 19 + first, 60 * 21, S.BUILD_GAP_MIN):
+            day = d.build(f"{m // 60}:{m % 60:02d}")
+            assert "next_note" not in day, ("the 10:00 games alone make no day ticket", m, day.get("next_note"))
+        new = d.tickets(later=True)
+        assert len(new) == 6, (first, len(new))
+        for t in new:
+            assert min(d.start[leg["sgpx_game"]] for leg in t["legs"]) == _at("19:30"), _who(t)
+            assert not any(leg.get("sgpx_early") for leg in t["legs"]), "the 7:30 games' own posted picks"
+    # Two such windows: the 7:30 games' set does not spend the one the next window's picks bring.
+    d = Day("nhl", slate + [("D0", "L0", "23:30")])
+    d.build("18:05")
+    day = d.build("19:05")
+    assert len(d.tickets(later=True)) == 6 and "next_note" not in day, "with its own tickets open it says nothing"
+    assert d.build("19:35")["next_note"].endswith("the games starting at Mon 10:00 PM ET have posted their own picks, "
+                                                  "about Mon 8:30 PM ET"), d.day
+    d.build("20:35")
+    assert len(d.tickets(later=True)) == 12, len(d.tickets(later=True))
 
 
 def test_waiting_is_judged_ticket_by_ticket():
-    # The 8:30 game posts at 7:00: too late for a ticket starting at 7:00, in time for one starting at 7:30.
-    d = Day("cfb", [("A0", "H0", "17:00"), ("A1", "H1", "17:00"), ("B0", "J0", "19:00"), ("B1", "J1", "19:30"),
-                    ("C0", "K0", "20:30")])
+    # The 8:15 game posts at 6:45: in time for a ticket starting at 7:45, too late for one starting at 7:00.
+    d = Day("cfb", [("A0", "H0", "17:00"), ("A1", "H1", "17:00"), ("B0", "J0", "19:00"), ("B1", "J1", "19:45"),
+                    ("C0", "K0", "20:15")])
     d.build("15:35")
-    d.build("18:05")
+    d.build("17:05")
+    assert not d.tickets(later=True) and d.day["next_note"].endswith("about Mon 6:15 PM ET"), d.day
+    d.build("18:20")
     early = [t for t in d.tickets(later=True) if any(leg.get("sgpx_early") for leg in t["legs"])]
     assert early and all("B0@J0" in {leg["sgpx_game"] for leg in t["legs"]} for t in early), [_who(t) for t in early]
+    assert all(any(not leg.get("sgpx_early") for leg in t["legs"]) for t in early), "always beside one that has posted"
+
+
+def test_one_posted_game_keeps_its_place_beside_a_big_night_slate():
+    # The 4:05 game's legs are the least likely on the board, and every ticket before the night needs one.
+    slate = [("A0", "H0", "13:05"), ("A1", "H1", "13:05")] + [(f"C{i}", f"K{i}", "19:05") for i in range(9)]
+    d = Day("mlb", slate + [("B0", "J0", "16:05")],
+            change=lambda leg: leg["player"].startswith("J0 ") and leg.update(p=0.61))
+    d.build("11:45")
+    d.build("14:40")
+    new = d.tickets(later=True)
+    assert len(new) >= 4 and all("B0@J0" in {leg["sgpx_game"] for leg in t["legs"]} for t in new), len(new)
 
 
 def test_new_ones_go_beside_the_ones_still_open():
@@ -173,14 +208,16 @@ def test_a_staggered_night_gets_one_set_a_window_started():
         for k in ("props", "props2"):
             assert len(d.open(k)) <= S.PER_KIND, (clock, k)
             uses: dict = {}
-            for t in d.open(k):
+            for t in d.day[k]:                               # all day, the ones under way counted too
                 for i in _who(t):
                     uses[i] = uses.get(i, 0) + 1
             assert max(uses.values(), default=0) <= S.MAX_USES, (clock, k, uses)
         for t in d.tickets(later=True):
             seen.setdefault(str(_who(t)), clock)
             if seen[str(_who(t))] == clock:
-                assert min(d.start[leg["sgpx_game"]] for leg in t["legs"]) >= _at(clock) + lead, (clock, _who(t))
+                first = min(d.start[leg["sgpx_game"]] for leg in t["legs"])
+                assert first >= _at(clock) + lead, (clock, _who(t))
+                assert clock != "19:05" or first >= _at("20:00"), ("an hour to bet, not the 7:30 tips'", _who(t))
     new = d.tickets(later=True)
     assert len(new) == len(seen) == 12, ("two windows started with games left: two sets", len(new), len(seen))
     assert sorted({t["later"] for t in new}) == ["2030-12-17T00:00Z", "2030-12-17T01:00Z"]
@@ -203,6 +240,56 @@ def test_a_leg_its_report_did_not_pick_is_never_taken():
         assert not none.tickets(later=True), "nothing the reports picked: no ticket made up"
 
 
+def test_a_leg_that_cannot_be_bet_now_is_never_taken():
+    def new(clock="19:05", **kw):
+        d = Day("nba", TIPS, **kw)
+        d.build("18:05")
+        d.build(clock)
+        assert d.tickets(later=True), kw
+        return {(leg["player"], leg["market"]) for t in d.tickets(later=True) for leg in t["legs"]}
+    was = new()
+    assert ("J2 P0", "points") in was, was
+    # Ruled out since it posted.
+    row = {"player": "J2 P0", "market": "points", "injury_status": "Out"}
+    assert not {p for p, _m in new(board={"recommendations": [row]})} & {"J2 P0"}
+    # At a number the books have moved off (their rows quote 5.5): with one posted leg left at 4.5, it rides alone. (A
+    # ticket one book has whole is chosen first anyway; this is a night short of those.)
+    def rows(ok):
+        return [{"player": f"{h} P{j}", "market": N.MARKETS[j], "line": 4.5, "side": "Over", "odds": -150,
+                 "book": "DraftKings", "all_lines": [{"book": "DraftKings", "line": 4.5 if f"{h} P{j}" in ok else 5.5,
+                                                      "over_odds": -150, "under_odds": 120}]}
+                for _a, h, _t in TIPS for j in range(5)]
+    posted = {f"{h} P{j}" for _a, h, t in TIPS if t != "21:30" for j in range(5)}
+    assert len({p for p, _m in new(board={"recommendations": rows(posted)})} & posted) > 1
+    assert {p for p, _m in new(board={"recommendations": rows({"J2 P0"})})} & posted == {"J2 P0"}
+    # Under the chance a report builds a leg to.
+    assert not new(change=lambda leg: leg["player"] == "J2 P0" and leg.update(p=0.59)) & {("J2 P0", "points")}
+
+
+def test_a_moved_line_is_the_same_bet():
+    d = Day("nba", TIPS)
+    d.build("18:05")
+    d.build("19:05")
+    d.change = lambda leg: leg.update(line=5.5)               # every game still to tip moves a point
+    d.build("20:05")
+    for k in ("props", "props2"):
+        mine = [frozenset(leg["player"] for leg in t["legs"]) for t in d.day[k]]
+        assert len(mine) == 9 and len(set(mine)) == 9, ("posted twice at two numbers", k, mine)
+        assert max(sum(p in x for x in mine) for p in set().union(*mine)) <= S.MAX_USES, (k, mine)
+
+
+def test_the_other_side_of_an_open_ticket_is_never_taken():
+    # The day's first set keeps tickets open past the 5:30 start; every pick has since flipped.
+    d = Day("cfb", [("C0", "K0", "20:45"), ("A0", "H0", "17:30"), ("B0", "J0", "19:00"), ("B1", "J1", "19:00"),
+                    ("B2", "J2", "19:00")])
+    d.build("16:05")
+    d.change = lambda leg: leg.update(side="Under")
+    d.build("17:35")
+    open_ = {(leg["player"], k) for k in S.KINDS for t in d.open(k) if not t.get("later") for leg in t["legs"]}
+    new = {(leg["player"], k) for k in S.KINDS for t in d.open(k) if t.get("later") for leg in t["legs"]}
+    assert open_ and new and not open_ & new, (open_ & new)
+
+
 def test_the_fill_marks_the_legs_the_report_did_not_pick():
     was = GP.ticket
     GP.ticket = lambda sport, legs, game, memo=None: {"legs": legs, "joint": 0.4, "caveats": [], "links": []}
@@ -219,6 +306,13 @@ def test_the_fill_marks_the_legs_the_report_did_not_pick():
     assert "filler" in GP.LEG_KEYS, "kept when a posted ticket's legs are read back"
     src = (ROOT / "engine" / "gameparlays.py").read_text(encoding="utf-8")
     assert 'legs=[dict(slim(l), **({} if _leg_id(l) in first else {"filler": True}))' in src, "a stand-in scorer too"
+    # …and still when the pairs are chosen again beside the ones posted last build.
+    pick = dict(leg("Own1", "scorer", 0.5), market="anytime_td", side="Yes", line=None)
+    fill = dict(leg("Next", "scorer", 0.4), market="anytime_td", side="Yes", line=None, stand_in="longer")
+    pair = {"legs": [pick, fill], "joint": 0.2, "caveats": [], "links": []}
+    x = {"scorers": []}
+    GP._rechoose_scorers(x, {"scorers": [GP.ident(pair)]}, [pair], True)
+    assert [bool(y.get("filler")) for y in x["scorers"][0]["legs"]] == [False, True], x["scorers"]
 
 
 def test_one_window():

@@ -5033,7 +5033,8 @@ def _rechoose_scorers(x: dict, mine: dict, cands, researched: bool) -> None:
     three says how many it has."""
     if not (mine.get("scorers") and cands):
         return
-    x["scorers"] = [dict(t, legs=[slim(l) for l in t["legs"]])
+    # A stand-in stays marked as the leg its research did not pick (LEG_KEYS "filler"), as the build marks it.
+    x["scorers"] = [dict(t, legs=[dict(slim(l), **({"filler": True} if l.get("stand_in") else {})) for l in t["legs"]])
                     for t in choose(cands, SCORER_PER_GAME, rank=scorer_rank(researched),
                                     researched=researched, keep=mine["scorers"])]
     note = str(x.get("scorers_note") or "")
