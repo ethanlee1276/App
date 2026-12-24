@@ -3,10 +3,6 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
-  "claude/record-tabs": [
-    "tests/test_the_record_tabs_are_one_line_on_a_phone.py",
-    "web/css/record.css"
-  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
