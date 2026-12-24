@@ -54,6 +54,11 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-24, 17:20 UTC · The main chat · the Record page's tabs take one line of a phone
+
+The owner's OK. web/css/record.css only: the six tabs that hold under the bar fit on one line from 360px up and their
+sentence is left out there, so they hold one short row where they held 138px. Wider screens are as they were.
+
 ### 2026-12-24, 16:45 UTC · The main chat · the Record's calendar shows big days at a glance, and a day is easier to read
 
 The owner: "make the calendar like pop more for when there's like really good days", and a tapped day "should be more

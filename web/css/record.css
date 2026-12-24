@@ -600,3 +600,12 @@
   .rec-cal .rl-row { grid-template-columns: 20px auto minmax(0, 1fr) auto; grid-template-areas: "icon main main pnl" ". odds proc proc"; }
   .rec-cal .rl-odds::before { content: none; }
 }
+
+/* THE TABS TAKE ONE LINE OF A PHONE (24 December 2026; the owner: "Ok fix it"). They hold under the bar as the page goes
+   by, and wrapped to two lines with their sentence under them they held 138px of an 844px screen. The six fit across from
+   360px up, all in sight, as nothing here may scroll sideways (styles.css, `.subnav`); narrower, they wrap as before. */
+@media (max-width: 600px) {
+  .rec-scopes ~ .subnav-wrap .subnav { gap: 2px; margin: 0 -8px; }
+  .rec-scopes ~ .subnav-wrap .subnav-btn { flex: 1 0 auto; min-height: 36px; padding: 6px 2px; font-size: min(3.1vw, var(--fs-sm)); text-align: center; }
+  .rec-scopes ~ .subnav-wrap .subnav-hint { display: none; }
+}
