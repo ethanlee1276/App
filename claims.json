@@ -1,8 +1,4 @@
 {
-  "claude/fantasy-tiles": [
-    "tests/test_the_fantasy_tiles_scroll_away.py",
-    "web/css/fantasy.css"
-  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
