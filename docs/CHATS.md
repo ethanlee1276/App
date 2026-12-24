@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-24, 17:20 UTC · The main chat · the Record page's tabs take one line of a phone
+### 2026-12-24, 21:32 UTC · The main chat · the Record page's tabs take one line of a phone
 
 The owner's OK. web/css/record.css only: the six tabs that hold under the bar fit on one line from 360px up and their
 sentence is left out there, so they hold one short row where they held 138px. Wider screens are as they were.
