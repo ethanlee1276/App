@@ -14,6 +14,33 @@ file is only what is outstanding right now, and lines get deleted from it
 as they are done. Pruned to that on 2026-10-02 (audit #13): every
 answered or finished block moved there, word for word.
 
+### Your list, 24 December 2026 (this is the current one)
+
+In order. Steps 1 and 3 change something; the rest only read. Everything below this section is older.
+
+**1. Install the web server's new settings (one minute, on the box).** A push cannot install these. It checks the
+file first and changes nothing if the check fails; the site stays up. Paste back what it prints.
+
+```bash
+cd /srv/qellys && sudo caddy validate --config deploy/Caddyfile --adapter caddyfile && sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+```
+
+**2. Two reads on the box: the visitors' hours, and the names already taken.** Both are in docs/RUN_NEXT.md, step
+01k, and on your desk under Commands waiting for you. Paste both back. For the names, say which are not yours.
+
+**3. Turn Cloudflare's proxy back on, before the daily videos bring people in.** It is mostly clicking in Cloudflare's
+dashboard, in this order: docs/DEPLOY.md, "Turning it back on, step by step". Do its step 1 (Full (strict)) before its
+step 8 (the orange cloud), or every page loops. Then run its step 9 on the box.
+
+**4. Say whether the hourly visitors alert reaches your phone.** Nothing to run. If it does not, tell the chat.
+
+**5. Once the later-game SGPX parlays have a few days behind them: how they are doing** (docs/RUN_NEXT.md, step 01l).
+Read-only, seconds. The same step has the one-line switch that turns them off.
+
+**6. When you have time, two decisions, no commands:** the list of email addresses that get the paid side free (check
+that each one still should), and a free outside service that tells you when the site is down, watching
+https://qellysbook.com/record.
+
 ### Start here — updated 2026-10-14 (Ethan, on the 13th and twice on the 14th: "save all codes and ideas and shit for me to run when I'm home")
 
 Everything from 2026-10-12 to 10-14, in order: the parlay checker in

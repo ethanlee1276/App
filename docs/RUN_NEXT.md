@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+24 December: YOUR LIST IS AT THE TOP OF docs/WHEN_YOU_ARE_HOME.md, in order. New here: 01l, one read-only command for a few days from now (how the SGPX parlays built from later games are doing) and the switch that turns them off. Still waiting, and first: 01k, the web server's new settings (one write) and its two reads.
+
 21 December (13:30Z, newest): TWO READ-ONLY COMMANDS, 01j, any time. The first prints why adding a wallet address fails for you: every wallet call's answer code from the web server's own log, and the security log's line for each one the explorers failed. The second times one crypto build on the box, which runs every five minutes on the one CPU while the sports builds are already short of it. Neither changes anything. No chat has a shell on the box; only you can run these.
 
 16 December (18:30Z, newest): THE PICK OF THE DAY IS NOW THE LIKELY PICK in every league but the fight card, at your word ("Yeah switch too the likley picks"): each league's first pick on the Most Likely board priced -200 to +120 at FanDuel or DraftKings, its card saying our chance and its tier. Tonight's NBA pick, the Pacers moneyline, was recorded at 18:15Z before the switch reached the box, so it stays tonight (a pick stays once it is made); the NBA's is a Likely pick from tomorrow. The record keeps the new picks under their own grade, "Likely Pick of the Day". `homecheck.py shadow` in 01i ends with the switch's lines. To turn it off without waiting for a push: QB_LIKELY_POTD=off in the site's environment, then a restart (a one-time step that writes; tell the main chat first).
@@ -979,6 +981,34 @@ Or the race check through the catch-up:
 ```
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
+
+## 01l. A few days after 24 December: how the SGPX parlays from later games are doing (read-only), and their off switch
+
+Since 24 December an SGPX parlay leaves the parlay pages when its first game starts, and new ones post from the games
+later that day once those have posted their own picks. This prints, league by league, the day's first tickets beside the
+later ones: how many are settled, won and lost, and the units. It opens the record for reading only. Paste it back.
+
+```bash
+cd /srv/qellys && sudo -u qellys python3 -c 'import sqlite3
+from collections import defaultdict
+from engine import ledger
+c = sqlite3.connect("file:%s?mode=ro" % ledger.DEFAULT_DB, uri=True)
+n = defaultdict(lambda: [0, 0, 0, 0.0])
+for sport, fill, status, units in c.execute("SELECT sport, fill, status, pnl_units FROM parlays WHERE source LIKE ? AND ts >= ?", ("sgpx_day%", "2026-12-24")):
+    x = n[sport, "later" if fill == "later" else "first"]
+    x[{"won": 1, "lost": 2}.get(status, 0)] += 1; x[3] += units or 0
+for (sport, which), x in sorted(n.items()): print("%-5s %-5s won %3d  lost %3d  open or void %3d  %+.2fu" % (sport, which, x[1], x[2], x[0], x[3]))
+if not n: print("none on the record yet")'
+```
+
+**Only if you want them off, and this one writes:** no new SGPX parlays from later games after this. The ones already
+up stay until their first game starts, and the day's first ones post as always. The site restarts once.
+
+```bash
+cd /srv/qellys && sudo ./deploy/setenv.sh QB_SGPX_LATER off && sudo systemctl restart qellys
+```
+
+To turn them back on: `sudo ./deploy/setenv.sh --unset QB_SGPX_LATER`, then the same restart.
 
 ## 01k. Once the 23 December evening push is on the box: the visitors' hours, the names already taken (both read-only), and the web server's new settings (one write)
 
