@@ -7,14 +7,6 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
-  "claude/record-calendar": [
-    "tests/test_profit_calendar.py",
-    "tests/test_report_picks_have_a_calendar.py",
-    "tests/test_the_record_calendar_shows_big_days.py",
-    "tests/test_the_report_calendar_carries_its_parlays.py",
-    "web/css/record.css",
-    "web/js/record.js"
-  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
