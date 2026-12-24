@@ -921,9 +921,14 @@ async function recCalDayOpen(date, curve, recent, book) {
   if (cell) cell.classList.add("open");
   const p = (curve || []).find((x) => x.date === date) || {};
   const extra = (p.n || 0) - (p.w || 0) - (p.l || 0);
-  const head = `<b>${escapeHtml(formatGameDate(date) || date)}</b> · ${p.w || 0}-${p.l || 0}${
-    extra > 0 ? `-${extra}` : ""} · <b class="${toneOf(p.day_u || 0)}">${recCalU(p.day_u || 0)}u</b>${recCalPartsHTML(p.parts)}`;
-  host.innerHTML = `<p class="rc-dayhead">${head}</p><p class="rail-quiet">Loading the day’s ${recCalBook(book).tap}…</p>`;
+  const u = Number(p.day_u) || 0, big = recCalBig(u, book), graded = (p.w || 0) + (p.l || 0);
+  const day = new Date(`${date}T12:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const head = `<div class="rc-dh ${toneOf(u) || "flat"}" data-big="${big}">
+    <div class="rc-dh-top"><h3>${escapeHtml(day)}${big ? `<span class="rc-dh-big">${REC_CAL_MARK(u, big)} ${recCalBigWord(u, big)}</span>` : ""}</h3>
+      <b class="rc-dh-u">${recCalU(u)}u</b></div>
+    <p>${p.w || 0} won, ${p.l || 0} lost${extra > 0 ? `, ${extra} pushed` : ""}${
+      graded ? ` · ${Math.round(100 * (p.w || 0) / graded)}% hit` : ""}</p>${recCalPartsHTML(p.parts)}</div>`;
+  host.innerHTML = `${head}<p class="rail-quiet">Loading the day’s ${recCalBook(book).tap}…</p>`;
   let rows = null, tickets = [], note = "";
   try {
     const sport = _recCalScope === "all" ? "" : _recCalScope;
@@ -939,7 +944,7 @@ async function recCalDayOpen(date, curve, recent, book) {
     rows = (recent || []).filter((b) => b.date === date);
     note = `<p class="rail-quiet">The day’s full list could not be fetched — these are the rows this page already holds.</p>`;
   }
-  host.innerHTML = `<p class="rc-dayhead">${head}</p>${note}${recCalDayBodyHTML(rows, book, tickets)}`;
+  host.innerHTML = `${head}${note}${recCalDayBodyHTML(rows, book, tickets)}`;
 }
 
 /* WHAT EACH PART OF A DAY ADDED (ledger.report_calendar ``parts``): the report picks at a tenth of a unit, each
@@ -948,29 +953,31 @@ const REC_CAL_PARTS = [["picks", "picks"], ["parlays", "game parlays"], ["sgpx",
 function recCalPartsHTML(parts) {
   const got = REC_CAL_PARTS.filter(([k]) => parts && parts[k] && parts[k].n);
   if (!got.length || (got.length === 1 && got[0][0] === "picks")) return "";
-  return `<span class="rc-dayparts">${got.map(([k, w]) => {
+  return `<div class="rc-parts">${got.map(([k, w]) => {
     const x = parts[k];
-    return `${w} ${x.w || 0}-${x.l || 0} <b class="${toneOf(x.u || 0)}">${recCalU(x.u || 0)}u</b>`;
-  }).join(" · ")}</span>`;
+    return `<span><i>${w}</i><b class="${toneOf(x.u || 0)}">${recCalU(x.u || 0)}u</b><i>${x.w || 0}-${x.l || 0}</i></span>`;
+  }).join("")}</div>`;
 }
 
 /* A DAY OF 216 BETS IS NOT A PAGE (Ethan, 2026-09-28: "have a little pull
    down menu or sum so they don't take up the whole page"). The day reads
    as a summary — each league and market with its record and units, the
    biggest swing first — and the bets themselves fold under it, a tap
-   away. A day of a handful shows them as they are. */
+   away. A day of a handful shows them as they are.
+   EASIER TO READ (24 December 2026; the owner: "it should be more in-depth and easier to read"): the day's best hits
+   first, then where its units came from, then every bet under a fold for each part, what won before what lost. */
 const REC_DAY_OPEN_MAX = 6;
 function recCalDayBodyHTML(rows, book, tickets) {
   const tix = tickets || [];
   // A day of picks alone says picks; a day with tickets says both (the Report picks calendar, 8 December 2026).
   const said = recCalBook(book).tap;
-  const what = tix.length ? said : said.replace(/ and parlays$/, "");
   if (!rows.length && !tix.length) return panelEmpty(`No settled ${said.replace(" and ", " or ")} on this day in this scope.`);
   // The day's tickets (each game's parlays and the SGPX ones, `tickets`), drawn as the Record's parlay cards draw
   // theirs (gpSettledTicketHTML), after its picks.
-  const list = rows.map(recSettledRow).concat(tix.map((t) => gpSettledTicketHTML(t, t.kind, t.sport)));
+  const draw = (x) => (x.part ? gpSettledTicketHTML(x, x.kind, x.sport) : recSettledRow(x));
+  const all = rows.concat(tix);
   const n = rows.length + tix.length;
-  if (n <= REC_DAY_OPEN_MAX) return `<div class="rec-list">${list.join("")}</div>`;
+  if (n <= REC_DAY_OPEN_MAX) return `<div class="rec-list">${all.map(draw).join("")}</div>`;
   const groups = new Map();
   const add = (k, status, u) => {
     const g = groups.get(k) || { k, w: 0, l: 0, p: 0, u: 0 };
@@ -982,14 +989,27 @@ function recCalDayBodyHTML(rows, book, tickets) {
   tix.forEach((t) => add(`${recLg(t.sport)} · ${t.part === "sgpx" ? "SGPX parlays" : "Game parlays"}`, t.status,
                          t.pnl_units));
   const sum = [...groups.values()].sort((a, b) => Math.abs(b.u) - Math.abs(a.u));
-  return `<div class="rc-sum" role="list">${sum.map((g) => `<div class="rc-sum-row" role="listitem">
+  const most = Math.max(...sum.map((g) => Math.abs(g.u))) || 1;
+  const by = (list, f) => list.filter(f).sort((a, b) => (Number(b.pnl_units) || 0) - (Number(a.pnl_units) || 0));
+  const won = (x) => x.status === "won", lost = (x) => x.status === "lost";
+  const best = by(all, won).slice(0, 3);
+  const half = (word, list) => (list.length ? `<h5>${word} <i>${list.length}</i></h5>
+      ${recShowFirst(list.map(draw), 5, ["bet", "bets"])}` : "");
+  const folds = [["SGPX parlays", tix.filter((t) => t.part === "sgpx")], ["game parlays", tix.filter((t) => t.part !== "sgpx")],
+    [said.replace(/ and parlays$/, ""), rows]].filter(([, list]) => list.length);
+  return `${best.length ? `<h4 class="rc-h4">Best hits</h4><div class="rec-list">${best.map(draw).join("")}</div>` : ""}
+    <h4 class="rc-h4">Where the units came from</h4>
+    <div class="rc-sum" role="list">${recShowFirst(sum.map((g) => `<div class="rc-sum-row ${toneOf(g.u)}" role="listitem"
+        style="--w:${Math.round(100 * Math.abs(g.u) / most)}%">
       <span class="rc-sum-k">${escapeHtml(g.k)}</span>
       <span class="rc-sum-wl">${g.w}-${g.l}${g.p ? `-${g.p}` : ""}</span>
-      <b class="rc-sum-u ${toneOf(g.u)}">${recCalU(g.u)}u</b></div>`).join("")}</div>
-    <details class="row-fold rc-bets">
-      <summary><span class="row-fold-more">Show the day’s ${n} ${what}</span><span class="row-fold-less">Hide the ${what}</span>
+      <b class="rc-sum-u ${toneOf(g.u)}">${recCalU(g.u)}u</b></div>`), 8, ["market", "markets"])}</div>
+    <h4 class="rc-h4">Everything we posted</h4>
+    ${folds.map(([what, list]) => `<details class="row-fold rc-bets">
+      <summary><span class="row-fold-more">Show the day’s ${list.length} ${what}</span><span class="row-fold-less">Hide the ${what}</span>
         <span class="row-fold-chev" aria-hidden="true"></span></summary>
-      <div class="row-fold-body rec-list">${list.join("")}</div></details>`;
+      <div class="row-fold-body rec-list">${half("Won", by(list, won))}${half("Lost", by(list, lost))}${
+        half("Pushed or void", list.filter((x) => !won(x) && !lost(x)))}</div></details>`).join("")}`;
 }
 
 function raChips(avail, rk) {
@@ -4380,7 +4400,10 @@ async function renderRecord() {
   const calRecent = calBook === "likely" ? [] : calBook === "report"
     ? (d.report_recent || []).filter((r) => !scoped || r.sport === scope) : src.recent || [];
   host.querySelectorAll(".rc-day[data-date]").forEach((el) =>
-    el.addEventListener("click", () => recCalDayOpen(el.dataset.date, calCurve, calRecent, calBook)));
+    el.addEventListener("click", () => {
+      recCalDayOpen(el.dataset.date, calCurve, calRecent, calBook);
+      document.getElementById("rc-day")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }));
   if (_recCalDay && host.querySelector(`.rc-day[data-date="${_recCalDay}"]`))
     recCalDayOpen(_recCalDay, calCurve, calRecent, calBook);
 }
@@ -5348,9 +5371,20 @@ function recCalU(v) {
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${m >= 10 ? m.toFixed(0) : m.toFixed(1)}`;
 }
 
+/* A BIG DAY SAYS SO FROM ACROSS THE PAGE (24 December 2026; the owner: "make the calendar like pop more", "when users are
+   scrolling past, they'll know that that was a good day or that was a bad day"). A cell's colour stopped deepening at
+   2 units, so on the report picks' calendar (a unit a ticket) half of all days are 24 units or more and nearly every
+   one was painted alike. Its steps are the book's own now, and past them a day wears stars, a losing one arrows at the
+   same sizes: [small, middling] for the colour, [one, two, three] for the marks. */
+const REC_CAL_STEPS = { report: [[5, 20], [20, 50, 100]], other: [[0.5, 2], [2, 4, 8]] };
+const recCalSteps = (book) => REC_CAL_STEPS[book === "report" ? "report" : "other"];
+const recCalBig = (u, book) => recCalSteps(book)[1].filter((s) => Math.abs(u) >= s).length;
+const REC_CAL_MARK = (u, big) => (u > 0 ? "★" : "▼").repeat(big);
+const recCalBigWord = (u, big) => `${(u > 0 ? ["Big", "Great", "Huge"] : ["Rough", "Bad", "Brutal"])[big - 1]} day`;
+
 /* One month: a Sunday-first grid, a cell per day, the month's line under it.
    `empty` is the line a month with nothing settled says instead. */
-function recCalMonthHTML(curve, ym, empty) {
+function recCalMonthHTML(curve, ym, empty, book) {
   const [y, m] = String(ym).split("-").map(Number);
   const byDay = new Map((curve || []).filter((p) => String(p.date || "").startsWith(ym + "-"))
     .map((p) => [p.date, p]));
@@ -5364,10 +5398,12 @@ function recCalMonthHTML(curve, ym, empty) {
     const p = byDay.get(date);
     if (!p) { cells.push(`<span class="rc-day off">${d}</span>`); continue; }
     const u = Number(p.day_u) || 0;
-    const depth = Math.abs(u) < 0.5 ? 1 : Math.abs(u) < 2 ? 2 : 3;
+    const [small, mid] = recCalSteps(book)[0];
+    const depth = Math.abs(u) < small ? 1 : Math.abs(u) < mid ? 2 : 3, big = recCalBig(u, book);
     cells.push(`<button type="button" class="rc-day ${toneOf(u) || "flat"} rc-${depth}${
-      date === _recCalDay ? " open" : ""}" data-date="${date}"
-      aria-label="${date}: ${recCalU(u)} units, ${p.w || 0}-${p.l || 0}">${d}<b>${recCalU(u)}</b></button>`);
+      date === _recCalDay ? " open" : ""}" data-date="${date}"${big ? ` data-big="${big}"` : ""}
+      aria-label="${date}: ${recCalU(u)} units, ${p.w || 0}-${p.l || 0}${big ? `, ${recCalBigWord(u, big).toLowerCase()}` : ""}">${d}<b>${
+      recCalU(u)}</b>${big ? `<i class="rc-mark" aria-hidden="true">${REC_CAL_MARK(u, big)}</i>` : ""}</button>`);
   }
   const rows = [...byDay.values()];
   const net = rows.reduce((a, p) => a + (Number(p.day_u) || 0), 0);
@@ -5380,6 +5416,8 @@ function recCalMonthHTML(curve, ym, empty) {
   return `<div class="rc-month" data-month="${ym}">
     <div class="rc-grid">${["S", "M", "T", "W", "T", "F", "S"].map((h) =>
       `<span class="rc-h">${h}</span>`).join("")}${cells.join("")}</div>
+    ${rows.some((p) => recCalBig(Number(p.day_u) || 0, book)) ? `<p class="rc-key">${recCalSteps(book)[1].map((s, i) =>
+      `<span><i class="up">${"★".repeat(i + 1)}</i> ${s}u+</span>`).join("")}<span><i class="dn">▼</i> the same, lost</span></p>` : ""}
     <p class="rc-foot"><b>${escapeHtml(label)}</b> · ${foot}</p></div>`;
 }
 
@@ -5422,7 +5460,7 @@ function recCalendarHTML(curve, state, now, opts) {
   return `
     <div class="section-title"><span class="st-ico">${icon("calendar", 15)}</span>Profit calendar
       <span class="sub">— units by day, ${said.sub}; tap a day for its ${said.tap}</span>${nav}</div>${o.extra || ""}
-    <div class="card rc-card">${recCalMonthHTML(curve, ym, empty)}<div id="rc-day"></div></div>`;
+    <div class="card rc-card">${recCalMonthHTML(curve, ym, empty, o.book)}<div id="rc-day"></div></div>`;
 }
 
 /* EVERY BOOK, ONE CALENDAR. Ethan, 2026-10-13: "There should be a profit

@@ -202,7 +202,7 @@ def test_a_tapped_report_day_says_picks():
     node = shutil.which("node")
     if not node:
         print("  SKIP node not installed"); return
-    src = "\n".join(PC._fn(n) for n in ("escapeHtml", "recCalBook", "recCalU", "recCalDayBodyHTML"))
+    src = "\n".join(PC._fn(n) for n in ("escapeHtml", "recCalBook", "recCalU", "recShowFirst", "recCalDayBodyHTML"))
     prog = f"""
       const toneOf = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
       const panelEmpty = (t) => `<p class="empty">${{t}}</p>`;

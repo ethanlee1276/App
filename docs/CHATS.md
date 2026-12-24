@@ -54,6 +54,19 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-24, 13:30 UTC · The main chat · the Record's calendar shows big days at a glance, and a day is easier to read
+
+The owner: "make the calendar like pop more for when there's like really good days", and a tapped day "should be more
+in-depth and easier to read". web/js/record.js and web/css/record.css only; every sport and every book.
+
+- **What a user sees:** winning days wear stars and losing days red arrows at the same sizes: one from 20 units, two from
+  50, three from 100 on the report picks' calendar (2, 4 and 8 on the Edge and Most Likely ones, whose stakes are
+  smaller). Two stars is a gold tile with a ring, three a solid gold one. The colour used to stop deepening at 2 units,
+  so nearly every report day looked alike. A key sits under the grid and the month's total above it.
+- **A tapped day:** its total, record and hit rate; its three best hits; where the units came from, as bars; then every
+  bet in folds (SGPX, game parlays, picks), what won before what lost.
+- **Other chats:** nothing to do. The numbers are the same ones, drawn differently.
+
 ### 2026-12-24, 11:50 UTC · The main chat · SGPX parlays leave the parlay pages when a game starts, and new ones post from later games
 
 The owner's request, every sport: "those parlays are still showing as able too bet on the parlay pages so they need to

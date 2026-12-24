@@ -151,7 +151,7 @@ def _node(prog):
 def test_the_page_says_each_part_and_lists_the_tickets():
     src = "\n".join([_const("REC_CAL_PARTS")] + [_fn(n) for n in ("escapeHtml", "recCalBook", "recCalU",
                                                                    "recCalPartsHTML", "recCalDayBodyHTML",
-                                                                   "gpSettledTicketHTML")])
+                                                                   "gpSettledTicketHTML", "recShowFirst")])
     got = _node(f"""
       const toneOf = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
       const panelEmpty = (t) => `<p class="empty">${{t}}</p>`;
@@ -180,12 +180,13 @@ def test_the_page_says_each_part_and_lists_the_tickets():
     if got is None:
         print("  SKIP node not installed")
         return
-    assert got["parts"] == ('<span class="rc-dayparts">picks 2-1 <b class="pos">+0.1u</b> · game parlays 1-0 '
-                            '<b class="pos">+2.5u</b> · SGPX 0-1 <b class="neg">−1.0u</b></span>'), got["parts"]
+    assert got["parts"] == ('<div class="rc-parts"><span><i>picks</i><b class="pos">+0.1u</b><i>2-1</i></span>'
+                            '<span><i>game parlays</i><b class="pos">+2.5u</b><i>1-0</i></span>'
+                            '<span><i>SGPX</i><b class="neg">−1.0u</b><i>0-1</i></span></div>'), got["parts"]
     assert got["picksOnly"] == "", "a day of picks alone needs no split"
     day = got["day"]
     assert "NBA · Game parlays" in day and "NBA · SGPX parlays" in day, day
-    assert "Show the day’s 8 picks and parlays" in day and "<tix>three · BOS at NYK" not in day
+    assert all(f"Show the day’s {w}" in day for w in ("1 SGPX parlays", "1 game parlays", "6 picks")) and "<tix>three · BOS at NYK" not in day
     assert "<tix>BOS at NYK|2.5</tix>" in day and "<tix>sgpx_props · BOS at NYK, DEN at LAL|-1</tix>" in day, day
     assert got["few"] == '<div class="rec-list"><tix>BOS at NYK|2.5</tix></div>', got["few"]
     assert "Show the day’s 7 picks</span>" in got["picks"], "a day of picks alone says picks"

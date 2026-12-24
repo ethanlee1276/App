@@ -117,7 +117,7 @@ def test_a_busy_day_reads_as_a_summary_with_its_bets_folded():
     assert "if (n <= REC_DAY_OPEN_MAX) return" in body, "a handful shows as they are"
     assert "${recLg(r.sport)} · ${marketWord(r.market)}" in body, "the league as the strip names it (NCAAB)"
     assert "sort((a, b) => Math.abs(b.u) - Math.abs(a.u))" in body, "the biggest swing first"
-    assert '<details class="row-fold rc-bets">' in body and "Show the day’s ${n} ${what}" in body
+    assert '<details class="row-fold rc-bets">' in body and "Show the day’s ${list.length} ${what}" in body
     for sel in (".rc-sum-row", ".rc-sum-u", ".rc-bets"):
         assert sel in CSS, sel
 
@@ -153,6 +153,12 @@ def test_the_endpoint_is_routed_validated_and_ungated():
 
 
 # --- the page ----------------------------------------------------------------------
+def _big():
+    """The big days' sizes and marks, as record.js has them."""
+    js = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
+    return js[js.index("const REC_CAL_STEPS"):js.index("/* One month: a Sunday-first grid")]
+
+
 def _node(js):
     node = shutil.which("node")
     if not node:
@@ -164,6 +170,7 @@ def _node(js):
       const icon = (n) => `<i data-icon="${{n}}"></i>`;
       let _recCalMonth = null, _recCalDay = null, _recCalBook = "edge";
       {src}
+      {_big()}
       console.log(JSON.stringify((() => {{ {js} }})()));
     """
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
@@ -504,7 +511,7 @@ def test_the_record_page_draws_it_first_and_scopes_the_tap():
     assert "rows = (recent || []).filter((b) => b.date === date);" in day, "a static host still shows what it holds"
     assert "${recCalDayBodyHTML(rows, book, tickets)}" in day, "the day's tickets beside its picks (report book)"
     body = _fn("recCalDayBodyHTML")
-    assert "rows.map(recSettledRow)" in body, "the same row the receipts draw"
+    assert ": recSettledRow(x))" in body, "the same row the receipts draw"
     assert "these are the rows this page already holds" in day
     for sel in (".rc-grid", ".rc-day.pos.rc-3", ".rc-day.neg.rc-1", ".rc-day.open", ".rc-foot", ".rc-dayhead", ".rc-books"):
         assert sel in CSS, sel
