@@ -2029,6 +2029,10 @@ LEG_KEYS = ("player", "team", "opponent", "home", "away", "position", "market", 
             "p_raw", "fit_w", "fit_shift",
             # Our chance where the book's, lower, is the leg's (`book_capped`, step AAM).
             "p_own",
+            # A leg that is neither the report's pick nor the Most Likely board's (`tickets_of`), or a stand-in scorer:
+            # it fills out its own game's tickets, and no SGPX ticket posted later in the day takes it (engine/sgpx
+            # `later_tickets`, 24 December 2026).
+            "filler",
             # The book's chance at the leg's OWN line (twoleg._fair_line_of, step AAT): the one
             # `book_capped` holds it to, journaled beside `fair` (parlayledger, step AAU).
             "fair_line")
@@ -3690,7 +3694,8 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
         # A backup is a leg to take in another's place: one a book lists now.
         t["backups"] = [{"for": b["for"], "leg": slim(b["leg"])}
                         for b in backups(sport, t, [l for l in wider if not l.get("_unlisted")], game)]
-        t["legs"] = [slim(l) for l in t["legs"]]
+        t["legs"] = [dict(slim(l), **({} if _leg_id(l) in own or board_pick(l) else {"filler": True}))
+                     for l in t["legs"]]
     return {spec["key"]: chosen, "pool": len(pool), "threes_fit": len(threes), "threes_clear": len(strong3),
             "size": size, "wider": len(wider), "filled": filled,
             # Tickets the Most Likely board's picks stood in on (`board_pick`), and
@@ -3889,7 +3894,9 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
                 got = wide
         if pairs_out is not None:
             pairs_out[game_label(game)] = pairs
-        out["scorers"] = [dict(t, legs=[slim(l) for l in t["legs"]]) for t in got]
+        first = {_leg_id(l) for l in sc}
+        out["scorers"] = [dict(t, legs=[dict(slim(l), **({} if _leg_id(l) in first else {"filler": True}))
+                                        for l in t["legs"]]) for t in got]
         out["scorers_read"] = len(sc)
         if researched:
             out["scorers_priced"] = len(sc) if priced is None else int(priced)

@@ -343,7 +343,8 @@ def test_the_day_posts_with_its_first_window_across_the_later_ones():
         S.attach(r2, "nfl", out, now=noon + dt.timedelta(minutes=30))
         day2 = next(e for e in r2["sgpx"]["slots"] if e.get("day"))
         assert [t["joint"] for t in day2["props"]] == [t["joint"] for t in day["props"]]
-        # Before the first window posted: when it posts. After the first kickoff, unposted: nothing.
+        # Before the first window posted: when it posts. After the first kickoff, unposted: nothing of its games; the
+        # day's tickets are the later games' to make now (24 December 2026, sgpx.later_tickets).
         r3 = _result()
         r3["game_parlays"]["games"][0]["post_at"] = "2030-11-24T16:45:00Z"
         S.attach(r3, "nfl", None, now=noon)
@@ -351,7 +352,16 @@ def test_the_day_posts_with_its_first_window_across_the_later_ones():
         assert "post_note" in wait and "props" not in wait and "Sunday's SGPX day parlays post once" in wait["post_note"]
         r4 = _result()
         S.attach(r4, "nfl", None, now=dt.datetime(2030, 11, 24, 18, 5, tzinfo=UTC))
-        assert not any(e.get("day") for e in r4["sgpx"]["slots"])
+        first = {"TB@DET", "CLE@BAL", "LV@KC"}
+        assert not any(l["sgpx_game"] in first for e in r4["sgpx"]["slots"] if e.get("day")
+                       for k in S.KINDS for t in e.get(k) or [] for l in t["legs"])
+        os.environ["QB_SGPX_LATER"] = "off"
+        try:
+            r5 = _result()
+            S.attach(r5, "nfl", None, now=dt.datetime(2030, 11, 24, 18, 5, tzinfo=UTC))
+            assert not any(e.get("day") for e in r5["sgpx"]["slots"])
+        finally:
+            os.environ.pop("QB_SGPX_LATER", None)
     finally:
         GP.ticket = was
 

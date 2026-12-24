@@ -97,7 +97,36 @@ board each build, so a moved start moves it), and one already past it is ``begun
 game's report leave a ticket out from that moment by the reader's own clock, so it goes at the tip and not at the next
 build (web/js/bestparlays.js, reportpicks.js, report.js); the Live tab and the Record keep it.
 
-Off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX off``.
+AND NEW ONES FROM THE LATER GAMES TAKE THEIR PLACE (24 December 2026; the owner: "new parlays can replace them if there
+is later games in the day that can be parlayed with other later games in the day", then "fill with other game report
+parlays and picks just how we select the other parlays and picks, I don't want too just force random parlays", and
+"figure out the timing for all of those bc obv some games picks will be posted while others won't be since it won't be
+close enough too game time"). Until then a day's tickets posted once, with its first window, and once those games
+started nothing took their place, however many games were left. Now, once a window of the day has started, the day's
+tickets are topped back up to PER_KIND a kind still to be bet (`later_tickets`), numbered on from the day's others:
+
+  * THE SAME PICKS, CHOSEN THE SAME WAY. The legs of the games' own posted parlays, the likeliest MAX_POOL, through
+    `ticket` and `choose` with the same caps, counted together with the day's tickets still open. Stricter on one
+    thing: a leg its report did not pick, there only to fill its game out (gameparlays "filler"), is never taken. A
+    leg like that hit 62% where the reports' picks hit 75% (step WH). Where no ticket can be made of the rest, none is.
+  * ACROSS WINDOWS, as the day's always are, or within a window already under way (its 7:30 games once its 7:00 games
+    tip). A window still to start has its own tickets.
+  * TIMED BY WHEN THE GAMES POST, as the day's first tickets are: once every game of the next window has posted its own
+    picks, or at that window's last call. The games that have posted come first. A later game still to post is waited
+    for when its picks will be up in time, LATER_LEAD_MIN before the ticket's first start; one that posts too late for
+    that (Sunday night's beside a 4:05 kickoff) gives its leg as built now, beside at least one that has posted, and
+    the ticket says so. On the record to 24 December the day's three-leg tickets, which carry such legs, hit 277 of
+    396 legs and the windows' 498 of 724.
+  * ONE SET A WINDOW STARTED: no more than PER_KIND of a kind go up between one window's start and the next, however
+    fast a night of staggered tips uses them. Replayed on an NBA night of 7:00, 7:30, 8:00, 8:30 and 9:30 tips, a
+    top-up on every build posted three more sets; this posts two.
+  * NEVER WITHIN LATER_LEAD_MIN OF A START: builds are up to a quarter of an hour apart, so a ticket posted nearer than
+    that is gone before most readers can bet it.
+
+A ticket once posted never changes, as before. They are journaled with the day's (DAY_SOURCES), each marked ``later``.
+Off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX_LATER off``.
+
+All of it off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX off``.
 """
 
 from __future__ import annotations
@@ -116,6 +145,10 @@ ENV = "QB_SGPX"
 #: The leagues whose later windows post with the day's first one (16 December 2026, the owner's word for the NBA).
 EARLY_WINDOW_SPORTS = ("nba",)
 EARLY_ENV = "QB_SGPX_EARLY"
+#: New day tickets from the games still to start, once the day's first have (`later_tickets`, 24 December 2026).
+LATER_ENV = "QB_SGPX_LATER"
+#: A ticket posts no nearer its first game's start than this, and waits for a game whose picks post before that.
+LATER_LEAD_MIN = 20
 SLOT_SPAN_MIN = 45
 #: Minutes before a window's first kickoff from which it posts from the games that have posted (step AIU).
 LAST_CALL_MIN = 20
@@ -198,6 +231,11 @@ def early_windows(sport: str) -> bool:
     """Do this league's later windows post with the day's first one (EARLY_WINDOW_SPORTS, QB_SGPX_EARLY)?"""
     return (str(sport or "").lower() in EARLY_WINDOW_SPORTS
             and str(os.environ.get(EARLY_ENV, "on")).strip().lower() not in ("off", "0", "false", "no"))
+
+
+def later_on() -> bool:
+    """Do new day tickets post from the later games once the day's first have started (QB_SGPX_LATER)?"""
+    return str(os.environ.get(LATER_ENV, "on")).strip().lower() not in ("off", "0", "false", "no")
 
 
 def _early_caveat(sport: str, early: list) -> str:
@@ -362,12 +400,24 @@ def ticket(sport: str, legs: list[dict], by_game: dict, memo: dict | None = None
             "links": links, "caveats": caveats, "playable": playable, "staked": False, "stake_units": 0.0}
 
 
-def choose(tickets: list[dict], n: int = PER_KIND, rank=None) -> list[dict]:
+def _uses(tickets) -> dict:
+    """{leg: how many of ``tickets`` it is on}."""
+    from .gameparlays import _leg_id
+    out: dict = {}
+    for t in tickets:
+        for i in {_leg_id(leg) for leg in t.get("legs") or []}:
+            out[i] = out.get(i, 0) + 1
+    return out
+
+
+def choose(tickets: list[dict], n: int = PER_KIND, rank=None, beside=(), counted=()) -> list[dict]:
     """The likeliest ``n``, each leg on at most MAX_USES of them and no two sharing more than MAX_SHARED legs;
-    ``rank`` (gameparlays.book_ranker) puts the tickets one book prices whole first."""
+    ``rank`` (gameparlays.book_ranker) puts the tickets one book prices whole first. Chosen beside tickets already up
+    (`later_tickets`), the new ones share no more than that with any of ``beside`` either, and a leg's uses count the
+    ones in ``counted``."""
     from .gameparlays import _leg_id
     br = rank or (lambda t: 0)
-    chosen, ids, uses = [], [], {}
+    chosen, ids, uses = [], [{_leg_id(leg) for leg in t.get("legs") or []} for t in beside], _uses(counted)
     for t in sorted(tickets, key=lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9.0),
                                             [str(_leg_id(leg)) for leg in t["legs"]])):
         mine = {_leg_id(leg) for leg in t["legs"]}
@@ -471,6 +521,11 @@ def _et_day(start) -> str:
     return start.astimezone(ZoneInfo("America/New_York")).date().isoformat()
 
 
+def _day_name(start) -> str:
+    from zoneinfo import ZoneInfo
+    return start.astimezone(ZoneInfo("America/New_York")).strftime("%A")
+
+
 def days(ss: list) -> list:
     """The slots by Eastern day: [{"key": "day:YYYY-MM-DD", "label", "slots", "games", "start"}], a day only where
     it has DAY_MIN_WINDOWS slots or more."""
@@ -482,8 +537,7 @@ def days(ss: list) -> list:
         if len(mine) < DAY_MIN_WINDOWS:
             continue
         first = mine[0]["start"]
-        from zoneinfo import ZoneInfo
-        out.append({"key": f"day:{day}", "label": first.astimezone(ZoneInfo("America/New_York")).strftime("%A"),
+        out.append({"key": f"day:{day}", "label": _day_name(first),
                     "slots": mine, "games": [x for s in mine for x in s["games"]], "start": first})
     return out
 
@@ -527,6 +581,96 @@ def build_day(sport: str, d: dict, result: dict, memo: dict | None = None, books
         out[kind] = choose(made, rank=rank)
         _price_books(out[kind], books, sport)
     return out
+
+
+def later_tickets(sport: str, mine: list, day: list, others: list, result: dict, starts: dict, now,
+                  memo: dict | None = None, books=None) -> tuple[dict, list]:
+    """({kind: new day tickets}, why none yet): the day's tickets topped back up to PER_KIND a kind still to be bet,
+    from the games of ``mine`` (the day's windows, earliest first) still to start (the module's last note). ``day``:
+    the day's tickets as `attach` holds them, by kind; ``others``: its windows'. The second is when they post, while
+    the next window's games have not all posted theirs; "" otherwise. A game the board lists twice (a doubleheader)
+    gives none: its legs do not say which of the two they are for."""
+    from .gameparlays import HELD_KEY, _leg_id, game_start
+    lead = dt.timedelta(minutes=LATER_LEAD_MIN)
+    held = result.get(HELD_KEY) if isinstance(result.get(HELD_KEY), dict) else {}
+    by_game = {_label(g): g for g in result.get("games") or [] if isinstance(g, dict)}
+    memo = {} if memo is None else memo
+    rank = (books or (None, None, None))[2]
+    ahead, window, start, posts = [], {}, {}, {}
+    for i, s in enumerate(mine):
+        for x in s["games"]:
+            game, at = _label(x), game_start(x)
+            if (x.get("tipped") or x.get("kept") or at is None or at < now + lead
+                    or len(starts.get(game) or []) != 1 or starts[game][0] < now + lead):
+                continue
+            ahead.append(x)
+            window[game], start[game], posts[game] = i, at, None if _posted(x) else _when(x.get("post_at"))
+    under_way = {i for i, s in enumerate(mine) if _started(s, now)}
+    after = mine[max(under_way)]["key"] if under_way else ""
+    # Once the next window's games have all posted, as the day's first tickets wait for its first window's.
+    nxt = next((s for i, s in enumerate(mine) if i not in under_way and i in window.values()), None)
+    if nxt and not all(_posted(x) for x in nxt["games"]) and not _last_call(nxt, now):
+        return {}, _next_note(_day_name(nxt["start"]), nxt) if len(set(window.values())) >= DAY_MIN_WINDOWS else ""
+    first_posted = min((start[g] for g in start if posts[g] is None), default=None)
+
+    def spans(legs) -> bool:
+        ws = {window[leg["sgpx_game"]] for leg in legs}
+        return len(ws) >= DAY_MIN_WINDOWS or ws <= under_way
+
+    def in_time(legs) -> bool:
+        # A leg from a game still to post: only beside one that has, and only where waiting for it would be too late.
+        early = [posts[leg["sgpx_game"]] for leg in legs if leg.get("sgpx_early")]
+        by = min(start[leg["sgpx_game"]] for leg in legs) - lead
+        return not early or (len(early) < len(legs) and all(at > by for at in early))
+
+    out: dict = {}
+    for kind in KINDS:
+        open_ = [t for t in day.get(kind) or [] if not _is_begun(t, starts, now)]
+        beside = open_ + [t for e in others for t in e.get(kind) or [] if not _is_begun(t, starts, now)]
+        got: list = []
+        need = PER_KIND - max(len(open_), sum(1 for t in day.get(kind) or [] if t.get("later") == after))
+        # The games that have posted their picks first; then, for a place still open, beside one that has not.
+        for wait in (False, True):
+            if len(got) >= need:
+                break
+            used = _uses(open_ + got)
+            pool = []
+            for x in ahead:
+                game, at = _label(x), posts[_label(x)]
+                if at is not None and (not wait or first_posted is None or at <= first_posted - lead):
+                    continue
+                for leg in legs_of(x if at is None else held.get(game) or {}, POOLS[kind], sport, game=game):
+                    if leg.get("filler") or used.get(_leg_id(leg), 0) >= MAX_USES:
+                        continue
+                    if at is not None:
+                        leg["sgpx_early"], leg["sgpx_early_words"] = True, early_words(sport)
+                    pool.append(leg)
+            pool = sorted(pool, key=lambda leg: -float(leg["p"]))[:MAX_POOL]
+            made = []
+            for c in itertools.combinations(pool, SIZES[kind]):
+                t = ticket(sport, list(c), by_game, memo) if spans(c) and in_time(c) else None
+                if t:
+                    early = sorted({leg["sgpx_game"] for leg in t["legs"] if leg.get("sgpx_early")})
+                    if early:
+                        t["caveats"].insert(0, _early_caveat(sport, early))
+                    made.append(t)
+            got += choose(made, need - len(got), rank=rank, beside=beside + got, counted=open_ + got)
+        if got:
+            _price_books(got, books, sport)
+            for t in got:
+                # The window they went up after, so each start brings one set at most.
+                t["later"], t["posted_at"] = after, now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            out[kind] = got
+    return out, ""
+
+
+def _next_note(label: str, nxt: dict) -> str:
+    """When a day's next tickets post (`later_tickets`): once the window ``nxt``'s games have posted theirs."""
+    from .gameparlays import _et_clock
+    at = [t for x in nxt["games"] if not _posted(x) and (t := _when(x.get("post_at"))) is not None]
+    when = _et_clock(max(at)) if at else ""
+    return (f"New SGPX day parlays from {label}'s later games post once the games starting at {nxt['label']} have "
+            f"posted their own picks" + (f", about {when}" if when else ""))
 
 
 def _on_slate(e: dict, board_games: list) -> bool:
@@ -588,6 +732,12 @@ def first_start(t: dict, starts: dict, now):
     if not sure and was is not None:
         out.append(was)
     return min(out) if out else None
+
+
+def _is_begun(t: dict, starts: dict, now) -> bool:
+    """Has the first of a ticket's games started?"""
+    first = first_start(t, starts, now)
+    return first is not None and first <= now
 
 
 def _say_starts(entries: list, starts: dict, now) -> int:
@@ -774,10 +924,38 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
         for k in sorted(kept):
             if k not in shown and _on_slate(kept[k], board_games):
                 entries.append(as_now(kept[k]))
+        starts = _starts(result, games, now)
+        # NEW DAY TICKETS FROM THE LATER GAMES, once the day's first have started (24 December 2026, `later_tickets`).
+        later = 0
+        by_day: dict = {}
+        for s in ss if later_on() else []:
+            by_day.setdefault(_et_day(s["start"]), []).append(s)
+        for d, mine in sorted(by_day.items()):
+            if not _started(mine[0], now):
+                continue
+            key = f"day:{d}"
+            base = kept.get(key) or {"key": key, "label": _day_name(mine[0]["start"]), "games": [], "day": True,
+                                     **({} if _waits_for_inactives(sp) else {"inactives": False})}
+            others = [e for e in entries if not e.get("day") and e.get("posted_at")]
+            new, note = later_tickets(sp, mine, base, others, result, starts, now, memo, books)
+            still = [_label(x) for s in mine for x in s["games"] if not x.get("tipped") and not x.get("kept")]
+            if new:
+                _say_starts([new], starts, now)
+                base = dict(base, **{k: list(base.get(k) or []) + (new.get(k) or []) for k in KINDS},
+                            games=list(dict.fromkeys(list(base["games"]) + still)), posted_at=base.get("posted_at")
+                            or now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                kept[key] = base
+                later += sum(len(v) for v in new.values())
+                made += 1
+            e = as_now(base) if base.get("posted_at") else dict(base, games=still)
+            if note and all(_is_begun(t, starts, now) for k in KINDS for t in e.get(k) or []):
+                e["next_note" if e.get("posted_at") else "post_note"] = note
+            if e.get("posted_at") or e.get("post_note"):
+                entries = [x for x in entries if x.get("key") != key] + [e]
         # The day's tickets first, then each window by its start, as they post.
         entries.sort(key=lambda e: (0 if e.get("day") else 1, str(e.get("key") or "")))
         # When each ticket's first game starts, before the posted ones are kept with it (24 December 2026).
-        begun = _say_starts(entries, _starts(result, games, now), now)
+        begun = _say_starts(entries, starts, now)
         if made and path:
             write_kept(path, kept, now)
         # Each slot as a report draws it (`section`), for the Report Picks page's SGPX tab, in its league's words
@@ -794,6 +972,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 f"{sum(1 for e in entries if e.get('posted') and not e.get('day'))} kickoff slot(s)"
                 + (" and the day" if any(e.get("posted") and e.get("day") for e in entries) else "")
                 + (f", {made} posted now" if made else "")
+                + (f", {later} of them new from the later games" if later else "")
                 + (f", {begun} with a game under way (off the parlay pages)" if begun else "")
                 + (f", {sum(1 for e in entries if e.get('post_note'))} waiting" if any(e.get('post_note')
                                                                                       for e in entries) else ""))
@@ -847,13 +1026,14 @@ def _entry_blocks(entry: dict) -> list:
     if entry.get("post_note"):
         return [{"type": "p", "text": entry["post_note"] + "."}]
     blocks = []
+    left = [t for kind in KINDS for t in entry.get(kind) or [] if not t.get("begun")]
     for kind in KINDS:
         cards = [card(t, i, kind, day, sport) for i, t in enumerate(entry.get(kind) or [], 1) if not t.get("begun")]
         if cards:
             blocks += [{"type": "h", "text": (f"{entry.get('label')}'s games: " if day else "") + head_of(kind, sport)},
                        {"type": "parlays", "kind": "sgpx", "items": cards}]
     if not blocks:
-        return []
+        return [{"type": "p", "text": entry["next_note"] + "."}] if entry.get("next_note") else []
     # The games by name while they fit on a line; a college Saturday's dozens by their count (step ACO).
     gs = list(entry.get("games") or [])
     others = ", ".join(_said(g) for g in gs) if len(gs) <= LEAD_GAMES else f"{len(gs)} games"
@@ -863,6 +1043,13 @@ def _entry_blocks(entry: dict) -> list:
                else "picked before that game posted its own.")
             if day else f"Our strongest picks from the games kicking off at {entry.get('label')} ({others}), "
                         f"combined across games.")
+    # The day's tickets posted since its first games started, from the ones still to start (24 December 2026).
+    if day and left and all(t.get("later") for t in left):
+        lead = (f"Our strongest picks from {entry.get('label')}'s games still to start, combined; posted as the "
+                f"earlier games began, from the picks each game's own report had posted. A leg picked before its "
+                f"game posted says so.")
+    elif day and any(t.get("later") for t in left):
+        lead += " The higher-numbered ones went up later, from the games still to start as the first ones began."
     # A game still waiting on its reports at the last call is not in the window's tickets (step AIU).
     out = list(entry.get("left_out") or [])
     if out and not day:

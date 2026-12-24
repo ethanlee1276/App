@@ -916,7 +916,7 @@ async function renderReportPicks() {
   // under way is the Live tab's, and the tab says so when that is all there is.
   const sgpxPosted = ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at);
   const sgpxSlots = ((d.sgpx || {}).slots || []).filter((e) => e && (e.blocks || []).length
-    && (!e.posted_at || ["props", "props2", "tds", "tds2"].some((k) => (e[k] || []).some(rpSgpxOpen))));
+    && (!e.posted_at || e.next_note || ["props", "props2", "tds", "tds2"].some((k) => (e[k] || []).some(rpSgpxOpen))));
   const sgpxLocked = locked && RP_SGPX_SPORTS.includes(state.sport);
   const sgpx = locked
     ? memberLockHTML("SGPX parlays are for members", "Our strongest picks from different games, combined, each with "

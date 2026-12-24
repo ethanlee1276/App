@@ -423,6 +423,8 @@ async function renderBestParlays() {
     bpNextWhen(nextAt) ? ` (the next at ${bpNextWhen(nextAt)})` : ""}` : "";
   const sgPosted = ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at)
     .reduce((n, e) => n + ["props", "props2", "tds", "tds2"].reduce((m, k) => m + (e[k] || []).length, 0), 0);
+  // When the next ones post from the later games (engine/sgpx `later_tickets`).
+  const sgNext = (((d.sgpx || {}).slots || []).find((e) => e && e.next_note) || {}).next_note || "";
   const sgGone = sgPosted - bpSgpxRows(d, "twos").length - bpSgpxRows(d, "threes").length;
   const foot = [waiting, started ? `${plural(started, "game")} already under way ${started === 1 ? "is" : "are"} not listed` : "",
                 sgGone > 0 ? `${plural(sgGone, "SGPX ticket")} whose first game has started ${sgGone === 1 ? "is" : "are"} on the Live tab, not here` : "",
@@ -439,10 +441,11 @@ async function renderBestParlays() {
       k === sgSize}">${escapeHtml(label)} <span>${n}</span></button>`).join("");
   const sgpx = sg.length
     ? `<div class="bp-size-row" role="group" aria-label="SGPX parlay size">${sgChips}</div>
-       <p class="bp-lead">Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a ${startWord(state.sport).replace(" ", "-")} window’s tickets post once its games have posted their picks, the day’s with its first games. One book that has every leg first, then our chance of the whole ticket.</p>
+       <p class="bp-lead">Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a ${startWord(state.sport).replace(" ", "-")} window’s tickets post once its games have posted their picks, the day’s with its first games and again from the later ones as games start. One book that has every leg first, then our chance of the whole ticket.</p>
        ${sg.map((r, i) => bpSgpxCardHTML(r, i + 1)).join("")}`
     : sgGone > 0
-    ? `<p class="bp-lead">Every SGPX parlay posted so far has a game that has started, so there is none to bet now. Follow them on the Live tab.</p>`
+    ? `<p class="bp-lead">Every SGPX parlay posted so far has a game that has started, so there is none to bet now. Follow them on the Live tab.${
+      sgNext ? ` ${escapeHtml(sgNext)}.` : ""}</p>`
     : "";
   const al2 = bpAllRows(d, "twos"), al3 = bpAllRows(d, "threes");
   const alSize = _bpAllSize === "threes" || !al2.length ? (al3.length ? "threes" : "twos") : "twos";

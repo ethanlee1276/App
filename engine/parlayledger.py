@@ -663,15 +663,18 @@ def log_sgpx(conn, sg: dict, sport: str, date: str, games=None) -> int:
                     "INSERT INTO parlays (ts, sport, date, legs_key, parlay_type, n_legs, grade, qualified,"
                     " was_play, naive_product_dec, quoted_dec, assumed_dec, price_basis, book, correlation_tax,"
                     " modeled_joint, implied_joint, independent_joint, conditional_reasoning, stake_units,"
-                    " notional_units, source, status, at_start)"
-                    " VALUES (?,?,?,?,?,?,?,1,0,?,NULL,?,?,?,NULL,?,?,?,?,0,?,?,'open',1)",
+                    " notional_units, source, status, at_start, fill)"
+                    " VALUES (?,?,?,?,?,?,?,1,0,?,NULL,?,?,?,NULL,?,?,?,?,0,?,?,'open',1,?)",
                     (datetime.datetime.now().isoformat(timespec="seconds"), sport, date, key, "sgpx", len(legs),
                      ("SGPX day " if e.get("day") else "SGPX ") + ", ".join(t.get("games") or e.get("games") or []),
                      t.get("naive_dec"), take,
                      "the least price the card says to take it at: our fair price and 5%",
                      "|".join(sorted(books)) or None, t.get("joint"),
                      round(1.0 / float(take), 4) if take else None, t.get("independent"),
-                     "; ".join(t.get("links") or []), NOTIONAL_UNITS, (DAY_SOURCES if e.get("day") else SOURCES)[kind]))
+                     "; ".join(t.get("links") or []), NOTIONAL_UNITS, (DAY_SOURCES if e.get("day") else SOURCES)[kind],
+                     # A day ticket posted from the later games once the first had started (engine/sgpx
+                     # `later_tickets`, 24 December 2026), so those can be read apart.
+                     "later" if t.get("later") else None))
                 for i, l in enumerate(legs, start=1):
                     conn.execute(
                         "INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, odds, book,"
