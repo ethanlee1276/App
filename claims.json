@@ -24,10 +24,12 @@
     "tests/test_the_best_parlays_are_ranked_on_their_own_page.py",
     "tests/test_the_parlays_page_lists_every_games_tickets_by_game.py",
     "web/css/bestparlays.css",
+    "web/css/simple.css",
     "web/js/bestparlays.js",
     "web/js/record.js",
     "web/js/report.js",
-    "web/js/reportpicks.js"
+    "web/js/reportpicks.js",
+    "web/js/simple.js"
   ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
