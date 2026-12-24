@@ -10,7 +10,8 @@ games start". The first version took them off at the printed start; two reviews 
   * a report's parlays left at the printed time though a fresh scoreboard said the ball was not up yet, or stayed for
     up to two minutes on Report Picks and the game's own page once it was;
   * the page was drawn again under a moving thumb, by its own clock and by the late tip's, and what a reader was on
-    moved up by the height of what had gone from above it (345px on Report Picks);
+    moved up by the height of what had gone from above it (345px on Report Picks, 1,073px on the Parlays page);
+  * a scoreboard slow to say the ball was not up yet left that game's tickets off until the next poll;
   * Report Picks named no ticket, and lost its door to the rest, when the likeliest ones had started.
 
 And a ticket made from the day's later games says so, not that it posted with the first.
@@ -40,9 +41,9 @@ def _iso(t):
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _play(checks, *, now, url, routes, scale=844):
+def _play(checks, *, now, url, routes, scale=844, held=None):
     """``checks(page)`` on ``url`` at 390px with the page's clock set to ``now``; ``routes``: {part of an address:
-    a function giving the body served for it}. Skips without a browser."""
+    a function giving the body served for it, or None to leave it unanswered}. Skips without a browser."""
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
@@ -54,6 +55,7 @@ def _play(checks, *, now, url, routes, scale=844):
     import rendercheck
     srv, port = rendercheck._serve()
     base = f"http://127.0.0.1:{port}/"
+    held = [] if held is None else held                               # the requests left unanswered
     kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
     if os.path.exists("/opt/pw-browsers/chromium"):
         kw["executable_path"] = "/opt/pw-browsers/chromium"
@@ -64,7 +66,9 @@ def _play(checks, *, now, url, routes, scale=844):
             return r.abort()
         for part, body in routes.items():
             if part in u:
-                return r.fulfill(status=200, content_type="application/json", body=json.dumps(body()))
+                got = body()
+                return held.append(r) if got is None else r.fulfill(status=200, content_type="application/json",
+                                                                    body=json.dumps(got))
         return r.continue_()
     try:
         with sync_playwright() as pw:
@@ -313,6 +317,67 @@ def test_what_the_reader_is_on_stays_where_it_is():
         assert got["rows"] < was["rows"], ("nothing left the box above", was, got)
         assert got["game"] == was["game"] and abs(got["top"] - was["top"]) < 3, (was, got)
     _play(checks, now=now, url="index.html?sport=nfl#reportpicks", routes={"recommendations": lambda: board})
+
+
+def test_and_on_the_parlays_page_where_the_ones_left_are_numbered_again():
+    board = _football()
+    kick = dt.datetime(2099, 11, 13, 1, 15, tzinfo=UTC)
+    live = lambda: {"games": [dict(copy.deepcopy(g), live={"state": "live" if g["away"] == "WAS" else "pre"})
+                              for g in board["games"]]}
+    # The first late ticket with three of the early game's above it, or the one with these legs.
+    at = """(legs) => { const all = [...document.querySelectorAll('#bestparlays-body .bp-card')]
+        .filter((c) => c.getBoundingClientRect().height);
+      const mine = (c) => [...c.querySelectorAll('.bp-legs > *')].map((l) => l.textContent.trim()).join('|');
+      const early = (c) => !c.textContent.includes('Late ');
+      const i = legs ? all.findIndex((c) => mine(c) === legs)
+        : all.findIndex((c, n) => !early(c) && all.slice(0, n).filter(early).length >= 3);
+      return i < 0 ? null : { legs: mine(all[i]), rank: all[i].querySelector('.bp-rank').textContent,
+        top: all[i].getBoundingClientRect().top }; }"""
+
+    def checks(page):
+        _until(page, "!!window.QBReport && !!document.querySelector('#bestparlays-body .bp-card')")
+        page.evaluate("document.querySelector('#view-bestparlays .subnav-btn[data-subtab=all]')?.click()")
+        _until(page, f"!!({at})()")
+        page.add_style_tag(content="*{overflow-anchor:none !important}")
+        page.evaluate(f"window.scrollBy({{ top: ({at})().top - 200, behavior: 'instant' }})")
+        _run(page, 2)
+        was = page.evaluate(at)
+        assert abs(was["top"] - 200) < 3, was
+        _run(page, 30)
+        got = page.evaluate(at, was["legs"])
+        assert got and int(got["rank"]) < int(was["rank"]), ("nothing left from above it", was, got)
+        assert abs(got["top"] - was["top"]) < 3, (was, got)
+    _play(checks, now=kick - dt.timedelta(seconds=25), url="index.html?sport=nfl#bestparlays",
+          routes={"recommendations": lambda: board, "live_nfl.json": live})
+
+
+def test_a_slow_scoreboard_brings_a_late_tips_tickets_back_as_it_lands():
+    board = _football()
+    kick = dt.datetime(2099, 11, 13, 1, 15, tzinfo=UTC)
+    slow, held, polls = {"now": False}, [], {"n": 0}
+    pre = {"games": [dict(copy.deepcopy(g), live={"state": "pre"}) for g in board["games"]]}
+    early = """[...document.querySelectorAll('#bestparlays-body .bp-card')]
+      .filter((c) => !c.textContent.includes('Late ')).length"""
+
+    def checks(page):
+        _until(page, f"{early} > 0")
+        _run(page, (kick.timestamp() * 1000 - page.evaluate("Date.now()")) / 1000 - 5)
+        page.evaluate("_tipRead.at = 0")                              # no read in hand from before the start
+        polls["n"], slow["now"] = 0, True
+        _run(page, 10)
+        assert held and page.evaluate(early) == 0, "no answer: the clock decides"
+        slow["now"] = False
+        for r in held:
+            r.fulfill(status=200, content_type="application/json", body=json.dumps(pre))
+        _run(page, 3)
+        assert page.evaluate(early), "the ball is not up: back at once"
+        assert polls["n"] == 0, "the board's own two-minute poll brought them back, not the scoreboard"
+
+    def polled():
+        polls["n"] += 1
+        return board
+    _play(checks, now=kick - dt.timedelta(minutes=5), url="index.html?sport=nfl#bestparlays",
+          routes={"recommendations": polled, "live_nfl.json": lambda: None if slow["now"] else pre}, held=held)
 
 
 def test_report_picks_names_the_next_open_ticket_and_a_later_card_says_when_it_posted():

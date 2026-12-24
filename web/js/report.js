@@ -105,17 +105,21 @@
   /* A PAGE LEFT OPEN OVER A START (24 December 2026): ``draw`` runs again as the next of ``times`` (epoch ms) comes, so
      what can no longer be bet goes then and not at the page's next poll. The scoreboard is asked first, for up to 2.5 s
      (a late tip is not a start yet; app.js tipWatch draws again when it goes up), nothing is drawn under a moving thumb
-     (whenStill), and the reader's place and folds are kept. The Parlays page, Report Picks and a game's page each arm it
-     as they draw. */
+     (whenStill), and the reader's place and folds are kept. A slower answer that says otherwise draws it again as it
+     lands. The Parlays page, Report Picks and a game's page each arm it as they draw. */
   const _starts = {};
+  // True when the answer moves a game across its start: the ball not up yet, or up after all.
   async function askScores() {
     const sport = state.sport, url = state.static ? "" : LIVE_FAST[sport];
-    if (!url) return;
+    if (!url) return false;
+    const begun = () => ((state.data || {}).games || []).map((g) => +gameKickedOff(g)).join();
+    const was = begun();
     try {
       const r = await boardFetch(url, { cache: "no-cache" });
       if (r.ok) _tipRead = { league: sport, at: Date.now(), games: (await r.json()).games || [] };
     } catch (e) { /* the clock decides */ }
     tipWatch();
+    return begun() !== was;
   }
   /* The page's cards by what they are, with where each is on the screen. placeKeep keeps how far down the page the
      reader is, which moves them when what has gone stood above; a browser's own hold does not outlive a redraw, and
@@ -126,7 +130,9 @@
       .map((s) => `#view-${view} ${s}`).join())) {
       const r = el.getBoundingClientRect();
       if (!r.height) continue;
-      const key = el.id || el.textContent.replace(/Bet it|\s+/g, " ").replace(/ +/g, " ").slice(0, 160);
+      // Without its place in the list, which moves up as those above it leave.
+      const rank = el.querySelector(".bp-rank"), text = el.textContent.replace(rank ? rank.textContent : "", "");
+      const key = el.id || text.replace(/Bet it|\s+/g, " ").replace(/ +/g, " ").slice(0, 160);
       n[key] = (n[key] || 0) + 1;
       out.set(`${key}#${n[key]}`, r.top);
     }
@@ -155,7 +161,11 @@
     // A wait past what a timer holds (24 days) would fire at once.
     _starts[view] = setTimeout(async () => {
       if (state.view !== view) return;
-      await Promise.race([askScores(), new Promise((done) => setTimeout(done, 2500))]);
+      let late = false;
+      const asked = askScores();
+      asked.then((moved) => { if (late && moved) whenStill(`start-${view}`, again); });
+      await Promise.race([asked, new Promise((done) => setTimeout(done, 2500))]);
+      late = true;
       whenStill(`start-${view}`, again);
     }, Math.min(at - Date.now() + 500, 2 ** 31 - 1));
   }
