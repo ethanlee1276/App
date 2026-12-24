@@ -65,14 +65,15 @@ asked for it at once.
 - **What a user sees:** an SGPX parlay is off the Parlays page, Report Picks and the game reports at the listed start
   of its first game, by the reader's own clock, on a page left open too. In the Simple view a card somebody is scrolled
   past keeps its place and loses its Bet it button, at once on coming back to a phone that slept through the start. A
-  page redraws at the start, never while it is being scrolled, and what the reader is on stays where it is. The Live tab still follows it and the Record still grades it. When
-  none is left to bet, the page says so, and when the next ones are due. A game's own report parlays leave the same way,
-  waiting for a late tip when the scoreboard says the ball is not up yet.
-- **New ones:** once one of the day's windows has started, the day's SGPX are topped back up to three of each kind from
-  the games still to start: the reports' own posted picks, the same rules and caps as the day's first ones. Never a leg
-  a report only filled a ticket with, one under 60%, a player ruled out since or taken down by the books, a number they have left, the other
-  side of an open ticket, or a leg already on two of the day's tickets of that kind. When nothing qualifies nothing
-  posts. Each says "From Saturday's later games" on its card.
+  page redraws at the start, never while it is being scrolled, and what the reader is on stays where it is. The Live
+  tab still follows it and the Record still grades it. When none is left to bet, the page says so, and when the next
+  ones are due. A game's own report parlays leave the same way, waiting for a late tip when the scoreboard says the
+  ball is not up yet.
+- **New ones:** once one of the day's windows has started, the day's SGPX are topped back up to three of each kind
+  from the games still to start: the reports' own posted picks, the same rules and caps as the day's first ones. Never
+  a leg a report only filled a ticket with, one under 60%, a player ruled out since or taken down by the books, a
+  number they have left, the other side of an open ticket, or a leg already on two of the day's tickets of that kind.
+  When nothing qualifies nothing posts. Each says "From Saturday's later games" on its card.
 - **The timing:** a game posts its picks 75 minutes before an NFL kickoff and 90 before the others, so the ones already
   posted are used first; a ticket waits for a game about to post when that leaves half an hour to bet it; a game that
   posts too late for that (Sunday night's beside a 4:05 kickoff) gives its leg as built now, beside one that has
