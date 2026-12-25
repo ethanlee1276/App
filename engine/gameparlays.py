@@ -4252,6 +4252,8 @@ def posted_from(kept_file) -> dict:
         out[k][POSTED_TICKETS] = {kind: [t for t in gp.get(kind) or []
                                          if isinstance(t, dict) and len(t.get("legs") or []) >= 2]
                                   for kind in LOCK_KINDS}
+        if gp.get("posted_at"):
+            out[k]["posted_at"] = gp["posted_at"]
     return out
 
 
@@ -5010,6 +5012,8 @@ def report_only(board: dict) -> int:
         if already_posted(mine):
             # Posted already: the post time (`post_late`, next) never holds it back again (step ACF).
             x["posted_before"] = True
+            if mine.get("posted_at"):
+                x["posted_at"] = mine["posted_at"]
         if not isinstance(mine, dict):
             x.pop("posted_kept", None)
             x.pop("posted_replaced", None)
@@ -5101,6 +5105,16 @@ def _recount(board: dict) -> None:
         c["waiting"] = sum(1 for x in live if x.get("post_at") and not x.get("kept"))
 
 
+def _stamp_posted(gp: dict, now) -> None:
+    """WHEN EACH GAME'S PARLAYS WENT UP (25 December 2026; the owner: "add on the parlay page what time the parlay was
+    posted and if it's new or older"): the build that first posts them, carried on by `report_only`. A game that had
+    posted before this was kept says no time rather than this build's."""
+    for x in gp.get("games") or []:
+        if (isinstance(x, dict) and not x.get("kept") and not x.get("post_at") and not x.get("posted_before")
+                and any(x.get(k) for k in LOCK_KINDS)):
+            x.setdefault("posted_at", now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+
 def post_late(board: dict, now=None) -> int:
     """THE POST TIME on a built board's game parlays (step ABD, `hold_until_post`), after the reports and
     before engine/reportkeep keeps what each game posted: every game still more than its lead from its start
@@ -5114,6 +5128,7 @@ def post_late(board: dict, now=None) -> int:
         held = sum(1 for x in gp.get("games") or [] if isinstance(x, dict)
                    and hold_until_post(x, sp, now, ready=inactives_ready(board, x, sp),
                                        stash=board.setdefault(HELD_KEY, {})))
+        _stamp_posted(gp, now)
         _recount(board)
         return held
     except Exception as exc:                                 # noqa: BLE001

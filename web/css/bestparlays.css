@@ -41,6 +41,8 @@
 .bp-p { display: grid; justify-items: end; }
 .bp-p b { font-size: var(--fs-lg); color: var(--text); font-variant-numeric: tabular-nums; }
 .bp-p span { color: var(--text-dim); font-size: var(--fs-xs); }
+.bp-posted { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.bp-posted b { padding: 2px 9px; border-radius: 999px; background: var(--good); color: var(--bg); font-size: var(--fs-xs); font-weight: 700; }
 .bp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .bp-tier, .bp-class, .bp-research, .bp-fill { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700;
   background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); }

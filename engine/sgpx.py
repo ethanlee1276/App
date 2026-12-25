@@ -132,6 +132,14 @@ three-window day, 12 on an NBA night of 7:00 to 9:30 tips, 16 on a Christmas fiv
 on a 40-game college basketball Saturday that goes on nine hours; none without a set, and no time said that was not
 kept.
 
+NOTHING BEFORE A REPORT (25 December 2026; the owner, on a Christmas of three windows: "I know once 12 hit the parlays for
+the green bay game was out so the sgpx with the bills game was made but I also saw sgpx parlays made for the bills and
+the rams games which doesn't make sense bc neither of those game reports we written so there wasn't a reason for those
+too be made yet"). `later_tickets` never made a ticket whose every leg was from a game still to post; the day's first
+tickets and an early window's did. No ticket does now (``unwritten``): one game of it at least has posted its report and
+its picks. So a later window of EARLY_WINDOW_SPORTS posts once one of its own games has, not whole with the day's first;
+the day's tickets, each with a leg from a game that has posted, are what is up before the first tip.
+
 A ticket once posted never changes, as before. They are journaled with the day's (DAY_SOURCES), each marked ``later``.
 Off without a deploy: ``sudo ./deploy/setenv.sh QB_SGPX_LATER off``.
 
@@ -507,6 +515,11 @@ def _price_books(tickets: list, books, sport: str | None = None) -> None:
             t["one_book"] = ob
 
 
+def unwritten(legs) -> bool:
+    """Is every leg from a game still to post its report (the module's NOTHING BEFORE A REPORT)?"""
+    return all(leg.get("sgpx_early") for leg in legs)
+
+
 def build_slot(sport: str, s: dict, board_games: list, memo: dict | None = None, books=None,
                held: dict | None = None) -> dict:
     """A slot's tickets of each kind (KINDS), from its games' posted legs. With ``held`` (gameparlays.HELD_KEY: an
@@ -525,9 +538,10 @@ def build_slot(sport: str, s: dict, board_games: list, memo: dict | None = None,
             for leg in legs_of(held.get(_label(x)) or {}, POOLS[kind], sport, game=_label(x)):
                 leg["sgpx_early"], leg["sgpx_early_words"] = True, early_words(sport)
                 pool.append(leg)
-        pool = sorted(pool, key=lambda leg: -float(leg["p"]))[:MAX_POOL]
+        # Places kept for the games that have posted: every ticket needs one of them (``unwritten``).
+        pool = _fair_share(pool, lambda leg: bool(leg.get("sgpx_early")))
         made = [t for c in itertools.combinations(pool, SIZES[kind])
-                if (t := ticket(sport, list(c), by_game, memo))]
+                if not unwritten(c) and (t := ticket(sport, list(c), by_game, memo))]
         for t in made:
             early = sorted({leg["sgpx_game"] for leg in t["legs"] if leg.get("sgpx_early")})
             if early:
@@ -588,10 +602,11 @@ def build_day(sport: str, d: dict, result: dict, memo: dict | None = None, books
                     if leg["sgpx_early"]:
                         leg["sgpx_early_words"] = early_words(sport)
                 pool.append(leg)
-        pool = sorted(pool, key=lambda leg: -float(leg["p"]))[:MAX_POOL]
+        # Places kept for the games that have posted: every ticket needs one of them (``unwritten``).
+        pool = _fair_share(pool, lambda leg: bool(leg.get("sgpx_early")))
         made = []
         for c in itertools.combinations(pool, SIZES[kind]):
-            if len({window.get(leg["sgpx_game"], 0) for leg in c}) < DAY_MIN_WINDOWS:
+            if len({window.get(leg["sgpx_game"], 0) for leg in c}) < DAY_MIN_WINDOWS or unwritten(c):
                 continue
             t = ticket(sport, list(c), by_game, memo)
             if t:
@@ -982,9 +997,10 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 entries.append(dict(e, posted=True))
                 continue
             first = first_of.get(_et_day(s["start"]))
-            if (left and early_windows(sp) and first is not None and first is not s
-                    and (all(_posted(x) for x in first["games"]) or _last_call(first, now))):
-                # A LATER WINDOW POSTS WITH THE DAY'S FIRST (16 December 2026): its games still to post as built.
+            first_up = first is not None and (all(_posted(x) for x in first["games"]) or _last_call(first, now))
+            if left and ready and early_windows(sp) and first is not s and first_up:
+                # A LATER WINDOW POSTS WITH THE DAY'S FIRST (16 December 2026), once one of its games has (25 December):
+                # its games still to post as built.
                 e = build_slot(sp, s, result.get("games") or [], memo, books, held=held)
                 e["early"] = left
                 if any(e.get(k) for k in KINDS):
@@ -995,10 +1011,10 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 continue
             if left and early_windows(sp) and first is not None and first is not s:
                 entries.append({"key": s["key"], "label": s["label"], "games": [_label(x) for x in s["games"]],
-                                "post_note": (f"These SGPX parlays post with the {first['label']} window's, once its "
-                                              f"games have posted their own picks and before the first of them "
-                                              f"starts; a game here still to post gives its legs as built then, "
-                                              f"and its tickets say so")})
+                                "post_note": ("These SGPX parlays post " + ("" if first_up else
+                                              f"with the {first['label']} window's or after, ")
+                                              + "once one of these games has posted its own report and picks; a game "
+                                                "still to post then gives its legs as built, and its tickets say so")})
                 continue
             if left:
                 entries.append({"key": s["key"], "label": s["label"], "games": [_label(x) for x in s["games"]],

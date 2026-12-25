@@ -184,8 +184,21 @@ function bpWayHTML(t) {
     .map(([k]) => m[k].why);
   return said.length ? `<p class="bp-way">${escapeHtml(said.join(". "))}.</p>` : "";
 }
+/* WHEN A PARLAY WENT UP, AND WHETHER IT IS NEW (25 December 2026; the owner: "add on the parlay page what time the parlay
+   was posted and if it's new or older bc it's hard too tell if new sgpx parlays are being posted"). New for its first
+   hour; the clock is the reader's. A ticket the board has no time for says nothing. */
+const BP_NEW_MS = 36e5;
+function bpPostedHTML(at) {
+  const t = Date.parse(at || ""), ago = Date.now() - t;
+  if (!Number.isFinite(t)) return "";
+  const min = Math.max(0, Math.round(ago / 6e4)), hrs = Math.floor(min / 60);
+  const since = min < 1 ? "just now" : min < 60 ? `${min} min ago` : hrs < 24 ? `${hrs} hr ago` : "";
+  const isNew = ago < BP_NEW_MS;
+  return `<p class="bp-posted${isNew ? " new" : ""}">${isNew ? "<b>New</b>" : ""}<span>Posted ${escapeHtml(bpNextWhen(t))}${
+    since ? ` · ${since}` : ""}</span></p>`;
+}
 function bpCardHTML(row, n, kind, sport) {
-  const { e, t, g } = row;
+  const { e, t, g, x } = row;
   const [away, home] = e.game.split("@");
   const when = g ? whenLabel(g.date, g.kickoff) : "";
   const cls = kind !== "scorers" && t.class && BP_CLASS[t.class] ? t.class : "";
@@ -201,6 +214,7 @@ function bpCardHTML(row, n, kind, sport) {
         <span>${escapeHtml([size, when].filter(Boolean).join(" · "))}</span></div>
       <div class="bp-p"><b>${bpPct(t.joint)}</b><span>by our numbers</span></div>
     </div>
+    ${bpPostedHTML((x || {}).posted_at)}
     <div class="bp-chips"><span class="bp-tier tier-${escapeAttr(e.tier)}">${escapeHtml(BP_TIER_WORD[e.tier] || "")}</span>${
       cls ? `<span class="bp-class ${escapeAttr(cls)}" title="${escapeAttr(t.class_why || "")}">${escapeHtml(BP_CLASS[cls])}</span>` : ""}${
       research != null ? `<span class="bp-research">Research ${research}</span>` : ""}${
@@ -266,6 +280,7 @@ function bpSgpxCardHTML(row, n) {
       <div class="bp-game"><b>${escapeHtml(title)}</b><span>${escapeHtml(where)}</span></div>
       <div class="bp-p"><b>${bpPct(t.joint)}</b><span>by our numbers</span></div>
     </div>
+    ${bpPostedHTML(t.posted_at || e.posted_at)}
     ${bpMainsHTML(t) ? `<div class="bp-chips">${bpMainsHTML(t)}</div>` : ""}
     <ol class="bp-legs">${(t.legs || []).map((l) => `<li>
       <span class="bp-leg-what">${bpLegWords(l)}<span class="bp-leg-game">${escapeHtml(

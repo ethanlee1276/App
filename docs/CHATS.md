@@ -54,6 +54,21 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-25, 21:26 UTC · The main chat · no SGPX parlay before a report is out, and every parlay says when it was posted
+
+The owner's request on Christmas: at noon, with only the Packers game's report out, there were SGPX parlays of the Bills
+and Rams games, "neither of those game reports" written.
+
+- **Which SGPX post:** every ticket has a leg from at least one game that has posted its report and picks (engine/sgpx.py
+  `unwritten`, every league). The day's first set is still up to three of each kind; places in its pool are kept for the
+  posted games' legs. The later sets already worked so. The NBA's later windows, which since 16 December posted whole with
+  the night's first, post once one of their own games has; the day's tickets are what is up before the first tip.
+- **The Parlays page:** each card says "Posted 12:05 PM · 3 hr ago", with a green "New" for its first hour. SGPX by their
+  own time; a game's own parlays by a time kept from this build on (engine/gameparlays.py `posted_at`), so ones posted
+  before it say none.
+- **Tests:** two of tests/test_new_sgpx_post_from_the_later_games.py's days and the NBA night's were built on tickets the
+  rule now stops; the days were moved, what they check was not.
+
 ### 2026-12-25, 20:52 UTC · The main chat · the live football page keeps its field between plays
 
 The owner asked for it during the games, so it went live then. web/js/detail.js only. The feed has no ball spot after a

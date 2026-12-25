@@ -103,12 +103,17 @@ def test_both_windows_post_before_the_first_tip():
     assert note.startswith("These SGPX parlays post with the Mon 7:00 PM ET window's"), note
     w = _windows(_build("nba", out, _et(18, 5)))
     assert sorted(w) == ["2030-12-17T00:00Z", "2030-12-17T01:00Z"], sorted(w)
+    # Not one of the 8 PM window's games has posted at 6:05, so it has no ticket yet (the owner, 25 December 2026:
+    # engine/sgpx NOTHING BEFORE A REPORT); its 8:00 games post at 6:30, still before the first tip.
+    assert not w["2030-12-17T01:00Z"].get("posted_at"), w["2030-12-17T01:00Z"]
+    assert w["2030-12-17T01:00Z"]["post_note"].startswith("These SGPX parlays post once one of these games has posted")
+    w = _windows(_build("nba", out, _et(18, 35)))
     late = w["2030-12-17T01:00Z"]
-    assert late.get("posted_at") == "2030-12-16T23:05:00Z", late.get("posted_at")
+    assert late.get("posted_at") == "2030-12-16T23:35:00Z", late.get("posted_at")
     assert all(late.get(k) for k in ("props", "props2")), late
-    assert sorted(late["early"]) == ["A8@H8", "A9@H9", "B1@J1", "B2@J2", "B3@J3"], late["early"]
     for t in late["props"] + late["props2"]:
-        assert all(leg.get("sgpx_early") for leg in t["legs"]), t["legs"]
+        assert not all(leg.get("sgpx_early") for leg in t["legs"]), t["legs"]
+    for t in [t for t in late["props"] + late["props2"] if any(leg.get("sgpx_early") for leg in t["legs"])]:
         assert t["caveats"][0].startswith("Picked before ") and "posted" in t["caveats"][0], t["caveats"]
     first = w["2030-12-17T00:00Z"]
     assert not any(leg.get("sgpx_early") for leg in _legs(first)), "the 7 PM window's games had posted"
@@ -116,7 +121,7 @@ def test_both_windows_post_before_the_first_tip():
 
 def test_no_window_is_drawn_again_after_the_tips():
     out = _out()
-    posted = _windows(_build("nba", out, _et(18, 5)))
+    posted = _windows(_build("nba", out, _et(18, 35)))
     for h, m in ((19, 5), (19, 20), (19, 45)):
         w = _windows(_build("nba", out, _et(h, m)))
         assert sorted(w) == sorted(posted), (h, m, sorted(w))

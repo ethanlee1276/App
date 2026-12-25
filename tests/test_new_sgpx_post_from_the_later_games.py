@@ -210,11 +210,14 @@ def test_one_posted_game_keeps_its_place_beside_a_big_night_slate():
 
 
 def test_new_ones_go_beside_the_ones_still_open():
-    # One 5:30 game: the day's first set keeps a ticket with no leg of it, still open once it starts.
+    # A first window of 5:30 and 6:10: the day's first set keeps tickets with no leg of the 5:30 game, still open once it
+    # starts. (Every ticket has a leg from a game that has posted since 25 December 2026, so a window of one game, as
+    # this day had, leaves none open.)
     a, b, c = ("A0", "H0", "17:30"), ("B0", "J0", "19:00"), ("C0", "K0", "20:45")
-    for slate in ([a, b, c], [c, a, b, ("B1", "J1", "19:00"), ("B2", "J2", "19:00")]):
+    a2 = ("A1", "H1", "18:10")
+    for slate in ([a, a2, b, c], [c, a, a2, b, ("B1", "J1", "19:00"), ("B2", "J2", "19:00")]):
         d = Day("cfb", slate)
-        d.build("16:05")
+        d.build("16:45")
         d.build("17:35")
         assert [k for k in ("props", "props2") if {bool(t.get("later")) for t in d.open(k)} == {True, False}], (
             {k: [(bool(t.get("later")), _who(t)) for t in d.open(k)] for k in ("props", "props2")})
@@ -315,9 +318,9 @@ def test_a_moved_line_is_the_same_bet():
 
 def test_the_other_side_of_an_open_ticket_is_never_taken():
     # The day's first set keeps tickets open past the 5:30 start; every pick has since flipped.
-    d = Day("cfb", [("C0", "K0", "20:45"), ("A0", "H0", "17:30"), ("B0", "J0", "19:00"), ("B1", "J1", "19:00"),
+    d = Day("cfb", [("C0", "K0", "20:45"), ("A0", "H0", "17:30"), ("A1", "H1", "18:10"), ("B0", "J0", "19:00"), ("B1", "J1", "19:00"),
                     ("B2", "J2", "19:00")])
-    d.build("16:05")
+    d.build("16:45")
     d.change = lambda leg: leg.update(side="Under")
     d.build("17:35")
     open_ = {(leg["player"], k) for k in S.KINDS for t in d.open(k) if not t.get("later") for leg in t["legs"]}
