@@ -1817,11 +1817,6 @@ svg[data-scrub] { touch-action: pan-y; }
 
 /* animated brand shimmer on the logo */
 .logo { position: relative; overflow: hidden; }
-.logo::after {
-  content: ""; position: absolute; inset: 0;
-  background: none;
-  transform: translateX(-120%); animation: sheen 5.5s ease-in-out infinite;
-}
 @keyframes sheen { 0%, 70% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 
 /* ---- View transitions: the browser's own page cross-fade -------------
@@ -10561,18 +10556,8 @@ main { min-height: calc(100svh - var(--topbar-h)); }
   /* The launcher tiles are panes, not capsules: two lines of words. */
   .qt-chip { background-image: var(--glass-sheen-soft); box-shadow: var(--glass-rim-soft); }
 }
-/* The sheen slides as the page moves under the glass, where the browser
-   can drive that from the scroll itself (no script, off the main thread). */
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    @media (pointer: coarse) and (min-width: 700px) and (min-height: 480px) and (min-aspect-ratio: 5/4),
-           (pointer: coarse) and (min-width: 600px) and (max-width: 720px) and (min-height: 700px),
-           (pointer: coarse) and (min-width: 721px) and (max-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 4/5) {
-      .topbar, .sidebar { background-size: 100% 260%, auto; animation: glass-drift linear both; animation-timeline: scroll(root); }
-    }
-  }
-}
-@keyframes glass-drift { from { background-position: 0 0, 0 0; } to { background-position: 0 100%, 0 0; } }
+/* The sheen stands still (25 December 2026). It slid with the scroll (glass-drift), which a browser can only do by
+   painting the bar and the sidebar again on every frame of a swipe. */
 /* Less transparency or more contrast asked for: solid panes, plain edges. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .tabbar, .topbar, .sidebar { background-image: none; animation: none; }
@@ -11207,6 +11192,9 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
   transform: translateX(-120%); animation: sheen 6s var(--ease-out) infinite; pointer-events: none; }
 .tb-ask svg { animation: lightTwinkle 6s var(--ease-out) infinite; }
 @keyframes lightTwinkle { 0%, 80%, 100% { transform: none; } 88% { transform: rotate(18deg) scale(1.2); } }
+/* On a touch screen the endless lights that repaint what they stand on hold still, so a swipe has the phone to itself
+   (25 December 2026; the ballparks' wind is detail.css's). */
+@media (pointer: coarse) { .tb-ask svg, .qt-brand-t b, .wind .stream { animation: none; } }
 
 /* A SECTION'S ICON IS THE LEAGUE'S COLOUR: the page says which league it
    is about. */

@@ -255,7 +255,9 @@ def test_the_drawer_has_more_than_one_exit():
     fn = fn[:fn.index("\nfunction ")]
     assert 'closest("#sidebar, .tabbar, .topbar")' in fn, \
         "the outside-tap exit is gone"
-    assert '"touchmove"' in fn and "passive: false" in fn, \
+    hold = APP[APP.index("function drawerMove("):]
+    hold = hold[:hold.index("\n/* (History")]
+    assert "drawerHold(open);" in fn and '"touchmove"' in hold and "passive: false" in hold, \
         "the iOS background-scroll guard is gone"
     assert "scrollTop = 0" in fn, "the drawer no longer opens at its top"
     assert "window.scrollTo" not in fn, \

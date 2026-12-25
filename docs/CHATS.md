@@ -54,6 +54,17 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-25, 23:20 UTC · The main chat · a swipe waits for no script
+
+The owner: "scrolling on any page on the site is glitchy and the top tab glitches when u scroll and it's laggy".
+
+- **Every page:** the guard that holds the page still behind the open menu could cancel any swipe, so an iPhone made each
+  one wait for the page's script, menu open or not. It is on only while the menu is open (web/js/app.js `drawerHold`).
+- **The top bar:** on the open Duo its sheen slid with the scroll, which painted the bar and the sidebar again every
+  frame. It stands still. An invisible shimmer on the logo is gone.
+- **Home, on a touch screen:** the shine on the name and the wind lines on the tiles hold still. Measured on Home at a
+  phone's size, Chromium slowed four times: about 7 ms of drawing a frame before, about 1 after. Not measured on an iPhone.
+
 ### 2026-12-25, 21:26 UTC · The main chat · no SGPX parlay before a report is out, and every parlay says when it was posted
 
 The owner's request on Christmas: at noon, with only the Packers game's report out, there were SGPX parlays of the Bills

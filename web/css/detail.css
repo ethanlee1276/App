@@ -725,6 +725,7 @@
    motion leaves the streaks standing still. */
 .pbp-wind path { stroke-opacity: .42; stroke-width: .4; stroke-dasharray: 12 36;
   animation: windflow 2.6s linear infinite; }
+@media (pointer: coarse) { body:not(.gp-on) .pbp-wind path { animation: none; } }  /* every tile's at once, painted each frame of a swipe */
 .pbp-wind path:nth-child(2) { animation-delay: -.9s; }
 .pbp-wind path:nth-child(3) { animation-delay: -1.7s; }
 .pbp-wind path:nth-child(4) { animation-delay: -.4s; }
@@ -1085,7 +1086,7 @@ html.store-ios.team-tint body.gp-on::before, html.ios-home.team-tint body.gp-on:
   background-position: var(--gp-x, 0px) var(--gp-y, 0px);
 }
 /* No rule under it, and no sheen sliding with the scroll: where the glass
-   drifts (styles.css glass-drift: the open Duo, a tablet held by a finger)
+   drifted (styles.css glass-drift, until 25 December 2026: the open Duo, a tablet held by a finger)
    the animation moves the bar's first layer, which on this page is the
    shade, so the bar's colours slid away from the rest as the page moved. */
 body.gp-on .topbar { border-bottom-color: transparent; animation: none; }

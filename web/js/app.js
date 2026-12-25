@@ -26765,6 +26765,7 @@ function closeMobileMenu(why) {
   if (document.body.classList.contains("menu-open")) menuTrace("close", why);
   document.body.classList.remove("menu-open");
   document.documentElement.classList.remove("menu-open");
+  drawerHold(false);
   // A drawer that had to be forced open must not stay forced.
   releaseDrawer(document.getElementById("sidebar"));
   const btn = document.getElementById("menu-toggle");
@@ -26988,6 +26989,7 @@ function initMobileMenu() {
     // scrolled — "stuck" in the wrong place. Open must not move the page.
     const open = document.body.classList.toggle("menu-open");
     document.documentElement.classList.toggle("menu-open", open);
+    drawerHold(open);
     // A retracted auto-hide header must come back before the drawer
     // opens — the drawer hangs below the bar.
     if (open) {
@@ -27031,12 +27033,7 @@ function initMobileMenu() {
   // iOS ignores body{overflow:hidden} for touch scrolling, so the board
   // kept sliding under the open drawer — the "super buggy" wobble in
   // the same recording. Swallow moves that start outside the drawer;
-  // the drawer scrolls itself (overscroll-behavior: contain).
-  document.addEventListener("touchmove", (e) => {
-    if (!document.body.classList.contains("menu-open")) return;
-    if (e.target.closest && e.target.closest("#sidebar")) return;
-    e.preventDefault();
-  }, { passive: false });
+  // the drawer scrolls itself (overscroll-behavior: contain): drawerHold, below.
   // Choosing a SPORT is step one of two: NFL/MLB/NBA each have their own
   // page list, so the panel stays open for the second tap (and the Page
   // section updates live — NBA drops Long Shots, for instance). Standalone
@@ -27066,6 +27063,19 @@ function initMobileMenu() {
   });
   syncMenuLabel();
   syncNavHint();
+}
+
+/* A SWIPE WAITS FOR NOTHING (25 December 2026; the owner: "scrolling on any page on the site is glitchy and the top tab
+   glitches when u scroll and it's laggy"). The guard that holds the page under an open drawer can cancel a move, so an
+   iPhone holds every swipe on the page until this script has answered it. It stood on the document all day, drawer or
+   no drawer. It is put on as the drawer opens and taken off as it closes. */
+function drawerMove(e) {
+  if (e.target.closest && e.target.closest("#sidebar")) return;
+  e.preventDefault();
+}
+function drawerHold(on) {
+  if (on) document.addEventListener("touchmove", drawerMove, { passive: false });
+  else document.removeEventListener("touchmove", drawerMove);
 }
 
 /* (History: the header followed the finger from 2026-08 until 7 December 2026 — see initHeaderTuck.)

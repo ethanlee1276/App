@@ -61,11 +61,9 @@ def test_the_open_duo_is_told_by_finger_and_a_mouse_keeps_the_desktop():
     assert clauses[0] == "(pointer: coarse) and (min-width: 700px) and (min-height: 480px) and (min-aspect-ratio: 5/4)"
 
 
-def test_the_sheen_moves_only_for_readers_who_want_motion():
-    i = GLASS_CODE.index("@supports (animation-timeline: scroll())")
-    block = GLASS_CODE[i:GLASS_CODE.index("@keyframes glass-drift")]
-    assert "@media (prefers-reduced-motion: no-preference)" in block and "animation-timeline: scroll(root)" in block
-    assert GLASS_CODE.count("animation-timeline: scroll(root)") == 1
+def test_the_sheen_never_repaints_the_bar_as_the_page_moves():
+    # It slid with the scroll until 25 December 2026 (tests/test_a_swipe_waits_for_nothing.py).
+    assert "animation-timeline" not in GLASS_CODE and "glass-drift" not in GLASS_CODE
 
 
 def test_less_transparency_or_more_contrast_gets_solid_panes():
