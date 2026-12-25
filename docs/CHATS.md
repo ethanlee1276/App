@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-25, 20:52 UTC · The main chat · the live football page keeps its field between plays
+
+The owner asked for it during the games, so it went live then. web/js/detail.js only. The feed has no ball spot after a
+score, on a kickoff and at a stop in play, and the page dropped the whole field; it stays now with no ball on it, saying
+"Waiting for the next snap" or the stop's own word (Halftime), and the ball comes back with the next spot.
+
+- **Not started, on the owner's word ("Save it for later"):** the heartbeat's "The nfl sims still play a man ruled out
+  (outs 0, left 0, kept 2)", read 25 December 20:40 UTC (simgame_build.py outs; the injury readers).
+
 ### 2026-12-24, 21:32 UTC · The main chat · the Record page's tabs take one line of a phone
 
 The owner's OK. web/css/record.css only: the six tabs that hold under the bar fit on one line from 360px up and their

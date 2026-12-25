@@ -6178,7 +6178,8 @@ const GP_MORE_SVG = `<svg class="ic" viewBox="0 0 16 16" width="18" height="18" 
    this page (gamecast fieldSVG; the picture's camera is fixed), each end
    zone named. `yard` counts from the home goal line (gamecast spotWord:
    under fifty is home's half). Only while the ball is live and the feed
-   has its spot: a hold, a game not started and a final draw none. */
+   has its spot (`gpFieldModel`); between plays the big field stays with no
+   ball on it (`gpFieldIdle`). A game not started and a final draw none. */
 const GP_FD_W = 1000, GP_FD_EZ = 1000 / 12;
 const gpFieldX = (y) => GP_FD_EZ + Number(y) * (GP_FD_W - 2 * GP_FD_EZ) / 100;
 function gpFieldModel(d, league, lv) {
@@ -6198,6 +6199,13 @@ function gpFieldModel(d, league, lv) {
   const start = dr && dr.start_yard_line != null && isFinite(Number(dr.start_yard_line)) ? Number(dr.start_yard_line) : null;
   const words = String(lv.detail || "").replace(/\s+at\s+/, " · ").trim();
   return { los, dir, off, gain, goal, start, words, dr };
+}
+/* THE FIELD STAYS UP BETWEEN PLAYS (25 December 2026; the owner, just after a field goal: "the live page isn't showing the
+   field"). The feed has no spot after a score, on a kickoff and through a hold, and the whole field went with it. It is
+   drawn with no ball and no lines then, and says what it waits for: a spot is never guessed. */
+function gpFieldIdle(d, league, lv) {
+  if (!PBP_FOOTBALL.has(league) || lv.state !== "live") return null;
+  return { los: null, start: null, gain: null, words: liveHoldWord(lv) || "Waiting for the next snap" };
 }
 const gpF = (v) => Number(v).toFixed(1);
 function gpFieldSVG(m, d, mini) {
@@ -6346,12 +6354,12 @@ function gpField3dSVG(m, d, league) {
       + `<path class="gp3-drive-start" d="${quad(m.start - 0.3, m.start + 0.3, mid - 2.6, mid + 2.6)}"/>` : "";
   const bar = (x, cls, glow) => `<path class="${glow}" d="${quad(x - 0.9, x + 0.9, 0, W)}"/><path class="${cls}" d="${quad(x - 0.3, x + 0.3, 0, W)}"/>`;
   const gain = m.gain != null && !m.goal ? bar(m.gain, "gp3-gain", "gp3-gain-glow") : "";
-  const los = bar(m.los, "gp3-los", "gp3-los-glow");
+  const los = m.los == null ? "" : bar(m.los, "gp3-los", "gp3-los-glow");
   // The ball sits on the line, lifted off the grass over its own shadow, in
   // a ring of light on the turf so the eye finds it at a glance.
-  const J = gp3J(m.los, mid), s = Math.hypot(J[0], J[1]), [bx, by] = gp3(m.los, mid, 1.2);
+  const J = gp3J(m.los == null ? 50 : m.los, mid), s = Math.hypot(J[0], J[1]), [bx, by] = gp3(m.los == null ? 50 : m.los, mid, 1.2);
   const ring = (r, cls) => `<ellipse class="${cls}" cx="${f(J[4])}" cy="${f(J[5])}" rx="${f(s * r)}" ry="${f(Math.abs(J[3]) * r)}"/>`;
-  const ball = ring(5.5, "gp3-halo") + ring(2.1, "gp3-shadow")
+  const ball = m.los == null ? "" : ring(5.5, "gp3-halo") + ring(2.1, "gp3-shadow")
     + `<g class="gp3-ball" transform="translate(${f(bx)} ${f(by)}) scale(${f(s / 7)})">`
     + `<ellipse rx="15" ry="9.5"/><path class="gp3-ball-hi" d="M-9 -4.5Q0 -8.6 9 -4.5"/>`
     + `<path d="M-6 0H6M-3 -3.4v6.8M0 -3.4v6.8M3 -3.4v6.8"/></g>`;
@@ -6368,7 +6376,7 @@ function gpField3dSVG(m, d, league) {
   };
   const B = GP3_BOX;
   const [, nearY] = gp3(50, -4), [, farY] = gp3(50, W + 4);
-  const label = `${m.words || "Ball"} — ${m.off} has the ball${m.gain != null && !m.goal ? ", the line to gain in yellow" : ""}`;
+  const label = m.los == null ? `The field — ${m.words}` : `${m.words || "Ball"} — ${m.off} has the ball${m.gain != null && !m.goal ? ", the line to gain in yellow" : ""}`;
   return `<svg class="gp-fd gp3" viewBox="${f(B.x0)} ${f(B.y0)} ${f(B.w)} ${f(B.h)}" role="img" aria-label="${escapeAttr(label)}">`
     + `<defs><linearGradient id="gp3-depth" gradientUnits="userSpaceOnUse" x1="0" y1="${f(farY)}" x2="0" y2="${f(nearY)}">`
     + `<stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".55" stop-color="#000" stop-opacity=".08"/>`
@@ -6392,7 +6400,7 @@ function gpDriveWords(dr) {
   return [`${n} play${n === 1 ? "" : "s"}`, `${y} yard${y === 1 ? "" : "s"}`, dr.elapsed || ""].filter(Boolean).join(", ");
 }
 function gpFieldHTML(d, league, lv) {
-  const m = gpFieldModel(d, league, lv);
+  const m = gpFieldModel(d, league, lv) || gpFieldIdle(d, league, lv);
   if (!m) return "";
   const drive = m.dr ? `<div class="gp-fd-foot">${escapeHtml(teamNameIn(league, m.off))} drive · ${escapeHtml(gpDriveWords(m.dr))}</div>` : "";
   return `<div class="gp-field" style="--off:var(${m.off === d.home ? "--wh" : "--wa"})">
