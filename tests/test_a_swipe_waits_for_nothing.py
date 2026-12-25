@@ -18,12 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = (ROOT / "web/js/app.js").read_text(encoding="utf-8")
 PHONE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
          "Version/19.0 Mobile/15E148 Safari/604.1")
-#: Every listener that asks to hold a swipe (on the page itself a browser takes silence for passive), counted as it is put on and taken off.
+#: Every listener that asks to hold a swipe (on the page itself a browser takes silence for passive), the site's own
+#: scripts' and not the browser driver's, counted as it is put on and taken off.
 COUNT = """(() => { window.__blocks = 0; const T = EventTarget.prototype, add = T.addEventListener, off = T.removeEventListener;
   const page = (t) => t === window || t === document || t === document.body || t === document.documentElement;
   const kind = (k) => ['touchstart', 'touchmove', 'wheel'].includes(k);
   const on = new Set();
-  T.addEventListener = function (k, f, o) { if (page(this) && kind(k) && o && o.passive === false) { if (!on.has(f)) window.__blocks += 1; on.add(f); }
+  T.addEventListener = function (k, f, o) { if (page(this) && kind(k) && o && o.passive === false && /\\/js\\//.test(new Error().stack)) { if (!on.has(f)) window.__blocks += 1; on.add(f); }
     return add.call(this, k, f, o); };
   T.removeEventListener = function (k, f, o) { if (on.delete(f)) window.__blocks -= 1; return off.call(this, k, f, o); }; })()"""
 #: The animations of a page at rest that never end and paint: anything but a transform or an opacity.
@@ -56,7 +57,7 @@ def test_in_a_browser():
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--no-sandbox"], **({"executable_path": exe} if os.path.exists(exe) else {}))
-            for w, h in ((390, 844), (1000, 740)):
+            for w, h in ((390, 844), (1000, 740), (820, 1180)):
                 c = b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True, user_agent=PHONE)
                 page = c.new_page()
                 page.add_init_script(COUNT)
@@ -72,7 +73,7 @@ def test_in_a_browser():
                   '<svg class="wind"><path class="stream" d="M0 0h9"/></svg>'; document.querySelector('main').append(d); }""")
                 assert page.evaluate(PAINTS) == [], (w, page.evaluate(PAINTS))
                 assert page.evaluate("getComputedStyle(document.querySelector('.topbar')).animationName") == "none", w
-                if w == 390:
+                if w == 820:                     # (the drawer is the tablet's; a phone's menu is a sheet)
                     page.evaluate("document.querySelector('.menu-toggle').click()")
                     assert page.evaluate("__blocks") == 1, "the page behind the open drawer is held"
                     page.evaluate("closeMobileMenu('test')")
