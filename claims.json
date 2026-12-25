@@ -3,6 +3,10 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
+  "claude/live-field": [
+    "tests/test_the_field_stays_between_plays.py",
+    "web/js/detail.js"
+  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
