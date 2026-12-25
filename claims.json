@@ -3,6 +3,12 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
+  "claude/sgpx-posted-times": [
+    "engine/sgpx.py",
+    "web/css/report.css",
+    "web/js/bestparlays.js",
+    "web/js/report.js"
+  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
