@@ -534,7 +534,11 @@ def run(conn, now: float | None = None, web: Path = WEB, log=print) -> int:
     from engine import policynotice as PN
     # The change notice our own documents promise (engine/policynotice):
     # it keeps its own hours, allowance and switch.
-    steps = [lambda: renewals(conn, now=t, log=log), lambda: PN.run(conn, now=t, log=log)]
+    from engine import welcome as WL
+    # A new account's first three emails (engine/welcome): its own hours,
+    # allowance and switch, and off until the owner sets it.
+    steps = [lambda: renewals(conn, now=t, log=log), lambda: PN.run(conn, now=t, log=log),
+             lambda: WL.run(conn, now=t, web=web, log=log)]
     if RECAP_HOURS[0] <= _dt.datetime.fromtimestamp(t, ET).hour < RECAP_HOURS[1]:
         steps += [lambda: payer_recaps(conn, now=t, web=web), lambda: winbacks(conn, now=t, web=web),
                   lambda: season_bridge(conn, now=t, web=web)]

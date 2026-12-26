@@ -184,3 +184,23 @@ to set beyond what the resets already need.
 * **The token never leaves the server except inside the email.** It is
   a bearer credential for one action; it is not in the API response, not
   in the data export, and not in the page.
+
+---
+
+## The welcome emails (built 26 December 2026, switched off)
+
+Three emails over a new account's first days (`engine/welcome.py`). Read them with yesterday's real record in them:
+
+    python3 -m engine.welcome
+
+They send only when all of these are true:
+
+1. `QB_WELCOME_EMAILS=1`;
+2. `QB_MAIL_POSTAL` holds the site's postal address (a PO box is fine). US law wants one in every marketing email.
+   It goes in the box's environment, never in this public repo;
+3. the mail relay is set, as above;
+4. the Privacy Policy says they exist. `web/privacy.html` was reserved by another task when this was built, so
+   this is still to write, with one line on the unsubscribe page (`server.py` `_unsubscribe` still names only the
+   morning card and the nightly recap).
+
+At most 40 a day, so password resets keep room on the 100-a-day plan. Nobody who joined before the switch gets one.
