@@ -41,6 +41,9 @@
     "web/recap-nba-0022600421.html",
     "web/recap-nba-0041500407.html"
   ],
+  "codex/nfl-card": [
+    "web/og-buf-chi-2026.png"
+  ],
   "codex/nfl-post": [
     "launch.py",
     "tests/test_nfl_post_window.py"
