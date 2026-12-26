@@ -3,6 +3,16 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
+  "claude/welcome-emails": [
+    "docs/CHATS.md",
+    "docs/EMAIL.md",
+    "engine/accounts.py",
+    "engine/digest.py",
+    "engine/lifecycle.py",
+    "engine/mailer.py",
+    "engine/welcome.py",
+    "tests/test_the_welcome_emails.py"
+  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
