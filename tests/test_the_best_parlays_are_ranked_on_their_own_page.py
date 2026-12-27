@@ -243,6 +243,8 @@ def test_sgpx_ranks_its_two_leg_and_three_leg_tickets_each_on_its_own():
         i = PAGE.index(name)
         return PAGE[i:PAGE.index(end, i) + len(end)]
     lib = "\n".join([piece("const BP_SGPX_KINDS = ", "};"), piece("const BP_SGPX_WORD = ", "};"),
+                     piece("function bpGame(d, key, x) {", "\n}"), piece("const bpStarted = ", "\n};"),
+                     piece("const bpGoing = ", ";"), piece("const bpLegGames = ", ";"), piece("function bpOver(d, t) {", "\n}"),
                      piece("function bpSgpxWord(e, k) {", "\n}"), piece("function bpSgpxRows(d, size) {", "\n}")])
     leg = lambda p: {"player": "X", "p": p}                                         # noqa: E731
     t = lambda joint, n, book=None: {"joint": joint, "legs": [leg(0.7)] * n,        # noqa: E731
@@ -252,8 +254,13 @@ def test_sgpx_ranks_its_two_leg_and_three_leg_tickets_each_on_its_own():
                      "props2": [t(0.45, 2), t(0.41, 2, "Caesars")], "tds2": [t(0.20, 2)]},
                     {"posted_at": "x", "label": "7:30 PM", "props2": [t(0.50, 2)], "props": [t(0.33, 3)]},
                     {"label": "10:30 PM", "post_note": "later", "props2": [t(0.9, 2)]}]}
+    # Tickets no build could time are read off their own games: both under way goes, one still to start stays, last.
+    on = lambda *gs: {"joint": 0.99, "legs": [dict(leg(0.7), sgpx_game=g) for g in gs]}                 # noqa: E731
+    sg["slots"][1]["tds2"] = [on("A@B", "C@D"), dict(on("A@B", "E@F"), begun=True)]
+    games = [{"away": a, "home": h, "live": {"state": st}} for a, h, st in
+             (("A", "B", "live"), ("C", "D", "final"), ("E", "F", "scheduled"))]
     prog = f"""{lib}
-      const d = {{sgpx: {_json.dumps(sg)}}};
+      const d = {{games: {_json.dumps(games)}, sgpx: {_json.dumps(sg)}}};
       const brief = (rows) => rows.map((r) => [r.k, r.t.joint, r.n]);
       console.log(JSON.stringify({{twos: brief(bpSgpxRows(d, "twos")), threes: brief(bpSgpxRows(d, "threes")),
         words: BP_SGPX_WORD, hockey: bpSgpxWord({{scorer: "goal scorer"}}, "tds2"), football: bpSgpxWord({{}}, "tds")}}));"""
@@ -266,7 +273,8 @@ def test_sgpx_ranks_its_two_leg_and_three_leg_tickets_each_on_its_own():
         os.unlink(path)
     assert out.returncode == 0, out.stderr
     got = _json.loads(out.stdout)
-    assert got["twos"] == [["props2", 0.41, 2], ["props2", 0.5, 1], ["props2", 0.45, 1], ["tds2", 0.2, 1]], got["twos"]
+    assert got["twos"] == [["props2", 0.41, 2], ["props2", 0.5, 1], ["props2", 0.45, 1], ["tds2", 0.2, 1],
+                           ["tds2", 0.99, 2]], got["twos"]
     assert got["threes"] == [["tds", 0.12, 1], ["props", 0.33, 1], ["props", 0.3, 1]], got["threes"]
     assert got["words"]["props2"] == "two-leg parlay" and got["words"]["tds2"] == "two-leg touchdown parlay"
     # each league's scorer in its own words (engine/sgpx SCORER_WORDS; every league since 8 December 2026)

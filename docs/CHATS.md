@@ -54,6 +54,18 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-27, 21:09 UTC · The main chat · a parlay leaves the Parlays page when its last game starts
+
+The owner: "When games are live, they should not show on this page unless they are parlayed with a game that is still
+waiting to start". This changes the rule of 24 December, which took an SGPX parlay off at its first start.
+
+- **Parlays, Report Picks and the reports:** an SGPX parlay is listed until the last of its games starts (engine/sgpx
+  `leaves_at`, `over`), then only the Live tab has it. A 1 PM leg with a 4 PM one stays; two 1 PM games go.
+- **While one of its games is on:** it stands under the ones still to bet, names the game that started and has no
+  Bet it. `starts_at` and `begun` still mean the first start, so which parlays post has not changed.
+- **A parlay no build could time** is read off its own games; before, it stayed on the page through them.
+- **For the owner to run:** nothing.
+
 ### 2026-12-25, 23:20 UTC · The main chat · a swipe waits for no script
 
 The owner: "scrolling on any page on the site is glitchy and the top tab glitches when u scroll and it's laggy".

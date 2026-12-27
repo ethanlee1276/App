@@ -71,9 +71,11 @@
     const ago = Number.isFinite(t) ? Date.now() - t : -1;
     return ago >= 0 && ago < 864e5 && (typeof gameKickedOff !== "function" || gameKickedOff(g));
   };
-  /* AN SGPX TICKET IS FOR BETTING UNTIL THE FIRST OF ITS GAMES STARTS (engine/sgpx ``starts_at``; 24 December 2026;
-     the owner: "they need to be removed when the games start"). A set's blocks without the tickets already begun:
-     a heading goes with its last card and the opening line with the set's last heading. */
+  /* AN SGPX TICKET IS FOR BETTING UNTIL THE FIRST OF ITS GAMES STARTS (engine/sgpx ``starts_at``) AND IS LISTED UNTIL THE
+     LAST DOES (``leaves_at``; 27 December 2026, the owner: one with "a game that is still waiting to start ... can still
+     stay"). A set's blocks without the tickets whose games have all started: a heading goes with its last card and the
+     opening line with the set's last heading. */
+  const sgpxGoing = (t) => Date.parse((t || {}).starts_at) <= Date.now();
   function openSgpx(blocks) {
     const out = [], all = blocks || [];
     let lead = null, head = null, cards = 0;
@@ -85,7 +87,7 @@
         if (b.type !== "note" || cards) out.push(b);
         return;
       }
-      const items = (b.items || []).filter((t) => !(Date.parse((t || {}).starts_at) <= Date.now()));
+      const items = (b.items || []).filter((t) => !(Date.parse((t || {}).leaves_at || (t || {}).starts_at) <= Date.now()));
       if (!items.length) return;
       out.push(...[lead, head].filter(Boolean), Object.assign({}, b, { items }));
       lead = head = null;
@@ -170,7 +172,7 @@
     }, Math.min(at - Date.now() + 500, 2 ** 31 - 1));
   }
   const sgpxStarts = (blocks) => (blocks || []).flatMap((b) => ((b && b.type === "parlays" && b.items) || [])
-    .map((t) => Date.parse((t || {}).starts_at)));
+    .flatMap((t) => [Date.parse((t || {}).starts_at), Date.parse((t || {}).leaves_at)]));
   const RES_TAG = { won: "gr-res won", lost: "gr-res lost", push: "gr-res even", void: "gr-res even",
                     pending: "gr-res even" };
   function resTag(bet) {
@@ -777,9 +779,10 @@
       return `<div class="gr-parlays">${(b.items || []).map((t) => (!cross && settled(t)) || `<div class="gr-parlay">
         <div class="gr-parlay-head"><span class="gr-parlay-title"><b>${escapeHtml(t.title || "")}</b>${t.cls
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
-          cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone
+          cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone && !(cross && sgpxGoing(t))
           ? parlayBet(t.bet_legs, `${t.title || "Parlay"} · ${(t.legs || []).map((l) => l.pick).filter(Boolean).join(" + ")}`, t.mains) : ""}</div>
         ${odds(t, takeSays(t))}${takeBox(takeSays(t))}
+        ${cross && !CLOSED && sgpxGoing(t) ? `<p class="gr-parlay-book gone">A game in it has started, so it is too late to bet this one as posted. Follow it on the Live tab.</p>` : ""}
         ${t.cls_why ? `<p class="gr-parlay-classwhy">${escapeHtml(t.cls_why)}</p>` : ""}
         ${t.one_book && !CLOSED ? `<p class="gr-parlay-book${t.one_book_gone ? " gone" : ""}">${escapeHtml(t.one_book)}</p>` : ""}
         ${!CLOSED && mainsWays(t.mains).length ? `<p class="gr-parlay-way">${escapeHtml(mainsWays(t.mains).join(". "))}.</p>` : ""}

@@ -114,7 +114,9 @@ def test_a_college_saturday_waits_for_the_next_windows_picks_then_posts_a_set():
         assert not d.tickets(later=True), (clock, "not while a game of the next window has still to post")
         assert day["next_note"] == ("New SGPX day parlays from Monday's later games post once the games starting at "
                                     "Mon 3:30 PM ET have posted their own picks, about Mon 2:30 PM ET"), day
-        assert day["blocks"] == [{"type": "p", "text": day["next_note"] + "."}], day["blocks"]
+        assert {"type": "p", "text": day["next_note"] + "."} in day["blocks"], day["blocks"]
+        cards = [c for b in day["blocks"] if b.get("type") == "parlays" for c in b["items"]]
+        assert cards and all(c["leaves_at"] > c["starts_at"] for c in cards), "listed only for a game still to start"
     day = d.build("14:35")
     new = d.tickets(later=True)
     assert [len(d.open(k)) for k in ("props", "props2")] == [3, 3] and len(new) == 6 and "next_note" not in day

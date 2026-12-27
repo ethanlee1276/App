@@ -1,5 +1,9 @@
-"""An SGPX ticket leaves the parlay pages when the first of its games starts, and stays on the Live tab
-(engine/sgpx `_say_starts`, web/js/bestparlays.js, reportpicks.js, report.js; 24 December 2026).
+"""An SGPX ticket loses its Bet it when the first of its games starts, leaves the parlay pages when the last does, and
+stays on the Live tab throughout
+(engine/sgpx `_say_starts`, web/js/bestparlays.js, reportpicks.js, report.js; 24 December 2026, the last start since 27 December).
+
+The owner, 27 December: "When games are live, they should not show on this page unless they are parlayed with a game that
+is still waiting to start ... a 4 p.m. pick parlayed with a 8 p.m. game. That can still stay".
 
 The owner: "one issue is SGPX parlays where the game is started or completed, those parlays are still showing as able
 too bet on the parlay pages so they need to be removed when the games start". A posted window has stayed on the board
@@ -9,9 +13,10 @@ drew every posted ticket with its Bet it button. What these hold:
   * each posted ticket says when the first of its games starts, and is ``begun`` once that is past, read again off the
     board each build: a moved start moves it, and a game the board says is under way early has started;
   * a doubleheader's ticket keeps the start it went up with, never the other game's;
-  * a report draws no ticket that has begun, nor a heading over none, and the Live tab still has every one;
-  * in a browser (QB_BROWSER_TESTS=1), on a board built BEFORE the start: the Parlays page and Report Picks leave a
-    started ticket out, and drop one whose game starts while the page is open, with no reload.
+  * a report draws no ticket whose games have all started, nor a heading over none, and the Live tab has every one;
+  * in a browser (QB_BROWSER_TESTS=1), on a board built BEFORE the start: the Parlays page and Report Picks leave out a
+    ticket whose games have all started, and drop one as its last game starts, with no reload; one with a game still to
+    start stays, last, says so and offers no bet.
 
     python3 tests/test_sgpx_leaves_the_parlay_pages_at_its_first_start.py
 """
@@ -77,6 +82,24 @@ def test_each_ticket_says_its_first_start_and_when_it_has_begun():
     assert n == 2 and begun == [True, True], "the board's word that a game is under way"
 
 
+def test_a_ticket_is_over_when_the_last_of_its_games_starts():
+    one, four, eight = T0, T0 + dt.timedelta(hours=3), T0 + dt.timedelta(hours=7)
+    res = {"games": _games(AAA_BBB=one, CCC_DDD=one, EEE_FFF=four, GGG_HHH=eight)}
+    ones, one_four, four_eight = _ticket("AAA@BBB", "CCC@DDD"), _ticket("AAA@BBB", "EEE@FFF"), _ticket("EEE@FFF", "GGG@HHH")
+
+    def over(now):
+        S._say_starts([{"props2": [ones, one_four, four_eight]}], S._starts(res, [], now), now)
+        return [bool(t.get("over")) for t in (ones, one_four, four_eight)]
+    assert over(one - dt.timedelta(minutes=1)) == [False] * 3
+    assert over(one) == [True, False, False], "two 1 PM games go; 1 PM with 4 PM stays"
+    assert over(four) == [True, True, False], "4 PM with 8 PM stays"
+    assert over(eight) == [True, True, True]
+    assert (four_eight["starts_at"], four_eight["leaves_at"]) == (_iso(four), _iso(eight))
+    # Off the board since (yesterday's): the times it went up with.
+    S._say_starts([{"props2": [four_eight]}], {}, eight)
+    assert four_eight["over"] and four_eight["leaves_at"] == _iso(eight)
+
+
 def test_a_doubleheaders_ticket_keeps_the_start_it_went_up_with():
     one, two = T0, T0 + dt.timedelta(hours=4)
     res = {"games": _games(AAA_BBB=one, CCC_DDD=two) + _games(AAA_BBB=two)}
@@ -91,16 +114,17 @@ def test_a_doubleheaders_ticket_keeps_the_start_it_went_up_with():
     assert not night.get("begun") and night["starts_at"] == _iso(two), "up between the two: the night game's"
 
 
-def test_a_report_draws_only_what_can_be_bet_and_the_live_tab_keeps_every_one():
-    begun, open_ = _ticket("AAA@BBB", "CCC@DDD", begun=True, starts_at=_iso(T0)), _ticket(
-        "CCC@DDD", "EEE@FFF", starts_at=_iso(T0 + dt.timedelta(hours=1)))
+def test_a_report_draws_only_what_has_a_game_to_come_and_the_live_tab_keeps_every_one():
+    begun, open_ = _ticket("AAA@BBB", "CCC@DDD", begun=True, over=True, starts_at=_iso(T0)), _ticket(
+        "CCC@DDD", "EEE@FFF", begun=True, starts_at=_iso(T0 + dt.timedelta(hours=1)), leaves_at=_iso(T0 + dt.timedelta(hours=4)))
     e = {"key": "2030-12-17T00:00Z", "label": "Mon 7:00 PM ET", "games": ["AAA@BBB", "CCC@DDD", "EEE@FFF"],
          "posted_at": _iso(T0 - dt.timedelta(hours=1)), "sport": "nba", "props2": [begun, open_],
          "props": [dict(begun)]}
     sec = S.section([e])
     cards = [c for b in sec["blocks"] if b.get("type") == "parlays" for c in b["items"]]
     assert [c["title"] for c in cards] == ["SGPX two-leg parlay 2"], "the open one, under the number it went up with"
-    assert cards[0]["starts_at"] == _iso(T0 + dt.timedelta(hours=1)), "the card says when it goes"
+    assert cards[0]["starts_at"] == _iso(T0 + dt.timedelta(hours=1)), "the card says when its bet goes"
+    assert cards[0]["leaves_at"] == _iso(T0 + dt.timedelta(hours=4)), "…and when it does"
     assert [b["text"] for b in sec["blocks"] if b.get("type") == "h"] == ["Two-leg player props from different games"]
     assert S.section([dict(e, props2=[begun])]) is None, "nothing to bet draws nothing"
     was = RL.live_state
@@ -122,12 +146,13 @@ def _board(now, soon):
     past, later = now - dt.timedelta(minutes=5), now + dt.timedelta(hours=3)
     e = {"key": now.strftime("%Y-%m-%dT%H:00Z"), "label": "Sun 1:00 PM ET", "sport": "nfl", "scorer": "touchdown",
          "games": ["AAA@BBB", "CCC@DDD", "EEE@FFF"], "posted": True, "posted_at": _iso(now - dt.timedelta(hours=1)),
-         "props2": [_ticket("AAA@BBB", "CCC@DDD", joint=0.5, starts_at=_iso(past)),
-                    _ticket("CCC@DDD", "EEE@FFF", joint=0.45, starts_at=_iso(soon)),
-                    _ticket("EEE@FFF", "GGG@HHH", joint=0.4, starts_at=_iso(later))]}
+         "props2": [_ticket("AAA@BBB", "CCC@DDD", joint=0.5, starts_at=_iso(past), leaves_at=_iso(past)),
+                    _ticket("CCC@DDD", "EEE@FFF", joint=0.45, starts_at=_iso(soon), leaves_at=_iso(soon)),
+                    _ticket("AAA@BBB", "GGG@HHH", joint=0.6, starts_at=_iso(past), leaves_at=_iso(later)),
+                    _ticket("EEE@FFF", "GGG@HHH", joint=0.4, starts_at=_iso(later), leaves_at=_iso(later))]}
     for i, t in enumerate(e["props2"]):
         for l in t["legs"]:
-            l["player"] = f"{('Started', 'Starting', 'Later')[i]} {l['player']}"
+            l["player"] = f"{('Started', 'Starting', 'Mixed', 'Later')[i]} {l['player']}"
     e["blocks"] = S.section([e])["blocks"]
     b["sgpx"] = {"sport": "nfl", "slots": [e], "note": S.NOTE}
     return b
@@ -156,7 +181,7 @@ def test_in_a_browser_a_started_ticket_is_gone_and_one_goes_as_its_game_starts()
     import rendercheck
     srv, port = rendercheck._serve()
     seen = """(sel) => { const box = document.querySelector(sel); if (!box) return null;
-      return ['Started', 'Starting', 'Later'].filter((w) => box.textContent.includes(w + ' P')); }"""
+      return ['Started', 'Starting', 'Mixed', 'Later'].filter((w) => box.textContent.includes(w + ' P')); }"""
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
@@ -179,8 +204,16 @@ def test_in_a_browser_a_started_ticket_is_gone_and_one_goes_as_its_game_starts()
                         page.wait_for_timeout(50)
                     before = page.evaluate(seen, sel)
                     # The today list names the likeliest one still open; the tabs list every one.
-                    want = ["Starting"] if "today" in sel else ["Starting", "Later"]
+                    want = ["Starting"] if "today" in sel else ["Starting", "Mixed", "Later"]
                     assert before == want, (hash_, sel, before)
+                    if "today" not in sel:
+                        cards = page.evaluate("""(sel) => [...document.querySelectorAll(sel + ' .bp-card, ' + sel + ' .gr-parlay')]
+                          .map((c) => [c.textContent.includes('Mixed P'), !!c.querySelector('.betit, .bp-bet, .parlay-bet'),
+                            /too late to bet/.test(c.textContent)])""", sel)
+                        mixed = [c for c in cards if c[0]]
+                        assert mixed == [[True, False, True]], ("says so and offers no bet", hash_, cards)
+                        assert hash_ != "bestparlays" or cards[-1][0], ("under the ones still to bet", cards)
+                        assert all(not c[2] for c in cards if not c[0]), cards
                     # To five seconds past its start (the scoreboard is asked first, and the page waits for a still
                     # moment), before any refresh of the board is due: the page's own clock.
                     left = (now + dt.timedelta(seconds=25)).timestamp() * 1000 - page.evaluate("Date.now()")
@@ -190,7 +223,7 @@ def test_in_a_browser_a_started_ticket_is_gone_and_one_goes_as_its_game_starts()
                     page.clock.run_for(1500)
                     page.wait_for_timeout(200)
                     after = page.evaluate(seen, sel)
-                    assert "Starting" not in after and ("Later" in after or "today" in sel), (hash_, sel, after)
+                    assert "Starting" not in after and ({"Later", "Mixed"} <= set(after) or "today" in sel), (hash_, sel, after)
                     assert not errors, errors
                     page.context.close()
             finally:

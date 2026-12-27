@@ -831,11 +831,11 @@ def _starts(result: dict, games: list, now) -> dict:
     return out
 
 
-def first_start(t: dict, starts: dict, now):
+def first_start(t: dict, starts: dict, now, key: str = "starts_at", pick=min):
     """When the first of a ticket's games starts (`_starts`), or None when no game of it says. A game the board
     lists once is read off it; one it lists twice (a doubleheader) or no longer lists is the time the ticket went up
-    with (``starts_at``), or at its posting the next of the two still to come."""
-    was = _when(t.get("starts_at"))
+    with (``starts_at``), or at its posting the next of the two still to come. `last_start` asks for the last."""
+    was = _when(t.get(key))
     out, sure = [], True
     for game in {str(leg.get("sgpx_game") or "") for leg in t.get("legs") or [] if isinstance(leg, dict)}:
         mine = starts.get(game) or []
@@ -847,7 +847,12 @@ def first_start(t: dict, starts: dict, now):
             out.append(min([s for s in mine if s > now] or mine))
     if not sure and was is not None:
         out.append(was)
-    return min(out) if out else None
+    return pick(out) if out else None
+
+
+def last_start(t: dict, starts: dict, now):
+    """When the last of a ticket's games starts: from then on it is only the Live tab's (``leaves_at``)."""
+    return first_start(t, starts, now, "leaves_at", max)
 
 
 def _is_begun(t: dict, starts: dict, now) -> bool:
@@ -857,15 +862,22 @@ def _is_begun(t: dict, starts: dict, now) -> bool:
 
 
 def _say_starts(entries: list, starts: dict, now) -> int:
-    """Each ticket's ``starts_at`` (`first_start`), and ``begun`` once it is past: a ticket no book takes any more,
-    which the parlay pages leave out and the Live tab keeps. Returns the tickets begun."""
+    """Each ticket's ``starts_at`` (`first_start`), and ``begun`` once it is past: a ticket no book takes any more as
+    it was posted, so no page offers the bet. And its ``leaves_at`` (`last_start`), ``over`` once that is past: every
+    game of it has started, so the parlay pages leave it out and the Live tab keeps it (the owner, 27 December 2026:
+    "a 1 p.m. pick parlayed with a 4 p.m. game ... can still stay"). Returns the tickets begun."""
     n = 0
     for e in entries:
         for t in (t for k in KINDS for t in e.get(k) or [] if isinstance(t, dict)):
             first = first_start(t, starts, now)
+            last = last_start(t, starts, now)
             t.pop("begun", None)
-            if first is None:
+            t.pop("over", None)
+            if first is None or last is None:
                 continue
+            t["leaves_at"] = last.strftime("%Y-%m-%dT%H:%M:%SZ")
+            if last <= now:
+                t["over"] = True
             t["starts_at"] = first.strftime("%Y-%m-%dT%H:%M:%SZ")
             if first <= now:
                 t["begun"] = True
@@ -1090,7 +1102,7 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
                 + (" and the day" if any(e.get("posted") and e.get("day") for e in entries) else "")
                 + (f", {made} posted now" if made else "")
                 + (f", {later} of them new from the later games" if later else "")
-                + (f", {begun} with a game under way (off the parlay pages)" if begun else "")
+                + (f", {begun} with a game under way (no bet offered)" if begun else "")
                 + (f", {sum(1 for e in entries if e.get('post_note'))} waiting" if any(e.get('post_note')
                                                                                       for e in entries) else ""))
     except Exception as exc:                                 # noqa: BLE001
@@ -1123,7 +1135,7 @@ def card(t: dict, n: int, kind: str, day: bool = False, sport: str = "nfl") -> d
             "legs": legs,
             **({"one_book": ob["words"]} if ob.get("words") else {}), **({"one_book_gone": True} if ob.get("gone") else {}),
             **({"mains": t["mains"]} if t.get("mains") else {}),
-            **({"starts_at": t["starts_at"]} if t.get("starts_at") else {}),
+            **{k: t[k] for k in ("starts_at", "leaves_at") if t.get(k)},
             "games": list(t.get("games") or []), "links": list(t.get("links") or []),
             "caveats": list(t.get("caveats") or []), "joint": joint, "fair": t.get("fair"),
             "take": t.get("take"), "take_dec": t.get("take_dec"), "bet_legs": list(t.get("legs") or [])}
@@ -1137,15 +1149,17 @@ def for_game(result: dict, game: str) -> list:
 
 def _entry_blocks(entry: dict) -> list:
     """One entry's blocks: when it posts, or its tickets of each kind under a line that says whose they are, a ticket
-    whose first game has started left out (``begun``)."""
+    whose games have all started left out (``over``)."""
     day = bool(entry.get("day"))
     sport = str(entry.get("sport") or "nfl")
     if entry.get("post_note"):
         return [{"type": "p", "text": entry["post_note"] + "."}]
     blocks = []
-    left = [t for kind in KINDS for t in entry.get(kind) or [] if not t.get("begun")]
+    left = [t for kind in KINDS for t in entry.get(kind) or [] if not t.get("over")]
     for kind in KINDS:
-        cards = [card(t, i, kind, day, sport) for i, t in enumerate(entry.get(kind) or [], 1) if not t.get("begun")]
+        # The ones still to bet first, each under the number it went up with.
+        cards = [card(t, i, kind, day, sport) for i, t in sorted(
+            enumerate(entry.get(kind) or [], 1), key=lambda x: bool(x[1].get("begun"))) if not t.get("over")]
         if cards:
             blocks += [{"type": "h", "text": (f"{entry.get('label')}'s games: " if day else "") + head_of(kind, sport)},
                        {"type": "parlays", "kind": "sgpx", "items": cards}]
@@ -1161,7 +1175,7 @@ def _entry_blocks(entry: dict) -> list:
             if day else f"Our strongest picks from the games kicking off at {entry.get('label')} ({others}), "
                         f"combined across games.")
     # The day's tickets posted since its first games started, from the ones still to start (24 December 2026).
-    if day and left and all(t.get("later") for t in left):
+    if day and all(t.get("later") for t in [t for t in left if not t.get("begun")] or left):
         lead = (f"Our strongest picks from {entry.get('label')}'s games still to start, combined; posted as the "
                 f"earlier games began, from the picks each game's own report had posted. A leg picked before its "
                 f"game posted says so.")
@@ -1174,7 +1188,9 @@ def _entry_blocks(entry: dict) -> list:
         lead += (f" {named} had not posted {'its' if len(out) == 1 else 'their'} own picks by "
                  f"{LAST_CALL_MIN} minutes before the first kickoff, so {'it is' if len(out) == 1 else 'they are'} "
                  f"not in these.")
-    return [{"type": "p", "text": lead}] + blocks
+    # Every one left has a game under way: when the next set posts, after them.
+    nxt = [{"type": "p", "text": entry["next_note"] + "."}] if entry.get("next_note") else []
+    return [{"type": "p", "text": lead}] + blocks + nxt
 
 
 def section(entries) -> dict | None:

@@ -209,16 +209,18 @@ function rpSgpxTitle(e, kind, n) {
 }
 //: A ticket a book still takes: none of its games has started (engine/sgpx ``starts_at``, ``begun``; 24 December 2026).
 const rpSgpxOpen = (t) => !!t && !t.begun && !(Date.parse(t.starts_at) <= Date.now());
+//: …and one the tab still lists: a game of it is still to start (``leaves_at``, ``over``; 27 December 2026).
+const rpSgpxHere = (t) => !!t && !t.over && !(Date.parse(t.leaves_at || t.starts_at) <= Date.now());
 function rpSgpxTodayHTML(d) {
   // The likeliest of each kind a window (the day's first): a phone's screen, not every ticket; the tab has them all.
   const rows = [];
   let all = 0;
   ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at).forEach((e) => ["props", "props2", "tds", "tds2"].forEach((k) => {
     const open = (e[k] || []).map((t, i) => ({ e, k, t, n: i + 1 })).filter((r) => rpSgpxOpen(r.t));
-    all += open.length;
+    all += (e[k] || []).filter(rpSgpxHere).length;
     if (open[0]) rows.push(open[0]);
   }));
-  if (!rows.length) return "";
+  if (!all) return "";
   return `<section class="rpk-top rpk-sgpx-today" aria-label="SGPX parlays today">
     <h4 class="rpk-top-h">SGPX parlays<span>our strongest picks from different games, combined</span></h4>
     ${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx">
@@ -916,7 +918,7 @@ async function renderReportPicks() {
   // under way is the Live tab's, and the tab says so when that is all there is.
   const sgpxPosted = ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at);
   const sgpxSlots = ((d.sgpx || {}).slots || []).filter((e) => e && (e.blocks || []).length
-    && (!e.posted_at || e.next_note || ["props", "props2", "tds", "tds2"].some((k) => (e[k] || []).some(rpSgpxOpen))));
+    && (!e.posted_at || e.next_note || ["props", "props2", "tds", "tds2"].some((k) => (e[k] || []).some(rpSgpxHere))));
   const sgpxLocked = locked && RP_SGPX_SPORTS.includes(state.sport);
   const sgpx = locked
     ? memberLockHTML("SGPX parlays are for members", "Our strongest picks from different games, combined, each with "
@@ -924,7 +926,7 @@ async function renderReportPicks() {
     : sgpxSlots.map((e, i) => `<div class="rpk-sgpx"><div class="rr-head">${escapeHtml(e.day
         ? `${e.label || ""}’s games, all day` : `Kickoff ${e.label || ""}`)}</div>
         <div data-rpk-sgpx="${i}"></div></div>`).join("");
-  const sgpxDone = !locked && sgpxPosted.length ? `<p class="set-note">Every SGPX parlay posted so far has a game that has started, so there is none to bet now. The Live tab follows them through their games; the Record has them after.</p>` : "";
+  const sgpxDone = !locked && sgpxPosted.length ? `<p class="set-note">Every SGPX parlay posted so far has had all its games start, so there is none to bet now. The Live tab follows them through their games; the Record has them after.</p>` : "";
   host.innerHTML = `${paper}${subtabbedHTML("reportpicks", [
       ["today", "Today’s picks", "Every game’s picks, then its parlays and pairs", `<div data-rpk-slate></div>${today}`],
       ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined",
@@ -963,7 +965,7 @@ async function renderReportPicks() {
     });
     // Drawn again as the next game on the page starts (js/report.js startWatch).
     if (!locked && R.startWatch) R.startWatch("reportpicks", (d.games || []).filter((g) => byGame.has(`${g.away}@${g.home}`)).map(gameStartMs)
-      .concat(sgpxPosted.flatMap((e) => ["props", "props2", "tds", "tds2"].flatMap((k) => (e[k] || []).map((t) => Date.parse(t.starts_at))))),
+      .concat(sgpxPosted.flatMap((e) => ["props", "props2", "tds", "tds2"].flatMap((k) => (e[k] || []).flatMap((t) => [Date.parse(t.starts_at), Date.parse(t.leaves_at)])))),
     renderReportPicks);
     host.querySelectorAll("[data-rpk-tix]").forEach((el) => {
       const x = byGame.get(el.dataset.rpkTix);
