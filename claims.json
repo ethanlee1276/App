@@ -3,17 +3,6 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
-  "claude/parlays-until-last-start": [
-    "engine/sgpx.py",
-    "tests/test_a_parlay_page_left_open_takes_started_ones_off.py",
-    "tests/test_sgpx_leaves_the_parlay_pages_at_its_first_start.py",
-    "tests/test_the_wash_is_one_piece.py",
-    "web/css/bestparlays.css",
-    "web/css/styles.css",
-    "web/js/bestparlays.js",
-    "web/js/report.js",
-    "web/js/reportpicks.js"
-  ],
   "claude/three-leg-touchdowns": [
     "engine/featured.py",
     "engine/gameparlays.py",
