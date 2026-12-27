@@ -54,6 +54,16 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-27, 12:03 UTC · The main chat · three welcome emails, built and switched off
+
+The owner asked for a welcome series and has approved the words.
+
+- **What a user sees:** nothing yet. engine/welcome.py writes a new account three emails (at sign-up, the third day,
+  the sixth), and sends none until `QB_WELCOME_EMAILS=1` and `QB_MAIL_POSTAL` are set on the box.
+- **Do not switch it on yet:** the Privacy Policy and the unsubscribe page still need a line about these emails.
+  Both files (web/privacy.html, server.py) are reserved by `codex/social-login`. docs/EMAIL.md has the list.
+- **For the owner to run:** nothing until those lines are live.
+
 ### 2026-12-25, 23:20 UTC · The main chat · a swipe waits for no script
 
 The owner: "scrolling on any page on the site is glitchy and the top tab glitches when u scroll and it's laggy".
