@@ -1184,6 +1184,11 @@ def export_user(conn, user_id: int) -> dict:
         if d:
             out["email_digests"] = {"morning": bool(d["morning"]),
                                     "nightly": bool(d["nightly"])}
+    if "welcome_emails" in have:
+        w = conn.execute("SELECT off, sent1, sent2, sent3 FROM welcome_emails WHERE user_id=?",
+                         (int(user_id),)).fetchone()
+        if w:
+            out["welcome_emails"] = {"stopped": bool(w["off"]), "sent_at": [w[k] for k in ("sent1", "sent2", "sent3")]}
     if "slip_alert_optin" in have:
         # The last-leg email's switch (engine/slipwatch), and nothing of
         # its link: the same rule as the digests' row above.

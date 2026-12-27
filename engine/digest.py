@@ -216,6 +216,11 @@ def unsubscribe(conn, token: str) -> bool:
     tok = str(token or "").strip()
     if not tok or len(tok) < 16:
         return False
+    if tok.startswith("welcome-"):
+        # The welcome emails are their own list: the link in one stops
+        # those and nothing else (engine/welcome).
+        from engine import welcome
+        return welcome.unsubscribe(conn, tok)
     ensure_tables(conn)
     m = _DERIVED.fullmatch(tok)
     if m:

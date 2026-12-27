@@ -185,6 +185,7 @@ MAIL_LOG = Path(__file__).resolve().parent.parent / "data" / "logs" / "mail.json
 MAIL_LOG_BYTES = 1024 * 1024
 #: The part of the site each sender module is, in the owner's words.
 SENDERS = {"engine.lifecycle": "Membership emails", "engine.trialnote": "Trial notes",
+           "engine.welcome": "Welcome emails",
            "engine.policynotice": "Policy notices", "engine.digest": "Email digests",
            "engine.slipwatch": "Saved-slip emails", "engine.alert": "Alerts to the owner",
            # server.py's one send is the password reset (the service runs
