@@ -3365,6 +3365,7 @@ function signupHTML() {
     <label class="acct-field"><span class="acct-field-k">Friend’s referral code <i>optional</i></span>
       <input class="acct-ref" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false"
         value="${escapeAttr(referralTyped())}" placeholder="$6.25 off your first payment"></label>
+    ${suCodeFieldHTML()}
     <label class="acct-confirm">
       <input type="checkbox" class="acct-age">
       <span>I am 21 or older, and I accept the
@@ -3570,6 +3571,7 @@ function phoneCardHTML(mode) {
       <input class="ph-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="6 digits"></label>` : ""}
     ${up ? `<label class="acct-field"><span class="acct-field-k">Friend’s referral code <i>optional</i></span>
       <input class="ph-ref" maxlength="16" autocomplete="off" autocapitalize="characters" value="${escapeAttr(referralTyped())}"></label>
+      ${suCodeFieldHTML()}
       <label class="acct-confirm"><input type="checkbox" class="ph-age"><span>I am 21 or older, and I accept the
         <a href="terms.html" target="_blank" rel="noopener">Terms</a> and
         <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>` : ""}
@@ -3769,7 +3771,8 @@ function followHTML() {
     .sort((a, b) => String(a[1].name).localeCompare(String(b[1].name)));
   const n = f.teams.length + f.players.length;
   return `<div class="fol">
-    <div class="fol-head"><h1 class="wi-h">Follow your teams and players</h1>
+    <div class="fol-head">${_suCodeSaid ? `<p class="fsu-plan-note" role="status">${escapeHtml(_suCodeSaid)}</p>` : ""}
+      <h1 class="wi-h">Follow your teams and players</h1>
       <p>Their games come first on Live, and we’ll tell you when they’re on tonight’s board.</p></div>
     <div class="fol-tabs" role="tablist">${FOLLOW_LEAGUES.map(([k, label]) =>
       `<button type="button" class="fol-tab${k === lg ? " on" : ""}" data-fol="lg" data-lg="${k}" role="tab" aria-selected="${k === lg}">${label}</button>`).join("")}</div>
@@ -3851,11 +3854,71 @@ function followBind(host) {
   });
 }
 
+/* A FREE-ACCESS CODE, TYPED WHILE MAKING THE ACCOUNT (the owner, 2026-12-27:
+   "put the promo code in the settings and on the paywall page where you
+   first start to make an account"). The codes of engine/redeem and a
+   friend's gift, not a Stripe discount. A code needs an account to attach
+   to, so what was typed is kept here and spent by followStep, once the
+   account exists; one that is refused says why and can be typed again. */
+let _suCode = "", _suCodeSaid = "", _suCodeNext = null;
+
+function suCodeFieldHTML() {
+  return `<label class="acct-field"><span class="acct-field-k">Promo code <i>optional</i></span>
+      <input class="acct-code" data-su-code maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"
+        value="${escapeAttr(_suCode)}"></label>`;
+}
+
+if (typeof document !== "undefined") document.addEventListener("input", (e) => {
+  if (e.target.matches && e.target.matches("[data-su-code]")) _suCode = e.target.value.trim();
+});
+
+function suCodeHTML(said, busy) {
+  return `<form class="fol" data-su-code-form>
+    <div class="fol-head"><h1 class="wi-h">${busy ? "Adding your promo code…" : "Your account is made"}</h1>
+      <p role="status">${escapeHtml(said)}</p></div>
+    ${busy ? "" : `${suCodeFieldHTML()}
+    <button type="submit" class="btn primary wi-go">Try the code again</button>
+    <button type="button" class="btn ghost wi-go" data-su-code-skip>Continue without it</button>
+    <p class="fol-n">You can also add a code later: Settings, Redeem a code.</p>`}
+  </form>`;
+}
+
+async function suCodeStep(host, next) {
+  _suCodeNext = next;
+  if (!host.dataset.suCodeBound) {
+    host.dataset.suCodeBound = "1";
+    const on = (e) => {
+      const go = _suCodeNext;
+      if (!go || !e.target.closest(e.type === "submit" ? "[data-su-code-form]" : "[data-su-code-skip]")) return;
+      e.preventDefault();
+      if (e.type === "click") _suCode = "";
+      return _suCode ? suCodeStep(host, go) : (_suCodeNext = null, go());
+    };
+    host.addEventListener("submit", on);
+    host.addEventListener("click", on);
+  }
+  host.innerHTML = suCodeHTML("One moment.", true);
+  window.scrollTo({ top: 0, behavior: "auto" });
+  const r = await fetch("/api/billing/redeem", { method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: _suCode }) }).catch(() => null);
+  const d = r ? await r.json().catch(() => null) : null;
+  if (!d || !d.ok) {
+    host.innerHTML = suCodeHTML((d && d.error) || "The server didn’t answer, so the code isn’t added yet.");
+    return;
+  }
+  const until = new Date((d.granted_to || 0) * 1000).toLocaleDateString();
+  _suCodeSaid = `Promo code added: every member page is yours, free, through ${until}. No card, nothing to cancel.`;
+  _suCode = "";
+  _suCodeNext = null;
+  next();
+}
+
 /* Called by app.js acctAuth the moment a new account exists; `done` is the
    landing it would have gone to. Off the sign-up page, it simply lands. */
 function followStep(done) {
   const host = document.getElementById("view-signup");
   if (!host || state.view !== "signup") return done();
+  if (_suCode) return suCodeStep(host, () => followStep(done));
   _fol = { lg: FOLLOW_LEAGUES.some(([k]) => k === state.sport) ? state.sport : "nfl",
            teams: settings().teams.filter((t) => FOLLOW_LEAGUES.some(([k]) => t.startsWith(`${k}:`))).slice(0, FOLLOW_MAX),
            players: [], hits: [], q: "", done: () => planStep(done) };

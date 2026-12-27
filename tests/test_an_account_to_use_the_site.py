@@ -292,6 +292,8 @@ def test_with_the_wall_up_the_sign_up_has_no_way_past():
     const suWhyHTML = () => "";
     const sessionStorage = {{ getItem: () => "#pbp/nfl/1" }}; const WALL_OPEN = ["pbp"]; const PLANS = [{{}}];
     {_fn(ACCOUNT, "wallWhyLine")}
+    let _suCode = "";
+    {_fn(ACCOUNT, "suCodeFieldHTML")}
     {_fn(ACCOUNT, "signupHTML")}
     const up = signupHTML(); _pwStatus = {{ account_wall: false }};
     console.log(JSON.stringify([up, signupHTML()]));

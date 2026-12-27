@@ -54,6 +54,18 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-27, 22:44 UTC · The main chat · a promo code box on the sign-up form
+
+The owner: "have it to where you can put the promo code in the settings and on the paywall page where you first start to
+make an account". This is the free-access code (`QB_CODES`, engine/redeem), not a Stripe discount.
+
+- **What a user sees:** an optional "Promo code" field on both sign-up forms. The code is added as soon as the account
+  exists. A refused one says why and can be typed again or skipped. Settings keeps its own box.
+- **Codex:** this edits web/js/account.js, which `codex/social-login` holds, on the owner's word ("Push everything").
+  It touches the sign-up form, the phone form and `followStep`, none of which that branch changes. Merge before you push.
+- **The welcome emails** (12:03 UTC entry) go live in this push, still switched off.
+- **For the owner to run:** nothing.
+
 ### 2026-12-27, 21:23 UTC · The main chat · three-leg touchdown parlays in high-scoring games
 
 The owner: "we should have 3-leg touchdown parlays posting for the game reports as long as the over-under makes sense
