@@ -167,7 +167,8 @@ def parlays(board: dict, sport: str, now=None) -> list:
                 continue
             tier = e.get("tier") if e.get("tier") in TIERS else "look"
             ob = t.get("one_book") or {}
-            card = {"sport": sport, "kind": "parlay", "type": kind, "title": _title(kind, sport), "tier": tier,
+            card = {"sport": sport, "kind": "parlay", "type": kind, "title": ("Three-leg touchdown parlay" if kind == "scorers" and len(t["legs"]) == 3
+                                                                     else _title(kind, sport)), "tier": tier,
                     "tier_label": PARLAY_TIER[tier], "game": e.get("game"), "away": x.get("away"),
                     "home": x.get("home"), "date": (g or x).get("date"), "kickoff": (g or x).get("kickoff"),
                     "starts_at": _starts(g or x), "joint": round(_num(t.get("joint"), 0.0), 4),

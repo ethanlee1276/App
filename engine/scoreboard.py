@@ -49,6 +49,7 @@ PRODUCTS = (
 #: The parlays' sources (engine/parlayledger), each kind its own line.
 PARLAY_KINDS = (
     ("game 3-leg", "game_three"), ("game 2-leg", "game_two"), ("TD pairs", "game_td"),
+    ("TD 3-leg", "game_td3"),
     ("SGPX props", "sgpx_props"), ("SGPX TD", "sgpx_td"), ("SGPX day props", "sgpx_day_props"),
     ("SGPX day TD", "sgpx_day_td"), ("SGPX 2-leg props", "sgpx2_props"), ("SGPX 2-leg TD", "sgpx2_td"),
 )

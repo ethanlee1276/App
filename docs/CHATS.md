@@ -54,6 +54,20 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-27, 21:23 UTC · The main chat · three-leg touchdown parlays in high-scoring games
+
+The owner: "we should have 3-leg touchdown parlays posting for the game reports as long as the over-under makes sense
+... figure out what the median is for that". Football only.
+
+- **NFL:** a game with a total of 44.5 or more posts up to three, under its touchdown pairs. 44.5 is the median total
+  (2021 to 2026). On 2,023 games since 2019 the likeliest three scorers all scored in 8.0% of games at 44.5 or more,
+  4.0% under it (engine/gameparlays `TD3_TOTAL` has the numbers).
+- **College:** the bar is the median of the box's own stored totals (`td3_median`). Its hit rate by total is not
+  measured.
+- **The Record** counts them on their own line, never with the pairs. They are not in the featured games' record nor
+  the simulation's count of a game's parlays. The pairs and the SGPX are chosen as before.
+- **For the owner to run:** nothing. Off switch: `sudo ./deploy/setenv.sh QB_TD3 off`.
+
 ### 2026-12-27, 21:09 UTC · The main chat · a parlay leaves the Parlays page when its last game starts
 
 The owner: "When games are live, they should not show on this page unless they are parlayed with a game that is still

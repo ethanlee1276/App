@@ -204,7 +204,8 @@ function bpCardHTML(row, n, kind, sport) {
   const cls = kind !== "scorers" && t.class && BP_CLASS[t.class] ? t.class : "";
   const ob = t.one_book || {};
   const against = (e.against || []).map((k) => BP_AGAINST[k]).filter(Boolean);
-  const size = kind === "twos" ? "Two-leg parlay" : kind === "threes" ? "Three-leg parlay" : bpPairWords(sport)[1].replace(/^./, (c) => c.toUpperCase());
+  const size = kind === "twos" ? "Two-leg parlay" : kind === "threes" ? "Three-leg parlay"
+    : (t.legs || []).length === 3 ? "Three-leg touchdown parlay" : bpPairWords(sport)[1].replace(/^./, (c) => c.toUpperCase());
   const research = kind === "scorers" && (t.legs || []).some((l) => l.research != null)
     ? (t.legs || []).reduce((a, l) => a + (Number(l.research) || 0), 0) : null;
   return `<article class="bp-card tier-${escapeAttr(e.tier)}">

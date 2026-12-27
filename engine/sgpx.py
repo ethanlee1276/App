@@ -305,10 +305,13 @@ def legs_of(x: dict, kind: str, sport: str = "nfl", game: str | None = None) -> 
     touchdown pairs' scorers), each once, each with its game (``sgpx_game``: ``game``, else the entry's own)."""
     from .gameparlays import GAME_LINE_MARKETS, SCORER_MARKETS, _leg_id, record_off_leg
     scorer = set(SCORER_MARKETS.get(sport, ()))
+    from .gameparlays import is_td3
     lists = ("threes", "twos") if kind == "props" else ("scorers",)
     seen, out = set(), []
     for k in lists:
         for t in x.get(k) or []:
+            if kind == "tds" and is_td3(t):
+                continue                      # the pairs' scorers alone, as ever (27 December 2026)
             for leg in (t.get("legs") or []) if isinstance(t, dict) else []:
                 if not isinstance(leg, dict) or leg.get("p") is None or not leg.get("player"):
                     continue

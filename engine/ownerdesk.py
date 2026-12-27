@@ -213,6 +213,7 @@ TICKETS_SHOWN = 12
 TICKETS_QUOTED_SHOWN = 5
 #: The ticket kinds' names on the card (scoreboard.PARLAY_KINDS' sources).
 TICKET_KINDS = {"game_three": "Game parlay", "game_two": "Two-leg parlay", "game_td": "Touchdown pair",
+                "game_td3": "Three-leg touchdown parlay",
                 "sgpx_props": "SGPX", "sgpx_td": "SGPX touchdowns", "sgpx_day_props": "SGPX of the day",
                 "sgpx_day_td": "SGPX touchdowns of the day", "sgpx2_props": "Two-leg SGPX",
                 "sgpx2_td": "Two-leg SGPX touchdowns"}

@@ -1081,8 +1081,8 @@ def game_parlays(board: dict, game: dict) -> list:
         for kind in PARLAY_KINDS:
             for i, t in enumerate(x.get(kind) or []):
                 legs = [l for l in (t.get("legs") or []) if isinstance(l, dict)] if isinstance(t, dict) else []
-                if len(legs) < 2:
-                    continue
+                if len(legs) < 2 or (kind == "scorers" and len(legs) == 3):
+                    continue                 # its three-leg touchdown parlays (gameparlays.TD3_TOTAL) are not counted
                 out.append({"kind": kind, "n": i + 1, "joint": t.get("joint"),
                             "legs": [{k: l.get(k) for k in ("player", "team", "market", "side", "line", "p")
                                       if l.get(k) is not None} for l in legs]})

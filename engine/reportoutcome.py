@@ -35,6 +35,8 @@ BOOKS = ("report", "likely", "board", "main", "paper", "longshot")
 GAME_MARKETS = ("moneyline", "total", "spread", "team_total")
 #: The tickets' sources (engine/gameparlays.SOURCES), by the page's names.
 TICKETS = {"twos": "game_two", "threes": "game_three", "scorers": "game_td"}
+#: …and a game's three-leg touchdown parlays, listed after its pairs (gameparlays.TD3_TOTAL).
+ALSO = {"scorers": ("game_td3",)}
 #: A verdict the record has given; anything else is still open.
 SETTLED = ("won", "lost", "push", "void")
 #: A guard on one game's list, never a cut a real game reaches.
@@ -180,8 +182,9 @@ def tickets(conn, sport: str, date, home: str, away: str, with_key: bool = False
     out: dict = {}
     for kind, source in TICKETS.items():
         rows = conn.execute(f"SELECT id, status, legs_key, assumed_dec, pnl_units FROM parlays WHERE sport=? "
-                            f"AND date IN ({','.join('?' * len(days))}) AND grade=? AND source=?{only} ORDER BY id",
-                            (sport, *days, f"{away}@{home}", source)).fetchall()
+                            f"AND date IN ({','.join('?' * len(days))}) AND grade=? AND source IN (?,?){only} "
+                            "ORDER BY n_legs, id",
+                            (sport, *days, f"{away}@{home}", source, *ALSO.get(kind, (source,)))).fetchall()
         got = []
         for pid, status, key, price, pnl in rows:
             legs = []
@@ -360,7 +363,7 @@ def marks(conn, sport: str, date, home: str, away: str) -> dict:
         return {}
     if "at_start" not in {r[1] for r in conn.execute("PRAGMA table_info(parlays)")}:
         return {}
-    srcs = tuple(TICKETS.values())
+    srcs = (*TICKETS.values(), *(s for more in ALSO.values() for s in more))
     rank = {1: 2, 0: 1}
     out: dict = {}
     for key, mark in conn.execute(

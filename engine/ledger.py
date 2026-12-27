@@ -12903,7 +12903,7 @@ def settle_and_export(conn, hist_conn, sport: str | None = None,
 #: here that any other function starts reading fails the suite.
 #: The game parlays' kinds, the Record page's first family (web/js/record.js GP_FAMILIES); the SGPX family is every
 #: kind whose name starts "sgpx".
-PRODUCT_LINE_PARLAYS = ("three", "two", "scorers")
+PRODUCT_LINE_PARLAYS = ("three", "two", "scorers", "scorers3")
 
 
 def product_lines(rec: dict) -> dict:

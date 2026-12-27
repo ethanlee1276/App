@@ -5338,7 +5338,7 @@ def _card_parlay(built: dict) -> list:
     """The game's first three-leg ticket and first scorer pair, one line each."""
     out = []
     for b in (built.get("parlays") or {}).get("blocks") or []:
-        if b.get("type") != "parlays" or not b.get("items"):
+        if b.get("type") != "parlays" or not b.get("items") or b.get("kind") == "scorers3":
             continue
         t = b["items"][0]
         legs = " + ".join(str(l.get("pick") or "") for l in t.get("legs") or [] if l.get("pick"))
@@ -5646,7 +5646,7 @@ def sec_parlays(c: Ctx) -> dict | None:
     pairs in basketball, whose books post no scorer), each with its price to
     take it, the script it needs, its backups and caveats — and the record's
     word on same-game parlays."""
-    from .gameparlays import card
+    from .gameparlays import card, scorer_split
     gp = _game_parlays(c)
     if not gp:
         return None
@@ -5682,16 +5682,24 @@ def sec_parlays(c: Ctx) -> dict | None:
             blocks.append(_p(gp["twos_note"]))
     elif gp.get("twos_note"):
         blocks.append(_p(f"No two-leg parlay: {gp['twos_note']}"))
-    pairs = [card(t, i, "scorers", c.sport) for i, t in enumerate(gp.get("scorers") or [], 1)]
+    duos, trios = scorer_split(gp.get("scorers"))
+    pairs = [card(t, i, "scorers", c.sport) for i, t in enumerate(duos, 1)]
     if pairs:
         blocks += [_h("Touchdown pairs" if c.sport in ("nfl", "cfb") else "Scorer pairs"),
                    {"type": "parlays", "kind": "scorers", "items": pairs}]
-        blocks += [_p(n) for n in shared_leg_notes(gp.get("scorers") or [], [x["title"] for x in pairs])]
+        blocks += [_p(n) for n in shared_leg_notes(duos, [x["title"] for x in pairs])]
         if gp.get("scorers_note"):
             # Fewer than three: why, under the ones it made.
             blocks.append(_p(gp["scorers_note"]))
     elif gp.get("scorers_note"):
         blocks.append(_p(gp["scorers_note"]))
+    if trios:
+        three = [card(t, i, "scorers", c.sport) for i, t in enumerate(trios, 1)]
+        blocks += [_h("Three-leg touchdown parlays"),
+                   _p("Long shots, posted only when a game's total is high enough for this many touchdowns: "
+                      "they miss far more often than they hit, so keep the bet small."),
+                   {"type": "parlays", "kind": "scorers3", "items": three}]
+        blocks += [_p(n) for n in shared_leg_notes(trios, [x["title"] for x in three])]
     if not blocks:
         return None
     note = ((c.result.get("game_parlays") or {}).get("note") or "")
@@ -5705,7 +5713,7 @@ def parlay_sentence(c: Ctx) -> str:
     likeliest two-leg one and the best scorer pair (football's
     on our research, TDSGP2; hockey's the likeliest; one with a stand-in
     scorer last), each with its price to take it."""
-    from .gameparlays import RESEARCH_SPORTS, pick_words, scorer_rank
+    from .gameparlays import RESEARCH_SPORTS, pick_words, scorer_rank, scorer_split
     gp = _game_parlays(c)
     if not gp:
         return ""
@@ -5716,7 +5724,7 @@ def parlay_sentence(c: Ctx) -> str:
                             ("scorers", "Best touchdown pair" if c.sport in ("nfl", "cfb") else "Best scorer pair",
                              scorer_rank(c.sport in RESEARCH_SPORTS))):
         # Wherever it sits: a game's posted tickets keep their places (gameparlays.choose).
-        t = min(gp.get(key) or [], key=rank, default=None)
+        t = min(scorer_split(gp.get(key))[0] if key == "scorers" else gp.get(key) or [], key=rank, default=None)
         if t:
             bits.append(f"{word}: {' + '.join(pick_words(l) for l in t['legs'])} — {float(t['joint']):.0%} by our "
                         f"numbers, take it at {t['take_words']} or better")

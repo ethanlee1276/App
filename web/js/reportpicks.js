@@ -115,7 +115,7 @@ function rpGameHTML(d, key, bets, tix, open) {
   const nBets = rpBetsOnly(bets).length, nReads = bets.length - nBets;
   const counts = [nBets ? plural(nBets, "pick") : "", nReads ? plural(nReads, "read") : "",
                   tix && rpParlays(tix) ? plural(rpParlays(tix), "parlay") : "",
-                  tix && (tix.scorers || []).length ? plural(tix.scorers.length, `${pair} pair`) : ""].filter(Boolean);
+                  tix && (tix.scorers || []).length ? plural(tix.scorers.length, `${pair} ${tix.scorers.some((t) => (t.legs || []).length === 3) ? "parlay" : "pair"}`) : ""].filter(Boolean);
   const tally = fin ? rpTallyWords(rpTally(g, bets, tix)) : "";
   const rows = bets.map((r) => {
     // The price grade where the league has one (engine/pricegrade): Green, Yellow or Red.
@@ -700,15 +700,18 @@ function rpTicketWords(t) {
 function rpTicketsHTML(list, kind, sport, game) {
   const name = kind === "threes" ? "Three-leg parlay" : kind === "twos" ? "Two-leg parlay" : ["nfl", "cfb"].includes(sport) ? "Touchdown pair"
     : sport === "nhl" ? "Goal-scorer pair" : "Scorer pair";
+  // A game’s three-leg touchdown parlays follow its pairs, numbered on their own.
+  const nameOf = (t, i) => (kind === "scorers" && (t.legs || []).length === 3
+    ? `Three-leg touchdown parlay ${list.slice(0, i + 1).filter((o) => (o.legs || []).length === 3).length}` : `${name} ${i + 1}`);
   if (typeof settledTicketHTML === "function") {
     const g = rpSettledGame(game, sport);
     // The record's price for it (the least the card said to take it at) and what it won or lost there.
-    return list.map((t, i) => `<li class="rpk-st">${settledTicketHTML({ title: `${name} ${i + 1}`,
+    return list.map((t, i) => `<li class="rpk-st">${settledTicketHTML({ title: nameOf(t, i),
       status: RP_SETTLED.has(t.status) ? t.status : "pending", dec: t.price_dec, units: t.pnl_units,
       legs: (t.legs || []).map((l) => rpSettledLeg(l)) }, g)}</li>`).join("");
   }
   return list.map((t, i) => `<li class="rpk-bet-tix ${t.status === "won" ? "won" : t.status === "lost" ? "lost" : ""}">
-      <div class="rpk-bet-tix-h">${rpMk(t.status)}<b>${escapeHtml(`${name} ${i + 1}`)}</b> <span>${
+      <div class="rpk-bet-tix-h">${rpMk(t.status)}<b>${escapeHtml(nameOf(t, i))}</b> <span>${
         escapeHtml(rpTicketWords(t))}</span></div>
       <ul class="rpk-bet-legs">${(t.legs || []).map((l) => rpPickLI(l)).join("")}</ul></li>`).join("");
 }

@@ -1158,6 +1158,8 @@ const tlUnits = (x) => {
    every league's (Ethan, 20 November: "we want 3 two-leg parlays for each game
    report as well"); basketball's books post no scorer, so it has no pairs. */
 const GP_KIND = { three: "Three-leg parlays", two: "Two-leg parlays",
+  // A game’s three-leg touchdown parlays, in a high-scoring game only (engine/gameparlays TD3_TOTAL).
+  scorers3: "Three-leg touchdown parlays",
   // The SGPX parlays (engine/sgpx, step ACI): our strongest picks from different games, combined.
   sgpx_props: "SGPX parlays", sgpx_td: "SGPX touchdown parlays",
   // …and the day's (step ACM), whose later legs were picked before their games' inactives.
@@ -1166,7 +1168,7 @@ const GP_KIND = { three: "Three-leg parlays", two: "Two-leg parlays",
   sgpx2_props: "SGPX two-leg parlays", sgpx2_td: "SGPX two-leg touchdown parlays",
   sgpx_day2_props: "SGPX day two-leg parlays", sgpx_day2_td: "SGPX day two-leg touchdown parlays" };
 //: A league's kinds in the page's order: the three-leg tickets, the two-leg ones, the scorer pairs, then SGPX.
-const GP_KINDS = ["three", "two", "scorers", "sgpx_props", "sgpx2_props", "sgpx_td", "sgpx2_td", "sgpx_day_props", "sgpx_day2_props", "sgpx_day_td", "sgpx_day2_td"];
+const GP_KINDS = ["three", "two", "scorers", "scorers3", "sgpx_props", "sgpx2_props", "sgpx_td", "sgpx2_td", "sgpx_day_props", "sgpx_day2_props", "sgpx_day_td", "sgpx_day2_td"];
 // How a game's ticket was made up (engine/gameparlays.FILL_KINDS; "report": its own picks), in words, by kind.
 //: A ticket's class in the page's order (engine/gameparlays.CLASSES).
 const GP_CLASSES = [["safe", "Safe"], ["balanced", "Balanced"], ["pop", "Pop"], ["long", "Long shots"]];
@@ -1185,6 +1187,7 @@ const GP_FILL_WORDS = {
          one: "a pick and one other prop", board: "Most Likely picks standing in", props: "the game’s best props" },
   scorers: { report: "our researched scorers", stand_in: "with a stand-in scorer" },
 };
+GP_FILL_WORDS.scorers3 = GP_FILL_WORDS.scorers;
 function gpKindWord(kind, sport) {
   // hockey's SGPX scorer tickets are goal scorer parlays (engine/sgpx SCORER_WORDS, every league since 8 December)
   if (GP_KIND[kind]) return sport === "nhl" ? GP_KIND[kind].replace("touchdown", "goal scorer") : GP_KIND[kind];
@@ -1451,7 +1454,7 @@ function gpOneSetHTML(blocks) {
    (engine/ledger.everything_parts: every kind of each, one set a game), and their kinds below come one by one, so the
    top's "SGPX +36.0u" met "SGPX parlays +11.65u" first and read as a different number. Where a family's kinds start,
    its kinds together are said once, at the top's one decimal: the head of its rows (gpKindsHTML). */
-const GP_FAMILIES = [["Game parlays", ["three", "two", "scorers"]],
+const GP_FAMILIES = [["Game parlays", ["three", "two", "scorers", "scorers3"]],
                      ["SGPX parlays", GP_KINDS.filter((k) => k.startsWith("sgpx"))]];
 // A family's kinds together, once two of them have graded tickets: {n, w, u}.
 function gpFamilyTotal(mine, kinds) {

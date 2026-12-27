@@ -1090,7 +1090,8 @@
       if (gp && s.key === "parlays") {
         blocks = blocks.map((b) => b.type !== "parlays" ? b : Object.assign({}, b, {
           items: (b.items || []).map((t, i) => Object.assign({}, t, {
-            bet_legs: ((gp[{ three: "threes", two: "twos" }[b.kind] || "scorers"] || [])[i] || {}).legs || [] })) }));
+            bet_legs: ((gp[{ three: "threes", two: "twos" }[b.kind] || "scorers"] || [])
+              .filter((t) => !/^scorers/.test(b.kind) || ((t.legs || []).length === 3) === (b.kind === "scorers3"))[i] || {}).legs || [] })) }));
       }
       const inner = `${blocks.map(block).join("")}${extra}`;
       // ONE SECTION OPEN, THE REST ONE TAP AWAY (Ethan, 2026-11-15: "it still
@@ -1209,6 +1210,7 @@
     const pct = (x) => `${Math.round(Number(x || 0) * 100)}%`;
     // One name everywhere (step ACG): the engine's card, the Live tab and Report Picks say it the same way.
     const title = kind === "three" ? `Three-leg parlay ${n}` : kind === "two" ? `Two-leg parlay ${n}`
+      : (t.legs || []).length === 3 ? `Three-leg touchdown parlay ${n}`
       : `${["nfl", "cfb"].includes(sport) ? "Touchdown" : "Scorer"} pair ${n}`;
     // The legs-unrelated chance only where it differs (a link counted): beside an equal number it says it twice.
     const unrel = pct(t.independent) !== pct(t.joint) ? ` (${pct(t.independent)} if the legs were unrelated)` : "";
@@ -1281,7 +1283,8 @@
           + (g.threes_note ? `<p class="gr-note">${escapeHtml(g.threes_note)}</p>` : "")
         : g.threes_paper ? `<p class="gr-note">Three-leg parlays: on paper for now, built and graded but not posted.</p>`
         : `<p class="gr-note">${escapeHtml(postNote(g) || "No three-leg ticket without a conflict in this game.")}</p>`}${twos}
-        ${(g.scorers || []).length ? block({ type: "parlays", items: g.scorers.map((t, i) => card(t, i + 1, "scorers", sport)) }) : ""}${
+        ${(g.scorers || []).length ? block({ type: "parlays", items: g.scorers.map((t, i, all) =>
+          card(t, 1 + all.slice(0, i).filter((o) => o.legs.length === t.legs.length).length, "scorers", sport)) }) : ""}${
           g.scorers_note ? `<p class="gr-note">${escapeHtml(g.scorers_note)}</p>` : ""}`;
     } finally { RESULTS = was; CLOSED = shut; }
   }

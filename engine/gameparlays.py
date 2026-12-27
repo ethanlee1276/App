@@ -343,11 +343,80 @@ CLOSE_GAME = {"nfl": 7.0, "cfb": 7.0}
 #: The scoring markets, by league: what a "touchdown parlay" is in each.
 SCORER_MARKETS = {"nfl": ("anytime_td",), "cfb": ("anytime_td",), "nhl": ("anytime_goal", "goals")}
 #: The journal's books (engine/parlayledger `source`).
-SOURCES = {"three": "game_three", "two": "game_two", "scorers": "game_td"}
+#: ("scorers3": a game's three-leg touchdown parlays, TD3 below, which sit after the pairs in the entry's ``scorers``.)
+SOURCES = {"three": "game_three", "two": "game_two", "scorers": "game_td", "scorers3": "game_td3"}
+#: THREE-LEG TOUCHDOWN PARLAYS, ONLY IN A HIGH-SCORING GAME (27 December 2026). The owner: "we should have 3-leg
+#: touchdown parlays posting for the game reports as long as the over-under makes sense ... 56.5 ... would have made
+#: sense, but a game that has over-under of like 38.5 doesn't ... figure out what the median is". The NFL's median total
+#: is 44.5 (2021-2025 and 2026 to week 17), and it is where they turn. On 2,023 regular-season games, 2019 to 2026, each
+#: game's likeliest three scorers under the pairs' rules, every chance from the games before it (nflverse), all scored:
+#:     total under 44.5   4.0% (859 games)      44.5 or more   8.0% (1,164)      53.5 or more   13.8% (94)
+#: College's is the median of its own stored closing totals (`td3_median`); its hit rate by total is not measured.
+#: Off without a deploy: ``sudo ./deploy/setenv.sh QB_TD3 off``.
+TD3_TOTAL = {"nfl": 44.5}
+TD3_SPORTS = ("nfl", "cfb")
+TD3_PER_GAME = 3
+TD3_ENV = "QB_TD3"
+#: Games a league's median is read from at least; the newest two seasons.
+TD3_MEDIAN_GAMES = 300
+_TD3_MEDIAN: dict = {}
 #: What a league's scorer pair is called on its cards.
 SCORER_WORDS = {"nfl": "touchdown", "cfb": "touchdown", "nhl": "goal scorer"}
 #: Markets whose rows say their side "Yes" for an over.
 _YES = ("YES", "Y")
+
+
+def td3_median(sport: str, path=None) -> float | None:
+    """The median closing total of a league's newest two stored seasons, read once a day; None with too few games."""
+    import sqlite3
+    from .db import DEFAULT_DB
+    where = str(path or DEFAULT_DB)
+    key = (sport, where, dt.date.today())
+    if key not in _TD3_MEDIAN:
+        got = None
+        try:
+            conn = sqlite3.connect(f"file:{where}?mode=ro", uri=True, timeout=5)
+            try:
+                rows = [float(r[0]) for r in conn.execute(
+                    "SELECT total FROM games WHERE sport=? AND total>0 AND season>="
+                    "(SELECT max(season)-1 FROM games WHERE sport=? AND total>0) ORDER BY total", (sport, sport))]
+            finally:
+                conn.close()
+            if len(rows) >= TD3_MEDIAN_GAMES:
+                got = rows[len(rows) // 2]
+        except sqlite3.Error as exc:
+            print(f"  ⚠️ {sport}'s median total not read ({exc}); no three-leg touchdown parlays until it is")
+            return None
+        _TD3_MEDIAN[key] = got
+    return _TD3_MEDIAN[key]
+
+
+def td3_bar(sport: str) -> float | None:
+    """The total a game needs for three-leg touchdown parlays; None where a league has none (or QB_TD3=off)."""
+    if sport not in TD3_SPORTS or os.environ.get(TD3_ENV, "on").strip().lower() in ("off", "0", "no", "false"):
+        return None
+    return TD3_TOTAL.get(sport) or td3_median(sport)
+
+
+def td3_fits(sport: str, game: dict | None) -> bool:
+    """Whether this game's total is high enough for them. A game with no total posts none."""
+    try:
+        total = float((game or {}).get("total"))
+    except (TypeError, ValueError):
+        return False
+    bar = td3_bar(sport)
+    return bar is not None and total >= bar
+
+
+def is_td3(t) -> bool:
+    """A three-leg one among a game's scorer tickets."""
+    return isinstance(t, dict) and len(t.get("legs") or []) == 3
+
+
+def scorer_split(tickets) -> tuple[list, list]:
+    """A game's ``scorers`` as (pairs, three-leg parlays)."""
+    ts = [t for t in tickets or [] if isinstance(t, dict)]
+    return [t for t in ts if not is_td3(t)], [t for t in ts if is_td3(t)]
 
 
 # --- the legs ---------------------------------------------------------------------------
@@ -3438,7 +3507,8 @@ def rank_parlays(gp: dict, sport: str) -> dict:
                     checks = rank_checks(t, kind, sp, loose)
                     tier = rank_tier(checks)
                     research = _research_of(t) if kind == "scorers" and sp in RESEARCH_SPORTS else 0
-                    key = (order[tier], -research, -float(t.get("joint") or 0), -float(t.get("ev_at_naive") or -9))
+                    # Three scorers' research adds up past a pair's: the three-leg ones rank after them in a tier.
+                    key = (order[tier], int(kind == "scorers" and is_td3(t)), -research, -float(t.get("joint") or 0), -float(t.get("ev_at_naive") or -9))
                     rows.append((key, {"game": f"{x['away']}@{x['home']}", "gi": gi, "i": i, "tier": tier,
                                        "against": [k for k, v in checks.items() if v is False],
                                        "joint": round(float(t.get("joint") or 0), 4)}))
@@ -3482,6 +3552,7 @@ def card(t: dict, n: int, kind: str, sport: str = "") -> dict:
     # ONE NAME FOR A TICKET EVERYWHERE (step ACG): "Three-leg parlay 1" on the report, the Live tab, Report
     # Picks and the Record alike, beside "Two-leg parlay 1" and "Touchdown pair 1".
     head = (f"Three-leg parlay {n}" if kind == "three" else f"Two-leg parlay {n}" if kind == "two"
+            else f"Three-leg {SCORER_WORDS.get(sport, 'scorer')} parlay {n}" if is_td3(t)
             else f"{SCORER_WORDS.get(sport, 'Scorer').capitalize()} pair {n}")
     # The legs-unrelated chance only where it differs from ours (a link counted,
     # `link_weight`): said beside an equal number it is the same number twice.
@@ -3532,7 +3603,7 @@ def card(t: dict, n: int, kind: str, sport: str = "") -> dict:
     if kind not in ("three", "two") and legs and sport in TD_RULE_SPORTS:
         low = [l for l in legs if float(l.get("chance") or 0) < TD_RULE_PAIR]
         out["td_rule"] = not low
-        out["rule_note"] = (f"Both scorers are {TD_RULE_PAIR:.0%} or better — our touchdown rule" if not low else
+        out["rule_note"] = (f"{'All three' if len(legs) == 3 else 'Both'} scorers are {TD_RULE_PAIR:.0%} or better — our touchdown rule" if not low else
                             f"Below our touchdown rule ({TD_RULE_PAIR:.0%} a scorer): "
                             + ", ".join(f"{l.get('player')} {float(l.get('chance') or 0):.0%}" for l in low))
     return out
@@ -3860,11 +3931,11 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
             else (lambda l: (-float(l["p"]),))
         sc = sorted(scorers, key=by_leg)[:MAX_SCORERS]
 
-        def pairs_of(legs_: list, fill: set) -> list:
+        def pairs_of(legs_: list, fill: set, size: int = 2) -> list:
             # Every pair of ``legs_`` that fits, its research summed; one with a
             # scorer from ``fill`` counts and names it (`stand_ins`).
             out_ = []
-            for c in itertools.combinations(legs_, 2):
+            for c in itertools.combinations(legs_, size):
                 t = ticket(sport, list(c), game, memo)
                 if not t:
                     continue
@@ -3892,15 +3963,28 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
                           keep=[ident(t) for t in got])
             if len(wide) > len(got):
                 got = wide
+        trios = []
+        if td3_fits(sport, game):
+            # Three scorers in a high-scoring game (TD3_TOTAL): the likeliest first, as it was measured; its next
+            # scorers fill as they do for the pairs, each named.
+            trios = pairs_of(sc, set(), 3)
+            likeliest = lambda t: (int(t.get("stand_ins") or 0), -float(t["joint"]))                 # noqa: E731
+            got3 = choose(trios, TD3_PER_GAME, rank=likeliest)
+            if len(got3) < TD3_PER_GAME and spare:
+                extra = sorted(spare, key=lambda l: (l.get("stand_in") != "weaker",) + by_leg(l))[:MAX_SCORERS]
+                trios = pairs_of(sc + extra, {_leg_id(l) for l in extra}, 3)
+                wide = choose(trios, TD3_PER_GAME, rank=likeliest, keep=[ident(t) for t in got3])
+                got3 = wide if len(wide) > len(got3) else got3
         if pairs_out is not None:
             pairs_out[game_label(game)] = pairs
         first = {_leg_id(l) for l in sc}
         out["scorers"] = [dict(t, legs=[dict(slim(l), **({} if _leg_id(l) in first else {"filler": True}))
-                                        for l in t["legs"]]) for t in got]
+                                        for l in t["legs"]]) for t in got + (got3 if trios else [])]
+        n_pairs = len(got)
         out["scorers_read"] = len(sc)
         if researched:
             out["scorers_priced"] = len(sc) if priced is None else int(priced)
-        if len(out["scorers"]) < SCORER_PER_GAME:
+        if n_pairs < SCORER_PER_GAME:
             floor = f"{SCORER_FLOOR.get(sport, 0.25):.0%}"
             fill_floor = f"{SCORER_FILL_FLOOR.get(sport, SCORER_FLOOR.get(sport, 0.25)):.0%}"
             # Said as a reader counts, never "scorer(s)" (step AIC): "touchdown scorers", "goal scorers".
@@ -3909,7 +3993,7 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
             if researched:
                 n_priced = out["scorers_priced"]
                 out["scorers_note"] = (
-                    f"{len(out['scorers'])} of {SCORER_PER_GAME}: {len(sc)} of the {n_priced} priced "
+                    f"{n_pairs} of {SCORER_PER_GAME}: {len(sc)} of the {n_priced} priced "
                     f"{'scorer' if n_priced == 1 else 'scorers'} in this game at {floor} or better "
                     f"{'carries' if len(sc) == 1 else 'carry'} a research case — a red-zone role "
                     f"and {RESEARCH_MIN} or more of the {RESEARCH_MAX} research points (the team's expected "
@@ -3917,7 +4001,7 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
                     f"game script) — and {len(spare or [])} more with a red-zone role down to {fill_floor} "
                     f"could fill")
             else:
-                out["scorers_note"] = (f"{len(out['scorers'])} of {SCORER_PER_GAME}: {len(sc)} priced "
+                out["scorers_note"] = (f"{n_pairs} of {SCORER_PER_GAME}: {len(sc)} priced "
                                        f"{word if len(sc) == 1 else word + 's'} in this game at "
                                        f"{floor} or better, and {len(spare or [])} more down to {fill_floor}")
     else:
@@ -4351,16 +4435,21 @@ def hold_posted(x: dict, mine: dict, sport: str = "") -> int:
                 continue
             out = [_copy.deepcopy(t) for t in was]
             ids = {ident(t) for t in out}
+            # A game's three-leg touchdown parlays have places of their own beside its pairs (TD3_PER_GAME).
+            full_up = lambda three: (sum(is_td3(o) for o in out) >= TD3_PER_GAME if three else      # noqa: E731
+                                     sum(kind != "scorers" or not is_td3(o) for o in out)
+                                     >= LOCK_PLACES.get(kind, len(was)))
             for t in x.get(kind) or []:
-                if len(out) >= LOCK_PLACES.get(kind, len(was)):
-                    break
-                if isinstance(t, dict) and ident(t) not in ids and _fits_beside(out, t) and admit(kind, t):
+                if full_up(kind == "scorers" and is_td3(t)):
+                    continue
+                if isinstance(t, dict) and ident(t) not in ids and _fits_beside(
+                        out if kind != "scorers" else [o for o in out if is_td3(o) == is_td3(t)], t) and admit(kind, t):
                     out.append(t)
                     ids.add(ident(t))
-            x[kind] = out
+            x[kind] = sorted(out, key=is_td3) if kind == "scorers" else out
             held += len(was)
             # A game whose places are full says nothing about being short.
-            if len(out) >= LOCK_PLACES.get(kind, 0):
+            if full_up(False):
                 x.pop(f"{kind}_note", None)
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ a game's posted parlays not held ({type(exc).__name__}: {exc})")
@@ -5037,6 +5126,7 @@ def _rechoose_scorers(x: dict, mine: dict, cands, researched: bool) -> None:
     three says how many it has."""
     if not (mine.get("scorers") and cands):
         return
+    trios = scorer_split(x.get("scorers"))[1]            # the three-leg ones are chosen as built
     # A stand-in stays marked as the leg its research did not pick (LEG_KEYS "filler"), as the build marks it.
     x["scorers"] = [dict(t, legs=[dict(slim(l), **({"filler": True} if l.get("stand_in") else {})) for l in t["legs"]])
                     for t in choose(cands, SCORER_PER_GAME, rank=scorer_rank(researched),
@@ -5046,6 +5136,7 @@ def _rechoose_scorers(x: dict, mine: dict, cands, researched: bool) -> None:
         x.pop("scorers_note", None)
     elif re.match(r"\d+ of \d+: ", note):
         x["scorers_note"] = f"{len(x['scorers'])} of {SCORER_PER_GAME}: {note.split(': ', 1)[1]}"
+    x["scorers"] += trios
 
 
 #: A GAME'S REPORT SAYS EXACTLY WHAT THE BOARD POSTS (step ABH, 22 November 2026). Ethan, the Sunday

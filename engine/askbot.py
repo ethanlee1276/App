@@ -2372,7 +2372,7 @@ def our_picks(boards: dict, kind: str = "best_bets", sport: str = "", limit=None
                 for key, pool in (("twos", "two-leg"), ("threes", "three-leg"), ("scorers", "scorer pair")):
                     for t in g.get(key) or []:
                         if isinstance(t, dict):
-                            rows.append((-float(t.get("joint") or 0), _game_ticket(t, s, pool, g)))
+                            rows.append((-float(t.get("joint") or 0), _game_ticket(t, s, _pool_word(pool, t), g)))
             continue
         if kind == "pick_of_the_day":
             p = b.get("pick_of_the_day")
@@ -2841,7 +2841,13 @@ REPORT_GAMES_SHOWN = 8
 REPORT_KEPT_PARTS = ("who_we_think_wins", "short_version", "angles")
 TICKET_POOLS = (("twos", "two-leg parlay"), ("threes", "three-leg parlay"), ("scorers", "scorer pair"))
 #: The record's own kinds (engine/gameparlays.SOURCES: "three", "two", "scorers") and a game entry's lists, in words.
-PARLAY_KIND_WORDS = {"three": "three-leg parlay", "two": "two-leg parlay", **dict(TICKET_POOLS)}
+PARLAY_KIND_WORDS = {"three": "three-leg parlay", "two": "two-leg parlay", **dict(TICKET_POOLS),
+                     "scorers3": "three-leg touchdown parlay"}
+
+
+def _pool_word(pool: str, t: dict) -> str:
+    """A ticket's kind in words: three scorers are a parlay, not a pair (gameparlays.TD3_TOTAL)."""
+    return "three-leg touchdown parlay" if pool == "scorer pair" and len(t.get("legs") or []) == 3 else pool
 
 
 def _archive_dir():
@@ -2920,7 +2926,7 @@ def _report_tonight(board: dict, rep: dict, league: str) -> dict:
     if picks:
         out["report_picks"] = picks[:REPORT_PICKS_SHOWN]
     gp = parlays_for(board, g) or {}
-    tix = [_game_ticket(t, league, pool, gp) for key, pool in TICKET_POOLS for t in gp.get(key) or []
+    tix = [_game_ticket(t, league, _pool_word(pool, t), gp) for key, pool in TICKET_POOLS for t in gp.get(key) or []
            if isinstance(t, dict)]
     if tix:
         out["report_parlays"] = tix[:REPORT_TICKETS_SHOWN]

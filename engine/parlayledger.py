@@ -555,7 +555,7 @@ def log_game_parlays(conn, gp: dict, sport: str, date: str) -> int:
     ensure_schema(conn)
     if not isinstance(gp, dict) or not sport or not date:
         return 0
-    from .gameparlays import FILL_KINDS, SOURCES
+    from .gameparlays import FILL_KINDS, SOURCES, is_td3
     wrote = 0
     for x in gp.get("games") or []:
         # A started game's tickets, kept on the board after the start
@@ -569,8 +569,8 @@ def log_game_parlays(conn, gp: dict, sport: str, date: str) -> int:
                     else ("scorers",))
             for t in [t for k in keys for t in x.get(k) or []]:
                 legs = t.get("legs") or []
-                if len(legs) < 2:
-                    continue
+                if len(legs) < 2 or (keys == ("scorers",) and is_td3(t) != (kind == "scorers3")):
+                    continue                  # a game's three-leg touchdown parlays keep a record of their own
                 key = legs_key(legs)
                 if conn.execute("SELECT 1 FROM parlays WHERE sport=? AND date=? AND legs_key=?",
                                 (sport, date, key)).fetchone():
@@ -1535,7 +1535,7 @@ def resettle(conn) -> dict:
 #: which holds every leg it posted.
 TWO_LEG_CATS = {"two_edge": ("main", "paper"), "two_likely": ("likely", "likely_live", "board"),
                 "game_three": (PARLAY_LEG_CATEGORY,), "game_two": (PARLAY_LEG_CATEGORY,),
-                "game_td": (PARLAY_LEG_CATEGORY,)}
+                "game_td": (PARLAY_LEG_CATEGORY,), "game_td3": (PARLAY_LEG_CATEGORY,)}
 
 
 def _matching_bet(conn, p, leg):
@@ -1753,7 +1753,7 @@ def waiting(conn, days: int = 2, today=None) -> list[dict]:
 #: The tickets whose legs ride on their own paper bucket (engine/gameparlays): only
 #: there is a leg with no row a journaling gap. A Parlay Zone leg earned the board
 #: as a single, so a missing single is an error upstream, and its ticket waits.
-NO_ROW_VOID_SOURCES = ("game_three", "game_two", "game_td", *SGPX_SOURCES)
+NO_ROW_VOID_SOURCES = ("game_three", "game_two", "game_td", "game_td3", *SGPX_SOURCES)
 
 
 def _voids_missing(p, resolved: list) -> bool:
