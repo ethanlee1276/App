@@ -14,6 +14,22 @@
     "web/js/report.js",
     "web/js/reportpicks.js"
   ],
+  "claude/three-leg-touchdowns": [
+    "engine/featured.py",
+    "engine/gameparlays.py",
+    "engine/gamereport.py",
+    "engine/ledger.py",
+    "engine/ownerdesk.py",
+    "engine/parlayledger.py",
+    "engine/reportlive.py",
+    "engine/reportoutcome.py",
+    "engine/scoreboard.py",
+    "engine/ticketaudit.py",
+    "tests/test_three_leg_touchdown_parlays_by_total.py",
+    "web/js/detail.js",
+    "web/js/record.js",
+    "web/js/simgame.js"
+  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
