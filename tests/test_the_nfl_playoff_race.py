@@ -125,7 +125,12 @@ def test_the_season_played_out_adds_up_and_prices_with_the_futures_page():
         seeds = out["today"][c]["seeds"]
         assert [s["seed"] for s in seeds] == list(range(1, 8))
         assert all(s["why"].endswith("leader") for s in seeds[:4]) and all(s["why"] == "Wild card" for s in seeds[4:])
-        assert len(out["today"][c]["hunt"]) == R.HUNT_SHOWN
+        # Just outside are the best clubs still alive: a club that is out for certain is not one (28 December 2026).
+        alive = {t for t, k, _d in CLUBS if k == c and not (out["settled"].get(t) or {}).get("out")}
+        hunt = [x["team"] for x in out["today"][c]["hunt"]]
+        assert set(hunt) <= alive - {s["team"] for s in seeds}, (c, hunt)
+        assert len(hunt) == min(R.HUNT_SHOWN, len(alive - {s["team"] for s in seeds})), (c, hunt)
+    assert any(len(out["today"][c]["hunt"]) == R.HUNT_SHOWN for c in ("AFC", "NFC"))
     assert len(out["standings"]) == 8 and all(len(v) == 4 for v in out["standings"].values())
     conf = {t: c for t, c, _d in CLUBS}
     for s in out["swing"]:

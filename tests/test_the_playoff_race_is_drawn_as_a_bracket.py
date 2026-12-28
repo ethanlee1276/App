@@ -184,11 +184,14 @@ def _render_following(fn, payload, teams):
 def test_a_team_you_follow_is_lit_on_the_bracket_and_said_first():
     d = T._nfl()
     seeded = d["today"]["AFC"]["seeds"][2]["team"]
-    hunted = d["today"]["NFC"]["hunt"][0]
-    html = _render_following("nflHTML", d, [f"nfl:{seeded}", f"nfl:{hunted['team']}"])
+    hunted = d["today"]["AFC"]["hunt"][0]
+    gone = next(t for t, v in sorted(d["settled"].items()) if v.get("out"))
+    html = _render_following("nflHTML", d, [f"nfl:{seeded}", f"nfl:{hunted['team']}", f"nfl:{gone}"])
     mine = html[html.index('class="rc-card rc-mine"'):html.index("</ul>", html.index('class="rc-card rc-mine"'))]
     assert f"the AFC’s 3 seed if the season ended today" in mine
-    assert "back of the NFC’s 7 seed" in mine or "level with the NFC’s 7 seed" in mine
+    assert "back of the AFC’s 7 seed" in mine or "level with the AFC’s 7 seed" in mine
+    # A club that is out is said to be out, and nothing else: not how many games back it is.
+    assert f"</b>: out of the race for certain</span>" in mine and "outside the race today" not in mine, mine
     assert "to make the playoffs" in mine, "a member sees each one's chance"
     afc = _section(html, "rc-bk-conf rc-bk-l")
     assert afc.count("rc-bk-mine") == 1 and "a team you follow" in afc, "the 3 seed is lit where it is drawn"

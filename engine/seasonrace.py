@@ -36,7 +36,7 @@ from .divisions import MAPS, canonical, group_of
 
 SPORTS = ("nba", "nhl")
 FILES = {"nba": "nba_race.json", "nhl": "nhl_race.json"}
-#: Clubs named just outside the field, each with how far back it is.
+#: Clubs named just outside the field, each with how far back it is: never one that is out for certain.
 HUNT_SHOWN = 3
 #: The NBA's seeds: straight in, then the play-in, then out.
 NBA_DIRECT, NBA_PLAYIN_LAST = 6, 10
@@ -123,7 +123,7 @@ def _side(r: dict, sport: str, why: str, seed=None) -> dict:
     return out
 
 
-def nba_today(rows: list[dict], games: list[dict], rating: dict) -> dict:
+def nba_today(rows: list[dict], games: list[dict], rating: dict, out_for_good=()) -> dict:
     """{conference: seeds 1-10 with why each is in, the play-in's games, the
     first round, and the clubs just outside with games back of the 10th}."""
     out = {}
@@ -141,12 +141,12 @@ def nba_today(rows: list[dict], games: list[dict], rating: dict) -> dict:
         out[conf] = {
             "seeds": seeds,
             "hunt": [{"team": r["team"], "record": r.get("record") or "", "back": back(r)}
-                     for r in order[NBA_PLAYIN_LAST:NBA_PLAYIN_LAST + HUNT_SHOWN]],
+                     for r in [r for r in order[NBA_PLAYIN_LAST:] if r["team"] not in out_for_good][:HUNT_SHOWN]],
         }
     return out
 
 
-def nhl_today(rows: list[dict], rating: dict) -> dict:
+def nhl_today(rows: list[dict], rating: dict, out_for_good=()) -> dict:
     """{conference: each division's top three, the two wild cards, the first
     round as the league draws it, and the clubs just outside with points
     back of the second wild card}."""
@@ -183,7 +183,7 @@ def nhl_today(rows: list[dict], rating: dict) -> dict:
                           "points": int(r.get("points") or 0),
                           "back": (int(last.get("points") or 0) - int(r.get("points") or 0)) if last else None,
                           "in_hand": (int(last.get("games") or 0) - int(r.get("games") or 0)) if last else None}
-                         for r in outside[:HUNT_SHOWN]]
+                         for r in [r for r in outside if r["team"] not in out_for_good][:HUNT_SHOWN]]
         out[conf] = entry
     return out
 
@@ -274,11 +274,13 @@ def build(sport: str, table: dict, games: list[dict], sim: dict, today: str) -> 
     rows = [r for r in team_rows(table) if r.get("team")]
     sim_rows = [t for t in sim.get("teams") or [] if isinstance(t, dict)]
     rating = {t["team"]: float(t.get("rating") or 0.0) for t in sim_rows if t.get("team")}
+    facts = proved(sport, rows, sim.get("games_left") if isinstance(sim.get("games_left"), dict) else {})
+    gone = {t for t, f in facts.items() if f["out"]}
     if sport == "nba":
-        field = nba_today(rows, games, rating)
+        field = nba_today(rows, games, rating, gone)
         fmt = {"direct": NBA_DIRECT, "play_in": [7, 10], "first_round": [[1, 8], [4, 5], [3, 6], [2, 7]]}
     else:
-        field = nhl_today(rows, rating)
+        field = nhl_today(rows, rating, gone)
         fmt = {"division_places": NHL_DIVISION_PLACES, "wild_cards": NHL_WILD_CARDS}
     def slim(r):
         return {k: r.get(k) for k in ("team", "record", "games", "points", "pct", "diff",
@@ -295,7 +297,6 @@ def build(sport: str, table: dict, games: list[dict], sim: dict, today: str) -> 
             label = g.get("label") or f"{g.get('conference', '')} {g.get('division', '')}".strip()
             standings[label] = [slim(r) for r in sorted(g.get("teams") or [], key=_nhl_key(rating))]
     names = {r["team"]: r for r in rows}
-    facts = proved(sport, rows, sim.get("games_left") if isinstance(sim.get("games_left"), dict) else {})
     return {
         "sport": sport, "season": table.get("season") or sim.get("season"), "date": today,
         "sims": sim.get("trials"),
