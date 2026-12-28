@@ -1221,6 +1221,22 @@ def winning_rides(sport: str, leg: dict, book: dict | None) -> bool:
         return True
 
 
+def second_look(board: dict, sport: str) -> dict | None:
+    """Tonight's second look at the NBA's bets, as the build made it (engine/nba/secondlook.KEY), or None: another
+    league, the look off, or none made. It refuses nothing where it is None."""
+    if str(sport or "").lower() != "nba":
+        return None
+    from .nba import secondlook
+    got = (board or {}).get(secondlook.KEY)
+    return got if isinstance(got, dict) and got.get("men") and secondlook.on() else None
+
+
+def look_refuses(look: dict, bet: dict) -> bool:
+    """A bet neither of the look's two numbers backs at its price (secondlook.refuses)."""
+    from .nba import secondlook
+    return secondlook.refuses(look, bet)
+
+
 def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> list[dict]:
     """The board's priced picks as legs — Most Likely, Edge, the Most Likely
     rows its seat caps dropped (`pool_legs`) and every other prop it priced
@@ -1253,6 +1269,8 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
     leans = leans_by_key(board)
     # The legs our own board argues with (`argued_legs`): read once a build, {} while the rule is off.
     argued = argued_legs(board)
+    # …and the NBA's second look, None in every other league (`second_look`).
+    look = second_look(board, sport)
     for get in (T.likely_legs, T.edge_legs, pool_legs, priced_legs):
         try:
             rows = get(board, sport, now)
@@ -1293,6 +1311,9 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
                 continue
             # …NOR ONE OUR OWN BOARD ARGUES WITH (`argued_leg`, 28 December 2026).
             if argued and argued_leg(leg, argued):
+                continue
+            # …NOR AN NBA BET THE BOX SCORES DO NOT BACK AT ITS PRICE (engine/nba/secondlook, 28 December 2026).
+            if look and look_refuses(look, leg):
                 continue
             k = (leg.get("player"), leg.get("market"), str(leg.get("side") or "").upper(), leg.get("line"))
             if k not in got or _speaks_first(leg, got[k]):
@@ -4927,6 +4948,10 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                     rush-attempt under, a backup back's yardage, a pass
                     catcher behind an unrated new quarterback; since
                     step AAQ a quarterback's pass-attempt over);
+      argued        our own Edge pick bets against it, or it is one of the
+                    matchup shelf's (`argued_legs`);
+      not_backed    an NBA bet the box scores do not back at its price
+                    (engine/nba/secondlook);
       other_line    the board's legs carry the player's market and side at
                     another number only;
       matchup_only  a matchup pick's own row and no leg source's
@@ -4993,6 +5018,10 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                  if any(off_parlays(sport, dict(r, **({"_qb_unrated": True}
                                                      if (r.get("qb_card") or {}).get("unrated") else {})),
                                     scan, lead, scrambles) for r in rows)}
+        # …and the ones our own board argues with, or the NBA's second look does not back, off the same rows.
+        argued, look = argued_legs(board), second_look(board, sport)
+        hushed = {k for k, rows in held.items() if argued and any(argued_leg(r, argued) for r in rows)}
+        unbacked = {k for k, rows in held.items() if look and all(look_refuses(look, r) for r in rows)}
         out: dict = {}
         for k in want:
             if k in reads:
@@ -5012,6 +5041,10 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                 fate = "weather"
             elif k in ruled:
                 fate = "our_rule"
+            elif k in hushed:
+                fate = "argued"
+            elif k in unbacked:
+                fate = "not_backed"
             elif k[:3] in loose:
                 fate = "other_line"
             elif k in held:

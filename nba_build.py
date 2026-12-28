@@ -1544,7 +1544,7 @@ def main() -> None:
         # first ten read the early-season factor. None where the league reads none.
         from engine.nba.context import season_games as _season_games
         early_games = _season_games(conn, args.league, args.date)
-        _clock.lap("history + rosters + injuries", "total norm + minutes window", _ht)
+        _ht = _clock.lap("history + rosters + injuries", "total norm + minutes window", _ht)
         print(f"  Minutes window      {minutes_window.get('window')} "
               f"({minutes_window.get('n', 0)} games of this season measured)")
         from engine.sources.oddsapi import normalize_name as _nn
@@ -1568,6 +1568,21 @@ def main() -> None:
             "listed": len(listed),
             "out": sum(1 for i in listed.values() if i["status"].strip().lower() in OUT_STATUSES),
         }
+        # THE SECOND LOOK (engine/nba/secondlook, 28 December 2026): each man's numbers tonight from the box scores
+        # alone, for the reports' parlays and SGPX to ask (gameparlays.legs_for). It never sees a price, moves no
+        # number and never costs a build; the counts say it was made.
+        if args.league == "nba":
+            from engine.nba import secondlook as _second
+            out[_second.KEY] = _look = _second.build(conn, args.date, games, injuries,
+                                                     out["availability"]["injuries_read"], roster, OUT_STATUSES)
+            out["availability"]["second_look"] = {
+                "men": len(_look.get("men") or {}), "news": bool(_look.get("news")),
+                "games": [r.get("games", 0) for r in _look.get("read") or []],
+                **({"error": _look["error"]} if _look.get("error") else {}),
+                **({"off": True} if _look.get("off") else {})}
+            print(f"  Second look: {len(_look.get('men') or {})} men read from the box scores"
+                  + (f" (⚠️ {_look['error']})" if _look.get("error") else ""))
+            _clock.lap("history + rosters + injuries", "second look", _ht)
         # An unreadable feed prints as a warning (⚠️), so the journal hears
         # about it once (launch._keep_build_log) instead of never.
         print((f"Rosters: {len(roster)} player(s) placed by the clubs' current rosters"
