@@ -10831,6 +10831,9 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
    stays open. */
 .sportbar-in .sport-btn.off-season { --hue: var(--text-mute); color: var(--text-faint); }
 .sportbar-in .sport-btn.off-season:focus-visible { color: var(--hue); }
+/* The light theme's faint tier is 2.1:1 on ivory, and the names all but vanished (28 December 2026): 3.3, still
+   quieter than a league in season (5.5). */
+:root[data-theme="light"] .sport-btn.off-season { --text-faint: #8A867F; }
 .sportbar-in .sport-btn:hover { color: var(--hue); }
 .sportbar-in .sport-btn.active { color: var(--hue); border-bottom-color: transparent; border-radius: 999px;
   background-color: color-mix(in oklab, var(--hue) 14%, transparent); }

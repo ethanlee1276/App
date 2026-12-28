@@ -121,6 +121,9 @@
 /* The share button is one control, the site's button wherever it sits (DESIGN_QUEUE; the owner's yes, 9 December
    2026): here it had been shrunk to 11.5 px with a 4 px pad while a game's was the button itself. */
 .plr-share { margin-top: 8px; }
+/* On the club's dark band it is the night's in either theme, as Follow is on a team's: in the light one its dark words
+   on the band were 2.3:1 (28 December 2026). */
+.plr-hero .btn.ghost, .plr-hero .btn.ghost:hover { color: var(--night-text); background: color-mix(in oklab, var(--night-3) 40%, transparent); }
 
 /* ==========================================================================
    THE PLAYER'S PAGE IN THE CLUB'S COLOURS (PLRWASH1, 2026-11-17; Ethan, with
