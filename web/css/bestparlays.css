@@ -69,6 +69,22 @@
 .bp-line b { color: var(--text); }
 .bp-book.has { color: var(--good); }
 .bp-why { color: var(--text-dim); }
+/* A started ticket's legs, live (28 December 2026): the number so far on its line, green once in, red once missed. */
+.bp-live { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--text-dim); }
+.bp-live:empty, .bp-stands:empty { display: none; }
+.bp-now, .bp-need, .bp-mark { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.bp-now b { color: var(--text); }
+.bp-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: var(--panel-3); overflow: hidden; }
+.bp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
+.bp-bar.under i { background: var(--text-mute); }
+.bp-mark { padding: 1px 9px; border-radius: 999px; font-weight: 700; }
+.r-won .bp-mark { background: color-mix(in oklab, var(--good) 24%, transparent); }
+.r-lost .bp-mark { background: color-mix(in oklab, var(--bad) 24%, transparent); }
+.bp-legs .r-won .bp-leg-what b, .r-won .bp-mark, .bp-stands.won { color: var(--good); }
+.bp-legs .r-lost .bp-leg-what b, .r-lost .bp-mark, .bp-stands.lost { color: var(--bad); }
+.r-won .bp-bar i { background: var(--good); }
+.r-lost .bp-bar i { background: var(--bad); }
+.bp-stands { margin: 10px 0 0; font-weight: 700; }
 .bp-going { margin: 10px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
 .bp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .bp-acts .betit-box { margin-top: 0; }

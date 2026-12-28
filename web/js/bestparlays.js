@@ -263,10 +263,70 @@ function bpOver(d, t) {
   const last = Date.parse(t.leaves_at);
   return !!t.over || (Number.isFinite(last) ? last <= Date.now() : bpLegGames(t).every((k) => bpStarted(bpGame(d, k))));
 }
+/* A STARTED TICKET'S LEGS, LIVE (28 December 2026; the owner: "it should be marked red if one of the legs has lost already
+   or green if one of the legs has won already and show that live line like how we do on the live page"). The Live tab's own
+   read (app.js reportLiveAhead, engine/reportlive.sgpx_tickets) carries every posted SGPX leg: its number so far, what it
+   needs, and its result once decided. Each leg of a ticket under way has a slot, filled from that read when it lands and
+   again every BP_LIVE_MS while this page is in view, in place, so nothing on the page is drawn again under a finger. */
+const BP_LIVE_MS = 15000;
+let _bpLiveTimer = 0, _bpLegs = [];
+function bpLiveLeg(doc, sport, l) {
+  if (!doc || doc.locked) return null;
+  const low = (v) => String(v || "").toLowerCase();
+  const g = (((doc.leagues || []).find((x) => x.league === sport) || {}).games || []).find((x) => x.sgpx);
+  // A scorer's leg is followed as over a half, whatever its row says (reportlive SCORER_MARKETS).
+  return ((g && g.tickets) || []).flatMap((t) => t.legs || []).find((x) => x.game === l.sgpx_game && x.market === l.market
+    && low(x.player) === low(l.player) && low(x.side) === low(l.side)
+    && (Number(x.line) === Number(l.line) || Number(x.line) === 0.5)) || null;
+}
+const BP_LEG_MARK = { won: "Won", lost: "Lost", push: "Push" };
+function bpLiveLegHTML(x) {
+  if (!x) return "";
+  const mark = BP_LEG_MARK[x.result], line = Number(x.line), cur = Number(x.current);
+  const under = x.side === "under" || x.side === "no";
+  const has = x.current == null ? "" : `<span class="bp-now">${mark ? "" : "Now "}<b>${escapeHtml(String(x.current))}</b>${
+    line > 0.5 ? ` of ${escapeHtml(String(x.line))}` : ""}</span>`;
+  const bar = x.current != null && line > 0 ? `<span class="bp-bar${under ? " under" : ""}" aria-hidden="true"><i style="width:${
+    Math.max(0, Math.min(100, Math.round(100 * cur / line)))}%"></i></span>` : "";
+  const start = x.start ? Date.parse(x.start) : NaN;
+  const say = mark ? "" : x.need || x.note || (bpNextWhen(start) ? `Starts ${bpNextWhen(start)}` : "");
+  return `${mark ? `<span class="bp-mark">${mark}</span>` : ""}${has}${bar}${say ? `<span class="bp-need">${escapeHtml(say)}</span>` : ""}`;
+}
+/* Where the ticket stands, off its legs: lost at the first that missed, else how many are in. */
+function bpLiveTicket(legs) {
+  const n = (r) => legs.filter((x) => x && x.result === r).length;
+  if (n("lost")) return ["lost", "This parlay has lost."];
+  return n("won") ? ["won", `${n("won")} of ${legs.length} legs in, still alive.`] : ["", ""];
+}
+function bpLiveFill(host, doc, sport) {
+  host.querySelectorAll("[data-bp-live]").forEach((el) => {
+    const x = bpLiveLeg(doc, sport, _bpLegs[Number(el.dataset.bpLive)] || {}), html = bpLiveLegHTML(x);
+    if (!html || el._bpHtml === html) return;
+    el.innerHTML = el._bpHtml = html;
+    el.parentElement.classList.remove("r-won", "r-lost");
+    if (BP_LEG_MARK[x.result]) el.parentElement.classList.add(`r-${x.result}`);
+  });
+  host.querySelectorAll("[data-bp-stands]").forEach((el) => {
+    const [cls, words] = bpLiveTicket(el.dataset.bpStands.split(",").map((i) => bpLiveLeg(doc, sport, _bpLegs[Number(i)] || {})));
+    if (el.textContent === words) return;
+    el.textContent = words;
+    el.className = `bp-stands ${cls}`;
+  });
+}
+async function bpLive() {
+  clearTimeout(_bpLiveTimer);
+  const host = document.getElementById("bestparlays-body");
+  if (!host || state.view !== "bestparlays" || !_bpLegs.length || typeof reportLiveAhead !== "function") return;
+  if (_rl.doc) bpLiveFill(host, _rl.doc, state.sport);
+  await reportLiveAhead();
+  if (_rl.doc) bpLiveFill(host, _rl.doc, state.sport);
+  clearTimeout(_bpLiveTimer);
+  _bpLiveTimer = setTimeout(bpLive, BP_LIVE_MS);
+}
 function bpGoingHTML(d, t) {
   const up = bpLegGames(t).filter((k) => bpStarted(bpGame(d, k))).map((k) => k.replace("@", " at "));
   return `<p class="bp-going">${escapeHtml(up.length ? `${up.join(" and ")} ${up.length === 1 ? "has" : "have"}` : "A game in it has")
-    } started, so it is too late to bet this one as posted. Follow it on the Live tab.</p>`;
+    } started, so it is too late to bet this one as posted.</p>`;
 }
 function bpSgpxRows(d, size) {
   const rows = [];
@@ -288,6 +348,7 @@ function bpSgpxCardHTML(row, n) {
     : `${sw[0].toUpperCase()}${sw.slice(1)} ${e.label}`;
   const ob = t.one_book || {};
   const going = !!row.going;
+  const at = going ? (t.legs || []).map((l) => _bpLegs.push(l) - 1) : [];
   return `<article class="bp-card">
     <div class="bp-head">
       <span class="bp-rank" aria-label="Number ${n}">${n}</span>
@@ -296,13 +357,13 @@ function bpSgpxCardHTML(row, n) {
     </div>
     ${bpPostedHTML(t.posted_at || e.posted_at)}
     ${!going && bpMainsHTML(t) ? `<div class="bp-chips">${bpMainsHTML(t)}</div>` : ""}
-    <ol class="bp-legs">${(t.legs || []).map((l) => `<li>
+    <ol class="bp-legs">${(t.legs || []).map((l, i) => `<li>
       <span class="bp-leg-what">${bpLegWords(l)}<span class="bp-leg-game">${escapeHtml(
         String(l.sgpx_game || "").replace("@", " at "))}${l.sgpx_early
           ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
-      <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
-    ${going ? `${bpGoingHTML(state.data, t)}</article>` : `<p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
+      <span class="bp-leg-p">${bpPct(l.p)}</span>${going ? `<span class="bp-live" data-bp-live="${at[i]}"></span>` : ""}</li>`).join("")}</ol>
+    ${going ? `<p class="bp-stands" data-bp-stands="${at.join(",")}"></p>${bpGoingHTML(state.data, t)}</article>` : `<p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
@@ -410,6 +471,7 @@ async function renderBestParlays() {
   const sport = state.sport;
   const sub = document.getElementById("bestparlays-sub");
   _bpBet = [];
+  _bpLegs = [];
   if (d.locked && d.locked.game_parlays) {
     host.innerHTML = memberLockHTML("The best parlays are for members", "Every parlay our game reports posted, and the SGPX "
       + "tickets that join the best picks across games, ranked best to worst, with its legs, our chance and the one book that "
@@ -512,6 +574,7 @@ async function renderBestParlays() {
         <div class="es-title">No parlays to rank right now</div>
         <div class="es-sub">${escapeHtml(foot ? `${foot}.` : "The game reports post their parlays with the board; they land here, ranked, as it builds.")}</div></div>`;
   bindSubtabs(host);
+  bpLive();
   if (typeof revealChildren === "function") revealChildren(host);
   // Each card's Bet it button, the report's own (js/report.js parlayBet), once that file is in.
   if (_bpBet.length && typeof loadReport === "function") loadReport().then((R) => {

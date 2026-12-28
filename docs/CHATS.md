@@ -54,6 +54,16 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 00:42 UTC · The main chat · a started parlay shows its legs live on the Parlays page
+
+The owner: a leg "should be marked red if one of the legs has lost already or green if one of the legs has won already and
+show that live line like how we do on the live page".
+
+- **What a user sees:** on a parlay with one game started and one to come, each leg shows its number so far on a bar and
+  what it still needs, green once it is in, red once it has missed, and the card says where the parlay stands. It reads
+  what the Live tab reads, every 15 seconds while the page is open.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 00:36 UTC · The main chat · the home page's four shortcuts lead with the reports and parlays
 
 The owner, circling the row: "reorganize this bar now that we prioritize other things like the game reports and parlays".
