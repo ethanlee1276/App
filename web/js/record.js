@@ -1254,10 +1254,12 @@ function gpSettledTicketHTML(t, kind, sport) {
   const [away, home] = cross ? [] : String(t.game || "").split("@");
   const games = String(t.game || "").replace(/^SGPX (day )?/, "");
   const day = t.day || (/^\d{4}-\d{2}-\d{2}$/.test(String(t.date || "")) ? t.date : "");
+  // In the ticket's own league: "STL" is the Blues on a hockey ticket, whatever board the page is on.
+  const nick = (t) => (typeof teamNameIn === "function" ? teamNameIn(sport, t) : teamName(t));
   const title = cross ? `${gpKindWord(kind, sport)} · ${games.split(", ").map((g) => {
     const [a, h] = g.split("@");
-    return a && h ? `${teamName(a)} at ${teamName(h)}` : g;
-  }).join(", ")}` : away && home ? `${teamName(away)} at ${teamName(home)}` : gpKindWord(kind, sport);
+    return a && h ? `${nick(a)} at ${nick(h)}` : g;
+  }).join(", ")}` : away && home ? `${nick(away)} at ${nick(home)}` : gpKindWord(kind, sport);
   return settledTicketHTML({ title,
     status: ["won", "lost", "push", "void"].includes(t.status) ? t.status : "pending", dec: t.price_dec,
     units: t.pnl_units, note: t.chance != null ? `we gave it ${Math.round(t.chance * 100)}%` : "",

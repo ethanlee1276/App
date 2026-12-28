@@ -121,6 +121,14 @@ def test_a_tapped_day_lists_its_tickets():
     assert 'out["tickets"] = tickets' in SERVER, "the report book's tap carries them"
 
 
+def test_a_tapped_days_legs_wear_their_faces():
+    # 28 December 2026, the owner: "headshots are not showing on the calendar". Each league's own photos, off the name.
+    faces = {"nba": {"tatum": "https://x/nba.png"}, "nhl": {"tatum": "https://x/wrong.png"}}
+    legs = {leg["player"]: leg for t in PL.tickets_on(_journal(), "2026-12-01", faces=faces) if t["part"] == "parlays"
+            for leg in t["legs"]}
+    assert legs["Tatum"].get("headshot") == "https://x/nba.png" and "headshot" not in legs["Brown"], legs
+
+
 def _fn(name):
     i = APP.index(f"function {name}(")
     ends = [APP.find(m, i + 10) for m in ("\nfunction ", "\nasync function ", "\nconst ", "\nlet ", "\n/* ")]

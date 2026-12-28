@@ -54,6 +54,13 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 00:44 UTC · The main chat · photos and the right club names on a tapped calendar day
+
+- **What a user sees:** a tapped day's parlays on the Record's calendar wear their players' photos, and a hockey ticket
+  read on the football board says Blues, not Rams. The photos are added in engine/parlayledger.tickets_on; server.py,
+  which Codex holds, is not touched.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 00:44 UTC · The main chat · a tap on a parlay says why it was picked
 
 The owner: "you should be able to click on these parlays and when you do it will give you a more in depth reasoning".

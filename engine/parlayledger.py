@@ -960,7 +960,17 @@ def ticket_calendar(conn, since: str | None = None) -> dict:
     return out
 
 
-def tickets_on(conn, day: str, sport: str | None = None) -> list:
+def _day_faces(tickets: list, stored: dict | None = None) -> int:
+    """Each leg of a tapped day's tickets wears its player's photo (28 December 2026; the owner: "headshots are not
+    showing on the calendar"), as the newest tickets' legs do (ledger._recent_faces, step AIT): the journal keeps none.
+    ``stored``: {sport: photos}, as the tests hand it. How many got one; never raises (boardfaces.record_faces)."""
+    from . import boardfaces
+    return sum(boardfaces.record_faces([([leg for t in tickets if t["sport"] == sp for leg in t["legs"]], None)], sp,
+                                       stored=None if stored is None else stored.get(sp) or {})
+               for sp in sorted({t["sport"] for t in tickets}))
+
+
+def tickets_on(conn, day: str, sport: str | None = None, faces: dict | None = None) -> list:
     """The game reports' graded tickets on one calendar day (`ticket_calendar`'s), the tapped day's list: each as the
     Record page's newest tickets read (`game_parlay_record` ``recent``: date, game, status, price, units, chance and
     every leg's result), with its ``kind`` (gameparlays.SOURCES' or SGPX_SOURCES' name), ``part`` and ``sport``."""
@@ -977,6 +987,7 @@ def tickets_on(conn, day: str, sport: str | None = None) -> list:
                               "odds": l["odds"], "status": l["status"],
                               **({"team": l["team"]} if l["team"] else {}),
                               **({"actual": l["actual"]} if l["actual"] is not None else {})} for l in legs]})
+    _day_faces(out, faces)
     return out
 
 

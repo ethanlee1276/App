@@ -226,6 +226,21 @@ def test_the_record_draws_its_newest_tickets_so():
     assert ".gr-pick.won { box-shadow: inset 0 0 0 1.5px var(--good); }" in rcss
 
 
+def test_a_tickets_clubs_are_named_in_its_own_league():
+    # 28 December 2026, off the owner's screenshot: a hockey ticket on the football board read "TBL at Rams".
+    a = RECORD.index("function gpSettledTicketHTML(")
+    fn = RECORD[a:RECORD.index("\n}", a) + 2]
+    got = _node("ctx.teamName = (t) => ({ STL: 'Rams' })[t] || t;"
+                "ctx.teamNameIn = (sp, t) => (sp === 'nhl' ? { STL: 'Blues', TBL: 'Lightning' } : { STL: 'Rams' })[t] || t;"
+                "ctx.gpKindWord = () => 'SGPX';"
+                "const t = (game) => ctx.gpSettledTicketHTML({ game, status: 'won', legs: [] }, 'scorers', 'nhl');"
+                "console.log(JSON.stringify([t('TBL@STL'), t('SGPX TBL@STL, BOS@NYR')]));", fn)
+    if got is None:
+        print("      (skipped: no node)")
+        return
+    assert "Lightning at Blues" in got[0] and "Lightning at Blues" in got[1] and "Rams" not in "".join(got), got
+
+
 def test_the_record_carries_each_tickets_price_units_final_and_day():
     from engine import db, ledger, parlayledger
     from engine import reportoutcome as O
