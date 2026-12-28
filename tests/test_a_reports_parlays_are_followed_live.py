@@ -374,7 +374,9 @@ def test_the_live_tab_draws_each_game_ticket_and_leg():
     # A leg: the face and the name, the pick's own words, where it stands, the number so far against its line.
     assert ('<li class="grl-leg r-won"> <div class="grl-leg-h"><span class="gr-parlay-who"><span class="gr-parlay-face">'
             '[face Jalen Brunson NYK 24 https://x/jb.png]</span><b>Jalen Brunson</b></span>'
-            '<span class="grl-pick">over 24.5 points</span><span class="grl-chip won">In</span></div>') in one
+            '<span class="grl-pick">over 24.5 points</span></div>') in one
+    # Its verdict stands at the end of its number's row, so the row above is the pick alone (28 December 2026).
+    assert '<i style="width:100%"></i></span><span class="grl-chip won">In</span></div>' in one
     assert 'Has <b data-tick="rl:nba|NYK@TOR|three0|0" data-tick-v="26">26</b> of 24.5</span>' in one
     assert '<i style="width:100%"></i>' in one, "past its number, the bar is full and no more"
     # Still live: what it needs, at the end of its number's row, beside the bar.
@@ -386,7 +388,7 @@ def test_the_live_tab_draws_each_game_ticket_and_leg():
     assert '<span class="grl-chip lost">Missed</span>' in two
     # A scorer's leg has no "of 0.5" and no bar; a player not in the box yet says so.
     pair = html.split('<div class="grl-t s-')[3]
-    assert "<b>Goal scorer pair 1</b>" in pair and 'data-tick-v="1">1</b></span></div>' in pair
+    assert "<b>Goal scorer pair 1</b>" in pair and 'data-tick-v="1">1</b></span><span class="grl-chip won">In</span></div>' in pair
     assert '<div class="grl-leg-m"><span class="grl-need quiet">not in the box score yet</span></div>' in pair
     assert "of 0.5" not in pair
     for bad in ("undefined", "NaN", "[object", "null"):

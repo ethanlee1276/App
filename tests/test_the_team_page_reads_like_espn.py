@@ -238,7 +238,7 @@ def test_team_names_in_page_headers_are_doors():
     prop = _fn("renderPropPage")
     assert "teamLinkHTML(state.sport, r.team)" in prop and "vs ${teamLinkHTML(state.sport, r.opponent)}" in prop
     assert "vs ${teamLinkHTML(lg, r.opponent)}" in APP, "the player page's header"
-    assert "teamLinkHTML(state.sport, t.team, meta.name || meta.nick || t.team)" in _fn("standingsRowHTML")
+    assert "teamLinkHTML(state.sport, t.team, n)" in _fn("standingsRowHTML")
     # A header that is a door itself lets an inner button win.
     assert 'if (e.target.closest("a, button, input, label, select, .chip")) return;' in APP
 

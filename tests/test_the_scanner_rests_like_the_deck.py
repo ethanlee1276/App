@@ -25,6 +25,7 @@ from _app import app_js  # noqa: E402
 
 APP = app_js()  # app.js and the rooms it loads on first use: the Scanner is in js/more.js since 2026-10-29
 CSS = (ROOT / "web" / "css" / "styles.css").read_text()
+MORE = (ROOT / "web" / "css" / "more.css").read_text()  # the scanner's own rows since 28 Dec 2026
 
 
 def _strip(src):
@@ -83,11 +84,11 @@ def test_every_scanner_row_is_the_books_row():
     assert '<input id="scan-stake" class="scan-stake" type="number"' in body and "border:1px solid" not in body
     sec = _fn("scanSection")
     assert '<div class="hd-card">' in sec
-    assert ".hd-scan .hd-state span { color: var(--text-mute); font-size: var(--fs-xs); text-align: right; }" in CSS
+    assert ".hd-scan .hd-state span { color: var(--text-mute); font-size: var(--fs-xs); text-align: right; }" in MORE
     # A filled well, not an outlined box, since "No hard lines" (2026-10-27).
-    assert ".scan-stake { width: 90px; background: var(--fill-tone); color: inherit; font: inherit;" in CSS
-    assert ".hd-scan .hd-state { flex: 0 1 auto; min-width: 0; max-width: 52%; }" in CSS, "the right column yields on a phone"
-    assert ".hd-scan .hd-what { flex: 1 1 120px; min-width: 120px; }" in CSS
+    assert ".scan-stake { width: 90px; background: var(--fill-tone); color: inherit; font: inherit;" in MORE
+    assert ".hd-scan .hd-state { flex: 0 1 auto; min-width: 0; max-width: 52%; }" in MORE, "the right column yields on a phone"
+    assert ".hd-scan .hd-what { flex: 1 1 120px; min-width: 120px; }" in MORE
 
 
 def test_every_boards_empty_state_gets_the_doors_once():

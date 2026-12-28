@@ -52,7 +52,7 @@
 .gl-scroll { overflow-x: auto; margin: 0 -18px; padding: 0 18px; }
 .gl-table { min-width: 100%; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .gl-table th, .gl-table td { white-space: nowrap; }
-.gl-groups th { text-align: center; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700;
+.gl-groups th { text-align: left; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700;
   letter-spacing: .08em; text-transform: uppercase; }
 /* The game (the week or the day, the opponent and where) stays put while the
    result and the stats scroll beside it, so a phone keeps its room for numbers.

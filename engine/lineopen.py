@@ -222,17 +222,21 @@ def attach(conn, sport: str, games, now: float | None = None) -> int:
         # table's "now" columns, which a started game stops updating.
         n_sp = home_spread(g) if priced(g) else None
         n_tot = _num(g.get("total")) if priced(g) else None
+        # Once it has started, the move is the opener to the close: the game carries no line of its own by then, and
+        # the page said "unchanged" of a spread that had moved a point and a half (28 December 2026).
+        closed = c_ts is not None and started(g, now)
+        m_sp, m_tot = (c_sp, c_tot) if closed else (n_sp, n_tot)
         out = {"since": _dt.datetime.fromtimestamp(int(open_ts)).isoformat(timespec="minutes"),
                "spread_home": o_sp, "total": o_tot, "home_ml": o_hm, "away_ml": o_am,
-               "spread_move": (round(n_sp - o_sp, 1) if n_sp is not None and o_sp is not None else None),
-               "total_move": (round(n_tot - o_tot, 1) if n_tot is not None and o_tot is not None else None)}
+               "spread_move": (round(m_sp - o_sp, 1) if m_sp is not None and o_sp is not None else None),
+               "total_move": (round(m_tot - o_tot, 1) if m_tot is not None and o_tot is not None else None)}
         rlm = against_money(g, o_sp, n_sp)
         if rlm:
             out["against_money"] = rlm
         trlm = total_against_money(g, o_tot, n_tot)
         if trlm:
             out["total_against_money"] = trlm
-        if c_ts is not None and started(g, now):
+        if closed:
             out["close"] = {"spread_home": c_sp, "total": c_tot, "home_ml": _ml(c_hm), "away_ml": _ml(c_am)}
         g["line_open"] = out
         n += 1

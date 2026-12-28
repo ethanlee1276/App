@@ -1139,6 +1139,9 @@ def _model_matchup(r: dict, steps: dict):
         return True, words
     if toward <= -MODEL_MATCHUP_STEP:
         return False, words + " — against this side"
+    if pct[1:] == "0%":
+        # "moved our number +0%" is a number that did not move (28 December 2026).
+        return None, "the matchup does not move our number" + (f" ({why})" if why else "")
     return None, words + " — not enough to call"
 
 

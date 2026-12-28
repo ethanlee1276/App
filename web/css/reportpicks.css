@@ -170,3 +170,15 @@ button.rpk-rec:empty { display: none; }
 .rpk-fx-tag { padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; color: var(--gold);
   background: color-mix(in oklab, var(--gold) 14%, transparent); }
 .rpk-fx-each > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); padding: 6px 0; color: var(--gold); }
+
+/* THE TABS TAKE ONE LINE OF A PHONE (28 December 2026, as the Record's do). They hold under the bar as the page goes by, and
+   wrapped to two lines with their sentence under them they held 146 px of an 844 px screen. A phone reads the short
+   names (app.js subtabbedHTML); a wider screen the full ones. */
+.sn-s { display: none; }
+@media (max-width: 720px) {
+  [data-subnav="reportpicks"] .subnav { flex-wrap: nowrap; gap: 2px; margin: 0 -8px; }
+  [data-subnav="reportpicks"] .subnav-btn { position: relative; flex: 1 0 auto; min-height: 36px; padding: 6px 4px; text-align: center; }
+  [data-subnav="reportpicks"] .subnav-btn::after { content: ""; position: absolute; inset: -4px -1px; }
+  [data-subnav="reportpicks"] .subnav-hint, .sn-f { display: none; }
+  .sn-s { display: inline; }
+}

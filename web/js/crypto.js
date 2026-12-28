@@ -3491,9 +3491,11 @@ function cxOutlookRecordHTML(d) {
 /* THE INDICATOR BOARD (engine/cryptotech.py, from the coin's own file — free): TradingView's method in plain words.
    Each moving average votes by which side of it the price closed on; each oscillator only at its own extremes or
    on its own turn. The dial is the two groups' average, in TradingView's bands. */
-function cxTechHTML(doc, c) {
+function cxTechHTML(doc, c, failed) {
   if (c.kind !== "coin") return "";
-  if (!doc) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">Loading the indicator board…</p></div>`;
+  if (!doc) return `<div class="card cx-tech"><h3 class="cx-h3">Technicals</h3><p class="cx-note">${failed
+    ? `${cxEsc(c.name)}’s indicators did not load. <button type="button" class="cx-rng" data-cx-again>Try again</button>`
+    : "Loading the indicator board…"}</p></div>`;
   const t = doc.tech;
   // The board reads the days that are over as the coin's candles know them: today's candle is in the file but not in
   // its count, and nor is yesterday's until the candles were fetched after midnight (twelve hours, for a coin drawn
@@ -3913,7 +3915,9 @@ async function cxLoadCoin(host, c) {
   const fill = (sel, html) => { const el = host.querySelector(sel); if (el) el.innerHTML = html; };
   fill("[data-cx-report]", cxReportHTML(d, c, CX.deep && CX.deep.doc));
   fill("[data-cx-read]", cxReadHTML(d, c));
-  fill("[data-cx-tech]", cxTechHTML(doc || (c.chart ? null : {}), c));
+  fill("[data-cx-tech]", cxTechHTML(doc || (c.chart ? null : {}), c, true));
+  const again = host.querySelector("[data-cx-again]");
+  if (again) again.onclick = () => { fill("[data-cx-tech]", cxTechHTML(null, c)); cxLoadCoin(host, c); };
   // The list's score drew the dial already: the file adds the parts and the 90 days without sweeping the needle twice.
   fill("[data-cx-mood]", cxCoinMoodHTML(doc || (c.chart ? null : {}), c, d, !!host.querySelector("[data-cx-mood] .cx-mg")));
   fill("[data-cx-cycle]", cxCycleHTML(doc, c));

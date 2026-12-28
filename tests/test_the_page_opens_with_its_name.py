@@ -96,7 +96,7 @@ def test_a_four_cell_record_row_has_its_own_columns():
     # specificity, so the desktop rule does not outrank it there. The
     # phone's row rule lives in its own ≤760px block, so the check walks
     # back to that block's media header rather than assuming which one.
-    rule = ".rl-row.rl-cal { grid-template-columns: 20px auto minmax(0, 1fr) auto 72px; }"
+    rule = ".rl-row.rl-cal { grid-template-columns: 20px auto auto minmax(0, 1fr) 72px; }"
     assert rule in CSS
     i = CSS.index(rule)
     at = CSS.rindex("@media", 0, i)

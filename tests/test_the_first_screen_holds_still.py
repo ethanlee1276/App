@@ -146,7 +146,7 @@ def test_nothing_lands_on_top_of_the_page():
     at = APP.index("function updateAgo() {")
     assert "|| !state.lastLoad ? \"hidden\" : \"\"" in APP[at:at + 900]
     at = APP.index("async function renderLiveBoard() {")
-    body = APP[at:at + 700]
+    body = APP[at:APP.index("\n}\n", at)]
     assert body.index("lv-hold") < body.index("await fetchAllLive()"), "the scoreboard holds its place while the feeds answer"
 
 
