@@ -60,7 +60,8 @@ def _season():
             g.update(completed=True, state="final", home_score=28, away_score=21)
     for c, tag in T.TAG.items():
         games.append({"home": f"{tag}0", "away": f"{tag}1", "home_conference": c, "away_conference": c,
-                      "date": "2026-12-05", "season": 2026, "season_type": 2, "conference_game": True,
+                      # As the scoreboard has every title game: not flagged a conference game.
+                      "date": "2026-12-05", "season": 2026, "season_type": 2, "conference_game": False,
                       "neutral_site": True, "completed": True, "state": "final", "home_score": 31, "away_score": 24})
     return games, ratings, ranks
 
@@ -118,6 +119,50 @@ def test_the_field_is_named_once_from_the_final_ranking_and_kept():
     later = cfprace.selected(2026, dt.date(2027, 1, 2), games, {}, {"kind": "ap", "date": "2027-01-02"},
                              path=str(path))
     assert later == twelve, "read back after, whatever the polls say"
+
+
+def test_a_title_game_is_not_flagged_and_a_game_made_up_that_weekend_is_not_one():
+    """The 2026 page sat on "if it started today" from selection day to 28
+    December: the scoreboard flags no title game a conference game, and this
+    module asked for the flag."""
+    games, ratings, ranks = _season()
+    champs = cfprace.champions(games, 2026)
+    assert champs == {c: f"{t}0" for c, t in _T().TAG.items()}, champs
+    # USC at California on title Saturday 2021: a regular game, flagged, and later in the list.
+    late = {"home": "AC5", "away": "AC4", "home_conference": "ACC", "away_conference": "ACC", "date": "2026-12-05",
+            "season": 2026, "season_type": 2, "conference_game": True, "neutral_site": False, "completed": True,
+            "state": "final", "home_score": 24, "away_score": 14}
+    assert cfprace.champions(games + [late], 2026)["ACC"] == "AC0", "a makeup game crowns nobody"
+    billed = dict(late, notes="ACC Championship Game")
+    assert cfprace.champions([g for g in games if g.get("date") != "2026-12-05"] + [billed], 2026) == {"ACC": "AC5"}
+    # Set and not yet played: the title weekend's odds read the two sides that are in it.
+    setting = [dict(g, completed=False, state="scheduled", home_score=None, away_score=None)
+               if g["date"] == "2026-12-05" else g for g in games]
+    ch = cfprace.build(setting, ratings, HFA, SD, "2026-12-04", ranks=ranks, sims=300, seed=5)["chances"]
+    assert ch["SE0"]["conf"] + ch["SE1"]["conf"] == 1.0 and not (ch.get("SE2") or {}).get("conf")
+
+
+def test_the_first_round_the_scoreboard_lists_is_the_field():
+    """No Group of Six side in the committee's 25: the twelfth place was a
+    guess, and in 2026 a wrong one (James Madison for Boise State)."""
+    games, _ratings, ranks = _season()
+    ranks = {t: r for t, r in ranks.items() if t[:2] not in ("AM", "MW")}
+    day = cfprace.selection_day(2026)
+    cfp = {"kind": "cfp", "name": "CFP Rankings", "date": "2026-12-06"}
+    path = Path(tempfile.mkdtemp()) / "sel.json"
+    first = cfprace.selected(2026, day, games, ranks, cfp, path=str(path))
+    twelfth = first[11]["team"]
+    assert twelfth[:2] in ("AM", "MW") and first[11]["rank"] is None, first[11]
+    real = "MW0" if twelfth != "MW0" else "AM0"
+    host = {s["seed"]: s["team"] for s in first}
+    listed = [_listed(host[5], real, "2026-12-19"), _listed(host[6], host[11], "2026-12-19"),
+              _listed(host[7], host[10], "2026-12-19"), _listed(host[8], host[9], "2026-12-18"),
+              _listed("AM3", "MW3", "2026-12-18")]          # a bowl on a campus that night: no seed hosts it
+    then = cfprace.selected(2026, day + dt.timedelta(days=3), games + listed, {}, None, path=str(path))
+    assert [s["team"] for s in then] == [s["team"] for s in first[:11]] + [real]
+    assert then[11]["bid"] == "Group of Six's best" and then[11]["conference"] and then[11]["record"] != "0-0"
+    assert json.loads(path.read_text())["seeds"] == then, "and it is the field kept"
+    assert then[:11] == first[:11]
 
 
 # --- the rounds ----------------------------------------------------------------------

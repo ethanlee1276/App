@@ -266,13 +266,8 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
         rem.append((idx.get(h), idx.get(a), p, same, g))
 
     # A title game ESPN has already set (both sides real, same conference).
-    set_titles = {}
-    for g in titles:
-        h, a = g["home"], g["away"]
-        c = confs.get(h)
-        if c in P4 + G6 and confs.get(a) == c and h in idx and a in idx \
-                and g.get("conference_game"):
-            set_titles[c] = (idx[h], idx[a], g)
+    set_titles = {c: (idx[g["home"]], idx[g["away"]], g) for c, g in title_games(titles, confs).items()
+                  if g["home"] in idx and g["away"] in idx}
     members = defaultdict(list)
     for i, c in enumerate(conf_of):
         if c in P4 + G6:
@@ -490,14 +485,70 @@ def _final(g: dict) -> bool:
     return bool(g.get("completed")) and g.get("home_score") is not None and g.get("away_score") is not None
 
 
+def title_games(titles: list, confs: dict) -> dict:
+    """{conference: its title game} among the title weekend's games: two
+    sides of one conference meeting then. The scoreboard flags NONE of them a
+    conference game (all 53 of 2021, 2022 and 2024 to 2026 read
+    conferenceCompetition false). Asking for that flag here is what left the
+    2026 playoff page on "if it started today" three weeks into the playoff:
+    no champion was ever crowned, so no field was ever named (2026-12-28). A
+    game that weekend that IS flagged is a regular one made up late (USC at
+    California in 2021, Akron at Buffalo in 2022), unless it is billed as the
+    championship."""
+    out: dict = {}
+    for g in titles:
+        c = confs.get(g["home"])
+        if c not in P4 + G6 or confs.get(g["away"]) != c:
+            continue
+        if g.get("conference_game") and "championship" not in str(g.get("notes") or "").lower():
+            continue
+        out[c] = g
+    return out
+
+
 def champions(games: list, season: int) -> dict:
     """{conference: champion} off the title games that are final."""
-    confs = team_conferences(games)
-    out = {}
-    for g in _split(games, season)[2]:
-        c = confs.get(g["home"])
-        if _final(g) and c in P4 + G6 and confs.get(g["away"]) == c and g.get("conference_game"):
-            out[c] = g["home"] if float(g["home_score"]) > float(g["away_score"]) else g["away"]
+    return {c: g["home"] if float(g["home_score"]) > float(g["away_score"]) else g["away"]
+            for c, g in title_games(_split(games, season)[2], team_conferences(games)).items() if _final(g)}
+
+
+def _records(games: list, season: int) -> tuple:
+    """(wins, losses) by team, the regular season and the title games in."""
+    played, _left, titles = _split(games, season)
+    w, l = Counter(), Counter()
+    for g in played + [t for t in titles if _final(t)]:
+        hw = float(g["home_score"]) > float(g["away_score"])
+        w[g["home"] if hw else g["away"]] += 1
+        l[g["away"] if hw else g["home"]] += 1
+    return w, l
+
+
+def as_listed(seeds: list, games: list, season: int, ranks: dict | None = None, teams: dict | None = None) -> list:
+    """The twelve with the first round's visitors as the scoreboard lists
+    them. The committee's list stops at 25, so when no Group of Six side is on
+    it the twelfth place is this module's guess (in 2026 the committee took
+    Boise State); once the four games on the campuses of seeds 5 to 8 are
+    listed, the visitor each names is the field."""
+    team = {s["seed"]: s["team"] for s in seeds}
+    guest = {g["home"]: g["away"] for g in games
+             if g.get("season_type") == 3 and not g.get("neutral_site") and g.get("home") and g.get("away")
+             and str(g.get("date") or "")[:10] in PLAYOFF_NIGHTS["first_round"]}
+    want = {lo: guest[team[hi]] for hi, lo in FIRST_ROUND if guest.get(team.get(hi))}
+    if all(team.get(n) == t for n, t in want.items()):
+        return seeds
+    confs, (w, l), rows = team_conferences(games), _records(games, season), {s["team"]: s for s in seeds}
+    out = []
+    for s in seeds:
+        t = want.get(s["seed"], s["team"])
+        if t == s["team"]:
+            out.append(s)
+            continue
+        info = (teams or {}).get(t) or {}
+        old = rows.get(t) or {}
+        out.append({"seed": s["seed"], "team": t, "name": old.get("name") or info.get("nick") or info.get("name") or t,
+                    "rank": old.get("rank") or (ranks or {}).get(t), "record": _record(w[t], l[t]),
+                    "conference": confs.get(t, ""),
+                    "bid": old.get("bid") or ("Group of Six's best" if confs.get(t) in G6 else "at large")})
     return out
 
 
@@ -511,12 +562,7 @@ def select_field(games: list, ranks: dict, season: int, teams: dict | None = Non
     champs = champions(games, season)
     if any(c not in champs for c in P4):
         return None
-    played, _left, titles = _split(games, season)
-    w, l = Counter(), Counter()
-    for g in played + [t for t in titles if _final(t)]:
-        hw = float(g["home_score"]) > float(g["away_score"])
-        w[g["home"] if hw else g["away"]] += 1
-        l[g["away"] if hw else g["home"]] += 1
+    w, l = _records(games, season)
 
     def rk(t):
         return ranks.get(t) or 99
@@ -762,21 +808,30 @@ def selected(season: int, day: _dt.date, games: list, ranks: dict, poll: dict | 
     if day < selection_day(season):
         return None
     p = Path(path or Path(__file__).resolve().parents[1] / SELECTION_FILE.format(season=season))
+    kept = None
     try:
         got = json.loads(p.read_text(encoding="utf-8"))
         if isinstance(got, dict) and len(got.get("seeds") or []) == FIELD:
-            return got["seeds"]
+            kept = got
     except (OSError, ValueError):
         pass
     poll = poll or {}
-    if poll.get("kind") != "cfp" or str(poll.get("date") or "") < selection_day(season).isoformat():
-        return None
-    field = select_field(games, ranks or {}, season, teams)
-    if field:
+    if kept is None:
+        if poll.get("kind") != "cfp" or str(poll.get("date") or "") < selection_day(season).isoformat():
+            return None
+        named = select_field(games, ranks or {}, season, teams)
+        if not named:
+            return None
+        kept = {"season": season, "ranking": poll.get("name"), "ranking_date": poll.get("date"), "seeds": None}
+    else:
+        named = kept["seeds"]
+    # The games themselves have the last word on who is in (as_listed), also
+    # on a field kept before the scoreboard had them.
+    field = as_listed(named, games, season, ranks, teams)
+    if field != kept["seeds"]:
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"season": season, "ranking": poll.get("name"), "ranking_date": poll.get("date"),
-                                   "seeds": field}, indent=1), encoding="utf-8")
+        tmp.write_text(json.dumps(dict(kept, seeds=field), indent=1), encoding="utf-8")
         os.replace(tmp, p)
     return field
 
