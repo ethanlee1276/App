@@ -1,0 +1,107 @@
+"""HOW MANY PARLAYS A GAME AND A DAY POST, AND WHICH ONES STAY OFF (28 December 2026).
+
+The owner, 28 December: "The parlays have been struggling ... we've collected enough data to where we can start
+learning from our own mistakes and figure out what works, what doesn't ... we want to make sure everything is being
+done correctly and we're not putting out too many picks or parlays every day".
+
+Read on every parlay the reports and SGPX posted and settled, 16 November to 27 December 2026: 6,693 of them on 42 days,
+159 a day and up to 446. At the legs' own book prices multiplied (what the same legs pay as a straight parlay) they
+lost 432 units (6,674 graded, the three grading faults found that day put right), where the Record's own number, at the
+price each card says to take, was +695. Each study was chosen on
+the days to 8 December and judged on the days after, by one reader, and again by a second who tried to break it. What
+held up is a rule here. Units below are at the legs' prices, one unit a ticket. The four rules below together: 3,574 tickets at +32.2 units, 85
+a day (+27.4 to 8 December, +4.9 after).
+
+EVERY RULE IS A SWITCH, and a rule that changes which tickets post is on only once the owner has said yes to it
+(``RULES``: its default is the owner's word, with the day). Any of them can be put back without a deploy, by its own
+name: ``sudo ./deploy/setenv.sh QB_ONE_PAIR off``.
+
+A ticket already posted never changes (engine/gameparlays.hold_posted): a rule speaks for what is built after it.
+
+Standard library only.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+
+#: What a game posts where no rule says otherwise: three of each, every league (the owner, 19 and 20 November 2026).
+FULL = {"threes": 3, "twos": 3, "scorers": 3}
+
+#: ONE SCORER PAIR A GAME, NOT THREE. A game's first pair (its strongest scorers) hit about what its price needed: 472
+#: of them at -17.1 units, hockey +4.7, the NFL +10.4, college -32.2. Its second and third are built from what is
+#: left: 871 at -251.3 units, down in both halves (-127.8 to 8 December, -123.5 after), and more than half of all the
+#: parlays lost. A pair picked at random in the first one's place does worse 97 times in 100.
+#: FEWER TWO- AND THREE-LEG PARLAYS. A game's second and third ticket win no more often than its first: the order they
+#: are chosen in sorts nothing (first a game: 765 two-leg tickets at -13.7 units, all three 2,111 at -96.1), so they
+#: add risk on the same few legs and nothing else. Hockey keeps its three three-leg ones: they are the only list that
+#: made money in both halves (+27.6 and +45.7).
+FEWER = {"threes": {"": 1, "nhl": 3}, "twos": {"": 1}}
+
+RULES = {
+    # key: (the switch, on unless it says otherwise, what it does)
+    "one_pair": ("QB_ONE_PAIR", False, "one scorer pair a game"),
+    "fewer": ("QB_FEWER_PARLAYS", False, "one two-leg and one three-leg parlay a game, hockey three three-leg"),
+    #: THE DAY-LONG TOUCHDOWN SGPX. Scorers from windows hours apart: 119 tickets at -62.6 units, 18 won, down in both
+    #: leagues that make them (the NFL -32.7 of 55, college -29.9 of 64) and in both halves. A window's own touchdown
+    #: tickets are left as they are (142 at +9.9).
+    "no_day_td": ("QB_NO_DAY_TD", False, "no touchdown parlay across a whole day's windows"),
+    #: COLLEGE TOUCHDOWN PARLAYS IN THE BOWLS. From the end of the regular season players sit out bowls and roles
+    #: change hands: since 12 December 95 college touchdown tickets, 10 won, -56.9 units. The whole season's 435 lost
+    #: 111, which is all of what college's parlays lost.
+    "no_bowl_td": ("QB_NO_BOWL_TD", False, "no college touchdown parlay in the bowls and playoff"),
+}
+
+
+def on(key: str) -> bool:
+    """Is a rule in force: its switch where the box sets one, else the owner's word (``RULES``)."""
+    env, default, _words = RULES[key]
+    word = os.environ.get(env, "").strip().lower()
+    if word in ("on", "1", "yes", "true"):
+        return True
+    if word in ("off", "0", "no", "false"):
+        return False
+    return default
+
+
+def in_force() -> list:
+    """The rules in force, in words, for the build's log and the board's counts."""
+    return [words for key, (_env, _default, words) in RULES.items() if on(key)]
+
+
+def places(kind: str, sport: str = "") -> int:
+    """How many of a kind ("threes", "twos", "scorers") a game of this league posts, and fills up to."""
+    if kind == "scorers":
+        return 1 if on("one_pair") else FULL[kind]
+    if kind in FEWER and on("fewer"):
+        by = FEWER[kind]
+        return by.get(str(sport or "").lower(), by[""])
+    return FULL.get(kind, 0)
+
+
+def in_the_bowls(date) -> bool:
+    """Is a college football game a bowl or a playoff game, by its day: from 10 December (the conference title games
+    are the first Saturday of December) to the end of January."""
+    try:
+        d = dt.date.fromisoformat(str(date or "")[:10])
+    except ValueError:
+        return False
+    return (d.month == 12 and d.day >= 10) or d.month == 1
+
+
+def scorers_off(sport: str, date) -> bool:
+    """Does a game post no scorer parlay at all, by the day it is played (``no_bowl_td``)?"""
+    return str(sport or "").lower() == "cfb" and on("no_bowl_td") and in_the_bowls(date)
+
+
+#: Said where a college bowl's touchdown parlays would be.
+BOWL_NOTE = ("No touchdown parlays in the bowls: players sit these games out and roles change hands, and this "
+             "season's have hit 10 of 95 since the regular season ended")
+
+
+def day_kinds(kinds, sport: str = "") -> tuple:
+    """The kinds of SGPX a whole day posts (engine/sgpx.KINDS), the touchdown ones left out by ``no_day_td``. Hockey's
+    goal scorers are not touchdowns: no hockey day has made one that settled, so nothing is said of them."""
+    if on("no_day_td") and str(sport or "").lower() in ("nfl", "cfb"):
+        return tuple(k for k in kinds if not str(k).startswith("tds"))
+    return tuple(kinds)
