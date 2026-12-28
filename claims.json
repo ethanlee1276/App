@@ -1,4 +1,28 @@
 {
+  "claude/better-game-reports": [
+    "cfb_build.py",
+    "docs/GAME_REPORTS_2026-12-28.md",
+    "engine/gameparlays.py",
+    "engine/gamereport.py",
+    "engine/ledger.py",
+    "engine/legfit.py",
+    "engine/likely.py",
+    "engine/likelyboard.py",
+    "engine/losspatterns.py",
+    "engine/maintenance.py",
+    "engine/nba/pipeline.py",
+    "engine/nba/secondlook.py",
+    "engine/overunder.py",
+    "engine/parlayledger.py",
+    "engine/pipeline.py",
+    "engine/recordcheck.py",
+    "engine/reportpicks.py",
+    "engine/sgpx.py",
+    "engine/sources/espninjuries.py",
+    "engine/stakes.py",
+    "nba_build.py",
+    "nfl_build.py"
+  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
