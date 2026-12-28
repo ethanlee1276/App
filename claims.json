@@ -3,10 +3,6 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
-  "claude/lost-parlays-last": [
-    "web/js/bestparlays.js",
-    "web/js/report.js"
-  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
