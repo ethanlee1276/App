@@ -6,6 +6,9 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
+  "claude/parlay-page-quick": [
+    "web/js/bestparlays.js"
+  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
