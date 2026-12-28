@@ -3084,6 +3084,27 @@ RACE_SWING = 5
 SEASON_RACE_WORDS = {"nba": "the NBA playoffs", "nhl": "the NHL playoffs"}
 
 
+#: What a race page has PROVED about a club (engine/clinch), in words.
+DECIDED = (("division", "won its division"), ("in", "clinched a playoff place"), ("top", "clinched the top seed"),
+           ("out", "out of the playoffs"))
+DECIDED_NOTE = ("a club has clinched, or is out, only where 'decided' says so: a chance of 0.999 or 0.001 is not decided "
+                "yet, so never call it clinched, in or eliminated")
+
+
+def _decided(d: dict, chances: dict):
+    """A reader of one club's facts, for a race that keeps them (28 December 2026: the playoff page called a club
+    clinched on its chance alone, and Ask was handed the same chance with no word on whether it was settled)."""
+    facts = d.get("settled")
+    if not isinstance(facts, dict) or not chances:
+        return lambda code: {}
+
+    def said(code: str) -> dict:
+        f = facts.get(code) if isinstance(facts.get(code), dict) else {}
+        words = [w for k, w in DECIDED if f.get(k)] + ([f"locked into the {f['seed']} seed"] if f.get("seed") else [])
+        return {"decided": words or "nothing yet"}
+    return said
+
+
 def _race_today(sport: str, d: dict, name) -> dict:
     """Who is in if it ended (or started) today, as the race page draws it."""
     t = d.get("today") or {}
@@ -3156,14 +3177,17 @@ def _season_race(league: str, team: str, data_dir) -> dict:
                  "simulations": d.get("sims"), "today": _season_today(league, d.get("today") or {}, name),
                  "tiebreakers": d.get("tiebreakers")}
     want = _codes_for(team, league) if team else set()
+    said = _decided(d, chances)
+    if said(""):
+        out["how_to_read"] = DECIDED_NOTE
     if want:
         mine = {c: ch for c, ch in chances.items() if c in want}
         if not mine:
             return {**out, "found": False, "note": f"{team} is not in the race for {words}"}
-        out["team"] = {name(c): pct(ch) for c, ch in mine.items()}
+        out["team"] = {name(c): {**pct(ch), **said(c)} for c, ch in mine.items()}
     top = sorted(chances.items(), key=lambda kv: (-float((kv[1] or {}).get("title") or 0),
                                                   -float((kv[1] or {}).get("playoffs") or 0)))[:RACE_TEAMS]
-    out["best_chances"] = [{"team": name(c), **pct(ch)} for c, ch in top if (ch or {}).get("playoffs")]
+    out["best_chances"] = [{"team": name(c), **pct(ch), **said(c)} for c, ch in top if (ch or {}).get("playoffs")]
     return out
 
 
@@ -3200,15 +3224,18 @@ def _event_race(league: str, team: str, data_dir) -> dict:
                       if isinstance(v, (int, float)) and k not in ("seed",)}
     out: dict = {"race": RACE_WORDS[league], "as_of": d.get("generated_at") or d.get("date"),
                  "simulations": d.get("sims"), "today": _race_today(league, d, name)}
+    said = _decided(d, chances)
+    if said(""):
+        out["how_to_read"] = DECIDED_NOTE
     want = _codes_for(team, league) if team else set()
     if want:
         mine = {c: ch for c, ch in chances.items() if c in want}
         if not mine:
             return {**out, "found": False, "note": f"{team} is not in {RACE_WORDS[league]} race"}
-        out["team"] = {name(c): pct(ch) for c, ch in mine.items()}
+        out["team"] = {name(c): {**pct(ch), **said(c)} for c, ch in mine.items()}
     lead = RACE_LEAD[league]
     top = sorted(chances.items(), key=lambda kv: -float((kv[1] or {}).get(lead) or 0))[:RACE_TEAMS]
-    out["best_chances"] = [{"team": name(c), **pct(ch)} for c, ch in top if (ch or {}).get(lead)]
+    out["best_chances"] = [{"team": name(c), **pct(ch), **said(c)} for c, ch in top if (ch or {}).get(lead)]
     swing = [x for x in d.get("swing") or [] if isinstance(x, dict)][:RACE_SWING]
     if swing:
         out["games_that_swing_it"] = [
