@@ -226,8 +226,8 @@ function odTellHTML(s) {
   const t = s.tell;
   if (!s.on) {
     return `<p class="od-note">A count alone for now: names start once the Privacy Policy says so (§2.13), for the accounts made from then on, and for
-      the others a week after an email tells them.${_oa.acc && _oa.acc.names
-        ? ` Today’s are in the list below, by name: <button type="button" class="oa-link" data-od-today="today">Here today</button>.` : ""}</p>`;
+      the others a week after an email tells them.${_oa.acc && _oa.acc.list
+        ? ` Today’s are in the list below, by ${_oa.acc.names ? "name" : "number"}: <button type="button" class="oa-link" data-od-today="today">Here today</button>.` : ""}</p>`;
   }
   if (!t || !(t.to_go || t.told)) return "";
   const since = odDate(t.since, { day: "numeric", month: "long", year: "numeric" });
@@ -426,7 +426,7 @@ function odEveryHTML() {
       aria-pressed="${key === _odFilter}">${word} <b>${odN(count[key])}</b></button>` : "";
   }).join("");
   const free = list.filter((x) => !x.own), all = free.length > 0 && free.every((x) => _oa.sel.has(x.id));
-  const row = (x) => odAcctRow(x, names), rest = list.slice(OD_LIST_SHOWN);
+  const row = (x) => odAcctRow(x, names || _oa.known.has(x.id)), rest = list.slice(OD_LIST_SHOWN);
   const tools = `<div class="oa-tools">${names && free.length ? `<label class="oa-tick oa-tick-all"><input type="checkbox" data-oa-all="1"${all ? " checked" : ""}>
       <span>Select all ${odN(free.length)}</span></label>` : ""}<label class="oa-order"><span class="od-sr">Order</span><select id="oa-sort">${
       OD_SORTS.filter(([k]) => names || !["name", "days"].includes(k)).map(([k, w]) => `<option value="${k}"${k === _odSort ? " selected" : ""}>${w}</option>`).join("")}</select></label></div>`;
@@ -440,7 +440,7 @@ function odEveryHTML() {
       names ? "press Find to look through the rest." : "find any other with the search above."}</p>` : ""}
     <p class="od-note">${names ? _odFilter === "mine" ? "Your own accounts: in none of the desk’s numbers, and never among the ones you choose. Tap one to open it."
       : "Tap an account to open it. Tick some to do one thing to all of them."
-      : "Tap one to open it, where its email and username show, then go through the rest with the arrows. The list is by number alone while the Privacy Policy (§2.14) says it is; names here, and doing one thing to several at once, start when that changes."}</p>`;
+      : "Tap one to open it, where its email and username show; the arrows there go through the rest. Choose the ones you want as you go, then do one thing to all of them from here. The list is by number alone while the Privacy Policy (§2.14) says it is."}</p>`;
 }
 
 /* SEVERAL AT ONCE (engine/owneraccounts.act_many). The owner, 28 December
@@ -472,7 +472,13 @@ const OA_MANY = {
     says: "Everything goes: bets, posts, chat, settings and the membership record. It cannot be undone." },
 };
 const oaCount = (n) => `${odN(n)} account${n === 1 ? "" : "s"}`;
-const oaChosen = () => oaAll().filter((a) => _oa.sel.has(a.id) && !a.own);
+/* The ones ticked, each as a row that says who it is: the panel has to name
+   everybody it is about to touch. While the list is by number alone, that is
+   the accounts the owner has opened or found, and nobody else. */
+function oaChosen() {
+  const named = _oa.acc && _oa.acc.names ? oaAll() : [], have = new Set(named.map((a) => a.id));
+  return named.concat([..._oa.known.values()].filter((a) => !have.has(a.id))).filter((a) => _oa.sel.has(a.id) && !a.own);
+}
 /* The names an action is about to touch, every one of them. */
 function oaNamesHTML(list) {
   return `<ul class="oa-names">${list.map((a) => `<li><b>${escapeHtml(oaWho(a))}</b>${
@@ -510,7 +516,7 @@ function oaAskHTML(ask, chosen) {
 }
 function oaBarHTML() {
   const chosen = oaChosen();
-  if (!chosen.length || !(_oa.acc && _oa.acc.names)) return "";
+  if (!chosen.length) return "";
   const any = (key) => chosen.some(OA_MANY[key].can);
   const b = (key, cls) => `<button type="button" class="btn${cls ? ` ${cls}` : ""}" data-oa-many="${key}">${OA_MANY[key].word}</button>`;
   const body = _oa.ask ? oaAskHTML(_oa.ask, chosen) : `<div class="oa-bar-b"><button type="button" class="btn primary" data-oa-many="promote">Promote</button>${
@@ -555,10 +561,10 @@ async function oaMany(action) {
   _oa.ask = "";
   _oa.typed = "";
   _oa.out = { said: `${OA_WORDS[action] || "Done"}: ${oaCount(done)}.${stopped ? ` Then it stopped: ${stopped}` : ""}`, left };
-  if (!stopped) _oa.sel.clear();
+  if (!stopped) { _oa.sel.clear(); _oa.known.clear(); }      // what was known of them is from before it
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   oaListDraw();
-  oaFind("", true);             // the record under the list, and then the desk as it now stands
+  if (_oa.list) oaFind(_oa.q); else oaFind("", true);        // the record under the list, and then the desk as it now stands
   odFill();
 }
 
@@ -1183,7 +1189,9 @@ const OA_STATUS = { active: ["Paying", "good"], trialing: ["On a trial", "good"]
   paused: ["Paused", "rest"] };
 const _oa = { q: "", list: null, card: null, recent: null, busy: false, said: "", armed: "",
   // The desk's list as last sent, what a search found past its end, the ones ticked, and the panel over the bar.
-  acc: null, more: null, sel: new Set(), ask: "", days: 30, typed: "", out: null, at: null };
+  acc: null, more: null, sel: new Set(), ask: "", days: 30, typed: "", out: null, at: null,
+  // Who has been opened or found since the page loaded, as rows: by number alone, the only ones that can be chosen.
+  known: new Map() };
 let _oaArmTimer = null;
 
 const oaDay = (t) => (t ? new Date(Number(t) * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -1218,6 +1226,23 @@ function oaStepHTML(id) {
   return `<span class="oa-step">${go(list[at - 1], "The account before", "‹")}<span>${odN(at + 1)} of ${odN(list.length)}</span>${
     go(list[at + 1], "The next account", "›")}</span>`;
 }
+/* An account that is open, kept as a row of the list as well: who it is and what may be done to it. */
+function oaSee(c) {
+  const m = c.membership || {}, id = Number(c.id) || 0;
+  _oa.card = c;
+  _oa.known.set(id, { id, handle: c.handle || "", who: c.who || "", name: c.name || "", phone: !!c.phone_account, verified: !!c.verified,
+    own: !!(c.own || c.site_account), suspended: !!c.suspended, charges: !!m.charges, given: !!c.grant });
+}
+/* Its tick, where who it is can be read, and the way to what the ones chosen
+   are for. The bar itself waits in the list, so no button here is ever about
+   anybody but the account that is open. */
+function oaChooseHTML(c) {
+  const id = Number(c.id) || 0, on = _oa.sel.has(id), n = oaChosen().length;
+  if (c.own || c.site_account) return "";
+  return `<div class="oa-choose" id="oa-choose"><label class="oa-tick oa-tick-all"><input type="checkbox" data-oa-pick="${id}"${on ? " checked" : ""}>
+    <span>${on ? "Chosen" : "Choose it"}</span></label>${n ? `<button type="button" class="oa-link" data-oa-back="1">${oaCount(n)} chosen: do one thing to ${
+    n === 1 ? "it" : "all of them"}</button>` : `<span class="od-mute">to do one thing to several at once</span>`}</div>`;
+}
 function oaCardHTML(c) {
   const m = c.membership || {};
   const [stWord] = OA_STATUS[m.status] || [m.status || "No plan"];
@@ -1251,7 +1276,7 @@ function oaCardHTML(c) {
   return `<div class="oa-top"><button type="button" class="oa-link" data-oa-back="1">← ${_oa.list ? "Results" : "All accounts"}</button>
       ${oaStepHTML(c.id)}</div>
     <h3 class="oa-name">${c.handle ? `@${escapeHtml(c.handle)}` : escapeHtml(c.who || "")} <span class="oa-num">#${Number(c.id) || 0}</span>${c.verified ? ` <span class="od-pill">Verified</span>` : ""} ${
-      oaChip(m.status, m.entitled, !!c.suspended)}</h3>
+      oaChip(m.status, m.entitled, !!c.suspended)}</h3>${oaChooseHTML(c)}
     <ul class="od-list">${odRow(c.phone_account ? "Phone" : "Email", escapeHtml(c.who || "—"))}${
       c.name ? odRow("Display name", escapeHtml(c.name)) : ""}${
       odRow("Joined", oaDay(c.joined))}${odRow("Last seen", c.seen ? oaDay(c.seen) : "Never")}${c.days ? odRow("Days here, at least", odN(c.days)) : ""}${
@@ -1285,7 +1310,7 @@ function oaInner() {
 function oaListInner() {
   if (_oa.card) return oaCardHTML(_oa.card);
   const found = (_oa.acc && _oa.acc.names) || _oa.list == null ? ""
-    : _oa.list.length ? `<ul class="oa-hits">${_oa.list.map((a) => odAcctRow(a, false)).join("")}</ul>`
+    : _oa.list.length ? `<ul class="oa-hits">${_oa.list.map((a) => odAcctRow(a, true)).join("")}</ul>`
       : `<p class="od-note">No account matches “${escapeHtml(_oa.q)}”.</p>`;
   return `${oaOutHTML()}<p class="od-note oa-said" id="oa-said" role="status">${escapeHtml(_oa.said || "")}</p>${found}${odEveryHTML()}
     <h4 class="wo-h">Done from the desk lately</h4>${_oa.recent ? oaLogHTML(_oa.recent, true) : `<p class="od-note">Loading…</p>`}${oaBarHTML()}`;
@@ -1305,6 +1330,13 @@ function oaListDraw() {
 function oaPickDraw() {
   const host = document.getElementById("oa-every");
   if (!host) return;
+  const open = document.getElementById("oa-choose");
+  if (open) {                                  // an account is open: its own tick, and how many there are now
+    open.outerHTML = oaChooseHTML(_oa.card);
+    const box = document.querySelector("#oa-choose input");
+    if (box) box.focus({ preventScroll: true });
+    return;
+  }
   host.querySelectorAll("[data-oa-pick]").forEach((el) => {
     el.checked = _oa.sel.has(Number(el.dataset.oaPick));
     el.closest(".oa-row").classList.toggle("on", el.checked);
@@ -1344,7 +1376,10 @@ async function oaFind(q, quiet) {
     const { ok, got } = await oaGet(_oa.q && !quiet ? `?q=${encodeURIComponent(_oa.q)}` : "");
     if (!ok) { _oa.said = got.error || "That did not go through."; oaDraw(); return; }
     if (!quiet && names) _oa.more = got.accounts || [];
-    if (!quiet && !names) _oa.list = _oa.q ? got.accounts || [] : null;
+    if (!quiet && !names) {
+      _oa.list = _oa.q ? got.accounts || [] : null;
+      (_oa.list || []).forEach((a) => _oa.known.set(a.id, a));
+    }
     _oa.recent = got.recent || [];
   } catch (e) {
     _oa.said = "Could not reach the server.";
@@ -1359,7 +1394,7 @@ async function oaOpen(id) {
   try {
     const { ok, got } = await oaGet(`?id=${Number(id) || 0}`);
     if (!ok) { _oa.said = got.error || "That did not go through."; oaDraw(); return; }
-    _oa.card = got.card;
+    oaSee(got.card);
     _oa.armed = "";                            // a first tap made while it loaded was for the one before
   } catch (e) {
     _oa.said = "Could not reach the server.";
@@ -1386,6 +1421,7 @@ async function oaAct(action, extra) {
     } else if (got.deleted) {
       _oa.card = null;
       _oa.sel.delete(id);
+      _oa.known.delete(id);
       _oa.list = _oa.list && _oa.list.filter((a) => a.id !== id);
       _oa.said = `Account #${id} is deleted.`;
       if (typeof tfToast === "function") tfToast("Deleted.");
@@ -1394,7 +1430,7 @@ async function oaAct(action, extra) {
       odFill();
       return;
     } else {
-      _oa.card = got.card || _oa.card;
+      if (got.card) oaSee(got.card);
       _oa.said = `${OA_WORDS[action] || "Done"}.`;
       if (_oa.list) _oa.list = _oa.list.map((a) => (a.id === id && got.card ? { ...a, handle: got.card.handle,
         suspended: !!got.card.suspended, status: (got.card.membership || {}).status, entitled: !!(got.card.membership || {}).entitled } : a));
@@ -1938,6 +1974,9 @@ document.addEventListener("click", (e) => {
     oaDraw();
     if (_oa.at != null) window.scrollTo(0, _oa.at);
     _oa.at = null;
+    // Opened from another card, the list is further down: with some chosen, what to do with them is what was asked for.
+    const bar = document.getElementById("oa-bar"), at = bar && bar.getBoundingClientRect();
+    if (at && (at.top > window.innerHeight || at.bottom < 0)) odGoTo(document.getElementById("od-acct"));
     if (!_oa.recent) oaFind("", true);
     return;
   }

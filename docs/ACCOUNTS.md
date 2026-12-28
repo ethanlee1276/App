@@ -353,7 +353,10 @@ each. What holds it back, in the server and not only on the page:
 - one that fails is rolled back and said, and the rest are still done.
 
 The page names every account an action will touch, and every one it will leave
-with why, before the button that does it. Making somebody another owner is not
+with why, before the button that does it. While the list is by number alone it
+has no ticks of its own: an account is chosen where it says who it is, on its
+own page or among the ones a search found, and the arrows lead from one to the
+next. An open account never shows the bar, so no button there is about others. Making somebody another owner is not
 one of the actions: `python3 -m engine.siteowners add their@email` on the box.
 The page says so in words and never prints the command, because its files are
 served to everybody (tests/test_no_operator_copy.py).

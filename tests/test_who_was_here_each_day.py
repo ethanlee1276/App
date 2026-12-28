@@ -430,10 +430,11 @@ def test_the_card_draws_the_days_the_names_and_the_email_first():
     got = _node(f"const S = {json.dumps(s)}; OUT.push(odSeenHTML(S)); _odDay = '2027-01-11'; OUT.push(odSeenHTML(S)); _odTellArmed = true; OUT.push(odSeenHTML(S));"
                 "S.tell.mail = false; OUT.push(odSeenHTML(S)); S.tell.mail = true; S.tell.armed = true; S.tell.told = 4; S.tell.to_go = 12; OUT.push(odSeenHTML(S)); S.tell.to_go = 0; OUT.push(odSeenHTML(S));"
                 "S.on = false; S.tell = null; OUT.push(odSeenHTML(S)); OUT.push(odSeenHTML({ error: 'x' })); OUT.push(odHTML({ seen: S }));"
-                "_oa.acc = { names: true, list: [] }; OUT.push(odSeenHTML(S)); S.on = true; OUT.push(odSeenHTML(S));")
+                "_oa.acc = { names: true, list: [] }; OUT.push(odSeenHTML(S)); S.on = true; OUT.push(odSeenHTML(S));"
+                "_oa.acc.names = false; S.on = false; OUT.push(odSeenHTML(S));")
     if got is None:
         return
-    today, other, armed, unset, going, done, off, err, desk, listed, live = got
+    today, other, armed, unset, going, done, off, err, desk, listed, live, bare = got
     assert today.count("data-od-day=") == 2 and 'aria-pressed="true" aria-label="Tuesday, January 12: 5 members"' in today, today[:900]
     assert "Tuesday, January 12: 5 members</h3>" in today and "@court&lt;b&gt;</button>" in today and "<b></button>" not in today
     assert "12:00 PM to 2:00 PM" in today and ">12:00 PM</span>" in today and "plain@example.com" in today
@@ -447,7 +448,8 @@ def test_the_card_draws_the_days_the_names_and_the_email_first():
     assert "4 told, 12 to go, at most 60 a day" in going and 'data-od-tell="0">Stop sending' in going and 'data-od-tell="1"' not in going
     assert "All 4 have been told." in done and "data-od-tell" not in done
     assert "names start once the Privacy Policy says so" in off and "data-od-tell" not in off
-    assert 'data-od-today="today">Here today</button>' in listed and "data-od-today" not in off + live, "today's are in the list, once it says names"
+    assert 'by name: <button type="button" class="oa-link" data-od-today="today">Here today</button>' in listed, "today's are in the list"
+    assert 'by number: <button type="button" class="oa-link" data-od-today="today">Here today</button>' in bare and "data-od-today" not in off + live
     assert "Could not read this part" in err
     assert desk.index('id="od-who"') < desk.index('id="od-seen"') < desk.index('id="od-acct"'), "right after who is on now"
     js = READ("web", "js", "owner.js")

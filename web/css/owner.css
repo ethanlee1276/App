@@ -178,7 +178,8 @@
 .oa-hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .oa-hit { display: grid; gap: 4px; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer;
   padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: color-mix(in oklab, var(--text) 5%, transparent); }
-.oa-hit:hover, .oa-hit:focus-visible { background: color-mix(in oklab, var(--brand) 12%, transparent); }
+.oa-hit:hover { background: color-mix(in oklab, var(--text) 9%, transparent); }        /* gold is for the ones chosen */
+.oa-hit:focus-visible { background: color-mix(in oklab, var(--brand) 12%, transparent); }
 .oa-hit-t { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .oa-hit-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-xs); }
 /* The list (js/owner.js EVERY ACCOUNT): who each is in large type, a tick to choose it, and the order beside "Select all". */
@@ -237,6 +238,7 @@
   @keyframes oa-rise { from { opacity: 0; transform: translateY(10px); } }
 }
 .oa-top { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 2px; font-size: var(--fs-sm); }
+.oa-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 2px 0 6px; font-size: var(--fs-sm); }
 .oa-step { display: inline-flex; align-items: center; gap: 6px; color: var(--text-mute); font-variant-numeric: tabular-nums; }
 .oa-go { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 36px; padding: 0 0 3px; font: inherit; font-size: var(--fs-xl);
   line-height: 1; color: var(--text); border: 0; border-radius: var(--radius-sm); cursor: pointer; background: color-mix(in oklab, var(--text) 8%, transparent); }
