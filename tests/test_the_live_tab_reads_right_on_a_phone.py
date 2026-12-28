@@ -34,10 +34,12 @@ def test_the_bets_wait_for_the_scoreboard_above_them():
     assert "if (renderLivePicks.hold && !host.firstElementChild) return;" in _fn("renderLivePicks")
     board = _fn("renderLiveBoard")
     assert "renderLivePicks.hold = true; setTimeout(bets, 2500);" in board, "they never wait on it for good"
-    # Once the scoreboard is drawn the bets are, in both of its shapes.
+    # The wait is drawn first (the page's name and a card that says so), then the scoreboard in one of its two shapes, and
+    # the bets with either of those.
     drawn = [m.end() for m in re.finditer(r"host\.innerHTML = `\s*<div class=\"section-title\">Live now", board)]
-    assert len(drawn) == 2 and board.count("bets();") == 2, (drawn, board.count("bets();"))
-    assert board.index("bets();") > drawn[0] and board.rindex("bets();") > drawn[1]
+    assert len(drawn) == 3 and board.count("bets();") == 2, (drawn, board.count("bets();"))
+    assert drawn[0] < board.index("await fetchAllLive()") < drawn[1], "the wait has its words before the feeds are asked"
+    assert drawn[1] < board.index("bets();") < drawn[2] < board.rindex("bets();")
 
 
 def test_no_score_before_the_start():

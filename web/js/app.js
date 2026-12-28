@@ -30069,9 +30069,14 @@ async function renderLiveBoard() {
   reportLiveAsk();
   // The first draw holds the scoreboard's place while the feeds answer:
   // filled after the bets below it were drawn, it pushed them 188px down.
+  // The page's name and its resting card, so the wait has words and the height
+  // the quiet state takes (28 December 2026: it was a grey block with none, and
+  // with the bets waiting too the tab opened blank).
   const bets = () => { if (typeof renderLivePicks === "function" && renderLivePicks.hold) { renderLivePicks.hold = false; renderLivePicks(); } };
   if (!host.firstElementChild) {
-    host.innerHTML = `<div class="skeleton-card lv-hold" aria-hidden="true"></div>`;
+    host.innerHTML = `<div class="section-title">Live now</div>
+      <div class="hd-quiet lv-quiet lv-rest"><i class="live-dot paused"></i><span class="lv-rest-t"><b>Loading the live games</b><span>Scores refresh every few seconds.</span></span></div>
+      <div class="yp-host"></div>`;
     if (typeof renderLivePicks === "function") { renderLivePicks.hold = true; setTimeout(bets, 2500); }
   }
   const games = await fetchAllLive();

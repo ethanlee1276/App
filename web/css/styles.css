@@ -10300,11 +10300,6 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
   border: var(--hairline) solid transparent; background: var(--skeleton); background-size: 220% 100%;
   animation: shimmer 1.3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .room-wait { animation: none; } }
-/* The Live page's scoreboard waits on the live feeds; until they answer it
-   holds the place its quiet state takes, so the bets under it stay put:
-   the name, "No games live" over its line and the room under them, 125px
-   on any phone since that state was uncluttered (2026-10-28). */
-.lv-hold { height: 111px; margin-bottom: 14px; }
 /* A live bet's standing, at the right of its row, wraps before it takes the bet's own room (28 December 2026: kept on one
    line it left the bet a column 27 px wide on a phone, one letter to a line). */
 .lv-st { flex: none; max-width: 40%; text-align: right; }
