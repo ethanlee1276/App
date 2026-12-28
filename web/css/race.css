@@ -53,7 +53,7 @@
 .rc-sw .rc-p.pos { color: var(--good); }
 .rc-sw .rc-p.neg { color: var(--text-dim); }
 .rc-conf { margin-bottom: 8px; }
-.rc-conf > .rc-conf-h { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) 14px; gap: 10px; align-items: center; min-height: 44px; padding: 6px 12px; }
+.rc-conf > .rc-conf-h { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 14px; gap: 10px; align-items: center; min-height: 44px; padding: 6px 12px; }
 .rc-conf-w { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; letter-spacing: 0; text-transform: none; grid-column: 2; }
 .rc-conf-w b { overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 .rc-conf-w small { flex: none; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 600; }
@@ -99,15 +99,51 @@
 .rc-tw-t b { overflow: hidden; color: var(--text); font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
 .rc-tw-t small { color: var(--text-mute); font-size: var(--fs-2xs); line-height: 1.35; }
 i.rc-bk-seed { font-style: normal; }
-/* The NCAA tournament's projected regions (ncFieldHTML): one line a school,
-   a hairline between first-round games; "auto" marks today's automatic bid. */
-.rc-reg { display: grid; padding: 2px 0 6px; }
-.rc-reg-m { display: grid; padding: 3px 0; border-bottom: 1px solid color-mix(in oklab, var(--text) 8%, transparent); }
-.rc-reg-m:last-child { border-bottom: none; }
-.rc-reg-l { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) auto; column-gap: 8px; align-items: center;
-  padding: 2px 12px; font-size: var(--fs-sm); }
-.rc-reg-l .rc-name small { color: var(--text-mute); font-size: var(--fs-2xs); font-weight: 700; }
-.rc-reg-l > small { color: var(--text-mute); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
+/* THE NCAA TOURNAMENT'S PROJECTED REGIONS (ncFieldHTML): a card a region, a line a first-round game, its two schools'
+   tiles meeting in the middle; the last four's stage, under the cup, between the first two regions and the last two. */
+.rc-rgs { display: grid; gap: 12px; }
+.rc-rg { display: grid; gap: 4px; min-width: 0; }
+.rc-rg-h {
+  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--gold)) 30%, var(--panel-2)), var(--panel-2) 80%);
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px 10px 4px 4px; background: var(--rc-tile); font-size: var(--fs-md); }
+.rc-rg-m { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px; }
+.rc-rg-t {
+  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--text)) 18%, var(--panel-2)), color-mix(in oklab, var(--c, var(--text)) 3%, var(--panel-2)) 70%);
+  display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; align-items: center; min-height: 42px; padding: 4px 8px; border-radius: 4px; background: var(--rc-tile); }
+.rc-rg-t > span { display: grid; min-width: 0; }
+.rc-rg-t b { color: var(--text); font-size: var(--fs-sm); line-height: var(--lh-tight); }
+.rc-rg-t small { color: var(--text-mute); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
+.rc-rg-t .rc-tag { background: var(--fill-tone-2); white-space: nowrap; }
+.rc-rg-t .rc-tag:first-child { margin-left: 0; }
+.rc-rg-m:last-child .rc-rg-t:first-child { border-bottom-left-radius: 10px; }
+.rc-rg-m:last-child .rc-rg-t:last-child { border-bottom-right-radius: 10px; }
+.rc-rg-c { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 6px 0; }
+.rc-rg-c p { margin: 0; color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.rc-rg-c b { display: block; color: var(--text); font-size: var(--fs-lg); }
+.rc-rg-c .rc-cup-art { flex: none; }
+@container (min-width: 700px) {
+  .rc-rgs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 16px; }
+  .rc-rg-c { grid-column: 1 / -1; }
+}
+/* THE BUBBLE: who is in, the cut, who is out, fading the further out they are. */
+.rc-bubs { display: grid; gap: 10px; }
+.rc-bub { min-width: 0; }
+.rc-bub > b { display: block; margin: 0 0 6px; color: var(--good); font-size: var(--fs-sm); }
+.rc-bub ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.rc-bub .rc-rg-t { border-radius: var(--radius-sm); }
+.rc-bub-out > b { color: var(--gold); }
+.rc-bub-far > b { color: var(--text-mute); }
+.rc-bub-far .rc-rg-t { opacity: .7; }
+.rc-bub-cut { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; font-style: normal; }
+.rc-bub-cut::before, .rc-bub-cut::after { content: ""; height: 2px; border-radius: 1px; background: color-mix(in oklab, var(--gold) 55%, transparent); }
+.rc-bub-cut span { color: var(--gold); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+@container (min-width: 700px) {
+  .rc-bubs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .rc-bub ol { grid-template-columns: minmax(0, 1fr); }
+  .rc-bub-cut { grid-template-columns: auto; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); justify-items: center; }
+  .rc-bub-cut::before, .rc-bub-cut::after { width: 2px; height: auto; align-self: stretch; }
+}
+.rc-pad { margin: 8px 12px; }
 .rc-tag { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--panel-2); color: var(--text-mute);
   font-size: var(--fs-2xs); font-weight: 700; vertical-align: 1px; }
 .rc-rec { white-space: nowrap; }
@@ -150,6 +186,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-bd-out .rc-bd-t { opacity: .5; filter: grayscale(1); }
 /* Where there is room a conference is one line, best place to worst, its lanes in columns the two share. */
 .rc-cq, .rc-swing { container-type: inline-size; }
+.rc-cq { container-name: rc-page; }
 @container (min-width: 880px) {
   .rc-board { grid-template-columns: 40px repeat(var(--lanes, 3), minmax(max-content, 1fr)); gap: 10px; padding: 14px; }
   .rc-bd-c { display: contents; }
@@ -549,9 +586,20 @@ i.rc-bk-seed { font-style: normal; }
 /* The NBA's conferences and the NHL's divisions: two side by side where there is room. */
 .rc-duo { display: grid; gap: 12px; }
 .rc-duo > .rc-card { margin-bottom: 0; }
+/* One long list in two cards side by side; on a phone, one card again. */
+.rc-wide, .rc-halves { margin-bottom: 12px; }
+@container rc-page (max-width: 699.98px) {
+  .rc-duo > .rc-title { order: -1; }
+  .rc-halves { gap: 0; }
+  .rc-halves > .rc-card:first-child:not(:last-child) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .rc-halves > .rc-card + .rc-card { border-top-left-radius: 0; border-top-right-radius: 0; }
+  .rc-halves > .rc-card + .rc-card > .rc-head { display: none; }
+}
 @container (min-width: 700px) {
   .rc-duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rc-duo > .rc-title { position: sticky; top: calc(var(--topbar-h) + 10px); align-self: start; }
+  .rc-wide > .rc-title { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rc-wide > .rc-title > .rc-conf-h, .rc-wide > .rc-title > .rc-tt-1 { grid-column: 1 / -1; }
   .rc-duo.rc-even > .rc-title { position: static; display: grid; grid-auto-rows: 1fr; grid-template-rows: auto; align-self: stretch; }
 }
 .rc-row.rc-srow { grid-auto-flow: row; gap: 10px; padding: 6px 12px; }
@@ -584,10 +632,10 @@ i.rc-bk-seed { font-style: normal; }
    game to the one it feeds, and the cup lands last; a card's bars and seed cells fill when it is first seen
    (race.js rcWire). Nothing here moves for a reader who asked for less movement. */
 @media (prefers-reduced-motion: no-preference) {
-  .rc-bk-fit .rc-bk-col, .rc-bk-live .rc-bk-col { animation: rcRise var(--dur-slow) var(--ease-out) backwards; }
-  .rc-bk-fit .rc-bk-col:nth-child(2), .rc-bk-live .rc-bk-col:nth-child(2) { animation-delay: 70ms; }
-  .rc-bk-fit .rc-bk-col:nth-child(3), .rc-bk-live .rc-bk-col:nth-child(3) { animation-delay: 140ms; }
-  .rc-bk-fit .rc-bk-col:nth-child(4) { animation-delay: 210ms; }
+  .rc-bk-fit .rc-bk-col, .rc-bk-live .rc-bk-col, .rc-rg { animation: rcRise var(--dur-slow) var(--ease-out) backwards; }
+  .rc-bk-fit .rc-bk-col:nth-child(2), .rc-bk-live .rc-bk-col:nth-child(2), .rc-rg:nth-child(2) { animation-delay: 70ms; }
+  .rc-bk-fit .rc-bk-col:nth-child(3), .rc-bk-live .rc-bk-col:nth-child(3), .rc-rg:nth-child(4) { animation-delay: 140ms; }
+  .rc-bk-fit .rc-bk-col:nth-child(4), .rc-rg:nth-child(5) { animation-delay: 210ms; }
   .rc-stage .rc-bk-game::before, .rc-stage .rc-bk-game::after { transform-origin: 0 50%; animation: rcAcross var(--dur-base) var(--ease-out) 320ms backwards; }
   .rc-stage .rc-bk-mirror .rc-bk-game::before, .rc-stage .rc-bk-mirror .rc-bk-game::after { transform-origin: 100% 50%; }
   .rc-stage .rc-bk-pair::after, .rc-bk-live .rc-bk-c::before { animation: rcDown var(--dur-base) var(--ease-out) 380ms backwards; }

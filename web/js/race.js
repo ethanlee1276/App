@@ -1170,27 +1170,21 @@ function ncNm(d, t) {
   return (c && (c.short || c.name)) || ((d && d.names) || {})[t] || String(t);
 }
 
-/* One school on a projected region's line: its mark, its seed, its name
-   (a poll rank before it), "auto" for today's automatic bid, its record. A
-   First Four pair is both schools on one line. */
-function ncLine(d, rows, seed) {
-  if (!rows || !rows.length) return `<div class="rc-reg-l rc-empty"><span></span><span class="rc-seed">${seed}</span><span class="rc-name">—</span><small></small></div>`;
-  if (rows.length > 1) {
-    const [a, b] = rows;
-    return `<div class="rc-reg-l">${teamMarkIn("cbb", a.team, 20)}<span class="rc-seed">${seed}</span>
-      <span class="rc-name">${escapeHtml(ncNm(d, a.team))} / ${escapeHtml(ncNm(d, b.team))}<span class="rc-tag">First Four</span></span>
-      <small><span class="rc-rec">${escapeHtml(a.record || "")}</span> · <span class="rc-rec">${escapeHtml(b.record || "")}</span></small></div>`;
-  }
-  const r = rows[0];
-  return `<div class="rc-reg-l">${teamMarkIn("cbb", r.team, 20)}<span class="rc-seed">${seed}</span>
-    <span class="rc-name">${r.rank ? `<small>#${r.rank}</small> ` : ""}${escapeHtml(ncNm(d, r.team))}${
-      r.bid === "auto" ? `<span class="rc-tag">auto</span>` : ""}</span>
-    <small class="rc-rec">${escapeHtml(r.record || "")}</small></div>`;
+/* One place in a projected region, a tile in its school's colour: the mark, the seed and the name, and under them its
+   place in the poll, its record and "auto" for today's automatic bid. A First Four pair is both schools on one tile. */
+function ncTile(d, rows, seed) {
+  if (!rows || !rows.length) return `<div class="rc-rg-t"><span></span><span><b><i class="rc-bk-seed">${seed}</i>To be decided</b></span></div>`;
+  const [a, b] = rows;
+  const rec = (r) => `<span class="rc-rec">${escapeHtml(r.record || "")}</span>`;
+  return `<div class="rc-rg-t" style="${rcTone(a.team)}">${teamMarkIn("cbb", a.team, 24)}<span><b><i class="rc-bk-seed">${seed}</i>${escapeHtml(ncNm(d, a.team))}${
+    b ? ` / ${escapeHtml(ncNm(d, b.team))}` : ""}</b><small>${b ? `<span class="rc-tag">First Four</span> ${rec(a)}, ${rec(b)}`
+      : `${a.rank ? `#${a.rank} · ` : ""}${rec(a)}${a.bid === "auto" ? `<span class="rc-tag">auto</span>` : ""}`}</small></span></div>`;
 }
 
 /* THE FIELD IF THE SEASON ENDED TODAY: four regions, each named for its 1
    seed (the committee names the real ones on selection Sunday), each with
-   its eight first-round games in bracket order, one line a school. */
+   its eight first-round games in bracket order, a game to a line; the last
+   four's stage under the cup in the middle of them. */
 function ncFieldHTML(d) {
   const t = d.today || {};
   const rows = t.field || [];
@@ -1205,24 +1199,32 @@ function ncFieldHTML(d) {
   const auto = (d.format || {}).auto || 0;
   // Whose "#7" it is: ESPN's poll when the build read it (engine/ncaarace `poll`).
   const pn = (d.poll || {}).name;
-  const poll = pn && pn !== "the scoreboard's" ? `; the # beside a school is its place in the ${escapeHtml(pn)}` : "";
+  const poll = pn && pn !== "the scoreboard's" ? `; the # under a school is its place in the ${escapeHtml(pn)}` : "";
+  const nt = d.nights || {};
+  const day = (k) => { const x = [].concat(nt[k] || [])[0]; return x ? escapeHtml(rcDay(x)) : ""; };
+  const region = (i) => `<div class="rc-rg" style="${rcTone(tops[i])}">
+      <div class="rc-rg-h">${tops[i] ? teamMarkIn("cbb", tops[i], 26) : ""}<b>${tops[i] ? `${escapeHtml(ncNm(d, tops[i]))}’s region` : `Region ${i + 1}`}</b></div>
+      ${fr.map(([a, b]) => `<div class="rc-rg-m">${ncTile(d, by[i][a], a)}${ncTile(d, by[i][b], b)}</div>`).join("")}
+    </div>`;
   return `<div class="section-title">If the season ended today
       <span class="sub">— ${auto} conference leaders as the automatic bids (“auto”), the rest at large by our selection score, seeded on the S-curve${poll}.</span></div>
-    <div class="rc-grid">${[0, 1, 2, 3].map((i) => `<div class="rc-card rc-flush">
-      <div class="rc-conf-h">${tops[i] ? `${escapeHtml(ncNm(d, tops[i]))}’s region` : `Region ${i + 1}`}</div>
-      <div class="rc-reg">${fr.map(([a, b]) => `<div class="rc-reg-m">${ncLine(d, by[i][a], a)}${ncLine(d, by[i][b], b)}</div>`).join("")}</div>
-    </div>`).join("")}</div>`;
+    <div class="rc-bk-wrap rc-stage"><div class="rc-rgs">${region(0)}${region(1)}
+      <div class="rc-rg-c">${rcCupSVG()}<p><b>The Final Four</b>The four regions’ winners${d.site ? ` in ${escapeHtml(d.site)}` : ""}${
+        day("f4") ? `, ${day("f4")}` : ""}${day("final") ? `; the title game ${day("final")}` : ""}.</p></div>
+      ${region(2)}${region(3)}</div></div>`;
 }
 
+/* THE BUBBLE: the last four in and the first four out, either side of the cut. */
 function ncBubbleHTML(d) {
   const t = d.today || {};
-  const list = (title, rows) => (rows && rows.length) ? `<div class="rc-card"><b>${title}</b>
-    <ol class="rc-tb">${rows.map((r) => `<li>${escapeHtml(ncNm(d, r.team))} <small>${escapeHtml(r.record || "")} · ${
-      escapeHtml(r.conf || "")}</small></li>`).join("")}</ol></div>` : "";
-  const body = list("Last four in", t.last_four_in) + list("First four out", t.first_four_out) + list("Next four out", t.next_four_out);
-  return body ? `<div class="section-title">The bubble
+  const list = (title, rows, cls) => (rows && rows.length) ? `<div class="rc-bub${cls}"><b>${title}</b>
+    <ol>${rows.map((r) => `<li class="rc-rg-t" style="${rcTone(r.team)}">${teamMarkIn("cbb", r.team, 24)}<span><b>${escapeHtml(ncNm(d, r.team))}</b><small><span class="rc-rec">${
+      escapeHtml(r.record || "")}</span> · ${escapeHtml(r.conf || "")}</small></span></li>`).join("")}</ol></div>` : "";
+  const inside = list("Last four in", t.last_four_in, "");
+  const out = list("First four out", t.first_four_out, " rc-bub-out") + list("Next four out", t.next_four_out, " rc-bub-far");
+  return inside || out ? `<div class="section-title">The bubble
       <span class="sub">— either side of the cut today. The last four in play the First Four in Dayton.</span></div>
-    <div class="rc-grid">${body}</div>` : "";
+    <div class="rc-cq"><div class="rc-bubs">${inside}${inside && out ? `<i class="rc-bub-cut"><span>the cut</span></i>` : ""}${out}</div></div>` : "";
 }
 
 /* THE CONTENDERS: every school in today's field and the likeliest of the
@@ -1234,36 +1236,36 @@ function ncTeamsHTML(d) {
   const ch = d.chances || {}, rem = d.remaining || {};
   const rows = (d.teams || []).filter((r) => ch[r.team]);
   if (!rows.length) return "";
+  const cell = (p, lead) => `<span class="rc-sv${lead ? " rc-sv-lead" : ""}"><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
+  const mini = (label, p) => `<span class="rc-mm"><small>${label}</small><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
   const one = (r) => {
         const c = ch[r.team];
         const games = rem[r.team] || [];
-        return `<details class="rc-team">
-          <summary class="rc-row">
-            <span class="rc-who">${teamMarkIn("cbb", r.team, 22)}<span><b>${r.rank ? `#${r.rank} ` : ""}${escapeHtml(ncNm(d, r.team))}</b>
-              <small><span class="rc-rec">${escapeHtml(r.record)}</span> · ${escapeHtml(r.conf || "")} <span class="rc-rec">${
-                escapeHtml(r.conf_record || "")}</span></small></span></span>
-            <span class="rc-p rc-lead">${rcPct(c.field)}</span><span class="rc-p">${rcPct(c.top4)}</span>
-            <span class="rc-p">${rcPct(c.s16)}</span><span class="rc-p">${rcPct(c.f4)}</span>
-            <span class="rc-p">${rcPct(c.title)}</span></summary>
+        return `<details class="rc-team" data-rc-row="${escapeHtml(r.team)}" style="${rcTone(r.team)}">
+          <summary class="rc-row rc-sr">
+            <span class="rc-who">${teamMarkIn("cbb", r.team, 26)}<span><b>${r.rank ? `#${r.rank} ` : ""}${escapeHtml(ncNm(d, r.team))}</b>
+              <small><span class="rc-rec">${escapeHtml(r.record)}</span> · ${escapeHtml(r.conf || "")}</small></span></span>
+            ${cell(c.field, true)}${cell(c.top4)}${cell(c.f4)}${cell(c.title)}</summary>
           <div class="rc-games">
+            <div class="rc-minis">${mini("Auto bid", c.auto)}${mini("Top four seed", c.top4)}${mini("Sweet 16", c.s16)}${mini("Final Four", c.f4)}</div>
             ${games.length ? games.map((g) => `<span class="rc-game">${escapeHtml(rcDay(g.date))} ·
               ${g.home || g.neutral ? "vs" : "at"} ${escapeHtml(ncNm(d, g.opp))}
               <b class="${g.p >= 0.5 ? "pos" : "neg"}">${rcPct(g.p)}</b></span>`).join("")
               : `<span class="rc-game">No regular-season games left.</span>`}
             <p class="rc-note">Projected ${c.proj ? `${c.proj[0]}–${c.proj[1]}` : "—"}${
-              c.conf_proj ? `, ${c.conf_proj[0]}–${c.conf_proj[1]} in its conference` : ""} · its conference’s automatic bid ${rcPct(c.auto)}${
+              c.conf_proj ? `, ${c.conf_proj[0]}–${c.conf_proj[1]} in its conference` : ""}${
               c.seed != null ? ` · average seed ${c.seed} when in` : ""}.</p>
           </div></details>`;
   };
   const shown = rows.slice(0, NC_SHOWN), rest = rows.slice(NC_SHOWN);
   return `<div class="section-title">The contenders
-      <span class="sub">— each school’s chance to make the field, earn a top-four seed, reach the Sweet 16 (S16) and the Final Four (F4) and win it all. Tap a school.</span></div>
-    <div class="rc-card rc-flush">
-      <div class="rc-row rc-head"><span>School</span><span>Field</span><span>Top 4</span><span>S16</span><span>F4</span><span>Title</span></div>
-      ${shown.map(one).join("")}
-      ${rest.length ? `<details class="rc-more"><summary>Every other school with a chance (${rest.length})</summary>
-        ${rest.map(one).join("")}</details>` : ""}
-    </div>`;
+      <span class="sub">— each school’s chance to make the field, earn a top-four seed, reach the Final Four and win it all. Tap a school.</span></div>
+    <div class="rc-cq"><div class="rc-wide">${rcTitleHTML("cbb", ch, "To win the national title", (t) => ncNm(d, t))}</div>
+      <div class="rc-duo rc-halves">${[shown.slice(0, Math.ceil(shown.length / 2)), shown.slice(Math.ceil(shown.length / 2))].map((list, i) => (list.length ? `<div class="rc-card rc-flush rc-race rc-wake">
+      <div class="rc-row rc-sr rc-head"><span>School</span><span>Field</span><span>Top 4</span><span>Final 4</span><span>Title</span></div>
+      ${list.map(one).join("")}</div>` : "")).join("")}</div>
+      ${rest.length ? `<details class="rc-card rc-flush rc-more"><summary>Every other school with a chance (${rest.length})</summary>
+        ${rest.map(one).join("")}</details>` : ""}</div>`;
 }
 
 /* THE GAMES THAT SWING IT: the coming days' games that move the field
@@ -1288,20 +1290,21 @@ function ncConfHTML(d, locked) {
   const bids = d.bids || {};
   return `<div class="section-title">The conference races
       <span class="sub">— by conference record. Every conference’s tournament champion goes in automatically.</span></div>
-    ${keys.map((k) => {
+    <div class="rc-cq"><div class="rc-duo rc-folds">${keys.map((k) => {
       const c = cs[k];
       const lead = c.champion || c.leader;
       return `<details class="rc-card rc-flush rc-conf">
-        <summary class="rc-conf-h">${escapeHtml(c.name || k)}${lead ? ` · ${c.champion ? "champion" : "leads"}: ${escapeHtml(ncNm(d, lead))}` : ""}${
-          c.auto_bid === false ? " · no automatic bid" : ""}</summary>
+        <summary class="rc-conf-h"><span>${escapeHtml((c.name || k).replace(/ Conference$/, ""))}</span>${lead ? `<span class="rc-conf-w">${teamMarkIn("cbb", lead, 20)}<b>${
+          escapeHtml(ncNm(d, lead))}</b><small>${c.champion ? "won it" : "leads"}</small></span>` : ""}<i class="rc-caret" aria-hidden="true"></i></summary>
+        ${c.auto_bid === false ? `<p class="rc-note rc-pad">No automatic bid to the tournament.</p>` : ""}
         <div class="rc-row rc-crow rc-head"><span>School</span><span>Conf</span><span>All</span>${locked ? "" : "<span>Bid</span>"}</div>
-        ${(c.teams || []).map((r, i) => `<div class="rc-row rc-crow${r.team === lead ? " rc-lead-row" : ""}">
-          <span class="rc-who">${teamMarkIn("cbb", r.team, 18)}<span>${i + 1}. ${r.rank ? `#${r.rank} ` : ""}${escapeHtml(ncNm(d, r.team))}${
+        ${(c.teams || []).map((r, i) => `<div class="rc-row rc-crow${r.team === lead ? " rc-first" : ""}" style="${rcTone(r.team)}">
+          <span class="rc-who"><i class="rc-place">${i + 1}</i>${teamMarkIn("cbb", r.team, 20)}<span>${r.rank ? `#${r.rank} ` : ""}${escapeHtml(ncNm(d, r.team))}${
             r.out ? "<small>out of its tournament</small>" : ""}</span></span>
           <span class="rc-p">${escapeHtml(r.conf_record)}</span><span class="rc-p">${escapeHtml(r.record)}</span>${
           locked ? "" : `<span class="rc-p">${r.team === c.champion ? "in" : rcPct(bids[r.team] || 0)}</span>`}</div>`).join("")}
       </details>`;
-    }).join("")}`;
+    }).join("")}</div></div>`;
 }
 
 /* ONE BRACKET GAME: both schools with their seeds and, once it is played,

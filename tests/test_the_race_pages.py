@@ -21,6 +21,7 @@ width without an error or a sideways scroll.
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -213,6 +214,49 @@ def test_the_ncaa_tournament_for_a_member_and_for_a_reader_without_a_plan():
         assert part in html, f"a reader without a plan: {part}"
     for part in ("The contenders", "The games that swing it", "<span>Bid</span>"):
         assert part not in html, f"a member's only: {part}"
+
+
+def test_the_college_field_is_four_regions_of_tiles_with_the_cut_drawn_through_the_bubble():
+    """The owner, 28 December: "Make the playoff charts look better." The field was four text tables and three plain
+    lists, the contenders five columns of numbers, and thirty-two conferences a line each of capitals."""
+    d = _ncaa()
+    member, free = _render("ncaaHTML", d), _render("ncaaHTML", gate.redact(d, "ncaa_race.json"))
+    field = {r["team"]: r for r in d["today"]["field"]}
+    for html in (member, free):
+        part = html[html.index("If the season ended today"):html.index("The bubble")]
+        assert part.count('class="rc-rg"') == 4 and part.count('class="rc-rg-m"') == 32, "four regions, eight games each"
+        assert part.count('class="rc-rg-t"') == 64, "one tile a place, a First Four pair on one"
+        assert part.count(">First Four<") == 4
+        # A game's two tiles are the seeds the committee's bracket pairs: 1 v 16 first, 2 v 15 last.
+        seeds = [int(x) for x in re.findall(r'<i class="rc-bk-seed">(\d+)</i>', part)]
+        order = [x for pair in d["format"]["first_round"] for x in pair]
+        assert seeds == order * 4, seeds[:16]
+        # The last four's stage sits between the first two regions and the last two.
+        assert part.count("rc-cup-art") == 1 and "The Final Four" in part
+        assert [m.start() < part.index("The Final Four") for m in re.finditer('class="rc-rg"', part)] == [True, True, False, False]
+        # The bubble: in, the cut, out; each school with its mark.
+        bub = html[html.index("The bubble"):]
+        bub = bub[:bub.index('<div class="section-title">')]
+        assert bub.index("Last four in") < bub.index("<span>the cut</span>") < bub.index("First four out")
+        for r in d["today"]["last_four_in"] + d["today"]["first_four_out"]:
+            assert f'data-mark="{r["team"]}"' in bub
+        assert all(r["team"] in field for r in d["today"]["last_four_in"])
+        # Each conference is a folded line with its leader's mark.
+        races = html[html.index("The conference races"):]
+        for k, c in d["conferences"].items():
+            i = races.index("<span>" + re.sub(" Conference$", "", c["name"] or k) + "</span>")
+            head = races[i:races.index("</summary>", i)]
+            first = c["champion"] or c["leader"]
+            if first:
+                assert f'data-mark="{first}"' in head and ("won it" if c["champion"] else "leads") in head, k
+            else:
+                assert "data-mark" not in head, "nobody leads a conference with nothing to lead for"
+        assert " open" not in races[:races.index("The 2026–27 tournament")]
+    # A member's contenders: each chance over its bar, and who wins it all in a card of its own.
+    row = member[member.index('data-rc-row="'):]
+    row = row[:row.index("</summary>")]
+    assert row.count("--w:") == 4 and "To win the national title" in member
+    assert "--w:" not in free and "To win the national title" not in free, "no chance, not even as a bar"
 
 
 def test_from_selection_sunday_the_college_page_is_the_bracket():
