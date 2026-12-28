@@ -5334,8 +5334,13 @@ def card_kind(c: Ctx, r: dict) -> str:
     return f"{cap(kind)}: " + "; ".join(bits)
 
 
-def _card_parlay(built: dict) -> list:
-    """The game's first three-leg ticket and first scorer pair, one line each."""
+#: A ticket list's name on the short version, by the block's kind; the scorer pair's is the league's own word.
+CARD_PARLAY_WORDS = {"three": "The parlay", "two": "The two-leg parlay"}
+
+
+def _card_parlay(built: dict, sport: str = "") -> list:
+    """The game's first three-leg ticket, first two-leg ticket and first scorer pair, one line each."""
+    pair = "The touchdown pair" if sport in ("nfl", "cfb") else "The scorer pair"
     out = []
     for b in (built.get("parlays") or {}).get("blocks") or []:
         if b.get("type") != "parlays" or not b.get("items") or b.get("kind") == "scorers3":
@@ -5344,7 +5349,7 @@ def _card_parlay(built: dict) -> list:
         legs = " + ".join(str(l.get("pick") or "") for l in t.get("legs") or [] if l.get("pick"))
         parts = str(t.get("price_line") or "").split(" · ")
         price = "; ".join(p for p in parts if p == parts[0] or p.startswith("take it at"))
-        head = "The parlay" if b.get("kind") == "three" else "The touchdown pair"
+        head = CARD_PARLAY_WORDS.get(b.get("kind"), pair)
         if legs:
             out.append(f"{head}: {legs}" + (f" — {price}" if price else ""))
     return out
@@ -5519,7 +5524,7 @@ def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
         blocks.append(_list(f"{pick_words(dict(r, _game_leg=r.get('kind') == 'game'))} "
                             f"({_pct(r.get('model_prob'))}): {str(r.get('held_note') or '').replace('held back: ', '')}"
                             for r in held))
-    par = _card_parlay(built)
+    par = _card_parlay(built, c.sport)
     if par:
         blocks.append(_list(par))
     if rows is not None and items:
@@ -5641,13 +5646,15 @@ def sec_parlays(c: Ctx) -> dict | None:
     "for each game ... make 4 3-leg parlays ... and 3 2-leg touchdown
     parlays ... do the same shit that the report's doing"; 2026-11-20: "i want
     3 3 leg player prop parlays and 3 2 leg td prop parlays"; the same evening:
-    "we want 3 two-leg parlays for each game report as well"). Three three-leg
-    tickets, three two-leg tickets and three scorer pairs on every game (no
-    pairs in basketball, whose books post no scorer), each with its price to
+    "we want 3 two-leg parlays for each game report as well"; 28 December: "we're
+    not putting out too many picks or parlays every day"). One three-leg ticket,
+    one two-leg ticket and one scorer pair a game (engine/parlayplan; three of
+    each before 28 December; no pairs in basketball, whose books post no scorer), each with its price to
     take it, the script it needs, its backups and caveats — and the record's
     word on same-game parlays."""
-    from .gameparlays import card, scorer_split
+    from .gameparlays import card, numbered, scorer_split
     gp = _game_parlays(c)
+    many = lambda items, word: f"{word}s" if len(items) > 1 else word        # noqa: E731 — "Two-leg parlay" for one
     if not gp:
         return None
     if gp.get("no_props") and not any(gp.get(k) for k in ("threes", "twos", "scorers")):
@@ -5660,9 +5667,9 @@ def sec_parlays(c: Ctx) -> dict | None:
         return _section("parlays", "Parlays for this game",
                         [dict(_p(gp["post_note"]), post_at=gp["post_at"])])
     blocks = []
-    threes = [card(t, i, "three", c.sport) for i, t in enumerate(gp.get("threes") or [], 1)]
+    threes = [card(t, i, "three", c.sport) for i, t in numbered(gp.get("threes"))]
     if threes:
-        blocks += [_h("Three-leg parlays"), {"type": "parlays", "kind": "three", "items": threes}]
+        blocks += [_h(many(threes, "Three-leg parlay")), {"type": "parlays", "kind": "three", "items": threes}]
         # HOW THEY PLAY TOGETHER (step AIE): a leg on two or more of them.
         blocks += [_p(n) for n in shared_leg_notes(gp.get("threes") or [], [x["title"] for x in threes])]
         if gp.get("threes_note"):
@@ -5674,18 +5681,18 @@ def sec_parlays(c: Ctx) -> dict | None:
     elif gp.get("threes_note"):
         blocks.append(_p(f"No three-leg parlay: {gp['threes_note']}"))
     # THE TWO-LEG PARLAYS (basketball's since ZT, every league's since 20 November).
-    twos = [card(t, i, "two", c.sport) for i, t in enumerate(gp.get("twos") or [], 1)]
+    twos = [card(t, i, "two", c.sport) for i, t in numbered(gp.get("twos"))]
     if twos:
-        blocks += [_h("Two-leg parlays"), {"type": "parlays", "kind": "two", "items": twos}]
+        blocks += [_h(many(twos, "Two-leg parlay")), {"type": "parlays", "kind": "two", "items": twos}]
         blocks += [_p(n) for n in shared_leg_notes(gp.get("twos") or [], [x["title"] for x in twos])]
         if gp.get("twos_note"):
             blocks.append(_p(gp["twos_note"]))
     elif gp.get("twos_note"):
         blocks.append(_p(f"No two-leg parlay: {gp['twos_note']}"))
     duos, trios = scorer_split(gp.get("scorers"))
-    pairs = [card(t, i, "scorers", c.sport) for i, t in enumerate(duos, 1)]
+    pairs = [card(t, i, "scorers", c.sport) for i, t in numbered(duos)]
     if pairs:
-        blocks += [_h("Touchdown pairs" if c.sport in ("nfl", "cfb") else "Scorer pairs"),
+        blocks += [_h(many(pairs, "Touchdown pair" if c.sport in ("nfl", "cfb") else "Scorer pair")),
                    {"type": "parlays", "kind": "scorers", "items": pairs}]
         blocks += [_p(n) for n in shared_leg_notes(duos, [x["title"] for x in pairs])]
         if gp.get("scorers_note"):
@@ -5694,8 +5701,8 @@ def sec_parlays(c: Ctx) -> dict | None:
     elif gp.get("scorers_note"):
         blocks.append(_p(gp["scorers_note"]))
     if trios:
-        three = [card(t, i, "scorers", c.sport) for i, t in enumerate(trios, 1)]
-        blocks += [_h("Three-leg touchdown parlays"),
+        three = [card(t, i, "scorers", c.sport) for i, t in numbered(trios)]
+        blocks += [_h(many(three, "Three-leg touchdown parlay")),
                    _p("Long shots, posted only when a game's total is high enough for this many touchdowns: "
                       "they miss far more often than they hit, so keep the bet small."),
                    {"type": "parlays", "kind": "scorers3", "items": three}]

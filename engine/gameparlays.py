@@ -961,6 +961,40 @@ def off_parlays(sport: str, leg: dict, reads: dict | None = None, lead: dict | N
     return ""
 
 
+def argued_legs(board: dict) -> dict:
+    """The bets our own board argues with, for `argued_leg` (engine/parlayplan ``no_argued``): ``against``, the other
+    side of each Edge pick it recommends (who, market, side), and ``shelf``, each matchup pick at its own number
+    (who, market, side, line). {} while the rule is off. Never raises: a list it cannot read argues with nothing, and
+    that is printed."""
+    from .parlayplan import on
+    if not on("no_argued"):
+        return {}
+    out: dict = {"against": set(), "shelf": set()}
+    try:
+        other = {"OVER": "UNDER", "UNDER": "OVER"}
+        for r in (board or {}).get("recommendations") or []:
+            if isinstance(r, dict) and r.get("recommended") and r.get("has_market") is not False:
+                who, market, side, _line = _pick_key(r)
+                if who and side in other:
+                    out["against"].add((who, market, other[side]))
+        for g in (board or {}).get("matchup_picks") or []:
+            for r in (g.get("props") or []) if isinstance(g, dict) else []:
+                if isinstance(r, dict) and _pick_key(r)[0]:
+                    out["shelf"].add(_pick_key(r))
+    except (TypeError, ValueError, AttributeError) as exc:
+        print(f"  ⚠️ the bets our own board argues with not read ({type(exc).__name__}: {exc})")
+    return out
+
+
+def argued_leg(leg: dict, argued: dict) -> str:
+    """Why our own board argues with this leg (`argued_legs`): "edge" when it recommends the other side of the bet,
+    "shelf" when it is a matchup pick at that number, else ""."""
+    k = _pick_key(leg)
+    if k[:3] in (argued.get("against") or ()):
+        return "edge"
+    return "shelf" if k in (argued.get("shelf") or ()) else ""
+
+
 #: A FORWARD TEST'S PASS OUTRANKS THE STAKES BENCH FOR A LEG (15 December 2026; the owner, 14 December: "add more
 #: markets ... if we know they're going to win, like how our other shit is winning ... the game report parlays, the
 #: same game parlays ... that's where all the profit is coming from"). The bench (stakeplan.MARKET_BENCH) keeps a
@@ -1187,6 +1221,22 @@ def winning_rides(sport: str, leg: dict, book: dict | None) -> bool:
         return True
 
 
+def second_look(board: dict, sport: str) -> dict | None:
+    """Tonight's second look at the NBA's bets, as the build made it (engine/nba/secondlook.KEY), or None: another
+    league, the look off, or none made. It refuses nothing where it is None."""
+    if str(sport or "").lower() != "nba":
+        return None
+    from .nba import secondlook
+    got = (board or {}).get(secondlook.KEY)
+    return got if isinstance(got, dict) and got.get("men") and secondlook.on() else None
+
+
+def look_refuses(look: dict, bet: dict) -> bool:
+    """A bet neither of the look's two numbers backs at its price (secondlook.refuses)."""
+    from .nba import secondlook
+    return secondlook.refuses(look, bet)
+
+
 def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> list[dict]:
     """The board's priced picks as legs — Most Likely, Edge, the Most Likely
     rows its seat caps dropped (`pool_legs`) and every other prop it priced
@@ -1217,6 +1267,13 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
     lead, scrambles = _lead_carry(reads), scramble_rates(board) if sport in OFF_PARLAY_SPORTS else {}
     # Each read's lean, so a leg against its player's read says so on its ticket (step AIA, `read_against`).
     leans = leans_by_key(board)
+    # The legs our own board argues with (`argued_legs`): read once a build, {} while the rule is off.
+    argued = argued_legs(board)
+    # …and the NBA's second look, None in every other league (`second_look`).
+    look = second_look(board, sport)
+    # …and the NFL's last week: the clubs already in, and their first men (engine/stakes, 28 December 2026).
+    from . import stakes
+    final = stakes.of_board(board) if str(sport or "").lower() == "nfl" else {}
     for get in (T.likely_legs, T.edge_legs, pool_legs, priced_legs):
         try:
             rows = get(board, sport, now)
@@ -1255,6 +1312,15 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
             # KEPT OFF PARLAYS BY THEIR RULES (`off_parlays`, v3.1).
             if off_parlays(sport, leg, reads, lead, scrambles):
                 continue
+            # …NOR ONE OUR OWN BOARD ARGUES WITH (`argued_leg`, 28 December 2026).
+            if argued and argued_leg(leg, argued):
+                continue
+            # …NOR AN NBA BET THE BOX SCORES DO NOT BACK AT ITS PRICE (engine/nba/secondlook, 28 December 2026).
+            if look and look_refuses(look, leg):
+                continue
+            # …NOR AN OVER ON A FIRST MAN OF A CLUB ALREADY IN, IN ITS LAST GAME (engine/stakes).
+            if final and stakes.no_over(final, leg):
+                continue
             k = (leg.get("player"), leg.get("market"), str(leg.get("side") or "").upper(), leg.get("line"))
             if k not in got or _speaks_first(leg, got[k]):
                 against = read_against(leg, leans)
@@ -1276,6 +1342,8 @@ def scorer_legs(board: dict, sport: str, now=None, floor: float | None = None) -
     floor = SCORER_FLOOR.get(sport, 0.25) if floor is None else float(floor)
     from . import legfit
     w, shift = legfit.w_for(sport, "scorers"), legfit.shift_for(sport, "scorers")   # as legs_for's
+    from . import stakes
+    final = stakes.of_board(board) if str(sport or "").lower() == "nfl" else {}
     seen, out = set(), []
     rows = list(board.get("td_field") or []) + list(board.get("longshot_watch") or []) \
         + [r for r in board.get("most_likely") or [] if r.get("market") in markets] \
@@ -1294,6 +1362,8 @@ def scorer_legs(board: dict, sport: str, now=None, floor: float | None = None) -
             continue
         leg = _norm_side(leg)
         if str(leg.get("side") or "").upper().startswith("U"):
+            continue
+        if final and stakes.no_over(final, leg):             # his place is settled, or his coach has said he sits
             continue
         if not leg.get("game_date"):
             leg["game_date"] = r.get("game_date") or board.get("date") or ""
@@ -1564,7 +1634,8 @@ def stand_ins(priced: list[dict], chosen: list[dict], board: dict, games: list, 
 
 def _stand_in_caveat(leg: dict, sport: str) -> str:
     """What a pair says of a scorer it filled with (`stand_ins`)."""
-    words = f"{SCORER_PER_GAME} {SCORER_WORDS.get(sport, 'scorer')} pairs"
+    n = places("scorers", sport)
+    words = f"{n} {SCORER_WORDS.get(sport, 'scorer')} {'pair' if n == 1 else 'pairs'}"
     if leg.get("stand_in") == "weaker":
         return (f"{leg.get('player')} has a weaker research case ({int(leg.get('research') or 0)} of "
                 f"{RESEARCH_MAX} points, under the {RESEARCH_MIN} a pair is built from): added so the game has {words}")
@@ -3544,16 +3615,24 @@ def attach_ranked(board: dict, sport: str) -> None:
 
 
 # --- one game ---------------------------------------------------------------------------------
-def card(t: dict, n: int, kind: str, sport: str = "") -> dict:
+def numbered(tickets) -> list:
+    """[(its number, ticket)] of one kind, as `card` titles them: 1, 2, 3 — and none ("") for the only one there is
+    (28 December 2026, when a game went to one of each: "Three-leg parlay 1" promises a second)."""
+    many = list(tickets or [])
+    return [(i if len(many) > 1 else "", t) for i, t in enumerate(many, 1)]
+
+
+def card(t: dict, n, kind: str, sport: str = "") -> dict:
     """One ticket as the report and the Parlays page draw it: a title, the
     price line, each leg in words with its price and why, the script it
-    needs, how the legs link, the backups and the caveats."""
+    needs, how the legs link, the backups and the caveats. ``n`` is its
+    number among its kind, "" where it is the only one (`numbered`)."""
     joint = float(t.get("joint") or 0)
     # ONE NAME FOR A TICKET EVERYWHERE (step ACG): "Three-leg parlay 1" on the report, the Live tab, Report
     # Picks and the Record alike, beside "Two-leg parlay 1" and "Touchdown pair 1".
     head = (f"Three-leg parlay {n}" if kind == "three" else f"Two-leg parlay {n}" if kind == "two"
             else f"Three-leg {SCORER_WORDS.get(sport, 'scorer')} parlay {n}" if is_td3(t)
-            else f"{SCORER_WORDS.get(sport, 'Scorer').capitalize()} pair {n}")
+            else f"{SCORER_WORDS.get(sport, 'Scorer').capitalize()} pair {n}").strip()
     # The legs-unrelated chance only where it differs from ours (a link counted,
     # `link_weight`): said beside an equal number it is the same number twice.
     indep = float(t.get("independent") or 0)
@@ -3619,21 +3698,36 @@ def game_label(game: dict) -> str:
     return f"{game.get('away')}@{game.get('home')}"
 
 
-def _size_spec(size: int) -> dict:
+def places(kind: str, sport: str = "") -> int:
+    """How many of a kind ("threes", "twos", "scorers") a game of this league posts, and fills up to: three of each
+    (THREE_PER_GAME, TWO_PER_GAME, SCORER_PER_GAME), or fewer where the record says so (engine/parlayplan)."""
+    from .parlayplan import places as _places
+    return _places(kind, sport)
+
+
+def _size_spec(size: int, sport: str = "", full: bool = False) -> dict:
     """A ticket size's bars: the chance it is built to (``floor``), the longer
-    ticket's when it fills (``long``), how many a game posts and fills up to,
-    the entry's list (``key``), how much its tickets may share (`choose`), and
-    its words. Two-leg tickets share no leg on the first pass (GPWIN1's rule)."""
+    ticket's when it fills (``long``), how many a game posts and fills up to
+    (`places`; ``full``: every place, for `likeliest_first`), the entry's list
+    (``key``), how much its tickets may share (`choose`), and its words.
+    Two-leg tickets share no leg on the first pass (GPWIN1's rule)."""
     if size == 2:
-        return {"floor": TWO_FLOOR, "long": TWO_LONG_FLOOR, "n": TWO_PER_GAME, "min": TWO_MIN, "key": "twos",
+        n = TWO_PER_GAME if full else places("twos", sport)
+        return {"floor": TWO_FLOOR, "long": TWO_LONG_FLOOR, "n": n, "min": n, "key": "twos",
                 "shared": (0, None), "count": "two", "kind": "two-leg"}
-    return {"floor": THREE_FLOOR, "long": LONG_FLOOR, "n": THREE_PER_GAME, "min": THREE_MIN, "key": "threes",
+    n = THREE_PER_GAME if full else places("threes", sport)
+    return {"floor": THREE_FLOOR, "long": LONG_FLOOR, "n": n, "min": n, "key": "threes",
             "shared": (MAX_SHARED, None), "count": "three", "kind": "three-leg"}
+
+
+def _parlays_word(n: int, kind: str) -> str:
+    """"3 three-leg parlays", "a three-leg parlay": how a filled ticket's card says how many its game posts."""
+    return f"a {kind} parlay" if n == 1 else f"{n} {kind} parlays"
 
 
 def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = None,
                extra: list[dict] | None = None, picks: set | None = None, posted: dict | None = None,
-               size: int = 3, books=None, prior_uses: dict | None = None) -> dict:
+               size: int = 3, books=None, prior_uses: dict | None = None, full: bool = False) -> dict:
     """A game's three-leg tickets (``threes``) from ``legs``, each with its
     backups from the same legs; those that clear THREE_FLOOR first. Beside them
     what the notes count: the legs tried (``pool``), the trios without a
@@ -3661,8 +3755,9 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
     these (`choose`). ``books``: `book_ranker`, so a ticket one book prices
     whole is chosen ahead of one no book does. ``prior_uses``: how many of the
     game's tickets already chosen each leg rides (`game_uses`), where the league
-    caps a leg across them (GAME_CAP_SPORTS, step ABG)."""
-    spec = _size_spec(size)
+    caps a leg across them (GAME_CAP_SPORTS, step ABG). ``full``: every place
+    a game has, whatever `places` says, for `likeliest_first` to choose from."""
+    spec = _size_spec(size, sport, full)
     br = books or (lambda t: 0)
     floor, long_floor, n_min, shared = spec["floor"], spec["long"], spec["min"], spec["shared"]
     pool = sorted(legs, key=lambda l: -float(l["p"]))[:MAX_POOL]
@@ -3745,7 +3840,7 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
         if len(got) > len(chosen):
             chosen = got
             for t in chosen:
-                said = _fill_caveats(t, own, size)
+                said = _fill_caveats(t, own, size, sport)
                 if said:
                     t["caveats"] = list(t.get("caveats") or []) + said
                     t["filled"] = True
@@ -3768,7 +3863,7 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
         t["legs"] = [dict(slim(l), **({} if _leg_id(l) in own or board_pick(l) else {"filler": True}))
                      for l in t["legs"]]
     return {spec["key"]: chosen, "pool": len(pool), "threes_fit": len(threes), "threes_clear": len(strong3),
-            "size": size, "wider": len(wider), "filled": filled,
+            "size": size, "sport": sport, "wider": len(wider), "filled": filled,
             # Tickets the Most Likely board's picks stood in on (`board_pick`), and
             # tickets the game's other props made up (ZR).
             "board_filled": board_filled, "props_filled": props_filled,
@@ -3818,6 +3913,70 @@ def mark_deep(tickets, deep) -> int:
     return n
 
 
+def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, legs: list, own: set,
+                    posted: dict | None = None, books=None) -> None:
+    """A GAME'S PARLAYS FROM ITS LIKELIEST LEGS (28 December 2026; engine/parlayplan ``likeliest``). ``made3`` and
+    ``made2`` are the game's full sets (`tickets_of` ``full``); every leg on them is one the game may ride, and its
+    parlays are the likeliest tickets those legs make, `places` of each size, in place. Where a ticket takes one
+    club's legs alone it is still clearly the likelier (`_choose`, SIDE_EDGE), and what one book prices whole still
+    comes first (``books``).
+
+    Tested with this function's own rules on every game settled from 16 November to 27 December: the first two-leg
+    ticket hit 53.4% to 8 December and 49.5% after where its price needed 46, +90 units, against +28 for the one
+    posted first; the first three-leg one +50 against +36. A game's second-choice legs come from the report's card,
+    whose seats are not in order of chance.
+
+    College basketball's two-leg one stays as it was chosen (its likeliest pair did worse in both halves).
+    ``legs``: the game's legs in full, by `_leg_id`; ``own``: the report's picks among them."""
+    full = {_leg_id(l): l for l in legs or []}
+    pool: dict = {}
+    for made, key in ((made3, "threes"), (made2, "twos")):
+        for t in (made or {}).get(key) or []:
+            for l in t.get("legs") or []:
+                if _leg_id(l) in full:
+                    pool.setdefault(_leg_id(l), full[_leg_id(l)])
+    best = sorted(pool.values(), key=lambda l: -float(l["p"]))[:MAX_POOL]
+    memo: dict = {}
+    br = books or (lambda t: 0)
+    for made, size in ((made3, 3), (made2, 2)):
+        if not made:
+            continue
+        spec = _size_spec(size, sport)
+        got = list(made.get(spec["key"]) or [])
+        if size == 3 or sport not in LIKELIEST_TWO_OFF:
+            cands = [t for t in (ticket(sport, list(c), game, memo) for c in itertools.combinations(best, size))
+                     if t and float(t["joint"]) >= spec["long"] and not any(l.get("_unlisted") for l in t["legs"])]
+            new = choose(cands, spec["n"], rank=lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9)),
+                         keep=(posted or {}).get(spec["key"]), shared=spec["shared"])
+            if new:
+                was = {ident(t): t for t in got}
+                got = [was.get(ident(t)) or _finish(sport, game, t, own, best, size) for t in new]
+        made[spec["key"]] = got[:spec["n"]]
+        kinds = [t.get("fill") for t in made[spec["key"]]]
+        made.update(filled=sum(bool(t.get("filled")) for t in made[spec["key"]]),
+                    board_filled=kinds.count("board"), props_filled=kinds.count("props"))
+
+
+#: Where a game's two-leg ticket stays as it was chosen (`likeliest_first`).
+LIKELIEST_TWO_OFF = ("cbb",)
+
+
+def _finish(sport: str, game: dict, t: dict, own: set, legs: list, size: int) -> dict:
+    """A ticket `likeliest_first` made, as `tickets_of` leaves one: what it says of a leg the report did not pick, how
+    it was made up (``fill``), its backups, and its legs in the board's words."""
+    outside = [l for l in t["legs"] if _leg_id(l) not in own]
+    said = _fill_caveats(t, own, size, sport)
+    if said:
+        t = dict(t, caveats=list(t.get("caveats") or []) + said, filled=True)
+        if len(outside) > FILL_OUTSIDE_MAX:
+            t["fill"] = "board" if all(_leg_id(l) in own or board_pick(l) for l in t["legs"]) else "props"
+        elif outside:
+            t["fill"] = "one"
+    t["backups"] = [{"for": b["for"], "leg": slim(b["leg"])} for b in backups(sport, t, legs, game)]
+    t["legs"] = [dict(slim(l), **({} if _leg_id(l) in own or board_pick(l) else {"filler": True})) for l in t["legs"]]
+    return t
+
+
 def board_pick(leg: dict) -> bool:
     """A leg that is the Most Likely board's own pick (a seat of the board's or
     one its seat caps dropped: pool "likely") at LEG_FLOOR or better: the legs
@@ -3828,14 +3987,15 @@ def board_pick(leg: dict) -> bool:
         return False
 
 
-def _fill_caveats(t: dict, own: set, size: int = 3) -> list[str]:
+def _fill_caveats(t: dict, own: set, size: int = 3, sport: str = "") -> list[str]:
     """What a ticket filling its game up to THREE_MIN (a two-leg one's
     TWO_MIN) says on its card: the legs that are not the report's picks (the
     Most Likely board's picks for the game, and any other prop), and that it
     is a longer ticket when it is under its floor. Nothing for a ticket of the
     picks that clears it."""
-    spec = _size_spec(size)
-    n_min, kind = spec["min"], spec["kind"]
+    spec = _size_spec(size, sport)
+    kind = spec["kind"]
+    has = _parlays_word(spec["min"], kind)
     out = []
     outside = [l for l in t["legs"] if _leg_id(l) not in own]
     likely = [l for l in outside if board_pick(l)]
@@ -3844,21 +4004,21 @@ def _fill_caveats(t: dict, own: set, size: int = 3) -> list[str]:
         named = _and([f"{pick_words(l)} ({float(l.get('p') or 0):.0%})" for l in likely])
         out.append(f"{named} {'is not one of' if len(likely) == 1 else 'are not'} this report's picks: "
                    f"{'a Most Likely pick' if len(likely) == 1 else 'Most Likely picks'} for this game the "
-                   f"report's card did not list, added so the game has {n_min} {kind} parlays")
+                   f"report's card did not list, added so the game has {has}")
     if board:
         named = _and([f"{pick_words(l)} ({float(l.get('p') or 0):.0%})" for l in board])
         out.append(f"{named} {'is not one of' if len(board) == 1 else 'are not'} this report's picks: "
-                   f"{'a prop' if len(board) == 1 else 'props'} the board priced, added so the game has "
-                   f"{n_min} {kind} parlays")
+                   f"{'a prop' if len(board) == 1 else 'props'} the board priced, added so the game has {has}")
     low = [l for l in t["legs"] if float(l.get("p") or 0) < LEG_FLOOR]
     if low:
         named = _and([f"{pick_words(l)} ({float(l.get('p') or 0):.0%})" for l in low])
         out.append(f"{named} {'is' if len(low) == 1 else 'are'} under the {LEG_FLOOR:.0%} a leg is built to: "
-                   f"this game had too few props that high to make {n_min} {kind} parlays")
+                   f"this game had too few props that high to make {has}")
     joint = float(t.get("joint") or 0)
     if joint < spec["floor"]:
         out.append(f"A longer ticket: {joint * 100:.1f}% by our numbers, under the {spec['floor']:.0%} a {kind} "
-                   f"parlay is built to — this game had no stronger one to make up its {n_min}")
+                   f"parlay is built to — this game had no stronger one"
+                   + (f" to make up its {spec['min']}" if spec["min"] > 1 else ""))
     return out
 
 
@@ -3866,7 +4026,7 @@ def _uses_words(made: dict) -> str:
     """What else stops a game short when more of its trios (pairs) reach the
     longer ticket's floor than it made: a leg rides on MAX_USES tickets at
     most (`choose`)."""
-    n = len(made.get(_size_spec(int(made.get("size") or 3))["key"]) or [])
+    n = len(made.get(_size_spec(int(made.get("size") or 3), str(made.get("sport") or ""))["key"]) or [])
     where = f"{GAME_CAP_USES} of the game's parlays" if made.get("game_capped") else f"{MAX_USES} tickets"
     return f", with no leg on more than {where}" if n and int(made.get("fill_clear") or 0) > n else ""
 
@@ -3881,7 +4041,7 @@ def _threes_note(made: dict, whose: str = "this game's priced props") -> str:
     ones, ``made`` from `tickets_of` ``size=2``): too few legs, or none of the
     ones it has fit together and reach the longer ticket's floor."""
     size = int(made.get("size") or 3)
-    spec = _size_spec(size)
+    spec = _size_spec(size, str(made.get("sport") or ""))
     n, wider = len(made[spec["key"]]), made.get("wider", made["pool"])
     head = f"{n} of {spec['min']}: "
     if wider < size:
@@ -3908,7 +4068,7 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
     out = {"game": game_label(game), "home": game.get("home"), "away": game.get("away"),
            "date": game.get("date") or "", "kickoff": game.get("kickoff") or "",
            "threes": chosen, "legs_read": n_pool, "threes_considered": n_threes}
-    if len(chosen) < THREE_MIN:
+    if len(chosen) < places("threes", sport):
         out["threes_note"] = _threes_note(made)
     if sport in TWO_SPORTS:
         # THREE TWO-LEG TICKETS (TWO_SPORTS: every league), player props built
@@ -3916,9 +4076,14 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
         made2 = tickets_of(sport, game, legs, memo, size=2, books=books,
                            prior_uses=game_uses(chosen) if game_cap_on(sport) else None)
         out["twos"] = made2["twos"]
-        if len(out["twos"]) < TWO_MIN:
+        if len(out["twos"]) < places("twos", sport):
             out["twos_note"] = _threes_note(made2)
-    if sport in SCORER_MARKETS:
+    from .parlayplan import BOWL_NOTE, scorers_off
+    if sport in SCORER_MARKETS and scorers_off(sport, game.get("date")):
+        # No scorer ticket in this game at all (engine/parlayplan ``no_bowl_td``), said on its report.
+        out["scorers"], out["scorers_note"] = [], BOWL_NOTE
+    elif sport in SCORER_MARKETS:
+        n_want = places("scorers", sport)
         researched = sport in RESEARCH_SPORTS
         rank = scorer_rank(researched)
         # THE RESEARCH FIRST (RESEARCH_SPORTS): the strongest cases are the
@@ -3950,8 +4115,8 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
                 out_.append(t)
             return out_
         pairs = pairs_of(sc, set())
-        got = choose(pairs, SCORER_PER_GAME, rank=rank, researched=researched)
-        if len(got) < SCORER_PER_GAME and spare:
+        got = choose(pairs, n_want, rank=rank, researched=researched)
+        if len(got) < n_want and spare:
             # THREE A GAME (ZR): its next scorers fill, the fewest on a pair, each named (`stand_ins`).
             extra = sorted(spare, key=lambda l: (l.get("stand_in") != "weaker",) + by_leg(l))[:MAX_SCORERS]
             pairs = pairs_of(sc + extra, {_leg_id(l) for l in extra})
@@ -3959,7 +4124,7 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
             # three-leg fill does, `held`): chosen afresh, a stand-in at a
             # shorter price took a researched scorer's place once two pass
             # catchers from one team stopped sharing a pair (`pair_link`).
-            wide = choose(pairs, SCORER_PER_GAME, rank=rank, researched=researched,
+            wide = choose(pairs, n_want, rank=rank, researched=researched,
                           keep=[ident(t) for t in got])
             if len(wide) > len(got):
                 got = wide
@@ -3984,7 +4149,7 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
         out["scorers_read"] = len(sc)
         if researched:
             out["scorers_priced"] = len(sc) if priced is None else int(priced)
-        if n_pairs < SCORER_PER_GAME:
+        if n_pairs < n_want:
             floor = f"{SCORER_FLOOR.get(sport, 0.25):.0%}"
             fill_floor = f"{SCORER_FILL_FLOOR.get(sport, SCORER_FLOOR.get(sport, 0.25)):.0%}"
             # Said as a reader counts, never "scorer(s)" (step AIC): "touchdown scorers", "goal scorers".
@@ -3993,7 +4158,7 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
             if researched:
                 n_priced = out["scorers_priced"]
                 out["scorers_note"] = (
-                    f"{n_pairs} of {SCORER_PER_GAME}: {len(sc)} of the {n_priced} priced "
+                    f"{n_pairs} of {n_want}: {len(sc)} of the {n_priced} priced "
                     f"{'scorer' if n_priced == 1 else 'scorers'} in this game at {floor} or better "
                     f"{'carries' if len(sc) == 1 else 'carry'} a research case — a red-zone role "
                     f"and {RESEARCH_MIN} or more of the {RESEARCH_MAX} research points (the team's expected "
@@ -4001,7 +4166,7 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
                     f"game script) — and {len(spare or [])} more with a red-zone role down to {fill_floor} "
                     f"could fill")
             else:
-                out["scorers_note"] = (f"{n_pairs} of {SCORER_PER_GAME}: {len(sc)} priced "
+                out["scorers_note"] = (f"{n_pairs} of {n_want}: {len(sc)} priced "
                                        f"{word if len(sc) == 1 else word + 's'} in this game at "
                                        f"{floor} or better, and {len(spare or [])} more down to {fill_floor}")
     else:
@@ -4103,10 +4268,10 @@ def props_note(sport: str, game: dict, now=None) -> tuple[str, str]:
                         "them once one does")
 
 
-def _wait_note(n: int, words: str) -> str:
-    """A game short of THREE_MIN while its props are still to be bought: how
+def _wait_note(n: int, words: str, sport: str = "") -> str:
+    """A game short of its three-leg tickets while its props are still to be bought: how
     many it has, and when the rest come (`props_note`)."""
-    return f"{n} of {THREE_MIN}: {words}" if n else words
+    return f"{n} of {places('threes', sport)}: {words}" if n else words
 
 
 def build(board: dict, sport: str, now=None) -> dict:
@@ -4167,12 +4332,12 @@ def build(board: dict, sport: str, now=None) -> dict:
             e.update(no_props=why, props_note=words, threes_note=words)
             e.pop("scorers_note", None)
             e.pop("twos_note", None)
-        elif why == PROPS_WAIT and len(e["threes"]) < THREE_MIN and n_priced < PROPS_BOUGHT_MIN:
+        elif why == PROPS_WAIT and len(e["threes"]) < places("threes", sp) and n_priced < PROPS_BOUGHT_MIN:
             # A prop or two on file, the game's own not bought yet (19 November:
             # nine of the NFL's Sunday games read "too few props" on a Thursday).
             # A game whose props are bought (PROPS_BOUGHT_MIN) is short for a
             # reason of its own, and its report says it (`from_report`).
-            e.update(no_props=why, props_note=words, threes_note=_wait_note(len(e["threes"]), words))
+            e.update(no_props=why, props_note=words, threes_note=_wait_note(len(e["threes"]), words, sp))
         out_games.append(e)
     # Every scorer pair each game could post, for the report stage (`report_only`): working state.
     if scorer_pairs:
@@ -4185,6 +4350,8 @@ def build(board: dict, sport: str, now=None) -> dict:
             label_tickets(e, sp, index, carried)
     return {"sport": sp, "date": board.get("date") or "", "games": out_games,
             "take_edge": TAKE_EDGE, "leg_floor": LEG_FLOOR, "three_floor": THREE_FLOOR,
+            # How many of each a game of this league posts (`places`), for the pages' words.
+            "per_game": {k: places(k, sp) for k in LOCK_KINDS if k != "scorers" or sp in SCORER_MARKETS},
             **({"two_floor": TWO_FLOOR} if sp in TWO_SPORTS else {}),
             "counts": {"games": len(out_games), "threes": sum(len(x["threes"]) for x in out_games),
                        # Games with no prop priced yet (`props_note`), each kind.
@@ -4365,7 +4532,7 @@ def posted_for(board: dict, game: dict) -> dict:
 POSTED_TICKETS = "_tickets"
 LOCK_KINDS = ("threes", "twos", "scorers")
 LOCK_ENV = "QB_PARLAY_LOCK"
-#: Each kind's places a game.
+#: Each kind's places a game where no rule posts fewer (`places`).
 LOCK_PLACES = {"threes": THREE_PER_GAME, "twos": TWO_PER_GAME, "scorers": SCORER_PER_GAME}
 
 
@@ -4438,7 +4605,7 @@ def hold_posted(x: dict, mine: dict, sport: str = "") -> int:
             # A game's three-leg touchdown parlays have places of their own beside its pairs (TD3_PER_GAME).
             full_up = lambda three: (sum(is_td3(o) for o in out) >= TD3_PER_GAME if three else      # noqa: E731
                                      sum(kind != "scorers" or not is_td3(o) for o in out)
-                                     >= LOCK_PLACES.get(kind, len(was)))
+                                     >= (places(kind, sport) or len(was)))
             for t in x.get(kind) or []:
                 if full_up(kind == "scorers" and is_td3(t)):
                     continue
@@ -4799,6 +4966,12 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                     rush-attempt under, a backup back's yardage, a pass
                     catcher behind an unrated new quarterback; since
                     step AAQ a quarterback's pass-attempt over);
+      argued        our own Edge pick bets against it, or it is one of the
+                    matchup shelf's (`argued_legs`);
+      not_backed    an NBA bet the box scores do not back at its price
+                    (engine/nba/secondlook);
+      last_week     an over on a first-choice player of a club already in the
+                    playoffs, in its last game (engine/stakes);
       other_line    the board's legs carry the player's market and side at
                     another number only;
       matchup_only  a matchup pick's own row and no leg source's
@@ -4865,6 +5038,13 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                  if any(off_parlays(sport, dict(r, **({"_qb_unrated": True}
                                                      if (r.get("qb_card") or {}).get("unrated") else {})),
                                     scan, lead, scrambles) for r in rows)}
+        # …and the ones our own board argues with, or the NBA's second look does not back, off the same rows.
+        argued, look = argued_legs(board), second_look(board, sport)
+        hushed = {k for k, rows in held.items() if argued and any(argued_leg(r, argued) for r in rows)}
+        unbacked = {k for k, rows in held.items() if look and all(look_refuses(look, r) for r in rows)}
+        from . import stakes
+        final = stakes.of_board(board) if sport == "nfl" else {}
+        resting = {k for k, rows in held.items() if final and any(stakes.no_over(final, r) for r in rows)}
         out: dict = {}
         for k in want:
             if k in reads:
@@ -4884,6 +5064,12 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                 fate = "weather"
             elif k in ruled:
                 fate = "our_rule"
+            elif k in hushed:
+                fate = "argued"
+            elif k in unbacked:
+                fate = "not_backed"
+            elif k in resting:
+                fate = "last_week"
             elif k[:3] in loose:
                 fate = "other_line"
             elif k in held:
@@ -4913,7 +5099,7 @@ def _report_note(n_ok: int, n_picks: int, made: dict) -> str:
     REPORT_LEG_FLOOR) and every other prop of the game's the fill could try
     (`tickets_of`) were too few, or none of them fit together."""
     size = int(made.get("size") or 3)
-    spec = _size_spec(size)
+    spec = _size_spec(size, str(made.get("sport") or ""))
     n, wider = len(made[spec["key"]]), int(made.get("wider", n_ok))
     more = max(0, wider - n_ok)
     head = f"{n} of {spec['min']}: " if n else ""
@@ -4972,7 +5158,14 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
              and (_leg_id(l) in picked or float(l.get("p") or 0) >= FILL_OTHER_FLOOR)]
     # The tickets it posted last build first, each while it is still one of these (ZQ, `choose`).
     books = book_ranker(quote_index(board), carried_picks(board), sp)
-    made = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=posted_for(board, game), books=books)
+    from .parlayplan import on
+    wide, kept = on("likeliest"), posted_for(board, game)
+    made = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=kept, books=books, full=wide)
+    # THE TWO-LEG TICKETS (TWO_SPORTS): from the same picks and props, to their own bars, the posted ones first.
+    made2 = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=kept, size=2, books=books, full=wide,
+                       prior_uses=_cap_prior(board, game, sp, made["threes"])) if sp in TWO_SPORTS else None
+    if wide:
+        likeliest_first(sp, game, made, made2, legs + extra, picked, kept, books)
     chosen, n_threes, n_pool = made["threes"], made["threes_fit"], made["pool"]
     mark_deep(chosen, deep)
     x["threes"] = chosen
@@ -4982,7 +5175,8 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
              legs_wider=int(made.get("wider") or 0),
              # The report's own picks among them: a ticket takes two at least (the heartbeat's "few_picks").
              legs_own=int(made.get("wider_own") or 0))
-    if len(chosen) < THREE_MIN and int(made.get("wider_own") or 0) < 2:
+    want_threes = places("threes", sp)
+    if len(chosen) < want_threes and int(made.get("wider_own") or 0) < 2:
         # …and how many of its picks the board prices at any chance (`_picks_priced`).
         x["picks_priced"] = _picks_priced(board, sp, game, want, now)
     else:
@@ -5019,13 +5213,13 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
     # (THREELEG3, `props_note`), as does one short of its three while its props
     # are still to be bought; a prop priced since, and the game is read again.
     waiting = bool(x.get("no_props")) and (not made.get("wider") or (
-        x["no_props"] == PROPS_WAIT and len(chosen) < THREE_MIN))
+        x["no_props"] == PROPS_WAIT and len(chosen) < want_threes))
     if not waiting:
         x.pop("no_props", None)
         x.pop("props_note", None)
     if waiting:
-        x["threes_note"] = _wait_note(len(chosen), x.get("props_note") or "")
-    elif len(chosen) < THREE_MIN:
+        x["threes_note"] = _wait_note(len(chosen), x.get("props_note") or "", sp)
+    elif len(chosen) < want_threes:
         x["threes_note"] = _report_note(n_pool, len(want), made)
         if props_note(sp, game, now)[0] == PROPS_WAIT:
             # Its props bought days ahead (EARLYPROPS1): the books post more as it nears.
@@ -5034,18 +5228,14 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
     else:
         x.pop("threes_note", None)
     if sp in TWO_SPORTS:
-        # THE TWO-LEG TICKETS (TWO_SPORTS): from the same picks and props, to
-        # their own bars, the posted ones first; a game waiting on its props
-        # says so once, under its three-leg tickets.
-        made2 = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=posted_for(board, game), size=2,
-                           books=books, prior_uses=_cap_prior(board, game, sp, chosen))
+        # …a game waiting on its props says so once, under its three-leg tickets.
         mark_deep(made2["twos"], deep)
         x["twos"] = made2["twos"]
         if made2["filled"]:
             x["twos_filled"] = made2["filled"]
         else:
             x.pop("twos_filled", None)
-        if waiting or len(x["twos"]) >= TWO_MIN:
+        if waiting or len(x["twos"]) >= places("twos", sp):
             x.pop("twos_note", None)
         else:
             x["twos_note"] = _report_note(n_pool, len(want), made2)
@@ -5107,7 +5297,7 @@ def report_only(board: dict) -> int:
             x.pop("posted_kept", None)
             x.pop("posted_replaced", None)
             continue
-        _rechoose_scorers(x, mine, pairs.get(game_label(x)), researched)
+        _rechoose_scorers(x, mine, pairs.get(game_label(x)), researched, str(gp.get("sport") or "").lower())
         # THE LOCK (step ABB): what the game posted stays exactly as posted; this build only fills a gap.
         if hold_posted(x, mine, sport=str(gp.get("sport") or "").lower()):
             x["legs_from"] = LEGS_FROM_REPORT
@@ -5120,22 +5310,23 @@ def report_only(board: dict) -> int:
     return n
 
 
-def _rechoose_scorers(x: dict, mine: dict, cands, researched: bool) -> None:
+def _rechoose_scorers(x: dict, mine: dict, cands, researched: bool, sport: str = "") -> None:
     """A game's scorer pairs chosen again with the ones it posted last build first (ZQ, `choose`), from
     every pair it could post this build (``cands``). Never fewer than the build chose; a game short of its
     three says how many it has."""
     if not (mine.get("scorers") and cands):
         return
     trios = scorer_split(x.get("scorers"))[1]            # the three-leg ones are chosen as built
+    n_want = places("scorers", sport)
     # A stand-in stays marked as the leg its research did not pick (LEG_KEYS "filler"), as the build marks it.
     x["scorers"] = [dict(t, legs=[dict(slim(l), **({"filler": True} if l.get("stand_in") else {})) for l in t["legs"]])
-                    for t in choose(cands, SCORER_PER_GAME, rank=scorer_rank(researched),
+                    for t in choose(cands, n_want, rank=scorer_rank(researched),
                                     researched=researched, keep=mine["scorers"])]
     note = str(x.get("scorers_note") or "")
-    if len(x["scorers"]) >= SCORER_PER_GAME:
+    if len(x["scorers"]) >= n_want:
         x.pop("scorers_note", None)
     elif re.match(r"\d+ of \d+: ", note):
-        x["scorers_note"] = f"{len(x['scorers'])} of {SCORER_PER_GAME}: {note.split(': ', 1)[1]}"
+        x["scorers_note"] = f"{len(x['scorers'])} of {n_want}: {note.split(': ', 1)[1]}"
     x["scorers"] += trios
 
 
@@ -5165,7 +5356,7 @@ def as_posted(board: dict, sport: str, x: dict, now=None) -> None:
             x["posted_before"] = True
         if isinstance(mine, dict):
             pairs = board.get(SCORER_PAIRS_KEY) if isinstance(board.get(SCORER_PAIRS_KEY), dict) else {}
-            _rechoose_scorers(x, mine, pairs.get(game_label(x)), sp in RESEARCH_SPORTS)
+            _rechoose_scorers(x, mine, pairs.get(game_label(x)), sp in RESEARCH_SPORTS, sp)
             if hold_posted(x, mine, sport=sp):
                 label_tickets(x, sp, quote_index(board), carried_picks(board))
         hold_until_post(x, sp, now, ready=inactives_ready(board, x, sp), stash=board.setdefault(HELD_KEY, {}))

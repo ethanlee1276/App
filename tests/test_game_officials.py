@@ -58,7 +58,7 @@ def test_a_crew_is_stored_once_per_game_and_the_backfill_reads_only_the_cache():
 
 def test_the_ingest_keeps_the_crew_from_the_summary_it_holds():
     src = (ROOT / "engine" / "sources" / "espnhoops.py").read_text(encoding="utf-8")
-    i = src.index("summary = fetch_summary(g[\"game_id\"], league=league)")
+    i = src.index("summary = fetch_summary(g[\"game_id\"], league=league, **again)")
     block = src[i:i + 900]
     assert "_officials.store(conn, league, g[\"game_id\"], date, _officials.parse(summary))" in block
     assert "officials" in block and "skipped" in block, "a bad crew costs only its own line, never the game"

@@ -36,6 +36,12 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
 
+# THREE OF EACH, AS THIS FILE'S RULES WERE WRITTEN: since the owner's yes of 28 December 2026 engine/parlayplan says how
+# many a game posts and which stay off (tests/test_fewer_parlays_where_the_record_says_so.py holds that).
+import os as _plan_os                                                                       # noqa: E402
+for _rule in ("QB_ONE_PAIR", "QB_FEWER_PARLAYS", "QB_NO_DAY_TD", "QB_NO_BOWL_TD", "QB_NO_ARGUED_LEGS",
+              "QB_LIKELIEST_LEGS"):
+    _plan_os.environ[_rule] = "off"
 from engine import gameparlays as GP, parlayledger as PL, reportbets as RB  # noqa: E402
 
 EG = __import__("test_each_game_gets_its_parlays")                  # the shared fixture (a sibling test file)
@@ -175,7 +181,7 @@ def test_the_pages_carry_the_kind():
     assert 'const title = kind === "three" ? `Three-leg parlay ${n}` : kind === "two" ? `Two-leg parlay ${n}`' in report
     assert '${(tix.scorers || []).length ? "Parlays and pairs" : "Parlays"}' in reportpicks
     gr = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
-    assert '("twos", "Best two-leg parlay", likeliest)' in gr and '_h("Two-leg parlays")' in gr
+    assert '("twos", "Best two-leg parlay", likeliest)' in gr and '_h(many(twos, "Two-leg parlay"))' in gr
     from engine import askbot
     said = " ".join(t["description"] for t in askbot.TOOLS if t["name"] == "our_picks")
     assert "three three-leg and three two-leg player-prop parlays" in said, said

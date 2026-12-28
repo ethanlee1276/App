@@ -93,7 +93,7 @@ NBA_PARTS = {
     # 8 seconds at 10:13 on 9 November, nothing named.
     "history + rosters + injuries": ("_ht", ("week's schedule", "schedule spots", "rosters", "injuries",
                                              "player history", "history context",
-                                             "total norm + minutes window")),
+                                             "total norm + minutes window", "second look")),
     # 5 seconds at 10:13 on 9 November, nothing named.
     "slate + odds + line ledger": ("_ot", ("props", "prop odds", "game lines", "stale-line scan",
                                            "prop tape", "line ledger")),

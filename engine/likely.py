@@ -629,6 +629,7 @@ MIN_RANK_AUC = 0.60
 #: measured and under MIN_RANK_AUC.
 UNMEASURED = "no measured ranking for this market yet"
 UNDER_BAR = "this market ranks under the bar"
+LAST_WEEK = "an over on a first-choice player of a team already in the playoffs, in its last game"
 
 #: A price outside this is a stale quote or a market we have mis-keyed,
 #: not a likelihood — the same guard the touchdown watch uses.
@@ -1248,6 +1249,37 @@ def admissible(row: dict, floor=None, band=None) -> str:
     return ""
 
 
+#: A FAIR PRICE, OR NOT A PICK (28 December 2026; the owner, asked with these numbers: "Yes to everything if it makes
+#: shit better"). A likely pick at a price that needs more than our own chance loses on average by our own number.
+#: Hockey's settled Most Likely picks, 20 October to 27 December, 5,304 of them at -48.7 units: where our chance times
+#: the price came to .99 or better, 2,198 at +44.4 (+25.0 to 28 November, +19.4 after); under it, 3,106 at -93.1
+#: (-19.3 and -73.8). The same split with the prices shuffled inside a day, a market and a side never once did as well
+#: in 300 tries. The NBA's say the same more weakly (watched, not acted on), and football's chances are tied to its
+#: prices, so the rule has nothing to read there.
+#: A pick already posted stays (`held`): the rule is asked of a new one. A row it keeps off goes where the seat caps'
+#: rows go (``cut``), so the reports' parlays and the Pick of the Day still see it.
+#: {league: the least our chance times the decimal price may be}. Switch: QB_LIKELY_VALUE_FLOOR=off.
+VALUE_FLOOR = {"nhl": 0.99}
+VALUE_FLOOR_ENV = "QB_LIKELY_VALUE_FLOOR"
+DEAR_WORDS = "priced above our own number, so not a pick"
+
+
+def too_dear(row: dict, sport: str) -> bool:
+    """Does this row's price need more than our own chance of it (`VALUE_FLOOR`)? False where the league has no such
+    rule, with the switch off, and for a row whose chance or price cannot be read (the other bars ask those)."""
+    import os
+    floor = VALUE_FLOOR.get(str(sport or "").lower())
+    if floor is None or os.environ.get(VALUE_FLOOR_ENV, "on").strip().lower() in ("off", "0", "no", "false"):
+        return False
+    try:
+        odds, prob = float(row.get("odds")), float(row.get("model_prob"))
+    except (TypeError, ValueError):
+        return False
+    if abs(odds) < 100:
+        return False
+    return prob * (1.0 + (odds / 100.0 if odds > 0 else 100.0 / -odds)) < floor - 1e-9
+
+
 def _spread_disagrees(row: dict, sport: str) -> bool:
     """Does this moneyline contradict its own game's posted spread?
 
@@ -1817,6 +1849,11 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
             # turned down today, 95 were for 'no measured ranking for this market yet'"). One line said both, so the
             # census could not say whether a market needs measuring or was measured and failed.
             return _refuse(census, UNMEASURED if rank_auc(sport, market) is None else UNDER_BAR)
+    # A FIRST MAN OF A CLUB ALREADY IN, IN ITS LAST GAME (engine/stakes, 28 December 2026): his under alone.
+    if row.get("no_over"):
+        sides = (sides if sides is not None else frozenset(("over", "under"))) - {"over"}
+        if not sides:
+            return _refuse(census, LAST_WEEK)
     main_side_ok = sides is None or _side(row.get("side")) in sides
     prob = row.get("hit_prob")
     # A SHARP-ANCHORED CARD'S `hit_prob` IS THE SHARP BOOK'S FAIR, and
@@ -1932,8 +1969,8 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
     if rung is not None and held != "main" and leaned != "main" and (
             not main_ok or rung["prob"] > shown):
         return _row_from(row, market, sport, bettable, prob, rung=rung)
-    if not main_side_ok:
-        return _refuse(census, UNDER_BAR)                    # the main line's side is the one still under the bar
+    if not main_side_ok:                                     # the main line's side is the one still under the bar…
+        return _refuse(census, LAST_WEEK if row.get("no_over") else UNDER_BAR)     # …or his club's last game's
     if shown < _floor(floor):
         return _refuse(census, "under the likelihood floor after calibration")
     # CREDIBILITY, AND THIS BOARD HAD NONE. Every other pick path refuses
@@ -3328,6 +3365,15 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
             # what it is through `reserve` and its note; the book is kept
             # clean by `ledger.log_most_likely`, which refuses it.
             out.append(r)
+    # A FAIR PRICE, OR NOT A PICK (VALUE_FLOOR): asked of every new row that cleared the bars, never of a posted one.
+    dear = [r for r in out if hold_key(r) not in held and too_dear(r, sport)]
+    if dear:
+        off = {id(r) for r in dear}
+        out = [r for r in out if id(r) not in off]
+        for r in dear:
+            _refuse(funnel[r.get("kind") or "prop"]["refused"], DEAR_WORDS)
+        if cut is not None:
+            cut.extend(dear)
     out.sort(key=lambda r: -float(r["model_prob"] or 0.0))
     # TWO CAPS, ONE ORDER. Player rows keep LIMIT; game rows keep
     # GAME_LIMIT; the survivors are one list in probability order, so a

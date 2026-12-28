@@ -23,6 +23,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# THREE OF EACH, AS THIS FILE'S RULES WERE WRITTEN: since the owner's yes of 28 December 2026 engine/parlayplan says how
+# many a game posts and which stay off (tests/test_fewer_parlays_where_the_record_says_so.py holds that).
+import os as _plan_os                                                                       # noqa: E402
+for _rule in ("QB_ONE_PAIR", "QB_FEWER_PARLAYS", "QB_NO_DAY_TD", "QB_NO_BOWL_TD", "QB_NO_ARGUED_LEGS",
+              "QB_LIKELIEST_LEGS"):
+    _plan_os.environ[_rule] = "off"
 from engine import gameparlays as GP  # noqa: E402
 
 GAME = {"home": "DAL", "away": "SF", "date": "2099-11-15", "kickoff": "16:25", "spread": 2.5, "total": 47.5}

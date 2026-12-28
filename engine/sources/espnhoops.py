@@ -473,6 +473,12 @@ def _unfinished_copy(cache_name: str) -> bool:
     return any(state(e) in ("pre", "in") for e in events if isinstance(e, dict))
 
 
+def _box_copies(league: str, game_id: str) -> list:
+    """The cache files a game's box score may be kept in: the site API's and each other door's (`_espn_json`)."""
+    stem = f"espn_{league}_box_{game_id}"
+    return [f"{stem}.json"] + [f"{stem}_door{n}.json" for n in range(1, 5)]
+
+
 def _web_base(league: str) -> str:
     return _base(league).replace(ROOT, WEB_ROOT, 1)
 
@@ -512,6 +518,12 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
         (d[0], cache_name.replace(".json", f"_door{n}.json"), d[1], d[2] if len(d) > 2 else DEFAULT_AGENT)
         for n, d in enumerate(doors, 1)]
 
+    def taken(name):
+        try:
+            return _fetch._cache_path(name).stat().st_mtime
+        except OSError:
+            return 0.0
+
     def kept(name, unwrap, fresh):
         path = _fetch._cache_path(name)
         if not path.exists() or (fresh and now - path.stat().st_mtime >= ttl):
@@ -520,7 +532,11 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
             return unwrap(json.loads(path.read_text(encoding="utf-8")))
         except ValueError:
             return None
-    for _u, name, unwrap, _a in tries:
+    # THE NEWEST COPY ANSWERS, whichever door it came through (28 December 2026): a box score read again after its
+    # league's corrections may come through another door than the first copy did, and the first copy, still in its
+    # month, would have answered before it and put the old number back.
+    newest = sorted(tries, key=lambda t: -taken(t[1]))
+    for _u, name, unwrap, _a in newest:
         got = kept(name, unwrap, True)
         if got:
             return got
@@ -541,7 +557,7 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
         _seen(key, 200 if got else "shape", now)
         if got:
             return got
-    for _u, name, unwrap, _a in tries:
+    for _u, name, unwrap, _a in newest:
         got = kept(name, unwrap, False)
         if got:
             return got
@@ -653,7 +669,9 @@ def ingest_day(conn, date: str, league: str = "wnba",
         if not g["completed"] or scores_only:
             continue                       # nothing to log from an unplayed game
         try:
-            summary = fetch_summary(g["game_id"], league=league)
+            # A copy taken before the league finished correcting the day is asked for once more (`copy_is_early`).
+            again = {"ttl": 0} if _fetch.copy_is_early(_box_copies(league, g["game_id"]), date) else {}
+            summary = fetch_summary(g["game_id"], league=league, **again)
         except DataUnavailable as exc:
             result["skipped"].append(f"{league} box {g['game_id']}: {exc}")
             continue
