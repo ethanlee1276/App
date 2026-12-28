@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 00:44 UTC · The main chat · a tap on a parlay says why it was picked
+
+The owner: "you should be able to click on these parlays and when you do it will give you a more in depth reasoning".
+
+- **What a user sees:** a tap on any card on the Parlays page, or its "Why this parlay", opens each leg's reasons, why the
+  legs go together (what one does for another, our chance of all of them beside the legs taken apart, the game it needs)
+  and what could go wrong. All of it already came with the ticket; no new picks and no new chances.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 00:42 UTC · The main chat · a started parlay shows its legs live on the Parlays page
 
 The owner: a leg "should be marked red if one of the legs has lost already or green if one of the legs has won already and

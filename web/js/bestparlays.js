@@ -228,11 +228,58 @@ function bpCardHTML(row, n, kind, sport) {
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
+    ${bpWhyHTML(t)}
     ${against.length ? `<p class="bp-why">${e.tier === "strong" ? "One check against it" : "Against it"}: ${escapeHtml(against.join("; "))}.</p>` : ""}
     <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
       what: `${size} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span>${
       g ? `<button type="button" class="btn ghost bp-open" data-gid="${escapeAttr(gameId(g))}">Open the game and its report</button>` : ""}</div>
   </article>`;
+}
+
+/* WHY THIS PARLAY, ON A TAP (28 December 2026; the owner: "you should be able to click on these parlays and when you do it
+   will give you a more in depth reasoning on why the legs themselves work along side why the legs work with each other").
+   All of it came with the ticket: each leg's reasons (``why``, as its report lists them), what one leg does for another
+   (``links``, engine/gameparlays.pair_link), the kind of game it needs and how likely the lines make it, and what our chance
+   of the whole ticket is beside the legs taken apart. A tap anywhere on the card but its own buttons opens it. */
+const _bpWhyOpen = new Set();
+function bpTogetherWords(t) {
+  const out = (t.links || []).map((x) => String(x)).filter(Boolean);
+  const games = bpLegGames(t).filter(Boolean).length, joint = Number(t.joint), alone = Number(t.independent);
+  if (games > 1 && games === (t.legs || []).length) {
+    out.push("Each leg is from a different game, so one going wrong does not drag the others down with it.");
+  }
+  if (joint > 0 && alone > 0) {
+    const a = bpPct(joint), b = bpPct(alone), n = t.legs.length, all = n === 2 ? "both" : `all ${n}`;
+    out.push(a === b ? `We give ${all} legs ${a} together, the same as if they had nothing to do with each other.`
+      : joint > alone ? `They help each other: ${all} hit ${a} of the time by our numbers, up from ${b} if they had nothing to do with each other.`
+      : `They get in each other’s way a little: ${all} hit ${a} of the time by our numbers, down from ${b} if they had nothing to do with each other.`);
+  }
+  if (t.script) out.push(`The game it needs: ${t.script}${t.script_chance != null ? `, about ${bpPct(t.script_chance)} likely by the lines` : ""}.`);
+  if (t.class_why) out.push(String(t.class_why));
+  return out;
+}
+function bpWhyHTML(t) {
+  const list = (xs) => `<ul>${xs.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+  const legs = (t.legs || []).map((l) => `<h4>${bpLegWords(l)} <span>${bpPct(l.p)}</span></h4>${
+    (l.why || []).length ? list(l.why.map(String)) : `<p>Our numbers alone picked this one: no written reason came with it.</p>`}`).join("");
+  const together = bpTogetherWords(t), risks = (t.caveats || []).map(String).filter(Boolean);
+  const key = (t.legs || []).map((l) => [l.player, l.market, l.side, l.line, l.sgpx_game || ""].join("|")).join("+");
+  return `<details class="bp-more-why" data-bp-why="${escapeAttr(key)}"${_bpWhyOpen.has(key) ? " open" : ""}>
+    <summary>Why this parlay</summary>
+    <h3>Why each leg</h3>${legs}
+    ${together.length ? `<h3>Why they go together</h3>${list(together)}` : ""}
+    ${risks.length ? `<h3>What could go wrong</h3>${list(risks)}` : ""}</details>`;
+}
+function bpWhyBind(host) {
+  host.querySelectorAll("[data-bp-why]").forEach((el) => {
+    const card = el.closest(".bp-card"), key = el.dataset.bpWhy;
+    el.addEventListener("toggle", () => { if (el.open) _bpWhyOpen.add(key); else _bpWhyOpen.delete(key); });
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("button, a, summary, input, select, .bp-more-why, .bp-bet, .betit")) return;
+      if (String(window.getSelection ? window.getSelection() : "")) return;      // words being copied
+      el.open = !el.open;
+    });
+  });
 }
 
 /* SGPX ON THE RANKED PAGE (engine/sgpx, steps ACI and ACM; Ethan, 22 November: "make sure the spgx are layed out on
@@ -363,11 +410,12 @@ function bpSgpxCardHTML(row, n) {
           ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span>${going ? `<span class="bp-live" data-bp-live="${at[i]}"></span>` : ""}</li>`).join("")}</ol>
-    ${going ? `<p class="bp-stands" data-bp-stands="${at.join(",")}"></p>${bpGoingHTML(state.data, t)}</article>` : `<p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
+    ${going ? `<p class="bp-stands" data-bp-stands="${at.join(",")}"></p>${bpGoingHTML(state.data, t)}${bpWhyHTML(t)}</article>` : `<p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
     ${(t.caveats || []).length ? `<p class="bp-why">${escapeHtml(String(t.caveats[0]))}.</p>` : ""}
+    ${bpWhyHTML(t)}
     <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
       what: `${title} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span></div>
   </article>`}`;
@@ -575,6 +623,7 @@ async function renderBestParlays() {
         <div class="es-sub">${escapeHtml(foot ? `${foot}.` : "The game reports post their parlays with the board; they land here, ranked, as it builds.")}</div></div>`;
   bindSubtabs(host);
   bpLive();
+  bpWhyBind(host);
   if (typeof revealChildren === "function") revealChildren(host);
   // Each card's Bet it button, the report's own (js/report.js parlayBet), once that file is in.
   if (_bpBet.length && typeof loadReport === "function") loadReport().then((R) => {
