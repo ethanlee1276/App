@@ -317,7 +317,8 @@ def test_the_notice_says_how_to_stay_off_and_both_changes_share_a_day():
 def _node(js):
     if not shutil.which("node"):
         return None
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
+    # By its standard input: a script as one argument stops at 128 KB, and the desk's page is past it.
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads(out.stdout.strip().splitlines()[-1])
 
@@ -403,7 +404,7 @@ def test_the_owner_page_draws_what_it_is_sent_and_refuses_everybody_else():
     if got is None:
         print("  SKIP node not installed"); return
     page, card = got["page"], got["card"]
-    assert 'id="od-who"' in page and page.index('id="od-who"') < page.index("A notice to everybody"), \
+    assert 'id="od-who"' in page and page.index('id="od-who"') < page.index("A notice to everybody</h2>"), \
         "Who's on now is the desk's first card"
     assert "@SharpSam" in card and "KC @ DEN" in card and "· live" in card, card[:600]
     assert "Sam &lt;b&gt;" in card and "Sam <b>" not in card, "a name is escaped"

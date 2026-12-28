@@ -379,6 +379,13 @@ desk's prefs), one stops it. It goes out like the others, 60 a day between 10 AM
 and 8 PM Eastern, and never while the policy does not say what it says. The days
 before the record are counts from what is kept anyway, marked as such.
 
+**The top of the desk (2026-12-28).** "Who needs you today" is a line each,
+only when somebody is in it, for a payment that failed, a trial in its last
+three days, reports nobody has answered and accounts made since the owner's
+last look; a tap shows exactly those people in the list. Above it, every card
+on the desk by name, to jump to: the row is read off the cards, so a new card
+is in it by itself.
+
 ## Where the code is
 
 | | |

@@ -230,7 +230,7 @@ def test_the_page_puts_who_it_is_first():
     assert "@TheBoss" not in html and "All <b>3</b>" in html and "Yours <b>1</b>" in html, "the owner's own are under Yours alone"
     assert "@TheBoss" in mine and "@courtside" not in mine and "in none of the desk’s numbers" in mine
     # One Accounts card near the top; the numbers keep a card of their own below.
-    assert desk.index('id="od-acct"') < desk.index("Every account") < desk.index("Accounts in numbers") and desk.count("Every account") == 1
+    assert desk.index('id="od-acct"') < desk.index("Every account") < desk.index("Accounts in numbers</h2>") and desk.count("Every account") == 1
     assert "Accounts names everybody who has an account" in " ".join(desk.split())
 
 

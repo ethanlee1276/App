@@ -1408,6 +1408,41 @@ function odNeedsHTML(needs) {
     needs.map((p) => `<li><b>${escapeHtml(p.title || "")}</b><span>${escapeHtml(p.body || "")}</span></li>`).join("")}</ul></section>`;
 }
 
+/* WHO NEEDS YOU TODAY, out of the list the desk already has: a charge that
+   did not go through, a trial in its last three days, a report nobody has
+   answered, who joined since your last look. A line is there only when there
+   is somebody in it, named as the list names them, with the number the list
+   itself gives; a tap goes to them. Your own accounts are never in it. */
+const OD_TODAY = ["failing", "ending", "reports", "new"];
+function odTodayHTML(d) {
+  const acc = _oa.acc || {}, theirs = oaAll().filter((a) => !a.own);
+  const line = (key, n, word, who) => (n ? `<li><button type="button" class="od-ask" data-od-today="${key}"><b>${odN(n)}</b><span>${word}${
+    who ? `<small>${who}</small>` : ""}</span></button></li>` : "");
+  const lines = OD_TODAY.map((key) => {
+    if (key === "reports") return line(key, d.reports && d.reports.open_n, "Reports to review", "");
+    const [, word, pick] = OD_FILTERS.find((f) => f[0] === key), who = theirs.filter(pick);
+    const said = acc.names ? who.slice(0, 3).map((a) => escapeHtml(oaWho(a))).join(", ") + (who.length > 3 ? ` and ${odN(who.length - 3)} more` : "") : "";
+    return line(key, who.length, key === "new" ? "New since your last look" : word, said);
+  }).join("");
+  return lines ? `<section class="od-card" id="od-today" aria-label="Who needs you today"><h2 class="od-h">Who needs you today</h2><ul class="od-asks">${
+    lines}</ul></section>` : "";
+}
+
+/* A desk of twenty cards is a long way down on a phone: every card by name
+   across the top, read off the cards themselves, so a new one is there too.
+   The two that say who needs you are the first thing under it already. */
+function odJumpHTML(cards) {
+  const names = [...cards.matchAll(/<section class="od-card[^>]*><h2 class="od-h">([^<]+)/g)].map((m) => m[1].trim());
+  return `<nav class="od-jump" aria-label="Jump to a card">${names.map((w, i) => (/needs you/i.test(w) ? ""
+    : `<button type="button" class="od-chip" data-od-jump="${i}">${w}</button>`)).join("")}</nav>`;
+}
+const odCards = () => [...document.getElementById("owner-body").querySelectorAll(".od-card")];
+function odGoTo(card) {
+  const behavior = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  if (card === "top") window.scrollTo({ top: 0, behavior });
+  else if (card && card.scrollIntoView) card.scrollIntoView({ block: "start", behavior });
+}
+
 /* The one tool that reaches everybody: a notice across the top of every page. */
 function odNoticeHTML(n) {
   const on = n && n.text;
@@ -1752,7 +1787,7 @@ function odHTML(d) {
   // Reports waiting go near the top; with none they sit beside the room.
   const waiting = !!(d.reports && d.reports.open_n);
   const reps = odReportsHTML(d.reports);
-  return `${odNeedsHTML(d.needs)}<section class="od-card od-who" id="od-who" aria-label="Who’s on now">${odWhoInner(d.now)}</section>
+  const cards = `${odNeedsHTML(d.needs)}${odTodayHTML(d)}<section class="od-card od-who" id="od-who" aria-label="Who’s on now">${odWhoInner(d.now)}</section>
     ${odSeenHTML(d.seen)}${odHoursHTML(d.hours, d.prefs)}
     <section class="od-card od-acct" id="od-acct" aria-label="Accounts">${oaInner()}</section>
     ${odNoticeHTML(d.notice)}${waiting ? reps : ""}${odPicksHTML(d.picks)}${odTicketsHTML(d.tickets)}${odSportsHTML(d.sports)}${
@@ -1760,11 +1795,13 @@ function odHTML(d) {
       odAccountsHTML(d.accounts)}
     ${odHealthHTML(d.health)}${odWeeklyHTML(d.weekly, d.day)}${odBackupsHTML(d.health && d.health.backups)}${odSecurityHTML(d.health && d.health.security)}${
       odMailHTML(d.health && d.health.mail)}${odRoomHTML(d.community)}${waiting ? "" : reps}${
-      odMorningHTML(d.morning, d.prefs)}${odRunNextHTML(d.run_next)}${odExportsHTML()}${odKitHTML()}${odSwitchesHTML(d.switches, d.alerts)}
+      odMorningHTML(d.morning, d.prefs)}${odRunNextHTML(d.run_next)}${odExportsHTML()}${odKitHTML()}${odSwitchesHTML(d.switches, d.alerts)}`;
+  return `${odJumpHTML(cards)}${cards}
     <p class="od-foot">Only this account can open this page. Your own accounts, and the phones and computers you are signed in on, are in
       none of its counts. Who’s on now names only the members the Privacy Policy’s notice has reached who left “Show me in Who’s on now”
       on. ${_oa.acc && _oa.acc.names ? "Accounts names everybody who has an account, for support, the Terms and looking after memberships, and shows the rest of an account when you open it;"
-        : "Accounts shows who an account is one at a time, for support and the Terms; the list of every account names each by its number alone, and"} everything else here is a count or the business’s own number.</p>`;
+        : "Accounts shows who an account is one at a time, for support and the Terms; the list of every account names each by its number alone, and"} everything else here is a count or the business’s own number.</p>
+    <button type="button" class="od-chip od-top" data-od-jump="top">Back to the top</button>`;
 }
 
 function odSeenDraw() {
@@ -1910,6 +1947,22 @@ document.addEventListener("click", (e) => {
       return;
     }
     oaAct(key);
+    return;
+  }
+  const jump = t && t.closest("[data-od-jump]");
+  if (jump) {
+    odGoTo(jump.dataset.odJump === "top" ? "top" : odCards()[Number(jump.dataset.odJump)]);
+    return;
+  }
+  const ask = t && t.closest("[data-od-today]");
+  if (ask) {
+    const key = ask.dataset.odToday;
+    if (key === "reports") { odGoTo(odCards().find((c) => /^\s*Reports to review/.test(c.textContent))); return; }
+    _oa.q = "";
+    _oa.list = null;
+    odShow(key);
+    oaDraw();
+    odGoTo(document.getElementById("od-acct"));
     return;
   }
   const dayOf = t && t.closest("[data-od-day]");
