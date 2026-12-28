@@ -8411,7 +8411,7 @@ function gameMarketsHTML(g, opts) {
     ${cell(o.mlb ? "Run line" : "Spread", spTxt(homeSp == null ? null : -homeSp), spTxt(homeSp))}
     ${cell("ML", ml(awayMl), ml(homeMl))}
     ${cell("Total", total != null ? `O ${total.toFixed(1)}` : "—", total != null ? `U ${total.toFixed(1)}` : "—")}
-  </div>${o.open && !L ? lineOpenHTML(g, spTxt) : ""}`;
+  </div>${o.open && !L ? lineOpenHTML(g, spTxt, homeSp, total) : ""}`;
 }
 
 /* WHERE THE LINE OPENED (engine/lineopen). Ethan, 2026-09-28, on what the
@@ -8420,7 +8420,7 @@ function gameMarketsHTML(g, opts) {
    grid only (o.open) — the Home card stays the three columns. With the
    money split on the game it also says when the spread moved AGAINST the
    money — toward the side holding the minority of it. A note, not a pick. */
-function lineOpenHTML(g, spTxt) {
+function lineOpenHTML(g, spTxt, shownSp, shownTot) {
   const lo = g && g.line_open;
   if (!lo || (lo.spread_home == null && lo.total == null)) return "";
   const sp = lo.spread_home != null ? Number(lo.spread_home) : null;
@@ -8432,17 +8432,20 @@ function lineOpenHTML(g, spTxt) {
      06:07)" read as codes. The move says which way, as the report does
      (spread_move under 0 is toward the home side), and the first price
      its day. */
-  const moved = [];
-  if (lo.spread_move) {
-    moved.push(`the spread moved ${Math.abs(lo.spread_move).toFixed(1)} toward ${
-      escapeHtml(lo.spread_move < 0 ? g.home : g.away)}`);
-  }
-  if (lo.total_move) moved.push(`the total is ${lo.total_move > 0 ? "up" : "down"} ${Math.abs(lo.total_move).toFixed(1)}`);
+  // To the number drawn above it, else the board's own move, else a started game's close. "Unchanged" only of a move
+  // we know (28 December 2026: 14 of 15 started games said it of a line that had moved).
+  const c = lo.close || {}, moved = [];
+  const mv = (shown, m, k) => { const to = shown != null ? shown : m == null ? c[k] : null;
+    return lo[k] != null && to != null ? Number(to) - Number(lo[k]) : m != null ? Number(m) : null; };
+  const dS = mv(shownSp, lo.spread_move, "spread_home"), dT = mv(shownTot, lo.total_move, "total");
+  if (dS) moved.push(`the spread moved ${Math.abs(dS).toFixed(1)} toward ${escapeHtml(dS < 0 ? g.home : g.away)}`);
+  if (dT) moved.push(`the total is ${dT > 0 ? "up" : "down"} ${Math.abs(dT).toFixed(1)}`);
   const day = lo.since ? formatGameDate(String(lo.since)) : "";
   const since = day ? ` <span class="mini">(first priced ${escapeHtml(day)})</span>` : "";
   const rlm = lo.against_money;
-  return `<p class="gc-mk-open"><b>Opened</b> ${bits.join(" · ")}${since} · ${
-    moved.length ? `since then ${moved.join(" and ")}` : "unchanged"}</p>${rlm ? `<p class="gc-mk-rlm">The spread moved ${
+  return `<p class="gc-mk-open"><b>Opened</b> ${bits.join(" · ")}${since}${
+    moved.length ? ` · ${lo.close ? "by the start" : "since then"} ${moved.join(" and ")}`
+      : dS == null && dT == null ? "" : " · unchanged"}</p>${rlm ? `<p class="gc-mk-rlm">The spread moved ${
       Math.abs(Number(rlm.delta)).toFixed(1)} toward ${escapeHtml(teamName(rlm.toward === "home" ? g.home : g.away))} while ${
       Math.round(Number(rlm.money_share) * 100)}% of the money was on ${escapeHtml(teamName(rlm.money_on === "home" ? g.home : g.away))} — the books moved against the money.</p>` : ""}`;
 }
