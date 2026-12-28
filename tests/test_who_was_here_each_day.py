@@ -396,7 +396,8 @@ def test_the_desk_has_the_fortnight():
 STUBS = """
   const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const escapeAttr = escapeHtml; const safeHref = escapeHtml; const toneOf = () => "";
-  const tzTime = (ms, o) => new Date(ms).toLocaleTimeString("en-US", { ...o, timeZone: "America/New_York" });
+  // As the site's own clock does (app.js tzTime): the zone the reader chose, unless the one asking names another.
+  const tzTime = (ms, o) => new Date(ms).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", ...o });
   const document = { addEventListener() {}, getElementById() { return null; } };
 """
 
