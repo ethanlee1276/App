@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 00:56 UTC · The main chat · the game chat shows only on a live game's page
+
+The owner, with the bar over the home page: "the game chat should only be shown on the live page and when on a live game".
+
+- **What a user sees:** the chat bar and the chat card are on a game's page while it is being played, and nowhere else.
+  Before a game its page keeps "Remind me"; after it, the fans' player of the game vote keeps a card of its own while it
+  is open. A link into a room still opens it.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 00:44 UTC · The main chat · photos and the right club names on a tapped calendar day
 
 - **What a user sees:** a tapped day's parlays on the Record's calendar wear their players' photos, and a hockey ticket

@@ -148,7 +148,7 @@ def _run():
                       window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'}); })()""")
                     page.wait_for_timeout(900)
                     rows = [page.evaluate(SEE)]
-                    if state == "final":
+                    if state == "live":
                         page.click("#sb-grip")
                         page.wait_for_timeout(700)
                         rows.append(page.evaluate(SEE))
@@ -172,19 +172,21 @@ def test_in_a_browser_on_the_open_duo():
         return
     got, errs = _run()
     assert not errs, errs
-    final, slid = got["final"]
+    final = got["final"][0]
     assert not final["park"] and not final["last"] and final["leaders"], ("a final is its record", final)
-    live = got["live"][0]
+    live, slid = got["live"]
+    # Only while the game is on (28 December 2026, the owner: "the game chat should only be shown ... on a live game").
+    assert final["fab"] is None, ("no chat bar over a finished game", final)
     # A game being played keeps its last play; its one field is the strip
     # under the score, no photograph (2026-11-15: "remove this since we have
     # the other field").
     assert not live["park"] and live["last"], ("a game being played: its last play, and no photograph", live)
-    for row in (final, slid, live):
+    for row in (slid, live):
         fab = row["fab"]
-        assert fab, ("the chat bar is up on a game the live loop keeps", row)
+        assert fab, ("the chat bar is up on a game being played", row)
         assert row["h"] - fab["bottom"] <= 16, ("at the foot, not 84px up for a tab bar that is not drawn", row)
         assert fab["right"] <= row["w"] - 8, row
-    assert final["fab"]["left"] >= final["sbRight"], ("beside the menu, not over it", final)
+    assert live["fab"]["left"] >= live["sbRight"], ("beside the menu, not over it", live)
     assert slid["hidden"] and slid["fab"]["left"] <= 12, ("the menu slid away, the bar takes the width", slid)
 
 

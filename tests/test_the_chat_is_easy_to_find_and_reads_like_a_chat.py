@@ -52,7 +52,7 @@ def test_the_card_and_the_bar_say_who_is_here_and_what_was_said():
     fn = CHAT[CHAT.index("function chatEntryPaint("):]
     fn = fn[:fn.index("\n}\n")]
     # Held back with the page while "Watching on TV" is on (chatReady).
-    assert "CH.msgs.filter((m) => m.body && chatReady(m)).slice(-3)" in fn and "watching" in fn and "Join</span>" in fn
+    assert "CH.msgs.filter((m) => m.body && chatReady(m)).slice(-3)" in fn and "watching" in fn and '${on ? "Join" :' in fn
     assert "chEsc(String(m.body).slice(0, 90))" in fn and "chEsc((m.by || {}).handle" in fn
     assert 'document.body.classList.toggle("gch-card-in"' in fn
     fab = CHAT[CHAT.index("function chatFab("):CHAT.index("function chatEntryPaint(")]
@@ -72,7 +72,7 @@ def test_the_card_is_one_button_kept_across_redraws():
     fn = fn[:fn.index("\n}\n")]
     assert "if (!CH.card) {" in fn and 'CH.card.addEventListener("click", () => chatOpen({}));' in fn
     assert "if (CH.cardHTML !== html) { CH.cardHTML = html; CH.card.innerHTML = html; }" in fn
-    assert "if (CH.card.parentNode !== slot) slot.replaceChildren(CH.card);" in fn
+    assert "if (CH.card.parentNode !== slot) slot.prepend(CH.card);" in fn
     assert "slot.innerHTML" not in fn, "the card is never rebuilt from a string"
     fab = CHAT[CHAT.index("function chatFab("):CHAT.index("function chatEntryPaint(")]
     assert "if (f._html !== html) { f._html = html; f.innerHTML = html; }" in fab

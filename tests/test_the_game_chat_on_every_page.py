@@ -66,12 +66,12 @@ def test_every_game_page_mounts_it():
 
 
 def test_the_button_stays_on_game_pages_and_the_sheet_may_open_from_live():
-    assert 'const chatOnGame = () => state.view === "pbp" || state.view === "game";' in CHAT
+    assert 'const chatOnGame = () => (state.view === "pbp" || state.view === "game")' in CHAT
     assert 'return !(chatOnGame() || state.view === "live");' in CHAT
     fab = _fn(CHAT, "chatFab")
     # …and its class goes with it (chatFabMark, for chat.css's room at the
     # foot of the game page — 2026-10-31, no :has() on the body).
-    assert "if (!chatOnGame() || !CH.room) { if (f) f.remove(); chatFabMark(); return; }" in fab
+    assert "if (!chatOnGame() || !CH.room || !chatGameOn()) { if (f) f.remove(); chatFabMark(); return; }" in fab
 
 
 def test_every_play_row_carries_its_thread():
@@ -276,6 +276,20 @@ def test_in_a_browser_the_chat_opens_reacts_and_sends():
                               " view: (document.querySelector('.view.active') || document.body).innerText.slice(0, 300) }; })()")
             assert seen["off"], ("the card scrolled away", seen)
             p.wait_for_selector("#gch-fab", timeout=5000)
+            # ONLY WHILE THE GAME IS ON, AND ONLY ON ITS PAGE (28 December 2026; the owner, with the bar over the home
+            # page: "the game chat should only be shown on the live page and when on a live game").
+            up = "[!!document.getElementById('gch-fab'), !!document.querySelector('.gch-entry')]"
+            for word in ("final", "scheduled"):
+                assert p.evaluate(f"(CH.d.live.state = '{word}', chatFab(), {up})") == [False, False], word
+            # A final with its vote open keeps that card, by its own name, and no bar.
+            assert p.evaluate("(CH.d.live.state = 'final', CH.potg = { open: true, mine: null, options: [{ name: 'A' }] }, chatFab(), "
+                              "[!!document.getElementById('gch-fab'), document.querySelector('.gch-entry-h').textContent])") == [
+                False, "Player of the game9 watchingVote"]
+            assert p.evaluate(f"(CH.potg = null, CH.d.live.state = 'live', chatFab(), {up})") == [True, True], "back when it is on"
+            # A game page's last redraw landing once the reader is on the home page: state.view has not caught up.
+            left = p.evaluate("""() => { const was = CH.d; history.replaceState(null, '', '#recommended');
+              const on = () => !!document.getElementById('gch-fab'); chatMount('nfl', '401', was); return [state.view, on()]; }""")
+            assert left == ["pbp", False], left
             assert not errs, errs
             b.close()
     finally:

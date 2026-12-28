@@ -700,7 +700,15 @@ function chatReset() {
 
 /* Off a game page, the button goes; off the Live tab too (where a play's
    bubble can open a thread), the sheet goes and the clock stops. */
-const chatOnGame = () => state.view === "pbp" || state.view === "game";
+// The address must agree: on a computer the page switch runs through a view transition, so a game page's last redraw can
+// come with state.view still on the game and the reader already on the home page, and it put the bar up there.
+const chatOnGame = () => (state.view === "pbp" || state.view === "game")
+  && (typeof location === "undefined" || !location.hash || /^#(pbp|game)\b/.test(location.hash));
+/* ONLY WHILE THE GAME IS ON (28 December 2026; the owner: "the game chat should only be shown on the live page and when on
+   a live game"): the bar at the foot and the card under the score are for a game being played. Before it the slot keeps
+   its reminder, and after it the fans' player of the game while that vote is open; a link into a room still opens it. */
+const chatGameOn = () => ((CH.d || {}).live || {}).state === "live";
+const chatVoteOn = () => !!(CH.potg && CH.potg.open && (CH.potg.options || []).length);
 function chatGone() {
   return !(chatOnGame() || state.view === "live");
 }
@@ -929,7 +937,7 @@ function chatLast() {
 function chatFab() {
   let f = document.getElementById("gch-fab");
   chatEntryPaint();
-  if (!chatOnGame() || !CH.room) { if (f) f.remove(); chatFabMark(); return; }
+  if (!chatOnGame() || !CH.room || !chatGameOn()) { if (f) f.remove(); chatFabMark(); return; }
   if (!f) {
     f = document.createElement("button");
     f.type = "button";
@@ -963,15 +971,21 @@ function chatFab() {
 function chatEntryPaint() {
   const slot = document.querySelector(".gch-entry-slot");
   if (!slot) return;
+  const on = chatGameOn();
+  if (!on && !chatVoteOn()) {
+    if (CH.card) CH.card.remove();
+    chatBellPaint(slot);
+    return;
+  }
   const rows = CH.msgs.filter((m) => m.body && chatReady(m)).slice(-3);
   const d = CH.d || {}, v = CH.votes;
   const total = v ? (v.away || 0) + (v.home || 0) : 0;
   const pct = (x) => (total ? Math.round((100 * x) / total) : 50);
   const poll = v && total && d.home && d.away ? `<div class="gch-entry-poll"><span>${chEsc(d.away)} ${pct(v.away || 0)}%</span>
       <span class="gch-entry-bar" style="--gch-away:${pct(v.away || 0)}%"></span><span>${pct(v.home || 0)}% ${chEsc(d.home)}</span></div>` : "";
-  const html = `<span class="gch-entry-h"><span class="gch-entry-ico">${chatIcon()}</span><b>Game chat</b>${
+  const html = `<span class="gch-entry-h"><span class="gch-entry-ico">${chatIcon()}</span><b>${on ? "Game chat" : "Player of the game"}</b>${
         CH.here > 1 ? `<span class="gch-entry-live"><i></i>${CH.here} watching</span>` : ""}<span class="gch-entry-go">${
-        CH.unread ? `${CH.unread} new · ` : ""}Join</span></span>
+        on && CH.unread ? `${CH.unread} new · ` : ""}${on ? "Join" : CH.potg.mine == null ? "Vote" : "See the vote"}</span></span>
       <span class="gch-entry-msgs">${rows.length ? rows.map((m) => {
         const c = Math.abs(Number((m.by || {}).color || 0)) % 8;
         return `<span class="gch-entry-m"><b class="gch-c${c}">@${chEsc((m.by || {}).handle || "")}</b> ${chEsc(String(m.body).slice(0, 90))}</span>`;
@@ -992,7 +1006,7 @@ function chatEntryPaint() {
     }
   }
   if (CH.cardHTML !== html) { CH.cardHTML = html; CH.card.innerHTML = html; }
-  if (CH.card.parentNode !== slot) slot.replaceChildren(CH.card);
+  if (CH.card.parentNode !== slot) slot.prepend(CH.card);
   chatBellPaint(slot);
 }
 
