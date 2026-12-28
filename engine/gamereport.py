@@ -5654,7 +5654,8 @@ def sec_parlays(c: Ctx) -> dict | None:
     word on same-game parlays."""
     from .gameparlays import card, numbered, scorer_split
     gp = _game_parlays(c)
-    many = lambda items, word: f"{word}s" if len(items) > 1 else word        # noqa: E731 — "Two-leg parlay" for one
+    # A word over several; one alone is named by its own card (28 December: the same words twice, one under the other).
+    over = lambda items, word: [_h(f"{word}s")] if len(items) > 1 else []    # noqa: E731
     if not gp:
         return None
     if gp.get("no_props") and not any(gp.get(k) for k in ("threes", "twos", "scorers")):
@@ -5669,7 +5670,7 @@ def sec_parlays(c: Ctx) -> dict | None:
     blocks = []
     threes = [card(t, i, "three", c.sport) for i, t in numbered(gp.get("threes"))]
     if threes:
-        blocks += [_h(many(threes, "Three-leg parlay")), {"type": "parlays", "kind": "three", "items": threes}]
+        blocks += over(threes, "Three-leg parlay") + [{"type": "parlays", "kind": "three", "items": threes}]
         # HOW THEY PLAY TOGETHER (step AIE): a leg on two or more of them.
         blocks += [_p(n) for n in shared_leg_notes(gp.get("threes") or [], [x["title"] for x in threes])]
         if gp.get("threes_note"):
@@ -5683,7 +5684,7 @@ def sec_parlays(c: Ctx) -> dict | None:
     # THE TWO-LEG PARLAYS (basketball's since ZT, every league's since 20 November).
     twos = [card(t, i, "two", c.sport) for i, t in numbered(gp.get("twos"))]
     if twos:
-        blocks += [_h(many(twos, "Two-leg parlay")), {"type": "parlays", "kind": "two", "items": twos}]
+        blocks += over(twos, "Two-leg parlay") + [{"type": "parlays", "kind": "two", "items": twos}]
         blocks += [_p(n) for n in shared_leg_notes(gp.get("twos") or [], [x["title"] for x in twos])]
         if gp.get("twos_note"):
             blocks.append(_p(gp["twos_note"]))
@@ -5692,8 +5693,8 @@ def sec_parlays(c: Ctx) -> dict | None:
     duos, trios = scorer_split(gp.get("scorers"))
     pairs = [card(t, i, "scorers", c.sport) for i, t in numbered(duos)]
     if pairs:
-        blocks += [_h(many(pairs, "Touchdown pair" if c.sport in ("nfl", "cfb") else "Scorer pair")),
-                   {"type": "parlays", "kind": "scorers", "items": pairs}]
+        blocks += over(pairs, "Touchdown pair" if c.sport in ("nfl", "cfb") else "Scorer pair")
+        blocks += [{"type": "parlays", "kind": "scorers", "items": pairs}]
         blocks += [_p(n) for n in shared_leg_notes(duos, [x["title"] for x in pairs])]
         if gp.get("scorers_note"):
             # Fewer than three: why, under the ones it made.
@@ -5702,8 +5703,8 @@ def sec_parlays(c: Ctx) -> dict | None:
         blocks.append(_p(gp["scorers_note"]))
     if trios:
         three = [card(t, i, "scorers", c.sport) for i, t in numbered(trios)]
-        blocks += [_h(many(three, "Three-leg touchdown parlay")),
-                   _p("Long shots, posted only when a game's total is high enough for this many touchdowns: "
+        blocks += over(three, "Three-leg touchdown parlay")
+        blocks += [_p("Long shots, posted only when a game's total is high enough for this many touchdowns: "
                       "they miss far more often than they hit, so keep the bet small."),
                    {"type": "parlays", "kind": "scorers3", "items": three}]
         blocks += [_p(n) for n in shared_leg_notes(trios, [x["title"] for x in three])]

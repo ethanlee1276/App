@@ -2,8 +2,9 @@
 """THE ONLY PARLAY OF ITS KIND HAS NO NUMBER (28 December 2026).
 
 A game went from three parlays of each kind to one (engine/parlayplan). "Three-leg parlay 1" under the heading "Three-leg
-parlays" then promised a second that is not there. One of a kind reads "Three-leg parlay", under that word alone; two or
-more keep their numbers, as every ticket posted before the change still has them.
+parlays" then promised a second that is not there. One of a kind reads "Three-leg parlay" on its own card, with no heading
+saying the same words over it; two or more keep their numbers, as every ticket posted before the change still has them.
+A game that posts one scorer pair and has none says "No touchdown pair", not "0 of 1".
 
 Run: python3 tests/test_the_only_parlay_of_its_kind_has_no_number.py
 """
@@ -15,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
 
 os.environ["QB_LEGFIT"] = "off"
 from engine import gamereport as GR                                      # noqa: E402
@@ -47,7 +49,7 @@ def _section(*counts):
 def test_one_of_each_reads_as_one():
     blocks = _section(1, 1, 1)
     heads = [b["text"] for b in blocks if b.get("type") == "h"]
-    assert heads == ["Three-leg parlay", "Two-leg parlay", "Touchdown pair"], heads
+    assert heads == [], ("one card's own title says it", heads)
     titles = [t["title"] for b in blocks if b.get("type") == "parlays" for t in b["items"]]
     assert titles == ["Three-leg parlay", "Two-leg parlay", "Touchdown pair"], titles
 
@@ -91,7 +93,7 @@ def test_the_page_draws_the_same_names():
     js = stubs + (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8") + f"""
     for (const b of {json.dumps(boards)}) {{
       const html = window.QBReport.gameTickets(b.game_parlays.games[0], "nfl", {{}});
-      console.log(JSON.stringify([...html.matchAll(/>((?:Three-leg parlay|Two-leg parlay|Touchdown pair)(?: \d)?)</g)].map((m) => m[1])));
+      console.log(JSON.stringify([...html.matchAll(/>((?:Three-leg parlay|Two-leg parlay|Touchdown pair)(?: \\d)?)</g)].map((m) => m[1])));
     }}"""
     got = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr[-600:]
@@ -99,6 +101,20 @@ def test_the_page_draws_the_same_names():
     assert one == ["Three-leg parlay", "Two-leg parlay", "Touchdown pair"], one
     assert many == ["Three-leg parlay 1", "Three-leg parlay 2", "Two-leg parlay", "Touchdown pair 1", "Touchdown pair 2",
                     "Touchdown pair 3"], many
+
+
+def test_none_of_one_is_said_in_words():
+    assert GP.pairs_lead(1, 3, "nfl") == "1 of 3" and GP.pairs_lead(0, 3, "nhl") == "0 of 3"
+    assert GP.pairs_lead(0, 1, "cfb") == "No touchdown pair" and GP.pairs_lead(0, 1, "nhl") == "No goal-scorer pair"
+    b = __import__("test_each_game_gets_its_parlays").board()                         # the shared fixture…
+    b["td_field"] = []                                                               # …with no scorer priced
+    was = os.environ.pop("QB_ONE_PAIR", None)                                        # (that file turns the rule off)
+    try:
+        note = GP.build(b, "nfl")["games"][0].get("scorers_note") or ""
+    finally:
+        if was is not None:
+            os.environ["QB_ONE_PAIR"] = was
+    assert note.startswith("No touchdown pair: ") and "0 of" not in note and " 0 more" not in note, note
 
 
 def test_numbered_is_the_one_place_that_decides():

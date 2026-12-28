@@ -3615,6 +3615,14 @@ def attach_ranked(board: dict, sport: str) -> None:
 
 
 # --- one game ---------------------------------------------------------------------------------
+def pairs_lead(n: int, want: int, sport: str) -> str:
+    """How many of a game's scorer pairs were made, as its note opens: "1 of 3". Where a game posts one and has none it
+    is said in words (28 December 2026: "0 of 1: 0 of the 0 priced scorers" is a count of nothing)."""
+    if n or want > 1:
+        return f"{n} of {want}"
+    return "No touchdown pair" if sport in ("nfl", "cfb") else "No goal-scorer pair"
+
+
 def numbered(tickets) -> list:
     """[(its number, ticket)] of one kind, as `card` titles them: 1, 2, 3 — and none ("") for the only one there is
     (28 December 2026, when a game went to one of each: "Three-leg parlay 1" promises a second)."""
@@ -4155,18 +4163,20 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
             # Said as a reader counts, never "scorer(s)" (step AIC): "touchdown scorers", "goal scorers".
             word = {"touchdown": "touchdown scorer"}.get(SCORER_WORDS.get(sport, "scorer"),
                                                          SCORER_WORDS.get(sport, "scorer"))
+            lead = pairs_lead(n_pairs, n_want, sport)
             if researched:
                 n_priced = out["scorers_priced"]
-                out["scorers_note"] = (
-                    f"{n_pairs} of {n_want}: {len(sc)} of the {n_priced} priced "
+                more = (f" and {len(spare)} more with a red-zone role down to {fill_floor} could fill" if spare else "")
+                out["scorers_note"] = f"{lead}: " + (
+                    f"no scorer in this game is at {floor} or better{',' + more if more else ''}" if not n_priced else
+                    f"{len(sc)} of the {n_priced} priced "
                     f"{'scorer' if n_priced == 1 else 'scorers'} in this game at {floor} or better "
                     f"{'carries' if len(sc) == 1 else 'carry'} a research case — a red-zone role "
                     f"and {RESEARCH_MIN} or more of the {RESEARCH_MAX} research points (the team's expected "
                     f"points, the defense faced, usage and red-zone work, the matchup read and the "
-                    f"game script) — and {len(spare or [])} more with a red-zone role down to {fill_floor} "
-                    f"could fill")
+                    f"game script){' —' + more if more else ''}")
             else:
-                out["scorers_note"] = (f"{n_pairs} of {n_want}: {len(sc)} priced "
+                out["scorers_note"] = (f"{lead}: {len(sc)} priced "
                                        f"{word if len(sc) == 1 else word + 's'} in this game at "
                                        f"{floor} or better, and {len(spare or [])} more down to {fill_floor}")
     else:
@@ -5326,7 +5336,7 @@ def _rechoose_scorers(x: dict, mine: dict, cands, researched: bool, sport: str =
     if len(x["scorers"]) >= n_want:
         x.pop("scorers_note", None)
     elif re.match(r"\d+ of \d+: ", note):
-        x["scorers_note"] = f"{len(x['scorers'])} of {n_want}: {note.split(': ', 1)[1]}"
+        x["scorers_note"] = f"{pairs_lead(len(x['scorers']), n_want, sport)}: {note.split(': ', 1)[1]}"
     x["scorers"] += trios
 
 
