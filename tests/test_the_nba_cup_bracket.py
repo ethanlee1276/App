@@ -219,6 +219,106 @@ def test_a_crowned_champion_tops_the_bracket():
     assert f"{names.get(es[0], es[0])} win the NBA Cup" in html and "rc-bk-won" in html and ">Final</b>" in html
 
 
+def test_once_group_play_is_over_the_page_says_who_won_and_lists_only_the_clubs_still_in_it():
+    """The Cup page kept saying "leads the group" with every group decided, printed a column of noughts for the games
+    left, and gave a club knocked out four chances of 0%."""
+    during = _built(through="2026-11-07", today="2026-11-08")
+    html = _render(during)
+    assert "leads the group" in html and "won the group" not in html and "<span>Adv</span>" in html and "<span>Left</span>" in html
+    first = _built()["bracket"]["conferences"]
+    es = [x["team"] for x in first["East"]["seeds"]]
+    ws = [x["team"] for x in first["West"]["seeds"]]
+    out = _built([_ko(es[0], es[3], "2026-12-04", 110, 100), _ko(ws[1], ws[2], "2026-12-05", 101, 110)], today="2026-12-06")
+    for payload in (out, gate.redact(out, "nba_cup.json")):
+        html = _render(payload)
+        assert html.count("won the group") == 6 and html.count("took the wild card") == 2 and html.count("took it") == 2
+        assert "leads the group" not in html and "holds" not in html
+        assert "<span>Adv</span>" not in html and "<span>Left</span>" not in html
+    html = _render(out)
+    odds = html[html.index("To win the Cup"):]
+    assert "rc-sn3" not in odds and "Semi&shy;finals" in odds
+    assert "rc-sn3" in _render(during), "three rounds still open: the narrower columns"
+    still = [es[0], es[1], es[2], ws[0], ws[2], ws[3]]
+    for t in still:
+        assert f'data-mark="{t}"' in odds, f"{t} is still in it"
+    for t in (es[3], ws[1]):
+        assert f'data-mark="{t}"' not in odds, f"{t} is out"
+    assert ">0%<" not in odds and "Quarter&shy;finals" not in odds, "no line of noughts, no column all eight have reached"
+    # A winner: the race is over, so there is no chance left to print and none to sell.
+    done = _built([_ko(es[0], es[3], "2026-12-04", 110, 100), _ko(es[1], es[2], "2026-12-05", 110, 100),
+                   _ko(ws[0], ws[3], "2026-12-04", 110, 100), _ko(ws[1], ws[2], "2026-12-05", 110, 100),
+                   _ko(es[0], es[1], "2026-12-08", 110, 100), _ko(ws[0], ws[1], "2026-12-09", 110, 100),
+                   _ko(es[0], ws[0], "2026-12-11", 120, 118)], today="2026-12-12")
+    for payload in (done, gate.redact(done, "nba_cup.json")):
+        html = _render(payload)
+        assert "win the NBA Cup" in html and "To win the Cup" not in html and "member-lock" not in html
+
+
+#: What the page measures: a club's name on two lines, a name that runs into the number beside it, where the bracket's
+#: three parts sit, how many groups stand side by side, and whether the page scrolls sideways.
+LAYOUT = r"""async (d) => {
+  const h = document.querySelector('#race-body'); h.innerHTML = cupHTML(d);
+  h.getBoundingClientRect(); await document.fonts.ready;     // the site's own letters, not the ones shown while they load
+  const lines = (n) => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; };
+  const broken = [...h.querySelectorAll('.rc-cup:not(.rc-head) .rc-who > span:last-child')]
+    .filter((s) => lines(s.firstChild).length > 1).map((s) => s.firstChild.textContent.trim());
+  const over = [...h.querySelectorAll('.rc-sn:not(.rc-head)')].filter((r) => Math.max(...lines(r.querySelector('.rc-who b')).map((x) => x.right))
+    > r.querySelector('.rc-sv').getBoundingClientRect().left).map((r) => r.querySelector('.rc-who b').textContent);
+  const parts = ['.rc-bk-l', '.rc-bk-c', '.rc-bk-r'].map((q) => { const r = h.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom, r.left, r.right]; });
+  const across = new Set([...h.querySelector('.rc-grid').children].map((g) => Math.round(g.getBoundingClientRect().left))).size;
+  return {broken, over, parts, across, wide: document.documentElement.scrollWidth > innerWidth + 1};
+}"""
+
+#: A small phone, a phone, an iPad upright, a laptop: how many groups side by side.
+ACROSS = {360: 1, 390: 1, 820: 2, 1366: 3}
+
+
+def test_in_a_browser_no_clubs_name_breaks_and_the_final_is_between_its_two_sides():
+    import os
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("skip: set QB_BROWSER_TESTS=1")
+        return
+    from playwright.sync_api import sync_playwright
+    import rendercheck
+    payloads = {"groups": _built(through="2026-11-07", today="2026-11-08"), "knockouts": _built()}
+    srv, port = rendercheck._serve()
+    got, errs = {}, []
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+            if os.path.exists("/opt/pw-browsers/chromium"):
+                kw["executable_path"] = "/opt/pw-browsers/chromium"
+            browser = pw.chromium.launch(**kw)
+            try:
+                page = browser.new_context(service_workers="block", reduced_motion="reduce").new_page()
+                page.on("pageerror", lambda e: errs.append(str(e)))
+                page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                page.add_init_script("try{localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done');}catch(e){}")
+                page.goto(f"http://127.0.0.1:{port}/index.html?sport=nba#race", wait_until="load")
+                page.wait_for_function("typeof cupHTML === 'function' && document.querySelector('#race-body')", timeout=15000)
+                page.wait_for_timeout(700)               # the page's own first draw, then ours
+                for width in ACROSS:
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.wait_for_timeout(120)
+                    for what, payload in payloads.items():
+                        got[(what, width)] = page.evaluate(LAYOUT, payload)
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+    assert not errs, errs
+    for (what, width), g in got.items():
+        assert not g["wide"], (what, width, "the page scrolls sideways")
+        assert not g["broken"] and not g["over"], (what, width, g["broken"], g["over"])
+        assert g["across"] == ACROSS[width], (what, width, g["across"])
+        east, final, west = g["parts"]
+        if width < 1000:
+            assert east[1] <= final[0] + 1 and final[1] <= west[0] + 1, (what, width, "East, the final, West, top to bottom", g["parts"])
+        else:
+            assert east[3] <= final[2] + 1 and final[3] <= west[2] + 1, (what, width, "East, the final, West, left to right", g["parts"])
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

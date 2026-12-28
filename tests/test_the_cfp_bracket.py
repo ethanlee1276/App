@@ -357,8 +357,8 @@ def test_a_team_that_is_out_leaves_our_chances_and_the_twelve_say_where_it_went(
     for seed in (1, 2, 3, 4, 12, 6, 7, 8):
         assert f'data-mark="{s[seed]}"' in odds, f"the {seed} seed is still playing"
     assert twelve.count("Out in the first round") == 4 and twelve.count("rc-gone") == 4
-    assert "To win it all" in odds and "<span>Semifinals</span><span>Title game</span>" in odds
-    assert "Quarterfinals</span>" not in odds, "all eight have reached it: a column of 100% says nothing"
+    assert "To win it all" in odds and "<span>Semi&shy;finals</span><span>Title game</span>" in odds
+    assert "Quarter&shy;finals" not in odds, "all eight have reached it: a column of 100% says nothing"
     # The bracket: each winner lit with its score, each loser faded.
     fr = html[html.index("First round"):html.index("Quarterfinals")]
     assert fr.count("rc-bk-won") == fr.count("rc-bk-lost") == 2
