@@ -330,9 +330,10 @@ people here, in the numbers and in "Who was here". It is searched as
 the owner types, filtered (new, here today, paying, on a trial, trial ending,
 payment failed, paying but not here in a week, free access, plan ended, never back,
 suspended, the owner's own) and ordered. "New" is since the owner's last look,
-kept in that browser. "Download the numbers" has the same list as a
-spreadsheet, where nothing a member typed can run as a formula. **The names
-wait for the words:** while
+kept in that browser. An open account has the one before and the one after a tap
+away, through the list as it is filtered and ordered, names or no names.
+"Download the numbers" has the same list as a spreadsheet, where nothing a
+member typed can run as a formula. **The names wait for the words:** while
 `web/privacy.html` §2.14 says "by its number alone", `names_ready()` is False
 and the server sends numbers only, so the list and the policy change together
 whichever is deployed first.

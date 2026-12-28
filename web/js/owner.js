@@ -440,7 +440,7 @@ function odEveryHTML() {
       names ? "press Find to look through the rest." : "find any other with the search above."}</p>` : ""}
     <p class="od-note">${names ? _odFilter === "mine" ? "Your own accounts: in none of the desk’s numbers, and never among the ones you choose. Tap one to open it."
       : "Tap an account to open it. Tick some to do one thing to all of them."
-      : "Tap one to open it, where its email and username show. The list is by number alone while the Privacy Policy (§2.14) says it is."}</p>`;
+      : "Tap one to open it, where its email and username show, then go through the rest with the arrows. The list is by number alone while the Privacy Policy (§2.14) says it is; names here, and doing one thing to several at once, start when that changes."}</p>`;
 }
 
 /* SEVERAL AT ONCE (engine/owneraccounts.act_many). The owner, 28 December
@@ -1207,6 +1207,17 @@ function oaArmBtn(key, word, again, cls) {
     armed ? again : word}</button>`;
 }
 
+/* Opened from the list, the next one is a tap away: the list as it is
+   filtered and ordered now, so all the new ones, or everybody whose payment
+   failed, can be looked through without going back each time. */
+function oaStepHTML(id) {
+  const list = _oa.list || oaShown(), at = list.findIndex((a) => Number(a.id) === Number(id));
+  if (at < 0 || list.length < 2) return "";
+  const go = (a, word, sign) => (a ? `<button type="button" class="oa-go" data-oa-open="${Number(a.id) || 0}" aria-label="${word}">${sign}</button>`
+    : `<span class="oa-go off" aria-hidden="true">${sign}</span>`);
+  return `<span class="oa-step">${go(list[at - 1], "The account before", "‹")}<span>${odN(at + 1)} of ${odN(list.length)}</span>${
+    go(list[at + 1], "The next account", "›")}</span>`;
+}
 function oaCardHTML(c) {
   const m = c.membership || {};
   const [stWord] = OA_STATUS[m.status] || [m.status || "No plan"];
@@ -1238,8 +1249,8 @@ function oaCardHTML(c) {
       <input id="oa-confirm" class="oa-input" type="text" inputmode="${c.phone_account ? "tel" : "email"}" placeholder="${escapeAttr(c.who || "")}">
       <button type="submit" class="btn oa-danger">Delete for good</button></form></details>`;
   return `<div class="oa-top"><button type="button" class="oa-link" data-oa-back="1">← ${_oa.list ? "Results" : "All accounts"}</button>
-      <span class="od-mute">#${Number(c.id) || 0}</span></div>
-    <h3 class="oa-name">${c.handle ? `@${escapeHtml(c.handle)}` : escapeHtml(c.who || "")}${c.verified ? ` <span class="od-pill">Verified</span>` : ""} ${
+      ${oaStepHTML(c.id)}</div>
+    <h3 class="oa-name">${c.handle ? `@${escapeHtml(c.handle)}` : escapeHtml(c.who || "")} <span class="oa-num">#${Number(c.id) || 0}</span>${c.verified ? ` <span class="od-pill">Verified</span>` : ""} ${
       oaChip(m.status, m.entitled, !!c.suspended)}</h3>
     <ul class="od-list">${odRow(c.phone_account ? "Phone" : "Email", escapeHtml(c.who || "—"))}${
       c.name ? odRow("Display name", escapeHtml(c.name)) : ""}${
@@ -1265,7 +1276,7 @@ function oaInner() {
     <form class="oa-find" id="oa-find" role="search" autocomplete="off">
       <label for="oa-q" class="od-sr">Find an account</label>
       <input id="oa-q" class="oa-input" type="search" enterkeyhint="search" value="${escapeAttr(_oa.q)}" placeholder="${
-        names ? "Name, email or number" : "Email, username or account number"}">
+        names ? "Name, email or number" : "Email, username or number"}">
       <button type="submit" class="btn">Find</button></form><div id="oa-every">${oaListInner()}</div>`;
 }
 /* Everything under the search: the account that is open, or the list with
@@ -1349,10 +1360,14 @@ async function oaOpen(id) {
     const { ok, got } = await oaGet(`?id=${Number(id) || 0}`);
     if (!ok) { _oa.said = got.error || "That did not go through."; oaDraw(); return; }
     _oa.card = got.card;
+    _oa.armed = "";                            // a first tap made while it loaded was for the one before
   } catch (e) {
     _oa.said = "Could not reach the server.";
   }
+  const went = document.activeElement && document.activeElement.className === "oa-go" ? document.activeElement.getAttribute("aria-label") : "";
   oaDraw();
+  const go = went && document.querySelector(`.oa-go[aria-label="${went}"]`);
+  if (go) go.focus({ preventScroll: true });
   const host = document.getElementById("od-acct");
   if (host && host.scrollIntoView) host.scrollIntoView({ block: "start", behavior: "smooth" });
 }

@@ -12,6 +12,8 @@ have to click on every account". engine/owneraccounts listed(), engine/seendays,
   * the owner's own accounts are marked, and the page shows them under "Yours" and in no other filter or count;
   * the page: who it is first with the number small beside it, words from an account escaped, the filters, the search by
     name, email, number and phone, the orders, and "New" on accounts made since the owner's last look;
+  * an open account has the one before and the one after a tap away, in the list as it stands, and a button pressed once on
+    one account never acts on the next;
   * while the names wait, the page says so and shows numbers.
 
 Run directly: `python3 tests/test_the_accounts_list_says_who.py`
@@ -348,6 +350,31 @@ def test_the_filters_the_search_and_the_orders():
     assert "Trial ends within 3 days <b>1</b>" in html and "Paying but not here in a week <b>1</b>" in html
 
 
+def test_the_next_account_is_a_tap_away_from_an_open_one():
+    """The owner: "it's hard to have to click on every account". An open account steps through the list as it stands, and a
+    button pressed once on one account can never do its thing to the next."""
+    rows = [_row(1), _row(2), _row(3, own=True), _row(4, status="past_due"), _row(5, status="past_due")]
+    card = lambda i: json.dumps({"id": i, "who": f"fan{i}@example.com", "handle": "", "membership": {"status": "none"}, "log": []})   # noqa: E731
+    got = _node(f"_oa.acc = {json.dumps(_acc(rows))}; const ids = (h) => [...h.matchAll(/data-oa-open=\"(\\d+)\"/g)].map((m) => +m[1]);"
+                f"OUT.push(ids(oaStepHTML(1)), ids(oaStepHTML(2)), ids(oaStepHTML(5)), oaStepHTML(2), oaStepHTML(3), oaStepHTML(77), oaCardHTML({card(2)}));"
+                "_odFilter = 'failing'; OUT.push(ids(oaStepHTML(4)), oaStepHTML(2)); _odFilter = 'all'; _oa.q = 'fan_1'; OUT.push(oaStepHTML(1)); _oa.q = '';"
+                "_oa.acc.names = false; _oa.list = [{ id: 5 }, { id: 1 }]; OUT.push(ids(oaStepHTML(5)));")
+    if got is None:
+        return
+    first, middle, last, html, mine, gone, page, failing, elsewhere, alone, found = got
+    assert (first, middle, last) == ([2], [1, 4], [4]), "the list's own order, the owner's own left out, nothing before the first or after the last"
+    assert "2 of 4" in " ".join(html.split()) and 'aria-label="The next account"' in html and mine == "" and gone == "", (mine, gone)
+    assert page.index("All accounts") < page.index('class="oa-step"') < page.index("fan2@example.com") and "#2</span>" in page
+    assert failing == [5] and elsewhere == "" and alone == "", "only through what the list shows now"
+    assert found == [1], "by number alone, through what was found"
+    race = _node("const say = process.stdout.write.bind(process.stdout); process.stdout.write = () => true;"      # said when it has come back
+                 "globalThis.window = { scrollY: 0 }; let send; globalThis.fetch = () => new Promise((r) => { send = r; });"
+                 "const done = oaOpen(7); _oa.armed = 'suspend';"
+                 f"send({{ ok: true, status: 200, json: async () => ({{ card: {card(7)} }}) }});"
+                 "done.then(() => { OUT.push(_oa.card.id, _oa.armed); say(JSON.stringify(OUT)); });")
+    assert race == [7, ""], race
+
+
 def test_new_means_since_the_last_look():
     got = _node("""
       const box = {}; globalThis.localStorage = { getItem: (k) => (k in box ? box[k] : null), setItem: (k, v) => { box[k] = v; } };
@@ -379,7 +406,7 @@ def test_while_the_names_wait_the_page_says_so_and_shows_numbers():
     html, card, desk, n = got
     assert "<b>Account #9</b>" in html and "Account #8" in html and "Account #7" not in html
     assert "by number alone while the Privacy Policy (§2.14) says it is" in html
-    assert "Email, username or account number" in card
+    assert "Email, username or number" in card
     assert "the list of every account names each by its number alone" in " ".join(desk.split())
     assert n == 2, "a search is the server's until the names show, and hides none of the numbers"
 
