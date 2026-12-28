@@ -28,6 +28,11 @@ posted) and they have not turned off "Show me in Who's on now" (Settings →
 Your data, the `whoson` setting). Every other member, and every visitor,
 is a number on the page they have open.
 
+THE OWNER IS NOT ON IT (28 December 2026: "I don't want the logons and all
+that to be tracking me"). The owner's own accounts (`siteowners.own_ids`) are
+in none of the names, counts or pages: until then the owner's row headed the
+list and the owner's tab was one of the page's readers.
+
 Standard library only.
 """
 from __future__ import annotations
@@ -113,11 +118,6 @@ def clear() -> None:
         _TABS.clear()
 
 
-def _reads_the_desk(conn, user_id) -> bool:
-    from . import siteowners as SO
-    return SO.is_owner(conn, user_id)
-
-
 def is_site_account(conn, user_id) -> bool:
     """The verified Qellys_Book account, and no other."""
     if not user_id:
@@ -129,10 +129,7 @@ def is_site_account(conn, user_id) -> bool:
 
 def nameable(conn, uids, now: float | None = None) -> set:
     """Of these members, the ones the page may name: told of the change
-    (engine/policynotice) and not opted out (the `whoson` setting). The
-    site's own account is the one reading the page, so it is named from the
-    first day: showing an account to itself tells nobody anything, and its
-    own row is how the owner sees the names work before anyone else's can."""
+    (engine/policynotice) and not opted out (the `whoson` setting)."""
     from . import accounts as A
     from . import policynotice as PN
     ok = PN.may_count(conn, uids, now, notice=PN.WHOSON)
@@ -144,10 +141,6 @@ def nameable(conn, uids, now: float | None = None) -> set:
             continue
         if shown(settings):
             out.add(int(uid))
-    for uid in uids:
-        if int(uid) not in out and _reads_the_desk(conn, uid):
-            out.add(int(uid))
-            break                                   # there is one
     return out
 
 
@@ -163,10 +156,13 @@ def _game(detail: str, data_dir: Path | None) -> dict:
 
 def snapshot(conn, now: float | None = None, data_dir: Path | None = None) -> dict:
     """The owner's page: members by name where they may be, a count of the
-    rest, visitors by count, and every page with how many are on it."""
+    rest, visitors by count, and every page with how many are on it. The
+    owner's own accounts are on none of it."""
+    from . import siteowners as SO
     from . import socialfeed as SF
     t = time.time() if now is None else float(now)
-    tabs = live(t)
+    own = SO.own_ids(conn)
+    tabs = [v for v in live(t) if v["uid"] not in own]
     by_uid: dict = {}
     visitors = []
     for v in tabs:

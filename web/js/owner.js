@@ -24,7 +24,13 @@
    and, to anybody else, as if they did not exist. Who's on now names the
    members the Privacy Policy's notice has reached who left "Show me in Who's
    on now" on; everything else on the page is a count or the business's own
-   number. The rest of the desk is redrawn every OD_EVERY_MS while open. */
+   number. The rest of the desk is redrawn every OD_EVERY_MS while open.
+
+   THE OWNER IS IN NONE OF IT (28 December 2026: "I don't want the logons and
+   all that to be tracking me"): their own accounts are left out of every
+   count and list (engine/siteowners own_ids), and so are the browsers they
+   are signed in on (js/here.js). An account's card marks another one as
+   theirs, a test account say. */
 
 const OD_EVERY_MS = 60000;
 let _odTimer = null;
@@ -255,7 +261,8 @@ function odAccountsHTML(a) {
     <ul class="od-list">${odRow("New, last 30 days", odN(a.new_30d))}${odRow("Signed in today", odN(a.seen_today))}${
       odRow("Signed in, last 7 days", odN(a.seen_7d))}${odRow("Signed in, last 30 days", odN(a.seen_30d))}${
       odRow("Came back after their first day", `${odN(b1.back)} of ${odN(b1.of)} · ${odPct(b1.back, b1.of)}`)}${
-      odRow("Came back after their first week", `${odN(b7.back)} of ${odN(b7.of)} · ${odPct(b7.back, b7.of)}`)}</ul>${odEveryHTML(a)}`);
+      odRow("Came back after their first week", `${odN(b7.back)} of ${odN(b7.of)} · ${odPct(b7.back, b7.of)}`)}</ul>${
+      a.own ? `<p class="od-note">Your own ${a.own === 1 ? "account is" : `${odN(a.own)} accounts are`} in none of these.</p>` : ""}${odEveryHTML(a)}`);
 }
 
 /* THE SECOND PASS (Ethan, 2026-11-05: "figure out what other features we can
@@ -828,7 +835,8 @@ async function odMod(b) {
    leaves a search and an open account where they were. */
 const OA_GRANTS = [[7, "7 days"], [30, "30 days"], [90, "90 days"], [180, "6 months"], [366, "A year"]];
 const OA_WORDS = { grant: "Gave free access", ungrant: "Ended free access", signout: "Signed out everywhere",
-  suspend: "Suspended", unsuspend: "Lifted the suspension", rename: "Reset the username", delete: "Deleted the account" };
+  suspend: "Suspended", unsuspend: "Lifted the suspension", rename: "Reset the username", delete: "Deleted the account",
+  mine: "Left out of the counts", unmine: "Back in the counts" };
 const OA_STATUS = { active: ["Paying", "good"], trialing: ["On a trial", "good"], past_due: ["Payment failed", "warn"],
   unpaid: ["Unpaid", "warn"], canceled: ["Cancelled", "rest"], none: ["No plan", "rest"], incomplete: ["Never finished", "rest"],
   paused: ["Paused", "rest"] };
@@ -881,6 +889,8 @@ function oaCardHTML(c) {
     c.grant ? oaArmBtn("ungrant", "End free access", "Tap again to end it", "ghost") : "",
     oaArmBtn("signout", "Sign out everywhere", "Tap again to sign out", "ghost"),
     c.handle ? oaArmBtn("rename", "Reset username", `Tap again: @member${c.id}`, "ghost") : "",
+    c.site_account ? "" : c.own ? oaArmBtn("unmine", "Count it again", "Tap again to count it", "ghost")
+      : oaArmBtn("mine", "This one is mine", "Tap again: out of the counts", "ghost"),
     c.site_account ? "" : c.suspended ? oaArmBtn("unsuspend", "Lift the suspension", "Tap again to lift it", "ghost")
       : m.charges ? "" : oaArmBtn("suspend", "Suspend", "Tap again to suspend", "oa-warn"),
   ].filter(Boolean).join("");
@@ -904,6 +914,7 @@ function oaCardHTML(c) {
       c.stripe ? odRow("Stripe", `<a href="${safeHref(c.stripe)}" target="_blank" rel="noopener">Open the customer</a>`) : ""}${
       odRow("Free access from the desk", grant, c.grant ? "good" : "mute")}${odRow("Codes", codes, "mute")}${
       c.comped ? odRow("Comp list", "On it — full access", "good") : ""}${
+      c.own ? odRow("Yours", "In none of the desk’s counts or lists", "good") : ""}${
       c.suspended ? odRow("Suspended", `Since ${oaDay(c.suspended)}`, "warn") : ""}</ul>
     ${m.note ? `<p class="oa-says"><b>Its account page says</b> ${escapeHtml(m.note)}</p>` : ""}
     <div class="oa-acts">${acts}</div>${blocked}${del}
@@ -1369,7 +1380,8 @@ function odHTML(d) {
     ${odHealthHTML(d.health)}${odWeeklyHTML(d.weekly, d.day)}${odBackupsHTML(d.health && d.health.backups)}${odSecurityHTML(d.health && d.health.security)}${
       odMailHTML(d.health && d.health.mail)}${odRoomHTML(d.community)}${waiting ? "" : reps}${
       odMorningHTML(d.morning, d.prefs)}${odRunNextHTML(d.run_next)}${odExportsHTML()}${odKitHTML()}${odSwitchesHTML(d.switches, d.alerts)}
-    <p class="od-foot">Only this account can open this page. Who’s on now names only the members the Privacy Policy’s notice
+    <p class="od-foot">Only this account can open this page. Your own accounts, and the phones and computers you are signed in on, are in
+      none of its counts or lists. Who’s on now names only the members the Privacy Policy’s notice
       has reached who left “Show me in Who’s on now” on, and Accounts shows who an account is one at a time, for support and the
       Terms; the list of every account names each by its number alone, and everything else here is a count or the business’s own number.</p>`;
 }

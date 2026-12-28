@@ -7,10 +7,14 @@ plan, the record export); this gathers what an owner checks first onto one
 page the Qellys_Book account can open on a phone (js/owner.js), and nobody
 else can (server.py `/api/owner/desk`, the same door as Who's on now).
 
-COUNTS AND THE BUSINESS'S OWN NUMBERS, NEVER A PERSON. Accounts are counts;
-money is counts by plan and an estimate of the month's recurring revenue;
-picks are the books' own record; health is the box's. Nothing names a member
-(Who's on now is the one page that does, under its own policy section).
+COUNTS AND THE BUSINESS'S OWN NUMBERS. Accounts are counts; money is counts
+by plan and an estimate of the month's recurring revenue; picks are the
+books' own record; health is the box's. Who's on now and the accounts name
+members, under their own sections of the Privacy Policy (§2.13, §2.14).
+
+THE OWNER IS IN NONE OF THEM (28 December 2026: "I don't want the logons and
+all that to be tracking me"). Every count and list here leaves out the
+owner's own accounts (`siteowners.own_ids`), whichever way they are used.
 
 Each section is read on its own and fails on its own: a missing table, an
 unreadable file or a module that raises leaves that section `{"error": ...}`
@@ -86,10 +90,12 @@ def _section(fn, *a, **k) -> dict:
 
 
 # --- right now ----------------------------------------------------------------
-def right_now(now: float | None = None) -> dict:
+def right_now(conn, now: float | None = None) -> dict:
     """Tabs open this minute (engine/whoson): members, visitors, pages."""
+    from . import siteowners as SO
     from . import whoson as W
-    tabs = W.live(now)
+    own = SO.own_ids(conn)
+    tabs = [v for v in W.live(now) if v["uid"] not in own]
     members = {v["uid"] for v in tabs if v["uid"]}
     return {"members": len(members), "visitors": sum(1 for v in tabs if not v["uid"]),
             "pages": len({(v["view"], v["detail"]) for v in tabs})}
@@ -97,27 +103,30 @@ def right_now(now: float | None = None) -> dict:
 
 # --- accounts -----------------------------------------------------------------
 def accounts(conn, now: float | None = None) -> dict:
+    from . import siteowners as SO
     t = time.time() if now is None else float(now)
     m = midnight(t)
-    one = lambda q, *a: conn.execute(q, a).fetchone()[0] or 0  # noqa: E731
-    out = {"total": one("SELECT COUNT(*) FROM users"),
-           "new_today": one("SELECT COUNT(*) FROM users WHERE created_at >= ?", m),
-           "new_7d": one("SELECT COUNT(*) FROM users WHERE created_at >= ?", t - 7 * DAY_S),
-           "new_30d": one("SELECT COUNT(*) FROM users WHERE created_at >= ?", t - 30 * DAY_S),
-           "seen_today": one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", m),
-           "seen_7d": one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", t - 7 * DAY_S),
-           "seen_30d": one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", t - 30 * DAY_S)}
+    own = SO.own_ids(conn)
+    no = SO.but(own)
+    one = lambda where, *a: conn.execute(f"SELECT COUNT(*) FROM users WHERE {where}{no}", a).fetchone()[0] or 0  # noqa: E731
+    out = {"total": one("1"),
+           "new_today": one("created_at >= ?", m),
+           "new_7d": one("created_at >= ?", t - 7 * DAY_S),
+           "new_30d": one("created_at >= ?", t - 30 * DAY_S),
+           "seen_today": one("last_seen >= ?", m),
+           "seen_7d": one("last_seen >= ?", t - 7 * DAY_S),
+           "seen_30d": one("last_seen >= ?", t - 30 * DAY_S),
+           "own": len(own)}
     # A day a bar, oldest first: the site's own days.
     days = []
     for k in range(SIGNUP_DAYS - 1, -1, -1):
         a = m - k * DAY_S
-        days.append({"day": _day(a + 3600), "n": one("SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?",
-                                                      a, a + DAY_S)})
+        days.append({"day": _day(a + 3600), "n": one("created_at >= ? AND created_at < ?", a, a + DAY_S)})
     out["signups"] = days
     # Came back: of the accounts old enough to have, how many were seen after their first day / week.
     for after, key in ((1, "back_day1"), (7, "back_week1")):
         row = conn.execute("SELECT COUNT(*), SUM(CASE WHEN last_seen >= created_at + ? THEN 1 ELSE 0 END) "
-                           "FROM users WHERE created_at <= ?", (after * DAY_S, t - (after + 1) * DAY_S)).fetchone()
+                           f"FROM users WHERE created_at <= ?{no}", (after * DAY_S, t - (after + 1) * DAY_S)).fetchone()
         out[key] = {"of": row[0] or 0, "back": row[1] or 0}
     # Every account by its number (Ethan, 2026-11-05: "a list of all accounts
     # on the website in this section"); who each is shows when it is opened.
@@ -140,6 +149,7 @@ COHORT_DAYS = 30
 def money(conn, now: float | None = None) -> dict:
     """Who is paying, on which plan, and what that is worth a month."""
     from . import billing as B
+    from . import siteowners as SO
     t = time.time() if now is None else float(now)
     if not _has(conn, "subscriptions"):
         return {"paying": 0, "trialing": 0, "cancelling": 0, "past_due": 0, "by_plan": {}, "mrr": 0.0,
@@ -150,7 +160,8 @@ def money(conn, now: float | None = None) -> dict:
     col = lambda c: c if c in have else "NULL"  # noqa: E731
     rows = conn.execute(f"SELECT status, period_end, {col('plan')} AS plan, {col('cancel_at_end')} AS cae, "
                         f"{col('started_at')} AS started, updated_at, subscription_id, {col('event_at')} AS conf, "
-                        f"{col('failed_at')} AS failed, {col('disputed_at')} AS disp FROM subscriptions").fetchall()
+                        f"{col('failed_at')} AS failed, {col('disputed_at')} AS disp FROM subscriptions "
+                        f"WHERE 1{SO.but(SO.own_ids(conn), 'user_id')}").fetchall()
     out = {"paying": 0, "trialing": 0, "cancelling": 0, "past_due": 0, "by_plan": {}, "mrr": 0.0,
            "new_7d": 0, "lapsed_30d": 0, "renewing_7d": 0, "statuses": {}}
     # The way to paying: subscriptions started this month and where they
@@ -613,21 +624,36 @@ def _sec_row(j: dict):
             str(j.get("outcome") or ""), j.get("net"), j.get("who"))
 
 
-def security(now: float | None = None, path: Path | None = None) -> dict:
+def security(now: float | None = None, path: Path | None = None, conn=None) -> dict:
     """The security log's day and week as counts (engine/seclog), and what
     a password-spraying run would look like: failed sign-ins this hour and
     in the day's worst hour, and the most from one network or on one
-    account — counts, never the network or the account."""
+    account — counts, never the network or the account.
+
+    With the accounts to tell by (``conn``), what went through for the
+    owner's own accounts is left out. What FAILED on one stays in: that is
+    somebody at the owner's door, which is what this card is for."""
+    from . import ownerhours as OH
     from . import seclog as SL
+    from . import siteowners as SO
     t = time.time() if now is None else float(now)
     p = Path(path or SL.path())
     rows = [r for f in (p.with_suffix(p.suffix + ".1"), p) for r in _parsed_lines(f, _sec_row) if r[0] >= t - 7 * DAY_S]
     counts: dict = {}
-    for ts, kind, outcome, _net, _who in rows:
+    mine = SO.own_tags(conn) if conn is not None else set()
+    for ts, kind, outcome, _net, who in rows:
+        if who and who in mine and outcome in ("ok", "asked", "sent"):
+            continue
         c = counts.setdefault((kind, outcome), [0, 0])
         c[1] += 1
         if ts >= t - DAY_S:
             c[0] += 1
+    if mine:                         # a passkey's and a phone code's lines say nothing of whose they were
+        ok = [(ts, kind, who) for ts, kind, outcome, _net, who in rows if outcome == "ok" and kind in OH.LOGIN_KINDS]
+        for i, a in ((0, t - DAY_S), (1, t - 7 * DAY_S)):
+            for kind, n in OH.own_logins(conn, ok, a, t + 1).items():
+                if kind != "login" and n:
+                    counts[(kind, "ok")][i] = max(0, counts[(kind, "ok")][i] - n)
     hours: dict = {}
     nets: dict = {}
     whos: dict = {}
@@ -641,7 +667,7 @@ def security(now: float | None = None, path: Path | None = None) -> dict:
         if who:
             whos[who] = whos.get(who, 0) + 1
     return {"lines": [{"k": words, "day": counts[(k, o)][0], "week": counts[(k, o)][1], "kind": k, "outcome": o}
-                      for k, o, words in SEC_LINES if (k, o) in counts],
+                      for k, o, words in SEC_LINES if (counts.get((k, o)) or [0, 0])[1]],
             "fails_hour": hours.get(0, 0), "fails_worst_hour": max(hours.values(), default=0),
             "fails_one_network": max(nets.values(), default=0), "networks_failing": len(nets),
             "fails_one_account": max(whos.values(), default=0),
@@ -807,14 +833,21 @@ def _days_table(conn) -> None:
 def snapshot(conn, now: float | None = None) -> dict:
     """Write the site's day's totals (written again through the day, so the
     day's last write is its close): accounts, new, signed in, and the money
-    card's numbers. The business's own numbers; no account in them."""
+    card's numbers. The business's own numbers; no account in them.
+
+    ``accounts`` and ``new`` are kept WITH the owner's own accounts and read
+    without them (`trend`): the days kept before 28 December 2026 have them
+    in, and an account can be marked as the owner's at any time, so taking
+    them out on reading is the one way every day answers alike. ``seen`` has
+    no such second look, so it is written without them."""
+    from . import siteowners as SO
     t = time.time() if now is None else float(now)
     m = midnight(t)
     one = lambda q, *a: conn.execute(q, a).fetchone()[0] or 0  # noqa: E731
     mon = money(conn, t)
     row = {"day": _day(t), "at": t, "accounts": one("SELECT COUNT(*) FROM users"),
            "new": one("SELECT COUNT(*) FROM users WHERE created_at >= ?", m),
-           "seen": one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", m),
+           "seen": one(f"SELECT COUNT(*) FROM users WHERE last_seen >= ?{SO.but(SO.own_ids(conn))}", m),
            **{k: mon.get(k) or 0 for k in ("paying", "trialing", "mrr", "past_due", "cancelling")}}
     _days_table(conn)
     conn.execute(f"INSERT OR REPLACE INTO desk_days (day, at, {', '.join(_DAY_COLS)}) VALUES (?, ?{', ?' * len(_DAY_COLS)})",
@@ -835,8 +868,18 @@ def trend(conn, now: float | None = None, days: int = TREND_DAYS) -> list:
     if not _has(conn, "desk_days"):
         return []
     cols = ("day",) + _DAY_COLS
-    return [dict(zip(cols, r)) for r in conn.execute(
+    out = [dict(zip(cols, r)) for r in conn.execute(
         f"SELECT {', '.join(cols)} FROM desk_days WHERE day >= ? ORDER BY day", (_day(t - (days - 1) * DAY_S),)).fetchall()]
+    from . import siteowners as SO
+    ids = SO.own_ids(conn)
+    made = sorted(_day(r[0]) for r in conn.execute(
+        f"SELECT created_at FROM users WHERE id IN ({','.join(str(int(i)) for i in sorted(ids))})")) if ids else []
+    for r in out:                    # the owner's own accounts, off the day they were made on
+        if r["accounts"] is not None:
+            r["accounts"] = max(0, r["accounts"] - sum(1 for d in made if d <= r["day"]))
+        if r["new"] is not None:
+            r["new"] = max(0, r["new"] - sum(1 for d in made if d == r["day"]))
+    return out
 
 
 # --- the emails --------------------------------------------------------------------------
@@ -896,7 +939,9 @@ def retention(conn, now: float | None = None) -> dict:
     the monthly rate that makes and the lifetime value it implies (revenue a
     month ÷ the rate, engine/engagement's reckoning). Counts only."""
     from . import billing as B
+    from . import siteowners as SO
     t = time.time() if now is None else float(now)
+    own = SO.own_ids(conn)
     today = _dt.datetime.fromtimestamp(t, ET).date()
     monday = today - _dt.timedelta(days=today.weekday())
     paying: set = set()
@@ -907,7 +952,7 @@ def retention(conn, now: float | None = None) -> dict:
         for uid, st, end, cae, started, updated, sub_id, conf, failed, disp in conn.execute(
                 f"SELECT user_id, status, period_end, {col('cancel_at_end')}, {col('started_at')}, updated_at, "
                 f"subscription_id, {col('event_at')}, {col('failed_at')}, {col('disputed_at')} "
-                f"FROM subscriptions").fetchall():
+                f"FROM subscriptions WHERE 1{SO.but(own, 'user_id')}").fetchall():
             status = str(st or "none").lower()
             if B.paid_now(status, end, t, bool(cae), started, failed_at=failed, subscription_id=sub_id,
                           confirmed_at=B.last_word(conf, updated), disputed_at=disp) and status != "trialing":
@@ -921,8 +966,8 @@ def retention(conn, now: float | None = None) -> dict:
         start = monday - _dt.timedelta(weeks=k)
         a = _dt.datetime.combine(start, _dt.time(0), tzinfo=ET).timestamp()
         b = _dt.datetime.combine(start + _dt.timedelta(days=7), _dt.time(0), tzinfo=ET).timestamp()
-        rows = conn.execute("SELECT id, created_at, last_seen FROM users WHERE created_at >= ? AND created_at < ?",
-                            (a, b)).fetchall()
+        rows = conn.execute(f"SELECT id, created_at, last_seen FROM users WHERE created_at >= ? AND created_at < ?"
+                            f"{SO.but(own)}", (a, b)).fetchall()
         weeks.append({"week": start.isoformat(), "joined": len(rows),
                       "back": sum(1 for _i, c, s in rows if s and float(s) >= float(c) + DAY_S),
                       "recent": sum(1 for _i, _c, s in rows if s and float(s) >= t - 7 * DAY_S),
@@ -981,10 +1026,13 @@ def morning(conn, lconn=None, now: float | None = None) -> dict:
     y0 = midnight(m0 - 3600)
     yday, before = _day(y0 + 3600), _day(y0 - 3600)
     one = lambda q, *a: conn.execute(q, a).fetchone()[0] or 0  # noqa: E731
-    parts = [_plural(one("SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?", y0, m0),
+    from . import siteowners as SO
+    own = SO.own_ids(conn)
+    parts = [_plural(one(f"SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?{SO.but(own)}", y0, m0),
                      "new account")]
     if _has(conn, "subscriptions") and "started_at" in {r[1] for r in conn.execute("PRAGMA table_info(subscriptions)")}:
-        n = one("SELECT COUNT(*) FROM subscriptions WHERE started_at >= ? AND started_at < ?", y0, m0)
+        n = one("SELECT COUNT(*) FROM subscriptions WHERE started_at >= ? AND started_at < ?"
+                f"{SO.but(own, 'user_id')}", y0, m0)
         if n:
             parts.append(_plural(n, "subscription") + " started")
     mon = money(conn, t)
@@ -1067,15 +1115,15 @@ def export_csv(conn, lconn, what: str, now: float | None = None) -> tuple[str, s
 
 # --- the room -----------------------------------------------------------------
 def community(conn, now: float | None = None) -> dict:
+    from . import siteowners as SO
     t = time.time() if now is None else float(now)
     m = midnight(t)
+    no = SO.but(SO.own_ids(conn), "user_id")
     out = {"posts_today": 0, "comments_today": 0, "chat_today": 0, "reports_open": 0}
-    if _has(conn, "feed_posts"):
-        out["posts_today"] = conn.execute("SELECT COUNT(*) FROM feed_posts WHERE created_at >= ?", (m,)).fetchone()[0]
-    if _has(conn, "feed_comments"):
-        out["comments_today"] = conn.execute("SELECT COUNT(*) FROM feed_comments WHERE created_at >= ?", (m,)).fetchone()[0]
-    if _has(conn, "chat_msgs"):
-        out["chat_today"] = conn.execute("SELECT COUNT(*) FROM chat_msgs WHERE created_at >= ?", (m,)).fetchone()[0]
+    # What the members wrote: the site's own account posts its picks to the feed every day.
+    for key, table in (("posts_today", "feed_posts"), ("comments_today", "feed_comments"), ("chat_today", "chat_msgs")):
+        if _has(conn, table):
+            out[key] = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE created_at >= ?{no}", (m,)).fetchone()[0]
     if _has(conn, "feed_reports"):
         # A reported post or comment that is still there and still up for
         # everybody: what the Reports card below asks the owner to look at.
@@ -1196,7 +1244,10 @@ _NO_LEDGER = {"error": "the ledger is not readable"}
 
 
 def _slow_sections(conn, lconn, t: float) -> dict:
-    return {"health": _section(health, t), "usage": _section(usage, t), "morning": _section(morning, conn, lconn, t),
+    h = _section(health, t)
+    if isinstance(h.get("security"), dict) and "error" not in h["security"]:
+        h["security"] = _section(security, t, None, conn)    # again, off the lines just read, without the owner's own
+    return {"health": h, "usage": _section(usage, t), "morning": _section(morning, conn, lconn, t),
             "picks": _section(picks, lconn, t) if lconn is not None else dict(_NO_LEDGER),
             "sports": _section(_sports, lconn, t) if lconn is not None else dict(_NO_LEDGER)}
 
@@ -1252,7 +1303,7 @@ def desk(conn, lconn=None, now: float | None = None) -> dict:
     if own:
         lconn = _open_ledger()
     try:
-        out = {"at": t, "day": _day(t), "now": _section(right_now, t), "accounts": _section(accounts, conn, t),
+        out = {"at": t, "day": _day(t), "now": _section(right_now, conn, t), "accounts": _section(accounts, conn, t),
                "money": _section(money, conn, t),
                "tickets": _section(tickets, lconn, t) if lconn is not None else dict(_NO_LEDGER),
                "alerts": _section(_alerts, conn),

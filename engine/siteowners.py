@@ -27,6 +27,16 @@ first add, the list alone. The owner token (QB_OWNER_TOKEN) stays the door for
 the box's own scripts. The site's problems (engine/owneralerts) go to every
 listed account's phones.
 
+THE OWNER'S OWN ACCOUNTS ARE IN NONE OF THE DESK'S NUMBERS. The owner, 28
+December 2026: "I don't want the logons and all that to be tracking me ... that
+spews the data between just me and other people that have actually been logging
+on". `own_ids` is the one list every count and every list on the desk leaves
+out (engine/ownerdesk, ownerhours, whoson, seendays): the accounts above, the
+verified Qellys_Book account, the founder's, and any account the owner has
+marked as theirs on the desk (`own_accounts`, engine/owneraccounts `mine`: a
+test account, say). The page's own counts are nobody's by design, so an
+owner's browser says nothing to them instead (js/app.js anSend, `qb.own`).
+
 Standard library only. The addresses are never logged.
 """
 from __future__ import annotations
@@ -40,6 +50,10 @@ def init(conn) -> None:
     conn.execute("""CREATE TABLE IF NOT EXISTS site_owners (
         user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         added_at REAL NOT NULL)""")
+    # Marked as the owner's own on the desk: left out of its counts, and nothing more (it opens no door).
+    conn.execute("""CREATE TABLE IF NOT EXISTS own_accounts (
+        user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        added_at REAL NOT NULL)""")
     conn.commit()
 
 
@@ -50,6 +64,54 @@ def owner_ids(conn) -> set:
             "SELECT o.user_id FROM site_owners o JOIN users u ON u.id = o.user_id")}
     except sqlite3.OperationalError:          # never initialised: nobody listed
         return set()
+
+
+#: Whose accounts are the owner's own beside the listed ones: marked on the desk, the site's own verified account and
+#: the founder's. One query each, so a box without one of the columns still answers with the rest.
+_OWN = ("SELECT user_id FROM own_accounts",
+        "SELECT user_id FROM feed_profiles WHERE verified = 1 AND handle = 'Qellys_Book' COLLATE NOCASE",
+        "SELECT user_id FROM feed_profiles WHERE founder = 1")
+
+
+def _ids(conn, sql: str) -> set:
+    try:
+        return {int(r[0]) for r in conn.execute(sql)}
+    except sqlite3.OperationalError:          # that table was never made here: nobody on it
+        return set()
+
+
+def own_ids(conn) -> set:
+    """The owner's own accounts: in none of the desk's counts and lists."""
+    return owner_ids(conn).union(*(_ids(conn, q) for q in _OWN))
+
+
+def fixed_ids(conn) -> set:
+    """Of those, the ones that are the owner's by what they are, not by a mark the desk can take off."""
+    return owner_ids(conn).union(*(_ids(conn, q) for q in _OWN[1:]))
+
+
+def mark_own(conn, user_id, on: bool, now: float | None = None) -> None:
+    """Mark an account as the owner's own, or take the mark off; the caller keeps the record and commits."""
+    init(conn)
+    if on:
+        conn.execute("INSERT OR IGNORE INTO own_accounts (user_id, added_at) VALUES (?, ?)",
+                     (int(user_id), time.time() if now is None else float(now)))
+    else:
+        conn.execute("DELETE FROM own_accounts WHERE user_id = ?", (int(user_id),))
+
+
+def own_tags(conn) -> set:
+    """Those accounts as the security log knows them (seclog.who_tag of the address)."""
+    from . import seclog as SL
+    own = ",".join(str(i) for i in sorted(own_ids(conn)))
+    return {SL.who_tag(r[0]) for r in conn.execute(f"SELECT email FROM users WHERE id IN ({own})")} if own else set()
+
+
+def but(own, col: str = "id") -> str:
+    """" AND <col> NOT IN (...)" for these accounts, to add to a query's WHERE; nothing when there are none. The
+    numbers are the site's own, never anything typed."""
+    ids = ",".join(str(int(i)) for i in sorted(own))
+    return f" AND {col} NOT IN ({ids})" if ids else ""
 
 
 def is_owner(conn, user_id) -> bool:

@@ -28,6 +28,9 @@ DO (`act`), each one a line in the record (`owner_actions`):
                  code), saying why; ``unsuspend`` lifts it;
   * ``rename``   reset a username (an offensive one) to ``member<number>``,
                  clearing the display name and the bio;
+  * ``mine``     one of the owner's own, a test account say: left out of
+                 every count and list on the desk (engine/siteowners own_ids,
+                 28 December 2026); ``unmine`` counts it again;
   * ``delete``   delete the account and everything attached to it, as the
                  member's own Delete does; the account's email is typed to
                  confirm it.
@@ -37,8 +40,8 @@ the money; locking a member out (or forgetting them) while their card keeps
 being billed is the one outcome these tools must never produce. The refusal
 says to cancel the subscription on Stripe first and links the customer there.
 A trial or plan already set to cancel is let through: Stripe will not charge
-it again. The site's own account can be neither suspended nor deleted from
-its own desk.
+it again. The site's own account, its owners' and its founder's can be neither
+suspended nor deleted from its own desk.
 
 WHY A WEB ENDPOINT MAY GRANT ACCESS HERE when engine/redeem refuses to mint
 codes from one: that rule keeps the PUBLIC from minting access. This door is
@@ -60,7 +63,7 @@ MAX_GRANT_DAYS = 366
 LOG_KEEP_S = 365 * 86400
 #: How many accounts one search lists.
 FIND_LIMIT = 20
-ACTIONS = ("grant", "ungrant", "signout", "suspend", "unsuspend", "rename", "delete")
+ACTIONS = ("grant", "ungrant", "signout", "suspend", "unsuspend", "rename", "mine", "unmine", "delete")
 STRIPE_CUSTOMER = "https://dashboard.stripe.com/{test}customers/{cid}"
 _CUS = re.compile(r"cus_[A-Za-z0-9]{1,190}")
 
@@ -235,7 +238,6 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
     from . import redeem as RD
     from . import gate
     from . import siteowners as SO
-    from . import whoson as W
     try:
         RD.init(conn)
         codes = RD.describe(conn, uid, now=t)
@@ -260,7 +262,7 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
         "stripe": _stripe_link(sub["customer_id"] if sub else None),
         "codes": codes, "comped": gate.comped(u["email"]),
         "grant": grant, "suspended": u["suspended_at"],
-        "site_account": W.is_site_account(conn, uid) or uid in SO.owner_ids(conn),
+        "site_account": uid in SO.fixed_ids(conn), "own": uid in SO.own_ids(conn),
         "log": log,
     }
 
@@ -284,9 +286,8 @@ def act(conn, user_id, action: str, args: dict | None = None, now: float | None 
     u = conn.execute("SELECT id, email, phone, suspended_at FROM users WHERE id = ?", (uid,)).fetchone()
     if not u:
         return 404, {"error": "No such account."}
-    from . import whoson as W
     from . import siteowners as SO
-    if action in ("suspend", "delete") and (W.is_site_account(conn, uid) or uid in SO.owner_ids(conn)):
+    if action in ("suspend", "delete") and uid in SO.fixed_ids(conn):
         return 409, {"error": "That is one of the site’s own accounts — it cannot be suspended or deleted from the desk."}
     st = BI.status_for(conn, uid)
     if action in ("suspend", "delete") and charges(st):
@@ -341,6 +342,14 @@ def act(conn, user_id, action: str, args: dict | None = None, now: float | None 
         if code != 200:
             return code, out
         _note(conn, uid, "rename", f"@{prof['handle']} to @{new}", t)
+    elif action in ("mine", "unmine"):
+        if uid in SO.fixed_ids(conn):
+            return 409, {"error": "That is one of the site’s own accounts: it is never in the desk’s counts."}
+        if (uid in SO.own_ids(conn)) == (action == "mine"):
+            return 409, {"error": "This account is left out of the counts already." if action == "mine"
+                         else "This account is in the counts already."}
+        SO.mark_own(conn, uid, action == "mine", t)
+        _note(conn, uid, action, "", t)
     elif action == "delete":
         typed = str(args.get("confirm") or "").strip().lower()
         digits = re.sub(r"\D", "", typed)

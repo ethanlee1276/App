@@ -1061,8 +1061,9 @@ def delete_user(conn, user_id: int) -> None:
                   # Free access the site's owner gave (engine/owneraccounts).
                   # The record of the owner's actions stays, by number only.
                   "owner_grants",
-                  # On the list of the site's owners (engine/siteowners).
-                  "site_owners"):
+                  # On the list of the site's owners, or marked as one of
+                  # the owner's own on the desk (engine/siteowners).
+                  "site_owners", "own_accounts"):
         if table in have:
             conn.execute(f"DELETE FROM {table} WHERE user_id=?", (int(user_id),))
     # A watch party they started stays for its friends, with them off it.
@@ -1288,6 +1289,10 @@ def export_user(conn, user_id: int) -> dict:
             "SELECT at, action, detail FROM owner_actions WHERE user_id=? ORDER BY at", (int(user_id),))]
         if rows:
             out["actions_the_site_took_on_your_account"] = rows
+    if "own_accounts" in have:
+        row = conn.execute("SELECT added_at FROM own_accounts WHERE user_id=?", (int(user_id),)).fetchone()
+        if row:
+            out["marked_as_the_sites_own_since"] = row[0]
     # The two links exist or not; their values are keys, not data, and are
     # never exported (a copy of the file would open the calendar).
     for table, label in (("calendar_links", "calendar_link_made"), ("widget_links", "iphone_widget_on_since")):
