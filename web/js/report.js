@@ -1205,13 +1205,15 @@
   }
   //: A ticket's class in words (engine/gameparlays.CLASS_WORDS).
   const CLASS_WORDS = { safe: "Safe", balanced: "Balanced", pop: "Pop", long: "Long shot" };
-  // Each ticket says its size: "Three-leg parlay 1", "Two-leg parlay 1", "Touchdown pair 1" (step ACG).
+  // Each ticket says its size: "Three-leg parlay", "Two-leg parlay", "Touchdown pair" (step ACG), with its number
+  // where the game has two or more of that kind (gameparlays.numbered).
   function card(t, n, kind, sport) {
     const pct = (x) => `${Math.round(Number(x || 0) * 100)}%`;
     // One name everywhere (step ACG): the engine's card, the Live tab and Report Picks say it the same way.
     const title = kind === "three" ? `Three-leg parlay ${n}` : kind === "two" ? `Two-leg parlay ${n}`
       : (t.legs || []).length === 3 ? `Three-leg touchdown parlay ${n}`
       : `${["nfl", "cfb"].includes(sport) ? "Touchdown" : "Scorer"} pair ${n}`;
+    const name = title.trim();
     // The legs-unrelated chance only where it differs (a link counted): beside an equal number it says it twice.
     const unrel = pct(t.independent) !== pct(t.joint) ? ` (${pct(t.independent)} if the legs were unrelated)` : "";
     let price = `${pct(t.joint)} by our numbers${unrel} · fair ${
@@ -1234,7 +1236,7 @@
     const klass = t.class && CLASS_WORDS[t.class]
       ? { cls: t.class, cls_label: CLASS_WORDS[t.class], cls_why: t.class_why || "" } : {};
     return {
-      title, price_line: price, script, links: t.links || [], caveats: t.caveats || [], ...rule, ...klass,
+      title: name, price_line: price, script, links: t.links || [], caveats: t.caveats || [], ...rule, ...klass,
       // The least price the card says to take it at: the record grades a ticket at it (a settled ticket's units).
       take_dec: t.take_dec || null,
       one_book: (t.one_book || {}).words || "", one_book_gone: !!(t.one_book || {}).gone, mains: t.mains || null,
@@ -1268,23 +1270,27 @@
     CLOSED = !!((g && g.kept) || RESULTS);
     if (begun(g)) CLOSED = true;
     try {
-      // Every game posts three three-leg tickets, three two-leg ones and three scorer pairs (THREELEG1,
-      // 2026-11-19; ZR and "we want 3 two-leg parlays for each game report as well", 2026-11-20;
-      // basketball has no pairs, its books posting no scorer); a game that could make fewer says why
+      // Every game posts one three-leg ticket, one two-leg one and one scorer pair (engine/parlayplan,
+      // 28 December 2026; three of each from 19 November until then, and a ticket posted then is still drawn;
+      // basketball has no pairs, its books posting no scorer); a game that could make none says why
       // under the ones it made (engine/gameparlays._report_note, build_game). "On paper" shows a game
       // from before 19 November, when a league's tickets could be held (a hold since retired).
+      const no = (all, t) => { // its number among its own size, "" where it is the only one
+        const like = all.filter((o) => o.legs.length === t.legs.length);
+        return like.length > 1 ? 1 + like.indexOf(t) : "";
+      };
       const twos = (g.twos || []).length
-        ? block({ type: "parlays", items: g.twos.map((t, i) => card(t, i + 1, "two", sport)) })
+        ? block({ type: "parlays", items: g.twos.map((t, i, all) => card(t, no(all, t), "two", sport)) })
           + (g.twos_note ? `<p class="gr-note">${escapeHtml(g.twos_note)}</p>` : "")
         : g.twos_paper ? `<p class="gr-note">Two-leg parlays: on paper for now, built and graded but not posted.</p>`
         : g.twos_note ? `<p class="gr-note">No two-leg parlay: ${escapeHtml(g.twos_note)}</p>` : "";
       // The three-leg tickets first, then the two-leg ones, then the scorer pairs.
-      return `${(g.threes || []).length ? block({ type: "parlays", items: g.threes.map((t, i) => card(t, i + 1, "three", sport)) })
+      return `${(g.threes || []).length ? block({ type: "parlays", items: g.threes.map((t, i, all) => card(t, no(all, t), "three", sport)) })
           + (g.threes_note ? `<p class="gr-note">${escapeHtml(g.threes_note)}</p>` : "")
         : g.threes_paper ? `<p class="gr-note">Three-leg parlays: on paper for now, built and graded but not posted.</p>`
         : `<p class="gr-note">${escapeHtml(postNote(g) || "No three-leg ticket without a conflict in this game.")}</p>`}${twos}
         ${(g.scorers || []).length ? block({ type: "parlays", items: g.scorers.map((t, i, all) =>
-          card(t, 1 + all.slice(0, i).filter((o) => o.legs.length === t.legs.length).length, "scorers", sport)) }) : ""}${
+          card(t, no(all, t), "scorers", sport)) }) : ""}${
           g.scorers_note ? `<p class="gr-note">${escapeHtml(g.scorers_note)}</p>` : ""}`;
     } finally { RESULTS = was; CLOSED = shut; }
   }

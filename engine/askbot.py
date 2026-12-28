@@ -598,8 +598,8 @@ TOOLS = [
            "stake": {"type": "number", "description": "Optional: the stake (default 100)."}}, "odds"),
     _tool("our_picks",
           "Our model's picks tonight, by kind: best_bets (staked edges), most_likely (likeliest to hit), "
-          "long_shots, game_lines (spreads, totals, moneylines), parlays (each game's three three-leg and three two-leg "
-          "player-prop parlays from its report, and in football and hockey its three touchdown or goal-scorer pairs, "
+          "long_shots, game_lines (spreads, totals, moneylines), parlays (each game's three-leg and two-leg "
+          "player-prop parlay from its report, one of each, and in football and hockey its touchdown or goal-scorer pair, "
           "likeliest first; each player-prop ticket says its class (safe: every leg 64%+ and 40%+ together; "
           "balanced: every leg 60%+ and 36%+ together; pop: 25%+ together; long: under that) and the one book "
           "that has every leg; one marked playable false is a ticket its own card "
@@ -2930,7 +2930,7 @@ def _report_tonight(board: dict, rep: dict, league: str) -> dict:
            if isinstance(t, dict)]
     if tix:
         out["report_parlays"] = tix[:REPORT_TICKETS_SHOWN]
-    # Why the game has fewer than its three three-leg parlays, or none yet, in the report's own words
+    # Why the game has no three-leg parlay, or none yet, in the report's own words
     # (gameparlays: props still to be bought or posted, too few of the report's picks priced, none that fit).
     why = gp.get("threes_note") or gp.get("props_note")
     if isinstance(why, str) and why:
