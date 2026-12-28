@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 
-from .fetch import fetch_json, DataUnavailable
+from .fetch import fetch_json, DataUnavailable, copy_is_early
 
 API = "https://api-web.nhle.com/v1"
 #: Game types kept: regular season and playoffs. 1 is preseason, 4 the
@@ -425,7 +425,10 @@ def ingest_day(conn, date: str, scores_only: bool = False, fetch_box=fetch_boxsc
         if scores_only or not g["final"] or not g["game_id"]:
             continue
         try:
-            players = parse_boxscore(fetch_box(g["game_id"]))
+            # A copy taken before the league finished correcting the day is asked for once more (`copy_is_early`).
+            again = ({"ttl": 0} if fetch_box is fetch_boxscore
+                     and copy_is_early(f"nhl_box_{g['game_id']}.json", date) else {})
+            players = parse_boxscore(fetch_box(g["game_id"], **again))
         except DataUnavailable as exc:
             result["skipped"].append(f"nhl box {g['game_id']}: {exc}")
             continue

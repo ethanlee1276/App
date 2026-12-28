@@ -107,6 +107,34 @@ def _cache_path(name: str) -> Path:
     return CACHE_DIR / name
 
 
+#: How long after the start of a game's day its league may still move a rebound, an assist or a shot in the box
+#: score: to the end of the day after.
+CORRECTED_H = 48
+
+
+def copy_is_early(names, day: str, now: float | None = None, hours: float = CORRECTED_H) -> bool:
+    """Was the newest stored copy of a game's box score (any of the cache files ``names``) taken before the league
+    had finished correcting the ``day`` (ISO), now that it has?
+
+    A FINISHED GAME'S BOX SCORE IS NOT FINAL THE NIGHT IT IS PLAYED (28 December 2026). Its copy is taken minutes
+    after the last whistle and kept a month, so the corrections of the next day never reached the record: 31
+    parlay legs and 12 game report picks since 14 November stand on a number the public box score no longer
+    shows. A reader that opens the day again asks for such a copy once more, and never after that. False with no
+    copy on file (the reader asks anyway) and while the day can still be corrected."""
+    import datetime as _d
+    try:
+        due = _d.datetime.fromisoformat(str(day)[:10]).timestamp() + hours * 3600
+    except ValueError:
+        return False
+    taken = 0.0
+    for name in ([names] if isinstance(names, str) else names):
+        try:
+            taken = max(taken, _cache_path(name).stat().st_mtime)
+        except OSError:
+            continue
+    return bool(taken) and taken < due <= (time.time() if now is None else now)
+
+
 #: Cache files that are lookups, not data: a meme coin's pair snapshot or
 #: its RugCheck report, read for a few seconds or minutes and never again.
 #: Prefix → seconds a file is kept. Everything else in data/cache (season
