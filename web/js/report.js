@@ -1312,7 +1312,7 @@
     // The pick's own words, the player's name set apart ("Jalen Brunson" · "over 24.5 points").
     const who = String(l.player || ""), said = String(l.pick || "");
     const rest = who && said.startsWith(who) ? said.slice(who.length).trim() : said;
-    // Decided: a chip by the pick. Still live: what it needs, at the end of its number's row.
+    // Decided: a chip; still live: what it needs. Both at the end of its number's row.
     const mark = LIVE_LEG[l.result];
     const chip = mark ? `<span class="grl-chip ${escapeAttr(l.result)}">${mark}</span>` : "";
     // An SGPX leg not started says when its own game does (each of its legs is from its own game).
@@ -1335,8 +1335,8 @@
         who && rest ? `<span class="grl-pick">${escapeHtml(rest)}</span>` : ""}${
         // An SGPX leg's game (engine/reportlive.sgpx_tickets): each leg of one ticket is from its own game.
         l.game ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}</span>` : ""}${
-        (more && more.tags) || ""}${chip}</div>
-      ${has || bar || need ? `<div class="grl-leg-m">${has}${bar}${need}</div>` : ""}</li>`;
+        (more && more.tags) || ""}</div>
+      ${has || bar || need || chip ? `<div class="grl-leg-m">${has}${bar}${need}${chip}</div>` : ""}</li>`;
   }
   /* A REPORT'S PICKS, LIVE (engine/reportlive._pick, 7 December 2026): every pick the game's report posted, read
      off the same live files as a ticket's leg, each with where the report posted it ("Our picks", "Matchup read"…),

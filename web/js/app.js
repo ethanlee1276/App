@@ -6534,6 +6534,10 @@ function isLikelyBook(c) {
   return c === "likely" || c === "likely_live" || c === "board";
 }
 
+/* THE SCOREBOARD FIRST, THE BETS WITH IT (28 December 2026). The bets are drawn from the board and the games from
+   the live feeds, whichever lands first: the bets first, and the games above them pushed them down a whole screen when
+   they came. While the scoreboard's place is held (`renderLivePicks.hold`, set by renderLiveBoard) the bets' first
+   draw waits for it, 2.5 seconds at most. */
 function renderLivePicks() {
   const host = document.getElementById("live-picks");
   if (host && isWalled()) {
@@ -6546,6 +6550,7 @@ function renderLivePicks() {
   buzzOnSettle([...(((state.data || {}).live_picks) || []),
                 ...(((state.data || {}).live_potd) || [])]);
   if (!host) return;
+  if (renderLivePicks.hold && !host.firstElementChild) return;
   /* THE PHASE COMES FROM THE FAST FEED, NOT THE BUILD. `live_picks` is
      assembled when the BOARD is built — every 45 minutes or so for the
      football boards — and a row's `phase` is whatever its game's state
@@ -6767,10 +6772,12 @@ function renderLivePicks() {
   };
   const gameLine = (g) => {
     if (!g || !g.home) return "";
-    const score = (g.home_score != null)
+    // A score and a period once it has started: before that the feed says 0–0 (28 December 2026).
+    const on = g.state === "live" || g.state === "final";
+    const score = (on && g.home_score != null)
       ? `${escapeHtml(teamName(g.away))} ${g.away_score}–${g.home_score} ${escapeHtml(teamName(g.home))}`
       : `${escapeHtml(teamName(g.away))} @ ${escapeHtml(teamName(g.home))}`;
-    return `${score}${g.state === "final" ? " · Final" : g.period ? ` · ${escapeHtml(g.period)}` : ""}${
+    return `${score}${g.state === "final" ? " · Final" : on && g.period ? ` · ${escapeHtml(g.period)}` : ""}${
       g.doubleheader ? ` · DH Game ${g.game_number || 1}` : ""}`;
   };
   // The live situation strip: who's at the plate, outs, runners — plus a
@@ -6961,7 +6968,7 @@ function renderLivePicks() {
             ${marketLine(r)}
             ${betTrack(r)}
           </span>
-          <span style="text-align:right;white-space:nowrap">${statusBits(r)}</span>
+          <span class="lv-st">${statusBits(r)}</span>
         </div>`)(ridingAttrs(r), placedStamp(r.placed_at));
   /* A FINISHED GAME'S BET IS NOT A LIVE ONE. Ethan, 2026-09-24: "bets
      will still be on the live page even when the game is over." They
@@ -30047,7 +30054,11 @@ async function renderLiveBoard() {
   reportLiveAsk();
   // The first draw holds the scoreboard's place while the feeds answer:
   // filled after the bets below it were drawn, it pushed them 188px down.
-  if (!host.firstElementChild) host.innerHTML = `<div class="skeleton-card lv-hold" aria-hidden="true"></div>`;
+  const bets = () => { if (typeof renderLivePicks === "function" && renderLivePicks.hold) { renderLivePicks.hold = false; renderLivePicks(); } };
+  if (!host.firstElementChild) {
+    host.innerHTML = `<div class="skeleton-card lv-hold" aria-hidden="true"></div>`;
+    if (typeof renderLivePicks === "function") { renderLivePicks.hold = true; setTimeout(bets, 2500); }
+  }
   const games = await fetchAllLive();
   _liveDrawnSig = liveSig(games);
   liveTickArm(games);
@@ -30094,6 +30105,7 @@ async function renderLiveBoard() {
       <div class="hd-quiet lv-quiet lv-rest"><i class="live-dot paused"></i><span class="lv-rest-t"><b>No games live</b>${
         next ? `<span>${escapeHtml(next)}</span>` : ""}</span></div>
       ${why}<div class="yp-host"></div>`;
+    bets();
     return;
   }
   /* SHELVED BY LEAGUE ON "ALL". Ethan, 2026-09-01, from this very tab:
@@ -30145,6 +30157,7 @@ async function renderLiveBoard() {
                                           n: s === "all" ? games.length : (bySport[s] || 0) })),
                       { group: "lb-chips", attr: "data-chip", active: _liveChip })}
     ${nothingHere}${shelved}`;
+  bets();
   host.querySelectorAll("[data-live-view]").forEach((b) =>
     b.addEventListener("click", () => {
       _liveView = b.dataset.liveView === "feed" ? "feed" : "games";
