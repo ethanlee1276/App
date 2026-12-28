@@ -3,6 +3,9 @@
     "engine/parlayledger.py",
     "web/js/record.js"
   ],
+  "claude/chat-only-live": [
+    "web/js/chat.js"
+  ],
   "claude/home-shortcuts": [
     "web/js/app.js"
   ],
