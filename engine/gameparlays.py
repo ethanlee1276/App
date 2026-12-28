@@ -1271,6 +1271,9 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
     argued = argued_legs(board)
     # …and the NBA's second look, None in every other league (`second_look`).
     look = second_look(board, sport)
+    # …and the NFL's last week: the clubs already in, and their first men (engine/stakes, 28 December 2026).
+    from . import stakes
+    final = stakes.of_board(board) if str(sport or "").lower() == "nfl" else {}
     for get in (T.likely_legs, T.edge_legs, pool_legs, priced_legs):
         try:
             rows = get(board, sport, now)
@@ -1315,6 +1318,9 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
             # …NOR AN NBA BET THE BOX SCORES DO NOT BACK AT ITS PRICE (engine/nba/secondlook, 28 December 2026).
             if look and look_refuses(look, leg):
                 continue
+            # …NOR AN OVER ON A FIRST MAN OF A CLUB ALREADY IN, IN ITS LAST GAME (engine/stakes).
+            if final and stakes.no_over(final, leg):
+                continue
             k = (leg.get("player"), leg.get("market"), str(leg.get("side") or "").upper(), leg.get("line"))
             if k not in got or _speaks_first(leg, got[k]):
                 against = read_against(leg, leans)
@@ -1336,6 +1342,8 @@ def scorer_legs(board: dict, sport: str, now=None, floor: float | None = None) -
     floor = SCORER_FLOOR.get(sport, 0.25) if floor is None else float(floor)
     from . import legfit
     w, shift = legfit.w_for(sport, "scorers"), legfit.shift_for(sport, "scorers")   # as legs_for's
+    from . import stakes
+    final = stakes.of_board(board) if str(sport or "").lower() == "nfl" else {}
     seen, out = set(), []
     rows = list(board.get("td_field") or []) + list(board.get("longshot_watch") or []) \
         + [r for r in board.get("most_likely") or [] if r.get("market") in markets] \
@@ -1354,6 +1362,8 @@ def scorer_legs(board: dict, sport: str, now=None, floor: float | None = None) -
             continue
         leg = _norm_side(leg)
         if str(leg.get("side") or "").upper().startswith("U"):
+            continue
+        if final and stakes.no_over(final, leg):             # his place is settled, or his coach has said he sits
             continue
         if not leg.get("game_date"):
             leg["game_date"] = r.get("game_date") or board.get("date") or ""
@@ -4952,6 +4962,8 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                     matchup shelf's (`argued_legs`);
       not_backed    an NBA bet the box scores do not back at its price
                     (engine/nba/secondlook);
+      last_week     an over on a first-choice player of a club already in the
+                    playoffs, in its last game (engine/stakes);
       other_line    the board's legs carry the player's market and side at
                     another number only;
       matchup_only  a matchup pick's own row and no leg source's
@@ -5022,6 +5034,9 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
         argued, look = argued_legs(board), second_look(board, sport)
         hushed = {k for k, rows in held.items() if argued and any(argued_leg(r, argued) for r in rows)}
         unbacked = {k for k, rows in held.items() if look and all(look_refuses(look, r) for r in rows)}
+        from . import stakes
+        final = stakes.of_board(board) if sport == "nfl" else {}
+        resting = {k for k, rows in held.items() if final and any(stakes.no_over(final, r) for r in rows)}
         out: dict = {}
         for k in want:
             if k in reads:
@@ -5045,6 +5060,8 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                 fate = "argued"
             elif k in unbacked:
                 fate = "not_backed"
+            elif k in resting:
+                fate = "last_week"
             elif k[:3] in loose:
                 fate = "other_line"
             elif k in held:

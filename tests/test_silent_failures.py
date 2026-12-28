@@ -136,6 +136,9 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         "_leg_rows",
         # names its failure (this file holds them)
         "_snapshot_closes", "_settled_props_with_close",
+        # THE PLAYOFF PICTURE (engine/pipeline._playoff_picture, 28 December 2026): a failed read prints its line in the
+        # build log and leaves its error's name on the board's picture (``unread``); a quiet day's has every club in it.
+        "_playoff_picture",
         # THE INACTIVES WATCH'S ONE READ (engine/inactiveswatch._get, step ACH): a failed read returns the
         # error's own name as its status ("URLError", "HTTP 404"), kept on the feed and published beside its
         # counts; a quiet read returns "ok", so the two never look alike.

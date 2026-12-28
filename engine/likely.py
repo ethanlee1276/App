@@ -629,6 +629,7 @@ MIN_RANK_AUC = 0.60
 #: measured and under MIN_RANK_AUC.
 UNMEASURED = "no measured ranking for this market yet"
 UNDER_BAR = "this market ranks under the bar"
+LAST_WEEK = "an over on a first-choice player of a team already in the playoffs, in its last game"
 
 #: A price outside this is a stale quote or a market we have mis-keyed,
 #: not a likelihood — the same guard the touchdown watch uses.
@@ -1848,6 +1849,11 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
             # turned down today, 95 were for 'no measured ranking for this market yet'"). One line said both, so the
             # census could not say whether a market needs measuring or was measured and failed.
             return _refuse(census, UNMEASURED if rank_auc(sport, market) is None else UNDER_BAR)
+    # A FIRST MAN OF A CLUB ALREADY IN, IN ITS LAST GAME (engine/stakes, 28 December 2026): his under alone.
+    if row.get("no_over"):
+        sides = (sides if sides is not None else frozenset(("over", "under"))) - {"over"}
+        if not sides:
+            return _refuse(census, LAST_WEEK)
     main_side_ok = sides is None or _side(row.get("side")) in sides
     prob = row.get("hit_prob")
     # A SHARP-ANCHORED CARD'S `hit_prob` IS THE SHARP BOOK'S FAIR, and
@@ -1963,8 +1969,8 @@ def from_prop(row: dict, bettable, fits=None, sport: str = "nfl",
     if rung is not None and held != "main" and leaned != "main" and (
             not main_ok or rung["prob"] > shown):
         return _row_from(row, market, sport, bettable, prob, rung=rung)
-    if not main_side_ok:
-        return _refuse(census, UNDER_BAR)                    # the main line's side is the one still under the bar
+    if not main_side_ok:                                     # the main line's side is the one still under the bar…
+        return _refuse(census, LAST_WEEK if row.get("no_over") else UNDER_BAR)     # …or his club's last game's
     if shown < _floor(floor):
         return _refuse(census, "under the likelihood floor after calibration")
     # CREDIBILITY, AND THIS BOARD HAD NONE. Every other pick path refuses
