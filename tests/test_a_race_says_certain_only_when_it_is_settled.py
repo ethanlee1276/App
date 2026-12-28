@@ -250,6 +250,66 @@ def test_a_price_is_still_set_beside_the_run_s_own_share():
     json.dumps(rows)
 
 
+def _late(sport):
+    """A race with a week or so to play, clubs already out in both conferences: (payload, the page's function)."""
+    if sport == "nfl":
+        import test_the_nfl_playoff_race as N
+        from engine import nflrace
+        rows = []
+        for r in N._season():
+            if r["week"] == "7":
+                strong = N.TEAMS.index(r["home_team"]) > N.TEAMS.index(r["away_team"])
+                r = dict(r, home_score="24" if strong else "10", away_score="10" if strong else "24")
+            rows.append(r)
+        return nflrace.build(rows, {t: 0.0 for t in N.TEAMS}, "2026-10-22", season=2026, sims=200, seed_=2)
+    rows = _table(sport, 3, 1)
+    sim = {"teams": [{"team": r["team"], "conference": MAPS[sport][r["team"]][0], "division": MAPS[sport][r["team"]][1],
+                      "p_playoffs": 0.5, "p_playin": 0.0, "p_division": 0.1, "p_conference": 0.1, "p_title": 0.05}
+                     for r in rows], "trials": 2000, "games_left": {}}
+    table = {"season": 2026, "groups": [{"label": " ".join(k), "conference": k[0], "division": k[1],
+                                         "teams": [r for r in rows if MAPS[sport][r["team"]] == k]}
+                                        for k in sorted(set(MAPS[sport].values()))]}
+    return SR.build(sport, table, [], sim, "2027-04-08")
+
+
+def test_a_club_out_for_certain_is_never_named_just_outside():
+    """Under the NFL's bracket: "Just outside in the AFC: Browns 8-7, level with the 7 seed; Jets 6-9 ...; Raiders 6-9
+    ...; Texans 6-9 ...", the last three already under Out in the box above it. The engines leave such a club off and
+    the next one still alive takes its line; the page leaves it off a file built before they did."""
+    import re
+    import test_the_nba_and_nhl_playoff_races as S
+    import test_the_race_pages as T
+    for sport, shown in (("nfl", 4), ("nba", SR.HUNT_SHOWN), ("nhl", SR.HUNT_SHOWN)):
+        d = _late(sport)
+        gone = {t for t, v in d["settled"].items() if v.get("out")}
+        assert gone, sport
+        for conf, e in d["today"].items():
+            inside = {x["team"] for x in (e.get("seeds") or []) + (e.get("wild_cards") or [])
+                      + [x for v in (e.get("divisions") or {}).values() for x in v]}
+            alive = {r["team"] for r in d["teams"] if r["conference"] == conf} - inside - gone
+            named = [x["team"] for x in e["hunt"]]
+            assert set(named) <= alive and len(named) == min(shown, len(alive)), (sport, conf, named, sorted(alive))
+        # A file from before the change, its lists as they were: one club still alive behind one that is out in the
+        # first conference, nobody but clubs that are out in the second.
+        first, second = list(d["today"])[:2]
+        side = {c: sorted(t for t in gone if any(r["team"] == t and r["conference"] == c for r in d["teams"]))
+                for c in (first, second)}
+        still = d["today"][first]["hunt"][:1] or d["today"][second]["hunt"][:1]
+        line = {"record": "6-9", "back": 2, "points": 60, "in_hand": 0}
+        assert side[first] and side[second] and still, (sport, side, still)
+        old = dict(d, today=dict(d["today"], **{
+            first: dict(d["today"][first], hunt=[dict(line, team=side[first][0])] + still),
+            second: dict(d["today"][second], hunt=[dict(line, team=t) for t in side[second][:3]])}))
+        for payload in (old, gate.redact(old, f"{sport}_race.json")):
+            html = T._render("nflHTML", payload) if sport == "nfl" else S._render("seasonRaceHTML", sport, payload)
+            said = re.findall(r"<b>Just outside in the [^<]*</b>[^<]*", html)
+            assert len(said) == 1, (sport, said)
+            assert first in said[0] and still[0]["team"] in said[0] and side[first][0] not in said[0], (sport, said)
+            # The first club named says what it is behind, in full, though the file had another ahead of it.
+            if (still[0].get("back") or 0) > 0:
+                assert " back of the " in said[0], (sport, said)
+
+
 def test_the_page_never_rounds_a_chance_up_to_certain():
     """0.995 exactly (1,990 runs of 2,000) rounds to 100, so a club short of certain read "100%", and a seed cell
     at 0.997 read "100". The page's own arithmetic, every tenth of a point from nought to one."""

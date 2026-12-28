@@ -64,6 +64,11 @@ function rcStateOf(d, team) {
   const s = (d.settled || {})[team] || {};
   return s.out ? "out" : s.top ? "top" : s.division ? "division" : s.in ? "in" : "";
 }
+/* THE CLUBS JUST OUTSIDE, for the line under the bracket: a club that is out for certain is not just outside (the box
+   above has it under Out), and with nobody left to name there is no line. */
+function rcHunt(d, conf) {
+  return (((d.today || {})[conf] || {}).hunt || []).filter((x) => rcStateOf(d, x.team) !== "out");
+}
 /* The same, said about a team you follow. */
 const RC_SAID = { top: "the top seed is theirs", division: "their division is won", in: "a playoff place is clinched", out: "out of the race for certain" };
 /* The tick a settled club wears on its mark: green for a place, gold for its division or the top seed. */
@@ -502,8 +507,9 @@ function rcNflMineHTML(d) {
     }
     const ch = ((d.chances || {})[team] || {}).playoffs, state = rcStateOf(d, team);
     const odds = state ? `, ${RC_SAID[state]}` : ch != null ? `, ${rcPct(ch)} to make the playoffs` : "";
+    const said = state === "out" ? RC_SAID.out : `${escapeHtml(where || "outside the race today")}${odds}`;
     return where || odds ? `<li>${teamMarkIn("nfl", team, 30)}<span><b>${escapeHtml(rcNflName(team))}</b>: ${
-      escapeHtml(where || "outside the race today")}${odds}${ch != null && state !== "out" ? rcBar(ch, team) : ""}</span></li>` : "";
+      said}${ch != null && state !== "out" ? rcBar(ch, team) : ""}</span></li>` : "";
   }).filter(Boolean);
   return rows.length ? `<div class="rc-card rc-mine"><b>Your teams</b><ul class="rc-mine-list">${rows.join("")}</ul></div>` : "";
 }
@@ -577,7 +583,7 @@ function rcNflSeedsHTML(d) {
       <div class="rc-bk-k">${c}</div>${rcBkRoundsHTML("nfl", rounds, c === "NFC")}</section>`;
   };
   const hunt = RC_NFL_CONFS.map((c) => {
-    const h = (t[c] || {}).hunt || [];
+    const h = rcHunt(d, c);
     // "Back" is games behind the 7 seed (engine/nflrace back()); said in full once, then short.
     const back = (b, first) => (b == null ? "" : b > 0 ? `, ${b} game${b === 1 ? "" : "s"} back${first ? " of the 7 seed" : ""}`
       : `, level${first ? " with the 7 seed" : ""}`);
@@ -805,7 +811,7 @@ function rcNbaBracketHTML(d) {
       <div class="rc-bk-k">${escapeHtml(c)}</div>${rcBkRoundsHTML("nba", rounds, i === 1)}</section>`;
   };
   const hunt = confs.map((c) => {
-    const h = (t[c] || {}).hunt || [];
+    const h = rcHunt(d, c);
     const back = (b, first) => (b == null ? "" : b > 0 ? `, ${b} game${b === 1 ? "" : "s"} back${first ? " of the 10 seed" : ""}`
       : `, level${first ? " with the 10 seed" : ""}`);
     return h.length ? `<p class="rc-note"><b>Just outside in the ${escapeHtml(c)}:</b> ${h.map((x, i) =>
@@ -863,7 +869,7 @@ function rcNhlBracketHTML(d) {
       <div class="rc-bk-k">${escapeHtml(c)}<small>${escapeHtml(fr.map((x) => x.division).join(" over "))}</small></div>${rcBkRoundsHTML("nhl", rounds, i === 1)}</section>`;
   };
   const hunt = confs.map((c) => {
-    const h = (t[c] || {}).hunt || [];
+    const h = rcHunt(d, c);
     const why = (x, first) => {
       const back = x.back == null ? "" : x.back > 0 ? `, ${x.back} point${x.back === 1 ? "" : "s"} back${first ? " of the second wild card" : ""}`
         : `, level on points${first ? " with the second wild card" : ""}`;
@@ -914,8 +920,9 @@ function rcSeasonMineHTML(sport, d) {
     }
     const ch = ((d.chances || {})[team] || {}).playoffs, state = rcStateOf(d, team);
     const odds = state ? `, ${RC_SAID[state]}` : ch != null ? `, ${rcPct(ch)} to make the playoffs` : "";
+    const said = state === "out" ? RC_SAID.out : `${escapeHtml(where || "outside the race today")}${odds}`;
     return where || odds ? `<li>${teamMarkIn(sport, team, 30)}<span><b>${escapeHtml(rcName(sport, team))}</b>: ${
-      escapeHtml(where || "outside the race today")}${odds}${ch != null && state !== "out" ? rcBar(ch, team) : ""}</span></li>` : "";
+      said}${ch != null && state !== "out" ? rcBar(ch, team) : ""}</span></li>` : "";
   }).filter(Boolean);
   return rows.length ? `<div class="rc-card rc-mine"><b>Your teams</b><ul class="rc-mine-list">${rows.join("")}</ul></div>` : "";
 }

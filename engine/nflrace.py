@@ -72,7 +72,7 @@ SWING_SHOWN = 8
 #: short side, is a finite run's noise, not a finding (as in cfprace).
 SWING_FLOOR = 0.03
 SWING_MIN_SIMS = 150
-#: The teams just outside the seven, listed under "If it ended today".
+#: The teams just outside the seven, listed under "If it ended today": never one that is out for certain.
 HUNT_SHOWN = 4
 #: Common games count for a wild card (and seeding division winners) from this many; in a division, from any.
 COMMON_MIN = 4
@@ -536,7 +536,8 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
             "seeds": [{"seed": s, "team": teams[i], "record": base.record(i),
                        "why": f"{div[i]} leader" if i in champs else "Wild card"}
                       for s, i in enumerate(seeds, 1)],
-            "hunt": [{"team": teams[i], "record": base.record(i), "back": back(i)} for i in out[:HUNT_SHOWN]],
+            "hunt": [{"team": teams[i], "record": base.record(i), "back": back(i)}
+                     for i in [i for i in out if not facts[i]["out"]][:HUNT_SHOWN]],
         }
         for d in DIVISIONS:
             standings[f"{c} {d}"] = [{
