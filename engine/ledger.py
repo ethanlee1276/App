@@ -6045,6 +6045,14 @@ def _neighbour_day_rows(hist_conn, b, where: str, wargs: list):
         return [], wargs
     if _team_day_unfinished(hist_conn, where, wargs, rows[0]):
         return [], wargs
+    # HIS TEAM PLAYED, AND FINISHED, ON THE BET'S OWN DATE (28 December 2026): the bet is on that
+    # game and he was not in it. The check above only asks for a game still going, so an NBA or an
+    # NHL man who sat out the second of two nights running was graded on the first: 291 settled rows
+    # since 29 September (193 won, 98 lost), Kris Murray's rebounds of 27 December "won" with the 3
+    # he took on the 26th. The no-show sweep voids him instead. College football keeps its look
+    # forward: its teams never play on two days running, so a neighbour row there is the drift.
+    if b["sport"] != "cfb" and _team_day_final(hist_conn, where, wargs, rows[0]):
+        return [], wargs
     # And refuse when the bet's own day is invisible. The check above reads
     # the games table for the bet's date; if the slate was never ingested
     # there is nothing there to read, "no unfinished game" means "no
@@ -6058,6 +6066,33 @@ def _neighbour_day_rows(hist_conn, b, where: str, wargs: list):
             and not _day_was_ingested(hist_conn, where, wargs)):
         return [], wargs
     return rows, alt
+
+
+#: The leagues the settler graded on the night before for a man who sat out (`_neighbour_day_rows`, before 28
+#: December 2026), and the void's reason, so the sweep that reopens a void with no box score behind it leaves it be.
+SAT_OUT_SPORTS = ("nba", "wnba", "cbb", "nhl")
+SAT_OUT_NOTE = ("Did not play: his team's box score for the day is in and he is not in it. Voided, "
+                "the way a book voids a scratch.")
+#: A box score with fewer of his team's players than this is not one to call a man absent from.
+SAT_OUT_BOX = 5
+
+
+def _sat_out_and_graded(hist_conn, b, where: str, wargs: list) -> bool:
+    """Was this settled prop graded on the night before, when the man sat out the bet's own game?
+
+    Only with every part of it on file: the number the bet was graded on is his line of the day before, his
+    team's game on the bet's date is final, that game's box score is in, and he is nowhere in it."""
+    if b["sport"] not in SAT_OUT_SPORTS or b["actual"] is None or (b["category"] or "") in GRADED_ELSEWHERE:
+        return False
+    from .sources.oddsapi import normalize_name
+    rows, _alt = _neighbour_day_rows_raw(hist_conn, b, where, wargs)
+    if len(rows) != 1 or abs(float(rows[0]["value"]) - float(b["actual"])) > 1e-9:
+        return False
+    if not _team_day_final(hist_conn, where, wargs, rows[0]):
+        return False
+    box = {normalize_name(r[0]) for r in hist_conn.execute(
+        f"SELECT DISTINCT player FROM player_game_logs WHERE {where} AND team=?", (*wargs, rows[0]["team"]))}
+    return len(box) >= SAT_OUT_BOX and normalize_name(b["player"] or "") not in box
 
 
 ABSENT_VOID_NOTE = ("Did not play: the game is final, the stat file covers every "
@@ -7324,6 +7359,11 @@ def resettle_mismatches(conn, hist_conn, since: str | None = None) -> list[dict]
     side-aware, restates its P&L and the bankroll, and reports what moved.
     Idempotent — a clean journal is a no-op.
 
+    A basketball or hockey prop graded on the night before because the man sat
+    out the bet's own game is voided here (`_sat_out_and_graded`, 28 December
+    2026): the settler stopped making that grade, and the ones it had made put
+    themselves right on the next pass.
+
     Team markets are audited too, against the CURRENT games rows. They were
     exempt here for years, on the reasoning that "they only ever settle from
     final scores" — which was an assumption about the parsers, not a
@@ -7385,6 +7425,12 @@ def resettle_mismatches(conn, hist_conn, since: str | None = None) -> list[dict]
             # that game's row; without one, ambiguity stays untouchable.
             picked = _leg_row(rows, b["leg"] if "leg" in b.keys() else None)
             rows = [picked] if picked is not None else rows
+        if not rows and _sat_out_and_graded(hist_conn, b, where, wargs):
+            conn.execute("UPDATE bets SET status='void', actual=NULL, pnl_units=0, pnl_dollars=0, "
+                         "why_note=? WHERE id=?", (SAT_OUT_NOTE, b["id"]))
+            fixed.append({"date": b["date"], "player": b["player"], "market": b["market"],
+                          "was": b["status"], "now": "void", "actual": None})
+            continue
         if len(rows) != 1:
             continue          # missing or ambiguous (doubleheader) — leave it
         if _too_early_to_grade(hist_conn, where, wargs, rows[0], b["date"]):
