@@ -1,8 +1,4 @@
 {
-  "claude/calendar-photos": [
-    "engine/parlayledger.py",
-    "web/js/record.js"
-  ],
   "claude/chat-only-live": [
     "web/js/chat.js"
   ],
