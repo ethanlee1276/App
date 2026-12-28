@@ -192,9 +192,10 @@ def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
     during = _built(through="2026-11-07", today="2026-11-08")
     html = _render(during)
     assert "If group play ended today" in html and html.index("The wild card race") < html.index("If group play ended today")
-    assert "· our line " in html and "Winner of 1 v 4" in html and "East champion" in html and "in Indianapolis" in html
+    assert 'class="rc-bk-odds"' in html and "our chance that it wins that game" in html
+    assert "Winner of 1 v 4" in html and "East champion" in html and "in Indianapolis" in html
     free = _render(gate.redact(during, "nba_cup.json"))
-    assert "If group play ended today" in free and "· our line " not in free and "member-lock" in free
+    assert "If group play ended today" in free and "rc-bk-odds" not in free and "member-lock" in free
     assert "our line on every knockout game" in free
     assert '<span class="rc-host"> · ' not in html and '<span class="rc-host">· ' not in html, "no empty night"
     assert "quarterfinals 2026-12-04 – 2026-12-05" in html and "semifinals 2026-12-08 – 2026-12-09" in html, \
@@ -215,7 +216,7 @@ def test_a_crowned_champion_tops_the_bracket():
     out = _built(games, today="2026-12-12")
     names = out["names"]
     html = _render(gate.redact(out, "nba_cup.json"))
-    assert f"{names.get(es[0], es[0])} win the NBA Cup" in html and "rc-bk-won" in html and "final score" in html
+    assert f"{names.get(es[0], es[0])} win the NBA Cup" in html and "rc-bk-won" in html and ">Final</b>" in html
 
 
 if __name__ == "__main__":

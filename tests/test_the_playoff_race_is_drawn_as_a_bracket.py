@@ -106,23 +106,27 @@ def test_the_reasons_ride_with_each_seed_and_a_free_reader_sees_the_same_bracket
     assert a == b, "the bracket is the standings' fact: a member and a reader without a plan see the same one"
 
 
+#: College football's two halves, as the semifinals are played (engine/cfprace SEMIS): the seeds in each, the first
+#: round in the order its winners meet the two bye seeds, the better seed first; then the bye seeds themselves.
+HALVES = {"l": [8, 9, 5, 12, 1, 4], "r": [7, 10, 6, 11, 2, 3]}
+
+
 def test_the_college_bracket_feeds_each_bye_seed_its_own_first_round_game():
     cfp, _ = T._fixtures()
     html = T._render("cfpHTML", cfp)
-    part = _section(html, "rc-bk-conf")
-    # First round in the order its winners meet the bye seeds (1, 4, then 2, 3), the better seed first;
-    # then the bye seeds themselves.
-    assert _seeds(part) == [8, 9, 5, 12, 7, 10, 6, 11, 1, 4, 2, 3], _seeds(part)
     by = {s["seed"]: s["team"] for s in cfp["today"]["seeds"]}
-    assert _marks(part) == [by[n] for n in (8, 9, 5, 12, 7, 10, 6, 11, 1, 4, 2, 3)]
-    for words in ("8/9 winner", "5/12 winner", "7/10 winner", "6/11 winner",
-                  "1 v 8/9 winner", "4 v 5/12 winner", "2 v 7/10 winner", "3 v 6/11 winner",
-                  "Semifinal winner", "National title"):
-        assert words in part, words
-    # The semifinals as the engine plays them (engine/cfprace SEMIS): the 1 and 4 sides, the 2 and 3 sides.
-    sf = part[part.index("Semifinals"):part.index("National title")]
-    assert sf.index("1 v 8/9") < sf.index("4 v 5/12") < sf.index("2 v 7/10") < sf.index("3 v 6/11")
-    assert sf.count('class="rc-bk-game"') == 2
+    for side, words in (("l", ("8/9 winner", "5/12 winner", "1 v 8/9 winner", "4 v 5/12 winner")),
+                        ("r", ("7/10 winner", "6/11 winner", "2 v 7/10 winner", "3 v 6/11 winner"))):
+        part = _section(html, f"rc-bk-conf rc-bk-{side}")
+        assert _seeds(part) == HALVES[side], (side, _seeds(part))
+        assert _marks(part) == [by[n] for n in HALVES[side]]
+        for w in words:
+            assert w in part, w
+        sf = part[part.index("Semifinals"):]
+        assert sf.count('class="rc-bk-game"') == 1 and sf.index(words[2]) < sf.index(words[3])
+    mid = _section(html, 'rc-bk-c"')
+    assert "National title" in mid and mid.count("Semifinal winner") == 2 and "rc-cup-art" in mid
+    assert html.index('class="rc-bk-conf rc-bk-l"') < html.index('class="rc-bk-c"') < html.index('class="rc-bk-conf rc-bk-r"')
 
 
 def test_the_later_rounds_say_who_meets_whom_never_a_guessed_winner():
@@ -147,10 +151,12 @@ def test_the_cup_s_knockouts_and_the_college_playoff_s_real_bracket_draw_the_sam
     assert "East champion" in _section(cup, 'rc-bk-c"') and "rc-brk" not in cup
     cfp_t = importlib.import_module("test_the_cfp_bracket")
     cfp = cfp_t._render(cfp_t._built())
-    part = _section(cfp, "rc-bk-conf")
-    assert _seeds(part) == [8, 9, 5, 12, 7, 10, 6, 11, 1, 4, 2, 3], _seeds(part)
-    assert "Winner of 8 v 9" in part and "· our line " in part and "rc-brk" not in cfp
-    assert part.index("Quarterfinals") < part.index("Semifinals") < part.index("National championship")
+    for side, words in (("l", "Winner of 8 v 9"), ("r", "Winner of 7 v 10")):
+        part = _section(cfp, f"rc-bk-conf rc-bk-{side}")
+        assert _seeds(part) == HALVES[side], (side, _seeds(part))
+        assert words in part and 'class="rc-bk-odds"' in part and "rc-brk" not in cfp
+        assert part.index("First round") < part.index("Quarterfinals") < part.index("Semifinals")
+    assert "National championship" in _section(cfp, 'rc-bk-c"')
 
 
 def _render_following(fn, payload, teams):
@@ -321,13 +327,19 @@ GEOMETRY = """() => {
   const nfc = document.querySelector('.rc-bk-r .rc-bk-rounds');
   const nfcCols = nfc ? [...nfc.querySelectorAll('.rc-bk-col')].map((c) => c.getBoundingClientRect().left) : [];
   const seen = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 2 && s.clipPath === 'none'; };
-  const cut = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who b')].filter((b) => b.closest('.rc-bk-who') && seen(b.closest('.rc-bk-who'))
+  const cut = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who b, #race-body .rc-bk-live .rc-bk-who b')].filter((b) => b.closest('.rc-bk-who') && seen(b.closest('.rc-bk-who'))
     && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent);
   // A club reads "4 CAR" on both sides, never "CAR4" where the NFC is turned.
   const turned = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who')].filter((w) => seen(w)).filter((w) => {
     const n = w.querySelector('.rc-bk-seed'), t = [...w.querySelectorAll('.rc-bk-nm, .rc-bk-ab')].find(seen);
     return n && t && n.getBoundingClientRect().left > t.getBoundingClientRect().left; }).map((w) => w.textContent);
-  return {cols: secs.map(cols), swipe, wide: document.documentElement.scrollWidth > innerWidth + 1, cut, turned,
+  // The last game's middle, the three parts top to bottom, and any note that runs past its game.
+  const last = document.querySelector('#race-body .rc-bk-live .rc-bk-c .rc-bk-game');
+  const tall = ['.rc-bk-l', '.rc-bk-c', '.rc-bk-r'].map((q) => { const e = document.querySelector('#race-body ' + q);
+    const r = e && e.getBoundingClientRect(); return r ? [r.top, r.bottom] : null; });
+  const notes = [...document.querySelectorAll('#race-body .rc-bk-note')].filter((n) => n.scrollWidth > n.clientWidth + 1
+    || [...n.children].some((x) => x.getBoundingClientRect().right > n.getBoundingClientRect().right + 1)).map((n) => n.textContent);
+  return {cols: secs.map(cols), fin: last && mid(last), tall, notes, swipe, wide: document.documentElement.scrollWidth > innerWidth + 1, cut, turned,
           dir: nfc ? getComputedStyle(nfc).direction : null, nfcCols, inner: innerWidth,
           afc: box('.rc-bk-l'), sb: box('.rc-bk-c'), nfcBox: box('.rc-bk-r')};
 }"""
@@ -335,6 +347,28 @@ GEOMETRY = """() => {
 
 #: A small phone, a phone, an iPad upright, a laptop.
 WIDTHS = (360, 390, 820, 1366)
+
+
+def _playoff_on():
+    """College football's playoff with its first round played, the twelve under names and letters as long as real ones."""
+    import importlib
+    cfp_t = importlib.import_module("test_the_cfp_bracket")
+    s = {x["seed"]: x["team"] for x in cfp_t._built()["bracket"]["seeds"]}
+    out = cfp_t._built([cfp_t._post(s[5], s[12], "2026-12-19", 44, 18), cfp_t._post(s[6], s[11], "2026-12-19", 24, 25),
+                        cfp_t._post(s[7], s[10], "2026-12-19", 35, 33), cfp_t._post(s[8], s[9], "2026-12-18", 31, 21)],
+                       today="2026-12-20")
+    real = {1: ("UGA", "Georgia"), 2: ("UTAH", "Utah"), 3: ("ND", "Notre Dame"), 4: ("WAKE", "Wake Forest"), 5: ("TEX", "Texas"),
+            6: ("TENN", "Tennessee"), 7: ("MIA", "Miami"), 8: ("BYU", "BYU"), 9: ("IU", "Indiana"), 10: ("TTU", "Texas Tech"),
+            11: ("IOWA", "Iowa"), 12: ("BOIS", "Boise St")}
+    text = json.dumps(out)
+    for n, (code, _name) in real.items():
+        text = text.replace(json.dumps(s[n]), json.dumps("@" + code))
+    out = json.loads(text.replace('"@', '"'))
+    for x in out["bracket"]["seeds"]:
+        x["name"] = real[x["seed"]][1]
+    for g, bowl in zip(out["bracket"]["quarterfinals"], ("Sugar Bowl", "Rose Bowl", "Cotton Bowl", "Orange Bowl")):
+        g["bowl"] = bowl
+    return out
 
 
 def _browser():
@@ -351,7 +385,9 @@ def _browser():
                 kw["executable_path"] = "/opt/pw-browsers/chromium"
             browser = pw.chromium.launch(**kw)
             try:
-                for sport, name, payload in (("nfl", "nfl_race.json", nfl), ("cfb", "cfp_race.json", cfp)):
+                for what, name, payload in (("nfl", "nfl_race.json", nfl), ("cfb", "cfp_race.json", cfp),
+                                            ("cfb on", "cfp_race.json", _playoff_on())):
+                    sport = what.split()[0]
                     for width in WIDTHS:
                         # Still: the rounds rise into place as the page opens, and a round read halfway up is not level.
                         ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block",
@@ -369,7 +405,7 @@ def _browser():
                         page.add_init_script("try{localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done');}catch(e){}")
                         page.goto(f"http://127.0.0.1:{port}/index.html?sport={sport}#race", wait_until="load")
                         page.wait_for_selector("#race-body .rc-bk-game", timeout=15000)
-                        got[(sport, width)] = page.evaluate(GEOMETRY)
+                        got[(what, width)] = page.evaluate(GEOMETRY)
                         ctx.close()
             finally:
                 browser.close()
@@ -397,10 +433,21 @@ def test_in_a_browser_each_game_sits_level_with_its_feeders_and_every_round_can_
             assert len(wc) == 4 and len(div) == 2 and len(title) == 1
             assert _level(wc[0], div[0], wc[1]) and _level(wc[2], div[1], wc[3]), (width, wc, div)
             assert _level(div[0], title[0], div[1]), (width, div, title)
-        (fr, qf, sf, fin), = got[("cfb", width)]["cols"]
-        assert all(_level(a, b) for a, b in zip(fr, qf)), (width, fr, qf)
-        assert _level(qf[0], sf[0], qf[1]) and _level(qf[2], sf[1], qf[3]), (width, qf, sf)
-        assert _level(sf[0], fin[0], sf[1]), (width, sf, fin)
+        # College football's two halves, before selection day and while it is being played: each first-round game
+        # level with the bye seed's its winner goes to, no name and no note cut. The last game is level with the
+        # middle of the two semifinals beside it, or, on a phone, between the two halves.
+        for what in ("cfb", "cfb on"):
+            g = got[(what, width)]
+            assert len(g["cols"]) == 2, (what, width)
+            for fr, qf, sf in g["cols"]:
+                assert len(fr) == len(qf) == 2 and all(_level(a, b) for a, b in zip(fr, qf)), (what, width, fr, qf)
+                assert _level(qf[0], sf[0], qf[1]), (what, width, qf, sf)
+            top, mid, low = g["tall"]
+            if width < 700:
+                assert top[1] <= mid[0] + 1 and mid[1] <= low[0] + 1, (what, width, g["tall"])
+            else:
+                assert _level(g["cols"][0][2][0], g["fin"], g["cols"][1][2][0]), (what, width, g["fin"], g["cols"])
+            assert not g["cut"] and not g["notes"], (what, width, g["cut"], g["notes"])
     # The whole field on one screen at every width: the AFC, the cup, the NFC facing it, no name cut.
     for width in WIDTHS:
         g = got[("nfl", width)]

@@ -53,6 +53,13 @@
 .rc-sw .rc-p.pos { color: var(--good); }
 .rc-sw .rc-p.neg { color: var(--text-dim); }
 .rc-conf { margin-bottom: 8px; }
+.rc-conf > .rc-conf-h { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) 14px; gap: 10px; align-items: center; min-height: 44px; padding: 6px 12px; }
+.rc-conf-w { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; letter-spacing: 0; text-transform: none; grid-column: 2; }
+.rc-conf-w b { overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.rc-conf-w small { flex: none; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 600; }
+.rc-caret { grid-column: 3; width: 12px; height: 12px; background: var(--text-mute); clip-path: polygon(0 33%, 13% 20%, 50% 57%, 87% 20%, 100% 33%, 50% 83%); }
+.rc-conf[open] .rc-caret { transform: rotate(180deg); }
+.rc-duo.rc-folds { gap: 8px 12px; align-items: start; }
 .rc-conf-h { padding: 10px 14px 8px; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   color: var(--text); background: var(--panel-2); }
 .rc-row.rc-crow { grid-auto-columns: 54px; }
@@ -77,12 +84,21 @@
 .rc-won .rc-name, .rc-won .rc-score { color: var(--text); font-weight: 800; }
 .rc-lost .rc-name, .rc-lost .rc-score { color: var(--text-mute); font-weight: 600; }
 .rc-host b { color: var(--text); }
-.rc-champ { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; box-shadow: var(--glow-gold); }
-.rc-champ b { color: var(--text); font-size: var(--fs-lg); }
+.rc-champ { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 10px; box-shadow: var(--glow-gold); }
+.rc-champ b { color: var(--text); font-size: var(--fs-xl); }
 /* The College Football Playoff's twelve (cfpPlayoffHTML): two columns where there is room. */
-.rc-twelve { columns: 2 220px; column-gap: 24px; }
-.rc-twelve li { break-inside: avoid; }
-.rc-twelve small { color: var(--text-mute); }
+/* The twelve, each on its own colour: its seed, how it got in, and faded once it is out. */
+.rc-tw { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+@container (min-width: 540px) { .rc-tw { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 720px) { .rc-tw { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 1040px) { .rc-tw { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.rc-tw-t {
+  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--text)) 20%, var(--panel)), var(--panel) 70%);
+  position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--rc-tile); }
+.rc-tw-t > span { display: grid; min-width: 0; }
+.rc-tw-t b { overflow: hidden; color: var(--text); font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
+.rc-tw-t small { color: var(--text-mute); font-size: var(--fs-2xs); line-height: 1.35; }
+i.rc-bk-seed { font-style: normal; }
 /* The NCAA tournament's projected regions (ncFieldHTML): one line a school,
    a hairline between first-round games; "auto" marks today's automatic bid. */
 .rc-reg { display: grid; padding: 2px 0 6px; }
@@ -213,9 +229,10 @@
 .rc-bk-won .rc-bk-score, .rc-bk-won .rc-bk-who b { color: var(--text); }
 .rc-bk-won .rc-bk-score { color: var(--gold); }
 .rc-bk-lost { opacity: .55; }
-/* Under the sides: the night, the site, the final, our line. */
-.rc-bk-note { padding: 1px 8px 2px; overflow: hidden; color: var(--text-mute); font-size: var(--fs-2xs); text-overflow: ellipsis;
-  white-space: nowrap; direction: ltr; }
+/* A game still to play: our chance of each side winning it, where its score will go. */
+.rc-bk-odds { color: var(--text-dim); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Under the sides: final or not, the night, the site; each piece whole, on a second line where one is not enough. */
+.rc-bk-note { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; padding: 2px 8px; color: var(--text-mute); font-size: var(--fs-2xs); line-height: 1.35; direction: ltr; }
 .rc-bk-note b { color: var(--text-dim); }
 .rc-bk-game > .rc-cup-art { justify-self: center; margin-bottom: 6px; }
 /* What the ticks mean. */
@@ -230,8 +247,75 @@
 .rc-bk-col:not(:last-child) .rc-bk-pair:not(.rc-bk-one)::after {
   content: ""; position: absolute; top: calc(25% - 1px); bottom: calc(25% - 1px); width: 2px;
   inset-inline-start: calc(100% + var(--bk-gap) / 2 - 1px); background: var(--bk-line); pointer-events: none; }
-/* A bracket of its own (college football's twelve): the whole width. */
+/* A bracket of its own: the whole width. */
 .rc-bk-solo { grid-template-areas: none; }
+/* COLLEGE FOOTBALL'S TWELVE: two halves of three rounds, one over the other, and the last game under its cup at the
+   right of both, level with the middle and joined to each half's semifinal. */
+.rc-bk-live { --bk-gap: 20px; grid-template-areas: "l c" "r c"; grid-template-columns: minmax(0, 3.2fr) minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 4px var(--bk-gap); }
+.rc-bk-live .rc-bk-scroll { overflow: visible; }
+.rc-bk-live .rc-bk-rounds { min-width: 0; }
+.rc-bk-live .rc-bk-col, .rc-bk-live .rc-bk-col:first-child { flex: 1 1 0; min-width: 0; }
+.rc-bk-live .rc-bk-colh { height: 15px; line-height: 15px; }
+.rc-bk-live .rc-bk-side { min-height: 42px; padding: 4px 10px; }
+.rc-bk-live .rc-bk-who b { font-size: var(--fs-lg); }
+.rc-bk-live .rc-bk-tbd .rc-bk-who b { font-size: var(--fs-sm); }
+.rc-bk-live .rc-bk-score { font-size: 20px; }
+.rc-bk-live .rc-bk-odds { font-size: var(--fs-sm); }
+.rc-bk-live .rc-bk-r .rc-bk-colh { visibility: hidden; }
+.rc-bk-live .rc-bk-c { position: relative; }
+@container (min-width: 620px) {
+  .rc-bk-live .rc-cup-art { position: absolute; right: 0; bottom: calc(100% + 8px); left: 0; margin: 0 auto; }
+  .rc-bk-live .rc-bk-c::before { content: ""; position: absolute; right: calc(100% + var(--bk-gap) / 2 - 1px); width: 2px; background: var(--bk-line);
+    top: calc(8.5px + (100% - 4px) / 4); bottom: calc((100% - 4px) / 4 - 10.5px); }
+  .rc-bk-live .rc-bk-conf .rc-bk-col:last-child .rc-bk-game::after, .rc-bk-live .rc-bk-c .rc-bk-game::before { content: ""; position: absolute;
+    top: calc(50% - 1px); width: calc(var(--bk-gap) / 2); height: 2px; background: var(--bk-line); pointer-events: none; }
+  .rc-bk-live .rc-bk-conf .rc-bk-col:last-child .rc-bk-game::after { left: 100%; }
+  .rc-bk-live .rc-bk-c .rc-bk-game::before { right: 100%; }
+}
+/* Every note as tall as its neighbours', so a game with a long site still meets its line. */
+@container (max-width: 1019.98px) {
+  .rc-bk-live { --bk-gap: 16px; }
+  .rc-bk-live .rc-bk-note { min-height: 31px; }
+  .rc-bk-live .rc-bk-who b { font-size: var(--fs-md); letter-spacing: -.01em; }
+  .rc-bk-live .rc-bk-side { column-gap: 5px; padding: 4px 6px; }
+}
+/* A phone: the last game across the middle, a half above it and a half below; the round with chances in it, which
+   are wider than a score, gets the room. */
+@container (max-width: 619.98px) {
+  .rc-bk-live { --bk-gap: 12px; grid-template-areas: "l" "c" "r"; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 10px; }
+  .rc-bk-live .rc-bk-r .rc-bk-colh { visibility: visible; }
+  .rc-bk-live .rc-bk-colh { letter-spacing: .02em; }
+  .rc-bk-live .rc-bk-col:has(.rc-bk-odds) { flex-grow: 1.2; }
+  .rc-bk-live .rc-bk-conf .rc-bk-col:not(:has(.rc-bk-mark)) { flex-grow: .85; }
+  .rc-bk-live .rc-bk-side { column-gap: 4px; min-height: 34px; padding: 4px; }
+  .rc-bk-live .rc-bk-mark > span { width: 20px !important; height: 20px !important; }
+  .rc-bk-live .rc-bk-nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rc-bk-live .rc-bk-ab { display: inline; }
+  .rc-bk-live .rc-bk-seed { margin-right: 3px; font-size: var(--fs-2xs); }
+  .rc-bk-live .rc-bk-who b { font-size: var(--fs-sm); letter-spacing: -.02em; }
+  .rc-bk-live .rc-bk-score { font-size: var(--fs-lg); letter-spacing: -.03em; }
+  .rc-bk-live .rc-bk-odds { font-size: var(--fs-xs); letter-spacing: -.02em; }
+  .rc-bk-live .rc-bk-conf .rc-bk-tbd { grid-template-columns: minmax(0, 1fr); text-align: center; }
+  .rc-bk-live .rc-bk-conf .rc-bk-dot { display: none; }
+  .rc-bk-live .rc-bk-tbd .rc-bk-who b { font-size: var(--fs-xs); }
+  .rc-bk-live .rc-bk-note { padding: 2px 4px; }
+  .rc-bk-live .rc-bk-c .rc-bk-colh { text-align: center; }
+  .rc-bk-live .rc-bk-c .rc-bk-game { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 10px; margin: 0; }
+  .rc-bk-live .rc-bk-c .rc-bk-side { border-radius: 10px; }
+  .rc-bk-live .rc-cup-art { order: 2; margin: 0; }
+  .rc-bk-live .rc-cup-art + .rc-bk-side { order: 1; }
+  .rc-bk-live .rc-cup-art + .rc-bk-side + .rc-bk-side { order: 3; }
+  .rc-bk-live .rc-bk-c .rc-bk-note { order: 4; grid-column: 1 / -1; justify-content: center; min-height: 0; }
+}
+/* The smallest phones: the gold score says a game is final without the word. */
+@container (max-width: 340px) {
+  .rc-bk-live { --bk-gap: 10px; }
+  .rc-bk-live .rc-bk-mark > span { width: 18px !important; height: 18px !important; }
+  .rc-bk-live .rc-bk-seed { margin-right: 2px; }
+  .rc-bk-live .rc-bk-who b { font-size: var(--fs-xs); }
+  .rc-bk-live .rc-bk-score { font-size: var(--fs-md); }
+  .rc-bk-live .rc-bk-fin { display: none; }
+}
 /* A heading of two lines on either side, or a long one between them: every column starts level. */
 .rc-bk-2l .rc-bk-k { height: 34px; }
 /* The NBA's play-in, under its bracket: each side's three games, the last between the two. */
@@ -391,6 +475,11 @@
 .rc-sr .rc-sv-lead b { color: var(--text); font-weight: 800; }
 .rc-sr .rc-sv .rc-bar > i { background: var(--c, var(--brand)); }
 .rc-sr .rc-st { padding: 0; background: none; }
+/* College football's own: one column for each round somebody has yet to reach. */
+.rc-row.rc-sn { grid-template-columns: minmax(0, 1fr) repeat(var(--n, 2), minmax(72px, 24%)); grid-auto-flow: row; gap: 14px; padding: 6.5px 12px; }
+.rc-sn .rc-who b { color: var(--text); font-size: var(--fs-md); }
+.rc-sn .rc-sv b { color: var(--text); font-weight: 700; }
+.rc-sn .rc-sv .rc-bar > i { background: var(--c, var(--brand)); }
 @container (max-width: 372px) { .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) repeat(4, 40px); gap: 6px; } }
 @container (max-width: 340px) { .rc-sr .rc-dv { display: none; } }
 /* Where its season is headed: what it has, and the band it ends in. */
@@ -460,7 +549,11 @@
 /* The NBA's conferences and the NHL's divisions: two side by side where there is room. */
 .rc-duo { display: grid; gap: 12px; }
 .rc-duo > .rc-card { margin-bottom: 0; }
-@container (min-width: 700px) { .rc-duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@container (min-width: 700px) {
+  .rc-duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rc-duo > .rc-title { position: sticky; top: calc(var(--topbar-h) + 10px); align-self: start; }
+  .rc-duo.rc-even > .rc-title { position: static; display: grid; grid-auto-rows: 1fr; grid-template-rows: auto; align-self: stretch; }
+}
 .rc-row.rc-srow { grid-auto-flow: row; gap: 10px; padding: 6px 12px; }
 .rc-row.rc-srow-nba { grid-template-columns: minmax(0, 1fr) 40px 36px 44px 42px 38px; }
 .rc-row.rc-srow-nhl { grid-template-columns: minmax(0, 1fr) 54px 26px 24px 44px 42px 34px; }

@@ -477,6 +477,8 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
         "today": bracket_today(fbs, conf_of, w0, l0, cw0, cl0, net, ranks, name),
         "teams": rows,
         "standings": standings(fbs, conf_of, w0, l0, cw0, cl0, ranks, name),
+        # Each conference's champion, once its title game is final: a fact.
+        "champions": {c: fbs[i] for c, i in sorted(crowned.items())},
         "games_left": len(rem),
         "assumptions": {"win_points": WIN_POINTS, "champ_points": CHAMP_POINTS,
                         "elite_rank": ELITE_RANK, "home_field": round(hfa, 2),

@@ -30,6 +30,7 @@ Run directly: `python3 tests/test_the_cfp_bracket.py`
 """
 import datetime as dt
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -312,9 +313,11 @@ def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
     out = _built()
     html = _render(out)
     assert "The College Football Playoff" in html and "The twelve" in html and "Winner of 8 v 9" in html
-    assert "· our line " in html and "Our chances" in html and "If it started today" not in html
+    assert 'class="rc-bk-odds"' in html and "our chance that it wins that game" in html
+    assert "Our chances" in html and "If it started today" not in html
     free = _render(gate.redact(out, "cfp_race.json"))
-    assert "The College Football Playoff" in free and "· our line " not in free and "member-lock" in free
+    assert "The College Football Playoff" in free and "member-lock" in free
+    assert "rc-bk-odds" not in free and "our chance that it wins" not in free and "To win it all" not in free
     first = out["bracket"]
     s = {x["seed"]: x["team"] for x in first["seeds"]}
     games = [_post(s[5], s[12], "2026-12-18", 20, 27), _post(s[6], s[11], "2026-12-18", 35, 10),
@@ -324,7 +327,67 @@ def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
              _post(s[1], s[12], "2027-01-09", 35, 17, "x"), _post(s[6], s[2], "2027-01-08", 21, 20, "x"),
              _post(s[6], s[1], "2027-01-19", 24, 31, "x")]
     done = _render(gate.redact(_built(games, today="2027-01-20"), "cfp_race.json"))
-    assert "win the national championship" in done and "Rose Bowl Game" in done and "final score" in done
+    assert "win the national championship" in done and "Rose Bowl Game" in done and ">Final</b>" in done
+    assert "Our chances" not in done, "it is over: nobody has a chance left to print"
+
+
+def _part(html, title):
+    """One section of the page: from its title to the next one."""
+    i = html.index(f'<div class="section-title">{title}')
+    j = html.find('<div class="section-title">', i + 10)
+    return html[i:j if j > 0 else len(html)]
+
+
+def _first_round_played():
+    s = {x["seed"]: x["team"] for x in _built()["bracket"]["seeds"]}
+    return s, _built([_post(s[5], s[12], "2026-12-18", 20, 27), _post(s[6], s[11], "2026-12-18", 35, 10),
+                      _post(s[7], s[10], "2026-12-19", 24, 21), _post(s[8], s[9], "2026-12-19", 17, 14)], today="2026-12-20")
+
+
+def test_a_team_that_is_out_leaves_our_chances_and_the_twelve_say_where_it_went():
+    """The owner, 28 December, with the playoff on: the page listed "0%" four times for each of the clubs knocked
+    out, and dimmed nobody. Now the chances are the eight still in it, over the rounds nobody has reached yet."""
+    s, out = _first_round_played()
+    html = _render(out)
+    odds, twelve = _part(html, "Our chances"), _part(html, "The twelve")
+    for seed in (5, 11, 10, 9):
+        assert f'data-mark="{s[seed]}"' not in odds, f"the {seed} seed is out"
+        i = twelve.index(f'data-mark="{s[seed]}"')
+        assert "Out in the first round" in twelve[i:twelve.index("</li>", i)]
+    for seed in (1, 2, 3, 4, 12, 6, 7, 8):
+        assert f'data-mark="{s[seed]}"' in odds, f"the {seed} seed is still playing"
+    assert twelve.count("Out in the first round") == 4 and twelve.count("rc-gone") == 4
+    assert "To win it all" in odds and "<span>Semifinals</span><span>Title game</span>" in odds
+    assert "Quarterfinals</span>" not in odds, "all eight have reached it: a column of 100% says nothing"
+    # The bracket: each winner lit with its score, each loser faded.
+    fr = html[html.index("First round"):html.index("Quarterfinals")]
+    assert fr.count("rc-bk-won") == fr.count("rc-bk-lost") == 2
+    # Our chance of each side, where the scores will go, and the two of a game make one.
+    qf = html[html.index("Quarterfinals"):html.index("Semifinals")]
+    got = [int(x) for x in re.findall(r'class="rc-bk-odds">(\d+)%<', qf)]
+    assert len(got) == 4 and all(99 <= got[i] + got[i + 1] <= 101 for i in (0, 2)), got
+
+
+def test_the_conferences_are_folded_and_name_their_champion_once_the_title_games_are_played():
+    s, out = _first_round_played()
+    assert out["champions"], "the engine says who won each title game"
+    for payload in (out, gate.redact(out, "cfp_race.json")):
+        part = _part(_render(payload), "The conferences")
+        assert "the top two meet in each title game" not in part, "they have met"
+        assert "<details" in part and " open" not in part.replace("to open it", ""), "seventeen schools to a table: folded"
+        for conf, team in out["champions"].items():
+            i = part.index(f"<span>{conf}</span>")
+            head = part[i:part.index("</summary>", i)]
+            assert f'data-mark="{team}"' in head and "won it" in head, (conf, team, head)
+    # Before selection day each bar has the conference's leader and its record, and the sentence is true again.
+    early = dict(out, bracket=None, champions={})
+    part = _part(_render(early), "The conferences")
+    assert "the top two meet in each title game" in part and "won it" not in part
+    conf = next(iter(out["standings"]))
+    first = out["standings"][conf][0]
+    i = part.index(f"<span>{conf}</span>")
+    head = part[i:part.index("</summary>", i)]
+    assert f'data-mark="{first["team"]}"' in head and first["conf"] in head
 
 
 if __name__ == "__main__":
