@@ -54,6 +54,14 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 00:36 UTC · The main chat · the home page's four shortcuts lead with the reports and parlays
+
+The owner, circling the row: "reorganize this bar now that we prioritize other things like the game reports and parlays".
+
+- **What a user sees:** Game Reports, Parlays, Most Likely, Fantasy room. It was Fantasy room, Most Likely, Edge Picks,
+  Bankroll; Edge Picks and Bankroll are still in the menu.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 00:35 UTC · The main chat · the owner's desk opens at once
 
 The owner: "The owners desk is super slow too load". The live heartbeat had its slowest answer at 6.1 seconds.

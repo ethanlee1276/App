@@ -199,8 +199,13 @@ def test_the_dashboard_deltas_are_doors_and_measurements():
     # 2026-09-26: the scanner and tracker doors became the full Most Likely
     # board and Edge Picks (Ethan: "that prop scanner button is probably
     # old ... swap that bet tracker button for something else").
-    for href in ("#fantasy", "#likely", "#edge", "#bankroll"):
-        assert f'href="{href}"' in qt, f"quick tools lost {href}"
+    # 2026-12-28: the reports and their parlays lead (the owner: "reorganize this bar now that we prioritize other
+    # things like the game reports and parlays"); Edge Picks and Bankroll stay in the menu.
+    import re
+    assert re.findall(r'href="(#[a-z]+)"', qt) == ["#reportpicks", "#bestparlays", "#likely", "#fantasy"]
+    with open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8") as f:
+        menu = f.read()
+    assert 'data-view="edge"' in menu and 'data-view="bankroll"' in menu, "a page with no way in"
     assert 'href="#scanner"' not in qt and 'href="#mybets"' not in qt
     # Recent results are curve ROWS, and only when the rows carry the
     # per-day record — a stale file drops the block instead of guessing.

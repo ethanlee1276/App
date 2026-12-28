@@ -11061,8 +11061,9 @@ function shelfByPosted(rows) {
    take you to ... the full page of all the most likely bets ... And maybe
    we swap that bet tracker button for something else because it's unused
    and nobody clicks it"). The scanner and the tracker are still in the
-   menu; these two doors are the full Most Likely board and Edge Picks,
-   the page that is not on the phone's tab bar. */
+   menu. The reports and their parlays lead since 28 December 2026 ("we
+   prioritize other things like the game reports and parlays"); Edge
+   Picks and Bankroll went to the menu for them. */
 /* THE DASHBOARD'S NAME, ON THE HELMET UNDER THE LIGHTS (Ethan's render,
    2026-09-26): the book's name and its three promises over his banner,
    the art fading into the page the way the Pick of the Day's venue does.
@@ -11091,14 +11092,14 @@ function renderQuickTools() {
   const go = `<span class="qt-go">${icon("chev", 15)}</span>`;
   host.innerHTML = `${brandHeroHTML()}
     <div class="qt-row">
-      <a class="qt-chip" href="#fantasy">${icon("trophy", 22)}<span class="qt-t">
-        <b>Fantasy room</b><span class="k">draft kit · calendar · mock draft</span></span>${go}</a>
+      <a class="qt-chip" href="#reportpicks">${icon("book", 22)}<span class="qt-t">
+        <b>Game Reports</b><span class="k">every pick they posted</span></span>${go}</a>
+      <a class="qt-chip" href="#bestparlays">${icon("ticket", 22)}<span class="qt-t">
+        <b>Parlays</b><span class="k">ranked best to worst</span></span>${go}</a>
       <a class="qt-chip" href="#likely">${icon("target", 22)}<span class="qt-t">
         <b>Most Likely</b><span class="k">every pick, by tier and by game</span></span>${go}</a>
-      <a class="qt-chip" href="#edge">${icon("rising", 22)}<span class="qt-t">
-        <b>Edge Picks</b><span class="k">where our number beats the price</span></span>${go}</a>
-      <a class="qt-chip" href="#bankroll">${icon("chart", 22)}<span class="qt-t">
-        <b>Bankroll</b><span class="k">stakes and limits</span></span>${go}</a>
+      <a class="qt-chip" href="#fantasy">${icon("trophy", 22)}<span class="qt-t">
+        <b>Fantasy room</b><span class="k">draft kit · calendar · mock draft</span></span>${go}</a>
     </div>`;
 }
 
