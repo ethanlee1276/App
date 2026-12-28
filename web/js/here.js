@@ -8,7 +8,17 @@
    storage, gone when the tab closes). It says so when the page changes and
    once a minute while the tab is in front of somebody, and that it is
    leaving when it closes. The server holds the latest for a couple of
-   minutes, in memory, and writes nothing down.
+   minutes, in memory, and never writes down which page. That a member was
+   here today, from when to when, is engine/seendays' own (the same §2.13).
+
+   THE OWNER'S OWN BROWSERS (28 December 2026: "I don't want the logons and
+   all that to be tracking me"). The usage counts say nothing of whose they
+   are, so the server cannot leave the owner out of them: a browser one of
+   the owner's accounts is signed in on keeps a time (qb.own), and until
+   then it says nothing to the counts at all (app.js anSend), signed in or
+   out. Every visit signed in moves the time on, so a phone the owner used
+   once counts again after OWN_DAYS. Signed in, it still says which page it
+   has open: the server knows the account and leaves it out of the list.
 
    Loaded after the first screen (app.js), so it never costs a first paint. */
 (function () {
@@ -54,9 +64,21 @@
     try { localStorage.setItem(AN_ON_KEY, `${h}|${d}|in`); } catch (e) { /* this page's memory, then */ }
     anSend("person", "in");
   };
+  // One of the owner's accounts: the desk is theirs to open (the server's `whoson`), or the founder's badge.
+  const OWN_DAYS = 90;
+  const me = () => (typeof _acctUser !== "undefined" && _acctUser && _acctUser.signed_in ? _acctUser : null);
+  const ownBrowser = () => {
+    const mine = !!(me() && (me().whoson || (me().profile || {}).founder));
+    try {
+      if (mine) localStorage.setItem("qb.own", String(Date.now() + OWN_DAYS * 864e5));
+      return localStorage.getItem("qb.own") > Date.now();
+    } catch (e) { return mine; }
+  };
   let last = "";
   const tell = (force) => {
     if (document.visibilityState === "hidden") return;
+    // The owner signed out on their own browser is no visitor either.
+    if (ownBrowser() && !me()) return;
     // Still here as the hour turns: counted once in it (app.js anPerson).
     if (typeof anPerson === "function") { anPerson(); signedIn(); }
     const w = where();

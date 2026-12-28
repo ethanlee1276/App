@@ -85,6 +85,23 @@
 .od-chip b { font-weight: 800; color: var(--text); margin-left: 2px; }
 .od-chip.on { color: var(--brand-ink); background: var(--brand); }
 .od-chip.on b { color: inherit; }
+/* Every card by name across the top (js/owner.js odJumpHTML): one line to push along on a phone, all of them from a tablet up. */
+.od-jump { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+.od-jump::-webkit-scrollbar { display: none; }
+.od-jump .od-chip { flex: none; padding: 9px 13px; }
+.od-chip.od-top { display: block; margin: 12px 0 0; padding: 9px 14px; }
+@media (min-width: 760px) { .od-jump { flex-wrap: wrap; overflow: visible; } .od-jump .od-chip { padding: 6px 11px; } }
+#owner-body .od-card { scroll-margin-top: calc(var(--topbar-h) + 10px); }
+/* Who needs you today (odTodayHTML): how many, what it is and who, each line a button to them. */
+.od-asks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+@media (min-width: 900px) { .od-asks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.od-ask { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 10px 12px; font: inherit; font-size: var(--fs-sm); text-align: left;
+  color: var(--text); border: 0; border-radius: var(--radius-sm); cursor: pointer; background: color-mix(in oklab, var(--warn) 11%, transparent); }
+.od-ask b { flex: none; min-width: 1.5em; text-align: center; font-size: var(--fs-xl); font-weight: 800; color: var(--warn); font-variant-numeric: tabular-nums; }
+.od-ask span { min-width: 0; font-weight: 600; }
+.od-ask small { display: block; margin-top: 2px; font-size: var(--fs-xs); font-weight: 500; color: var(--text-mute); overflow-wrap: anywhere; }
+.od-ask[data-od-today="new"] { background: color-mix(in oklab, var(--good) 10%, transparent); }
+.od-ask[data-od-today="new"] b { color: var(--good); }
 /* Reports to review: tinted rows, no lines (tests/test_no_hard_lines). */
 .od-count { margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800;
   background: color-mix(in oklab, var(--warn) 20%, transparent); color: var(--warn); vertical-align: 2px; }
@@ -132,6 +149,25 @@
 .wo-where { margin-top: 2px; overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .wo-time { font-size: var(--fs-xs); color: var(--text-mute); margin-top: 2px; }
 .wo-seen { flex: none; font-size: var(--fs-xs); color: var(--text-mute); font-variant-numeric: tabular-nums; }
+/* Who was here (js/owner.js odSeenHTML): a day a tile, two weeks as two rows on a phone and one from a tablet up. */
+.od-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 0 0 12px; }
+@media (min-width: 760px) { .od-days { grid-template-columns: repeat(14, minmax(0, 1fr)); } }
+.od-day { display: grid; justify-items: center; gap: 2px; padding: 7px 0; min-width: 0; font: inherit; font-size: var(--fs-2xs); color: var(--text-mute);
+  border: 0; border-radius: var(--radius-sm); cursor: pointer; background: color-mix(in oklab, var(--text) 5%, transparent); }
+.od-day b { font-size: var(--fs-lg); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; line-height: var(--lh-tight); }
+.od-day.part b { color: var(--text-dim); font-weight: 700; }
+.od-day.on { background: color-mix(in oklab, var(--brand) 22%, transparent); color: var(--text-dim); }
+.od-day.on b { color: var(--brand); }
+.od-was { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.od-was li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 8px 10px; border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--text) 4%, transparent); }
+.od-when { margin-left: auto; flex: none; padding-left: 8px; font-size: var(--fs-xs); color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.od-tell { margin-top: 8px; }
+.od-tell summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); padding: 4px 0; }
+.od-tell .btn.oa-armed { background: var(--warn); color: var(--bg); }
+.od-letter { margin: 6px 0 10px; padding: 12px; border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: var(--lh-snug);
+  background: color-mix(in oklab, var(--text) 5%, transparent); }
+.od-letter p { margin: 8px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 /* A page's name may be long ("KC @ DEN · before the game"): it wraps, the counts do not. */
 .wo-tbl tbody th { white-space: normal; font-weight: 500; }
 /* Accounts (js/owner.js ACCOUNTS): a search, a list of matches, one account's
@@ -145,6 +181,61 @@
 .oa-hit:hover, .oa-hit:focus-visible { background: color-mix(in oklab, var(--brand) 12%, transparent); }
 .oa-hit-t { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .oa-hit-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-xs); }
+/* The list (js/owner.js EVERY ACCOUNT): who each is in large type, a tick to choose it, and the order beside "Select all". */
+.oa-said:empty { display: none; }
+#od-acct { scroll-margin-top: calc(var(--topbar-h) + 10px); }
+.oa-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; margin: 0 0 6px; }
+.oa-order { margin-left: auto; }
+.oa-order select, .oa-ask-r select { font: inherit; font-size: var(--fs-sm); padding: 8px; color: var(--text);
+  background: color-mix(in oklab, var(--text) 7%, var(--panel)); border: 0; border-radius: var(--radius-sm); }
+.oa-row { display: flex; align-items: stretch; }
+.oa-row .oa-hit { flex: 1; min-width: 0; align-content: center; }
+.oa-row.on .oa-hit { background: color-mix(in oklab, var(--brand) 15%, transparent); }
+.oa-tick { flex: none; display: grid; place-items: center; width: 38px; margin-left: -8px; cursor: pointer; }
+.oa-tick input { width: 19px; height: 19px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.oa-tick-all { display: flex; align-items: center; gap: 10px; width: auto; min-height: 36px; margin: 0; padding-left: 1px;
+  font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); }
+.oa-hit-l { display: grid; gap: 2px; min-width: 0; }
+.oa-row .oa-hit-t { font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.oa-hit-w { font-size: var(--fs-sm); color: var(--text-dim); overflow-wrap: anywhere; line-height: var(--lh-snug); }
+.oa-row .oa-hit-s { display: block; line-height: 1.75; }
+.oa-row .oa-hit-s .od-pill { display: inline-block; line-height: 1.3; margin-right: 3px; }
+.oa-bit { white-space: nowrap; }
+@media (min-width: 900px) {
+  .oa-row .oa-hit { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 18px; align-items: center; }
+}
+.oa-num { font-size: var(--fs-xs); font-weight: 600; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.oa-v { color: var(--brand); font-size: var(--fs-sm); font-weight: 800; }
+.od-new { padding: 2px 7px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 800; vertical-align: 2px;
+  background: color-mix(in oklab, var(--brand) 22%, transparent); color: var(--brand); }
+/* The bar for the ones ticked: at the foot of the screen while the list is on it, clear of the phone's own bar. */
+.oa-bar { position: sticky; bottom: 14px; z-index: 58; margin: 12px 0 0; padding: 12px; border-radius: var(--radius);
+  background: var(--panel-2); box-shadow: 0 10px 34px rgba(0, 0, 0, .45); }
+.oa-bar-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: var(--fs-sm); margin: 0 0 8px; }
+.oa-bar-b { display: flex; flex-wrap: wrap; gap: 6px; }
+.oa-bar .btn { padding: 8px 11px; font-size: var(--fs-sm); background: color-mix(in oklab, var(--text) 9%, transparent); }
+.oa-bar .btn.primary { background: var(--brand-solid); }
+.oa-bar .btn.oa-red { color: var(--bad); }
+.oa-bar .btn.oa-warn { background: color-mix(in oklab, var(--warn) 26%, var(--panel)); }
+.oa-bar .btn.oa-danger { background: var(--bad); color: var(--bg); }
+.oa-bar .btn:disabled { opacity: .5; }
+.oa-ask-h { margin: 0 0 6px; font-size: var(--fs-lg); outline: none; }
+.oa-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 24vh; overflow: auto; font-size: var(--fs-sm); }
+.oa-left { max-height: 13vh; margin-top: 4px; }
+.oa-names li { padding: 5px 9px; border-radius: var(--radius-sm); background: color-mix(in oklab, var(--text) 5%, transparent); overflow-wrap: anywhere; }
+.oa-why { display: block; font-size: var(--fs-xs); color: var(--text-mute); }
+.oa-ask-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.oa-bar form { display: grid; gap: 6px; margin: 10px 0 0; }
+.oa-bar form .oa-ask-r { margin-top: 4px; }
+.oa-out { margin: 0 0 10px; padding: 11px 12px; border-radius: var(--radius-sm); background: color-mix(in oklab, var(--good) 10%, transparent); }
+.oa-out .oa-bar-h { margin: 0; }
+@media (max-width: 760px) {
+  .oa-bar { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oa-bar.in { animation: oa-rise var(--dur-base) var(--ease-out); }
+  @keyframes oa-rise { from { opacity: 0; transform: translateY(10px); } }
+}
 .oa-top { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 2px; font-size: var(--fs-sm); }
 .oa-link { font: inherit; font-weight: 600; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer;
   overflow-wrap: anywhere; text-align: left; }

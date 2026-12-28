@@ -48,7 +48,7 @@ def _dated_from(terms: str, y: int, m: int, d: int) -> bool:
     return bool(hit) and _dt.datetime.strptime(hit.group(1), "%d %B %Y").date() >= _dt.date(y, m, d)
 
 def test_it_is_the_third_change_and_goes_to_older_accounts_with_an_address():
-    assert PN.ORDER == (PN.NOTICE, PN.WHOSON, PN.TRIALS) and PN.TRIALS == "2026-11-02"
+    assert PN.ORDER[:3] == (PN.NOTICE, PN.WHOSON, PN.TRIALS) and PN.TRIALS == "2026-11-02"
     assert dt.datetime.fromtimestamp(PN.TRIALS_SINCE, PN.ET).strftime("%-d %B %Y %H:%M") == "3 November 2026 00:00"
     assert dt.datetime.fromtimestamp(PN.TRIALS_PHONE_FROM, PN.ET).strftime("%-d %B %Y") == "2 December 2026"
     with tempfile.TemporaryDirectory() as d:

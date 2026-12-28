@@ -181,12 +181,19 @@ def test_the_site_account_is_the_verified_qellys_book_alone():
         assert not W.is_site_account(conn, other) and not W.is_site_account(conn, founder)
         assert not W.is_site_account(conn, None) and not W.is_site_account(conn, 0)
         now = PN.WHOSON_SINCE + 86400
-        assert W.nameable(conn, [other, site], now) == {site}, \
-            "the account reading the page sees itself by name from the first day; nobody else is"
+        # Until 28 December 2026 the account reading the page headed its own list; now it is not on it at all.
+        assert W.nameable(conn, [other, site], now) == set(), "neither was told of the change yet"
+        W.clear()
+        for tab, uid, view in ((TAB1, site, "owner"), (TAB2, founder, "record"), (TAB3, other, "likely")):
+            assert W.beat(tab, uid, view, "nfl", now=now - 5)
+        snap = W.snapshot(conn, now=now, data_dir=d)
+        assert (snap["members_total"], snap["unnamed_members"], snap["visitors"]) == (1, 1, 0), snap
+        assert [p["view"] for p in snap["pages"]] == ["likely"], "nor is the page they have open"
         SF.set_verified(conn, "Qellys_Book", False)
         assert not W.is_site_account(conn, site), "the tick is part of it"
-        assert W.nameable(conn, [other, site], now) == set()
+        assert W.snapshot(conn, now=now, data_dir=d)["members_total"] == 2, "without it the account is anybody's"
     finally:
+        W.clear()
         conn.close()
         shutil.rmtree(d, ignore_errors=True)
 
@@ -310,7 +317,8 @@ def test_the_notice_says_how_to_stay_off_and_both_changes_share_a_day():
 def _node(js):
     if not shutil.which("node"):
         return None
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
+    # By its standard input: a script as one argument stops at 128 KB, and the desk's page is past it.
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads(out.stdout.strip().splitlines()[-1])
 
@@ -396,7 +404,7 @@ def test_the_owner_page_draws_what_it_is_sent_and_refuses_everybody_else():
     if got is None:
         print("  SKIP node not installed"); return
     page, card = got["page"], got["card"]
-    assert 'id="od-who"' in page and page.index('id="od-who"') < page.index("A notice to everybody"), \
+    assert 'id="od-who"' in page and page.index('id="od-who"') < page.index("A notice to everybody</h2>"), \
         "Who's on now is the desk's first card"
     assert "@SharpSam" in card and "KC @ DEN" in card and "· live" in card, card[:600]
     assert "Sam &lt;b&gt;" in card and "Sam <b>" not in card, "a name is escaped"

@@ -377,6 +377,27 @@ def test_the_security_log_as_counts_and_a_spraying_hour_needs_the_owner():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_two_cards_reading_one_log_each_keep_their_own_reading():
+    """The desk's security card and the hourly line read the same log their own way. Kept under the file's name alone,
+    each threw the other's reading away, and a log that grows all month was read whole twice a minute."""
+    from engine import ownerhours as OH
+    d = Path(tempfile.mkdtemp())
+    log = d / "security.jsonl"
+    read = []
+    first, second = (lambda j: read.append("a") or j["kind"]), (lambda j: read.append("b") or j["outcome"])
+    try:
+        log.write_text("\n".join(_sec(NOW - i, "login", "ok") for i in range(3)) + "\n")
+        for _ in range(3):
+            assert OD._parsed_lines(log, first) == ["login"] * 3 and OD._parsed_lines(log, second) == ["ok"] * 3
+        assert "".join(read) == "aaabbb", f"each line read once by each card, not {len(read)} times"
+        log.write_text(log.read_text() + _sec(NOW, "signup", "ok") + "\n")
+        assert OD._parsed_lines(log, first)[-1] == "signup" and OD._parsed_lines(log, second) == ["ok"] * 4, "and again when it grows"
+        assert OD.security(NOW, path=log)["lines"] and OH.logins(NOW - 60, NOW + 1, log) == 3
+        assert {f for p, f in OD._LINES if p == str(log)} == {first, second, OD._sec_row, OH._login}
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 # --- odds credits by league ---------------------------------------------------------------------------
 def test_each_leagues_odds_credits_today_and_this_month():
     d = Path(tempfile.mkdtemp())
@@ -406,10 +427,10 @@ def test_the_desk_page_draws_the_new_cards_and_filters_the_list():
               "accounts": {"total": 7, "new_today": 1, "new_7d": 2, "new_30d": 5, "seen_today": 1, "seen_7d": 2, "seen_30d": 3,
                            "signups": [{"day": "2026-11-05", "n": 1}], "back_day1": {"of": 2, "back": 1}, "back_week1": {"of": 1, "back": 0},
                            "list": [{"id": 6, "joined": NOW, "seen": NOW, "suspended": False, "status": "active", "entitled": True},
-                                    {"id": 5, "joined": NOW, "seen": None, "suspended": False, "status": "trialing", "entitled": True},
+                                    {"id": 5, "joined": NOW - 3 * 86400, "seen": None, "suspended": False, "status": "trialing", "entitled": True},
                                     {"id": 4, "joined": NOW, "seen": NOW, "suspended": False, "status": "past_due", "entitled": False},
                                     {"id": 3, "joined": NOW, "seen": NOW, "suspended": False, "status": "none", "entitled": True},
-                                    {"id": 2, "joined": NOW, "seen": None, "suspended": True, "status": "none", "entitled": False},
+                                    {"id": 2, "joined": NOW - 3 * 86400, "seen": None, "suspended": True, "status": "none", "entitled": False},
                                     {"id": 1, "joined": NOW, "seen": NOW, "suspended": False, "status": "canceled", "entitled": False}]},
               "money": {"paying": 1, "trialing": 1, "cancelling": 0, "past_due": 1, "mrr": 25.0, "new_7d": 1, "lapsed_30d": 1,
                         "renewing_7d": 0, "by_plan": {"monthly": 1}, "plans": {"monthly": "Monthly"},

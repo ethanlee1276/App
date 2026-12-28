@@ -295,6 +295,8 @@ username or number and acts on it:
 | Suspend | `users.suspended_at`; sessions ended, phones unlinked, `session_user` answers None, and every way in (password, reset link, passkey, texted code) answers `SUSPENDED_MSG` |
 | Lift the suspension | clears it |
 | Reset username | `member<number>`, display name and bio cleared |
+| Give the verified badge / Take the badge off | `feed_profiles.verified`; an account with no username has nowhere to show one |
+| This one is mine / Count it again | `own_accounts`: left out of every number on the desk and listed under "Yours" alone, or back with the rest |
 | Delete | `delete_user`, after the account's email (or a phone account's number) is typed |
 
 Suspend and Delete are refused while Stripe can still charge the account
@@ -304,6 +306,85 @@ account number; not deleted with the account, because a deletion is one of
 the things it records), shown on the account's card and on the desk, and in
 the member's Download my data while the account lives. A POST is JSON only.
 Privacy Policy §2.14.
+
+**The owner is in none of the numbers (2026-12-28).** `siteowners.own_ids` is
+the one list every count on the desk leaves out: the listed owners, the
+verified site account, the founder's, and whatever is marked "This one is
+mine". The usage counts name nobody, so the server cannot leave the owner out
+of them; instead a browser one of those accounts is signed in on keeps a time
+(`qb.own`, 90 days, moved on by every signed-in visit) and sends no count
+until it has passed (`js/here.js`, `js/app.js` anSend). An account marked by
+hand is left out of the desk, but its browser still counts as a visit unless
+an owner's account has been signed in on it too: the server does not tell the
+page about the mark.
+
+**The list says who (2026-12-28).** "It just says account number 16, 15, 14.
+I want it to show the username or the email or whatever." The Accounts card
+lists every account newest first (`owneraccounts.listed`): the username, the
+email or phone number and the account number, the badge, the plan and when it
+ends, free access, alerts, when it joined, was last here, and on how many days
+(`engine/seendays.py`, from dates the site keeps already). It is searched as
+the owner types, filtered (new, paying, on a trial, trial ending, payment
+failed, paying but not here in a week, free access, plan ended, never back,
+suspended, the owner's own) and ordered. "New" is since the owner's last look,
+kept in that browser. **The names wait for the words:** while
+`web/privacy.html` §2.14 says "by its number alone", `names_ready()` is False
+and the server sends numbers only, so the list and the policy change together
+whichever is deployed first.
+
+**Several at once (2026-12-28).** "I also want to be able to select one or
+more accounts from the account list." A tick on each row, "Select all" of what
+is shown, and a bar at the foot of the screen: promote (free access or the
+badge), end free access, take the badge off, sign out, suspend, lift, leave out
+of the counts, copy their emails, delete. `act` takes a list of numbers and
+hands it to `act_many`: 1 to 200 (the page sends a hundred at a time, inside
+the 2,000 bytes the door reads), by the same rules as one, with an answer for
+each. What holds it back, in the server and not only on the page:
+
+- the owner's own accounts (`own_ids`, marked ones too) are refused everything;
+- an account Stripe can still charge is neither suspended nor deleted;
+- deleting takes the words "delete N", N the number of accounts in the request;
+- one that fails is rolled back and said, and the rest are still done.
+
+The page names every account an action will touch, and every one it will leave
+with why, before the button that does it. Making somebody another owner is not
+one of the actions: `python3 -m engine.siteowners add their@email` on the box.
+
+**Who was here, day by day (2026-12-28).** "I want a list of the account names
+that logged on each day." The desk's second card is fourteen days, each with
+how many members were on the site; tap one for the names, the first and the
+last time (`engine/seendays.py`). A tab already says once a minute that it is
+open (Who's on now); that a member was here is noted in memory and written
+down by the minute's pass (`pushmine.run_once`), never which page:
+
+| | |
+|---|---|
+| `seen_days` | a day, a member, the first and the last time; 90 days; deleted with the account, in Download my data and "What we keep" |
+| `seen_counts` | a day and how many members in all; names nobody; never goes down |
+
+The policy's §13 promises members an email before a change like this one, so:
+
+- nothing is written until `web/privacy.html` names `seen_days`
+  (`policy_ready`, read every minute: no switch and no restart);
+- by name only an account made from the midnight after that day
+  (`words_since`), one emailed about it a week ago or more, or a phone sign-in
+  a week after it was posted; everybody else is in the day's number;
+- a member who turns off "Show me in Who's on now" is a number too: off the
+  card at once, their days deleted within the hour;
+- the owner's own accounts are in neither table, and are not emailed.
+
+**The email** (`policynotice.SEENDAYS`) is never sent by itself. The card shows
+it word for word and has the button: two taps start it (`tell_seen_days` in the
+desk's prefs), one stops it. It goes out like the others, 60 a day between 10 AM
+and 8 PM Eastern, and never while the policy does not say what it says. The days
+before the record are counts from what is kept anyway, marked as such.
+
+**The top of the desk (2026-12-28).** "Who needs you today" is a line each,
+only when somebody is in it, for a payment that failed, a trial in its last
+three days, reports nobody has answered and accounts made since the owner's
+last look; a tap shows exactly those people in the list. Above it, every card
+on the desk by name, to jump to: the row is read off the cards, so a new card
+is in it by itself.
 
 ## Where the code is
 
