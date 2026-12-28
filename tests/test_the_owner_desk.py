@@ -348,7 +348,8 @@ def test_the_desk_and_the_notice_answer_the_site_account_and_nobody_else():
             assert _call(base, "/api/owner/notice", {"text": "hello"}, who)[0] == 404
         assert SN.current() is None, "nobody else put anything up"
         code, desk = _call(base, "/api/owner/desk", cookie=site_c)
-        assert code == 200 and desk["accounts"]["total"] >= 2, desk.get("accounts")
+        # The owner's own account is in none of the counts (28 December 2026): the fan is, and the desk says one is left out.
+        assert code == 200 and desk["accounts"]["total"] >= 1 and desk["accounts"]["own"] == 1, desk.get("accounts")
         for key in ("now", "money", "picks", "health", "community", "switches", "notice"):
             assert key in desk, key
         assert "deskfan@example.com" not in json.dumps(desk), "counts, never people"

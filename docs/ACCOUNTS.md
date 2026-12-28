@@ -295,6 +295,7 @@ username or number and acts on it:
 | Suspend | `users.suspended_at`; sessions ended, phones unlinked, `session_user` answers None, and every way in (password, reset link, passkey, texted code) answers `SUSPENDED_MSG` |
 | Lift the suspension | clears it |
 | Reset username | `member<number>`, display name and bio cleared |
+| This one is mine / Count it again | `own_accounts`: left out of every count and list on the desk, or back in them |
 | Delete | `delete_user`, after the account's email (or a phone account's number) is typed |
 
 Suspend and Delete are refused while Stripe can still charge the account
@@ -304,6 +305,17 @@ account number; not deleted with the account, because a deletion is one of
 the things it records), shown on the account's card and on the desk, and in
 the member's Download my data while the account lives. A POST is JSON only.
 Privacy Policy §2.14.
+
+**The owner is in none of the numbers (2026-12-28).** `siteowners.own_ids` is
+the one list every count on the desk leaves out: the listed owners, the
+verified site account, the founder's, and whatever is marked "This one is
+mine". The usage counts name nobody, so the server cannot leave the owner out
+of them; instead a browser one of those accounts is signed in on keeps a time
+(`qb.own`, 90 days, moved on by every signed-in visit) and sends no count
+until it has passed (`js/here.js`, `js/app.js` anSend). An account marked by
+hand is left out of the desk, but its browser still counts as a visit unless
+an owner's account has been signed in on it too: the server does not tell the
+page about the mark.
 
 ## Where the code is
 

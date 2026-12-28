@@ -652,8 +652,9 @@ def security(now: float | None = None, path: Path | None = None, conn=None) -> d
         ok = [(ts, kind, who) for ts, kind, outcome, _net, who in rows if outcome == "ok" and kind in OH.LOGIN_KINDS]
         for i, a in ((0, t - DAY_S), (1, t - 7 * DAY_S)):
             for kind, n in OH.own_logins(conn, ok, a, t + 1).items():
-                if kind != "login" and n:
-                    counts[(kind, "ok")][i] = max(0, counts[(kind, "ok")][i] - n)
+                c = counts.get((kind, "ok"))
+                if c and kind != "login":
+                    c[i] = max(0, c[i] - n)
     hours: dict = {}
     nets: dict = {}
     whos: dict = {}
