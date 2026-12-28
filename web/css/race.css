@@ -97,7 +97,7 @@
   position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--rc-tile); }
 .rc-tw-t > span { display: grid; min-width: 0; }
 .rc-tw-t b { overflow: hidden; color: var(--text); font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
-.rc-tw-t small { color: var(--text-mute); font-size: var(--fs-2xs); line-height: 1.35; }
+.rc-tw-t small { color: var(--text-mute); font-size: var(--fs-2xs); line-height: var(--lh-tight); }
 i.rc-bk-seed { font-style: normal; }
 /* THE NCAA TOURNAMENT'S PROJECTED REGIONS (ncFieldHTML): a card a region, a line a first-round game, its two schools'
    tiles meeting in the middle; the last four's stage, under the cup, between the first two regions and the last two. */
@@ -269,7 +269,7 @@ i.rc-bk-seed { font-style: normal; }
 /* A game still to play: our chance of each side winning it, where its score will go. */
 .rc-bk-odds { color: var(--text-dim); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Under the sides: final or not, the night, the site; each piece whole, on a second line where one is not enough. */
-.rc-bk-note { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; padding: 2px 8px; color: var(--text-mute); font-size: var(--fs-2xs); line-height: 1.35; direction: ltr; }
+.rc-bk-note { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; padding: 2px 8px; color: var(--text-mute); font-size: var(--fs-2xs); line-height: var(--lh-tight); direction: ltr; }
 .rc-bk-note b { color: var(--text-dim); }
 .rc-bk-game > .rc-cup-art { justify-self: center; margin-bottom: 6px; }
 /* What the ticks mean. */
@@ -312,7 +312,7 @@ i.rc-bk-seed { font-style: normal; }
 /* Every note as tall as its neighbours', so a game with a long site still meets its line. */
 @container (max-width: 1019.98px) {
   .rc-bk-live { --bk-gap: 16px; }
-  .rc-bk-live .rc-bk-note { min-height: 31px; }
+  .rc-bk-live .rc-bk-note { min-height: 29px; }
   .rc-bk-live .rc-bk-who b { font-size: var(--fs-md); letter-spacing: -.01em; }
   .rc-bk-live .rc-bk-side { column-gap: 5px; padding: 4px 6px; }
 }
@@ -405,7 +405,7 @@ i.rc-bk-seed { font-style: normal; }
   .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-dot { display: none; }
   .rc-bk-fit .rc-bk-col:not(:first-child) b { font-size: var(--fs-2xs); }
   .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-ab { font-size: var(--fs-xs); }
-  .rc-bk-fit .rc-bk-colh { display: flex; align-items: flex-end; height: 2.5em; line-height: 1.2; letter-spacing: .02em; white-space: normal; }
+  .rc-bk-fit .rc-bk-colh { display: flex; align-items: flex-end; height: 2.5em; line-height: var(--lh-tight); letter-spacing: .02em; white-space: normal; }
   .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-colh { justify-content: center; text-align: center; }
   .rc-bk-fit .rc-bk-mirror .rc-bk-col:first-child .rc-bk-colh { direction: ltr; justify-content: flex-end; }
   .rc-bk-fit .rc-bk-c .rc-bk-col { flex: 1 1 0; }
@@ -440,7 +440,7 @@ i.rc-bk-seed { font-style: normal; }
   .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-dot { display: block; }
   .rc-bk-fit .rc-bk-k { height: 26px; }
   .rc-bk-2l .rc-bk-k { height: 36px; }
-  .rc-bk-fit .rc-bk-c .rc-bk-k { font-size: var(--fs-2xs); line-height: 1.15; }
+  .rc-bk-fit .rc-bk-c .rc-bk-k { font-size: var(--fs-2xs); line-height: var(--lh-tight); }
   .rc-bk-fit .rc-bk-c .rc-bk-games { padding: 0; }
   .rc-bk-fit .rc-bk-c .rc-bk-game { justify-items: center; }
   .rc-bk-fit .rc-bk-c .rc-cup-art { width: 38px; height: 45px; margin: 0; }
@@ -461,7 +461,7 @@ i.rc-bk-seed { font-style: normal; }
   .rc-bk-pi .rc-bk-tbd .rc-bk-who b { font-size: var(--fs-2xs); text-align: center; }
   .rc-bk-pi .rc-bk-note { padding: 1px 2px 2px; white-space: normal; }
   .rc-bk-pi .rc-bk-mirror .rc-bk-note { text-align: right; }
-  .rc-bk-pi .rc-bk-colh { display: flex; align-items: flex-end; height: 2.5em; line-height: 1.2; letter-spacing: .02em; white-space: normal; }
+  .rc-bk-pi .rc-bk-colh { display: flex; align-items: flex-end; height: 2.5em; line-height: var(--lh-tight); letter-spacing: .02em; white-space: normal; }
   .rc-bk-pi .rc-bk-mirror .rc-bk-colh { justify-content: flex-end; }
 }
 @container (max-width: 339.98px) {
