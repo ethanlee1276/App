@@ -1,0 +1,52 @@
+"""A settled bet's second line on a phone says the day, the price, then how it did (28 December 2026).
+
+At 390 px the price stood after the row's flexible track: "2026-W16 ·        · -111", two dots with nothing between
+them. The month's arrows on the profit calendar fell to a line of their own under the section's title.
+Standard library only."""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CSS = re.sub(r"/\*.*?\*/", "", (ROOT / "web/css/record.css").read_text(encoding="utf-8"), flags=re.S)
+JS = (ROOT / "web/js/record.js").read_text(encoding="utf-8")
+
+
+def _phone_row():
+    m = re.search(r"\.rl-row, \.pm-rows \.rl-row \{([^}]*)\}", CSS)
+    assert m, "the phone's row is one rule for every settled table"
+    return m.group(1)
+
+
+def test_the_price_follows_the_day_and_the_flexible_track_is_last():
+    body = _phone_row()
+    rows = re.findall(r'"([^"]+)"', body)
+    assert [r.split() for r in rows] == [["icon", "main", "main", "main", "pnl"], [".", "date", "odds", "proc", "."]], rows
+    cols = re.search(r"grid-template-columns: ([^;]+);", body).group(1)
+    assert cols == "20px auto auto minmax(0, 1fr) 72px", cols
+
+
+def test_a_dot_is_drawn_only_before_something():
+    assert ".rl-odds::before" not in CSS, "the price needs no dot of its own: the day carries one"
+    assert '.rl-row > .rl-proc:not(:empty)::before, .rl-chips:not(:empty)::before { content: "· ";' in CSS
+
+
+def test_the_months_arrows_stand_in_the_calendars_card():
+    body = JS[JS.index("function recCalendarHTML("):]
+    body = body[:body.index("\n}\n")]
+    title, card = body[body.index('<div class="section-title">'):].split('<div class="card rc-card rec-cal">')
+    assert "${nav}" not in title and card.startswith("${nav}${recCalMonthHTML"), card[:60]
+    assert ".rec-cal > .ra-ranges { position: absolute;" in CSS
+
+
+if __name__ == "__main__":
+    import sys
+    fails = 0
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    for name, fn in tests:
+        try:
+            fn()
+        except AssertionError as e:
+            fails += 1
+            print(f"FAIL {name}: {e}")
+    print(f"{len(tests)} tests, {fails} failed" if fails else f"{len(tests)} tests passed.")
+    sys.exit(1 if fails else 0)

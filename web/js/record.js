@@ -5464,8 +5464,8 @@ function recCalendarHTML(curve, state, now, opts) {
     arrow(i < months.length - 1 ? months[i + 1] : null, "›", "Later month")}</span>` : "";
   return `
     <div class="section-title"><span class="st-ico">${icon("calendar", 15)}</span>Profit calendar
-      <span class="sub">— units by day, ${said.sub}; tap a day for its ${said.tap}</span>${nav}</div>${o.extra || ""}
-    <div class="card rc-card rec-cal">${recCalMonthHTML(curve, ym, empty, o.book)}<div id="rc-day"></div></div>`;
+      <span class="sub">— units by day, ${said.sub}; tap a day for its ${said.tap}</span></div>${o.extra || ""}
+    <div class="card rc-card rec-cal">${nav}${recCalMonthHTML(curve, ym, empty, o.book)}<div id="rc-day"></div></div>`;
 }
 
 /* EVERY BOOK, ONE CALENDAR. Ethan, 2026-10-13: "There should be a profit
