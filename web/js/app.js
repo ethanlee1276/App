@@ -15880,7 +15880,8 @@ function historyProfileHTML(r0, label, logs, chips, tail = "") {
       ${formTiles([["L1", meanOf(vals.slice(0, 1))], ["L3", meanOf(vals.slice(0, 3))], ["L5", meanOf(vals.slice(0, 5))],
         ["L10", meanOf(vals.slice(0, 10))], ["Season", meanOf((logSeason(logs) || []).map((l) => l.value))]])}
       <div class="profile-spark" data-player="${escapeAttr(r0.player || "")}" data-mkt="${escapeAttr(label)}" data-history="1">${gamelogBars(vals, {
-        fit: true, stroke: teamPrimaryIn(r0.sport, r0.team), w: 320, h: 72,
+        fit: true, w: 320, h: 72,
+        stroke: `color-mix(in oklab, ${teamPrimaryIn(r0.sport, r0.team)} 45%, var(--text-dim))`,   // navy on the dark page read as no bars
         labels: logs.map((l) => `${when(l)} ${l.home ? "vs" : "@"} ${l.opponent}`),
       })}</div>
       <table class="log-table">
