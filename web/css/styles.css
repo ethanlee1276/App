@@ -10606,6 +10606,10 @@ html.vv-held body::before { translate: 0 var(--vv-y); }
    ========================================================================== */
 .btn { text-transform: none; letter-spacing: 0; font-size: var(--fs-md); font-weight: 700;
   border-radius: 999px; padding: 9px 18px; line-height: var(--lh-tight); }
+/* A link drawn as a button centres its words as a button does (28 December 2026: "All parlays" and the like sat at the
+   top left of a pill stretched to 44 px, with a line under them). */
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+a.btn[hidden] { display: none; }
 .why-toggle { position: relative; text-transform: capitalize; letter-spacing: 0; font-weight: 700;
   font-size: var(--fs-xs); color: var(--brand-2); padding: 2px 10px; border-radius: 999px;
   background: color-mix(in oklab, var(--brand) 13%, transparent); line-height: var(--lh-snug); }
@@ -11319,6 +11323,11 @@ body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }
   html .sb-fold, html .fd-btn, html .member-lock-go { min-height: 44px; }
   html .rec-also > summary, html .lv-more > summary, html .lv-done > summary { padding-block: 13px; }
   html .rec-claims > summary { padding-block: 11px; }
+  /* Bet it on a parlay or a report's ticket is the button the page is for: 23 px tall until 28 December 2026. The small
+     chip on a list's row keeps its size and reaches past it. */
+  html .betit-box:not(.btn, .mini) .betit { min-height: 44px; padding-inline: 18px; font-size: var(--fs-sm); }
+  .betit-box.mini .betit { position: relative; }
+  .betit-box.mini .betit::after { content: ""; position: absolute; inset: -12px -6px; }
   html .ra-ranges .ra-range { min-width: 40px; min-height: 32px; }
   :is(.hd-head a, .ra-range, .sf-k, .rec-disclose > summary, .sf-acts .betit-box:not(.btn) .betit, .pk-verified) {
     position: relative; }
