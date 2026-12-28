@@ -3,6 +3,28 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
+  "claude/owner-desk-people": [
+    "engine/owneraccounts.py",
+    "engine/ownerdesk.py",
+    "engine/ownerhours.py",
+    "engine/policynotice.py",
+    "engine/pushmine.py",
+    "engine/seendays.py",
+    "engine/siteowners.py",
+    "engine/whoson.py",
+    "engine/yourdata.py",
+    "tests/test_the_desk_names_every_account.py",
+    "tests/test_the_owner_acts_on_an_account.py",
+    "tests/test_the_owner_acts_on_several.py",
+    "tests/test_the_owner_desk.py",
+    "tests/test_the_owner_desk_sees_more.py",
+    "tests/test_the_owners_own_accounts_stay_out.py",
+    "tests/test_who_was_here_each_day.py",
+    "web/css/owner.css",
+    "web/js/app.js",
+    "web/js/here.js",
+    "web/js/owner.js"
+  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
