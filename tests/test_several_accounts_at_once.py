@@ -334,7 +334,8 @@ def test_the_page_ticks_names_and_leaves_alone():
     assert "Type <b>delete 6</b> to confirm" in ask["delete"] and "On a plan Stripe can still charge" in ask["delete"]
     assert "Give free access to 7" in ask["promote"] and "Give the verified badge to 4" in ask["promote"]
     assert "No username yet, so nowhere to show a badge" in ask["promote"] and "The badge is on already" in ask["promote"]
-    assert "another owner of this desk" in " ".join(ask["promote"].split()) and "python3 -m engine.siteowners add" in ask["promote"]
+    assert "another owner of this desk is done on the box" in " ".join(ask["promote"].split()) and "step JK in docs/WHEN_YOU_ARE_HOME.md" in ask["promote"]
+    assert "python3 -m engine.siteowners add" in READ("docs", "WHEN_YOU_ARE_HOME.md") and "python3 " not in ask["promote"], "the page is served to everybody"
     assert "None of these can be deleted" in only and "for good" not in only and "<form" not in only
     assert "data-oa-pick" not in unnamed and "oa-bar" not in unnamed, "nobody is chosen by a number alone"
 
