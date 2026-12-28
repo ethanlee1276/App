@@ -102,7 +102,7 @@ Do not build these again without new evidence.
 
 ## Left to do
 
-In rough order of what it is worth. None of these is live.
+In rough order of what it is worth. 6 and 7 are done; the rest are not live.
 
 1. **The link between two legs of one game never learns.** While its weight is zero nothing counts towards lifting it
    (`gameparlays.fit_link_weight`, `parlayledger.calibration`).
@@ -111,8 +111,9 @@ In rough order of what it is worth. None of these is live.
 3. **"Good process" on an alternate line** compares our price with the main line's close (`ledger.process_grade`).
 4. **SGPX tickets added late in the day** have no ceiling (`sgpx.later_tickets`).
 5. **College assists and rebounds** should move with the expected margin: about .059 and .035 per ten points.
-6. **Coaches' words.** `espninjuries.lean` misses "will rest".
-7. **Saturday's week 18 finals** are not counted on Sunday by the standings behind `restwatch` (it counts only weeks before
-   this one). It can only miss a team that is in, never name one that is not. Fix before 10 January.
+6. **Coaches' words.** Done later the same day (`espninjuries.lean`): "will rest", "to be rested" and "only play a
+   series or two" are read; "won't rest" and "could rest" are not taken as news.
+7. **An announced rest in week 18** stopped counting once Saturday's first final came in, because `restwatch` moved on to
+   the next week with it. Done later the same day: the week is the one still being played.
 8. **College football's own touchdown legs** lost all season (435 tickets, −111u). Decide before next season.
 9. **NBA Most Likely** with the same box-score check: ask the owner.
