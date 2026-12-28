@@ -6,18 +6,26 @@ season ended today" and college football's "If it started today" are drawn
 as brackets (js/race.js rcBkRoundsHTML, css/race.css): the rounds left to
 right, each game level with the middle of the two that feed it, thin lines
 between; the NFL's AFC on the left, the Super Bowl between, the NFC mirrored
-on the right where there is room, one above the other on a phone, each
-swiping sideways rather than squeezing its rounds.
+on the right.
+
+ONE SCREEN, WHATEVER THE SCREEN (RACE3, 2026-12-28; the owner: "Make the
+playoff charts look better"). The two sides were one above the other on a
+phone, each swiping sideways, so nobody saw the field at once. The bracket
+"if the season ended today" now fits any screen whole (.rc-bk-fit): the AFC
+on the left, the cup between, the NFC facing it, on a phone too, where a club
+is its mark, its seed and its letters.
 
 Guarded here: who meets whom (the NFL's 1 seed's bye, 4 v 5, 3 v 6, 2 v 7;
 college's 8/9 to the 1 seed, 5/12 to the 4, 7/10 to the 2, 6/11 to the 3,
 the 1 and 4 sides meeting in one semifinal); that the later rounds say who
 meets whom in words, never a guessed winner; that a reader without a plan
-sees the same bracket; that the NFC turns right to left only where the
-whole bracket fits (a right-to-left bracket in a narrow box overflows to the
-side no one can scroll to); and, in a browser, that each game sits level
-with the middle of its two feeders, the page never scrolls sideways at a
-phone's width, and every round can be swiped to.
+sees the same bracket, and never one of our chances; that a side turns right
+to left only inside a size where the whole bracket fits (a right-to-left
+bracket in a narrow box overflows to the side no one can scroll to); that a
+club reads "In" and wears a tick only when it is proved; and, in a browser,
+that each game sits level with the middle of its two feeders, the page never
+scrolls sideways, every round can be reached, and at a phone's width the
+whole field is on the screen with no name cut.
 
     python3 tests/test_the_playoff_race_is_drawn_as_a_bracket.py
     QB_BROWSER_TESTS=1 python3 tests/test_the_playoff_race_is_drawn_as_a_bracket.py
@@ -90,8 +98,9 @@ def test_the_reasons_ride_with_each_seed_and_a_free_reader_sees_the_same_bracket
     d = T._nfl()
     html = T._render("nflHTML", d)
     one = d["today"]["AFC"]["seeds"][0]
-    assert f"{one['record']} · {one['why'].replace('AFC ', '')}" in html
-    assert "AFC North leader" not in html, "the conference is the bracket's own heading"
+    said = re.sub(r"<[^>]+>", "", html)     # the reason is a span of its own: a narrow bracket keeps the record alone
+    assert f"{one['record']} · {one['why'].replace('AFC ', '')}" in said
+    assert "AFC North leader" not in said, "the conference is the bracket's own heading"
     pub = T._render("nflHTML", gate.redact(d, "nfl_race.json"))
     a, b = (_section(x, "rc-bk-conf rc-bk-l") for x in (html, pub))
     assert a == b, "the bracket is the standings' fact: a member and a reader without a plan see the same one"
@@ -183,10 +192,55 @@ def test_a_team_you_follow_is_lit_on_the_bracket_and_said_first():
     assert "rc-mine" not in T._render("nflHTML", d), "no teams followed, no card"
 
 
-def test_the_nfc_turns_right_to_left_only_where_the_whole_bracket_fits():
-    q = CSS.index("@container (min-width: 980px)")
-    assert CSS.count(".rc-bk-mirror { direction: rtl; }") == 1
-    assert CSS.index(".rc-bk-mirror { direction: rtl; }") > q
+def _text(html):
+    """What a reader reads: the tags, and the numbers inside them, gone."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def test_a_reader_without_a_plan_never_reads_one_of_our_chances():
+    d = T._nfl()
+    assert "%" in _text(T._render("nflHTML", d)), "the control: a member's page is full of them"
+    free = T._render("nflHTML", gate.redact(d, "nfl_race.json"))
+    assert "%" not in _text(free), "the page without a plan prints no chance of ours, anywhere"
+    assert "Our chances are for members" in free
+
+
+def test_only_a_proved_club_reads_in_and_wears_a_tick():
+    """The owner, 2026-12-28: "We're showing teams have a 100% clinch chance when they actually don't". The word and
+    the tick come from `settled`, what is proved over every way the games left can go, never from a chance."""
+    d = T._nfl()
+    club = d["today"]["AFC"]["seeds"][0]["team"]
+    d["chances"][club].update(playoffs=0.999)
+    d["settled"] = {}
+    html = T._render("nflHTML", d)
+    row = html[html.index(f'<details class="rc-team" data-rc-row="{club}"'):]
+    row = row[:row.index("</summary>")]
+    assert "&gt;99%" in row or ">99%" in row, row[-200:]
+    assert "Clinched" not in row and ">In<" not in row and "rc-ck" not in _section(html, "rc-bk-conf rc-bk-l")
+    assert "Where it stands" not in html, "nothing is settled: there are no lanes to draw"
+    d["settled"] = {club: {"in": True}}
+    d["chances"][club].update(playoffs=1.0)
+    html = T._render("nflHTML", d)
+    row = html[html.index(f'<details class="rc-team" data-rc-row="{club}"'):]
+    row = row[:row.index("</summary>")]
+    assert "Clinched" in row and ">In<" in row
+    assert _section(html, "rc-bk-conf rc-bk-l").count("rc-ck") == 1, "one tick, where it is drawn in the first round"
+    assert "Where it stands" in html and "1 of 7" in html
+    free = T._render("nflHTML", gate.redact(d, "nfl_race.json"))
+    assert "Where it stands" in free, "what is proved is a fact, and free"
+
+
+def test_a_side_turns_right_to_left_only_where_the_whole_bracket_fits():
+    # The NFC faced left to right on a phone while the two sides were stacked and swiped; now the whole field is on
+    # the phone's screen and the NFC mirrors the AFC there too, but only inside the sizes that fit it whole: a
+    # bracket still being played (its scores and sites) is wider than a phone and never turned there.
+    code = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    turned = [m.start() for m in re.finditer(r"\.rc-bk-mirror \{ direction: rtl; \}", code)]
+    assert len(turned) == 2, turned
+    wide = code.index("@container (min-width: 980px)")
+    fit = code.index("@container (max-width: 979.98px)")
+    assert wide < turned[0] < fit < turned[1]
+    assert code[turned[1] - 11:turned[1]] == ".rc-bk-fit ", "under 980px only a bracket that fits is turned"
     assert ".rc-bk-side {" in CSS and "direction: ltr;" in CSS[CSS.index(".rc-bk-side {"):]
     # The lines are bars placed on the inline axis, so they turn with the mirror; never side borders,
     # which would stay put when the NFC turns.
@@ -264,10 +318,21 @@ GEOMETRY = """() => {
   });
   const nfc = document.querySelector('.rc-bk-r .rc-bk-rounds');
   const nfcCols = nfc ? [...nfc.querySelectorAll('.rc-bk-col')].map((c) => c.getBoundingClientRect().left) : [];
-  return {cols: secs.map(cols), swipe, wide: document.documentElement.scrollWidth > innerWidth + 1,
-          dir: nfc ? getComputedStyle(nfc).direction : null, nfcCols,
+  const seen = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 2 && s.clipPath === 'none'; };
+  const cut = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who b')].filter((b) => b.closest('.rc-bk-who') && seen(b.closest('.rc-bk-who'))
+    && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent);
+  // A club reads "4 CAR" on both sides, never "CAR4" where the NFC is turned.
+  const turned = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who')].filter((w) => seen(w)).filter((w) => {
+    const n = w.querySelector('.rc-bk-seed'), t = [...w.querySelectorAll('.rc-bk-nm, .rc-bk-ab')].find(seen);
+    return n && t && n.getBoundingClientRect().left > t.getBoundingClientRect().left; }).map((w) => w.textContent);
+  return {cols: secs.map(cols), swipe, wide: document.documentElement.scrollWidth > innerWidth + 1, cut, turned,
+          dir: nfc ? getComputedStyle(nfc).direction : null, nfcCols, inner: innerWidth,
           afc: box('.rc-bk-l'), sb: box('.rc-bk-c'), nfcBox: box('.rc-bk-r')};
 }"""
+
+
+#: A small phone, a phone, an iPad upright, a laptop.
+WIDTHS = (360, 390, 820, 1366)
 
 
 def _browser():
@@ -285,8 +350,10 @@ def _browser():
             browser = pw.chromium.launch(**kw)
             try:
                 for sport, name, payload in (("nfl", "nfl_race.json", nfl), ("cfb", "cfp_race.json", cfp)):
-                    for width in (390, 1366):
-                        ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
+                    for width in WIDTHS:
+                        # Still: the rounds rise into place as the page opens, and a round read halfway up is not level.
+                        ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block",
+                                                  reduced_motion="reduce")
                         page = ctx.new_page()
                         page.on("pageerror", lambda e: errs.append(str(e)))
                         page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
@@ -323,7 +390,7 @@ def test_in_a_browser_each_game_sits_level_with_its_feeders_and_every_round_can_
     for (sport, width), g in got.items():
         assert not g["wide"], f"{sport} at {width}px: the page scrolls sideways"
         assert all(g["swipe"]), f"{sport} at {width}px: a round no one can swipe to"
-    for width in (390, 1366):
+    for width in WIDTHS:
         for wc, div, title in got[("nfl", width)]["cols"]:
             assert len(wc) == 4 and len(div) == 2 and len(title) == 1
             assert _level(wc[0], div[0], wc[1]) and _level(wc[2], div[1], wc[3]), (width, wc, div)
@@ -332,10 +399,13 @@ def test_in_a_browser_each_game_sits_level_with_its_feeders_and_every_round_can_
         assert all(_level(a, b) for a, b in zip(fr, qf)), (width, fr, qf)
         assert _level(qf[0], sf[0], qf[1]) and _level(qf[2], sf[1], qf[3]), (width, qf, sf)
         assert _level(sf[0], fin[0], sf[1]), (width, sf, fin)
-    phone, wide = got[("nfl", 390)], got[("nfl", 1366)]
-    assert phone["dir"] == "ltr" and phone["nfcCols"] == sorted(phone["nfcCols"]), "on a phone the NFC reads left to right"
-    assert wide["dir"] == "rtl" and wide["nfcCols"] == sorted(wide["nfcCols"], reverse=True), "the NFC mirrors the AFC"
-    assert wide["afc"][1] <= wide["sb"][0] + 1 and wide["sb"][1] <= wide["nfcBox"][0] + 1, "AFC, Super Bowl, NFC"
+    # The whole field on one screen at every width: the AFC, the cup, the NFC facing it, no name cut.
+    for width in WIDTHS:
+        g = got[("nfl", width)]
+        assert g["dir"] == "rtl" and g["nfcCols"] == sorted(g["nfcCols"], reverse=True), (width, "the NFC mirrors the AFC")
+        assert g["afc"][1] <= g["sb"][0] + 1 and g["sb"][1] <= g["nfcBox"][0] + 1, (width, "AFC, Super Bowl, NFC")
+        assert g["afc"][0] >= 0 and g["nfcBox"][1] <= g["inner"] + 1, (width, "the whole field is on the screen")
+        assert not g["cut"] and not g["turned"], (width, g["cut"], g["turned"])
 
 
 if __name__ == "__main__":
