@@ -166,10 +166,8 @@ POLICY = Path(__file__).resolve().parent.parent / "web" / "privacy.html"
 BY_NUMBER = "by its number alone"
 #: What a row says of an account while that promise stands: nothing of who it is.
 NUMBER_ONLY = ("id", "joined", "seen", "suspended", "status", "entitled", "own")
-
-
-#: `last_seen` moves once in twenty hours; the day record knows the minute, for the members in it (engine/seendays).
-LATELY = "SELECT user_id, MAX(last) FROM seen_days GROUP BY user_id"
+#: Here within this long of signing up is the signing up, not coming back.
+SIGNUP_S = 600
 
 
 def names_ready(path: Path | None = None) -> bool:
@@ -209,8 +207,7 @@ def _rows(conn, users, now: float | None = None) -> list[dict]:
     grants = _pairs(conn, "SELECT user_id, until FROM owner_grants WHERE until > ?", (t,))
     codes = _pairs(conn, "SELECT user_id, MAX(granted_to) FROM code_redemptions WHERE granted_to > ? GROUP BY user_id", (t,))
     phones = _pairs(conn, "SELECT user_id, COUNT(*) FROM push_subs WHERE user_id IS NOT NULL GROUP BY user_id")
-    days, own = SD.known(conn), SO.own_ids(conn)
-    lately = _pairs(conn, LATELY)
+    days, lately, own = SD.known(conn), SD.latest(conn), SO.own_ids(conn)
     out = []
     for u in users:
         uid = int(u["id"])
@@ -223,7 +220,7 @@ def _rows(conn, users, now: float | None = None) -> list[dict]:
             "id": uid, "who": _who(u["email"]), "phone": _phone(u["email"]), "handle": p["handle"] if p else "",
             "name": (p["display_name"] or "") if p else "", "color": int(p["color"] or 0) if p else 0,
             "verified": bool(p and p["verified"]), "own": uid in own,
-            "joined": u["created_at"], "seen": max(u["last_seen"] or 0, lately.get(uid) or 0) or None,
+            "joined": u["created_at"], "seen": lately.get(uid) if lately.get(uid, 0) - (u["created_at"] or 0) > SIGNUP_S else None,
             "days": len(days.get(uid) or ()), "suspended": bool(u["suspended_at"]), "status": st.get("status") or "none",
             "entitled": bool(st.get("entitled")), "plan": st.get("plan_name") or "", "ends": st.get("period_end"),
             "cancelling": bool(st.get("cancel_at_end")), "charges": charges(st),
@@ -310,7 +307,7 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
     return {
         "id": uid, "who": _who(u["email"]), "phone_account": bool(u["phone"]),
         "handle": prof.get("handle") or "", "name": prof.get("name") or "", "verified": bool(prof.get("verified")),
-        "joined": u["created_at"], "seen": max(u["last_seen"] or 0, _pairs(conn, LATELY).get(uid) or 0) or None,
+        "joined": u["created_at"], "seen": SD.latest(conn).get(uid),
         "days": len(SD.known(conn).get(uid) or ()), "ways": ways,
         "sessions": one("SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at > ?", uid, t),
         "phones": phones,

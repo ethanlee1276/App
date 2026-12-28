@@ -99,6 +99,24 @@ def known(conn) -> dict:
     return out
 
 
+def latest(conn) -> dict:
+    """{account number: the last moment anything kept says it was here}. `users.last_seen` alone moves once in twenty
+    hours, so somebody here last night and again this morning would still read as last night."""
+    out: dict = {}
+    for sql, args in (("SELECT id, last_seen FROM users WHERE last_seen IS NOT NULL", ()),
+                      ("SELECT user_id, MAX(created_at) FROM sessions GROUP BY user_id", ()),
+                      (f"SELECT user_id, MAX(at) FROM karma_events WHERE kind IN ({','.join('?' * len(HERE_KINDS))}) GROUP BY user_id", HERE_KINDS),
+                      ("SELECT user_id, MAX(last) FROM seen_days GROUP BY user_id", ())):
+        try:
+            rows = conn.execute(sql, args).fetchall()
+        except sqlite3.OperationalError:                     # that table was never made on this box
+            continue
+        for uid, ts in rows:
+            if ts:
+                out[int(uid)] = max(out.get(int(uid), 0.0), float(ts))
+    return out
+
+
 # --- the record --------------------------------------------------------------
 def policy_ready(path: Path | None = None) -> bool:
     try:
@@ -198,7 +216,7 @@ def minute_pass(conn, now: float | None = None) -> int:
             if uid not in named:
                 others.setdefault(day, set()).add(uid)
         for day in sorted({d for d, _uid in here}):
-            n = len((_kept_on(conn, day) | others.get(day, set())) - own)
+            n = len((here_on(conn, day) | others.get(day, set())) - own)
             conn.execute("INSERT INTO seen_counts (day, n) VALUES (?,?) ON CONFLICT(day) DO UPDATE SET n = MAX(n, excluded.n)", (day, n))
         old = day_of(t - KEEP_DAYS * 86400)
         conn.execute("DELETE FROM seen_days WHERE day < ?", (old,))
@@ -217,7 +235,7 @@ def minute_pass(conn, now: float | None = None) -> int:
     return len({uid for _day, uid in here} & named)
 
 
-def _kept_on(conn, day: str) -> set:
+def here_on(conn, day: str) -> set:
     """The accounts anything kept says were here on ``day``: `known` for one day, without reading the rest."""
     d = _dt.date.fromisoformat(day)
     start = _dt.datetime(d.year, d.month, d.day, tzinfo=ET).timestamp()

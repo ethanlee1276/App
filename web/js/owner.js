@@ -226,7 +226,8 @@ function odTellHTML(s) {
   const t = s.tell;
   if (!s.on) {
     return `<p class="od-note">A count alone for now: names start once the Privacy Policy says so (§2.13), for the accounts made from then on, and for
-      the others a week after an email tells them.</p>`;
+      the others a week after an email tells them.${_oa.acc && _oa.acc.names
+        ? ` Who was last here today is in the list below: <button type="button" class="oa-link" data-od-today="today">Here today</button>.` : ""}</p>`;
   }
   if (!t || !(t.to_go || t.told)) return "";
   const since = odDate(t.since, { day: "numeric", month: "long", year: "numeric" });
@@ -297,15 +298,17 @@ const odFails = (a) => a.status === "past_due" || a.status === "unpaid";
 const odFree = (a) => !odPays(a) && !odTrial(a) && !odFails(a) && !!(a.free || a.comped || a.entitled);
 // Here on the day it joined and no other, once that day is over.
 const odOnce = (a) => odSec() - Number(a.joined) > 86400 && (!a.seen || a.days === 1);
+// The last it was here: signing up is being here, until it comes back.
+const odHere = (a) => Math.max(a.seen || 0, a.joined || 0);
 /* The list's filters, by what the list already shows of each account. */
 const OD_FILTERS = [["all", "All", () => true],
   ["new", "New", (a) => odIsNew(a)],
-  ["today", "Here today", (a) => !!a.seen && odDayOf(a.seen) === odDayOf(odSec())],
+  ["today", "Here today", (a) => odDayOf(odHere(a)) === odDayOf(odSec())],
   ["paying", "Paying", odPays],
   ["trial", "On a trial", odTrial],
   ["ending", "Trial ends within 3 days", (a) => odTrial(a) && !!a.ends && a.ends - odSec() < 3 * 86400],
   ["failing", "Payment failed", odFails],
-  ["quiet", "Paying but not here in a week", (a) => odPays(a) && odSec() - (a.seen || a.joined || 0) > OD_WEEK_S],
+  ["quiet", "Paying but not here in a week", (a) => odPays(a) && odSec() - odHere(a) > OD_WEEK_S],
   ["free", "Free access", odFree],
   ["ended", "Plan ended", (a) => !a.entitled && !odFree(a) && ["canceled", "cancelled", "incomplete_expired"].includes(a.status)],
   ["never", "Never back", odOnce],
@@ -332,9 +335,10 @@ function odLook(opening) {
 }
 const odIsNew = (a) => !!_odSince && Number(a.joined) > _odSince;
 
+// By the site's own days (Eastern), as the strip above has them: last night is yesterday, however few hours ago.
 function odSeen(t) {
   if (!t) return "never back";
-  const days = Math.floor((odSec() - Number(t)) / 86400);
+  const noon = (s) => Date.parse(`${odDayOf(s)}T12:00:00Z`), days = Math.round((noon(odSec()) - noon(t)) / 864e5);
   return days < 1 ? "here today" : days < 2 ? "here yesterday" : days < 30 ? `here ${days} days ago` : `last here ${oaSoon(t)}`;
 }
 /* Who an account is, in one line of text: its username, else its email or
@@ -368,7 +372,7 @@ function odAcctRow(a, picking) {
   const pill = (w, t) => `<span class="od-pill${t ? ` ${t}` : ""}">${escapeHtml(w)}</span>`;
   const also = [a.handle ? a.who : "", a.name && a.name.toLowerCase() !== String(a.handle || "").toLowerCase() ? a.name : ""]
     .filter(Boolean).map(escapeHtml).join(" · ");
-  const said = [when, `joined ${oaSoon(a.joined)}`, odOnce(a) ? "never back" : a.seen ? odSeen(a.seen) : "",
+  const said = [when, `joined ${oaSoon(a.joined)}`, odOnce(a) ? "never back" : odSeen(odHere(a)),
     a.days > 1 ? `${odN(a.days)} days here` : "", a.alerts ? "alerts on" : ""].filter(Boolean)
     .map((w) => `<span class="oa-bit">${escapeHtml(w)}</span>`).join(" · ");
   return `<li class="oa-row${on ? " on" : ""}">${picking && !a.own ? `<label class="oa-tick"><input type="checkbox" data-oa-pick="${id}"${
@@ -389,9 +393,9 @@ function oaMatches(a, q) {
 }
 function oaSorted(list) {
   const far = 9e12, by = {
-    seen: (x, y) => (y.seen || 0) - (x.seen || 0),
+    seen: (x, y) => odHere(y) - odHere(x),
     name: (x, y) => oaWho(x).replace(/^@/, "").localeCompare(oaWho(y).replace(/^@/, ""), undefined, { sensitivity: "base", numeric: true }),
-    days: (x, y) => (y.days || 0) - (x.days || 0) || (y.seen || 0) - (x.seen || 0),
+    days: (x, y) => (y.days || 0) - (x.days || 0) || odHere(y) - odHere(x),
     ends: (x, y) => (odTrial(x) ? x.ends || far : far) - (odTrial(y) ? y.ends || far : far),
   }[_odSort];
   return by ? list.slice().sort((x, y) => by(x, y) || (y.joined || 0) - (x.joined || 0)) : list;
@@ -594,7 +598,7 @@ function odAccountsHTML(a) {
   const b1 = a.back_day1 || {}, b7 = a.back_week1 || {};
   return odCard(title, `<div class="od-tiles">${odTile(odN(a.total), "All accounts")}${odTile(odN(a.new_today), "New today")}${
     odTile(odN(a.new_7d), "New, 7 days")}</div>${odBars(a.signups || [])}
-    <ul class="od-list">${odRow("New, last 30 days", odN(a.new_30d))}${odRow("Signed in today", odN(a.seen_today))}${
+    <ul class="od-list">${odRow("New, last 30 days", odN(a.new_30d))}${odRow("Here today", odN(a.seen_today))}${
       odRow("Signed in, last 7 days", odN(a.seen_7d))}${odRow("Signed in, last 30 days", odN(a.seen_30d))}${
       odRow("Came back after their first day", `${odN(b1.back)} of ${odN(b1.of)} · ${odPct(b1.back, b1.of)}`)}${
       odRow("Came back after their first week", `${odN(b7.back)} of ${odN(b7.of)} · ${odPct(b7.back, b7.of)}`)}</ul>${

@@ -323,9 +323,12 @@ I want it to show the username or the email or whatever." The Accounts card
 lists every account newest first (`owneraccounts.listed`): the username, the
 email or phone number and the account number, the badge, the plan and when it
 ends, free access, alerts, when it joined, was last here, and on how many days
-(`engine/seendays.py`, from dates the site keeps already). It is searched as
-the owner types, filtered (new, paying, on a trial, trial ending, payment
-failed, paying but not here in a week, free access, plan ended, never back,
+(`engine/seendays.py`, from dates the site keeps already). "Last here" is the
+latest of its sign-ins, check-ins, chats and `users.last_seen`, which alone
+moves once in twenty hours, and "here today" is the site's own day, the same
+people here, in the numbers and in "Who was here". It is searched as
+the owner types, filtered (new, here today, paying, on a trial, trial ending,
+payment failed, paying but not here in a week, free access, plan ended, never back,
 suspended, the owner's own) and ordered. "New" is since the owner's last look,
 kept in that browser. "Download the numbers" has the same list as a
 spreadsheet, where nothing a member typed can run as a formula. **The names

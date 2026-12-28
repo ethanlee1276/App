@@ -6,7 +6,8 @@ have to click on every account". engine/owneraccounts listed(), engine/seendays,
 
   * a row carries the username, the email (or phone number), the display name and the badge, the plan and when it ends,
     whether it is leaving, free access and its date, whether a phone takes its alerts, and on how many days it was here;
-  * the days come from what the site keeps already: joining, signing in, checking in, chatting, the day's question;
+  * the days come from what the site keeps already: joining, signing in, checking in, chatting, the day's question; and
+    "here today" is the same people in the list, in the numbers and in "Who was here", by the site's own day;
   * the names wait for the Privacy Policy: while it promises the list is by number alone, a row holds nothing of who it is;
   * the owner's own accounts are marked, and the page shows them under "Yours" and in no other filter or count;
   * the page: who it is first with the number small beside it, words from an account escaped, the filters, the search by
@@ -165,11 +166,46 @@ def test_the_days_here_come_from_what_is_kept_already():
     assert OA.card(conn, fan, NOW)["days"] == 6
 
 
+def test_here_today_is_the_same_people_everywhere():
+    """The strip, the numbers and the list's own filter agree, and somebody here last night and again this morning is
+    here today: `users.last_seen` alone moves once in twenty hours."""
+    import datetime as dt
+    from engine import karma as K
+    from engine import seendays as SD
+    _policy(NEW_WORDS)
+    conn = _db()
+    K.ensure_tables(conn)
+    at = lambda day, hour: dt.datetime(2026, 12, day, hour, tzinfo=SD.ET).timestamp()   # noqa: E731
+    now, night, early = at(28, 11), at(27, 20), at(28, 9) + 1800
+    checked, signed, away = (_user(conn, f"{x}@example.com", made=at(1, 12), seen=night) for x in ("checked", "signed", "away"))
+    fresh = _user(conn, "fresh@example.com", made=at(28, 9), seen=at(28, 9) + 5)
+    once = _user(conn, "once@example.com", made=at(10, 12), seen=at(10, 12) + 5)
+    boss = _user(conn, "boss@example.com", made=at(1, 12), seen=at(28, 10))
+    assert OA.act(conn, boss, "mine", now=now)[0] == 200
+    conn.execute("INSERT INTO karma_events (user_id, kind, ref, pts, at, day) VALUES (?,'day','2026-12-28',5,?,'2026-12-28')", (checked, early))
+    conn.execute("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ('t',?,?,?)", (signed, at(28, 10), now + DAY))
+    conn.commit()
+    rows = {r["id"]: r for r in OA.listed(conn, now=now)}
+    assert (rows[checked]["seen"], rows[signed]["seen"], rows[away]["seen"]) == (early, at(28, 10), night), rows
+    assert rows[fresh]["seen"] is None and rows[once]["seen"] is None, "signing up is not coming back"
+    assert OA.card(conn, checked, now=now)["seen"] == early, "the account's own card says the same"
+    today = {checked, signed, fresh}
+    assert OD.accounts(conn, now=now)["seen_today"] == len(today) == SD.desk(conn, now)["days"][-1]["n"], "never the owner's own"
+    got = _node(f"Date.now = () => {now} * 1000; _oa.acc = {json.dumps({'list': list(rows.values()), 'names': True, 'total': 5, 'own': 1})};"
+                "_odFilter = 'today'; OUT.push(oaShown().map((a) => a.id)); OUT.push(odEveryHTML()); _odFilter = 'all'; _odSort = 'seen';"
+                "OUT.push(oaShown().map((a) => a.id));"
+                f"Date.now = () => {at(28, 1)} * 1000; OUT.push(odSeen({at(27, 23)})); OUT.push(odSeen({at(28, 0)})); OUT.push(odSeen({at(26, 23)}));")
+    if got is None:
+        return
+    assert set(got[0]) == today and "Here today <b>3</b>" in got[1] and got[1].count("here today") == 3, got[0]
+    assert got[2] == [signed, checked, fresh, away, once], "Last here: who was here last, first"
+    assert got[3:] == ["here yesterday", "here today", "here 2 days ago"], "two hours ago can be yesterday, as the strip has it"
+
+
 def test_the_spreadsheet_is_the_same_list():
     """The desk's Accounts download: who they are exactly while the list says it, and nothing in it runs when opened."""
     import csv
     import io
-    from engine import ownerdesk as OD
     conn = _db()
     fan = _user(conn, "fan@example.com", made=NOW - 40 * DAY, seen=NOW - DAY, handle="courtside", name='=HYPERLINK("http://bad.example","Hi")')
     _sub(conn, fan, end=NOW + 9 * DAY, leaving=1)

@@ -283,18 +283,18 @@ def test_a_write_that_fails_is_tried_again():
     conn = _db()
     a = _user(conn, "a@example.com")
     SD.note(a, NOON)
-    real = SD._kept_on
+    real = SD.here_on
 
     def broken(*_a):
         raise sqlite3.OperationalError("database is locked")
-    SD._kept_on = broken
+    SD.here_on = broken
     try:
         SD.minute_pass(conn, NOON + 30)
         raise AssertionError("the caller is told")
     except sqlite3.OperationalError:
         pass
     finally:
-        SD._kept_on = real
+        SD.here_on = real
     assert _rows(conn) == [], "nothing half written"
     SD.note(a, NOON + 50)
     assert SD.minute_pass(conn, NOON + 60) == 1 and _rows(conn) == [("2027-01-12", a, NOON, NOON + 50)]
@@ -428,10 +428,11 @@ def test_the_card_draws_the_days_the_names_and_the_email_first():
     s = {"on": True, "keep_days": 90, "tell": tell, "days": [_day("2027-01-11", 4, partial=True), _day("2027-01-12", 5, who)]}
     got = _node(f"const S = {json.dumps(s)}; OUT.push(odSeenHTML(S)); _odDay = '2027-01-11'; OUT.push(odSeenHTML(S)); _odTellArmed = true; OUT.push(odSeenHTML(S));"
                 "S.tell.mail = false; OUT.push(odSeenHTML(S)); S.tell.mail = true; S.tell.armed = true; S.tell.told = 4; S.tell.to_go = 12; OUT.push(odSeenHTML(S)); S.tell.to_go = 0; OUT.push(odSeenHTML(S));"
-                "S.on = false; S.tell = null; OUT.push(odSeenHTML(S)); OUT.push(odSeenHTML({ error: 'x' })); OUT.push(odHTML({ seen: S }));")
+                "S.on = false; S.tell = null; OUT.push(odSeenHTML(S)); OUT.push(odSeenHTML({ error: 'x' })); OUT.push(odHTML({ seen: S }));"
+                "_oa.acc = { names: true, list: [] }; OUT.push(odSeenHTML(S)); S.on = true; OUT.push(odSeenHTML(S));")
     if got is None:
         return
-    today, other, armed, unset, going, done, off, err, desk = got
+    today, other, armed, unset, going, done, off, err, desk, listed, live = got
     assert today.count("data-od-day=") == 2 and 'aria-pressed="true" aria-label="Tuesday, January 12: 5 members"' in today, today[:900]
     assert "Tuesday, January 12: 5 members</h3>" in today and "@court&lt;b&gt;</button>" in today and "<b></button>" not in today
     assert "12:00 PM to 2:00 PM" in today and ">12:00 PM</span>" in today and "plain@example.com" in today
@@ -445,6 +446,7 @@ def test_the_card_draws_the_days_the_names_and_the_email_first():
     assert "4 told, 12 to go, at most 60 a day" in going and 'data-od-tell="0">Stop sending' in going and 'data-od-tell="1"' not in going
     assert "All 4 have been told." in done and "data-od-tell" not in done
     assert "names start once the Privacy Policy says so" in off and "data-od-tell" not in off
+    assert 'data-od-today="today">Here today</button>' in listed and "data-od-today" not in off + live, "today's are in the list, once it says names"
     assert "Could not read this part" in err
     assert desk.index('id="od-who"') < desk.index('id="od-seen"') < desk.index('id="od-acct"'), "right after who is on now"
     js = READ("web", "js", "owner.js")

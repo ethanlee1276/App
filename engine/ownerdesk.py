@@ -103,6 +103,7 @@ def right_now(conn, now: float | None = None) -> dict:
 
 # --- accounts -----------------------------------------------------------------
 def accounts(conn, now: float | None = None) -> dict:
+    from . import seendays as SD
     from . import siteowners as SO
     t = time.time() if now is None else float(now)
     m = midnight(t)
@@ -113,7 +114,8 @@ def accounts(conn, now: float | None = None) -> dict:
            "new_today": one("created_at >= ?", m),
            "new_7d": one("created_at >= ?", t - 7 * DAY_S),
            "new_30d": one("created_at >= ?", t - 30 * DAY_S),
-           "seen_today": one("last_seen >= ?", m),
+           # The same people as "Who was here" and the list's "Here today", so the three never disagree.
+           "seen_today": len(SD.here_on(conn, SD.day_of(t)) - own),
            "seen_7d": one("last_seen >= ?", t - 7 * DAY_S),
            "seen_30d": one("last_seen >= ?", t - 30 * DAY_S),
            "own": len(own)}
