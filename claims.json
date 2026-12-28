@@ -18,7 +18,11 @@
     "engine/recordcheck.py",
     "engine/reportpicks.py",
     "engine/sgpx.py",
+    "engine/sources/espnhoops.py",
     "engine/sources/espninjuries.py",
+    "engine/sources/fetch.py",
+    "engine/sources/nbaespn.py",
+    "engine/sources/nhldata.py",
     "engine/stakes.py",
     "nba_build.py",
     "nfl_build.py"
