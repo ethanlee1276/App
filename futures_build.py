@@ -151,7 +151,8 @@ def publish(sport: str, data: dict, conn) -> str:
             said = seasonrace.publish(sport, data, conn, OUT)
         except Exception as exc:                       # noqa: BLE001
             said = f"{sport.upper()} playoff race: not built ({type(exc).__name__}: {exc})"
-    gate.publish(as_the_race_says(sport, data), OUT / f"futures_{sport}.json")
+    data = as_the_race_says(sport, data)
+    gate.publish(data, OUT / f"futures_{sport}.json")
     return said
 
 
