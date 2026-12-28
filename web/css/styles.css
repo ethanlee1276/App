@@ -6064,6 +6064,7 @@ body.has-deck #rail-live { display: none; }
 .tn-full > .cards { margin-top: 10px; }
 
 .lb-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 2px 0 14px; }
+.pf-view + .lb-chips { margin-top: 8px; }
 .lb-chip { display: inline-flex; align-items: center; gap: 7px;
   border: var(--hairline) solid transparent; border-radius: 999px;
   background: var(--panel); color: var(--text-dim); cursor: pointer;
@@ -11347,10 +11348,11 @@ body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }
   .betit-box.mini .betit { position: relative; }
   .betit-box.mini .betit::after { content: ""; position: absolute; inset: -12px -6px; }
   html .ra-ranges .ra-range { min-width: 40px; min-height: 32px; }
-  :is(.hd-head a, .ra-range, .sf-k, .rec-disclose > summary, .sf-acts .betit-box:not(.btn) .betit, .pk-verified) {
-    position: relative; }
-  :is(.ra-range, .sf-k, .rec-disclose > summary)::after { content: ""; position: absolute; inset: -7px -2px; }
-  :is(.hd-head a, .sf-acts .betit-box:not(.btn) .betit, .pk-verified)::after { content: ""; position: absolute; inset: -13px -4px; }
+  :is(.hd-head a, .ra-range, .sf-k, .rec-disclose > summary, .sf-acts .betit-box:not(.btn) .betit, .pk-verified,
+    .ob-filter, .ob-tier-chip, .ob-view-btn, .rpk-slate-go, .pd-door) { position: relative; }
+  :is(.ra-range, .sf-k, .rec-disclose > summary, .ob-tier-chip, .ob-view-btn)::after { content: ""; position: absolute; inset: -7px -2px; }
+  :is(.hd-head a, .sf-acts .betit-box:not(.btn) .betit, .pk-verified, .rpk-slate-go, .pd-door)::after { content: ""; position: absolute; inset: -13px -4px; }
+  .ob-filter::after { content: ""; position: absolute; inset: -7px -3px -11px; }
   /* The top bar's doors, the menu, the way home, its icons, the view switch and the theme: a thumb's height on a
      bar 64 tall, and sideways 5 px into the gap beside each, never into a neighbour's box (the icon row's gap is 6,
      the bar's 10; below 381 px, where six controls and the mark share 320, the bar's is 6 and the icon row's 2, so 3
@@ -11363,6 +11365,13 @@ body.two-pane .view :is(.picks-switch, .subnav-wrap) { position: static; }
   .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill, .theme-toggle) { position: relative; }
   .topbar :is(.menu-toggle, .brand-home, .meta-ico, .mode-pill, .theme-toggle)::after {
     content: ""; position: absolute; left: -5px; right: -5px; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+}
+/* Most Likely's two rows scroll sideways on a phone, and a row that scrolls cuts what reaches past it: each carries its
+   chips' reach as padding and takes it back as margin, so nothing under them moves. */
+@media (pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+  html .one-board .ob-bar, html .one-board .ob-bar > *, html .one-board .ob-filters { padding-block: 7px; margin-block: -7px; }
+  html .one-board .ob-bar { margin-bottom: 6px; }
+  html .one-board .ob-filters { padding-bottom: 11px; margin-bottom: -9px; }
 }
 @media (pointer: coarse) and (max-width: 760px) {
   .topbar .slate-meta { padding: 5px; margin: -5px; }
