@@ -295,7 +295,7 @@ username or number and acts on it:
 | Suspend | `users.suspended_at`; sessions ended, phones unlinked, `session_user` answers None, and every way in (password, reset link, passkey, texted code) answers `SUSPENDED_MSG` |
 | Lift the suspension | clears it |
 | Reset username | `member<number>`, display name and bio cleared |
-| This one is mine / Count it again | `own_accounts`: left out of every count and list on the desk, or back in them |
+| This one is mine / Count it again | `own_accounts`: left out of every number on the desk and listed under "Yours" alone, or back with the rest |
 | Delete | `delete_user`, after the account's email (or a phone account's number) is typed |
 
 Suspend and Delete are refused while Stripe can still charge the account
@@ -316,6 +316,20 @@ until it has passed (`js/here.js`, `js/app.js` anSend). An account marked by
 hand is left out of the desk, but its browser still counts as a visit unless
 an owner's account has been signed in on it too: the server does not tell the
 page about the mark.
+
+**The list says who (2026-12-28).** "It just says account number 16, 15, 14.
+I want it to show the username or the email or whatever." The Accounts card
+lists every account newest first (`owneraccounts.listed`): the username, the
+email or phone number and the account number, the badge, the plan and when it
+ends, free access, alerts, when it joined, was last here, and on how many days
+(`engine/seendays.py`, from dates the site keeps already). It is searched as
+the owner types, filtered (new, paying, on a trial, trial ending, payment
+failed, paying but not here in a week, free access, plan ended, never back,
+suspended, the owner's own) and ordered. "New" is since the owner's last look,
+kept in that browser. **The names wait for the words:** while
+`web/privacy.html` §2.14 says "by its number alone", `names_ready()` is False
+and the server sends numbers only, so the list and the policy change together
+whichever is deployed first.
 
 ## Where the code is
 

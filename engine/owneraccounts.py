@@ -10,6 +10,16 @@ signed in, or the owner token), for support and for keeping the Terms (§7,
 
 FIND (`find`): by email, username or account number.
 
+LIST (`listed`): every account, newest first, by who it is: its username and
+its email (or phone number), the badge, where its membership stands and when
+that ends, free access, whether a phone takes its alerts, when it joined, was
+last here and on how many days. The owner, 28 December 2026: "it just says
+account number 16, 15, 14. I want it to show the username or the email or
+whatever ... because it's hard to have to click on every account". Until then
+the list was numbers alone, and the Privacy Policy (§2.14) promised so: while
+the page still says it, the list keeps to it (`names_ready`), so the names go
+live with the words that tell members about them and never before.
+
 SEE (`card`): the email or phone number, the username, when it joined and was
 last seen, how it signs in, how many devices are signed in and how many phones
 take its alerts; its membership as the account page shows it (status, plan,
@@ -29,8 +39,9 @@ DO (`act`), each one a line in the record (`owner_actions`):
   * ``rename``   reset a username (an offensive one) to ``member<number>``,
                  clearing the display name and the bio;
   * ``mine``     one of the owner's own, a test account say: left out of
-                 every count and list on the desk (engine/siteowners own_ids,
-                 28 December 2026); ``unmine`` counts it again;
+                 every number on the desk and listed under "Yours" alone
+                 (engine/siteowners own_ids, 28 December 2026); ``unmine``
+                 counts it again;
   * ``delete``   delete the account and everything attached to it, as the
                  member's own Delete does; the account's email is typed to
                  confirm it.
@@ -55,6 +66,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import time
+from pathlib import Path
 
 #: The longest free access one grant gives. A year and a day: a season comp,
 #: never "forever" by a typo.
@@ -134,48 +146,81 @@ def find(conn, q, limit: int = FIND_LIMIT) -> list[dict]:
         rows = conn.execute(sql + "u.email LIKE ? ESCAPE '\\' OR p.handle LIKE ? ESCAPE '\\' "
                             "ORDER BY u.id DESC LIMIT ?",
                             (f"%{_like(q.lower())}%", f"{_like(q)}%", int(limit))).fetchall()
-    return [_row(conn, r) for r in rows]
+    return _rows(conn, rows)
 
 
 #: The desk's list of every account (`listed`): newest first, this many at most.
 LIST_LIMIT = 500
+#: The Privacy Policy, and what its §2.14 said of the list until it could say names.
+POLICY = Path(__file__).resolve().parent.parent / "web" / "privacy.html"
+BY_NUMBER = "by its number alone"
+#: What a row says of an account while that promise stands: nothing of who it is.
+NUMBER_ONLY = ("id", "joined", "seen", "suspended", "status", "entitled", "own")
 
 
-def listed(conn, limit: int = LIST_LIMIT) -> list[dict]:
-    """Every account by its NUMBER alone, newest first: when it joined, when
-    it was last here and where its membership stands. Never its email, phone
-    number or username.
+def names_ready(path: Path | None = None) -> bool:
+    """May the list say who each account is? Once the policy no longer promises it does not."""
+    try:
+        return BY_NUMBER not in " ".join((path or POLICY).read_text(encoding="utf-8").split())
+    except OSError:                                          # no policy to read: keep to the promise
+        return False
 
-    Ethan, 2026-11-05, the desk's Accounts card circled: "I should have a list
-    of all accounts on the website in this section". The Privacy Policy
-    (§2.14) tells members the owner looks an account up one at a time, so
-    who an account is shows only when the owner opens it (`card`), the
-    look-up it describes; the list says how the accounts are doing."""
-    from . import billing as BI
-    rows = conn.execute("SELECT id, created_at, last_seen, suspended_at FROM users "
+
+def listed(conn, limit: int = LIST_LIMIT, now: float | None = None) -> list[dict]:
+    """Every account, newest first, as the desk lists them (`_rows`); by number alone until `names_ready`."""
+    rows = conn.execute("SELECT id, email, created_at, last_seen, suspended_at FROM users "
                         "ORDER BY created_at DESC, id DESC LIMIT ?", (int(limit),)).fetchall()
+    out = _rows(conn, rows, now)
+    return out if names_ready() else [{k: r[k] for k in NUMBER_ONLY} for r in out]
+
+
+def _pairs(conn, sql: str, args=()) -> dict:
+    try:
+        return {int(r[0]): r[1] for r in conn.execute(sql, args)}
+    except sqlite3.OperationalError:                         # that part of the site never ran here
+        return {}
+
+
+def _rows(conn, users, now: float | None = None) -> list[dict]:
+    """A line of the desk's list for each of these accounts, in the order given."""
+    from . import billing as BI
+    from . import gate
+    from . import seendays as SD
+    from . import siteowners as SO
+    from . import socialfeed as SF
+    SF.ensure_tables(conn)
+    t = time.time() if now is None else float(now)
+    prof = {int(r["user_id"]): r for r in conn.execute(
+        "SELECT user_id, handle, display_name, color, verified FROM feed_profiles")}
+    grants = _pairs(conn, "SELECT user_id, until FROM owner_grants WHERE until > ?", (t,))
+    codes = _pairs(conn, "SELECT user_id, MAX(granted_to) FROM code_redemptions WHERE granted_to > ? GROUP BY user_id", (t,))
+    phones = _pairs(conn, "SELECT user_id, COUNT(*) FROM push_subs WHERE user_id IS NOT NULL GROUP BY user_id")
+    days, own = SD.known(conn), SO.own_ids(conn)
     out = []
-    for r in rows:
+    for u in users:
+        uid = int(u["id"])
         try:
-            st = BI.status_for(conn, int(r["id"]))
+            st = BI.status_for(conn, uid, now=now)
         except Exception:                                    # noqa: BLE001 — a row still lists
             st = {}
-        out.append({"id": int(r["id"]), "joined": r["created_at"], "seen": r["last_seen"],
-                    "suspended": bool(r["suspended_at"]), "status": st.get("status") or "none",
-                    "entitled": bool(st.get("entitled"))})
+        p = prof.get(uid)
+        out.append({
+            "id": uid, "who": _who(u["email"]), "phone": _phone(u["email"]), "handle": p["handle"] if p else "",
+            "name": (p["display_name"] or "") if p else "", "color": int(p["color"] or 0) if p else 0,
+            "verified": bool(p and p["verified"]), "own": uid in own,
+            "joined": u["created_at"], "seen": u["last_seen"], "days": len(days.get(uid) or ()),
+            "suspended": bool(u["suspended_at"]), "status": st.get("status") or "none",
+            "entitled": bool(st.get("entitled")), "plan": st.get("plan_name") or "", "ends": st.get("period_end"),
+            "cancelling": bool(st.get("cancel_at_end")), "charges": charges(st),
+            # Free access the owner gave or a code brought, to the later of the two; the comp list has no date.
+            "free": max(grants.get(uid) or 0, codes.get(uid) or 0) or None, "given": uid in grants, "comped": gate.comped(u["email"]),
+            "alerts": bool(phones.get(uid))})
     return out
 
 
-def _row(conn, r) -> dict:
-    from . import billing as BI
-    st = {}
-    try:
-        st = BI.status_for(conn, int(r["id"]))
-    except Exception:                                        # noqa: BLE001 — a row still lists
-        st = {}
-    return {"id": int(r["id"]), "who": _who(r["email"]), "handle": r["handle"] or "",
-            "joined": r["created_at"], "seen": r["last_seen"], "suspended": bool(r["suspended_at"]),
-            "status": st.get("status") or "none", "entitled": bool(st.get("entitled"))}
+def _phone(email) -> bool:
+    from . import smsverify as SV
+    return SV.is_placeholder(str(email or ""))
 
 
 def _who(email) -> str:
@@ -237,6 +282,7 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
     sub = conn.execute("SELECT customer_id, started_at FROM subscriptions WHERE user_id = ?", (uid,)).fetchone()
     from . import redeem as RD
     from . import gate
+    from . import seendays as SD
     from . import siteowners as SO
     try:
         RD.init(conn)
@@ -249,7 +295,7 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
     return {
         "id": uid, "who": _who(u["email"]), "phone_account": bool(u["phone"]),
         "handle": prof.get("handle") or "", "name": prof.get("name") or "", "verified": bool(prof.get("verified")),
-        "joined": u["created_at"], "seen": u["last_seen"], "ways": ways,
+        "joined": u["created_at"], "seen": u["last_seen"], "days": len(SD.known(conn).get(uid) or ()), "ways": ways,
         "sessions": one("SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at > ?", uid, t),
         "phones": phones,
         "membership": {"status": st.get("status") or "none", "note": st.get("note") or "",

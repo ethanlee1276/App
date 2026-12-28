@@ -330,7 +330,7 @@ def test_a_members_browser_and_a_visitors_send_what_they_always_did():
 def test_the_desk_says_so():
     js = READ("web", "js", "owner.js")
     for want in ('oaArmBtn("mine", "This one is mine"', 'oaArmBtn("unmine", "Count it again"', "in none of these.",
-                 "are in\n      none of its counts or lists"):
+                 "are in\n      none of its counts."):
         assert want in js, want
     assert "own_ids" in READ("engine", "ownerdesk.py") and "own_ids" in READ("engine", "whoson.py") and \
         "own_ids" in READ("engine", "ownerhours.py")

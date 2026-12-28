@@ -89,16 +89,19 @@ def test_accounts_are_counts_by_the_sites_day():
         shutil.rmtree(d, ignore_errors=True)
 
 
-def test_every_account_is_listed_by_its_number_alone():
+def test_every_account_is_listed_and_by_its_number_alone_while_the_policy_says_so():
     """Ethan, 2026-11-05, the Accounts card circled: "I should have a list of
     all accounts on the website in this section". Every account, newest
-    first, by its number: when it joined, when it was last here, where its
-    membership stands. Never an email, a phone number or a username: the
-    Privacy Policy (§2.14) promises members the owner sees who an account is
-    one at a time, when it is opened."""
+    first: when it joined, when it was last here, where its membership
+    stands. While the Privacy Policy (§2.14) promises the list is by number
+    alone, never an email, a phone number or a username; who each is shows
+    once the page says so (28 December 2026; the rows by name are held by
+    tests/test_the_accounts_list_says_who.py)."""
     from engine import owneraccounts as OA
     d = Path(tempfile.mkdtemp())
     conn = A.connect(str(d / "a.db"))
+    live, OA.POLICY = OA.POLICY, d / "privacy.html"
+    OA.POLICY.write_text("lists every account by its number alone, newest first", encoding="utf-8")
     try:
         old = _user(conn, "oldest@example.com", made=NOW - 40 * 86400, seen=NOW - 2 * 86400, handle="oldtimer")
         mid = _user(conn, "middle@example.com", made=NOW - 3 * 86400, seen=None, handle="midway")
@@ -107,7 +110,7 @@ def test_every_account_is_listed_by_its_number_alone():
         conn.commit()
         rows = OD.accounts(conn, NOW)["list"]
         assert [r["id"] for r in rows] == [new, mid, old], rows
-        assert all(set(r) == {"id", "joined", "seen", "suspended", "status", "entitled"} for r in rows), rows
+        assert all(set(r) == {"id", "joined", "seen", "suspended", "status", "entitled", "own"} for r in rows), rows
         said = json.dumps(rows)
         for who in ("example.com", "oldtimer", "midway", "oldest", "newest"):
             assert who not in said, (who, said)
@@ -116,10 +119,12 @@ def test_every_account_is_listed_by_its_number_alone():
         assert by[old]["joined"] == NOW - 40 * 86400 and by[old]["status"] == "none" and not by[old]["entitled"], by[old]
         assert [r["id"] for r in OA.listed(conn, limit=2)] == [new, mid], "newest first, as many as it is asked"
     finally:
+        OA.POLICY = live
         conn.close()
         shutil.rmtree(d, ignore_errors=True)
+    # The live page says one or the other, and the list keeps to whichever it says.
     priv = " ".join(READ("web", "privacy.html").split())
-    assert "lists every account by its number alone, newest first" in priv and "Last updated 5 November 2026" in priv
+    assert ("lists every account by its number alone, newest first" in priv) != ("lists every account by who it is" in priv)
     assert "the list of every account names each by its number alone" in " ".join(READ("web", "js", "owner.js").split())
 
 
@@ -352,7 +357,8 @@ def test_the_desk_and_the_notice_answer_the_site_account_and_nobody_else():
         assert code == 200 and desk["accounts"]["total"] >= 1 and desk["accounts"]["own"] == 1, desk.get("accounts")
         for key in ("now", "money", "picks", "health", "community", "switches", "notice"):
             assert key in desk, key
-        assert "deskfan@example.com" not in json.dumps(desk), "counts, never people"
+        rest = {k: v for k, v in desk.items() if k != "accounts"}      # the list of accounts says who (once the policy does)
+        assert "deskfan@example.com" not in json.dumps(rest), "counts, never people"
         # The notice: up from the desk, on every page's status call, then down.
         code, out = _call(base, "/api/owner/notice", {"text": "New: the play-by-play.", "hours": 3, "tone": "good"}, site_c)
         assert code == 200 and out["notice"]["text"] == "New: the play-by-play."
@@ -477,7 +483,7 @@ def test_the_desk_page_draws_what_it_is_sent():
                  "Keep it up", "Restore", "hidden by hand", "Hidden from everybody · 1",
                  # Every account by its number: the newest ten, the other two folded, each opening its look-up.
                  "Every account, newest first", 'data-oa-open="120"', "Account #120", "Account #109", "The other 2",
-                 "The newest 12 of 120", "Tap one to open it in Accounts at the top", "Suspended", "Paying",
+                 "The newest 12 of 120", "Tap one to open it, where its email and username show", "Suspended", "Paying",
                  "never back", "here today"):
         assert want in html, want
     rows = html[html.index("Every account, newest first"):]

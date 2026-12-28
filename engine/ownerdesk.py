@@ -128,12 +128,12 @@ def accounts(conn, now: float | None = None) -> dict:
         row = conn.execute("SELECT COUNT(*), SUM(CASE WHEN last_seen >= created_at + ? THEN 1 ELSE 0 END) "
                            f"FROM users WHERE created_at <= ?{no}", (after * DAY_S, t - (after + 1) * DAY_S)).fetchone()
         out[key] = {"of": row[0] or 0, "back": row[1] or 0}
-    # Every account by its number (Ethan, 2026-11-05: "a list of all accounts
-    # on the website in this section"); who each is shows when it is opened.
+    # Every account (Ethan, 2026-11-05: "a list of all accounts on the website
+    # in this section"), by who it is once the policy says so (`names`).
     # Its own guard: a list that cannot be read never takes the counts down.
     try:
         from . import owneraccounts as OA
-        out["list"] = OA.listed(conn)
+        out["list"], out["names"] = OA.listed(conn, now=t), OA.names_ready()
     except Exception as exc:                                 # noqa: BLE001
         out["list"], out["list_error"] = [], f"{type(exc).__name__}: {exc}"
     return out

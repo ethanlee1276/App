@@ -100,7 +100,7 @@ def test_an_account_is_found_by_its_email_its_username_or_its_number():
     assert OA.find(conn, "o") == [] and OA.find(conn, "") == [], "one letter is not a search"
     assert [r["id"] for r in OA.find(conn, "under_")] != [] and OA.find(conn, "%") == [], "LIKE's wildcards are literal"
     row = OA.find(conn, "pat@")[0]
-    assert set(row) == {"id", "who", "handle", "joined", "seen", "suspended", "status", "entitled"}
+    assert {"id", "who", "handle", "joined", "seen", "suspended", "status", "entitled"} <= set(row)
     assert row["status"] == "none" and row["who"] == "pat@example.com" and row["handle"] == "Hoops_Pat"
 
 
