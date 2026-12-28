@@ -56,7 +56,7 @@ So the honest summary is "from a clear loss to about even", not "a winner". Most
 worst legs out; choosing the likeliest legs is the smaller part. The last ten days would still have been down (−24u instead
 of −300u). Report picks go from about 120 a day to about 45, because a report's picks are its parlays' legs.
 
-The Record page counts at our own target price, so its parlay total would have been lower with these rules (about +570u, not
+The Record page counts at our own target price, so its parlay total would have been lower with these rules (about +500u, not
 +711u) even though the result at the books is better.
 
 ### The NBA second look (`engine/nba/secondlook.py`)
