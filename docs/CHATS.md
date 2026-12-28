@@ -54,6 +54,22 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 22:06 UTC · The main chat · the NFL playoff race says clinched only when it is
+
+The owner: "We're showing teams have a 100% clinch chance when they actually don't, and they're still waiting on other games".
+The page read "100%" and "0%" off ten thousand played-out seasons, so a club that made it in every one of them was printed
+as certain, and it broke ties with only the first of the league's steps.
+
+- **What a user sees:** on the NFL playoff race a club reads 100%, "clinched" or "out" only when no result the games left can
+  have, ties included, changes it; until then the most a chance says is ">99%" and the least "<1%". Tonight that moves Seattle
+  to 94% (it said 100%), Green Bay to 6% (it said 0%) and San Francisco's top seed to 88% (it said 99.5%), and it puts
+  Denver, not Kansas City, on top of the AFC West.
+- **How it was checked:** all 48 real playoff fields since 2002 come out right (the old rules had 10 wrong), and of 4,633
+  "clinched" and "out" calls made along the way through those seasons none turned out wrong.
+- **Still to come:** the same rule on the NBA, NHL and college pages and on the Futures page's NFL columns, and the new look
+  of the playoff pages. They are on `claude/playoff-race-certain` until they are finished.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 02:00 UTC · The main chat · a lost parlay goes to the bottom of its list
 
 The owner: "any parlays that have lost should always be pushed too the bottom of the list".
