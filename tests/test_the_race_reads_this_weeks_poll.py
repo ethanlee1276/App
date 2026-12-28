@@ -92,9 +92,10 @@ def test_the_build_reads_the_poll_and_fingerprints_it():
     assert "poll = cbbespn.parse_rankings(cbbespn.fetch_rankings())" in pub and "if fetch is None:" in pub
     assert "racecache.key(\"ncaa_race\", SIMS, day.isoformat(), games, ratings, poll," in pub
     assert "out = build(games, ratings, day.isoformat(), names=names, poll=poll)" in pub
-    # The page names the poll its "#" comes from (and says nothing for the scoreboard's).
+    # The page names the poll its "#" comes from (and says nothing for the scoreboard's). The bracket redrawn on
+    # 28 December 2026 prints the rank under a school's name, so its words say under.
     js = (ROOT / "web" / "js" / "race.js").read_text(encoding="utf-8")
-    assert "the # beside a school is its place in the ${escapeHtml(pn)}" in js
+    assert "the # under a school is its place in the ${escapeHtml(pn)}" in js
     assert "pn && pn !== \"the scoreboard's\"" in js
 
 

@@ -261,6 +261,31 @@ def test_the_playoff_race_is_read_as_its_page_draws_it():
     assert "error" in AB.playoff_race("mlb")
 
 
+def test_a_club_has_clinched_only_where_the_race_has_proved_it():
+    # 28 December 2026: the page called a club clinched on its chance alone, and Ask was handed the chance and nothing else.
+    chances = {"BUF": {"playoffs": 1.0, "title": 0.2}, "KC": {"playoffs": 0.999, "title": 0.1}, "NYJ": {"playoffs": 0.0, "title": 0.0}}
+    race = {"chances": chances, "settled": {"BUF": {"in": True, "division": True, "seed": 2}, "NYJ": {"out": True}}, "today": {}}
+    old = AB._paid
+    for league, name in (("nfl", "nfl_race.json"), ("nba", "nba_race.json")):
+        AB._paid = lambda n, data_dir=None, name=name: race if n == name else {}
+        try:
+            out = AB.playoff_race(league)
+            rows = {x["team"]: x for x in out["best_chances"]}
+            assert [x["decided"] for x in rows.values()] == [
+                ["won its division", "clinched a playoff place", "locked into the 2 seed"], "nothing yet"], rows
+            assert "never call it clinched" in out["how_to_read"]
+            if league == "nfl":
+                assert list(AB.playoff_race(league, "NYJ")["team"].values())[0]["decided"] == ["out of the playoffs"]
+            # A race that proves nothing (college's, the Cup's) says nothing about it.
+            bare = dict(race)
+            bare.pop("settled")
+            AB._paid = lambda n, data_dir=None, name=name: bare if n == name else {}
+            out = AB.playoff_race(league)
+            assert "how_to_read" not in out and "decided" not in out["best_chances"][0]
+        finally:
+            AB._paid = old
+
+
 def test_the_new_lookups_are_dispatched_and_chipped():
     names = [t["name"] for t in AB.TOOLS]
     assert {"game_report", "report_record", "playoff_race"} <= set(names)

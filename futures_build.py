@@ -62,8 +62,8 @@ PER_MARKET = 12
 #: it can be asserted on as a value instead of grepped for in source that
 #: happens to wrap it across three string literals.
 DOCTRINE = (
-    "Every number here comes from simulating the rest of the season twenty "
-    "thousand times, not from reading a price. Futures are the market a book "
+    "Every number here comes from simulating the rest of the season "
+    "thousands of times, not from reading a price. Futures are the market a book "
     "posts earliest and revisits least, which is where the edge argument "
     "comes from — and the market least likely to hold a sure thing, because "
     "the horizon is months and the stake is tied up for all of it.")
@@ -96,21 +96,63 @@ def build(sport: str, conn, trials: int = 20000, live_odds: bool = False) -> dic
     return out
 
 
+#: A club's chances here, and what its league's race page calls them.
+CHANCES = (("p_division", "division"), ("p_playoffs", "playoffs"), ("p_conference", "conference"), ("p_title", "title"))
+#: How the page says a season is played out where the race page's numbers are used.
+RACE_HOW = (
+    "Each remaining game is one draw from the two teams' ratings plus home advantage. The division, playoff and title "
+    "chances are the playoff page's own: the league's real tiebreakers, and 100% or 0% only for what the records already "
+    "prove. Assumed, and worth knowing: ratings hold for the rest of the season, with no injuries, trades or regression; "
+    "every game is independent; and home advantage is one constant per sport.")
+
+
+def as_the_race_says(sport: str, data: dict) -> dict:
+    """``data`` with each club's chances as its league's race page prints them.
+
+    The owner, 28 December 2026: "We're showing teams have a 100% clinch chance when they actually don't". The race
+    page proves who is in and who is out (engine/clinch); this run only counts how often it happened, by simpler
+    tiebreakers, so a club that was in in every one of 20,000 seasons read "100%" here and ">99%" there. ONE CHANCE,
+    ONE NUMBER: the race's, where the league has a race of this season; and in a league without one, this run's own
+    share stops short of 100% while there is a game left to play."""
+    from engine.clinch import NEAR
+    race = gate.full_board(f"{sport}_race.json") or {}
+    if race.get("season") != data.get("season"):
+        race = {}
+    said = race.get("chances") if isinstance(race.get("chances"), dict) else {}
+    for t in data.get("teams") or []:
+        his = said.get(t.get("team")) or {}
+        for ours, its in CHANCES:
+            if t.get(ours) is None:
+                continue
+            if his.get(its) is not None:
+                t[ours] = his[its]
+            elif data.get("fixtures_remaining"):
+                t[ours] = min(NEAR, t[ours])
+        if t.get("title_implied") is not None and t.get("p_title") is not None:
+            t["title_edge_pts"] = round((t["p_title"] - t["title_implied"]) * 100, 1)
+    if said:
+        data["how"], data["trials"] = RACE_HOW, race.get("sims") or data.get("trials")
+        data["teams"].sort(key=lambda t: -(t.get("p_title") or 0))
+    return data
+
+
 def publish(sport: str, data: dict, conn) -> str:
     """Write a futures board through the gate, and for a league whose race
     page is played off the same run (engine/seasonrace: the NBA's and the
-    NHL's playoff races), that race too. Returns the race's log line, or
+    NHL's playoff races), that race too, first: the board says its chances
+    as the race does (`as_the_race_says`). Returns the race's log line, or
     "" for a league without one. The one writer both this command and the
     refresh loop's daily rebuild use, so neither can skip the paywall or
     leave the race a day behind its board."""
     from engine import seasonrace
-    gate.publish(data, OUT / f"futures_{sport}.json")
-    if sport not in seasonrace.SPORTS:
-        return ""
-    try:
-        return seasonrace.publish(sport, data, conn, OUT)
-    except Exception as exc:                           # noqa: BLE001
-        return f"{sport.upper()} playoff race: not built ({type(exc).__name__}: {exc})"
+    said = ""
+    if sport in seasonrace.SPORTS:
+        try:
+            said = seasonrace.publish(sport, data, conn, OUT)
+        except Exception as exc:                       # noqa: BLE001
+            said = f"{sport.upper()} playoff race: not built ({type(exc).__name__}: {exc})"
+    gate.publish(as_the_race_says(sport, data), OUT / f"futures_{sport}.json")
+    return said
 
 
 def main(argv: list[str]) -> None:
