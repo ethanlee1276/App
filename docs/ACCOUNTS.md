@@ -355,6 +355,8 @@ each. What holds it back, in the server and not only on the page:
 The page names every account an action will touch, and every one it will leave
 with why, before the button that does it. Making somebody another owner is not
 one of the actions: `python3 -m engine.siteowners add their@email` on the box.
+The page says so in words and never prints the command, because its files are
+served to everybody (tests/test_no_operator_copy.py).
 
 **Who was here, day by day (2026-12-28).** "I want a list of the account names
 that logged on each day." The desk's second card is fourteen days, each with

@@ -497,7 +497,7 @@ function oaAskHTML(ask, chosen) {
       <div class="oa-ask-r">${go("verify", `Give the verified badge to ${odN(badge.length)}`, badge.length)}${cancel}</div>${
         oaLeftHTML(not, OA_MANY.verify.not, "The badge is not for:")}
       <p class="od-note">Free access runs from today and replaces any they have from the desk. Making somebody another owner of this desk
-        is a command on the box, never a button:<br><span class="od-mono">python3 -m engine.siteowners add their@email</span></p>`;
+        is done on the box, never from a button here: step JK in docs/WHEN_YOU_ARE_HOME.md has the line for it.</p>`;
   }
   const it = OA_MANY[ask], will = chosen.filter(it.can), wont = chosen.filter((a) => !it.can(a));
   const words = `delete ${will.length}`;

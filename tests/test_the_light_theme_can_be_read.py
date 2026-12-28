@@ -37,10 +37,12 @@ def _light(token):
 
 
 def test_a_league_out_of_season_can_be_read_in_the_light_theme():
-    m = re.search(r':root\[data-theme="light"\] \.sport-btn\.off-season \{ --text-faint: (#[0-9A-Fa-f]{6}); \}', CSS)
+    m = re.search(r':root\[data-theme="light"\] \.sport-btn\.off-season \{ '
+                  r'--text-faint: color-mix\(in srgb, var\(--text-mute\) (\d+)%, var\(--bg\)\); \}', CSS)
     assert m, "the light theme's league row wears the page's faint grey"
-    bg = _light("bg")
-    assert 3.0 <= _contrast(m.group(1), bg) < _contrast(_light("text-mute"), bg) - 1, "read, and still the quieter one"
+    mute, bg, share = _light("text-mute"), _light("bg"), int(m.group(1)) / 100
+    grey = "#" + "".join("%02X" % round(int(mute[i:i + 2], 16) * share + int(bg[i:i + 2], 16) * (1 - share)) for i in (1, 3, 5))
+    assert 3.0 <= _contrast(grey, bg) < _contrast(mute, bg) - 1, (grey, "read, and still the quieter one")
 
 
 def test_copy_link_is_the_nights_on_the_clubs_dark_band():

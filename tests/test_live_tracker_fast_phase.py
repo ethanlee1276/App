@@ -72,9 +72,70 @@ def test_the_bets_redraw_when_the_scoreboard_lands():
     body = APP[APP.index("async function renderLiveBoard() {"):]
     body = body[:body.index("\n}\n")]
     i = body.index("await fetchAllLive()")
-    j = body.index("renderLivePicks()")
+    j = body.index("renderLivePicks()", i)
     assert i < j, "the bets must redraw AFTER the scoreboard is fetched"
     assert body.index("pressureWarm(") > j, "and before the slower warm-up, not after it"
+    # The page's very first draw is the one exception (28 December 2026): it waits for the games, which pushed the bets
+    # down a screen, and for no longer than 2.5 s. The hold is set and let go here, before the fetch is awaited.
+    assert "renderLivePicks.hold = true; setTimeout(bets, 2500);" in body[:i]
+    assert "renderLivePicks.hold = false; renderLivePicks();" in body[:i]
+    assert body[j:].count("\n  bets();") + body[j:].count("\n    bets();") == 2, "games or none, the bets come with them"
+
+
+def _open_live(fetch_ms, warm_ms, cap_ms=60, again=False):
+    """The Live tab's own function run with a stub page: every draw of the bets, with what was known at that moment."""
+    body = APP[APP.index("async function renderLiveBoard() {"):]
+    body = body[:body.index("\n}\n") + 2]
+    assert body.count("setTimeout(bets, 2500)") == 1
+    js = """
+const seen = []; let drawn = false, warm = false, all = [];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const host = { _h: "", get innerHTML() { return this._h; }, set innerHTML(v) { this._h = v; }, isConnected: true,
+  get firstElementChild() { return this._h ? {} : null; }, querySelectorAll: () => [] };
+function renderLivePicks() {
+  if (renderLivePicks.hold && !drawn) return;            // the real function's own first lines
+  drawn = true; seen.push({ live: all.length > 0, games: host._h.includes("CARD"), warm });
+}
+const known = { document: { getElementById: () => host }, state: { sport: "nfl" }, LIVE_FEEDS: { nfl: 1 }, _liveChip: "nfl",
+  _liveChipSport: "nfl", _liveView: "games", renderLivePicks, setTimeout, Object, Date, Promise, undefined,
+  fetchAllLive: async () => { await wait(FETCH); all = [{ sport: "nfl", g: {} }]; return all.slice(); },
+  pressureWarm: async () => { await wait(WARM); warm = true; }, liveCardHTML: () => "CARD",
+  loadRoom: () => ({ then() {} }) };
+const env = new Proxy(known, { has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : () => "",
+  set: (t, k, v) => { t[k] = v; return true; } });
+const run = new Function("env", "with (env) { return (" + BODY + "); }")(env);
+(async () => {
+  await run();
+  if (AGAIN) { seen.length = 0; warm = false; await run(); }
+  await wait(CAP + 40);
+  console.log(JSON.stringify(seen));
+})();
+""".replace("BODY", json.dumps(body.replace("setTimeout(bets, 2500)", f"setTimeout(bets, {cap_ms})")))
+    js = js.replace("FETCH", str(fetch_ms)).replace("WARM", str(warm_ms)).replace("AGAIN", "true" if again else "false")
+    js = js.replace("CAP", str(cap_ms))
+    return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+
+
+def test_a_quick_scoreboard_brings_the_games_and_the_bets_together():
+    seen = _open_live(5, 10, cap_ms=400)
+    assert seen[0] == {"live": True, "games": True, "warm": True}, (seen, "the first draw knows the scoreboard and sits under it")
+    assert len(seen) == 1, "once, not twice"
+
+
+def test_a_slow_warm_up_does_not_keep_the_bets():
+    seen = _open_live(5, 300)
+    assert seen[0] == {"live": True, "games": False, "warm": False}, (seen, "2.5 s after the page opened, at the latest")
+
+
+def test_a_slow_scoreboard_redraws_the_bets_the_moment_it_lands():
+    seen = _open_live(200, 150)
+    assert seen[0]["live"] is False, "the bets did not wait past their time"
+    assert seen[1] == {"live": True, "games": False, "warm": False}, (seen, "and the hold is off: this draw is not refused")
+
+
+def test_every_later_poll_redraws_them_before_the_warm_up():
+    seen = _open_live(5, 30, cap_ms=400, again=True)
+    assert seen[0]["live"] is True and seen[0]["warm"] is False, seen
 
 
 def test_an_upcoming_bet_goes_live_with_its_game():
