@@ -273,11 +273,14 @@ function bpWhyHTML(t) {
 function bpWhyBind(host) {
   host.querySelectorAll("[data-bp-why]").forEach((el) => {
     const card = el.closest(".bp-card"), key = el.dataset.bpWhy;
-    el.addEventListener("toggle", () => { if (el.open) _bpWhyOpen.add(key); else _bpWhyOpen.delete(key); });
+    const keep = () => { if (el.open) _bpWhyOpen.add(key); else _bpWhyOpen.delete(key); };
+    // A card already redrawn away says nothing: its late "toggle" would write over what the new one knows.
+    el.addEventListener("toggle", () => { if (el.isConnected) keep(); });
     card.addEventListener("click", (e) => {
       if (e.target.closest("button, a, summary, input, select, .bp-more-why, .bp-bet, .betit")) return;
       if (String(window.getSelection ? window.getSelection() : "")) return;      // words being copied
       el.open = !el.open;
+      keep();                                    // at the tap: "toggle" comes later, and a redraw can land before it
     });
   });
 }
@@ -368,7 +371,8 @@ async function bpLive() {
   await reportLiveAhead();
   if (_rl.doc) bpLiveFill(host, _rl.doc, state.sport);
   clearTimeout(_bpLiveTimer);
-  _bpLiveTimer = setTimeout(bpLive, BP_LIVE_MS);
+  // Another page's read still out and none in hand (reportLiveAhead steps aside for it): looked at again in a moment.
+  _bpLiveTimer = setTimeout(bpLive, _rl.busy && !_rl.doc ? 1500 : BP_LIVE_MS);
 }
 function bpGoingHTML(d, t) {
   const up = bpLegGames(t).filter((k) => bpStarted(bpGame(d, k))).map((k) => k.replace("@", " at "));

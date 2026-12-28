@@ -129,6 +129,16 @@ def test_in_a_browser_the_legs_are_green_red_and_counting():
                 got = settle(lambda g: "r-won" in g["Counting"]["legs"][0][0])
                 assert got["Counting"]["legs"][0][2] == "100%", got["Counting"]
                 assert page.evaluate("[...document.querySelectorAll('.bp-card')].every((c) => c._kept)"), "drawn again"
+                # Opened while another page's read is still out (28 December 2026): looked at again within seconds, not at the
+                # next 15 s turn.
+                left = page.evaluate("""async () => { const doc = _rl.doc, n = () => [...document.querySelectorAll('[data-bp-live]')]
+                    .filter((e) => e.textContent.trim()).length, was = n();
+                  document.querySelectorAll('[data-bp-live]').forEach((e) => { e.innerHTML = e._bpHtml = ''; });
+                  _rl.doc = null; _rl.busy = true; bpLive(); await new Promise((r) => setTimeout(r, 300));
+                  _rl.doc = doc; _rl.at = Date.now(); _rl.busy = false;
+                  const t = Date.now(); while (n() < was && Date.now() - t < 6000) await new Promise((r) => setTimeout(r, 50));
+                  return [was, n()]; }""")
+                assert left[0] and left[0] == left[1], ("the live lines wait a whole turn", left)
                 assert not errors, errors
             finally:
                 browser.close()

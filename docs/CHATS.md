@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 01:21 UTC · The main chat · the Parlays page's live lines come sooner, and an opened parlay stays open
+
+The owner: the Parlays page took forever to load after the update. The page draws in 0.11 s at phone speed (0.09 s before);
+the wait was the server's restart (its first live read took 11.9 s, then 0.2 s).
+
+- **What a user sees:** live lines on started parlays show within about 2 seconds of the live read landing, where they could
+  wait 15. A parlay opened just as the page refreshes stays open.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 00:56 UTC · The main chat · the game chat shows only on a live game's page
 
 The owner, with the bar over the home page: "the game chat should only be shown on the live page and when on a live game".

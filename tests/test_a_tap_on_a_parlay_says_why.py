@@ -84,11 +84,18 @@ def test_in_a_browser_a_tap_opens_the_reasons():
                           "What could go wrong", "Later P0 is listed questionable"):
                     assert w in said, (w, said)
                 page.evaluate("renderBestParlays()")
-                page.wait_for_timeout(600)
-                assert sgpx.locator(".bp-more-why[open]").count() == 1, "still open after a redraw"
+                # Waited for, not slept on: the redraw reads the board again, which a busy box can take a while over.
+                sgpx.locator(".bp-more-why[open]").wait_for(state="attached", timeout=8000)
                 own.locator(".betit, .bp-bet button, .bp-acts summary").first.click()
                 page.wait_for_timeout(200)
                 assert own.locator(".bp-more-why[open]").count() == 0, "Bet it is its own button"
+                # A redraw in the same breath as the tap (28 December 2026: the browser says "toggle" a moment later, so a
+                # redraw landing between the two shut the card again).
+                kept = page.evaluate("""() => { const card = document.querySelector('#bestparlays-body .bp-card');
+                  const key = card.querySelector('.bp-more-why').dataset.bpWhy; _bpWhyOpen.delete(key);
+                  card.querySelector('.bp-more-why').open = false; card.querySelector('.bp-head').click();
+                  return _bpWhyOpen.has(key); }""")
+                assert kept, "remembered at the tap, not a moment after it"
                 assert not errors, errors
             finally:
                 browser.close()
