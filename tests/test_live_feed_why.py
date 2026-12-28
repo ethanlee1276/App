@@ -157,7 +157,7 @@ def test_a_stopped_loop_is_named_by_the_files_own_age():
     if got is None:
         print("  SKIP node not installed"); return
     assert "120 min" in got["stopped"], got["stopped"]
-    assert "not running" in got["stopped"], got["stopped"]
+    assert "running late" in got["stopped"] and "loop" not in got["stopped"], got["stopped"]
 
 
 def test_a_board_that_did_not_load_is_named_but_not_confused_with_the_score():

@@ -4487,7 +4487,8 @@ async function renderPickOfTheDay() {
     // very sentence the strip already prints beside NO BET, and the card
     // read "No pick today: …" two lines apart. Said once, in the strip.
     const stripWhy = String(((got.verdict || {}).why) || "").trim();
-    const noteRaw = String(potdCarriedWords(got) || got.relocked || got.note || "No pick today.").trim();
+    const noteRaw = String(potdCarriedWords(got) || got.relocked || got.note || "No pick today.")
+      .replace("the one board is empty", "nothing is on the board yet").trim();
     const why = below
       ? `We do not put the day’s name on a bet we would not place. The board below is everything the ${escapeHtml(league)} slate priced today.`
       : (stripWhy && noteRaw.replace(/\.$/, "") === stripWhy.replace(/\.$/, "") ? "" : escapeHtml(noteRaw));
@@ -12283,7 +12284,7 @@ function obScalpyHTML(r) {
    matchup check's sentence. */
 function obWhyLine(r) {
   const t = String((r.lane === "td" && r.goal_line_text) || (r.case_lines || [])[0]
-    || (r.check_notes || {}).matchup || "");
+    || (r.check_notes || {}).matchup || "").replace(/^(the matchup does not|matchup moved our number [+-]0%).*/, "");
   return t ? `<span class="ob-plain ob-why1">${escapeHtml(t.length > 96 ? `${t.slice(0, 93)}…` : t)}</span>` : "";
 }
 /* KEPT, AND SAID (Ethan, 2026-10-06: "keep 3 with the warning"). A pick
@@ -28474,8 +28475,8 @@ function liveFeedWhy(sport, feed, now) {
   if (feed.note) return String(feed.note);
   const t = utcMs(feed.stamp);
   if (isFinite(t) && (now - t) / 1000 > LIVE_FEED_STALE_S)
-    return `${label} live scores were last refreshed ${Math.round((now - t) / 60000)}`
-      + ` min ago — the fast scoreboard loop is not running.`;
+    return `${label} live scores are running late: the last ones are ${Math.round((now - t) / 60000)}`
+      + ` min old. We check again every few seconds.`;
   // The MODEL BOARD, which is a different file and a smaller loss: it
   // carries the odds grid and the win-probability track, not the score.
   // It used to take the whole league down with it (see `fetchAllLive`)

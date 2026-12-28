@@ -98,7 +98,7 @@ function gameMoneyHTML(g) {
   }
   const venues = (m.venues || []).join(" and ") || "the prediction markets";
   return `<div class="gp-money">
-    <div class="gp-crowd-head">Where the money is going <span class="mini">% of money</span></div>
+    <div class="gp-crowd-head">Where the money is going <span class="mini">· % of money</span></div>
     ${rows.join("")}
     <p class="mini gp-money-note">From traders on ${escapeHtml(venues)}, not sportsbook customers: each trade
       counts for the side its buyer took, over each market’s latest trades before kickoff${m.at
