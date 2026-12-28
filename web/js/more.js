@@ -1953,10 +1953,14 @@ function standingsRowHTML(t, label) {
   const diff = t.diff > 0 ? `+${t.diff}` : `${t.diff}`;
   const cls = t.diff > 0 ? "good" : t.diff < 0 ? "bad" : "";
   const strk = t.streak > 0 ? "good" : t.streak < 0 ? "bad" : "";
+  // A college's nickname is not its name ("Bulldogs"), so it keeps the full one and wraps.
+  const name = meta.name || meta.nick || t.team, nick = ["cfb", "cbb"].includes(state.sport) ? "" : meta.nick;
+  const link = (n) => teamLinkHTML(state.sport, t.team, n);
   return `<div class="std-row">
     <span class="std-rank">${t.rank}</span>
     <span class="std-mark">${teamMarkIn(state.sport, t.team, 24)}</span>
-    <span class="std-name">${teamLinkHTML(state.sport, t.team, meta.name || meta.nick || t.team)}</span>
+    <span class="std-name">${nick && nick !== name
+      ? `<span class="std-f">${link(name)}</span><span class="std-s">${link(nick)}</span>` : link(name)}</span>
     <span class="std-n std-rec">${escapeHtml(t.record)}</span>
     <span class="std-n">${t.points != null ? t.points : t.pct.toFixed(3).replace(/^0/, "")}</span>
     <span class="std-n ${cls}">${escapeHtml(diff)}</span>

@@ -136,6 +136,18 @@
     gap: 6px; padding: 7px 10px;
   }
 }
+/* EVERY TEAM'S NAME WHOLE (28 December 2026). The ranking lists under the table are four cells, not eleven: on the
+   table's columns their names had what was left, 0 px on a phone, so "Under pressure" was a crest and a percentage.
+   On a phone the table reads the nickname and drops the streak, which the team's page has. */
+.std-row.std-unit-row { grid-template-columns: 24px 34px minmax(0, 1fr) auto; }
+.std-unit-row .std-name { white-space: normal; }
+.std-s { display: none; }
+@media (max-width: 480px) {
+  .std-head, .std-row { grid-template-columns: 20px 30px minmax(0, 1fr) 54px 44px 46px; }
+  .std-card .std-n:nth-child(10), .std-f { display: none; }
+  .std-s { display: inline; }
+  .std-card .std-name { white-space: normal; }
+}
 /* v5: the scanner's rows in the book's row (hd-scan): the right column
    is a number over its detail; a pair's two legs read on the sub-line. */
 .hd-scan .hd-pl { font-family: var(--font-mono); font-size: var(--fs-sm); }
@@ -729,6 +741,8 @@
    four-up grid and the game-page table are its own. */
 .pr-buckets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 1100px) { .pr-buckets { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Two lists side by side left a name 48 px of a phone (28 December 2026). */
+@media (max-width: 480px) { .pr-buckets { grid-template-columns: minmax(0, 1fr); } }
 /* THE SQUAD ON A TEAM PAGE — who plays here, by position, with what he
    has done. Ethan, 2026-09-10: "We should show a depth chart and player
    stats and all that shit."
