@@ -53,6 +53,8 @@ import math
 import random
 from collections import defaultdict
 
+from .clinch import shown
+
 #: The 2026 draw, in the league's own codes (engine.divisions).
 GROUPS = {
     "East A": ("BKN", "DET", "MIL", "ORL", "TOR"),
@@ -249,6 +251,37 @@ def bracket(seeds: dict, ko: dict, why: dict, names: dict, settled: bool) -> dic
     return out
 
 
+def proved(wins: dict, left: dict, winners: dict, wild: dict, br: dict) -> tuple:
+    """What the results in already settle, as ({chance: clubs it is sure for}, {chance: clubs it is gone for}), the
+    chances named as the page's: a group by the wins alone (a club that can still draw level is not beaten yet), the
+    eight once every group game is in, and each knockout round by who has won and who has lost."""
+    sure = {k: set() for k in ("advance", "group", "wildcard", "semis", "final", "cup")}
+    never = {k: set() for k in sure}
+    for ts in GROUPS.values():
+        for t in ts:
+            others = [x for x in ts if x != t]
+            if all(wins[x] + left.get(x, 0) < wins[t] for x in others):
+                sure["group"].add(t)
+            if any(wins[x] > wins[t] + left.get(t, 0) for x in others):
+                never["group"].add(t)
+    if br.get("set"):
+        everyone = {t for ts in GROUPS.values() for t in ts}
+        sure["group"], sure["wildcard"] = set(winners.values()), set(wild.values())
+        never["group"], never["wildcard"] = everyone - sure["group"], everyone - sure["wildcard"]
+        never["advance"] = never["group"] & never["wildcard"]
+    sure["advance"] = sure["group"] | sure["wildcard"]
+    never["wildcard"] |= sure["group"]
+    qf = [g for c in (br.get("conferences") or {}).values() for g in c["quarterfinals"]]
+    sf = [c["semifinal"] for c in (br.get("conferences") or {}).values()]
+    beaten = set(never["advance"])
+    for rnd, games in (("semis", qf), ("final", sf), ("cup", [br["final"]] if br.get("final") else [])):
+        played = [g for g in games if g["done"] and g["winner"]]
+        sure[rnd] = {g["winner"] for g in played}
+        beaten |= {t for g in played for t in (g["home"], g["away"]) if t != g["winner"]}
+        never[rnd] = set(beaten)
+    return sure, never
+
+
 def build(games: list, ratings: dict, today: str, home_edge: float, scale: float,
           sims: int = SIMS, seed=None) -> dict:
     """The Cup: every group's table, the field if group play ended now, and
@@ -378,18 +411,15 @@ def build(games: list, ratings: dict, today: str, home_edge: float, scale: float
         groups[g] = [{"team": t, "name": names.get(t, t), "w": w0[t], "l": l0[t],
                       "pd": round(pd0[t]), "pf": round(pf0[t]),
                       "left": sum(1 for h, a, _m, _r in left if t in (h, a))} for t in order]
-    chances, remaining = {}, {}
+    remaining = {}
     for t in teams:
-        chances[t] = {"advance": round(adv[t] / sims, 3), "group": round(won_group[t] / sims, 3),
-                      "wildcard": round(wildcard[t] / sims, 3), "semis": round(semis[t] / sims, 3),
-                      "final": round(final[t] / sims, 3), "cup": round(cup[t] / sims, 3)}
         sched = []
         for h, a, mu, r in left:
             if t not in (h, a):
                 continue
             p = _phi(mu / sd)
             sched.append({"date": r["date"], "opp": a if t == h else h, "home": t == h,
-                          "p": round(p if t == h else 1.0 - p, 3),
+                          "p": shown(p if t == h else 1.0 - p, 1),
                           # The margin we expect, for the differential.
                           "margin": round(mu if t == h else -mu, 1)})
         remaining[t] = sched
@@ -406,16 +436,25 @@ def build(games: list, ratings: dict, today: str, home_edge: float, scale: float
     for conf, t in wild.items():
         why[t] = "Wild card"
     br = bracket(seeds_now, ko, why, names, settled=bool(rows) and not left)
+    # A chance reads 100% or 0% only when the results in already say so (`proved`); one every run saw, or none did,
+    # is held just short of it.
+    n_left = defaultdict(int)
+    for h, a, _m, _r in left:
+        n_left[h] += 1
+        n_left[a] += 1
+    sure, never = proved(w0, n_left, winners, wild, br)
+    ran = {"advance": adv, "group": won_group, "wildcard": wildcard, "semis": semis, "final": final, "cup": cup}
+    chances = {t: {k: shown(c[t], sims, t in sure[k], t in never[k]) for k, c in ran.items()} for t in teams}
     lines = {}
     for conf in (br.get("conferences") or {}).values():
         for g in conf["quarterfinals"] + [conf["semifinal"]]:
             if g["home"] and g["away"] and not g["done"]:
                 mu = net[g["home"]] - net[g["away"]] + home_edge
-                lines[g["id"]] = {"p_home": round(_phi(mu / sd), 3), "margin": round(mu, 1)}
+                lines[g["id"]] = {"p_home": shown(_phi(mu / sd), 1), "margin": round(mu, 1)}
     fin = br.get("final") or {}
     if fin.get("home") and fin.get("away") and not fin.get("done"):
         mu = net[fin["home"]] - net[fin["away"]]
-        lines["final"] = {"p_home": round(_phi(mu / sd), 3), "margin": round(mu, 1)}
+        lines["final"] = {"p_home": shown(_phi(mu / sd), 1), "margin": round(mu, 1)}
     return {
         "sport": "nba", "season": SEASON, "date": today, "sims": sims,
         "window": list(GROUP_PLAY), "knockouts": KNOCKOUTS,

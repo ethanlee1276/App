@@ -64,6 +64,8 @@ import math
 import random
 from collections import Counter, defaultdict
 
+from .clinch import shown
+
 P4 = ("ACC", "Big Ten", "Big 12", "SEC")
 G6 = ("American", "Conference USA", "MAC", "Mountain West", "Pac-12", "Sun Belt")
 INDEPENDENTS = "FBS Independents"
@@ -272,6 +274,16 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
     for i, c in enumerate(conf_of):
         if c in P4 + G6:
             members[c].append(i)
+    # What is settled about a conference: its champion, or the two who can still be. A Power Four champion is in.
+    crowned = {c: h if float(g["home_score"]) > float(g["away_score"]) else a
+               for c, (h, a, g) in set_titles.items() if _final(g)}
+
+    def takes_conf(i):
+        """(sure to win its conference, unable to)."""
+        c = conf_of[i]
+        if c in crowned:
+            return crowned[c] == i, crowned[c] != i
+        return False, c not in members or (c in set_titles and i not in set_titles[c][:2])
 
     # Which coming games are watched for swing: today through the Saturday.
     d0 = _dt.date.fromisoformat(today[:10])
@@ -325,6 +337,7 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
                 a, b = top[0], top[1]
             pa = win_prob(net[a], net[b], hfa, sd, neutral=True)
             win = a if rng.random() < pa else b
+            win = crowned.get(c, win)               # a title game played has its champion
             lose = b if win == a else a
             w[win] += 1
             l[lose] += 1
@@ -398,16 +411,20 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
             home = i == hi
             sched.append({"date": str(g.get("date") or ""), "opp": g["away"] if home else g["home"],
                           "home": home, "neutral": bool(g.get("neutral_site")),
-                          "p": round(p if home else 1.0 - p, 3)})
+                          "p": shown(p if home else 1.0 - p, 1)})
         win_out = 1.0
         for s in sched:
             win_out *= s["p"]
         exp_w = w0[i] + sum(s["p"] for s in sched)
+        # 100% and 0% are kept for what is settled; the twelve are the committee's to name, so until it has, only a
+        # Power Four champion is in for certain, and nobody is out for certain.
+        took, lost = takes_conf(i)
+        safe = took and conf_of[i] in P4
         chances[t] = {
-            "playoff": round(p_in, 3), "bye": round(bye[i] / sims, 3),
-            "conf": round(champ[i] / sims, 3), "title": round(title[i] / sims, 3),
-            "win_out": round(win_out, 3),
-            "in_if_win_out": (round(in_if_out[i] / won_out[i], 3) if won_out[i] else None),
+            "playoff": shown(inn[i], sims, safe), "bye": shown(bye[i], sims),
+            "conf": shown(champ[i], sims, took, lost), "title": shown(title[i], sims),
+            "win_out": shown(win_out, 1, not sched),
+            "in_if_win_out": (shown(in_if_out[i], won_out[i], safe) if won_out[i] else None),
             "seed": round(seed_sum[i] / inn[i], 1) if inn[i] else None,
             "proj": [round(exp_w, 1), round(w0[i] + l0[i] + len(sched) - exp_w, 1)],
         }
@@ -417,11 +434,11 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
                      "rank": ranks.get(t), "_p": p_in})
     rows.sort(key=lambda r: (-r["_p"], r["rank"] or 99))
     rows = rows[:SHOWN]
-    shown = {r["team"] for r in rows}
+    listed = {r["team"] for r in rows}
     for r in rows:
         r.pop("_p")
-    chances = {t: v for t, v in chances.items() if t in shown}
-    remaining = {t: v for t, v in remaining.items() if t in shown}
+    chances = {t: v for t, v in chances.items() if t in listed}
+    remaining = {t: v for t, v in remaining.items() if t in listed}
 
     # HOW MUCH A GAME MOVES THE FIELD, as the expected change it makes:
     # each team's odds if the home side wins against if it loses, weighted
@@ -442,13 +459,13 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
             if abs(a - b) < SWING_FLOOR:
                 continue
             total += 2.0 * p * (1.0 - p) * abs(a - b)
-            moves.append({"team": fbs[i], "if_home": round(a, 3), "if_away": round(b, 3)})
+            moves.append({"team": fbs[i], "if_home": shown(a, 1), "if_away": shown(b, 1)})
         if not moves:
             continue                     # it moves nobody: not a swing game
         moves.sort(key=lambda m: -abs(m["if_home"] - m["if_away"]))
         swing.append({"date": str(g.get("date") or ""), "home": fbs[hi], "away": fbs[ai],
                       "home_name": name(fbs[hi]), "away_name": name(fbs[ai]),
-                      "neutral": bool(g.get("neutral_site")), "p_home": round(p, 3),
+                      "neutral": bool(g.get("neutral_site")), "p_home": shown(p, 1),
                       "swing": round(total, 3), "moves": moves[:4]})
     swing.sort(key=lambda s: -s["swing"])
 
@@ -656,11 +673,11 @@ def playoff_odds(br: dict, net_of, hfa: float, sd: float, sims: int, rng) -> tup
     for rnd in ("first_round", "quarterfinals", "semifinals"):
         for g in br[rnd]:
             if g["home"] and g["away"] and not g["done"]:
-                lines[g["id"]] = {"p_home": round(win_prob(net_of(g["home"]), net_of(g["away"]), hfa, sd,
-                                                           g["neutral"]), 3)}
+                lines[g["id"]] = {"p_home": shown(win_prob(net_of(g["home"]), net_of(g["away"]), hfa, sd,
+                                                           g["neutral"]), 1)}
     fin = br["final"]
     if fin["home"] and fin["away"] and not fin["done"]:
-        lines["final"] = {"p_home": round(win_prob(net_of(fin["home"]), net_of(fin["away"]), hfa, sd, True), 3)}
+        lines["final"] = {"p_home": shown(win_prob(net_of(fin["home"]), net_of(fin["away"]), hfa, sd, True), 1)}
     reach = defaultdict(lambda: Counter())
 
     def play(g, a, b):
@@ -690,7 +707,15 @@ def playoff_odds(br: dict, net_of, hfa: float, sd: float, sims: int, rng) -> tup
         fin = br["final"]
         champ = fin["winner"] if fin["done"] else play({"done": False, "neutral": True}, sw[0], sw[1])
         reach[champ]["title"] += 1
-    chances = {t: {k: round(reach[t][k] / sims, 3) for k in ("quarterfinals", "semifinals", "final", "title")}
+    # 100% for a round a team has reached, 0% for one it can no longer reach; a round every run saw it reach, or none
+    # did, with the game still to play, is neither.
+    there = {"quarterfinals": {t for g in br["quarterfinals"] for t in (g["home"], g["away"]) if t},
+             "semifinals": {t for g in br["semifinals"] for t in (g["home"], g["away"]) if t},
+             "final": {t for t in (br["final"]["home"], br["final"]["away"]) if t},
+             "title": {br["champion"]} - {None}}
+    beaten = {t for g in br["first_round"] + br["quarterfinals"] + br["semifinals"] + [br["final"]] if g["done"]
+              for t in (g["home"], g["away"]) if t != g["winner"]}
+    chances = {t: {k: shown(reach[t][k], sims, t in there[k], t in beaten and t not in there[k]) for k in there}
                for t in teams}
     return lines, chances
 

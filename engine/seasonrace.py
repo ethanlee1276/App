@@ -31,7 +31,8 @@ from __future__ import annotations
 
 import datetime as _dt
 
-from .divisions import group_of
+from .clinch import shown
+from .divisions import MAPS, canonical, group_of
 
 SPORTS = ("nba", "nhl")
 FILES = {"nba": "nba_race.json", "nhl": "nhl_race.json"}
@@ -41,6 +42,9 @@ HUNT_SHOWN = 3
 NBA_DIRECT, NBA_PLAYIN_LAST = 6, 10
 #: The NHL's places: three a division, then two wild cards a conference.
 NHL_DIVISION_PLACES, NHL_WILD_CARDS = 3, 2
+#: The games in a season, a club (the NHL's is 84 from 2026-27). Nothing is proved off a schedule shorter than this:
+#: a fixture list that failed to load, or a game postponed and not yet given a new date, is a game still to play.
+SEASON_GAMES = {"nba": 82, "nhl": 84}
 
 TIEBREAKERS = {
     "nba": ("win percentage, then head-to-head among the tied clubs, conference record and point "
@@ -184,16 +188,76 @@ def nhl_today(rows: list[dict], rating: dict) -> dict:
     return out
 
 
-def _chances(sport: str, sim_rows: list[dict]) -> dict:
-    """{team: the simulation's chances and its projected finish}."""
+def proved(sport: str, rows: list[dict], left: dict) -> dict:
+    """{club: what the records alone already prove}, over every way the games left can go.
+
+    The owner, 28 December 2026: "We're showing teams have a 100% clinch chance when they actually don't." A share of
+    simulated seasons is not a proof, so 100% and 0% are kept for this. Each club is held at what it has (it loses
+    out) and every other at all it can still win, and the other way about; a club that can finish level with it counts
+    as ahead of it when a place is claimed and as behind when it is ruled out, so no tiebreaker is needed.
+
+      * the NBA: in for certain (one of the six that go straight in) when at most five others of its conference can
+        still reach it, out when ten are sure to finish ahead of its best;
+      * the NHL: in when at most two of its division can catch it, or when the clubs that can, past the three each
+        division sends, leave it one of the two wild cards; out when three of its division are sure to finish ahead
+        and two more after them.
+
+    It can be said late (two rivals who still meet cannot both win), never early."""
+    nba = sport == "nba"
+    have = {r["team"]: int(r.get("wins" if nba else "points") or 0) for r in rows}
+    played = {r["team"]: int(r.get("games") or 0) for r in rows}
+    # A club that has not played yet is in no table, and can still finish anywhere.
+    listed = {canonical(sport, t) for t in have}
+    for t in MAPS[sport]:
+        if canonical(sport, t) not in listed:
+            have[t] = played[t] = 0
+    full = max([SEASON_GAMES[sport]] + [n + int((left or {}).get(t) or 0) for t, n in played.items()])
+    best = {t: have[t] + (1 if nba else 2) * (full - played[t]) for t in have}
+    group = {t: group_of(sport, t) for t in have}
+    out = {}
+    for t in [r["team"] for r in rows]:
+        rivals = [x for x in have if x != t and group[x][0] == group[t][0]]
+        own = [x for x in rivals if group[x][1] == group[t][1]]
+        others = [x for x in rivals if group[x][1] != group[t][1]]
+
+        def can(xs):
+            return sum(1 for x in xs if best[x] >= have[t])
+
+        def sure(xs):
+            return sum(1 for x in xs if have[x] > best[t])
+        if nba:
+            inn = can(rivals) < NBA_DIRECT
+            gone = sure(rivals) >= NBA_PLAYIN_LAST
+            playin = sure(rivals) >= NBA_DIRECT and can(rivals) < NBA_PLAYIN_LAST
+        else:
+            def past(count):               # the clubs ahead of it for a wild card
+                return count(own) - NHL_DIVISION_PLACES + max(0, count(others) - NHL_DIVISION_PLACES)
+            inn = can(own) < NHL_DIVISION_PLACES or past(can) < NHL_WILD_CARDS
+            gone = sure(own) >= NHL_DIVISION_PLACES and past(sure) >= NHL_WILD_CARDS
+            playin = False
+        out[t] = {"in": inn, "out": gone, "division": not can(own), "no_division": sure(own) > 0,
+                  "top": not can(rivals), "playin": playin, "no_playin": inn or gone}
+    return out
+
+
+def _chances(sport: str, sim_rows: list[dict], runs: int, facts: dict) -> dict:
+    """{team: the simulation's chances and its projected finish}. A chance reads 1 or 0 only when ``facts`` (`proved`)
+    says so; one the run saw every time, or never, is held just short of it (`clinch.shown`)."""
+    runs = int(runs or 1)
     out = {}
     for t in sim_rows:
         if not isinstance(t, dict) or not t.get("team"):
             continue
-        row = {"playoffs": t.get("p_playoffs"), "division": t.get("p_division"),
-               "conference": t.get("p_conference"), "title": t.get("p_title")}
+        f = facts.get(t["team"]) or {}
+
+        def say(key, sure=False, never=False):
+            p = t.get(key)
+            return None if p is None else shown(float(p) * runs, runs, bool(sure), bool(never))
+        row = {"playoffs": say("p_playoffs", f.get("in"), f.get("out")),
+               "division": say("p_division", f.get("division"), f.get("no_division")),
+               "conference": say("p_conference", never=f.get("out")), "title": say("p_title", never=f.get("out"))}
         if sport == "nba":
-            row["playin"] = t.get("p_playin")
+            row["playin"] = say("p_playin", f.get("playin"), f.get("no_playin"))
             row["proj"] = [t.get("proj_wins_lo"), t.get("proj_wins_hi")]
             row["mean"] = t.get("proj_wins")
         else:
@@ -231,6 +295,7 @@ def build(sport: str, table: dict, games: list[dict], sim: dict, today: str) -> 
             label = g.get("label") or f"{g.get('conference', '')} {g.get('division', '')}".strip()
             standings[label] = [slim(r) for r in sorted(g.get("teams") or [], key=_nhl_key(rating))]
     names = {r["team"]: r for r in rows}
+    facts = proved(sport, rows, sim.get("games_left") if isinstance(sim.get("games_left"), dict) else {})
     return {
         "sport": sport, "season": table.get("season") or sim.get("season"), "date": today,
         "sims": sim.get("trials"),
@@ -246,8 +311,12 @@ def build(sport: str, table: dict, games: list[dict], sim: dict, today: str) -> 
         "prior_share": sim.get("prior_share"),
         "tiebreakers": TIEBREAKERS[sport],
         "source": "counted from the games we have ingested",
+        # What the records already prove, a fact and so free: in the playoffs, its division won, first in its
+        # conference, or out. A club with nothing proved is not listed.
+        "settled": {t: v for t, v in ((t, {k: True for k in ("in", "division", "top", "out") if f[k]})
+                                      for t, f in sorted(facts.items())) if v},
         # THE MODEL'S HALF — members' (gate.PAID_KEYS_BY_FILE).
-        "chances": _chances(sport, sim_rows),
+        "chances": _chances(sport, sim_rows, sim.get("trials"), facts),
     }
 
 

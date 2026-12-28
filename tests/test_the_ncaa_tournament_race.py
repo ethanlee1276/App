@@ -287,7 +287,8 @@ def test_the_page_if_the_season_ended_today():
     for k in ("field", "r64", "r32", "s16", "e8", "f4", "final", "title", "auto", "top4", "seed", "proj", "conf_proj"):
         assert k in c, k
     assert 0 < len(out["remaining"][top]) <= NR.NEXT_GAMES
-    assert abs(sum(x["title"] for x in out["chances"].values()) - 1.0) < 0.02
+    # The run's own shares: what the page shows of a long shot is held at one in a thousand.
+    assert abs(sum(NR.title_share(x) for x in out["chances"].values()) - 1.0) < 0.02
     for g in out["swing"]:
         assert g["moves"] and 0 < g["p_home"] < 1
     assert out["bracket"] is None and out["bracket_lines"] == {}
@@ -354,7 +355,7 @@ def test_from_selection_sunday_the_page_is_the_bracket():
     assert b["semis_from"] == "ours" and len(b["final_four"]) == 2 and b["champion"] == ""
     assert len(b["seeds"]) == 68
     ch = out["chances"]
-    assert abs(sum(c["title"] for c in ch.values()) - 1.0) < 1e-6
+    assert abs(sum(NR.title_share(c) for c in ch.values()) - 1.0) < 1e-6
     losers = {s["a"] if s["w"] == s["b"] else s["b"] for reg in b["regions"] for s in reg["rounds"][0]}
     assert all(ch[t]["r32"] == 0 for t in losers if t in ch)
     assert out["swing"] == [] and out["remaining"] == {}

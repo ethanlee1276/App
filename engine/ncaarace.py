@@ -59,6 +59,7 @@ import random
 from collections import defaultdict
 
 from . import cbbratings as CR
+from .clinch import shown
 
 FIELD = 68
 #: The four regions as ESPN bills them.
@@ -602,23 +603,36 @@ def simulate(played: list, left: list, ratings: dict, sims: int | None = None, s
             bucket = sw_in[k][r]
             for i in inside:
                 bucket[i] += 1
+    # Who has won its conference's place already, and who no longer can: another is champion, it is knocked out of the
+    # conference tournament, or its conference has no place to give.
+    took = set(fixed.values())
+    bids = {i for mem in by_conf.values() for i in mem}
+    gone = {i for i in range(n) if i not in bids or i in (knocked.get(conf[teams[i]]) or ())
+            or (conf[teams[i]] in fixed and i not in took)}
     return {"teams": teams, "conf": conf, "tally": tally, "auto": auto_n, "top4": top4, "seed_sum": seed_sum,
+            "took": took, "gone": gone,
             "sims": sims, "watch": [[g, sw_in[k][0], sw_in[k][1], sw_n[k]] for k, (g, _r) in enumerate(seen)],
             "plan_p": {g.get("id"): r[2] for g, r in seen}}
 
 
 def chances(sim: dict) -> dict:
     """{team: {round: share of the runs, "auto", "top4", "seed" (its average
-    seed when in)}} for every team a run put in the field."""
+    seed when in)}} for every team a run put in the field. 100% and 0% are kept for what is settled (`clinch.shown`):
+    a conference champion is in, and holds its place; every other school waits for the committee. ``title_run`` is the
+    share as the run had it, where the shown one differs: the futures page sets that one beside a price."""
     n = max(1, sim["sims"])
+    took, gone = sim.get("took") or (), sim.get("gone") or ()
     out = {}
     for i, t in enumerate(sim["teams"]):
         f = sim["tally"]["field"][i]
         if not f:
             continue
-        row = {r: round(sim["tally"][r][i] / n, 4) for r in ROUNDS}
-        row["auto"] = round(sim["auto"][i] / n, 4)
-        row["top4"] = round(sim["top4"][i] / n, 4)
+        row = {r: shown(sim["tally"][r][i], n, r == "field" and i in took) for r in ROUNDS}
+        row["auto"] = shown(sim["auto"][i], n, i in took, i in gone)
+        row["top4"] = shown(sim["top4"][i], n)
+        run = round(sim["tally"]["title"][i] / n, 4)
+        if run != row["title"]:
+            row["title_run"] = run
         row["seed"] = round(sim["seed_sum"][i] / f, 1)
         out[t] = row
     return out
@@ -647,13 +661,13 @@ def swings(sim: dict, names: dict) -> list:
                 if d < SWING_Z * max(se, 1e-9):
                     continue
             total += 2.0 * p * (1.0 - p) * d
-            moves.append({"team": t, "if_home": round(a, 3), "if_away": round(b, 3)})
+            moves.append({"team": t, "if_home": shown(a, 1), "if_away": shown(b, 1)})
         if not moves:
             continue
         moves.sort(key=lambda m: -abs(m["if_home"] - m["if_away"]))
         rows.append({"id": g.get("id"), "date": g["date"], "home": g["home"], "away": g["away"],
                      "home_name": names.get(g["home"]) or g["home"], "away_name": names.get(g["away"]) or g["away"],
-                     "neutral": bool(g.get("neutral")), "p_home": round(p, 3), "swing": round(total, 3),
+                     "neutral": bool(g.get("neutral")), "p_home": shown(p, 1), "swing": round(total, 3),
                      "moves": moves[:SWING_MOVES]})
     rows.sort(key=lambda r: -r["swing"])
     return rows[:SWING_SHOWN]
@@ -818,7 +832,31 @@ def bracket_odds(regions: list, semis: tuple, ratings: dict, results: dict, sims
     for reg in regions:
         for x in reg.values():
             teams |= set(x) if isinstance(x, tuple) else {x}
-    return {t: {r: round(tally[r].get(t, 0) / max(1, sims), 4) for r in tally} for t in teams if t}
+    # 100% for a round a school has reached, 0% for one it can no longer reach: the results say which.
+    rows = tree(regions, semis, results or {}, {})
+    slots = {"r64": rows["first_four"] + [x for g in rows["regions"] for x in g["rounds"][0]]}
+    for k, r in enumerate(("r32", "s16", "e8"), 1):
+        slots[r] = [x for g in rows["regions"] for x in g["rounds"][k]]
+    slots["f4"], slots["final"] = rows["final_four"], [rows["final"]]
+    there = {r: {t for x in got for t in (x["a"], x["b"]) if t} for r, got in slots.items()}
+    there["r64"] -= {t for x in rows["first_four"] for t in (x["a"], x["b"]) if t != x["w"]}
+    there["title"] = {rows["final"]["w"]} - {None}
+    beaten = {t for got in slots.values() for x in got if x["w"] for t in (x["a"], x["b"]) if t != x["w"]}
+    out = {}
+    for t in teams:
+        if not t:
+            continue
+        out[t] = {r: shown(tally[r].get(t, 0), max(1, sims), t in there[r], t in beaten and t not in there[r])
+                  for r in tally}
+        run = round(tally["title"].get(t, 0) / max(1, sims), 4)
+        if run != out[t]["title"]:
+            out[t]["title_run"] = run
+    return out
+
+
+def title_share(c: dict) -> float:
+    """A school's chance to win it all as the run had it, for a sort or a price; the page shows ``title``."""
+    return float(c.get("title_run", c.get("title", 0.0)) or 0.0)
 
 
 # --- the payload -----------------------------------------------------------------------------
@@ -913,8 +951,8 @@ def build(games: list, ratings: dict, today: str, names: dict | None = None, sim
                         "champion": bracket["final"].get("w") or ""})
         for g in bgames:
             if not g["done"] and g["home"] and g["away"]:
-                lines[g["id"]] = {"home": g["home"], "p_home": round(CR.win_prob(
-                    CR.rating_of(full, g["home"]), CR.rating_of(full, g["away"]), True), 3)}
+                lines[g["id"]] = {"home": g["home"], "p_home": shown(CR.win_prob(
+                    CR.rating_of(full, g["home"]), CR.rating_of(full, g["away"]), True), 1)}
         ch = bracket_odds(regions, semis, full, results, sims, seed)
         field_rows = [row(t, seed=s, region=r)
                       for t, (s, r) in sorted(real.items(), key=lambda kv: (kv[1][0], kv[1][1], kv[0]))]
@@ -947,8 +985,8 @@ def build(games: list, ratings: dict, today: str, names: dict | None = None, sim
     # rest, the likeliest champion first.
     in_field = {r["team"] for r in field_rows}
     pool = [t for t in set(ch) | in_field if t in in_field or ch.get(t, {}).get("field", 0.0) >= MIN_SHOWN]
-    shown = sorted(pool, key=lambda t: (-(ch.get(t, {}).get("title", 0.0)), -(ch.get(t, {}).get("field", 0.0)),
-                                        -score.get(t, -99.0), t))[:SHOWN]
+    listed = sorted(pool, key=lambda t: (-title_share(ch.get(t, {})), -(ch.get(t, {}).get("field", 0.0)),
+                                         -score.get(t, -99.0), t))[:SHOWN]
     remaining = {}
     if not bracket:
         by_team: dict = defaultdict(list)
@@ -956,8 +994,8 @@ def build(games: list, ratings: dict, today: str, names: dict | None = None, sim
             p = CR.win_prob(CR.rating_of(full, g["home"]), CR.rating_of(full, g["away"]), g.get("neutral"))
             for t, home in ((g["home"], True), (g["away"], False)):
                 by_team[t].append({"date": g["date"], "opp": g["away"] if home else g["home"], "home": home,
-                                   "neutral": bool(g.get("neutral")), "p": round(p if home else 1 - p, 3)})
-        for t in shown:
+                                   "neutral": bool(g.get("neutral")), "p": shown(p if home else 1 - p, 1)})
+        for t in listed:
             mine = by_team.get(t, [])
             r = recs.get(t) or {"w": 0, "l": 0, "cw": 0, "cl": 0}
             ew = sum(x["p"] for x in mine)
@@ -998,12 +1036,12 @@ def build(games: list, ratings: dict, today: str, names: dict | None = None, sim
         # scoreboard's when the build could not read the poll.
         "poll": ({"name": poll.get("name") or "", "date": poll.get("date") or ""} if (poll or {}).get("ranks")
                  else {"name": "the scoreboard's", "date": ""}),
-        "teams": [row(t) for t in shown],
+        "teams": [row(t) for t in listed],
         "conferences": conferences,
         "names": {t: names[t] for t in sorted(names) if names.get(t) and names[t] != t
                   and (t in conf or any(t == x["opp"] for v in remaining.values() for x in v))},
         # THE MODEL'S HALF — paid (gate.PAID_KEYS_BY_FILE["ncaa_race.json"]).
-        "chances": {t: ch[t] for t in shown if t in ch},
+        "chances": {t: ch[t] for t in listed if t in ch},
         # Every school's chance at its conference's automatic bid, for the
         # conference tables (the contenders' rows carry theirs too).
         "bids": {t: c["auto"] for t, c in sorted(ch.items()) if c.get("auto", 0) >= 0.005},
@@ -1335,7 +1373,7 @@ def futures_payload(race: dict, prices: dict | None = None, price_note: str = ""
                "wins": w, "losses": l, "proj_wins": float(proj[0]),
                "proj_wins_lo": band[0], "proj_wins_hi": band[1],
                "p_division": None if bracket else c.get("auto"),
-               "p_playoffs": 1.0 if bracket else c.get("field"), "p_title": c.get("title", 0.0)}
+               "p_playoffs": 1.0 if bracket else c.get("field"), "p_title": title_share(c)}
         p = prices.get(r["team"])
         if p:
             row.update(title_odds=p["odds"], title_book=p["book"], title_implied=p["implied"],

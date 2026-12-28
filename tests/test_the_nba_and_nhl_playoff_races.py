@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from engine import db, gate, seasonrace as SR, standings          # noqa: E402
+from engine import clinch, db, gate, seasonrace as SR, standings  # noqa: E402
 from engine import futures as F                                   # noqa: E402
 from engine import futuresdata as FD                              # noqa: E402
 from engine.divisions import MAPS                                 # noqa: E402
@@ -188,7 +188,10 @@ def test_the_race_s_chances_are_the_futures_page_s_own_run():
         by = {t["team"]: t for t in sim["teams"]}
         assert out["chances"], sport
         for team, ch in out["chances"].items():
-            assert ch["playoffs"] == by[team]["p_playoffs"] and ch["title"] == by[team]["p_title"], (sport, team)
+            # The run's own share, to the tenth of a point a page prints, and never 100% or 0% on its say-so
+            # (tests/test_a_race_says_certain_only_when_it_is_settled.py).
+            for k, p in (("playoffs", "p_playoffs"), ("title", "p_title")):
+                assert ch[k] == clinch.shown(by[team][p] * sim["trials"], sim["trials"]), (sport, team, k)
         assert out["sims"] == sim["trials"] and out["games_left"] == sim["fixtures_remaining"]
         assert set(out["today"]) == {MAPS[sport][t][0] for t in MAPS[sport]}
     nba, _ = _race("nba")
@@ -349,6 +352,31 @@ def test_a_standing_s_place_sits_beside_the_club_and_says_how_it_gets_in():
         assert html.count('class="rc-place rc-place-in"') == inn and html.count('class="rc-place rc-place-near"') == near, (inn, near)
     assert re.findall(r'<i class="rc-place[^"]*">(\w*)</i>', nba)[:15] == [str(n) for n in range(1, 16)]
     assert nhl.count(">WC</i>") == 4 and nba.count("rc-cut") == 4 and nhl.count("rc-cut") == 4
+
+
+def test_a_tick_and_a_lane_wait_for_a_fact():
+    """In December nobody is in and nobody is out, so neither page has a lane to draw or a tick to give; once the
+    records prove one (engine/seasonrace.proved) both pages say so, to a reader without a plan too."""
+    for sport in SR.SPORTS:
+        out, _ = _race(sport)
+        assert "settled" in out
+        html = _render("seasonRaceHTML", sport, dict(out, settled={}))
+        assert "Where it stands" not in html and 'class="rc-ck' not in html and "Clinched" not in html, sport
+        conf = sorted(out["today"])[0]
+        e = out["today"][conf]
+        first = (e["seeds"] if sport == "nba" else list(e["divisions"].values())[0])[0]["team"]
+        last = e["hunt"][-1]["team"]
+        facts = {first: {"in": True, "division": True}, last: {"out": True}}
+        for payload in (dict(out, settled=facts), gate.redact(dict(out, settled=facts), SR.FILES[sport])):
+            html = _render("seasonRaceHTML", sport, payload)
+            board = _section(html, "Where it stands")
+            assert "<b>In</b><small>1 of 8</small>" in board and "<b>Out</b><small>1</small>" in board, sport
+            assert "for 7 spots" in board and "for 8 spots" in board, (sport, "the two conferences count their own")
+            assert f'data-rc-go="{first}"' in board and "rc-ck-gold" in _section(html, "If the season ended today"), sport
+            assert "has won its division" in html
+        race = _section(_render("seasonRaceHTML", sport, dict(out, settled=facts)), "The race")
+        row = race[race.index(f'data-rc-row="{first}"'):]
+        assert "Division won" in row[:row.index("</summary>")], (sport, first)
 
 
 LOOK = """() => {
