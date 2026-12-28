@@ -26,7 +26,7 @@ function rcPct(x) {
   if (x == null || !isFinite(x)) return "—";
   if (x <= 0) return "0%";
   if (x >= 1) return "100%";
-  return x < 0.005 ? "<1%" : x > 0.995 ? ">99%" : `${Math.round(x * 100)}%`;
+  return x < 0.005 ? "<1%" : x >= 0.995 ? ">99%" : `${Math.round(x * 100)}%`;      // 0.995 itself rounds to 100
 }
 
 function rcDay(iso) {
@@ -606,7 +606,7 @@ function rcSeedsHTML(seeds) {
   const said = ps.map((p, i) => (p > 0 ? `${i + 1} seed ${rcPct(p)}` : "")).filter(Boolean).join(", ");
   return `<span class="rc-seeds" role="img" aria-label="Chance of each seed: ${said || "none"}">${ps.map((p) =>
     `<i class="${p >= 0.5 ? "rc-hi" : ""}" style="--p:${p > 0 ? (0.14 + 0.86 * Math.min(1, p)).toFixed(3) : 0}">${
-      p >= 0.005 ? `<b>${Math.round(p * 100)}</b>` : ""}</i>`).join("")}</span>`;
+      p >= 0.005 ? `<b>${p < 1 ? Math.min(99, Math.round(p * 100)) : 100}</b>` : ""}</i>`).join("")}</span>`;
 }
 
 /* One conference's race: every club still in it, best chance first, with its chance at each seed; under each

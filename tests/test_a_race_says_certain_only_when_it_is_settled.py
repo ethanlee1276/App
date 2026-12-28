@@ -250,6 +250,28 @@ def test_a_price_is_still_set_beside_the_run_s_own_share():
     json.dumps(rows)
 
 
+def test_the_page_never_rounds_a_chance_up_to_certain():
+    """0.995 exactly (1,990 runs of 2,000) rounds to 100, so the club two short of certain read "100%", and a seed cell
+    at 0.997 read "100". The page's own arithmetic, every tenth of a point from nought to one."""
+    import re
+    import subprocess
+    race = (ROOT / "web" / "js" / "race.js").read_text(encoding="utf-8")
+    js = f"""
+    const state = {{ sport: "nfl", view: "race" }};
+    const escapeHtml = (s) => String(s == null ? "" : s);
+    {race}
+    const out = [];
+    for (let i = 0; i <= 1000; i += 1) out.push([i, rcPct(i / 1000), rcSeedsHTML([i / 1000, 0, 0, 0, 0, 0, 0])]);
+    console.log(JSON.stringify(out));
+    """
+    done = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-2000:]
+    for i, said, cells in json.loads(done.stdout):
+        assert (said == "100%") == (i == 1000) and (said == "0%") == (i == 0), (i, said)
+        cell = re.search(r"<b>(\d+)</b>", cells)
+        assert (cell is not None and cell.group(1) == "100") == (i == 1000), (i, cell and cell.group(0))
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for name, fn in fns:

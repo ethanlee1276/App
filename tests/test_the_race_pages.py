@@ -182,7 +182,7 @@ def test_the_nfl_race_for_a_member_and_for_a_reader_without_a_plan():
     assert "member-lock" not in html and "Just outside in the AFC:" in html and "back of the 7 seed" in html
     top = d["teams"][0]["team"]
     c = d["chances"][top]["playoffs"]
-    assert (f"{round(c * 100)}%" if 0.005 <= c <= 0.995 else ">99%") in html
+    assert (f"{round(c * 100)}%" if 0.005 <= c < 0.995 else ">99%") in html
     if d["swing"]:
         assert "The games that swing it" in html
     pub = gate.redact(d, "nfl_race.json")
@@ -202,7 +202,7 @@ def test_the_ncaa_tournament_for_a_member_and_for_a_reader_without_a_plan():
     assert "School T000" in html, "the schools by name"
     top = d["teams"][0]["team"]
     c = d["chances"][top]["title"]
-    said = f"{round(c * 100)}%" if 0.005 <= c <= 0.995 else ">99%"
+    said = f"{round(c * 100)}%" if 0.005 <= c < 0.995 else ">99%"
     assert said in html, (said, c)
     if d["swing"]:
         assert "The games that swing it" in html, "the swing games, when there are some"
