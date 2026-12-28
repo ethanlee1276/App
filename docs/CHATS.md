@@ -54,6 +54,37 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 23:40 UTC · The main chat · fewer and better parlays, and picks that know who is already in
+
+The owner: "make sure everything is being done correctly and we're not putting out too many picks or parlays every day",
+"NBA has been struggling", and of the last two NFL weeks: "a lot of teams have either clinched the playoffs, they're out of
+the playoffs, so they're not trying as hard". Nine changes to what posts, each read on the record first; the owner said yes to
+all nine on 28 December ("Yes to everything is it makes shit better"). The study is `docs/GAME_REPORTS_2026-12-28.md`.
+
+- **What a user sees:** a game's report carries one two-leg and one three-leg parlay, not three of each, and in football and
+  hockey one touchdown or goal-scorer pair, not three. Each is built from the game's likeliest legs, so a report shows three
+  to five picks. No touchdown SGPX across a whole day, and no college touchdown parlays for the rest of the bowls. An NBA
+  leg rides only when the box scores back it at its price. No leg that our own Edge list bets against, or that came only from
+  the matchup shelf. Hockey's Most Likely list leaves out picks at a poor price. In an NFL team's last game, no overs on its
+  quarterback, first back, first receiver or first tight end once it is certain of the playoffs.
+- **Measured** on the 6,674 parlays settled since 16 November, at the books' own prices for each leg: as posted, 159 a day and
+  -432 units; with the rules, 53 a day and +197. After what a book takes off for a same-game parlay that is about even, not a
+  profit: most of the gain is posting less and leaving the worst legs out. The Record page counts at our own target price and
+  so reads higher than either.
+- **What it replaces:** the owner's three of each kind a game, of 19 and 20 November. Every pick a report shows still rides one of
+  its parlays (7 December). A ticket already posted never changes, so each rule starts with games not posted yet.
+- **Every rule is a switch**, and `off` puts the old one back: `QB_ONE_PAIR`, `QB_FEWER_PARLAYS`, `QB_NO_DAY_TD`,
+  `QB_NO_BOWL_TD`, `QB_NO_ARGUED_LEGS`, `QB_LIKELIEST_LEGS`, `QB_LIKELY_VALUE_FLOOR`, `QB_NBA_SECOND_LOOK`, `QB_FINAL_WEEK`.
+- **Past results move a little, by themselves.** Two grading faults are fixed: a man who did not play is void (he was graded on
+  his last game), and an SGPX leg is graded from the row it was written down on. 46 settled parlays change result, about +17
+  units together, and the report picks' own line goes from about -3.9 to -1.9 units. A box score the league corrects the day
+  after now reaches the record too.
+- **For the other chats:** this is the Reports & crypto and the Fantasy & CFB chats' ground (engine/gameparlays.py, gamereport.py,
+  likely.py, sgpx.py). Hockey picks refused on price are no longer journaled. The heartbeat's `threes_short`, `twos_short` and
+  `td_short` (launch.py, which Codex holds) still count against three, so they read as short on every game: that is this
+  change, not a fault. The sign-up page (web/js/account.js line 3234, also Codex's) still says three of each.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 22:06 UTC · The main chat · the NFL playoff race says clinched only when it is
 
 The owner: "We're showing teams have a 100% clinch chance when they actually don't, and they're still waiting on other games".
