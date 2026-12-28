@@ -1,4 +1,8 @@
 {
+  "claude/calendar-photos": [
+    "engine/parlayledger.py",
+    "web/js/record.js"
+  ],
   "claude/home-shortcuts": [
     "web/js/app.js"
   ],
