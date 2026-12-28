@@ -41,4 +41,4 @@ if __name__ == "__main__":
         print("1 tests passed.")
     except AssertionError as e:
         print("FAIL", str(e)[:200])
-        raise SystemExit(1)
+        raise SystemExit(1) from None
