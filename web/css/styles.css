@@ -292,7 +292,8 @@
   --grad-rail-fade: linear-gradient(180deg, black 0%, black calc(100% - 56px), transparent 100%);
   --grad-brand-side: linear-gradient(90deg, color-mix(in oklab, var(--panel) 92%, transparent) 0%, color-mix(in oklab, var(--panel) 62%, transparent) 34%, transparent 62%);
   --grad-brand-foot: linear-gradient(180deg, transparent 0%, transparent 62%, color-mix(in oklab, var(--panel) 80%, transparent) 100%);
-  --grad-potd-mask: linear-gradient(90deg, transparent 0%, color-mix(in oklab, black 55%, transparent) 30%, black 62%);
+  --grad-potd-mask: linear-gradient(90deg, transparent, black 70%);
+  --grad-potd-top: linear-gradient(180deg, black 20%, transparent 90%);
   --grad-field-quiet: linear-gradient(90deg, color-mix(in oklab, var(--panel) 82%, transparent) 0%, color-mix(in oklab, var(--panel) 30%, transparent) 50%, color-mix(in oklab, var(--panel) 8%, transparent) 100%);
   --grad-pmx-verdict: linear-gradient(90deg, color-mix(in srgb, var(--brand) 8%, var(--panel)), var(--panel));
 
@@ -8721,7 +8722,7 @@ input:-webkit-autofill:focus {
 }
 .potd-call.is-bet {
   border-color: transparent;
-  background: color-mix(in srgb, var(--good) 11%, transparent);
+  background: color-mix(in srgb, var(--good) 11%, var(--panel));
 }
 .potd-call.is-pass { background: var(--fill-subtle); }
 .potd-call-word {
@@ -9127,7 +9128,11 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
 /* The football Pick of the Day: the ball on the card's right, the words
    on the dark left. */
 .potd-hero[data-art="ball"] { padding: 22px 26px; background-image: none; }
-.potd-ball { position: absolute; inset: 0 0 0 auto; width: min(64%, 760px); pointer-events: none; }
+/* THE WORDS CLEAR THE STADIUM (28 December 2026): under them it left lines at 1.6 to 3 to 1 in the light theme, and at
+   1 to 1 where a line ran onto the stands. It takes the card's right half and fades out before the words; on a phone it
+   is a band across the top, edge to edge; and by daylight it is a third as strong. */
+.potd-ball { position: absolute; inset: 0 0 0 auto; width: 48%; pointer-events: none; }
+:root[data-theme="light"] .potd-ball { opacity: .3; }
 .potd-ball img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
 .potd-ball { -webkit-mask-image: var(--grad-potd-mask); mask-image: var(--grad-potd-mask); }
 .potd-hero[data-art="ball"] > :not(.potd-ball) { position: relative; }
@@ -9192,7 +9197,11 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
   .qt-brand-t b { font-size: var(--fs-lg); }
   .qt-brand-t { gap: 6px; }
   .qt-brand-t span { font-size: var(--fs-2xs); letter-spacing: .11em; }
-  .potd-ball { width: 100%; opacity: .5; }
+  .potd-hero > .potd-ball { inset: 0 0 auto; width: auto; height: 160px; grid-column: auto; opacity: .55;
+    -webkit-mask-image: var(--grad-potd-top); mask-image: var(--grad-potd-top); }
+  :root[data-theme="light"] .potd-ball { opacity: .22; }
+  .potd-hero[data-art="ball"] .player { display: block; }
+  .potd-hero[data-art="ball"] .player > .ico-mark { margin-right: 8px; vertical-align: -.1em; }
   /* SMALLER ON A PHONE (Ethan, 2026-09-27, circling the quick links and
      the Pick of the Day: "They both make up too much page space"). The
      four links become one row of icon tiles, the way a book's app lays
