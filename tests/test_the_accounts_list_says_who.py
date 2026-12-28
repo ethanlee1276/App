@@ -184,6 +184,8 @@ def test_here_today_is_the_same_people_everywhere():
     assert OA.act(conn, boss, "mine", now=now)[0] == 200
     conn.execute("INSERT INTO karma_events (user_id, kind, ref, pts, at, day) VALUES (?,'day','2026-12-28',5,?,'2026-12-28')", (checked, early))
     conn.execute("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ('t',?,?,?)", (signed, at(28, 10), now + DAY))
+    # A mark written this morning for something done two days ago is that day's, not today's.
+    conn.execute("INSERT INTO karma_events (user_id, kind, ref, pts, at, day) VALUES (?,'chat_day','2026-12-26',5,?,'2026-12-26')", (away, at(28, 8)))
     conn.commit()
     rows = {r["id"]: r for r in OA.listed(conn, now=now)}
     assert (rows[checked]["seen"], rows[signed]["seen"], rows[away]["seen"]) == (early, at(28, 10), night), rows

@@ -227,7 +227,7 @@ function odTellHTML(s) {
   if (!s.on) {
     return `<p class="od-note">A count alone for now: names start once the Privacy Policy says so (§2.13), for the accounts made from then on, and for
       the others a week after an email tells them.${_oa.acc && _oa.acc.names
-        ? ` Who was last here today is in the list below: <button type="button" class="oa-link" data-od-today="today">Here today</button>.` : ""}</p>`;
+        ? ` Today’s are in the list below, by name: <button type="button" class="oa-link" data-od-today="today">Here today</button>.` : ""}</p>`;
   }
   if (!t || !(t.to_go || t.told)) return "";
   const since = odDate(t.since, { day: "numeric", month: "long", year: "numeric" });

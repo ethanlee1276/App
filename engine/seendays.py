@@ -103,15 +103,17 @@ def latest(conn) -> dict:
     """{account number: the last moment anything kept says it was here}. `users.last_seen` alone moves once in twenty
     hours, so somebody here last night and again this morning would still read as last night."""
     out: dict = {}
-    for sql, args in (("SELECT id, last_seen FROM users WHERE last_seen IS NOT NULL", ()),
-                      ("SELECT user_id, MAX(created_at) FROM sessions GROUP BY user_id", ()),
-                      (f"SELECT user_id, MAX(at) FROM karma_events WHERE kind IN ({','.join('?' * len(HERE_KINDS))}) GROUP BY user_id", HERE_KINDS),
-                      ("SELECT user_id, MAX(last) FROM seen_days GROUP BY user_id", ())):
+    for sql, args in (("SELECT id, last_seen, NULL FROM users WHERE last_seen IS NOT NULL", ()),
+                      ("SELECT user_id, MAX(created_at), NULL FROM sessions GROUP BY user_id", ()),
+                      (f"SELECT user_id, MAX(at), day FROM karma_events WHERE kind IN ({','.join('?' * len(HERE_KINDS))}) GROUP BY user_id, day", HERE_KINDS),
+                      ("SELECT user_id, MAX(last), NULL FROM seen_days GROUP BY user_id", ())):
         try:
             rows = conn.execute(sql, args).fetchall()
         except sqlite3.OperationalError:                     # that table was never made on this box
             continue
-        for uid, ts in rows:
+        for uid, ts, day in rows:
+            if ts and day and day_of(ts) != day:             # marked later than it happened: the middle of the day it happened
+                ts = _dt.datetime.combine(_dt.date.fromisoformat(str(day)), _dt.time(12), ET).timestamp()
             if ts:
                 out[int(uid)] = max(out.get(int(uid), 0.0), float(ts))
     return out
