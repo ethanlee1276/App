@@ -60,6 +60,22 @@
     "web/css/race.css",
     "web/js/race.js"
   ],
+  "claude/site-page-fixes": [
+    "engine/lineopen.py",
+    "web/css/crypto.css",
+    "web/css/detail.css",
+    "web/css/gamelog.css",
+    "web/css/playerpage.css",
+    "web/css/record.css",
+    "web/css/report.css",
+    "web/css/styles.css",
+    "web/js/ask.js",
+    "web/js/bestparlays.js",
+    "web/js/crypto.js",
+    "web/js/more.js",
+    "web/js/record.js",
+    "web/js/report.js"
+  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
