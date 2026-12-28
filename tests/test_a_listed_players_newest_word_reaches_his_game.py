@@ -76,6 +76,43 @@ def test_a_blurb_leans_on_his_next_game_or_neither():
     assert RW.reported_by("Rice (knee) is not expected to play Sunday.") == ""
 
 
+
+def test_a_player_being_rested_is_out_and_a_denial_or_a_cameo_is_not():
+    # 28 December 2026: a club already in the playoffs sits its starters in the last week, and "will rest" read as nothing.
+    for text, want in [
+            ("The Bills will rest Allen on Sunday.", "out"),
+            ("Allen is expected to sit out Sunday's game against the Jets.", "out"),
+            ("Allen will be rested Sunday against the Jets.", "out"),
+            ("The 49ers plan to rest most of their starters Sunday.", "out"),
+            ("Reid said the Chiefs are resting Mahomes and Kelce on Sunday.", "out"),
+            # A cameo is neither: he plays, and his numbers will not say so.
+            ("Allen is expected to play only a series or two in Sunday's game against the Jets.", None),
+            ("Allen will start but is not expected to play long Sunday.", None),
+            ("Hurts will play just one series Sunday.", None),
+            # Said to be possible is not said.
+            ("Buffalo could rest several of its better players Sunday with the No. 1 seed locked up.", None),
+            # A denial, and the word in its other meanings.
+            ("Coach said he will not rest his starters.", None),
+            ("The Broncos won't rest anyone Sunday.", None),
+            ("Campbell has no plans to rest his starters.", None),
+            ("Reid isn't going to sit Mahomes.", None),
+            ("The Bills do not plan to rest their starters against the Jets.", None),
+            ("Payton said the Broncos will play to win rather than rest their regulars.", "in"),
+            ("Smith (knee) will miss the rest of the season.", None),
+            ("Jones will be out for the rest of the year.", None),
+            ("McCaffrey (rest) did not practice Wednesday.", None),
+            ("Kelce is resting a sore knee.", None),
+            ("Williams will sit behind Etienne on the depth chart.", None),
+            ("Allen is sitting third in the league in passing yards.", None),
+            ("The Giants will sit on the ball less this week.", None),
+            ("Brown is expected to play the rest of the way.", None),
+            ("Diggs caught six passes; the rest of the receivers had four.", None),
+            # Somebody else's rest, and his own start: both ways, so neither.
+            ("Jones is expected to start Sunday with the 49ers resting their starters.", None)]:
+        got = RW.lean(text)
+        assert got == want, (text, got)
+
+
 BOARD = {"games": [{"away": "TB", "home": "DET", "kickoff": _iso(3), "away_name": "Tampa Bay Buccaneers",
                     "home_name": "Detroit Lions"}]}
 

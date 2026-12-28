@@ -80,7 +80,14 @@ def _week_no(period: str) -> int | None:
 def standings(hconn, season: int) -> dict:
     """{team: wins/losses/ties/played/remaining/pts/max_pts} from our own
     finals. Points = 2W + T, so ties never force a float comparison into
-    the certainty math."""
+    the certainty math.
+
+    ``week`` IS THE WEEK BEING PLAYED: the newest week with a final while
+    any of its games is still to come, the one after it once they are all
+    in (28 December 2026). It moved on with the week's first final, so
+    from Friday morning the board spoke of next week, and a rest announced
+    for week 18 stopped counting once Saturday's games were in, a day
+    before the starters it was about were due to sit."""
     rows = hconn.execute(
         "SELECT home, away, home_score, away_score, period FROM games "
         "WHERE sport='nfl' AND season=? AND home_score IS NOT NULL",
@@ -107,7 +114,9 @@ def standings(hconn, season: int) -> dict:
         s["pts"] = 2 * s["wins"] + s["ties"]
         s["remaining"] = max(0, REGULAR_SEASON_GAMES - s["played"])
         s["max_pts"] = s["pts"] + 2 * s["remaining"]
-    return {"teams": out, "week": last_week + 1 if last_week else 0}
+    to_come = {_week_no(r[0]) for r in hconn.execute(
+        "SELECT period FROM games WHERE sport='nfl' AND season=? AND home_score IS NULL", (season,))}
+    return {"teams": out, "week": last_week + (last_week not in to_come) if last_week else 0}
 
 
 def picture(hconn, season: int | None = None,

@@ -106,6 +106,20 @@ def test_an_announced_rest_lands_on_the_right_week_only():
     assert pic2["teams"]["KC"]["risk"] == "rest risk"      # computed only
 
 
+def test_the_week_is_the_one_being_played_until_its_last_game_is_in():
+    # 28 December 2026: one final moved the week on, so a rest announced for this week stopped counting the day after
+    # its first game, and Saturday's games in week 18 would have ended Sunday's.
+    h = _season()                                       # every game of week 14 is in
+    assert RW.picture(h, 2026, _rest([]))["week"] == 15
+    upsert_games(h, [_game(15, "SF", "LA", 27, 20), _game(15, "KC", "NO", None, None), _game(16, "KC", "TB", None, None)])
+    pic = RW.picture(h, 2026, _rest([{"team": "KC", "week": 15, "note": "coach confirmed Friday"}]))
+    assert pic["week"] == 15, pic["week"]
+    assert pic["teams"]["KC"]["risk"] == "announced rest" and pic["announced"] == ["KC"]
+    upsert_games(h, [_game(15, "KC", "NO", 30, 10)])
+    pic = RW.picture(h, 2026, _rest([{"team": "KC", "week": 15, "note": "coach confirmed Friday"}]))
+    assert pic["week"] == 16 and pic["announced"] == []
+
+
 # --- the decoration: gate vs warn -------------------------------------------
 def test_an_announced_rest_gates_and_a_computed_risk_only_warns():
     p = _rest([{"team": "KC", "week": 15, "note": "coach confirmed"}])

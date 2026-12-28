@@ -280,6 +280,22 @@ LEAN_IN = re.compile(
     r"\b(slated to play|expected to play|set to play|plans? to play|will play|will start|expected to start|"
     r"slated to start|cleared to play|will be available|available to play|will suit up|will dress|good to go)\b",
     re.I)
+#: HE IS BEING RESTED (28 December 2026). A club already in the playoffs sits its starters, and the blurb says so in its
+#: own words: "will rest", "expected to sit out", "will be rested". Every one of them read as nothing, and "expected to
+#: play only a series or two" read as playing. ``DENIED`` comes out first ("will not rest his starters"), so a denial is
+#: never a rest; "could rest" and "would rest" promise nothing and are left alone; ``SHORT`` is a cameo, which leans
+#: neither way. The sentences it was written on, and the traps, are in the test.
+RESTED = re.compile(
+    r"\b(?:will|to)\s+(?:be\s+)?(?:rest(?:ed)?|sit)\b(?!\s+(?:of|on|up|at|in|down|behind|atop|second|third|fourth|assured|day))|"
+    r"\b(?:is|are)\s+(?:being\s+rested\b|resting\b(?!\s+(?:up|at|in|on|comfortably|an?|his|her)\b)|sitting\s+(?:out|their|its|several|most)\b)|"
+    r"\brest(?:ing)?\s+(?:(?:his|their|its|most|many|several|some|all|key|of|the)\s+)+(?:starters|regulars)\b", re.I)
+DENIED = re.compile(
+    r"\b(?:not|never|won[’']?t|isn[’']?t|aren[’']?t|don[’']?t|doesn[’']?t|didn[’']?t|wouldn[’']?t|"
+    r"no (?:plans?|intention)|rather than|instead of)\b(?:\s+[\w’'-]+){0,5}?\s+(?:rest|sit)(?:ed|ing|ting)?\b", re.I)
+SHORT = re.compile(
+    r"\b(?:only|just)\s+(?:for\s+)?(?:a|one|two|the first)\s+(?:series|drives?|quarter|half)\b|"
+    r"\bnot (?:expected|likely) to play (?:long|much|the (?:whole|entire|full) game)\b|"
+    r"\b(?:a series or two|limited snaps|on a snap count|a cameo)\b", re.I)
 #: Who reported it, where the blurb says ("..., Ian Rapoport of NFL Network reports.").
 BY = re.compile(r"(?:,\s*|\bper\s+)([A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*){0,3}\s+of\s+(?:[Tt]he\s+)?"
                 r"[A-Z][\w.'’&-]*(?:\s+[A-Z][\w.'’&-]*){0,4})(?:\s+reports?)?\.?\s*$")
@@ -291,7 +307,9 @@ def lean(comment, day: str | None = None) -> str | None:
     text = " ".join(str(comment or "").split())
     if not about_game(text, day):
         return None
-    out = bool(LEAN_OUT.search(text))
+    if SHORT.search(text):
+        return None
+    out = bool(LEAN_OUT.search(text) or RESTED.search(DENIED.sub(" ", text)))
     inn = bool(LEAN_IN.search(LEAN_OUT.sub(" ", text)))
     if out == inn:
         return None
