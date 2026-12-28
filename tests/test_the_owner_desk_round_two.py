@@ -292,7 +292,8 @@ def test_the_switch_and_the_spreadsheets_answer_the_owner_and_nobody_else():
             text = raw.decode("utf-8")
             assert text.startswith(head), (what, text[:120])
             assert "@" not in text, "counts and the business's own numbers, never an address"
-        assert _http(base, "/api/owner/export?what=accounts", cookie=site_c)[0] == 400, "only the four tables"
+        assert _http(base, "/api/owner/export?what=bets", cookie=site_c)[0] == 400, "only the desk's own tables"
+        assert _http(base, "/api/owner/export?what=accounts", cookie=fan_c)[0] == 404, "and the list of accounts for no member"
     finally:
         httpd.shutdown()
         OD.set_prefs({"morning": True})

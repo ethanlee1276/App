@@ -327,7 +327,9 @@ ends, free access, alerts, when it joined, was last here, and on how many days
 the owner types, filtered (new, paying, on a trial, trial ending, payment
 failed, paying but not here in a week, free access, plan ended, never back,
 suspended, the owner's own) and ordered. "New" is since the owner's last look,
-kept in that browser. **The names wait for the words:** while
+kept in that browser. "Download the numbers" has the same list as a
+spreadsheet, where nothing a member typed can run as a formula. **The names
+wait for the words:** while
 `web/privacy.html` §2.14 says "by its number alone", `names_ready()` is False
 and the server sends numbers only, so the list and the policy change together
 whichever is deployed first.

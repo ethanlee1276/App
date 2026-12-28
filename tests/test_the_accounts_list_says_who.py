@@ -165,6 +165,43 @@ def test_the_days_here_come_from_what_is_kept_already():
     assert OA.card(conn, fan, NOW)["days"] == 6
 
 
+def test_the_spreadsheet_is_the_same_list():
+    """The desk's Accounts download: who they are exactly while the list says it, and nothing in it runs when opened."""
+    import csv
+    import io
+    from engine import ownerdesk as OD
+    conn = _db()
+    fan = _user(conn, "fan@example.com", made=NOW - 40 * DAY, seen=NOW - DAY, handle="courtside", name='=HYPERLINK("http://bad.example","Hi")')
+    _sub(conn, fan, end=NOW + 9 * DAY, leaving=1)
+    sly = _user(conn, "+cmd@example.com", made=NOW - 2 * DAY, seen=None)
+    assert OA.act(conn, sly, "grant", {"days": 30}, now=NOW)[0] == 200
+    boss = _user(conn, "boss@example.com", made=NOW - DAY, handle="TheBoss")
+    assert OA.act(conn, boss, "mine", now=NOW)[0] == 200
+
+    def sheet():
+        name, text = OD.export_csv(conn, None, "accounts", now=NOW)
+        assert name == f"qellys-accounts-{OD._day(NOW)}.csv"
+        return text, list(csv.DictReader(io.StringIO(text)))
+    _policy(NEW_WORDS)
+    text, rows = sheet()
+    assert [int(r["account"]) for r in rows] == [boss, sly, fan] == [r["id"] for r in OA.listed(conn, now=NOW)], "the list, in its order"
+    by = {int(r["account"]): r for r in rows}
+    r = by[fan]
+    assert (r["username"], r["email or phone"], r["membership"], r["cancelled"], r["yours"]) == ("courtside", "fan@example.com", "active", "yes", ""), r
+    assert (r["joined"], r["last here"], r["ends"]) == tuple(OD._day(NOW + d * DAY) for d in (-40, -1, 9)) and r["plan"], r
+    assert r["display name"] == '\'=HYPERLINK("http://bad.example","Hi")' and by[sly]["email or phone"] == "'+cmd@example.com", "shown, never run"
+    assert by[sly]["free access until"] == OD._day(NOW + 30 * DAY) and by[sly]["last here"] == "" and by[boss]["yours"] == "yes"
+    assert not [c for row in rows for c in row.values() if c[:1] in ("=", "+", "-", "@")], "no cell opens like a formula"
+    _policy(OLD_WORDS)
+    text, rows = sheet()
+    assert "example.com" not in text and "courtside" not in text and "HYPERLINK" not in text, "by number alone while the list is"
+    assert list(rows[0]) == ["account", "joined", "last here", "membership", "suspended", "yours"] and len(rows) == 3
+    got = _node("OUT.push(odExportsHTML()); _oa.acc = { names: true, list: [] }; OUT.push(odExportsHTML());")
+    if got is not None:
+        assert all('href="/api/owner/export?what=accounts" download' in g for g in got)
+        assert "by number alone while the list is" in got[0] and "keep that file to yourself" in got[1]
+
+
 def test_the_owners_own_are_marked_in_the_list():
     _policy(NEW_WORDS)
     conn = _db()

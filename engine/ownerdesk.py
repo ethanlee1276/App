@@ -1078,13 +1078,21 @@ def morning(conn, lconn=None, now: float | None = None) -> dict:
 
 
 # --- the numbers, as a spreadsheet ------------------------------------------------------------
-EXPORTS = ("days", "sports", "usage", "retention")
+EXPORTS = ("days", "sports", "usage", "retention", "accounts")
+
+
+def _cell(v) -> str:
+    """What somebody typed about themselves, for a spreadsheet: one that opens like a formula is shown and never run."""
+    s = str(v or "")
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
 
 
 def export_csv(conn, lconn, what: str, now: float | None = None) -> tuple[str, str] | None:
     """(file name, CSV text) of one of the desk's tables, or None: the
     business day by day, each sport's books, the usage counts by day, the
-    signup weeks. Counts and the business's own numbers only, as on the desk."""
+    signup weeks. Counts and the business's own numbers only, as on the desk;
+    and the desk's list of every account, which says who they are exactly
+    while the list does (engine/owneraccounts names_ready)."""
     import csv
     import io
     t = time.time() if now is None else float(now)
@@ -1112,6 +1120,16 @@ def export_csv(conn, lconn, what: str, now: float | None = None) -> tuple[str, s
         w.writerow(("week from", "accounts made", "came back after day one", "here in the last 7 days", "paying now"))
         for wk in retention(conn, t)["weeks"]:
             w.writerow((wk["week"], wk["joined"], wk["back"], wk["recent"], wk["paying"]))
+    elif what == "accounts":
+        from . import owneraccounts as OA
+        names, day = OA.names_ready(), (lambda ts: _day(ts) if ts else "")
+        w.writerow(("account",) + (("username", "display name", "email or phone") if names else ()) + ("joined", "last here", "membership", "suspended", "yours")
+                   + (("days here, at least", "plan", "ends", "cancelled", "free access until", "verified", "alerts") if names else ()))
+        for a in OA.listed(conn, limit=10 ** 6, now=t):
+            w.writerow([a["id"]] + ([_cell(a["handle"]), _cell(a["name"]), _cell(a["who"])] if names else [])
+                       + [day(a["joined"]), day(a["seen"]), a["status"], day(a["suspended"]), "yes" if a["own"] else ""]
+                       + ([a["days"], a["plan"] or "", day(a["ends"]), "yes" if a["cancelling"] else "",
+                           day(a["free"]) or ("comp list" if a["comped"] else ""), "yes" if a["verified"] else "", "yes" if a["alerts"] else ""] if names else []))
     else:
         return None
     return f"qellys-{what}-{_day(t)}.csv", buf.getvalue()

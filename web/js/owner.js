@@ -865,7 +865,7 @@ async function odPrefSet(key, on) {
 }
 
 /* The morning summary (engine/owneralerts.morning_pass) and the downloads. */
-const OD_EXPORTS = [["days", "Day by day"], ["sports", "Each sport"], ["usage", "Usage"], ["retention", "Signup weeks"]];
+const OD_EXPORTS = [["accounts", "Accounts"], ["days", "Day by day"], ["sports", "Each sport"], ["usage", "Usage"], ["retention", "Signup weeks"]];
 function odMorningHTML(mo, prefs) {
   const on = !!(prefs && !prefs.error ? prefs.morning : mo && mo.on);
   const line = mo && !mo.error && mo.body
@@ -897,7 +897,8 @@ function odRunNextHTML(r) {
 function odExportsHTML() {
   return odCard("Download the numbers", `<div class="od-chips">${OD_EXPORTS.map(([what, word]) =>
     `<a class="od-chip" href="/api/owner/export?what=${what}" download>${escapeHtml(word)}</a>`).join("")}</div>
-    <p class="od-note">Each as a spreadsheet (CSV) of what the desk shows: counts and the business’s own numbers.</p>`);
+    <p class="od-note">Each as a spreadsheet (CSV) of what the desk shows: counts and the business’s own numbers. Accounts is the list above, ${
+      _oa.acc && _oa.acc.names ? "with emails and phone numbers: keep that file to yourself." : "by number alone while the list is."}</p>`);
 }
 function odMoneyHTML(m, u, a, t) {
   if (!m || m.error) return odCard("Money", odErr(m));
