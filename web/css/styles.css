@@ -9042,7 +9042,7 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
    too, which stays in the menu. */
 @media (max-width: 760px) { .slate-meta:has(#nav-up:not([hidden])) .live-refresh { display: none; } }
 @media (max-width: 380px) { .slate-meta:has(#nav-up:not([hidden])) #nav-msg { display: none; } }
-@media (max-width: 340px) { .slate-meta { gap: 7px; } .nav-up { padding-inline: 8px; } }
+@media (max-width: 340px) { .slate-meta:has(#nav-up:not([hidden])) { gap: 7px; } .nav-up { padding-inline: 8px; } }
 
 /* The model's own reasons on a Most Likely row (likelyTagsHTML). */
 .ml-tags { display: flex; font-style: normal; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
