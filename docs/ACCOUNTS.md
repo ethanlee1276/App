@@ -350,6 +350,35 @@ The page names every account an action will touch, and every one it will leave
 with why, before the button that does it. Making somebody another owner is not
 one of the actions: `python3 -m engine.siteowners add their@email` on the box.
 
+**Who was here, day by day (2026-12-28).** "I want a list of the account names
+that logged on each day." The desk's second card is fourteen days, each with
+how many members were on the site; tap one for the names, the first and the
+last time (`engine/seendays.py`). A tab already says once a minute that it is
+open (Who's on now); that a member was here is noted in memory and written
+down by the minute's pass (`pushmine.run_once`), never which page:
+
+| | |
+|---|---|
+| `seen_days` | a day, a member, the first and the last time; 90 days; deleted with the account, in Download my data and "What we keep" |
+| `seen_counts` | a day and how many members in all; names nobody; never goes down |
+
+The policy's §13 promises members an email before a change like this one, so:
+
+- nothing is written until `web/privacy.html` names `seen_days`
+  (`policy_ready`, read every minute: no switch and no restart);
+- by name only an account made from the midnight after that day
+  (`words_since`), one emailed about it a week ago or more, or a phone sign-in
+  a week after it was posted; everybody else is in the day's number;
+- a member who turns off "Show me in Who's on now" is a number too: off the
+  card at once, their days deleted within the hour;
+- the owner's own accounts are in neither table, and are not emailed.
+
+**The email** (`policynotice.SEENDAYS`) is never sent by itself. The card shows
+it word for word and has the button: two taps start it (`tell_seen_days` in the
+desk's prefs), one stops it. It goes out like the others, 60 a day between 10 AM
+and 8 PM Eastern, and never while the policy does not say what it says. The days
+before the record are counts from what is kept anyway, marked as such.
+
 ## Where the code is
 
 | | |

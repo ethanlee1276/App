@@ -66,6 +66,8 @@ GROUPS = (
     ("How you use the site", "only with your yes; 120 days", (
         ("activity_days", "days of your activity"), ("activity_prefs", "your yes or no"),
         ("engagement_away", "\"while you were away\" alerts"))),
+    ("The days you were here", "90 days, or until you turn off “Show me in Who’s on now”", (
+        ("seen_days", "days, each with the first and last time"),)),
     ("Your choices", "until you delete the account", (
         ("consent_log", "yeses and noes, each with the policy's date"),
         ("policy_notices", "changes to our documents we emailed you about"))),

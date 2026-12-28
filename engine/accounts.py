@@ -1063,7 +1063,9 @@ def delete_user(conn, user_id: int) -> None:
                   "owner_grants",
                   # On the list of the site's owners, or marked as one of
                   # the owner's own on the desk (engine/siteowners).
-                  "site_owners", "own_accounts"):
+                  "site_owners", "own_accounts",
+                  # The days they were here (engine/seendays).
+                  "seen_days"):
         if table in have:
             conn.execute(f"DELETE FROM {table} WHERE user_id=?", (int(user_id),))
     # A watch party they started stays for its friends, with them off it.
@@ -1293,6 +1295,12 @@ def export_user(conn, user_id: int) -> dict:
         row = conn.execute("SELECT added_at FROM own_accounts WHERE user_id=?", (int(user_id),)).fetchone()
         if row:
             out["marked_as_the_sites_own_since"] = row[0]
+    # The days they were here, first and last time (engine/seendays).
+    if "seen_days" in have:
+        rows = [dict(zip(("day", "first", "last"), r)) for r in conn.execute(
+            "SELECT day, first, last FROM seen_days WHERE user_id=? ORDER BY day", (int(user_id),))]
+        if rows:
+            out["days_you_were_here"] = rows
     # The two links exist or not; their values are keys, not data, and are
     # never exported (a copy of the file would open the calendar).
     for table, label in (("calendar_links", "calendar_link_made"), ("widget_links", "iphone_widget_on_since")):

@@ -8,7 +8,8 @@
    storage, gone when the tab closes). It says so when the page changes and
    once a minute while the tab is in front of somebody, and that it is
    leaving when it closes. The server holds the latest for a couple of
-   minutes, in memory, and writes nothing down.
+   minutes, in memory, and never writes down which page. That a member was
+   here today, from when to when, is engine/seendays' own (the same §2.13).
 
    THE OWNER'S OWN BROWSERS (28 December 2026: "I don't want the logons and
    all that to be tracking me"). The usage counts say nothing of whose they

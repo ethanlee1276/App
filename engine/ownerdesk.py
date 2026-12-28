@@ -988,7 +988,9 @@ def retention(conn, now: float | None = None) -> dict:
 PREFS_PATH = ROOT / "data" / "cache" / "owner_desk.json"
 PREFS = {"morning": True,
          # The hour's visits, pushed every hour (engine/ownerhours), and whether the night's hours go too.
-         "hourly": True, "hourly_night": True}
+         "hourly": True, "hourly_night": True,
+         # Email the members made before it about the day record (engine/policynotice DESK_SWITCH). The owner's to press.
+         "tell_seen_days": False}
 #: The morning summary goes from this hour, Eastern (engine/owneralerts.morning_pass).
 MORNING_HOUR = 8
 
@@ -1312,7 +1314,8 @@ def desk(conn, lconn=None, now: float | None = None) -> dict:
                "community": _section(community, conn, t), "reports": _section(reports, conn),
                "switches": _section(switches), "notice": _section(_notice),
                "hours": _section(_hours, conn, t), "trend": _section(_trend, conn, t),
-               "retention": _section(retention, conn, t), "prefs": _section(prefs), "run_next": _section(run_next)}
+               "retention": _section(retention, conn, t), "prefs": _section(prefs), "run_next": _section(run_next),
+               "seen": _section(_seen_days, conn, t)}
         slow, again = _slow_kept(conn) if own and now is None else (_slow_sections(conn, lconn, t), False)
         h = slow["health"]
         out.update(slow, again=again, needs=_section(_needs, h, t),
@@ -1503,6 +1506,11 @@ def run_next(path=None) -> dict:
 def _hours(conn, t: float) -> dict:
     from . import ownerhours as OH
     return OH.desk(conn, t)
+
+
+def _seen_days(conn, t: float) -> dict:
+    from . import seendays as SD
+    return SD.desk(conn, t)
 
 
 def _trend(conn, t: float) -> dict:

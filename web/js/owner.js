@@ -164,7 +164,7 @@ function woHTML(d) {
       <th scope="col">Visitors</th></tr></thead><tbody>${pages}</tbody></table></div>`
       : `<p class="od-note">Nobody has a page open right now.</p>`}
     <p class="od-note">A tab counts while it has said where it is in the last ${Math.round((d.window_s || 150) / 60 * 10) / 10} minutes.
-      Held in the server’s memory, never written down.</p>`;
+      The page is held in the server’s memory, never written down.</p>`;
 }
 
 /* The card's inside as it stands: the last answer, else the desk's counts. */
@@ -205,6 +205,69 @@ function woTick() {
   }, WO_EVERY_MS);
 }
 
+/* WHO WAS HERE (engine/seendays). The owner, 28 December 2026: "I want a list
+   of the account names that logged on each day". Fourteen days, today's the
+   last, each with how many members were on the site; tap one for the names,
+   the first and the last time. The owner's own accounts are in none of it.
+
+   A member is named only once they were told (the Privacy Policy's §13): an
+   account made after the change, or one a week after the email about it. The
+   card says how many are waiting for that, shows the exact email, and sends
+   it when the owner says so (ownerdesk PREFS tell_seen_days); nothing goes
+   out before that. The days before the record are the count alone. */
+let _odDay = "";                    // the day open; today's until another is tapped
+let _odTellOpen = false;
+let _odTellArmed = false;
+let _odTellTimer = null;
+const odDate = (day, o) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, o);
+// Eastern like the day itself, wherever the desk is opened: a day's first and last time are inside it.
+const odClock = (t) => new Date(Number(t) * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+function odTellHTML(s) {
+  const t = s.tell;
+  if (!s.on) {
+    return `<p class="od-note">A count alone for now: names start once the Privacy Policy says so (§2.13), for the accounts made from then on, and for
+      the others a week after an email tells them.</p>`;
+  }
+  if (!t || !(t.to_go || t.told)) return "";
+  const since = odDate(t.since, { day: "numeric", month: "long", year: "numeric" });
+  const n = (k) => `${odN(k)} account${k === 1 ? "" : "s"}`;
+  const where = t.armed
+    ? `<p class="od-note">${t.to_go ? `The email is going out: ${odN(t.told)} told, ${odN(t.to_go)} to go, at most ${odN(t.per_day)} a day between 10 AM and 8 PM Eastern.`
+        : `All ${odN(t.told)} have been told.`} Each is named from a week after theirs.</p>`
+    : `<p class="od-note">${n(t.to_go)} made before ${since} ${t.to_go === 1 ? "is" : "are"} counted without a name: the Privacy Policy promises
+        an email before that changes.${t.told ? ` ${odN(t.told)} told so far.` : ""} Nothing is sent until you say so.</p>`;
+  if (!t.to_go) return where;
+  if (!t.mail && !t.armed) return `${where}<p class="od-note">The site’s own email is not set up on the box, so nothing can go yet.</p>`;
+  const act = t.armed ? `<button type="button" class="btn" data-od-tell="0">Stop sending</button>`
+    : `<button type="button" class="btn primary${_odTellArmed ? " oa-armed" : ""}" data-od-tell="1">${
+        _odTellArmed ? `Tap again to email ${n(t.to_go)}` : `Send this email to ${n(t.to_go)}`}</button>`;
+  return `${where}<details class="od-tell"${_odTellOpen ? " open" : ""}><summary>Read the email${t.armed ? "" : " first"}</summary>
+    <div class="od-letter"><b>${escapeHtml(t.subject)}</b><p>${escapeHtml(t.text.trim())}</p></div>${act}</details>`;
+}
+function odSeenHTML(s) {
+  const title = `<h2 class="od-h">Who was here</h2>`;
+  const card = (body) => `<section class="od-card" id="od-seen" aria-label="Who was here">${title}${body}</section>`;
+  if (!s || !s.days) return s ? card(odErr(s)) : "";
+  const day = s.days.find((d) => d.day === _odDay) || s.days[s.days.length - 1];
+  if (!day) return "";
+  const strip = s.days.map((d) => `<button type="button" class="od-day${d === day ? " on" : ""}${d.partial ? " part" : ""}" data-od-day="${escapeAttr(d.day)}"
+    aria-pressed="${d === day}" aria-label="${escapeAttr(`${odDate(d.day, { weekday: "long", day: "numeric", month: "long" })}: ${d.n} members`)}"><span>${
+      odDate(d.day, { weekday: "short" })}</span><b>${odN(d.n)}</b><span>${odDate(d.day, { day: "numeric" })}</span></button>`).join("");
+  const rows = day.who.map((p) => {
+    const a = odClock(p.first), b = odClock(p.last);
+    return `<li><button type="button" class="oa-link" data-oa-open="${Number(p.id) || 0}">${escapeHtml(p.handle ? `@${p.handle}` : p.who)}</button>${
+      p.verified ? ` <span class="oa-v" aria-label="verified">✓</span>` : ""}<span class="od-when">${escapeHtml(a === b ? a : `${a} to ${b}`)}</span></li>`;
+  }).join("");
+  const more = day.more ? `<p class="od-note">${odN(day.more)} ${day.who.length ? "more " : ""}member${day.more === 1 ? "" : "s"} ${
+    day.more === 1 ? "was" : "were"} here, counted without a name.</p>` : "";
+  return card(`<div class="od-days">${strip}</div>
+    <h3 class="wo-h">${odDate(day.day, { weekday: "long", day: "numeric", month: "long" })}: ${odN(day.n)} member${day.n === 1 ? "" : "s"}</h3>
+    ${rows ? `<ul class="od-was">${rows}</ul>` : ""}${more || (rows ? "" : `<p class="od-note">Nobody.</p>`)}${
+      day.partial ? `<p class="od-note">This day is what the site keeps anyway (joining, signing in, checking in, chatting), so it may have missed some.</p>` : ""}
+    ${odTellHTML(s)}<p class="od-note">Your own accounts are in none of this. Kept ${odN(s.keep_days)} days. A member who turns off “Show me in Who’s on now”
+      is a number here, never a name.</p>`);
+}
+
 /* EVERY ACCOUNT (engine/owneraccounts.listed). Ethan, 2026-11-05: "I should
    have a list of all accounts on the website in this section". And the owner,
    28 December 2026: "it just says account number 16, 15, 14. I want it to
@@ -223,6 +286,10 @@ const OD_LIST_SHOWN = 10;
 let _odAllOpen = false;
 const odSec = () => Date.now() / 1000;
 const OD_WEEK_S = 7 * 86400;
+let _odEt = null;
+// The site's day (Eastern) a time falls on, as the server says it.
+const odDayOf = (t) => (_odEt || (_odEt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit",
+  day: "2-digit" }))).format(new Date(Number(t) * 1000));
 const odPays = (a) => !!a.entitled && a.status === "active";
 const odTrial = (a) => !!a.entitled && a.status === "trialing";
 const odFails = (a) => a.status === "past_due" || a.status === "unpaid";
@@ -233,6 +300,7 @@ const odOnce = (a) => odSec() - Number(a.joined) > 86400 && (!a.seen || a.days =
 /* The list's filters, by what the list already shows of each account. */
 const OD_FILTERS = [["all", "All", () => true],
   ["new", "New", (a) => odIsNew(a)],
+  ["today", "Here today", (a) => !!a.seen && odDayOf(a.seen) === odDayOf(odSec())],
   ["paying", "Paying", odPays],
   ["trial", "On a trial", odTrial],
   ["ending", "Trial ends within 3 days", (a) => odTrial(a) && !!a.ends && a.ends - odSec() < 3 * 86400],
@@ -1685,7 +1753,7 @@ function odHTML(d) {
   const waiting = !!(d.reports && d.reports.open_n);
   const reps = odReportsHTML(d.reports);
   return `${odNeedsHTML(d.needs)}<section class="od-card od-who" id="od-who" aria-label="Who’s on now">${odWhoInner(d.now)}</section>
-    ${odHoursHTML(d.hours, d.prefs)}
+    ${odSeenHTML(d.seen)}${odHoursHTML(d.hours, d.prefs)}
     <section class="od-card od-acct" id="od-acct" aria-label="Accounts">${oaInner()}</section>
     ${odNoticeHTML(d.notice)}${waiting ? reps : ""}${odPicksHTML(d.picks)}${odTicketsHTML(d.tickets)}${odSportsHTML(d.sports)}${
       odMoneyHTML(d.money, d.usage, d.accounts, d.trend)}${odUsageHTML(d.usage)}${odRetentionHTML(d.retention)}${
@@ -1697,6 +1765,17 @@ function odHTML(d) {
       none of its counts. Who’s on now names only the members the Privacy Policy’s notice has reached who left “Show me in Who’s on now”
       on. ${_oa.acc && _oa.acc.names ? "Accounts names everybody who has an account, for support, the Terms and looking after memberships, and shows the rest of an account when you open it;"
         : "Accounts shows who an account is one at a time, for support and the Terms; the list of every account names each by its number alone, and"} everything else here is a count or the business’s own number.</p>`;
+}
+
+function odSeenDraw() {
+  const card = document.getElementById("od-seen");
+  if (!card || !_odLast) return;
+  // A keyboard stays where it was: on the day, or on the button that asks twice.
+  const was = card.contains(document.activeElement) ? document.activeElement.dataset : {};
+  card.outerHTML = odSeenHTML(_odLast.seen);
+  const back = was.odDay ? `[data-od-day="${was.odDay}"]` : was.odTell ? "[data-od-tell]" : "";
+  const el = back && document.querySelector(back);
+  if (el) el.focus({ preventScroll: true });
 }
 
 const OD_SOON_MS = 2000;
@@ -1833,6 +1912,23 @@ document.addEventListener("click", (e) => {
     oaAct(key);
     return;
   }
+  const dayOf = t && t.closest("[data-od-day]");
+  if (dayOf) { _odDay = dayOf.dataset.odDay; odSeenDraw(); return; }
+  const tell = t && t.closest("[data-od-tell]");
+  if (tell) {
+    // Emails to members: two taps to start, one to stop.
+    const on = tell.dataset.odTell === "1";
+    clearTimeout(_odTellTimer);
+    if (on && !_odTellArmed) {
+      _odTellArmed = true;
+      odSeenDraw();
+      _odTellTimer = setTimeout(() => { _odTellArmed = false; odSeenDraw(); }, 5000);
+      return;
+    }
+    _odTellArmed = false;
+    odPrefSet("tell_seen_days", on).then(() => odFill());
+    return;
+  }
   const chip = t && t.closest("[data-od-filter]");
   if (chip) { odShow(chip.dataset.odFilter || "all"); return; }
   const cp = t && t.closest("[data-od-copy]");
@@ -1891,6 +1987,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("toggle", (e) => {
   if (e.target && e.target.classList && e.target.classList.contains("od-hid")) _odHidOpen = e.target.open;
   if (e.target && e.target.classList && e.target.classList.contains("od-all")) _odAllOpen = e.target.open;
+  if (e.target && e.target.classList && e.target.classList.contains("od-tell")) _odTellOpen = e.target.open;
   if (e.target && e.target.classList && e.target.classList.contains("od-hrs-all")) _odHrsOpen = e.target.open;
   if (e.target && e.target.classList && e.target.classList.contains("od-run")) {
     if (!_odRunOpen) {           // the first toggle starts from what is open on the page now

@@ -12,7 +12,8 @@ tab made up for itself and forgets when it closes. The server keeps the
 latest of each for HERE_S seconds and then forgets it. It is never written
 to a disk or a database and does not outlive a restart; a tab that closes
 says so and is dropped at once. Nothing else: no address, no device, no
-clicks, nothing typed.
+clicks, nothing typed. (That a member was here today, and from when to when,
+is engine/seendays' own record, never which page.)
 
 WHO SEES IT. The site's own account, the verified handle Qellys_Book that
 only the owner's claim on the box can hand out (engine/socialfeed.claim),
@@ -95,6 +96,9 @@ def beat(tab, uid, view, detail="", now: float | None = None) -> bool:
         if len(_TABS) > MAX_TABS:
             for k in sorted(_TABS, key=lambda k: _TABS[k]["at"])[:len(_TABS) - MAX_TABS]:
                 _TABS.pop(k, None)
+    if uid:
+        from . import seendays
+        seendays.note(uid, t)                       # that they were here today; never the page
     return True
 
 
@@ -127,12 +131,13 @@ def is_site_account(conn, user_id) -> bool:
     return bool(prof.get("verified")) and str(prof.get("handle") or "").lower() == SITE_HANDLE.lower()
 
 
-def nameable(conn, uids, now: float | None = None) -> set:
+def nameable(conn, uids, now: float | None = None, notice: str | None = None) -> set:
     """Of these members, the ones the page may name: told of the change
-    (engine/policynotice) and not opted out (the `whoson` setting)."""
+    (engine/policynotice; `notice`, this page's own when not given) and not
+    opted out (the `whoson` setting)."""
     from . import accounts as A
     from . import policynotice as PN
-    ok = PN.may_count(conn, uids, now, notice=PN.WHOSON)
+    ok = PN.may_count(conn, uids, now, notice=notice or PN.WHOSON)
     out = set()
     for uid in ok:
         try:
