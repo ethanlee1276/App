@@ -54,6 +54,52 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 00:10 UTC · The main chat · the playoff pages, redrawn
+
+The owner: "Make the playoff charts look better. We can use better graphics on that page."
+
+- **What a user sees:** the whole bracket on one screen in the NFL, NBA, NHL and college football, on a phone too, the two sides
+  facing each other across a gold cup, drawing itself in once. The NFL page opens with who is in, who is racing and who is out,
+  and each club's chance of every seed. The NBA and NHL show each club's chances as bars in its colours. College football's is
+  the real twelve-team bracket with scores, our chance of each game still to play (members), and only the teams still in it.
+  College basketball's is four regions, the bubble with its cut, and each conference's race on a line that opens. The NBA Cup's
+  says who won each group and draws the final between East and West. "Just outside" names only clubs that can still get in.
+- **100% and "clinched" mean it everywhere now.** The NBA, NHL, NBA Cup, college football and March Madness pages say 100%, 0%,
+  "in" or "out" only of what is settled; until then the most is ">99%" and the least "<1%". The NFL page has done so since
+  this evening. The futures page's columns still show the run's own share.
+- **For the owner to run:** nothing.
+
+### 2026-12-29, 00:10 UTC · The main chat · the owner's desk: who needs you, who was here, and several accounts at once
+
+The owner: "I want a list of the account names that logged on each day, and I don't want the logons and all that to be
+tracking me", and "select one or more accounts from the account list".
+
+- **What the owner sees:** the site's own account, the founder's and the listed owners' are in none of the desk's counts, lists
+  or hourly alerts, and a browser the owner signs in on sends no visits. At the top, who needs the owner today: a failed payment,
+  a trial about to end, reports to answer, accounts made since the last look. "Who was here" is the last fourteen days with how
+  many members were on each. The list can be searched, filtered, put in order and downloaded, an open account has the next
+  one a tap away, and several can be chosen and promoted, signed out, suspended, left out of the counts or deleted at once.
+  Before anything happens a panel names every account it will touch and every one it will leave, with why.
+- **Names:** the list still says account numbers, because the Privacy Policy tells members it does. Opening an account shows who it is.
+  New words for that page are written and wait for the owner's yes; with them the list shows usernames and emails, a tick on
+  every row and "Select all".
+- **Known limits:** the owner's visits count once more on each of their browsers, until the first visit signed in after this. Past
+  hours and days stay as they were counted. The free sample report page (Codex's file) still counts the owner's view.
+- **For the owner to run:** nothing. Adding another owner account is done on the box: step JK in `docs/WHEN_YOU_ARE_HOME.md`.
+
+### 2026-12-29, 00:10 UTC · The main chat · the pages hold together on a phone and in the light theme
+
+The owner: "The site can use better graphics and animations ... better ways the site moves and scrolls".
+
+- **What a user sees:** "Get picks" and the update time are whole on every phone. The Live tab gives each bet its room, says it is
+  loading the moment it opens, draws once instead of jumping a screen, and puts each leg's game under its player. The Parlays
+  page starts on its first ticket: how a list is built is behind "How these are built". "Bet it" is a full-size button on a phone. No words
+  read through the top and bottom bars. The tabs on Parlays and Report Picks take one line. A started game says how its
+  line moved, where it said "unchanged". Every row of Rankings & standings names its team. The Pick of the Day reads over its
+  stadium in the light theme. Pick cards hold together on an iPad. A player's bars can be seen on the dark page. Small
+  controls answer a finger. Every page opens a little lighter, because the More menu's styles load with the menu.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 23:40 UTC · The main chat · fewer and better parlays, and picks that know who is already in
 
 The owner: "make sure everything is being done correctly and we're not putting out too many picks or parlays every day",
