@@ -197,6 +197,38 @@ function bpPostedHTML(at) {
   return `<p class="bp-posted${isNew ? " new" : ""}">${isNew ? "<b>New</b>" : ""}<span>Posted ${escapeHtml(bpNextWhen(t))}${
     since ? ` · ${since}` : ""}</span></p>`;
 }
+/* FACES, CRESTS AND A RING THAT FILLS TO THE CHANCE (28 December 2026; the owner: "The site can use better graphics").
+   The cards were words alone, a page of them one grey column. Each leg opens on its player, on the club's colour, in a
+   ring filled as far as our chance of the leg; the club's mark sits at the corner; the head wears the clubs' marks and
+   the whole ticket in a ring of its own. Every number a ring draws is printed beside it, so all of it is hidden from a
+   screen reader. A face or a mark that does not load leaves its initials on the club's colour. Written light (a disc and
+   an <img>, not visuals.js's drawn helmet): a Saturday's page holds some 300 legs over its five lists. */
+const bpRing = (p) => `<svg class="bp-ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/><circle cx="22" cy="22" r="20"
+  pathLength="100" stroke-dasharray="${Math.round(100 * Math.max(0, Math.min(1, Number(p) || 0)))} 100"/></svg>`;
+function bpDisc(cls, word, club, img) {
+  return `<span class="${cls}${img && img.up ? " art-on" : ""}" data-i="${escapeAttr(word)}" style="--club:${
+    escapeAttr(club.primary)};--ink:${idealText(club.primary)}">${img ? `<img alt="" ${img.attrs} data-onload="art-on" data-onerr="${
+    img.miss}">` : ""}</span>`;
+}
+const bpLogo = (code, sport, px) => {
+  const url = logoUrl(team(code, teamsForSport(sport)).id || code, sport, px);
+  return url ? { attrs: `src="${escapeAttr(url)}" loading="lazy" decoding="async"`, miss: "remove" } : null;
+};
+//: A club's mark: its logo, its code on its colour until that lands.
+const bpCrest = (code, sport, cls = "bp-crest", px = 28) =>
+  bpDisc(cls, String(code || "").slice(0, 3), team(code, teamsForSport(sport)), bpLogo(code, sport, px));
+function bpFaceHTML(l, sport) {
+  const shot = !storeArt() && l.headshot ? facePreview(l.headshot, 34) : "";
+  const img = shot ? Object.assign(faceImg(shot, l.headshot), { miss: "swapFull" }) : null;
+  return `<span class="bp-pic" aria-hidden="true">${bpRing(l.p)}${
+    bpDisc("bp-face", initials(l.player || l.team || ""), team(l.team, teamsForSport(sport)), img)}${
+    l.team && l.player ? bpCrest(l.team, sport, "bp-club", 18) : ""}</span>`;
+}
+const bpCrests = (codes, sport) => {
+  const own = [...new Set(codes.filter(Boolean))].slice(0, 3);
+  return own.length ? `<span class="bp-crests" aria-hidden="true">${own.map((c) => bpCrest(c, sport)).join("")}</span>` : "";
+};
+const bpDial = (p) => `<div class="bp-p"><span class="bp-dial">${bpRing(p)}<b>${bpPct(p)}</b></span><span>our chance</span></div>`;
 function bpCardHTML(row, n, kind, sport) {
   const { e, t, g, x } = row;
   const [away, home] = e.game.split("@");
@@ -210,17 +242,17 @@ function bpCardHTML(row, n, kind, sport) {
     ? (t.legs || []).reduce((a, l) => a + (Number(l.research) || 0), 0) : null;
   return `<article class="bp-card tier-${escapeAttr(e.tier)}">
     <div class="bp-head">
-      <span class="bp-rank" aria-label="Number ${n}">${n}</span>
+      <span class="bp-rank" aria-label="Number ${n}">${n}</span>${bpCrests([away, home], sport)}
       <div class="bp-game"><b>${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))}</b>
         <span>${escapeHtml([size, when].filter(Boolean).join(" · "))}</span></div>
-      <div class="bp-p"><b>${bpPct(t.joint)}</b><span>by our numbers</span></div>
+      ${bpDial(t.joint)}
     </div>
     ${bpPostedHTML((x || {}).posted_at)}
     <div class="bp-chips"><span class="bp-tier tier-${escapeAttr(e.tier)}">${escapeHtml(BP_TIER_WORD[e.tier] || "")}</span>${
       cls ? `<span class="bp-class ${escapeAttr(cls)}" title="${escapeAttr(t.class_why || "")}">${escapeHtml(BP_CLASS[cls])}</span>` : ""}${
       research != null ? `<span class="bp-research">Research ${research}</span>` : ""}${
       t.filled || t.stand_ins ? `<span class="bp-fill">A leg from beyond the report’s picks</span>` : ""}${bpMainsHTML(t)}</div>
-    <ol class="bp-legs">${(t.legs || []).map((l) => `<li>
+    <ol class="bp-legs">${(t.legs || []).map((l) => `<li>${bpFaceHTML(l, sport)}
       <span class="bp-leg-what">${bpLegWords(l)}${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
@@ -411,13 +443,13 @@ function bpSgpxCardHTML(row, n) {
   const at = going ? (t.legs || []).map((l) => _bpLegs.push(l) - 1) : [];
   return `<article class="bp-card">
     <div class="bp-head">
-      <span class="bp-rank" aria-label="Number ${n}">${n}</span>
+      <span class="bp-rank" aria-label="Number ${n}">${n}</span>${bpCrests((t.legs || []).map((l) => l.team), state.sport)}
       <div class="bp-game"><b>${escapeHtml(title)}</b><span>${escapeHtml(where)}</span></div>
-      <div class="bp-p"><b>${bpPct(t.joint)}</b><span>by our numbers</span></div>
+      ${bpDial(t.joint)}
     </div>
     ${bpPostedHTML(t.posted_at || e.posted_at)}
     ${!going && bpMainsHTML(t) ? `<div class="bp-chips">${bpMainsHTML(t)}</div>` : ""}
-    <ol class="bp-legs">${(t.legs || []).map((l, i) => `<li>
+    <ol class="bp-legs">${(t.legs || []).map((l, i) => `<li>${bpFaceHTML(l, state.sport)}
       <span class="bp-leg-what">${bpLegWords(l)}<span class="bp-leg-game">${escapeHtml(
         String(l.sgpx_game || "").replace("@", " at "))}${l.sgpx_early
           ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpLegGoneHTML(l)}</span>
@@ -489,7 +521,7 @@ function bpByGameHTML(d, sport) {
       const when = x.g ? whenLabel(x.g.date, x.g.kickoff) : "";
       return `<section class="bp-game-sec" aria-label="${escapeAttr(name)}">
         <h3 class="bp-game-h">${escapeHtml(name)} <span>${escapeHtml([when, plural(x.rows.length, "parlay")].filter(Boolean).join(" · "))}</span></h3>
-        ${x.rows.map((y, i) => bpCardHTML(y.r, i + 1, y.kind, sport)).join("")}
+        <div class="bp-grid">${x.rows.map((y, i) => bpCardHTML(y.r, i + 1, y.kind, sport)).join("")}</div>
       </section>`;
     }).join("")}`;
 }
@@ -511,7 +543,7 @@ function bpSectionHTML(rows, kind, sport, section) {
     return `<section class="bp-tier-sec tier-${k}" aria-label="${escapeAttr(title)}">
       <h3 class="bp-tier-h">${escapeHtml(title)} <span>${mine.length}</span></h3>
       <p class="bp-tier-words">${escapeHtml(words)}</p>
-      ${shown.map(([r, n]) => bpCardHTML(r, n, kind, sport)).join("")}
+      <div class="bp-grid">${shown.map(([r, n]) => bpCardHTML(r, n, kind, sport)).join("")}</div>
       ${shown.length < mine.length ? `<button type="button" class="btn more-picks bp-more" data-bp-all="${escapeAttr(key)}">Show all ${
         mine.length}</button>` : ""}
     </section>`;
@@ -600,7 +632,7 @@ async function renderBestParlays() {
   const sgpx = sg.length
     ? `<div class="bp-size-row" role="group" aria-label="SGPX parlay size">${sgChips}</div>
        ${bpHowHTML(`Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a ${startWord(state.sport).replace(" ", "-")} window’s tickets post once its games have posted their picks, the day’s with its first games and again from the later ones as games start. One book that has every leg first, then our chance of the whole ticket.`)}
-       ${sg.map((r, i) => bpSgpxCardHTML(r, i + 1)).join("")}`
+       <div class="bp-grid">${sg.map((r, i) => bpSgpxCardHTML(r, i + 1)).join("")}</div>`
     : sgGone > 0
     ? `<p class="bp-lead">Every SGPX parlay posted so far has had all its games start, so there is none to bet now. The Live tab follows them through their games; the Record has them after.${
       sgNext ? ` ${escapeHtml(sgNext)}.` : ""}</p>`
@@ -620,7 +652,7 @@ async function renderBestParlays() {
   const all = al.length
     ? `<div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>
        ${bpHowHTML(`Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier. Once a game’s tickets post, they stay as posted until it starts.`)}
-       ${alShown.map((x, i) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, i + 1) : bpCardHTML(x.r, i + 1, x.type, sport)).join("")}
+       <div class="bp-grid">${alShown.map((x, i) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, i + 1) : bpCardHTML(x.r, i + 1, x.type, sport)).join("")}</div>
        ${alShown.length < al.length ? `<button type="button" class="btn more-picks bp-more" data-bp-all="${escapeAttr(alKey)}">Show all ${
          al.length}</button>` : ""}`
     : "";
