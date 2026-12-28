@@ -1400,7 +1400,8 @@
         summary}</summary>${inner}</details>` : "";
     };
     const pickRows = (a, b) => picks.slice(a, b).map((p, i) => liveLegHTML(p, `${key}|p${i + a}`, { tags: pickTags(p) })).join("");
-    const ticketRows = (a, b) => tickets.slice(a, b).map((t, i) => liveTicketHTML(t, `${key}|${t.kind}${i + a}`)).join("");
+    const ranked = lostLast(tickets);
+    const ticketRows = (a, b) => ranked.slice(a, b).map(([t, i]) => liveTicketHTML(t, `${key}|${t.kind}${i}`)).join("");
     const picksHead = picks.length ? `<div class="grl-sub"><b>Picks</b><span class="mini">${picks.length}</span><span class="grl-sub-st">${
         escapeHtml(pickTally(picks, g.state === "final"))}</span></div>` : "";
     const parlaysHead = tickets.length ? `<div class="grl-sub"><b>Parlays</b><span class="mini">${tickets.length}</span><span class="grl-sub-st">${
@@ -1426,6 +1427,10 @@
       ${veiled ? `<p class="gr-note">You saved this game for later, so its bets wait with it: open the game to see them.</p>`
         : body}</div>`;
   }
+  /* A LOST PARLAY GOES TO THE BOTTOM OF ITS LIST (28 December 2026; the owner: "any parlays that have lost should always
+     be pushed too the bottom of the list"): [ticket, its posted place], the rest in the order they were posted. */
+  const lostLast = (tickets) => tickets.map((t, i) => [t, i])
+    .sort((a, b) => (a[0].state === "lost") - (b[0].state === "lost") || a[1] - b[1]);
   function liveTickets(doc, opts) {
     if (!doc || doc.locked || !(doc.tickets > 0 || doc.picks > 0)) return "";
     const head = `<div class="section-title">Game report bets, live
@@ -1480,8 +1485,9 @@
     const ts = (g && g.tickets) || [];
     if (!ts.length) return { html: "", n: 0, live: 0 };
     const rank = { live: 0, upcoming: 1 };
-    const all = ts.map((t, i) => [t, i]);
-    const going = all.filter(([t]) => t.phase !== "final").sort((a, b) => (rank[a[0].phase] || 0) - (rank[b[0].phase] || 0) || a[1] - b[1]);
+    const all = lostLast(ts);
+    const going = all.filter(([t]) => t.phase !== "final")
+      .sort((a, b) => (a[0].state === "lost") - (b[0].state === "lost") || (rank[a[0].phase] || 0) - (rank[b[0].phase] || 0) || a[1] - b[1]);
     const done = all.filter(([t]) => t.phase === "final");
     const open = (k, dflt) => (opts && typeof opts.open === "function" ? opts.open(k, dflt) : dflt);
     const show = (opts && opts.show) || going.length;
@@ -1525,7 +1531,7 @@
     // Before the start the game's page carries its report, parlays and all; the rail follows them from the start.
     if (!g || g.state === "upcoming" || !(g.tickets || []).length) return "";
     return `<div class="pbp-picks-head">Our report parlays<span class="mini">${g.tickets.length}</span></div>
-      <div class="grl grl-rail">${g.tickets.map((t, i) => liveTicketHTML(t, `${league}|${away}@${home}|${t.kind}${i}`)).join("")}</div>`;
+      <div class="grl grl-rail">${lostLast(g.tickets).map(([t, i]) => liveTicketHTML(t, `${league}|${away}@${home}|${t.kind}${i}`)).join("")}</div>`;
   }
   // parlayBet: the Best Parlays page's cards wear the same Bet it button (js/bestparlays.js, 21 November 2026).
   window.QBReport = { html, block, toText, teaser, gameTickets, slipCombine, liveTickets, liveGame, liveLeague, livePanel, liveSgpx,

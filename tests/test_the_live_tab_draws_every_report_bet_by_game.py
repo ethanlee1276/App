@@ -298,6 +298,26 @@ def test_the_finished_games_fold_under_one_line():
     assert _league({"locked": True, "tickets": 3, "picks": 8}) == "" and _league({}) == ""
 
 
+def test_a_lost_parlay_goes_to_the_bottom_of_its_list():
+    """28 December 2026; the owner, with a lost SGPX parlay over ones still going: "any parlays that have lost should
+    always be pushed too the bottom of the list". Whatever its games are doing, and the others keep their order."""
+    import re
+    def tick(n, state, phase="live"):
+        return {"title": f"T{n}", "kind": "twos", "state": state, "phase": phase, "words": "", "legs": []}
+    ts = [tick(1, "lost"), tick(2, "alive", "upcoming"), tick(3, "alive"), tick(4, "lost"), tick(5, "won")]
+    def seen(expr):
+        return re.findall(r"T\d", _node(STUBS + REPORT_JS + f"\nprocess.stdout.write(String({expr}));"))
+    sg = {"leagues": [{"league": "nfl", "games": [{"sgpx": True, "state": "live", "tickets": ts}]}]}
+    assert seen(f"window.QBReport.liveSgpx({json.dumps(sg)}, 'nfl', {{ show: 2 }}).html") == ["T3", "T5", "T2", "T1", "T4"]
+    over = {"leagues": [{"league": "nfl", "games": [{"sgpx": True, "state": "final", "tickets": [
+        tick(1, "lost", "final"), tick(2, "won", "final")]}]}]}
+    assert seen(f"window.QBReport.liveSgpx({json.dumps(over)}, 'nfl', {{ show: 2 }}).html") == ["T2", "T1"], "the finished"
+    game = {"leagues": [{"league": "nfl", "games": [{"away": "HOU", "home": "PIT", "state": "live", "tickets": ts}]}]}
+    want = ["T2", "T3", "T5", "T1", "T4"]
+    assert seen(f"window.QBReport.liveLeague({json.dumps(game)}, 'nfl', {{ show: 2 }})") == want, "a report's own"
+    assert seen(f"window.QBReport.liveGame({json.dumps(game)}, 'nfl', 'HOU', 'PIT')") == want, "a live game's page"
+
+
 def test_on_the_live_tab_a_game_shows_its_first_picks_and_folds_the_rest():
     """Ethan, 7 December 2026: "make them all in a compact menu that shows one or 2 then u gotta click down too see
     the rest of them". With ``show`` (the Live tab's LIVE_SHOW) a game draws its first picks and folds the rest with

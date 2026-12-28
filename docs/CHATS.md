@@ -54,6 +54,14 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 02:00 UTC · The main chat · a lost parlay goes to the bottom of its list
+
+The owner: "any parlays that have lost should always be pushed too the bottom of the list".
+
+- **What a user sees:** on the Live tab (SGPX and each game's own parlays), a live game's page and the Parlays page, a parlay
+  drops under the others as soon as one of its legs has missed. The rest keep their order.
+- **For the owner to run:** nothing.
+
 ### 2026-12-28, 01:21 UTC · The main chat · the Parlays page's live lines come sooner, and an opened parlay stays open
 
 The owner: the Parlays page took forever to load after the update. The page draws in 0.11 s at phone speed (0.09 s before);

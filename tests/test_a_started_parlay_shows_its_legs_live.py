@@ -117,6 +117,12 @@ def test_in_a_browser_the_legs_are_green_red_and_counting():
                 assert count["legs"][0][1:3] == ["Now 3 of 5.5needs 3 more", "55%"] and count["stands"] == "", count
                 assert len({won["legs"][0][3], lost["legs"][0][3], count["legs"][0][3]}) == 3, "three colours"
                 assert not open_["stands"] and all(not l[1] and not l[0] for l in open_["legs"]), open_
+                # A lost one is under every other (28 December 2026; the owner: "any parlays that have lost should always be
+                # pushed too the bottom of the list"), on each list it is on.
+                order = page.evaluate("""() => [...new Set([...document.querySelectorAll('.bp-card')].map((c) => c.parentElement))]
+                    .map((p) => [...p.children].filter((c) => c.matches('.bp-card')).map((c) => c.textContent.includes('Lost first')))
+                    .filter((l) => l.includes(true))""")
+                assert order and all(l[-1] and l.count(True) == 1 for l in order), order
                 shot = os.environ.get("QB_SHOT")
                 if shot:
                     page.locator('[data-subtab="sgpx"], [data-sub="sgpx"]').first.click(force=True)

@@ -348,7 +348,16 @@ function bpLiveTicket(legs) {
   if (n("lost")) return ["lost", "This parlay has lost."];
   return n("won") ? ["won", `${n("won")} of ${legs.length} legs in, still alive.`] : ["", ""];
 }
+/* A lost parlay goes under every other on its list (28 December 2026; the owner: "any parlays that have lost should
+   always be pushed too the bottom of the list"): 1 once the live read says a leg missed. The page is drawn again the
+   moment that is news (bpLive), and only then. */
+const bpLost = (t) => (bpGoing(t) && _rl.doc
+  && bpLiveTicket((t.legs || []).map((l) => bpLiveLeg(_rl.doc, state.sport, l)))[0] === "lost" ? 1 : 0);
+const bpLostKey = (d) => ["twos", "threes"].map((k) => bpSgpxRows(d, k).filter((r) => r.lost)
+  .map((r) => `${r.e.id || r.e.label}|${r.k}|${r.n}`).join()).join(";");
+let _bpLostDrawn = "";
 function bpLiveFill(host, doc, sport) {
+  if (state.data && bpLostKey(state.data) !== _bpLostDrawn) return renderBestParlays();
   host.querySelectorAll("[data-bp-live]").forEach((el) => {
     const x = bpLiveLeg(doc, sport, _bpLegs[Number(el.dataset.bpLive)] || {}), html = bpLiveLegHTML(x);
     if (!html || el._bpHtml === html) return;
@@ -383,10 +392,10 @@ function bpSgpxRows(d, size) {
   const rows = [];
   (((d || {}).sgpx || {}).slots || []).filter((e) => e && e.posted_at).forEach((e) => (BP_SGPX_KINDS[size] || []).forEach((k) =>
     (e[k] || []).forEach((t, i) => {
-      if ((t.legs || []).length >= 2 && !bpOver(d, t)) rows.push({ e, k, t, n: i + 1, going: bpGoing(t) ? 1 : 0 });
+      if ((t.legs || []).length >= 2 && !bpOver(d, t)) rows.push({ e, k, t, n: i + 1, going: bpGoing(t) ? 1 : 0, lost: bpLost(t) });
     })));
   const whole = (r) => ((r.t.one_book || {}).book ? 0 : 1);
-  return rows.sort((a, b) => a.going - b.going || whole(a) - whole(b) || Number(b.t.joint) - Number(a.t.joint));
+  return rows.sort((a, b) => a.lost - b.lost || a.going - b.going || whole(a) - whole(b) || Number(b.t.joint) - Number(a.t.joint));
 }
 function bpSgpxCardHTML(row, n) {
   const { e, k, t } = row;
@@ -438,7 +447,7 @@ function bpAllRows(d, size) {
   bpRows(d, size).forEach((r) => add(size, r));
   bpRows(d, "scorers").forEach((r) => { if (((r.t.legs || []).length === 2) === (size === "twos")) add("scorers", r); });
   bpSgpxRows(d, size).forEach((r) => add("sgpx", r));
-  return rows.sort((a, b) => (a.r.going || 0) - (b.r.going || 0) || a.whole - b.whole || b.joint - a.joint);
+  return rows.sort((a, b) => (a.r.lost || 0) - (b.r.lost || 0) || (a.r.going || 0) - (b.r.going || 0) || a.whole - b.whole || b.joint - a.joint);
 }
 
 /* GAME BY GAME (14 December 2026; the owner: "It feels like the game parlays are kind of in a bunch of different spots
@@ -524,6 +533,7 @@ async function renderBestParlays() {
   const sub = document.getElementById("bestparlays-sub");
   _bpBet = [];
   _bpLegs = [];
+  _bpLostDrawn = bpLostKey(d);
   if (d.locked && d.locked.game_parlays) {
     host.innerHTML = memberLockHTML("The best parlays are for members", "Every parlay our game reports posted, and the SGPX "
       + "tickets that join the best picks across games, ranked best to worst, with its legs, our chance and the one book that "
