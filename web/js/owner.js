@@ -47,7 +47,7 @@ function odAgo(s) {
 const odTile = (v, k, tone) => `<div class="od-tile${tone ? ` ${tone}` : ""}"><b>${v}</b><span>${k}</span></div>`;
 const odRow = (k, v, tone) => `<li><span>${k}</span><b${tone ? ` class="${tone}"` : ""}>${v}</b></li>`;
 const odCard = (title, body, more) => `<section class="od-card"><h2 class="od-h">${title}${more || ""}</h2>${body}</section>`;
-const odErr = (sec) => (sec && sec.error ? `<p class="od-note">Could not read this part: ${escapeHtml(sec.error)}</p>` : "");
+const odErr = (sec) => (sec && sec.pending ? `<p class="od-note">Adding this up…</p>` : sec && sec.error ? `<p class="od-note">Could not read this part: ${escapeHtml(sec.error)}</p>` : "");
 
 /* Signups a day for two weeks, as bars: today's on the right. */
 function odBars(days) {
@@ -1374,6 +1374,9 @@ function odHTML(d) {
       Terms; the list of every account names each by its number alone, and everything else here is a count or the business’s own number.</p>`;
 }
 
+const OD_SOON_MS = 2000;
+let _odSoon = 0;
+
 async function odFill() {
   const host = document.getElementById("owner-body");
   if (!host || _odBusy) return;
@@ -1390,6 +1393,9 @@ async function odFill() {
     }
     const d = await r.json();
     _odLast = d;
+    // The slow cards are on their way (engine/ownerdesk SLOW): ask again in a moment, not in a minute.
+    clearTimeout(_odSoon);
+    if (d.again) _odSoon = setTimeout(() => { if (state.view === "owner" && document.visibilityState !== "hidden") odFill(); }, OD_SOON_MS);
     host.innerHTML = odHTML(d);
     const sub = document.getElementById("owner-sub");
     if (sub && typeof tzTime === "function") {

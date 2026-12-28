@@ -167,7 +167,7 @@ def test_the_minutes_push_pass_runs_it():
     pm = READ("engine", "pushmine.py")
     assert '"owner": 0.0' in pm and "_oa.alerts_pass(conn, now=t, data_dir=Path(web) / \"data\")" in pm
     od = READ("engine", "ownerdesk.py")
-    assert '"needs": _section(_needs, h, t)' in od and '"alerts": _section(_alerts, conn)' in od
+    assert 'needs=_section(_needs, h, t)' in od and '"alerts": _section(_alerts, conn)' in od
 
 
 if __name__ == "__main__":

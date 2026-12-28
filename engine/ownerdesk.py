@@ -45,6 +45,7 @@ import json
 import os
 import shutil
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -336,26 +337,40 @@ def picks(lconn, now: float | None = None, record_path: Path | None = None) -> d
     """Today's board by book (journaled, settled, units) and the record's headline."""
     day = _day(now)
     books = []
+    # One read of the journal for every book: it has no index by day, and a read a book was five of them.
+    by_cat = {c[0]: c[1:] for c in lconn.execute(
+        "SELECT category, COUNT(*), SUM(status='won'), SUM(status='lost'), SUM(status='push'), SUM(status='open'), "
+        "COALESCE(SUM(pnl_units), 0) FROM bets WHERE game_day=? GROUP BY category", (day,)).fetchall()}
     for name, cats in BOOKS:
-        marks = ",".join("?" * len(cats))
-        r = lconn.execute(f"SELECT COUNT(*), SUM(status='won'), SUM(status='lost'), SUM(status='push'), "
-                          f"SUM(status='open'), COALESCE(SUM(pnl_units), 0) FROM bets "
-                          f"WHERE game_day=? AND category IN ({marks})", (day, *cats)).fetchone()
-        if r[0]:
+        r = [sum(x or 0 for x in col) for col in zip(*(by_cat[c] for c in cats if c in by_cat))]
+        if r:
             books.append({"book": name, "n": r[0], "won": r[1] or 0, "lost": r[2] or 0, "push": r[3] or 0,
                           "open": r[4] or 0, "units": round(r[5] or 0.0, 2)})
     open_all = lconn.execute("SELECT COUNT(*) FROM bets WHERE status='open'").fetchone()[0]
     out = {"day": day, "books": books, "open": open_all}
-    try:
-        rec = json.loads((record_path or ROOT / "web" / "data" / "record.json").read_text(encoding="utf-8"))
-        o = rec.get("overall") or {}
-        ls = rec.get("longshots") or {}
-        out["record"] = {"wins": o.get("wins"), "losses": o.get("losses"), "units": o.get("net_units"),
-                         "roi": o.get("roi"), "since": rec.get("record_epoch"), "built": rec.get("generated_at"),
-                         "longshots": {"wins": ls.get("wins"), "losses": ls.get("losses"), "units": ls.get("net_units")}}
-    except (OSError, ValueError):
-        out["record"] = None
+    out["record"] = _record_head(Path(record_path or ROOT / "web" / "data" / "record.json"))
     return out
+
+
+_RECORD: dict = {}
+
+
+def _record_head(p: Path) -> dict | None:
+    """The record's headline off a file of megabytes, read again only when it changes; the headline alone is kept."""
+    try:
+        st = p.stat()
+        key = (str(p), st.st_size, st.st_mtime)
+        if _RECORD.get("key") != key:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            o = rec.get("overall") or {}
+            ls = rec.get("longshots") or {}
+            _RECORD.update(key=key, head={
+                "wins": o.get("wins"), "losses": o.get("losses"), "units": o.get("net_units"),
+                "roi": o.get("roi"), "since": rec.get("record_epoch"), "built": rec.get("generated_at"),
+                "longshots": {"wins": ls.get("wins"), "losses": ls.get("losses"), "units": ls.get("net_units")}})
+        return dict(_RECORD["head"])
+    except (OSError, ValueError):
+        return None
 
 
 # --- the box ------------------------------------------------------------------
@@ -729,10 +744,14 @@ def sports(lconn, now: float | None = None) -> list:
     settled = "status IN ('won','lost','push')"
     q = (f"SELECT sport, category, game_day, COUNT(*), SUM(status='won'), SUM(status='lost'), SUM(status='push'), "
          f"SUM(status='open'), COALESCE(SUM(CASE WHEN {settled} THEN pnl_units END), 0), "
-         f"COALESCE(SUM(CASE WHEN {settled} THEN stake_units END), 0) FROM bets WHERE game_day >= ? "
+         f"COALESCE(SUM(CASE WHEN {settled} THEN stake_units END), 0), MAX(ts) FROM bets WHERE game_day >= ? "
          f"GROUP BY sport, category, game_day")
     acc: dict = {}
-    for sport, cat, gd, n, w, lo, pu, op, u, st in lconn.execute(q, (d30,)).fetchall():
+    last: dict = {}
+    for sport, cat, gd, n, w, lo, pu, op, u, st, ts in lconn.execute(q, (d30,)).fetchall():
+        sp = str(sport or "?").lower()
+        if ts is not None and (last.get(sp) is None or ts > last[sp]):
+            last[sp] = ts
         book = book_of.get(cat)
         if not book:
             continue
@@ -753,8 +772,6 @@ def sports(lconn, now: float | None = None) -> list:
             c["p30"] += pu or 0
             c["u30"] += float(u or 0)
             c["s30"] += float(st or 0)
-    last = {str(s or "?").lower(): ts for s, ts in lconn.execute(
-        "SELECT sport, MAX(ts) FROM bets WHERE game_day >= ? GROUP BY sport", (d30,)).fetchall()}
     out = []
     for sp, books in acc.items():
         rows = []
@@ -1163,32 +1180,95 @@ def switches() -> list:
     return out
 
 
-def desk(conn, lconn=None, now: float | None = None) -> dict:
-    """The whole desk; ``lconn`` is the ledger's connection (None: opened here)."""
+#: THE DESK OPENS AT ONCE (the owner, 28 December 2026: "The owners desk is super slow too load"). The live site's own
+#: timing had its slowest answer at 6.1 seconds, and the page is blank until every section is in. These sections read
+#: the whole bet journal or the box's logs, so they are worked out on a thread of their own and the last ones kept; the
+#: rest (accounts, money, tickets, the room, the switches) is read fresh every time, so a button's work always shows.
+SLOW = ("health", "picks", "sports", "usage", "morning")
+#: How long an answer waits for them: a quick box sends one whole answer.
+SLOW_WAIT_S = 0.4
+#: Kept ones this old are worked out again; past the second, the page is told to ask again soon.
+SLOW_FRESH_S = 45
+SLOW_OLD_S = 180
+_SLOW: dict = {}
+_SLOW_LOCK = threading.Lock()
+_NO_LEDGER = {"error": "the ledger is not readable"}
+
+
+def _slow_sections(conn, lconn, t: float) -> dict:
+    return {"health": _section(health, t), "usage": _section(usage, t), "morning": _section(morning, conn, lconn, t),
+            "picks": _section(picks, lconn, t) if lconn is not None else dict(_NO_LEDGER),
+            "sports": _section(_sports, lconn, t) if lconn is not None else dict(_NO_LEDGER)}
+
+
+def _open_ledger():
     from . import ledger as L
+    try:
+        return L.connect()
+    except Exception:                                        # noqa: BLE001 — the desk opens without its journal
+        return None
+
+
+def _slow_run(key: tuple) -> None:
+    """Work the slow sections out on connections of this thread's own, and keep them."""
+    from . import accounts as A
+    conn = lconn = None
+    try:
+        conn, lconn = A.connect(key[0]), _open_ledger()
+        got = _slow_sections(conn, lconn, time.time())
+    except Exception as exc:                                 # noqa: BLE001 — said on each card, asked again next time
+        got = {k: {"error": f"{type(exc).__name__}: {str(exc)[:160]}"} for k in SLOW}
+    finally:
+        for c in (conn, lconn):
+            if c is not None:
+                c.close()
+    with _SLOW_LOCK:
+        _SLOW.update(key=key, at=time.time(), got=got, thread=None)
+
+
+def _slow_kept(conn) -> tuple[dict, bool]:
+    """``(sections, ask again soon)``: the kept ones, with a fresh round started when they are not new."""
+    from . import ledger as L
+    key = (str(conn.execute("PRAGMA database_list").fetchone()[2]), str(L.DEFAULT_DB))
+    with _SLOW_LOCK:
+        mine = _SLOW.get("key") == key
+        th = _SLOW.get("thread")
+        if th is None and not (mine and time.time() - _SLOW["at"] < SLOW_FRESH_S):
+            th = _SLOW["thread"] = threading.Thread(target=_slow_run, args=(key,), name="owner-desk", daemon=True)
+            th.start()
+    if th is not None:
+        th.join(SLOW_WAIT_S)
+    with _SLOW_LOCK:
+        if _SLOW.get("key") != key:
+            return {k: {"error": "pending", "pending": True} for k in SLOW}, True
+        return dict(_SLOW["got"]), time.time() - _SLOW["at"] > SLOW_OLD_S
+
+
+def desk(conn, lconn=None, now: float | None = None) -> dict:
+    """The whole desk; ``lconn`` is the ledger's connection (None: opened here). With neither a ledger nor a time given
+    (the site's own call) the slow sections are the kept ones, and ``again`` says fresher ones are on the way."""
     t = time.time() if now is None else float(now)
     own = lconn is None
     if own:
-        try:
-            lconn = L.connect()
-        except Exception:                                    # noqa: BLE001
-            lconn = None
+        lconn = _open_ledger()
     try:
-        h = _section(health, t)
-        return {"at": t, "day": _day(t), "now": _section(right_now, t), "accounts": _section(accounts, conn, t),
-                "money": _section(money, conn, t),
-                "picks": _section(picks, lconn, t) if lconn is not None else {"error": "the ledger is not readable"},
-                "tickets": (_section(tickets, lconn, t) if lconn is not None
-                            else {"error": "the ledger is not readable"}),
-                "health": h, "needs": _section(_needs, h, t), "alerts": _section(_alerts, conn),
-                "community": _section(community, conn, t), "reports": _section(reports, conn),
-                "switches": _section(switches), "notice": _section(_notice),
-                "usage": _section(usage, t), "hours": _section(_hours, conn, t), "trend": _section(_trend, conn, t),
-                "retention": _section(retention, conn, t), "prefs": _section(prefs),
-                "morning": _section(morning, conn, lconn, t), "run_next": _section(run_next),
-                "weekly": h.get("weekly") if isinstance(h, dict) else None,
-                "sports": (_section(_sports, lconn, t) if lconn is not None
-                           else {"error": "the ledger is not readable"})}
+        out = {"at": t, "day": _day(t), "now": _section(right_now, t), "accounts": _section(accounts, conn, t),
+               "money": _section(money, conn, t),
+               "tickets": _section(tickets, lconn, t) if lconn is not None else dict(_NO_LEDGER),
+               "alerts": _section(_alerts, conn),
+               "community": _section(community, conn, t), "reports": _section(reports, conn),
+               "switches": _section(switches), "notice": _section(_notice),
+               "hours": _section(_hours, conn, t), "trend": _section(_trend, conn, t),
+               "retention": _section(retention, conn, t), "prefs": _section(prefs), "run_next": _section(run_next)}
+        slow, again = _slow_kept(conn) if own and now is None else (_slow_sections(conn, lconn, t), False)
+        h = slow["health"]
+        out.update(slow, again=again, needs=_section(_needs, h, t),
+                   weekly=h.get("weekly") if isinstance(h, dict) else None)
+        if h.get("pending"):
+            # The cards drawn off the health section wait with it.
+            out["weekly"] = h
+            out["health"] = dict(h, **{k: h for k in ("backups", "security", "mail")})
+        return out
     finally:
         if own and lconn is not None:
             try:

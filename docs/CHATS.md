@@ -54,6 +54,17 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-28, 00:35 UTC · The main chat · the owner's desk opens at once
+
+The owner: "The owners desk is super slow too load". The live heartbeat had its slowest answer at 6.1 seconds.
+
+- **What the owner sees:** the desk draws straight away. Today's picks, each sport, the site's health, the usage counts
+  and the morning line show the last ones worked out (or "Adding this up…" after a restart) and fill in on their own.
+- **How:** those sections run on a thread of their own and are kept (engine/ownerdesk `SLOW`). The rest is read fresh,
+  so a button's work still shows. The journal is read 4 times a round, not 9, and record.json only when it changes.
+- **Measured here** on 60,000 bets: 348 to 185 ms the first time, 199 to 4 ms after.
+- **For the owner to run:** nothing.
+
 ### 2026-12-27, 22:44 UTC · The main chat · a promo code box on the sign-up form
 
 The owner: "have it to where you can put the promo code in the settings and on the paywall page where you first start to

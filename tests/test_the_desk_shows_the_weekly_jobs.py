@@ -183,7 +183,7 @@ def test_a_box_without_a_round_or_a_lab_page_leaves_that_part_out():
     assert w == {"jobs": [], "deep": None, "lab": None}, w
     src = READ("engine", "ownerdesk.py")
     assert 'out["weekly"] = _section(weekly, t)' in src, "health carries it through its per-section guard"
-    assert '"weekly": h.get("weekly") if isinstance(h, dict) else None' in src, "the desk reads it from there"
+    assert 'weekly=h.get("weekly") if isinstance(h, dict) else None' in src, "the desk reads it from there"
 
 
 def test_a_file_is_read_again_only_when_it_changes():
