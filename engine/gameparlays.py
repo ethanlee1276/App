@@ -3615,16 +3615,24 @@ def attach_ranked(board: dict, sport: str) -> None:
 
 
 # --- one game ---------------------------------------------------------------------------------
-def card(t: dict, n: int, kind: str, sport: str = "") -> dict:
+def numbered(tickets) -> list:
+    """[(its number, ticket)] of one kind, as `card` titles them: 1, 2, 3 — and none ("") for the only one there is
+    (28 December 2026, when a game went to one of each: "Three-leg parlay 1" promises a second)."""
+    many = list(tickets or [])
+    return [(i if len(many) > 1 else "", t) for i, t in enumerate(many, 1)]
+
+
+def card(t: dict, n, kind: str, sport: str = "") -> dict:
     """One ticket as the report and the Parlays page draw it: a title, the
     price line, each leg in words with its price and why, the script it
-    needs, how the legs link, the backups and the caveats."""
+    needs, how the legs link, the backups and the caveats. ``n`` is its
+    number among its kind, "" where it is the only one (`numbered`)."""
     joint = float(t.get("joint") or 0)
     # ONE NAME FOR A TICKET EVERYWHERE (step ACG): "Three-leg parlay 1" on the report, the Live tab, Report
     # Picks and the Record alike, beside "Two-leg parlay 1" and "Touchdown pair 1".
     head = (f"Three-leg parlay {n}" if kind == "three" else f"Two-leg parlay {n}" if kind == "two"
             else f"Three-leg {SCORER_WORDS.get(sport, 'scorer')} parlay {n}" if is_td3(t)
-            else f"{SCORER_WORDS.get(sport, 'Scorer').capitalize()} pair {n}")
+            else f"{SCORER_WORDS.get(sport, 'Scorer').capitalize()} pair {n}").strip()
     # The legs-unrelated chance only where it differs from ours (a link counted,
     # `link_weight`): said beside an equal number it is the same number twice.
     indep = float(t.get("independent") or 0)

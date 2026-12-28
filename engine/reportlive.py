@@ -264,7 +264,8 @@ def game_tickets(sport: str, g: dict, fast_dir=None, now: float | None = None, p
     for key, kind in LISTS:
         for i, t in enumerate(g.get(key) or []):
             # Numbered among its own size: a game's three-leg touchdown parlays follow its pairs.
-            n = 1 + (sum(GP.is_td3(o) == GP.is_td3(t) for o in g[key][:i]) if key == "scorers" else i)
+            like = [GP.is_td3(o) == GP.is_td3(t) for o in g[key]] if key == "scorers" else [True] * len(g[key])
+            n = 1 + sum(like[:i]) if sum(like) > 1 else ""      # the only one of its kind has no number (GP.numbered)
             raw = [l for l in (t or {}).get("legs") or [] if isinstance(l, dict)]
             if not raw:
                 continue

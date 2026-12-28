@@ -181,7 +181,7 @@ def test_the_pages_carry_the_kind():
     assert 'const title = kind === "three" ? `Three-leg parlay ${n}` : kind === "two" ? `Two-leg parlay ${n}`' in report
     assert '${(tix.scorers || []).length ? "Parlays and pairs" : "Parlays"}' in reportpicks
     gr = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
-    assert '("twos", "Best two-leg parlay", likeliest)' in gr and '_h("Two-leg parlays")' in gr
+    assert '("twos", "Best two-leg parlay", likeliest)' in gr and '_h(many(twos, "Two-leg parlay"))' in gr
     from engine import askbot
     said = " ".join(t["description"] for t in askbot.TOOLS if t["name"] == "our_picks")
     assert "three three-leg and three two-leg player-prop parlays" in said, said

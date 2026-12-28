@@ -241,7 +241,7 @@ def test_hockey_reads_its_own_box_and_every_league_is_one_snapshot():
         doc = RL.snapshot(boards, base, now)
         assert [x["league"] for x in doc["leagues"]] == ["nba", "nhl"], "a league with nothing followed is left out"
         pair = doc["leagues"][1]["games"][0]["tickets"][0]
-        assert pair["title"] == "Goal scorer pair 1" and pair["kind"] == "scorers"
+        assert pair["title"] == "Goal scorer pair" and pair["kind"] == "scorers", "the only one: no number (28 December)"
         mcdavid, kadri = pair["legs"]
         assert mcdavid["result"] == "won" and mcdavid["line"] == 0.5 and mcdavid["current"] == 1.0
         assert kadri.get("note") == "not in the box score yet" and "result" not in kadri
@@ -386,7 +386,7 @@ def test_the_live_tab_draws_each_game_ticket_and_leg():
     assert '<span class="grl-chip lost">Missed</span>' in two
     # A scorer's leg has no "of 0.5" and no bar; a player not in the box yet says so.
     pair = html.split('<div class="grl-t s-')[3]
-    assert "<b>Goal scorer pair 1</b>" in pair and 'data-tick-v="1">1</b></span></div>' in pair
+    assert "<b>Goal scorer pair</b>" in pair and 'data-tick-v="1">1</b></span></div>' in pair
     assert '<div class="grl-leg-m"><span class="grl-need quiet">not in the box score yet</span></div>' in pair
     assert "of 0.5" not in pair
     for bad in ("undefined", "NaN", "[object", "null"):
