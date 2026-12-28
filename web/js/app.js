@@ -16298,6 +16298,12 @@ function subtabbedDOM(view, host, groups) {
   };
   const live = groups.filter((g) => g[3].some((id) =>
     filled(document.getElementById(id))));
+  // A room whose zones the home deck has all adopted is empty here, at the
+  // foot of Picks: its line says where they are (the group's fifth item).
+  const says = (g) => (g[4] && g[3].every((id) => {
+    const el = document.getElementById(id);
+    return !filled(el) || el.closest("#home-deck");
+  }) ? g[4] : g[2]) || "";
 
   const bar = wrap.querySelector(".subnav");
   // Rule 2: one room means no bar. The page then behaves exactly as it
@@ -16311,10 +16317,10 @@ function subtabbedDOM(view, host, groups) {
             type="button" data-subtab="${escapeAttr(g[0])}"
             aria-selected="${g[0] === active}"
             tabindex="${g[0] === active ? "0" : "-1"}"
-            title="${escapeAttr(g[2] || "")}">${escapeHtml(g[1])}</button>`)
+            title="${escapeAttr(says(g))}">${escapeHtml(g[1])}</button>`)
     .join("");
   const hintEl = wrap.querySelector(".subnav-hint");
-  hintEl.textContent = (live.find((g) => g[0] === active) || [])[2] || "";
+  hintEl.textContent = live.filter((g) => g[0] === active).map(says).join("");
   host.querySelectorAll(":scope > .subgroup").forEach((p) => {
     const on = live.some((g) => g[0] === p.dataset.subgroup);
     // An empty room's panel is hidden, never removed: its elements are
@@ -16454,7 +16460,8 @@ const REC_ROOMS = [
     // Picks page and the performance panel was removed (Ethan's crossed-out
     // screenshots) — the home is the one Most Likely board and the reads.
     "likely-top", "scan-top",
-    "empty-slate"]],
+    "empty-slate"],
+   "it is all above; Watchlists has rest, incentives, form and injuries"],
   ["gamebets", "Game bets",
    "moneyline, spread and total edges from the team model",
    ["gamebets-title", "gamebets"]],

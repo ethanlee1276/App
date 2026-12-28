@@ -174,7 +174,7 @@ def test_the_empty_room_is_ethans_render():
     assert 'askIcon("clip", 22)' in form and 'askIcon("plane", 22)' in form
     # Shorter since 2026-10-27, so it sits on one line of a phone's box
     # instead of running to a clipped second.
-    assert 'placeholder="Ask about a player, game or bet"' in form
+    assert 'placeholder="Ask about a game or bet"' in form
     assert re.search(r"\.ask-clip \{[^}]*border-right: var\(--hairline\) solid var\(--border\)", CSS), "the divider"
     assert re.search(r"\.ask-send \{[^}]*background: var\(--gold\); color: var\(--brand-ink\)", CSS)
     assert ".ask-send:disabled { cursor: default; }" in CSS, "gold even before anything is typed, as drawn"

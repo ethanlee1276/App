@@ -778,7 +778,7 @@ function renderAsk() {
       ${askLocked() ? askLockedHTML() : `<form class="ask-form" id="ask-form">
         <button type="button" class="ask-clip" data-ask-clip aria-label="Attach a pick or a parlay screenshot"
           aria-controls="ask-attach" aria-expanded="false">${askIcon("clip", 22)}</button>
-        <textarea id="ask-input" rows="1" maxlength="400" placeholder="Ask about a player, game or bet"
+        <textarea id="ask-input" rows="1" maxlength="400" placeholder="Ask about a game or bet"
           aria-label="Your question"${a.busy ? " disabled" : ""}></textarea>
         <button class="ask-send" type="submit" aria-label="Send" disabled>${askIcon("plane", 22)}</button>
       </form>`}
