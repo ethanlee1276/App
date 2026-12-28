@@ -12,25 +12,30 @@ meets 5 at the higher seed; the divisional round reseeds (1 meets the lowest
 seed left); the conference title games are at the higher seed and the Super
 Bowl is neutral.
 
-TIEBREAKERS, AS FAR AS THE SCHEDULE TELLS THEM. A tie in win percentage
-(a tie game counts half a win) is broken by the NFL's own first steps, in
-order, and then by our rating, which stands in for the steps a schedule
-cannot answer cheaply (common games, strength of victory and of schedule,
-points). Stated, not hidden:
+TIEBREAKERS, THE LEAGUE'S OWN STEPS AS FAR AS RESULTS TELL THEM (all of them
+since 28 December 2026; before that common games and the two strength steps
+were missing, and three clubs level did not start again when one dropped out).
+A tie in win percentage (a tie game counts half a win) is broken by, in order:
 
-  * two clubs in a division: head-to-head, division record, conference
-    record;
-  * three or more in a division: head-to-head among them, division record,
-    conference record;
-  * any other two (a wild card, or seeding division winners): head-to-head
-    when they met, conference record;
-  * any other three or more: a head-to-head sweep (one beat all the others,
-    or lost to all of them), conference record; and before any of it, only
-    the highest-ranked club of each division can be chosen, as the league
+  * in a division: head-to-head among them, division record, common games,
+    conference record, strength of victory, strength of schedule;
+  * a wild card, or seeding division winners: head-to-head (two clubs that
+    met; three or more only if one beat all the others or lost to all of
+    them), conference record, common games (four or more), strength of
+    victory, strength of schedule; and before any of it, only the
+    highest-ranked club of each division can be chosen, as the league
     eliminates the rest first.
 
-When one club of a multi-club tie is chosen, the others start the steps
-again, two-club or multi-club — the league's own restart.
+A step that leaves some of them level drops the others and starts again with
+those left; when one is chosen, the rest start again without it: the league's
+own restarts. What is still level after that is points in the league's rules
+and OUR RATING here, since a game not played yet has no score. Stated, not
+hidden.
+
+CLINCHED IS PROVED, NEVER DRAWN (engine/clinch, 28 December 2026). The share
+of our 10,000 seasons a club got in on is a chance, and a chance is not a
+clinch: only a club no way the games left can go keeps out reads 100%, and
+only one no way gets in reads 0%.
 
 OURS AND NOT OURS. The standings and the seeds if it ended today are facts
 off the schedule's results, and free. The chances, each game left at our
@@ -52,6 +57,7 @@ import math
 import random
 from collections import defaultdict
 
+from . import clinch as CL
 from . import futures as FU
 from .divisions import MAPS, canonical
 
@@ -68,6 +74,8 @@ SWING_FLOOR = 0.03
 SWING_MIN_SIMS = 150
 #: The teams just outside the seven, listed under "If it ended today".
 HUNT_SHOWN = 4
+#: Common games count for a wild card (and seeding division winners) from this many; in a division, from any.
+COMMON_MIN = 4
 EPS = 1e-9
 
 
@@ -126,13 +134,18 @@ class _Table:
         self.pf, self.pa = [0.0] * n, [0.0] * n
         self.h2h = defaultdict(float)          # (i, j): i's points against j (a win 1, a tie ½)
         self.met = defaultdict(int)            # (i, j): games they played
+        self.beat = defaultdict(int)           # (i, j): times i beat j
+        #: What is asked when head-to-head and the records leave clubs level: engine/clinch puts its own here, since a
+        #: tie it cannot settle has to be tried both ways. None: strength of victory, of schedule, then our rating.
+        self.level = None
 
     def copy(self):
         c = _Table.__new__(_Table)
-        c.n, c.conf, c.div, c.net = self.n, self.conf, self.div, self.net
+        c.n, c.conf, c.div, c.net, c.level = self.n, self.conf, self.div, self.net, self.level
         for k in ("w", "l", "t", "dw", "dl", "dt", "cw", "cl", "ct", "pf", "pa"):
             setattr(c, k, list(getattr(self, k)))
         c.h2h, c.met = defaultdict(float, self.h2h), defaultdict(int, self.met)
+        c.beat = defaultdict(int, self.beat)
         return c
 
     def add(self, h, a, hs, as_):
@@ -160,6 +173,19 @@ class _Table:
         self.h2h[(a, h)] += 1.0 - pts_h
         self.met[(h, a)] += 1
         self.met[(a, h)] += 1
+        if hs != as_:
+            self.beat[(h, a) if hs > as_ else (a, h)] += 1
+
+    def draw(self, i, j):
+        """A tie with no score: half a win each."""
+        for x in (i, j):
+            self.t[x] += 1
+            self.dt[x] += self.div[i] == self.div[j]
+            self.ct[x] += self.conf[i] == self.conf[j]
+        self.h2h[(i, j)] += 0.5
+        self.h2h[(j, i)] += 0.5
+        self.met[(i, j)] += 1
+        self.met[(j, i)] += 1
 
     def win(self, wi, li):
         """A drawn result: no scores, no ties."""
@@ -176,6 +202,7 @@ class _Table:
         self.h2h[(wi, li)] += 1.0
         self.met[(wi, li)] += 1
         self.met[(li, wi)] += 1
+        self.beat[(wi, li)] += 1
 
     @staticmethod
     def _pct(w, l, t):
@@ -191,43 +218,87 @@ class _Table:
     def cpct(self, i):
         return self._pct(self.cw[i], self.cl[i], self.ct[i])
 
+    def common(self, pool) -> dict:
+        """{club: (its win percentage against the clubs every one of ``pool`` has met, games)}."""
+        shared = [j for j in range(self.n) if j not in pool and all(self.met.get((i, j)) for i in pool)]
+        out = {}
+        for i in pool:
+            n = sum(self.met[(i, j)] for j in shared)
+            out[i] = (sum(self.h2h[(i, j)] for j in shared) / n if n else 0.0, n)
+        return out
+
+    def strength(self, i, beaten: bool) -> float:
+        """The combined win percentage of the clubs it beat (``beaten``: strength of victory) or met (of schedule),
+        each counted as often as it beat or met them, off records that include those games, as the league's do."""
+        src = self.beat if beaten else self.met
+        pts = games = 0.0
+        for j in range(self.n):
+            k = src.get((i, j), 0)
+            if k:
+                pts += k * (self.w[j] + 0.5 * self.t[j])
+                games += k * (self.w[j] + self.l[j] + self.t[j])
+        return pts / games if games else 0.0
+
     def record(self, i, kind=""):
         w, l, t = (getattr(self, kind + "w")[i], getattr(self, kind + "l")[i], getattr(self, kind + "t")[i])
         return f"{w}-{l}" + (f"-{t}" if t else "")
 
 
 # --- the tiebreakers ------------------------------------------------------------------
-def _two(a, b, tb, same_div):
-    """Two clubs: head-to-head, (in a division) division record, conference
-    record, then our rating."""
-    n = tb.met[(a, b)]
-    pa, pb = tb.h2h[(a, b)], tb.h2h[(b, a)]
-    if n and abs(pa - pb) > EPS:
-        return (a, b) if pa > pb else (b, a)
-    if same_div:
-        da, db = tb.dpct(a), tb.dpct(b)
-        if abs(da - db) > EPS:
-            return (a, b) if da > db else (b, a)
-    ca, cb = tb.cpct(a), tb.cpct(b)
-    if abs(ca - cb) > EPS:
-        return (a, b) if ca > cb else (b, a)
-    return (a, b) if tb.net[a] >= tb.net[b] else (b, a)
-
-
-def _many_key(i, pool, tb, same_div):
-    """Three or more: in a division, head-to-head among them; otherwise a
-    sweep only (1 beat every other, −1 lost to every other); then division
-    record (in a division), conference record, our rating."""
+def _met_all(i, pool, tb) -> float:
+    """Head-to-head for clubs of different divisions: two that met, their games; three or more, a sweep alone (1 beat
+    every other, -1 lost to every other)."""
     others = [j for j in pool if j != i]
+    if len(others) == 1:
+        n = tb.met[(i, others[0])]
+        return tb.h2h[(i, others[0])] / n if n else 0.5
+    if all(tb.met[(i, j)] and tb.h2h[(i, j)] > tb.h2h[(j, i)] for j in others):
+        return 1.0
+    if all(tb.met[(i, j)] and tb.h2h[(i, j)] < tb.h2h[(j, i)] for j in others):
+        return -1.0
+    return 0.0
+
+
+def _among(i, pool, tb) -> float:
+    """Head-to-head for clubs of one division: each one's win percentage in the games among them."""
+    n = sum(tb.met[(i, j)] for j in pool if j != i)
+    return sum(tb.h2h[(i, j)] for j in pool if j != i) / n if n else 0.5
+
+
+def _steps(pool, tb, same_div):
+    """The league's steps for these clubs, in order: each a {club: value}, the most the best."""
+    def common():
+        got = tb.common(pool)
+        need = 1 if same_div else COMMON_MIN
+        return {i: v if all(n >= need for _v, n in got.values()) else 0.0 for i, (v, n) in got.items()}
     if same_div:
-        pts = sum(tb.h2h[(i, j)] for j in others)
-        n = sum(tb.met[(i, j)] for j in others)
-        h = pts / n if n else 0.5
+        yield {i: _among(i, pool, tb) for i in pool}
+        yield {i: tb.dpct(i) for i in pool}
+        yield common()
+        yield {i: tb.cpct(i) for i in pool}
     else:
-        beat = all(tb.met[(i, j)] and tb.h2h[(i, j)] > tb.h2h[(j, i)] for j in others)
-        lost = all(tb.met[(i, j)] and tb.h2h[(i, j)] < tb.h2h[(j, i)] for j in others)
-        h = 1.0 if beat else -1.0 if lost else 0.0
-    return (-h, -(tb.dpct(i) if same_div else 0.0), -tb.cpct(i), -tb.net[i])
+        yield {i: _met_all(i, pool, tb) for i in pool}
+        yield {i: tb.cpct(i) for i in pool}
+        yield common()
+    if tb.level is None:
+        yield {i: tb.strength(i, True) for i in pool}
+        yield {i: tb.strength(i, False) for i in pool}
+
+
+def _first(pool, tb, same_div):
+    """The club the league's steps choose from these, all level on record. A step that drops some of them starts
+    again with the rest; what no step separates goes to our rating."""
+    pool = list(pool)
+    while len(pool) > 1:
+        for vals in _steps(pool, tb, same_div):
+            top = max(vals.values())
+            best = [i for i in pool if vals[i] >= top - EPS]
+            if len(best) < len(pool):
+                pool = best
+                break
+        else:
+            pool = tb.level(pool) if tb.level else [max(pool, key=lambda i: tb.net[i])]
+    return pool[0]
 
 
 def _break(tied, tb, same_div, div_rank=None):
@@ -243,12 +314,7 @@ def _break(tied, tb, same_div, div_rank=None):
             if d not in best or div_rank[i] < div_rank[best[d]]:
                 best[d] = i
         pool = list(best.values())
-    if len(pool) == 1:
-        first = pool[0]
-    elif len(pool) == 2:
-        first = _two(pool[0], pool[1], tb, same_div)[0]
-    else:
-        first = min(pool, key=lambda i: _many_key(i, pool, tb, same_div))
+    first = _first(pool, tb, same_div)
     rest = [i for i in tied if i != first]
     return [first] + _break(rest, tb, same_div, div_rank)
 
@@ -341,7 +407,7 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
     swing_ix = [k for k, r in enumerate(rem) if r[3]["week"] == week]
 
     inn, divw, bye, conf_c, title = [0] * n, [0] * n, [0] * n, [0] * n, [0] * n
-    seed_sum = [0] * n
+    at = [[0] * (BERTHS + 1) for _ in range(n)]        # how often each club finished at each seed; the last is out
     sw_n = {k: [0, 0] for k in swing_ix}
     sw_in = {k: (defaultdict(int), defaultdict(int)) for k in swing_ix}
     for _ in range(sims):
@@ -359,12 +425,11 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
         in_field = set()
         for c in CONFERENCES:
             seeds, divs, _out = field[c]
-            for s, i in enumerate(seeds, 1):
+            for s, i in enumerate(seeds):
                 inn[i] += 1
-                seed_sum[i] += s
+                at[i][s] += 1
                 in_field.add(i)
-                if s == 1:
-                    bye[i] += 1
+            bye[seeds[0]] += 1
             for d in DIVISIONS:
                 if divs[d]:
                     divw[divs[d][0]] += 1
@@ -382,8 +447,15 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
             for i in in_field:
                 bucket[i] += 1
 
+    # WHAT IS SETTLED, AS A FACT (engine/clinch): proved over every way the games left can go, never read off the runs.
+    race = CL.Race(base, [(h, a) for h, a, _p, _g in rem], members, seed)
+    for i in range(n):
+        at[i][BERTHS] = sims - inn[i]
+    places = [[s + 1 for s, k in enumerate(row) if k] or [CL.OUT] for row in at]
+    facts = race.facts([(s[0], s[-1]) for s in places])
     chances, remaining = {}, {}
     for i, t in enumerate(teams):
+        fact = facts[i]
         sched = []
         for h, a, p, g in rem:
             if i not in (h, a):
@@ -394,10 +466,13 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
         exp_w = base.w[i] + 0.5 * base.t[i] + sum(s["p"] for s in sched)
         games = base.w[i] + base.l[i] + base.t[i] + len(sched)
         chances[t] = {
-            "playoffs": round(inn[i] / sims, 3), "division": round(divw[i] / sims, 3),
-            "bye": round(bye[i] / sims, 3), "conference": round(conf_c[i] / sims, 3),
-            "title": round(title[i] / sims, 3),
-            "seed": round(seed_sum[i] / inn[i], 1) if inn[i] else None,
+            "playoffs": CL.shown(inn[i], sims, fact["in"], fact["out"]),
+            "division": CL.shown(divw[i], sims, fact["division"], fact["no_division"]),
+            "bye": CL.shown(bye[i], sims, fact["top"], fact["no_top"]),
+            "conference": CL.shown(conf_c[i], sims, never=fact["out"]),
+            "title": CL.shown(title[i], sims, never=fact["out"]),
+            "seed": round(sum((s + 1) * k for s, k in enumerate(at[i][:BERTHS])) / inn[i], 1) if inn[i] else None,
+            "seeds": [round(k / sims, 3) for k in at[i][:BERTHS]],
             "proj": [round(exp_w, 1), round(games - exp_w, 1)],
         }
         remaining[t] = sched
@@ -412,6 +487,14 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
     # anyway (a 6-point one for the Falcons in Chiefs-Broncos, 2026-11-03,
     # gone at 12,000 runs): a club is weighed only in the two clubs'
     # conferences, and a move counts only past three standard errors.
+    def given(i, k, side):
+        """A club's chance of the playoffs with game ``k`` gone to its home ("h") or away ("a") side: settled only
+        when that result settles it."""
+        r = 0 if side == "h" else 1
+        got, runs = sw_in[k][r].get(i, 0), sw_n[k][r]
+        fact = race.settled(i, 1 if got else CL.OUT, CL.OUT if got < runs else 1, {k: side})
+        return CL.shown(got, runs, fact["in"], fact["out"])
+
     swing = []
     for k in swing_ix:
         h, a, p, g = rem[k]
@@ -428,13 +511,14 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
             if abs(x - y) < max(SWING_FLOOR, noise):
                 continue
             total += 2.0 * p * (1.0 - p) * abs(x - y)
-            moves.append({"team": teams[i], "if_home": round(x, 3), "if_away": round(y, 3)})
+            moves.append((abs(x - y), i))
         if not moves:
             continue
-        moves.sort(key=lambda m: -abs(m["if_home"] - m["if_away"]))
+        moves = [{"team": teams[i], "if_home": given(i, k, "h"), "if_away": given(i, k, "a")}
+                 for _d, i in sorted(moves, key=lambda m: (-m[0], teams[m[1]]))[:4]]
         swing.append({"week": g["week"], "date": g["date"], "home": teams[h], "away": teams[a],
                       "neutral": g["neutral"], "p_home": round(p, 3), "swing": round(total, 3),
-                      "moves": moves[:4]})
+                      "moves": moves})
     swing.sort(key=lambda s: -s["swing"])
 
     now = seed(base, members)
@@ -469,11 +553,13 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
         "today": today_out,
         "standings": standings,
         "teams": rows_out,
+        "settled": {t: {k: v for k, v in facts[i].items() if v} for i, t in enumerate(teams)},
         "games_played": len(played),
         "games_left": len(rem),
-        "tiebreakers": ("win percentage, then head-to-head, division record (in a division) and "
-                        "conference record; a wild-card tie takes each division's best club first; "
-                        "then our rating"),
+        "tiebreakers": ("win percentage, then the league's own steps: head-to-head, division record (in a "
+                        "division), common games, conference record, strength of victory, strength of schedule; "
+                        "a wild-card tie takes each division's best club first; what is still level goes to "
+                        "our rating"),
         # THE MODEL'S HALF — paid (gate.PAID_KEYS_BY_FILE["nfl_race.json"]).
         "chances": chances,
         "remaining": remaining,
@@ -508,7 +594,7 @@ def publish(day: _dt.date, out_path: str = "web/data/nfl_race.json") -> str:
     from . import racecache
     p = Path(out_path)
     inputs = racecache.key("nfl", SIMS, day.isoformat(), season, played, left, ratings,
-                           prior_share, racecache.source_of(__file__))
+                           prior_share, racecache.source_of(__file__), racecache.source_of(CL.__file__))
     held = racecache.kept(p, inputs)
     if held:
         return (f"NFL playoff race: no score, game left or rating has moved since "
