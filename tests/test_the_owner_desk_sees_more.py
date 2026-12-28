@@ -377,6 +377,27 @@ def test_the_security_log_as_counts_and_a_spraying_hour_needs_the_owner():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_two_cards_reading_one_log_each_keep_their_own_reading():
+    """The desk's security card and the hourly line read the same log their own way. Kept under the file's name alone,
+    each threw the other's reading away, and a log that grows all month was read whole twice a minute."""
+    from engine import ownerhours as OH
+    d = Path(tempfile.mkdtemp())
+    log = d / "security.jsonl"
+    read = []
+    first, second = (lambda j: read.append("a") or j["kind"]), (lambda j: read.append("b") or j["outcome"])
+    try:
+        log.write_text("\n".join(_sec(NOW - i, "login", "ok") for i in range(3)) + "\n")
+        for _ in range(3):
+            assert OD._parsed_lines(log, first) == ["login"] * 3 and OD._parsed_lines(log, second) == ["ok"] * 3
+        assert "".join(read) == "aaabbb", f"each line read once by each card, not {len(read)} times"
+        log.write_text(log.read_text() + _sec(NOW, "signup", "ok") + "\n")
+        assert OD._parsed_lines(log, first)[-1] == "signup" and OD._parsed_lines(log, second) == ["ok"] * 4, "and again when it grows"
+        assert OD.security(NOW, path=log)["lines"] and OH.logins(NOW - 60, NOW + 1, log) == 3
+        assert {f for p, f in OD._LINES if p == str(log)} == {first, second, OD._sec_row, OH._login}
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 # --- odds credits by league ---------------------------------------------------------------------------
 def test_each_leagues_odds_credits_today_and_this_month():
     d = Path(tempfile.mkdtemp())

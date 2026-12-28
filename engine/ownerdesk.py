@@ -471,8 +471,9 @@ def _parsed_lines(f: Path, parse) -> list:
         st = f.stat()
     except OSError:
         return []
-    key = (st.st_size, st.st_mtime, parse)
-    hit = _LINES.get(str(f))
+    key = (st.st_size, st.st_mtime)
+    # By the reader too: the security card and the hourly line each read the security log their own way, minute about.
+    hit = _LINES.get((str(f), parse))
     if hit and hit[0] == key:
         return hit[1]
     rows = []
@@ -487,7 +488,7 @@ def _parsed_lines(f: Path, parse) -> list:
                     rows.append(got)
     except OSError:
         return []
-    _LINES[str(f)] = (key, rows)
+    _LINES[(str(f), parse)] = (key, rows)
     return rows
 
 
