@@ -473,11 +473,16 @@ function bpGameRows(d) {
     .map((x) => Object.assign(x, { rows: x.rows.sort((a, b) => a.order - b.order || (Number(b.r.t.joint) || 0) - (Number(a.r.t.joint) || 0)) }))
     .sort((a, b) => bpStartOf(a.g) - bpStartOf(b.g) || a.game.localeCompare(b.game));
 }
+/* HOW THE LIST IS MADE IS A FOLD (28 December 2026): on a phone of 844 px the six-line paragraph put the first
+   ticket at 619; it starts at 534 now. One open or shut for every tab, kept over the page's own redraws. */
+let _bpHow = false;
+const bpHowHTML = (words) => `<details class="bp-how"${_bpHow ? " open" : ""}><summary>How these are built</summary>
+    <p class="bp-lead">${words}</p></details>`;
 function bpByGameHTML(d, sport) {
   const games = bpGameRows(d);
   if (!games.length) return "";
-  return `<p class="bp-lead">Every game’s parlays under its game, in the order the games start: the three-leg tickets, then the two-leg, then the ${
-    escapeHtml(bpPairWords(sport)[0].toLowerCase())}, each best first by our chance of the whole ticket. The same cards as the ranked tabs, with the same Bet it button.</p>
+  return `${bpHowHTML(`Every game’s parlays under its game, in the order the games start: the three-leg tickets, then the two-leg, then the ${
+    escapeHtml(bpPairWords(sport)[0].toLowerCase())}, each best first by our chance of the whole ticket. The same cards as the ranked tabs, with the same Bet it button.`)}
     ${games.map((x) => {
       const [away, home] = x.game.split("@");
       const name = `${teamName(away)} at ${teamName(home)}`;
@@ -556,7 +561,7 @@ async function renderBestParlays() {
       escapeHtml(label)} <span>${n}</span></button>`).join("");
   const props = twos.length || threes.length
     ? `<div class="bp-size-row" role="group" aria-label="Parlay size">${sizeChips}</div>
-       <p class="bp-lead">Tier first, as on Most Likely, then our chance of the whole ticket. The checks: its class, one book has every leg, every leg is the report’s pick, the price can pay it, and it needs the same game as the other tickets. Once a game’s tickets post, they stay as posted until it starts, and the Record counts them as posted.</p>
+       ${bpHowHTML(`Tier first, as on Most Likely, then our chance of the whole ticket. The checks: its class, one book has every leg, every leg is the report’s pick, the price can pay it, and it needs the same game as the other tickets. Once a game’s tickets post, they stay as posted until it starts, and the Record counts them as posted.`)}
        ${bpSectionHTML(size === "twos" ? twos : threes, size, sport, "props")}`
     : "";
   const scorers = pairs.length
@@ -594,7 +599,7 @@ async function renderBestParlays() {
       k === sgSize}">${escapeHtml(label)} <span>${n}</span></button>`).join("");
   const sgpx = sg.length
     ? `<div class="bp-size-row" role="group" aria-label="SGPX parlay size">${sgChips}</div>
-       <p class="bp-lead">Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a ${startWord(state.sport).replace(" ", "-")} window’s tickets post once its games have posted their picks, the day’s with its first games and again from the later ones as games start. One book that has every leg first, then our chance of the whole ticket.</p>
+       ${bpHowHTML(`Our strongest picks from different games, combined, the two-leg and the three-leg tickets each ranked on their own: a ${startWord(state.sport).replace(" ", "-")} window’s tickets post once its games have posted their picks, the day’s with its first games and again from the later ones as games start. One book that has every leg first, then our chance of the whole ticket.`)}
        ${sg.map((r, i) => bpSgpxCardHTML(r, i + 1)).join("")}`
     : sgGone > 0
     ? `<p class="bp-lead">Every SGPX parlay posted so far has had all its games start, so there is none to bet now. The Live tab follows them through their games; the Record has them after.${
@@ -614,7 +619,7 @@ async function renderBestParlays() {
   const kindWords = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}` : kinds[0] || "";
   const all = al.length
     ? `<div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>
-       <p class="bp-lead">Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier. Once a game’s tickets post, they stay as posted until it starts.</p>
+       ${bpHowHTML(`Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier. Once a game’s tickets post, they stay as posted until it starts.`)}
        ${alShown.map((x, i) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, i + 1) : bpCardHTML(x.r, i + 1, x.type, sport)).join("")}
        ${alShown.length < al.length ? `<button type="button" class="btn more-picks bp-more" data-bp-all="${escapeAttr(alKey)}">Show all ${
          al.length}</button>` : ""}`
@@ -647,6 +652,7 @@ async function renderBestParlays() {
       el.outerHTML = b ? R.parlayBet(b.legs, b.what, b.mains) || "" : "";
     });
   });
+  host.querySelectorAll(".bp-how").forEach((f) => { f.ontoggle = () => { _bpHow = f.open; }; });
   host.querySelectorAll("[data-bp-size]").forEach((b) => b.addEventListener("click", () => {
     _bpSize = b.dataset.bpSize;
     renderBestParlays();
