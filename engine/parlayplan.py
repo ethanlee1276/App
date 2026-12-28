@@ -11,10 +11,11 @@ price each card says to take, was +695. Each study was chosen on
 the days to 8 December and judged on the days after, by one reader, and again by a second who tried to break it. What
 held up is a rule here. Units below are at the legs' prices, one unit a ticket.
 
-ALL OF THEM TOGETHER, by the second reader: 2,335 tickets, 56 a day, at +213 units where the 6,674 posted lost 432 (+113
-to 8 December, +100 after). A book's own same-game price is lower than the legs multiplied; with 10% off a two-leg
-ticket and 15% off a three-leg one these about break even (-0.2%) where the posted ones lost 15.5%. The Record's own
-number, at the price each card says to take, goes down with the count (+711 to about +568). The owner was told all three.
+ALL OF THEM TOGETHER, by the second reader, put through this site's own chooser: 2,222 tickets, 53 a day, at +197 units
+where the 6,674 posted lost 432 (+124 to 8 December, +73 after). A book's own same-game price is lower than the legs
+multiplied; with 10% off a two-leg ticket and 15% off a three-leg one these about break even (-3 units) where the posted
+ones lost 1,035. The Record's own number, at the price each card says to take, goes down with the count (+711 to about
++500). The owner said yes on an earlier count of the same rules: 56 a day, +213, about +568.
 
 EVERY RULE IS A SWITCH, and a rule that changes which tickets post is on only once the owner has said yes to it
 (``RULES``: its default is the owner's word, with the day). Any of them can be put back without a deploy, by its own
