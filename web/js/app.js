@@ -5319,7 +5319,7 @@ function futuresTeamTable(d) {
 /* Futures percentages round differently from the site's `pct`: a 3% title
    chance needs its decimal and a 68% division chance does not, and a table
    of "3.0%" next to "68.0%" reads as false precision on the big number. */
-const fxPct = (p) => (p == null ? "—" : (p * 100).toFixed(p >= 0.1 ? 0 : 1) + "%");
+const fxPct = (p) => (p == null ? "—" : p >= 0.995 && p < 1 ? ">99%" : (p * 100).toFixed(p >= 0.1 ? 0 : 1) + "%");
 
 function futuresTotals(d) {
   const blocks = (d.season_totals || []).filter((m) => (m.players || []).length);
