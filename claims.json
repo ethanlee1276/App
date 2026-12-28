@@ -11,6 +11,11 @@
     "tests/test_the_owner_desk_opens_at_once.py",
     "web/js/owner.js"
   ],
+  "claude/parlay-legs-live": [
+    "web/css/report.css",
+    "web/js/bestparlays.js",
+    "web/js/report.js"
+  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
