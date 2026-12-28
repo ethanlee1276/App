@@ -198,8 +198,8 @@
 .oa-hit-l { display: grid; gap: 2px; min-width: 0; }
 .oa-row .oa-hit-t { font-size: var(--fs-lg); line-height: var(--lh-tight); }
 .oa-hit-w { font-size: var(--fs-sm); color: var(--text-dim); overflow-wrap: anywhere; line-height: var(--lh-snug); }
-.oa-row .oa-hit-s { display: block; line-height: 1.75; }
-.oa-row .oa-hit-s .od-pill { display: inline-block; line-height: 1.3; margin-right: 3px; }
+.oa-row .oa-hit-s { display: block; line-height: var(--lh-body); }
+.oa-row .oa-hit-s .od-pill { display: inline-block; line-height: var(--lh-tight); margin-right: 3px; }
 .oa-bit { white-space: nowrap; }
 @media (min-width: 900px) {
   .oa-row .oa-hit { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 18px; align-items: center; }
