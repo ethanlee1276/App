@@ -15,12 +15,16 @@ engine/owneraccounts act_many(), web/js/owner.js SEVERAL AT ONCE. These hold:
   * the door answers the owner and nobody else, and a hundred accounts fit in one request;
   * the page: a tick on each row but the owner's own, "Select all" of what is shown, a panel naming every account it is
     about to touch and every one it will leave with why, a hundred to a request, and what the server left alone said after;
-  * in a browser: the ticks, the panel, the words typed and the accounts gone, with the owner's still there.
+  * while the list is by number alone, an account is chosen where it says who it is, opened or found, and nowhere else: the
+    panel still names every one of them;
+  * in a browser: the ticks, the panel, the words typed and the accounts gone, with the owner's still there; and the same
+    by number alone, from one opened account to the next.
 
 Run directly: `python3 tests/test_several_accounts_at_once.py` (QB_BROWSER_TESTS=1 for the browser check).
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -340,6 +344,42 @@ def test_the_page_ticks_names_and_leaves_alone():
     assert "data-oa-pick" not in unnamed and "oa-bar" not in unnamed, "nobody is chosen by a number alone"
 
 
+def test_by_number_alone_only_who_was_opened_or_found_can_be_chosen():
+    bare = [{k: r[k] for k in ("id", "joined", "seen", "suspended", "status", "entitled", "own")} for r in ROWS]
+    card = lambda i, **kw: {"id": i, "who": f"fan{i}@example.com", "handle": f"fan_{i}", "name": "", "verified": False, "own": False,      # noqa: E731
+                            "membership": {"status": "none", "charges": False}, "log": [], **kw}
+    got = _node(f"""
+      _oa.acc = {json.dumps(dict(ACC, names=False, list=bare))};
+      [1, 2, 3, 4, 8].forEach((i) => _oa.sel.add(i)); OUT.push(odEveryHTML() + oaBarHTML()); _oa.sel.clear();
+      oaSee({json.dumps(card(1))}); const first = oaListInner(); _oa.sel.add(1); OUT.push(first, oaListInner());
+      oaSee({json.dumps(card(8, own=True))}); OUT.push(oaListInner()); _oa.sel.add(8);
+      oaSee({json.dumps(card(3, membership={"status": "active", "entitled": True, "charges": True}))}); _oa.sel.add(3); _oa.sel.add(5); OUT.push(oaListInner());
+      _oa.card = null; OUT.push(oaListInner());
+      _oa.ask = "delete"; OUT.push(oaBarHTML()); _oa.ask = "";
+      const asked = [], posted = [];
+      globalThis.fetch = async (url, o) => {{ if (o && o.method === "POST") {{ posted.push(JSON.parse(o.body)); return {{ ok: true, json: async () => ({{ n: 1, results: [] }}) }}; }}
+        asked.push(url); return {{ ok: true, json: async () => ({{ accounts: {json.dumps([_row(6)])}, recent: [] }}) }}; }};
+      await oaFind("fan_6"); OUT.push(oaListInner()); _oa.sel.clear(); _oa.sel.add(6); OUT.push(oaBarHTML());
+      asked.length = 0; _oa.ask = "delete"; _oa.typed = "delete 1"; await oaMany("delete"); await new Promise((r) => setTimeout(r, 5));
+      OUT.push(posted, asked[0], [..._oa.sel], [..._oa.known.keys()]);
+    """)
+    if got is None:
+        return
+    never, opened, chosen, mine, third, lst, ask, found, one, posted, asked, left, after = got
+    assert "data-oa-pick" not in never and "oa-bar" not in never and "Select all" not in never, "nobody is chosen by a number alone"
+    assert 'data-oa-pick="1">' in opened and "Choose it" in opened and "to do one thing to several at once" in opened
+    assert 'data-oa-pick="1" checked>' in chosen and "1 account chosen: do one thing to it</button>" in " ".join(chosen.split())
+    assert 'id="oa-bar"' not in opened + chosen + third, "no button on an open account is about anybody else"
+    assert "data-oa-pick" not in mine and "data-oa-back" in mine, "the owner's own are never chosen"
+    assert "2 accounts chosen: do one thing to all of them" in " ".join(third.split()), "not the owner's, nor one never opened"
+    assert sorted(set(re.findall(r'data-oa-pick="(\d+)"', lst))) == ["1", "3"] and "2 accounts chosen" in lst and "@fan_1" not in lst, "the list stays by number"
+    assert "<b>@fan_1</b>" in ask and "fan1@example.com" in ask and "Delete 1 account?" in ask and "@fan_3" in ask and "Stripe can still charge" in ask
+    assert "#5" not in ask and "@fan_8" not in ask
+    assert 'data-oa-pick="6"' in found and "@fan_6" in found and "1 account chosen" in one, "one that was found says who it is"
+    assert posted == [{"id": [6], "action": "delete", "confirm": "delete 1"}] and asked == "/api/owner/accounts?q=fan_6", "and what was found is asked for again"
+    assert left == [] and after == [6], "nobody is still chosen, and what was known of the others is from before it"
+
+
 def test_the_page_sends_a_hundred_at_a_time_and_says_what_was_left():
     rows = [_row(i) for i in range(1, 151)]
     got = _node(f"""
@@ -436,7 +476,7 @@ def test_in_a_browser_the_ticked_are_deleted_and_the_rest_are_not():
             page.click("#oa-many-del [type=submit]")
             page.wait_for_selector(".oa-out")
             assert "Deleted: 2 accounts." in page.inner_text(".oa-out")
-            page.wait_for_function(f"!document.querySelector('[data-oa-pick=\"{go1}\"]')")
+            page.wait_for_selector(f'[data-oa-pick="{go1}"]', state="detached")
             assert _there(conn, [owner, keep, go1, go2, pays]) == [owner, keep, pays]
             # Promoting one: the badge, on the row when the list comes back.
             page.check(f'[data-oa-pick="{keep}"]')
@@ -446,6 +486,61 @@ def test_in_a_browser_the_ticked_are_deleted_and_the_rest_are_not():
             assert SF.profile_of(conn, keep)["verified"]
             br.close()
     finally:
+        httpd.shutdown()
+    assert not errors, errors
+
+
+def test_in_a_browser_by_number_alone_from_one_account_to_the_next():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    conn = A.connect()
+    B.init(conn), OA.init(conn), SO.init(conn), SF.ensure_tables(conn)
+    owner = _user(conn, "number-owner@example.com", "NumberOwner")
+    assert SO.add(conn, "number-owner@example.com")[0]
+    stays, second, first = (_user(conn, f"{x}@example.com", x, made=NOW - DAY + i) for i, x in enumerate(("num_stays", "num_second", "num_first")))
+    names, OA.POLICY = OA.POLICY, _TMP / "by_number.html"
+    OA.POLICY.write_text("<p>The same page lists every account by its number alone, newest first.</p>", encoding="utf-8")
+    httpd, base = _serve()
+    errors = []
+    try:
+        with sync_playwright() as pw:
+            br = pw.chromium.launch()
+            ctx = br.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, color_scheme="dark")
+            ctx.add_cookies([{"name": "qb_session", "value": A.start_session(conn, owner), "url": base}])
+            page = ctx.new_page()
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+            page.goto(f"{base}/#owner")
+            page.wait_for_selector(f'[data-oa-open="{first}"]')
+            assert not page.query_selector("[data-oa-pick]") and "num_first" not in page.inner_text("#oa-every .oa-hits"), "numbers, and nothing to tick"
+            page.click(f'[data-oa-open="{first}"]')
+            for uid, who in ((first, "@num_first"), (second, "@num_second")):
+                page.wait_for_selector(f'#oa-choose [data-oa-pick="{uid}"]')
+                assert who in page.inner_text(".oa-name")
+                page.check(f'#oa-choose [data-oa-pick="{uid}"]')
+                assert page.evaluate("document.activeElement.dataset.oaPick") == str(uid) and not page.query_selector("#oa-bar")
+                page.click('[aria-label="The next account"]')
+            page.wait_for_selector(f'#oa-choose [data-oa-pick="{stays}"]')
+            assert not page.is_checked(f'[data-oa-pick="{stays}"]')
+            page.click("#oa-choose .oa-link")
+            assert page.inner_text("#oa-bar .oa-bar-h b") == "2 accounts chosen"
+            page.click('[data-oa-many="delete"]')
+            said = page.inner_text("#oa-bar")
+            assert "Delete 2 accounts?" in said and "@num_first" in said and "num_second@example.com" in said and "num_stays" not in said, said
+            page.fill("#oa-many-typed", "delete 2")
+            page.click("#oa-many-del [type=submit]")
+            page.wait_for_selector(".oa-out")
+            page.wait_for_selector(f'[data-oa-open="{first}"]', state="detached")
+            assert _there(conn, [owner, stays, second, first]) == [owner, stays]
+            br.close()
+    finally:
+        OA.POLICY = names
         httpd.shutdown()
     assert not errors, errors
 
