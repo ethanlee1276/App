@@ -3,6 +3,11 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
+  "claude/owner-desk-fast": [
+    "engine/ownerdesk.py",
+    "tests/test_the_owner_desk_opens_at_once.py",
+    "web/js/owner.js"
+  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
