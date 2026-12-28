@@ -57,6 +57,8 @@ def test_every_move_is_a_short_one_and_waits_for_leave():
                 continue
             times = [t for t in (_ms(w) for w in value.split()) if t is not None]
             assert times and sum(times) <= LONGEST, (sel.strip(), value)
+            if prop == "transition":          # a bar's fill is over before it is read (tests/test_design_tells.py)
+                assert sum(times) <= 300, (sel.strip(), value)
             seen += 1
             if prop == "animation-delay":
                 delays[sel.strip()] = times[0]
