@@ -227,6 +227,24 @@ def test_a_bet_no_number_backs_rides_no_nba_parlay():
     assert why == {"not_backed": 1}, why
 
 
+def test_a_game_short_of_a_parlay_says_the_box_scores_held_picks_off():
+    game = {"home": "BOS", "away": "NYK", "date": "2099-12-19"}
+    picks = [{"player": w, "market": "reb", "side": "OVER", "line": n} for w, n in (("Star Man", 5.5), ("Role Man", 3.5))]
+
+    def notes(look):
+        b = dict(_board(), **({S.KEY: look} if look else {}))
+        b["game_parlays"] = GP.build(b, "nba")
+        x = GP.from_report(b, "nba", game, picks)
+        return len(x["twos"]), str(x.get("threes_note") or ""), str(x.get("twos_note") or "")
+    why = "; 1 more pick of this game is kept off parlays, because the box scores do not back it at the price"
+    pairs, three, two = notes(TABLE)
+    assert pairs == 0 and three.endswith(why) and two and why not in two, f"said once, under the first: {three} | {two}"
+    _pairs, three, two = notes(None)
+    assert three and "box scores" not in three + two, "no look made: nothing held off, nothing said: " + three + " | " + two
+    assert GP._unbacked_note({"not_backed": 3}) == ("; 3 more picks of this game are kept off parlays, because the box "
+                                                    "scores do not back them at the price") and GP._unbacked_note({}) == ""
+
+
 def test_the_build_makes_it_and_the_numbers_stay_on_the_server():
     from engine import gate
     src = (ROOT / "nba_build.py").read_text(encoding="utf-8")

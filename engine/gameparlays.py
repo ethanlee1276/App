@@ -5129,6 +5129,14 @@ def _report_note(n_ok: int, n_picks: int, made: dict) -> str:
             f"that reaches {spec['long'] * 100:g}% by our numbers{_uses_words(made)}")
 
 
+def _unbacked_note(fates: dict) -> str:
+    """What a short game's note adds when the NBA's second look (engine/nba/secondlook) kept picks of its report off:
+    how many, and why. "" when it kept none."""
+    n = int((fates or {}).get("not_backed") or 0)
+    return "" if not n else (f"; {n} more pick{'' if n == 1 else 's'} of this game {'is' if n == 1 else 'are'} kept off "
+                             f"parlays, because the box scores do not back {'it' if n == 1 else 'them'} at the price")
+
+
 def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep=None) -> dict | None:
     """Rebuild one game's three-leg tickets on the board from its report's own
     picks (``picks``: engine/reportbets.bets_of, what the report shows), in
@@ -5230,7 +5238,7 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
     if waiting:
         x["threes_note"] = _wait_note(len(chosen), x.get("props_note") or "", sp)
     elif len(chosen) < want_threes:
-        x["threes_note"] = _report_note(n_pool, len(want), made)
+        x["threes_note"] = _report_note(n_pool, len(want), made) + _unbacked_note(fates)
         if props_note(sp, game, now)[0] == PROPS_WAIT:
             # Its props bought days ahead (EARLYPROPS1): the books post more as it nears.
             x["threes_note"] += ("; the books post more of this game's props as it nears, and its parlays "
@@ -5248,7 +5256,8 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
         if waiting or len(x["twos"]) >= places("twos", sp):
             x.pop("twos_note", None)
         else:
-            x["twos_note"] = _report_note(n_pool, len(want), made2)
+            # (Said once: under the three-leg note where there is one.)
+            x["twos_note"] = _report_note(n_pool, len(want), made2) + ("" if x.get("threes_note") else _unbacked_note(fates))
     # Each ticket's class, and the one book that prices it (`label_tickets`).
     label_tickets(x, sp, quote_index(board), carried_picks(board))
     return x
