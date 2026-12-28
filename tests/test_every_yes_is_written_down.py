@@ -22,8 +22,10 @@ needed". What these hold:
 
 Run directly: `python3 tests/test_every_yes_is_written_down.py`
 """
+import datetime as dt
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -46,6 +48,13 @@ READ = lambda *p: ROOT.joinpath(*p).read_text(encoding="utf-8")   # noqa: E731
 NOW = 1_793_304_000.0                                             # 2026-10-29 16:00 Eastern
 
 
+def _live_date():
+    """The live policy's own "Last updated", read here and not by the code under test, so a new policy needs no edit."""
+    said = re.findall(r'class="legal-date">Last updated (\d{1,2} \w+ \d{4})<', READ("web", "privacy.html"))
+    assert len(said) == 1, said
+    return dt.datetime.strptime(said[0], "%d %B %Y").date().isoformat()
+
+
 def test_a_choice_is_written_once_with_the_policy_s_date():
     c = sqlite3.connect(":memory:")
     assert CS.record(c, 1, "alerts", "on: posted", NOW)
@@ -56,8 +65,8 @@ def test_a_choice_is_written_once_with_the_policy_s_date():
     assert not CS.record(c, None, "alerts", "on", NOW) and not CS.record(c, 0, "terms", "x", NOW), "no account"
     log = CS.history(c, 1)
     assert [x["choice"] for x in log] == ["on: posted", "off on a phone", "on: posted"]
-    # The live policy's date, 5 November 2026 since the owner desk's list of accounts (§2.14).
-    assert all(x["policy"] == "2026-11-05" and x["kind"] == "alerts" for x in log), log
+    assert _live_date() >= "2026-11-05"
+    assert all(x["policy"] == _live_date() and x["kind"] == "alerts" for x in log), log
     assert [x["at"] for x in log] == [NOW, NOW + 120, NOW + 180]
     assert CS.latest(c, 1, "alerts") == "on: posted" and CS.latest(c, 1, "terms") is None
     assert CS.history(c, 2) == []
@@ -73,7 +82,7 @@ def test_the_version_is_the_policy_s_own_last_updated():
     os.utime(p, ns=(1, 1))
     assert CS.policy_version(p) == ""
     assert CS.policy_version(Path("/nonexistent/privacy.html")) == ""
-    assert CS.policy_version() == "2026-11-05", "the live policy's date"
+    assert CS.policy_version() == _live_date(), "the live policy's date"
 
 
 def test_signing_up_writes_the_terms_and_the_account_carries_the_log():
