@@ -220,8 +220,8 @@ let _odTellOpen = false;
 let _odTellArmed = false;
 let _odTellTimer = null;
 const odDate = (day, o) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, o);
-// Eastern like the day itself, wherever the desk is opened: a day's first and last time are inside it.
-const odClock = (t) => new Date(Number(t) * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+// The site's one clock, told Eastern like the day itself, wherever the desk is opened: a day's first and last time are inside it.
+const odClock = (t) => tzTime(Number(t) * 1000, { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 function odTellHTML(s) {
   const t = s.tell;
   if (!s.on) {
