@@ -931,11 +931,11 @@ async function renderReportPicks() {
         <div data-rpk-sgpx="${i}"></div></div>`).join("");
   const sgpxDone = !locked && sgpxPosted.length ? `<p class="set-note">Every SGPX parlay posted so far has had all its games start, so there is none to bet now. The Live tab follows them through their games; the Record has them after.</p>` : "";
   host.innerHTML = `${paper}${subtabbedHTML("reportpicks", [
-      ["today", "Today’s picks", "Every game’s picks, then its parlays and pairs", `<div data-rpk-slate></div>${today}`],
+      ["today", "Today’s picks", "Every game’s picks, then its parlays and pairs", `<div data-rpk-slate></div>${today}`, "Today"],
       ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined",
-        sgpxLocked || (!locked && sgpxSlots.length) ? sgpx : sgpxDone],
+        sgpxLocked || (!locked && sgpxSlots.length) ? sgpx : sgpxDone, "SGPX"],
       ["record", "Record", "Every report pick and parlay, won or lost", `<div class="rpk-book" data-rpk-book="1"></div>`],
-      ["facts", "How our reports did", "Every finished game’s report, fact-checked", rpFactsHTML()]])}`;
+      ["facts", "How our reports did", "Every finished game’s report, fact-checked", rpFactsHTML(), "How we did"]])}`;
   bindSubtabs(host);
   revealChildren(host);
   rpOnShow(host, "record", (p) => renderReportBook(p.querySelector("[data-rpk-book]"), state.sport));

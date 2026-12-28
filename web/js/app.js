@@ -16148,7 +16148,7 @@ const _subtab = {};
 
 /**
  * Build a sub-tabbed view.
- * `groups` is [[id, label, hint, html], ...] in display order.
+ * `groups` is [[id, label, hint, html, short], ...] in display order; `short` is the name a phone has room for.
  * Returns the whole block: tab bar plus panels, ready to assign.
  */
 function subtabbedHTML(view, groups, opts) {
@@ -16211,7 +16211,8 @@ function subtabbedHTML(view, groups, opts) {
      fixing Fantasy is how a change nobody asked for ships. */
   const tabs = live.map((g) => `
     <button class="subnav-btn${g[0] === active ? " active" : ""}"
-            ${attrs(g)}>${escapeHtml(g[1])}</button>`).join("");
+            ${attrs(g)}>${g[4] ? `<span class="sn-f">${escapeHtml(g[1])}</span><span class="sn-s">${escapeHtml(g[4])}</span>`
+              : escapeHtml(g[1])}</button>`).join("");
   const hint = (live.find((g) => g[0] === active) || [])[2] || "";
   return `<div class="subnav-wrap" data-subnav="${escapeAttr(view)}">
     <div class="subnav" role="tablist" aria-label="Sections">${tabs}</div>

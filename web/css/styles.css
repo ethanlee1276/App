@@ -435,7 +435,7 @@
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 18px;
-  --topbar-bg: rgba(12, 11, 10, .94);
+  --topbar-bg: var(--bg);
   /* Light lives in tokens so every glow on the site is the SAME glow. */
   --glow: 0 8px 30px rgba(255, 176, 0, .18);
   --glow-soft: 0 10px 30px rgba(0, 0, 0, .45);
@@ -531,7 +531,7 @@
   /* Liquid Glass on the Duo (the section near the end of the sheet). */
 
   --glass-tint: color-mix(in oklab, var(--panel) 74%, transparent);
-  --glass-tint-strong: color-mix(in oklab, var(--bg) 93%, transparent);
+  --glass-tint-strong: var(--bg);
   --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 0 0 1px rgba(255, 255, 255, .035);
   --glass-rim-soft: inset 0 1px 0 rgba(255, 255, 255, .06);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 34%, rgba(255, 255, 255, 0) 58%);
@@ -4716,7 +4716,7 @@ body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
      gold in both themes, under this theme's white ink: "See the plans"
      and "Log bet" read at 1.8:1. Light's own bronze, the ink holds. */
   --grad-gold-btn: linear-gradient(180deg, #9A6A00, #7A5300);
-  --topbar-bg: rgba(246, 244, 241, .94);
+  --topbar-bg: var(--bg);
   --glow: 0 8px 26px rgba(154, 106, 0, .14);
   --glow-soft: 0 10px 26px rgba(23, 23, 42, .10);
   --grad-card: none;
@@ -4724,7 +4724,7 @@ body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
   /* Liquid Glass on the Duo, in paper. */
 
   --glass-tint: color-mix(in oklab, var(--panel) 72%, transparent);
-  --glass-tint-strong: color-mix(in oklab, var(--bg) 93%, transparent);
+  --glass-tint-strong: var(--bg);
   --glass-rim: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(23, 22, 19, .04);
   --glass-rim-soft: inset 0 1px 0 rgba(255, 255, 255, .85);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .35) 34%, rgba(255, 255, 255, 0) 60%);
@@ -10326,7 +10326,8 @@ main { min-height: calc(100svh - var(--topbar-h)); }
    bar. Ethan, on the tab rows doing the same: "fix this visual bug where u
    can see this shit overlapping and make sure that doesn't happen anywhere
    else". Real glass blurs what is behind it; this one cannot, so the pane
-   stands at 93% (the plain bar's 94%, near enough), and the rim and the
+   is the page's own solid ground, as the plain bar is (28 December 2026:
+   at 93% and 94% white words still read through), and the rim and the
    sheen carry the glass. The cards' lighter tint (--glass-tint) stays: a
    card stands in the page, nothing scrolls under it.
 
