@@ -66,7 +66,10 @@ The owner: "Make the playoff charts look better. We can use better graphics on t
   says who won each group and draws the final between East and West. "Just outside" names only clubs that can still get in.
 - **100% and "clinched" mean it everywhere now.** The NBA, NHL, NBA Cup, college football and March Madness pages say 100%, 0%,
   "in" or "out" only of what is settled; until then the most is ">99%" and the least "<1%". The NFL page has done so since
-  this evening. The futures page's columns still show the run's own share.
+  this evening. The Futures page says each club's chances as its league's playoff page does (from its next daily build), and
+  Ask says a club has clinched only where the records prove it.
+- **Week 18, before 10 January:** a coach's "will rest" and "will only play a series" are read as sitting out ("could rest" and
+  "won't rest" are not), and a rest announced for this week still counts on Sunday after Saturday's games are in.
 - **For the owner to run:** nothing.
 
 ### 2026-12-29, 00:10 UTC · The main chat · the owner's desk: who needs you, who was here, and several accounts at once
