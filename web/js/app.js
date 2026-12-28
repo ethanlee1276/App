@@ -18610,7 +18610,9 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
   if (a) track(a.dataset.an, state.view);
 }, true);
 
+// The owner's own browser is in none of the counts until the time kept in it (js/here.js, engine/siteowners own_ids).
 function anSend(e, page) {
+  try { if (localStorage.getItem("qb.own") > Date.now()) return; } catch (err) { /* counted, then */ }
   _anSrc = _anSrc || anSource();
   try {
     fetch("/api/event", { method: "POST", credentials: "same-origin", keepalive: true,

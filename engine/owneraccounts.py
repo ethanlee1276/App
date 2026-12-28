@@ -10,6 +10,16 @@ signed in, or the owner token), for support and for keeping the Terms (§7,
 
 FIND (`find`): by email, username or account number.
 
+LIST (`listed`): every account, newest first, by who it is: its username and
+its email (or phone number), the badge, where its membership stands and when
+that ends, free access, whether a phone takes its alerts, when it joined, was
+last here and on how many days. The owner, 28 December 2026: "it just says
+account number 16, 15, 14. I want it to show the username or the email or
+whatever ... because it's hard to have to click on every account". Until then
+the list was numbers alone, and the Privacy Policy (§2.14) promised so: while
+the page still says it, the list keeps to it (`names_ready`), so the names go
+live with the words that tell members about them and never before.
+
 SEE (`card`): the email or phone number, the username, when it joined and was
 last seen, how it signs in, how many devices are signed in and how many phones
 take its alerts; its membership as the account page shows it (status, plan,
@@ -28,17 +38,27 @@ DO (`act`), each one a line in the record (`owner_actions`):
                  code), saying why; ``unsuspend`` lifts it;
   * ``rename``   reset a username (an offensive one) to ``member<number>``,
                  clearing the display name and the bio;
+  * ``verify``   the verified badge beside its username; ``unverify`` takes
+                 it off (28 December 2026);
+  * ``mine``     one of the owner's own, a test account say: left out of
+                 every number on the desk and listed under "Yours" alone
+                 (engine/siteowners own_ids, 28 December 2026); ``unmine``
+                 counts it again;
   * ``delete``   delete the account and everything attached to it, as the
                  member's own Delete does; the account's email is typed to
                  confirm it.
+
+SEVERAL AT ONCE (`act_many`): the same things to a list of accounts, by the
+same rules, with one answer for each. Making an account another owner of the
+site is in neither: that is a command on the box (engine/siteowners).
 
 REFUSED WHILE STRIPE CAN STILL CHARGE IT: suspend and delete. Stripe holds
 the money; locking a member out (or forgetting them) while their card keeps
 being billed is the one outcome these tools must never produce. The refusal
 says to cancel the subscription on Stripe first and links the customer there.
 A trial or plan already set to cancel is let through: Stripe will not charge
-it again. The site's own account can be neither suspended nor deleted from
-its own desk.
+it again. The site's own account, its owners' and its founder's can be neither
+suspended nor deleted from its own desk.
 
 WHY A WEB ENDPOINT MAY GRANT ACCESS HERE when engine/redeem refuses to mint
 codes from one: that rule keeps the PUBLIC from minting access. This door is
@@ -52,6 +72,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import time
+from pathlib import Path
 
 #: The longest free access one grant gives. A year and a day: a season comp,
 #: never "forever" by a typo.
@@ -60,7 +81,11 @@ MAX_GRANT_DAYS = 366
 LOG_KEEP_S = 365 * 86400
 #: How many accounts one search lists.
 FIND_LIMIT = 20
-ACTIONS = ("grant", "ungrant", "signout", "suspend", "unsuspend", "rename", "delete")
+ACTIONS = ("grant", "ungrant", "signout", "suspend", "unsuspend", "rename", "verify", "unverify", "mine", "unmine", "delete")
+#: What can be done to several at once (`act_many`): a username is reset one at a time, and an own account is never chosen.
+MANY = ("grant", "ungrant", "signout", "suspend", "unsuspend", "verify", "unverify", "mine", "delete")
+#: The most accounts one request may name (the page sends batches of 100).
+MANY_MAX = 200
 STRIPE_CUSTOMER = "https://dashboard.stripe.com/{test}customers/{cid}"
 _CUS = re.compile(r"cus_[A-Za-z0-9]{1,190}")
 
@@ -131,48 +156,83 @@ def find(conn, q, limit: int = FIND_LIMIT) -> list[dict]:
         rows = conn.execute(sql + "u.email LIKE ? ESCAPE '\\' OR p.handle LIKE ? ESCAPE '\\' "
                             "ORDER BY u.id DESC LIMIT ?",
                             (f"%{_like(q.lower())}%", f"{_like(q)}%", int(limit))).fetchall()
-    return [_row(conn, r) for r in rows]
+    return _rows(conn, rows)
 
 
 #: The desk's list of every account (`listed`): newest first, this many at most.
 LIST_LIMIT = 500
+#: The Privacy Policy, and what its §2.14 said of the list until it could say names.
+POLICY = Path(__file__).resolve().parent.parent / "web" / "privacy.html"
+BY_NUMBER = "by its number alone"
+#: What a row says of an account while that promise stands: nothing of who it is.
+NUMBER_ONLY = ("id", "joined", "seen", "suspended", "status", "entitled", "own")
+#: Here within this long of signing up is the signing up, not coming back.
+SIGNUP_S = 600
 
 
-def listed(conn, limit: int = LIST_LIMIT) -> list[dict]:
-    """Every account by its NUMBER alone, newest first: when it joined, when
-    it was last here and where its membership stands. Never its email, phone
-    number or username.
+def names_ready(path: Path | None = None) -> bool:
+    """May the list say who each account is? Once the policy no longer promises it does not."""
+    try:
+        return BY_NUMBER not in " ".join((path or POLICY).read_text(encoding="utf-8").split())
+    except OSError:                                          # no policy to read: keep to the promise
+        return False
 
-    Ethan, 2026-11-05, the desk's Accounts card circled: "I should have a list
-    of all accounts on the website in this section". The Privacy Policy
-    (§2.14) tells members the owner looks an account up one at a time, so
-    who an account is shows only when the owner opens it (`card`), the
-    look-up it describes; the list says how the accounts are doing."""
-    from . import billing as BI
-    rows = conn.execute("SELECT id, created_at, last_seen, suspended_at FROM users "
+
+def listed(conn, limit: int = LIST_LIMIT, now: float | None = None) -> list[dict]:
+    """Every account, newest first, as the desk lists them (`_rows`); by number alone until `names_ready`."""
+    rows = conn.execute("SELECT id, email, created_at, last_seen, suspended_at FROM users "
                         "ORDER BY created_at DESC, id DESC LIMIT ?", (int(limit),)).fetchall()
+    out = _rows(conn, rows, now)
+    return out if names_ready() else [{k: r[k] for k in NUMBER_ONLY} for r in out]
+
+
+def _pairs(conn, sql: str, args=()) -> dict:
+    try:
+        return {int(r[0]): r[1] for r in conn.execute(sql, args)}
+    except sqlite3.OperationalError:                         # that part of the site never ran here
+        return {}
+
+
+def _rows(conn, users, now: float | None = None) -> list[dict]:
+    """A line of the desk's list for each of these accounts, in the order given."""
+    from . import billing as BI
+    from . import gate
+    from . import seendays as SD
+    from . import siteowners as SO
+    from . import socialfeed as SF
+    SF.ensure_tables(conn)
+    t = time.time() if now is None else float(now)
+    prof = {int(r["user_id"]): r for r in conn.execute(
+        "SELECT user_id, handle, display_name, color, verified FROM feed_profiles")}
+    grants = _pairs(conn, "SELECT user_id, until FROM owner_grants WHERE until > ?", (t,))
+    codes = _pairs(conn, "SELECT user_id, MAX(granted_to) FROM code_redemptions WHERE granted_to > ? GROUP BY user_id", (t,))
+    phones = _pairs(conn, "SELECT user_id, COUNT(*) FROM push_subs WHERE user_id IS NOT NULL GROUP BY user_id")
+    days, lately, own = SD.known(conn), SD.latest(conn), SO.own_ids(conn)
     out = []
-    for r in rows:
+    for u in users:
+        uid = int(u["id"])
         try:
-            st = BI.status_for(conn, int(r["id"]))
+            st = BI.status_for(conn, uid, now=now)
         except Exception:                                    # noqa: BLE001 — a row still lists
             st = {}
-        out.append({"id": int(r["id"]), "joined": r["created_at"], "seen": r["last_seen"],
-                    "suspended": bool(r["suspended_at"]), "status": st.get("status") or "none",
-                    "entitled": bool(st.get("entitled"))})
+        p = prof.get(uid)
+        out.append({
+            "id": uid, "who": _who(u["email"]), "phone": _phone(u["email"]), "handle": p["handle"] if p else "",
+            "name": (p["display_name"] or "") if p else "", "color": int(p["color"] or 0) if p else 0,
+            "verified": bool(p and p["verified"]), "own": uid in own,
+            "joined": u["created_at"], "seen": lately.get(uid) if lately.get(uid, 0) - (u["created_at"] or 0) > SIGNUP_S else None,
+            "days": len(days.get(uid) or ()), "suspended": bool(u["suspended_at"]), "status": st.get("status") or "none",
+            "entitled": bool(st.get("entitled")), "plan": st.get("plan_name") or "", "ends": st.get("period_end"),
+            "cancelling": bool(st.get("cancel_at_end")), "charges": charges(st),
+            # Free access the owner gave or a code brought, to the later of the two; the comp list has no date.
+            "free": max(grants.get(uid) or 0, codes.get(uid) or 0) or None, "given": uid in grants, "comped": gate.comped(u["email"]),
+            "alerts": bool(phones.get(uid))})
     return out
 
 
-def _row(conn, r) -> dict:
-    from . import billing as BI
-    st = {}
-    try:
-        st = BI.status_for(conn, int(r["id"]))
-    except Exception:                                        # noqa: BLE001 — a row still lists
-        st = {}
-    return {"id": int(r["id"]), "who": _who(r["email"]), "handle": r["handle"] or "",
-            "joined": r["created_at"], "seen": r["last_seen"], "suspended": bool(r["suspended_at"]),
-            "status": st.get("status") or "none", "entitled": bool(st.get("entitled"))}
+def _phone(email) -> bool:
+    from . import smsverify as SV
+    return SV.is_placeholder(str(email or ""))
 
 
 def _who(email) -> str:
@@ -234,8 +294,8 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
     sub = conn.execute("SELECT customer_id, started_at FROM subscriptions WHERE user_id = ?", (uid,)).fetchone()
     from . import redeem as RD
     from . import gate
+    from . import seendays as SD
     from . import siteowners as SO
-    from . import whoson as W
     try:
         RD.init(conn)
         codes = RD.describe(conn, uid, now=t)
@@ -247,7 +307,8 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
     return {
         "id": uid, "who": _who(u["email"]), "phone_account": bool(u["phone"]),
         "handle": prof.get("handle") or "", "name": prof.get("name") or "", "verified": bool(prof.get("verified")),
-        "joined": u["created_at"], "seen": u["last_seen"], "ways": ways,
+        "joined": u["created_at"], "seen": SD.latest(conn).get(uid),
+        "days": len(SD.known(conn).get(uid) or ()), "ways": ways,
         "sessions": one("SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at > ?", uid, t),
         "phones": phones,
         "membership": {"status": st.get("status") or "none", "note": st.get("note") or "",
@@ -260,20 +321,79 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
         "stripe": _stripe_link(sub["customer_id"] if sub else None),
         "codes": codes, "comped": gate.comped(u["email"]),
         "grant": grant, "suspended": u["suspended_at"],
-        "site_account": W.is_site_account(conn, uid) or uid in SO.owner_ids(conn),
+        "site_account": uid in SO.fixed_ids(conn), "own": uid in SO.own_ids(conn),
         "log": log,
     }
 
 
 def act(conn, user_id, action: str, args: dict | None = None, now: float | None = None) -> tuple[int, dict]:
     """Do one thing to one account. ``(status, body)``; the body carries the
-    account's card as it now stands (or ``deleted``), or the refusal."""
+    account's card as it now stands (or ``deleted``), or the refusal. A list
+    of accounts is `act_many`'s, which answers for each."""
+    if isinstance(user_id, (list, tuple)):
+        return act_many(conn, user_id, action, args, now)
+    t = time.time() if now is None else float(now)
+    code, out = _act(conn, user_id, action, args, t)
+    if code == 200 and "done" in out:
+        out["card"] = card(conn, int(user_id), t)
+    return code, out
+
+
+def act_many(conn, ids, action: str, args: dict | None = None, now: float | None = None) -> tuple[int, dict]:
+    """The same thing to several accounts, each by the rules for one (`act`),
+    and an answer for each: ``results`` says which it was done to and why it
+    was not done to the rest. One that is refused stops none of the others.
+
+    The owner, 28 December 2026: "I also want to be able to select one or more
+    accounts from the account list, so I can select them all and delete them
+    all, or select a couple and delete them, or select a couple and promote
+    them". What that must never do by a slip of the thumb is refused here
+    whatever the page sends: the owner's own accounts (marked or not) are left
+    as they are, an account Stripe can still charge is neither suspended nor
+    deleted, and deleting takes the words "delete N" with N the number named."""
+    action = str(action or "")
+    args = args if isinstance(args, dict) else {}
+    if action not in MANY:
+        return 400, {"error": "That is done to one account at a time."}
+    want: list = []
+    for x in ids:
+        if isinstance(x, bool) or not isinstance(x, (int, str)) or not str(x).isdecimal():
+            return 400, {"error": "Which accounts?"}
+        if int(x) not in want:
+            want.append(int(x))
+    if not want:
+        return 400, {"error": "Choose at least one account."}
+    if len(want) > MANY_MAX:
+        return 400, {"error": f"At most {MANY_MAX} accounts at a time."}
+    if action == "delete" and " ".join(str(args.get("confirm") or "").lower().split()) != f"delete {len(want)}":
+        return 400, {"error": f"Type “delete {len(want)}” to delete {'this account' if len(want) == 1 else f'these {len(want)} accounts'}."}
+    from . import siteowners as SO
+    init(conn)
+    t = time.time() if now is None else float(now)
+    own = SO.own_ids(conn)
+    results = []
+    for uid in want:
+        if uid in own:
+            results.append({"id": uid, "ok": False, "error": "One of your own accounts: left as it is."})
+            continue
+        # The owner has typed how many; `_act` is told which address each is, and keeps every other rule it has.
+        row = conn.execute("SELECT email FROM users WHERE id = ?", (uid,)).fetchone() if action == "delete" else None
+        try:
+            code, out = _act(conn, uid, action, dict(args, confirm=row[0]) if row else args, t)
+        except Exception as exc:                             # noqa: BLE001 — said for this account; the rest still get their answer
+            conn.rollback()
+            code, out = 500, {"error": f"That did not go through ({type(exc).__name__})."}
+        results.append({"id": uid, "ok": True} if code == 200 else {"id": uid, "ok": False, "error": out.get("error") or "Refused."})
+    return 200, {"done": action, "n": sum(1 for r in results if r["ok"]), "results": results}
+
+
+def _act(conn, user_id, action: str, args: dict | None, t: float) -> tuple[int, dict]:
+    """One thing to one account, committed; ``{"done"}``, ``{"deleted"}`` or the refusal."""
     from . import accounts as A
     from . import billing as BI
     init(conn)
     BI.init(conn)
     args = args if isinstance(args, dict) else {}
-    t = time.time() if now is None else float(now)
     action = str(action or "")
     if action not in ACTIONS:
         return 400, {"error": "That is not something the desk can do."}
@@ -284,9 +404,8 @@ def act(conn, user_id, action: str, args: dict | None = None, now: float | None 
     u = conn.execute("SELECT id, email, phone, suspended_at FROM users WHERE id = ?", (uid,)).fetchone()
     if not u:
         return 404, {"error": "No such account."}
-    from . import whoson as W
     from . import siteowners as SO
-    if action in ("suspend", "delete") and (W.is_site_account(conn, uid) or uid in SO.owner_ids(conn)):
+    if action in ("suspend", "delete") and uid in SO.fixed_ids(conn):
         return 409, {"error": "That is one of the site’s own accounts — it cannot be suspended or deleted from the desk."}
     st = BI.status_for(conn, uid)
     if action in ("suspend", "delete") and charges(st):
@@ -341,6 +460,27 @@ def act(conn, user_id, action: str, args: dict | None = None, now: float | None 
         if code != 200:
             return code, out
         _note(conn, uid, "rename", f"@{prof['handle']} to @{new}", t)
+    elif action in ("verify", "unverify"):
+        from . import socialfeed as SF
+        prof = SF.profile_of(conn, uid)
+        if uid in SO.fixed_ids(conn):
+            return 409, {"error": "That is one of the site’s own accounts: its badge stays as it is."}
+        if not prof:
+            return 409, {"error": "This account has no username yet, so there is nowhere to show a badge."}
+        if prof["verified"] == (action == "verify"):
+            return 409, {"error": "This account has the badge already." if action == "verify" else "This account has no badge."}
+        code, out = SF.set_verified(conn, prof["handle"], action == "verify")
+        if code != 200:
+            return code, out
+        _note(conn, uid, action, f"@{prof['handle']}", t)
+    elif action in ("mine", "unmine"):
+        if uid in SO.fixed_ids(conn):
+            return 409, {"error": "That is one of the site’s own accounts: it is never in the desk’s counts."}
+        if (uid in SO.own_ids(conn)) == (action == "mine"):
+            return 409, {"error": "This account is left out of the counts already." if action == "mine"
+                         else "This account is in the counts already."}
+        SO.mark_own(conn, uid, action == "mine", t)
+        _note(conn, uid, action, "", t)
     elif action == "delete":
         typed = str(args.get("confirm") or "").strip().lower()
         digits = re.sub(r"\D", "", typed)
@@ -352,7 +492,7 @@ def act(conn, user_id, action: str, args: dict | None = None, now: float | None 
         conn.commit()
         return 200, {"deleted": True, "id": uid}
     conn.commit()
-    return 200, {"done": action, "card": card(conn, uid, t)}
+    return 200, {"done": action}
 
 
 def recent(conn, limit: int = 15) -> list[dict]:

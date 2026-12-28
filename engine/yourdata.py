@@ -32,7 +32,8 @@ GROUPS = (
         ("gift_codes", "gifts bought"), ("referral_codes", "your invite code"), ("referrals", "invites"),
         # What the site's owner did to the account (engine/owneraccounts, Privacy Policy §2.14).
         ("owner_grants", "free access from the site"), ("owner_actions", "steps the site took on your account"),
-        ("site_owners", "owner of the site (opens the Owner desk)"))),
+        ("site_owners", "owner of the site (opens the Owner desk)"),
+        ("own_accounts", "the site's own account (left out of its counts)"))),
     ("What you track", "until you delete it or the account; closing prices 90 days", (
         ("user_data", "synced sections (My Bets, settings, fantasy, bankroll, searches)"),
         ("bet_clv", "closing prices of your parlays' legs"), ("slip_alerts", "parlay alerts sent"),
@@ -65,6 +66,8 @@ GROUPS = (
     ("How you use the site", "only with your yes; 120 days", (
         ("activity_days", "days of your activity"), ("activity_prefs", "your yes or no"),
         ("engagement_away", "\"while you were away\" alerts"))),
+    ("The days you were here", "90 days, or until you turn off “Show me in Who’s on now”", (
+        ("seen_days", "days, each with the first and last time"),)),
     ("Your choices", "until you delete the account", (
         ("consent_log", "yeses and noes, each with the policy's date"),
         ("policy_notices", "changes to our documents we emailed you about"))),

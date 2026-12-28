@@ -28,7 +28,10 @@ are read off the tables and the log that already hold them, by their time.
              which is what adds up to a day's people; each carries where the
              visit came from
   log-ins    passwords, passkeys and phone codes accepted (engine/seclog)
-  accounts, trials   made and started in the hour
+  accounts, trials   made and started in the hour. The owner's own accounts
+             (siteowners.own_ids) are in none of these three, and an owner's
+             browser tells analytics nothing (js/app.js anSend), so none of
+             the hour is the owner looking at their own site
   too busy   requests turned away because every one of the server's answer
              slots was taken (server.BoundedHTTPServer says so here as it
              happens). Those people are in none of the counts above, so a
@@ -194,19 +197,52 @@ def since_mark(mark: dict, t: float, path=None, edge: int | None = None) -> tupl
 def _login(j: dict):
     if j.get("kind") not in LOGIN_KINDS or j.get("outcome") != "ok":
         return None
-    return _dt.datetime.fromisoformat(str(j["ts"])).timestamp()
+    return _dt.datetime.fromisoformat(str(j["ts"])).timestamp(), str(j["kind"]), j.get("who")
 
 
-def logins(a: float, b: float, path=None) -> int:
+def own_logins(conn, lines, a: float, b: float) -> dict:
+    """{kind: how many of these log-ins in [a, b) were the owner's own}; ``lines``: (time, kind, the account's tag).
+
+    A password's line carries its account's one-way tag (seclog.who_tag), so the owner's are known by it. A passkey's
+    or a phone code's says nothing of whose it was: the owner's are the sessions their accounts began in that time
+    which no password line and no new account explains, never more than there are lines of the kind."""
+    from . import siteowners as SO
+    from . import smsverify as SV
+    out = dict.fromkeys(LOGIN_KINDS, 0)
+    own = ",".join(str(i) for i in sorted(SO.own_ids(conn)))
+    if not own:
+        return out
+    whose = {int(r[0]): (r[1], float(r[2] or 0)) for r in conn.execute(
+        f"SELECT id, email, created_at FROM users WHERE id IN ({own})")}
+    tags = SO.own_tags(conn)
+    here = [(kind, who) for ts, kind, who in lines if a <= ts < b]
+    out["login"] = sum(1 for kind, who in here if kind == "login" and who in tags)
+    began = {"passkey_login": -out["login"], "phone_verify": 0}
+    for uid, at in conn.execute(f"SELECT user_id, created_at FROM sessions WHERE user_id IN ({own}) AND created_at >= ? "
+                                "AND created_at < ?", (a, b)):
+        email, made = whose[int(uid)]
+        if float(at) > made + 60:                            # the session a sign-up starts is no log-in
+            began["phone_verify" if SV.is_placeholder(email) else "passkey_login"] += 1
+    for kind, n in began.items():
+        out[kind] = min(max(0, n), sum(1 for k, _who in here if k == kind))
+    return out
+
+
+def logins(a: float, b: float, path=None, conn=None) -> int:
+    """The log-ins in [a, b); with the accounts to tell by (``conn``), the owner's own left out."""
     from . import ownerdesk as OD
     from . import seclog as SL
     p = Path(path or SL.path())
-    return sum(1 for f in (p.with_suffix(p.suffix + ".1"), p) for ts in OD._parsed_lines(f, _login) if a <= ts < b)
+    got = [x for f in (p.with_suffix(p.suffix + ".1"), p) for x in OD._parsed_lines(f, _login) if a <= x[0] < b]
+    return len(got) - (sum(own_logins(conn, got, a, b).values()) if conn is not None and got else 0)
 
 
-def _between(conn, table: str, col: str, a: float, b: float) -> int:
+def _between(conn, table: str, col: str, a: float, b: float, who: str = "user_id") -> int:
+    """Rows of ``table`` whose ``col`` is in [a, b), the owner's own accounts' (by ``who``) left out."""
+    from . import siteowners as SO
     try:
-        return int(conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} >= ? AND {col} < ?", (a, b)).fetchone()[0])
+        return int(conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {col} >= ? AND {col} < ?"
+                                f"{SO.but(SO.own_ids(conn), who)}", (a, b)).fetchone()[0])
     except sqlite3.Error:                                    # no such table or column on a fresh box
         return 0
 
@@ -229,7 +265,8 @@ def busy(a: float, b: float) -> int:
 
 
 def _rest(conn, a: float, b: float, seclog=None) -> dict:
-    return {"busy": busy(a, b), "logins": logins(a, b, seclog), "accounts": _between(conn, "users", "created_at", a, b),
+    return {"busy": busy(a, b), "logins": logins(a, b, seclog, conn),
+            "accounts": _between(conn, "users", "created_at", a, b, "id"),
             "trials": _between(conn, "subscriptions", "started_at", a, b)}
 
 

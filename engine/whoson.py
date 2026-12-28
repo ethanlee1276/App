@@ -12,7 +12,8 @@ tab made up for itself and forgets when it closes. The server keeps the
 latest of each for HERE_S seconds and then forgets it. It is never written
 to a disk or a database and does not outlive a restart; a tab that closes
 says so and is dropped at once. Nothing else: no address, no device, no
-clicks, nothing typed.
+clicks, nothing typed. (That a member was here today, and from when to when,
+is engine/seendays' own record, never which page.)
 
 WHO SEES IT. The site's own account, the verified handle Qellys_Book that
 only the owner's claim on the box can hand out (engine/socialfeed.claim),
@@ -27,6 +28,11 @@ one emailed a week ago or more, or a phone sign-in a week after it was
 posted) and they have not turned off "Show me in Who's on now" (Settings →
 Your data, the `whoson` setting). Every other member, and every visitor,
 is a number on the page they have open.
+
+THE OWNER IS NOT ON IT (28 December 2026: "I don't want the logons and all
+that to be tracking me"). The owner's own accounts (`siteowners.own_ids`) are
+in none of the names, counts or pages: until then the owner's row headed the
+list and the owner's tab was one of the page's readers.
 
 Standard library only.
 """
@@ -90,6 +96,9 @@ def beat(tab, uid, view, detail="", now: float | None = None) -> bool:
         if len(_TABS) > MAX_TABS:
             for k in sorted(_TABS, key=lambda k: _TABS[k]["at"])[:len(_TABS) - MAX_TABS]:
                 _TABS.pop(k, None)
+    if uid:
+        from . import seendays
+        seendays.note(uid, t)                       # that they were here today; never the page
     return True
 
 
@@ -113,11 +122,6 @@ def clear() -> None:
         _TABS.clear()
 
 
-def _reads_the_desk(conn, user_id) -> bool:
-    from . import siteowners as SO
-    return SO.is_owner(conn, user_id)
-
-
 def is_site_account(conn, user_id) -> bool:
     """The verified Qellys_Book account, and no other."""
     if not user_id:
@@ -127,15 +131,13 @@ def is_site_account(conn, user_id) -> bool:
     return bool(prof.get("verified")) and str(prof.get("handle") or "").lower() == SITE_HANDLE.lower()
 
 
-def nameable(conn, uids, now: float | None = None) -> set:
+def nameable(conn, uids, now: float | None = None, notice: str | None = None) -> set:
     """Of these members, the ones the page may name: told of the change
-    (engine/policynotice) and not opted out (the `whoson` setting). The
-    site's own account is the one reading the page, so it is named from the
-    first day: showing an account to itself tells nobody anything, and its
-    own row is how the owner sees the names work before anyone else's can."""
+    (engine/policynotice; `notice`, this page's own when not given) and not
+    opted out (the `whoson` setting)."""
     from . import accounts as A
     from . import policynotice as PN
-    ok = PN.may_count(conn, uids, now, notice=PN.WHOSON)
+    ok = PN.may_count(conn, uids, now, notice=notice or PN.WHOSON)
     out = set()
     for uid in ok:
         try:
@@ -144,10 +146,6 @@ def nameable(conn, uids, now: float | None = None) -> set:
             continue
         if shown(settings):
             out.add(int(uid))
-    for uid in uids:
-        if int(uid) not in out and _reads_the_desk(conn, uid):
-            out.add(int(uid))
-            break                                   # there is one
     return out
 
 
@@ -163,10 +161,13 @@ def _game(detail: str, data_dir: Path | None) -> dict:
 
 def snapshot(conn, now: float | None = None, data_dir: Path | None = None) -> dict:
     """The owner's page: members by name where they may be, a count of the
-    rest, visitors by count, and every page with how many are on it."""
+    rest, visitors by count, and every page with how many are on it. The
+    owner's own accounts are on none of it."""
+    from . import siteowners as SO
     from . import socialfeed as SF
     t = time.time() if now is None else float(now)
-    tabs = live(t)
+    own = SO.own_ids(conn)
+    tabs = [v for v in live(t) if v["uid"] not in own]
     by_uid: dict = {}
     visitors = []
     for v in tabs:

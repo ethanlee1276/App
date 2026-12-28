@@ -909,6 +909,12 @@ def run_once(entitled=None, log=print, connect=None, now: float | None = None, w
             hourly = _oh.hour_pass(conn, now=t)
         except Exception as exc:                                  # noqa: BLE001 — the rest of the minute still runs
             log(f"  ⚠️  owner's hourly visits: {type(exc).__name__}: {exc}")
+        # Who was here today, for the owner's strip of days (engine/seendays): noted in memory, written down here.
+        from engine import seendays as _sd
+        try:
+            _sd.minute_pass(conn, now=t)
+        except Exception as exc:                                  # noqa: BLE001 — the rest of the minute still runs
+            log(f"  ⚠️  who was here today: {type(exc).__name__}: {exc}")
         if not conn.execute("SELECT 1 FROM push_subs WHERE user_id IS NOT NULL LIMIT 1").fetchone():
             return {"messages": 0}
         told = hourly

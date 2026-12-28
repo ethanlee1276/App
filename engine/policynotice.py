@@ -36,6 +36,14 @@ retries run out), which takes effect for an account made before 3 November
 30 days after its email; the same email tells them the free trial's two new
 rules (§5.3) and the Privacy Policy's §2.3 fingerprints and §2.14.
 
+THE CHANGE OF 28 DECEMBER 2026 (SEENDAYS): the owner's "Who was here", the
+days each member was on the site with the first and last time, kept 90 days
+(engine/seendays), and the owner's list of accounts by name (§2.14). A
+member's days are written down only once this says so (`may_count(...,
+notice=SEENDAYS)`). It is not sent until the owner says so on the desk, where
+the exact email shows first (DESK_SWITCH), and never before the policy itself
+says what the email says it does.
+
 ARMED BY NAME, ONE OR MORE. QB_POLICY_NOTICE holds the changes to send,
 comma-separated ("2026-10-29,2026-11-01,2026-11-02"); each goes to the
 accounts made before it, the older change first, out of one allowance a day.
@@ -93,8 +101,16 @@ WHOSON_PHONE_FROM = _dt.datetime(2026, 11, 9, tzinfo=ET).timestamp()
 TRIALS = "2026-11-02"
 TRIALS_SINCE = _dt.datetime(2026, 11, 3, tzinfo=ET).timestamp()
 TRIALS_PHONE_FROM = _dt.datetime(2026, 12, 2, tzinfo=ET).timestamp()
+#: The fourth change: the days each member was here (engine/seendays).
+SEENDAYS = "2026-12-28"
+#: Accounts made from the next midnight read it when they signed up.
+SEENDAYS_SINCE = _dt.datetime(2026, 12, 29, tzinfo=ET).timestamp()
+#: A phone sign-in, a week after it was posted.
+SEENDAYS_PHONE_FROM = _dt.datetime(2027, 1, 5, tzinfo=ET).timestamp()
 #: Every change, oldest first: the order a pass sends them in.
-ORDER = (NOTICE, WHOSON, TRIALS)
+ORDER = (NOTICE, WHOSON, TRIALS, SEENDAYS)
+#: The changes the owner sends from the desk, and the switch there that does it (engine/ownerdesk PREFS).
+DESK_SWITCH = {SEENDAYS: "tell_seen_days"}
 
 
 def ensure_tables(conn) -> None:
@@ -104,15 +120,29 @@ def ensure_tables(conn) -> None:
 
 
 def armed(notice: str = NOTICE) -> bool:
-    """Is this change named in QB_POLICY_NOTICE (one, or several by commas)?"""
-    return notice in {x.strip() for x in os.environ.get(ENV, "").split(",") if x.strip()}
+    """Is this change named in QB_POLICY_NOTICE (one, or several by commas),
+    or switched on from the desk? Neither sends SEENDAYS while the policy
+    does not say yet what its email says it does."""
+    on = notice in {x.strip() for x in os.environ.get(ENV, "").split(",") if x.strip()}
+    if not on and notice in DESK_SWITCH:
+        from engine import ownerdesk as OD
+        on = OD.prefs().get(DESK_SWITCH[notice]) is True
+    if on and notice == SEENDAYS:
+        from engine import seendays as SD
+        return SD.policy_ready()
+    return on
 
 
-def _since(notice: str) -> float:
+def _since(notice: str, conn) -> float:
+    if notice == SEENDAYS:                    # its words can go into the policy later than they were written
+        from engine import seendays as SD
+        return max(SEENDAYS_SINCE, SD.words_since(conn))
     return {WHOSON: WHOSON_SINCE, TRIALS: TRIALS_SINCE}.get(notice, SINCE)
 
 
-def _phone_from(notice: str) -> float:
+def _phone_from(notice: str, conn) -> float:
+    if notice == SEENDAYS:
+        return max(SEENDAYS_PHONE_FROM, _since(notice, conn) + NOTICE_DAYS * 86400)
     return {WHOSON: WHOSON_PHONE_FROM, TRIALS: TRIALS_PHONE_FROM}.get(notice, PHONE_FROM)
 
 
@@ -128,12 +158,15 @@ def _day_start(now: float) -> float:
 
 
 def pending(conn, notice: str = NOTICE) -> list:
-    """[(user_id, email)] still to be told about this change, oldest account first."""
+    """[(user_id, email)] still to be told about this change, oldest account first. The owner's own accounts are in no
+    day record (engine/seendays), so there is nothing to tell them of that one."""
+    from engine import siteowners as SO
     ensure_tables(conn)
+    own = SO.own_ids(conn) if notice == SEENDAYS else set()
     rows = conn.execute("SELECT u.id, u.email FROM users u LEFT JOIN policy_notices n ON n.user_id = u.id "
                         "AND n.notice = ? WHERE n.user_id IS NULL AND u.created_at < ? ORDER BY u.id",
-                        (notice, _since(notice))).fetchall()
-    return [(int(r[0]), str(r[1])) for r in rows if _real(r[1])]
+                        (notice, _since(notice, conn))).fetchall()
+    return [(int(r[0]), str(r[1])) for r in rows if _real(r[1]) and int(r[0]) not in own]
 
 
 def _when(ts: float) -> str:
@@ -147,6 +180,8 @@ def message(now: float, site: str = "https://qellysbook.com", notice: str = NOTI
         return _whoson_message(now, site)
     if notice == TRIALS:
         return _trials_message(now, site)
+    if notice == SEENDAYS:
+        return _seendays_message(now, site)
     start, terms = _when(now + NOTICE_DAYS * 86400), _when(now + TERMS_DAYS * 86400)
     subject = "Changes to the Qellys Book Terms and Privacy Policy"
     points = [
@@ -177,21 +212,44 @@ def message(now: float, site: str = "https://qellysbook.com", notice: str = NOTI
 
 def _whoson_message(now: float, site: str) -> tuple:
     start = _when(now + NOTICE_DAYS * 86400)
-    subject = "A change to the Qellys Book Privacy Policy"
-    points = [
+    return _policy_letter(site, "1 November 2026", [
         ("Who's on now", f"From {start} at the earliest, while you are signed in, the site's owner can see your "
          "username and which of the site's pages you have open, and since when, for as long as you are on it. It "
          "is held in the server's memory for a few minutes and never written down: no address, no device, nothing "
          "you type, nothing about other apps or sites. To stay off it: Settings, then Your data, then turn off "
          "\"Show me in Who's on now\"."),
         ("Nothing else changes", "The Terms of Service are the same, and so is everything else the policy says."),
-    ]
-    text = ("We have updated the Qellys Book Privacy Policy (1 November 2026). What changes for you:\n\n"
+    ])
+
+
+def _seendays_message(now: float, site: str) -> tuple:
+    from engine import consent as CS
+    from engine import seendays as SD
+    start = _when(now + NOTICE_DAYS * 86400)
+    # The policy's own date as it stands: its words can go in later than they were written.
+    dated = _dt.date.fromisoformat(max(SEENDAYS, CS.policy_version(SD.POLICY)))
+    return _policy_letter(site, dated.strftime("%-d %B %Y"), [
+        ("The days you were here", f"From {start} at the earliest, while you are signed in, the site keeps the first and "
+         "the last time each day that you were on it, for 90 days, so the site's owner can see which members were here "
+         "each day. Never which pages you opened: no address, no device, nothing you type. To stay off it: Settings, "
+         "then Your data, then turn off \"Show me in Who's on now\". You are then counted without your name, and the "
+         "days already kept are deleted."),
+        ("The owner's list of accounts", "The site's owner can see every account in one list, by its username and email "
+         "address or phone number, with when it joined, when it was last here and where its membership stands. Until "
+         "now the owner saw the same by opening one account at a time."),
+        ("Nothing else changes", "The Terms of Service are the same, and so is everything else the policy says."),
+    ])
+
+
+def _policy_letter(site: str, dated: str, points: list) -> tuple:
+    """(subject, text, html) of an email about a change to the Privacy Policy and nothing else."""
+    subject = "A change to the Qellys Book Privacy Policy"
+    text = (f"We have updated the Qellys Book Privacy Policy ({dated}). What changes for you:\n\n"
             + "\n\n".join(f"* {h}. {b}" for h, b in points)
             + f"\n\nThe Privacy Policy: {site}/privacy.html#who-is-on\n\n"
             "Questions, or to object: qellysbook@gmail.com\n\nQellys Book\n")
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")   # noqa: E731
-    html = ("<p>We have updated the Qellys Book Privacy Policy (1 November 2026). What changes for you:</p><ul>"
+    html = (f"<p>We have updated the Qellys Book Privacy Policy ({dated}). What changes for you:</p><ul>"
             + "".join(f"<li><b>{esc(h)}.</b> {esc(b)}</li>" for h, b in points)
             + f"</ul><p><a href=\"{site}/privacy.html#who-is-on\">The Privacy Policy</a></p><p>Questions, or to "
             "object: <a href=\"mailto:qellysbook@gmail.com\">qellysbook@gmail.com</a></p><p>Qellys Book</p>")
@@ -294,7 +352,7 @@ def may_count(conn, uids, now: float | None = None, notice: str = NOTICE) -> set
     told = {int(r[0]) for r in conn.execute(
         f"SELECT user_id FROM policy_notices WHERE notice = ? AND sent_at <= ? AND user_id IN ({marks})",
         [notice, t - NOTICE_DAYS * 86400] + sorted(uids))}
-    since, phone_from = _since(notice), _phone_from(notice)
+    since, phone_from = _since(notice, conn), _phone_from(notice, conn)
     out = set()
     for uid, created, email in conn.execute(f"SELECT id, created_at, email FROM users WHERE id IN ({marks})",
                                             sorted(uids)):
