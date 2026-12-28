@@ -9686,6 +9686,7 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
   background: var(--panel-3); padding: 2px; }
 .ob-what { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ob-what b { font-size: var(--fs-lg); }
+.ob-what > .ml-tag { align-self: flex-start; }
 .ob-bet { color: var(--text-dim); font-size: var(--fs-sm); }
 .ob-book, .ob-plain { color: var(--text-mute); font-size: var(--fs-xs); }
 .ob-plain.ob-method { display: block; color: var(--warn); }
@@ -9697,7 +9698,7 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
 .one-board .ob-card .td-why { padding: 0; margin: 0; }
 .ob-odds { grid-area: odds; font-family: var(--font-mono); font-size: var(--fs-lg); padding: 8px 12px;
   border-radius: var(--radius); background: var(--panel-3); border: var(--hairline) solid transparent; }
-.ob-ring { grid-area: ring; position: relative; width: 58px; height: 58px; display: grid; place-items: center;
+.ob-ring { grid-area: ring; position: relative; width: 58px; height: 58px; display: grid; place-content: center; row-gap: 1px;
   text-align: center; line-height: 1; }
 .ob-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .ob-ring-bg { fill: none; stroke: var(--border); stroke-width: 4; }
@@ -9724,9 +9725,11 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
 .ob-bigger-mark { display: inline-flex; align-items: center; gap: 4px; color: var(--good); font-weight: 700; }
 .ob-bigger-note { margin: 4px 0 0; font-size: var(--fs-2xs); }
 @media (max-width: 900px) {
-  .ob-card { grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "rank who who who" "checks checks checks checks" "odds ring door ." ; }
-  .ob-rank { align-self: center; }
+  /* The price spans the rank's column (28 December 2026): alone in it, the price made the column 129 px wide on an upright
+     iPad, so "#1" stood by itself and his face began 113 px on. */
+  .ob-card { grid-template-columns: max-content minmax(0, 1fr) auto auto;
+    grid-template-areas: "rank who who who" "checks checks checks checks" "odds odds ring door"; }
+  .ob-odds { justify-self: start; }
 }
 @media (max-width: 760px), (orientation: landscape) and (max-height: 500px) {
   /* The picks come first on a phone: the pills, tiers and lanes are one
