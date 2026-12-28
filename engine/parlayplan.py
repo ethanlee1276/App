@@ -9,8 +9,12 @@ Read on every parlay the reports and SGPX posted and settled, 16 November to 27 
 lost 432 units (6,674 graded, the three grading faults found that day put right), where the Record's own number, at the
 price each card says to take, was +695. Each study was chosen on
 the days to 8 December and judged on the days after, by one reader, and again by a second who tried to break it. What
-held up is a rule here. Units below are at the legs' prices, one unit a ticket. The four rules below together: 3,574 tickets at +32.2 units, 85
-a day (+27.4 to 8 December, +4.9 after).
+held up is a rule here. Units below are at the legs' prices, one unit a ticket.
+
+ALL OF THEM TOGETHER, by the second reader: 2,335 tickets, 56 a day, at +213 units where the 6,674 posted lost 432 (+113
+to 8 December, +100 after). A book's own same-game price is lower than the legs multiplied; with 10% off a two-leg
+ticket and 15% off a three-leg one these about break even (-0.2%) where the posted ones lost 15.5%. The Record's own
+number, at the price each card says to take, goes down with the count (+711 to about +568). The owner was told all three.
 
 EVERY RULE IS A SWITCH, and a rule that changes which tickets post is on only once the owner has said yes to it
 (``RULES``: its default is the owner's word, with the day). Any of them can be put back without a deploy, by its own
@@ -34,30 +38,35 @@ FULL = {"threes": 3, "twos": 3, "scorers": 3}
 #: parlays lost. A pair picked at random in the first one's place does worse 97 times in 100.
 #: FEWER TWO- AND THREE-LEG PARLAYS. A game's second and third ticket win no more often than its first: the order they
 #: are chosen in sorts nothing (first a game: 765 two-leg tickets at -13.7 units, all three 2,111 at -96.1), so they
-#: add risk on the same few legs and nothing else. Hockey keeps its three three-leg ones: they are the only list that
-#: made money in both halves (+27.6 and +45.7).
-FEWER = {"threes": {"": 1, "nhl": 3}, "twos": {"": 1}}
+#: add risk on the same few legs and nothing else. Hockey's second and third three-leg ones looked like the exception
+#: (+52.9 units at the legs' prices) until a same-game price was counted: with 15% off a three-leg ticket they were
+#: -36 to 8 December and +1 after, so hockey posts one too.
+FEWER = {"threes": {"": 1}, "twos": {"": 1}}
+
+#: THE OWNER'S WORD, 28 December 2026, asked each rule by number with what it did on the record: "Yes to everything if
+#: it makes shit better". Each was read again on the record before it went on.
+YES = True
 
 RULES = {
     # key: (the switch, on unless it says otherwise, what it does)
-    "one_pair": ("QB_ONE_PAIR", False, "one scorer pair a game"),
-    "fewer": ("QB_FEWER_PARLAYS", False, "one two-leg and one three-leg parlay a game, hockey three three-leg"),
+    "one_pair": ("QB_ONE_PAIR", YES, "one scorer pair a game"),
+    "fewer": ("QB_FEWER_PARLAYS", YES, "one two-leg and one three-leg parlay a game"),
     #: THE DAY-LONG TOUCHDOWN SGPX. Scorers from windows hours apart: 119 tickets at -62.6 units, 18 won, down in both
     #: leagues that make them (the NFL -32.7 of 55, college -29.9 of 64) and in both halves. A window's own touchdown
     #: tickets are left as they are (142 at +9.9).
-    "no_day_td": ("QB_NO_DAY_TD", False, "no touchdown parlay across a whole day's windows"),
+    "no_day_td": ("QB_NO_DAY_TD", YES, "no touchdown parlay across a whole day's windows"),
     #: COLLEGE TOUCHDOWN PARLAYS IN THE BOWLS. From the end of the regular season players sit out bowls and roles
     #: change hands: since 12 December 95 college touchdown tickets, 10 won, -56.9 units. The whole season's 435 lost
     #: 111, which is all of what college's parlays lost.
-    "no_bowl_td": ("QB_NO_BOWL_TD", False, "no college touchdown parlay in the bowls and playoff"),
+    "no_bowl_td": ("QB_NO_BOWL_TD", YES, "no college touchdown parlay in the bowls and playoff"),
     #: A LEG OUR OWN BOARD ARGUES WITH. The Edge list had the other side of the same bet that day, or the leg is one
     #: of the matchup shelf's own picks at that number (engine/matchpicks: they are journaled on paper, and lose). 409
     #: two- and three-leg tickets carried one: -108 units. Read by a second reader with its own code: +35 units to 8
     #: December and +36 after, inside the rest of these rules and after a same-game price cut.
     #: EACH PARLAY FROM ITS GAME'S LIKELIEST LEGS (engine/gameparlays.likeliest_first carries what it did on the
     #: record): the report's card gives its seats by more than chance, and the parlays took them in that order.
-    "likeliest": ("QB_LIKELIEST_LEGS", False, "each parlay built from its game's likeliest legs"),
-    "no_argued": ("QB_NO_ARGUED_LEGS", False, "no leg our own Edge pick bets against, or off the matchup shelf"),
+    "likeliest": ("QB_LIKELIEST_LEGS", YES, "each parlay built from its game's likeliest legs"),
+    "no_argued": ("QB_NO_ARGUED_LEGS", YES, "no leg our own Edge pick bets against, or off the matchup shelf"),
 }
 
 

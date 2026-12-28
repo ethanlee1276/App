@@ -48,8 +48,15 @@ class _Env:
                 os.environ[k] = v
 
 
+#: The fixtures these tests borrow. Loaded here, before any switch is set: each turns the rules off as it loads, for its
+#: own tests of three of each.
+SHARED = {n: __import__(n) for n in ("test_each_game_gets_its_parlays", "test_every_league_posts_three_two_leg_parlays",
+                                     "test_every_game_posts_three_and_three", "test_touchdown_pairs_come_from_our_research",
+                                     "test_sgpx_joins_the_best_picks_across_games")}
+
+
 def _shared(name):
-    return __import__(name)
+    return SHARED[name]
 
 
 def _nfl(date="2099-11-12", **env):
@@ -82,10 +89,10 @@ def test_one_scorer_pair_is_the_games_first():
         assert [GP.ident(t) for t in one[kind]] == [GP.ident(t) for t in three[kind]], kind
 
 
-def test_one_two_leg_and_one_three_leg_and_hockey_keeps_its_three():
+def test_one_two_leg_and_one_three_leg_a_game_in_every_league():
     nba, nhl = _league("nba", QB_FEWER_PARLAYS="on"), _league("nhl", QB_FEWER_PARLAYS="on")
     assert (len(nba["threes"]), len(nba["twos"])) == (1, 1), (nba.get("threes_note"), nba.get("twos_note"))
-    assert (len(nhl["threes"]), len(nhl["twos"])) == (3, 1), (nhl.get("threes_note"), nhl.get("twos_note"))
+    assert (len(nhl["threes"]), len(nhl["twos"])) == (1, 1), (nhl.get("threes_note"), nhl.get("twos_note"))
     for g, sport in ((nba, "nba"), (nhl, "nhl")):
         full = _league(sport)
         for kind in ("threes", "twos"):
@@ -175,6 +182,18 @@ def test_no_college_touchdown_parlay_in_the_bowls():
         [False, True, True, False, False, False]
     with _Env(QB_NO_BOWL_TD="on"):
         assert not PP.scorers_off("nfl", "2026-12-29"), "the NFL's December is its regular season"
+
+
+def test_the_owners_yes_of_28_december_turned_every_rule_on():
+    """Asked each one by number with what it did on the record: "Yes to everything if it makes shit better"."""
+    was = {env: os.environ.pop(env, None) for env, _d, _w in PP.RULES.values()}
+    try:
+        assert set(PP.RULES) == {"one_pair", "fewer", "no_day_td", "no_bowl_td", "likeliest", "no_argued"}
+        assert all(PP.on(k) for k in PP.RULES), PP.in_force()
+        for sport in GP.SPORTS:
+            assert [GP.places(k, sport) for k in GP.LOCK_KINDS] == [1, 1, 1], sport
+    finally:
+        os.environ.update({k: v for k, v in was.items() if v is not None})
 
 
 def test_each_rule_has_its_own_switch_and_the_boxs_word_wins():

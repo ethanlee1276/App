@@ -38,6 +38,12 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
 os.environ.pop("QB_SGPX_LATER", None)
 
+# THREE OF EACH, AS THIS FILE'S RULES WERE WRITTEN: since the owner's yes of 28 December 2026 engine/parlayplan says how
+# many a game posts and which stay off (tests/test_fewer_parlays_where_the_record_says_so.py holds that).
+import os as _plan_os                                                                       # noqa: E402
+for _rule in ("QB_ONE_PAIR", "QB_FEWER_PARLAYS", "QB_NO_DAY_TD", "QB_NO_BOWL_TD", "QB_NO_ARGUED_LEGS",
+              "QB_LIKELIEST_LEGS"):
+    _plan_os.environ[_rule] = "off"
 from engine import gameparlays as GP, sgpx as S                      # noqa: E402
 
 N = __import__("test_the_nbas_sgpx_are_all_up_before_the_first_tip")  # its slate, legs and builds
