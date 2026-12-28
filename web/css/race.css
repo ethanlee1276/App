@@ -128,13 +128,18 @@
 .rc-bd-race .rc-bd-n b { color: var(--gold); }
 .rc-bd-m { display: flex; flex-wrap: wrap; gap: 5px; }
 .rc-bd-t { position: relative; display: block; width: 24px; height: 24px; padding: 0; border: none; border-radius: 8px; background: none; cursor: pointer; }
+.rc-bd-t > .team-mark-wrap { transform: scale(.8); transform-origin: 0 0; }
 .rc-bd-t .rc-ck, .rc-bk-mark .rc-ck { position: absolute; right: -4px; bottom: -4px; }
 .rc-bd-out .rc-bd-t { opacity: .5; filter: grayscale(1); }
-/* Where there is room a conference is one strip, best place to worst, its lanes side by side. */
+/* Where there is room a conference is one line, best place to worst, its lanes in columns the two share. */
 @media (min-width: 900px) {
-  .rc-board { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .rc-bd-c { grid-template-columns: 44px; grid-auto-flow: column; grid-auto-columns: auto; justify-content: start; align-items: center; gap: 10px; }
-  .rc-bd-m { flex-wrap: nowrap; gap: 8px; }
+  .rc-board { grid-template-columns: 40px repeat(var(--lanes, 3), minmax(max-content, 1fr)); gap: 10px; padding: 14px; }
+  .rc-bd-c { display: contents; }
+  .rc-bd-k { grid-column: 1; align-self: center; font-size: var(--fs-lg); }
+  .rc-bd-l { grid-column: var(--lane); padding: 9px 12px 12px; }
+  .rc-bd-m { flex-wrap: nowrap; gap: 9px; }
+  .rc-bd-t { width: 30px; height: 30px; }
+  .rc-bd-t > .team-mark-wrap { transform: none; }
 }
 
 /* A BRACKET, DRAWN AS ONE (race.js rcBkRoundsHTML; BRACKET1, 2026-11-17; Ethan: "the playoff page should be
@@ -188,10 +193,11 @@
 .rc-bk-mine { --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--brand) 44%, var(--panel-2)), color-mix(in oklab, var(--brand) 14%, var(--panel-2))); }
 .rc-bk-star { margin-left: 5px; color: var(--gold); font-size: var(--fs-xs); }
 /* Where each of your teams stands, above the NFL's bracket. */
-.rc-mine-list { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-.rc-mine-list li { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; align-items: center;
-  color: var(--text-dim); font-size: var(--fs-sm); }
+.rc-mine-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px 18px; margin: 10px 0 0; padding: 0; list-style: none; }
+.rc-mine-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; align-items: center;
+  color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-snug); }
 .rc-mine-list b { color: var(--text); }
+.rc-mine-list .rc-bar { margin-top: 5px; }
 /* A game played: the score at the side's end, the winner bright and the loser faded. */
 .rc-bk-score { color: var(--text-dim); font-size: var(--fs-md); font-weight: 800; font-variant-numeric: tabular-nums; }
 .rc-bk-won .rc-bk-score, .rc-bk-won .rc-bk-who b { color: var(--text); }
@@ -244,12 +250,15 @@
   .rc-bk-fit .rc-bk-r .rc-bk-k { text-align: right; }
   .rc-bk-fit .rc-bk-c .rc-bk-k { text-align: center; }
   .rc-bk-fit .rc-bk-scroll { overflow: visible; }
+  .rc-bk-fit .rc-bk-rounds { min-width: 0; }
   .rc-bk-fit .rc-bk-col { flex: 0 1 84px; min-width: 0; }
   .rc-bk-fit .rc-bk-col:first-child { flex: 1 1 0; min-width: 0; }
   .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-side { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 4px; text-align: center; }
   .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-dot { display: none; }
   .rc-bk-fit .rc-bk-col:not(:first-child) b { font-size: var(--fs-2xs); }
-  .rc-bk-fit .rc-bk-colh { visibility: hidden; }
+  .rc-bk-fit .rc-bk-colh { display: flex; align-items: flex-end; height: 2.5em; line-height: 1.2; letter-spacing: .02em; white-space: normal; }
+  .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-colh { justify-content: center; text-align: center; }
+  .rc-bk-fit .rc-bk-mirror .rc-bk-col:first-child .rc-bk-colh { direction: ltr; justify-content: flex-end; }
   .rc-bk-fit .rc-bk-c .rc-bk-col { flex: 1 1 0; }
   .rc-bk-fit:not(.rc-bk-solo) .rc-bk-conf .rc-bk-col:last-child .rc-bk-game::after { content: ""; position: absolute; top: calc(50% - 1px);
     inset-inline-start: 100%; width: 8px; height: 2px; background: var(--bk-line); pointer-events: none; }
@@ -257,7 +266,7 @@
 @container (max-width: 619.98px) {
   .rc-bk-fit { --bk-gap: 8px; }
   .rc-bk-fit:not(.rc-bk-solo) { grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); }
-  .rc-bk-fit .rc-bk-colh { height: 0; margin: 0; }
+  .rc-bk-fit .rc-bk-colh { position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%); }
   .rc-bk-fit .rc-bk-col:not(:first-child) { flex: 0 0 26px; }
   .rc-bk-fit .rc-bk-game { margin: 4px 0; }
   .rc-bk-fit .rc-bk-side { grid-template-columns: auto minmax(0, 1fr); column-gap: 5px; min-height: 32px; padding: 3px 4px; }
@@ -293,6 +302,10 @@
 @container (min-width: 372px) {
   .rc-row.rc-rr { grid-template-columns: minmax(0, 1fr) 168px 44px; }
   .rc-seeds > i > b { display: block; }
+}
+@container (max-width: 479.98px) {
+  .rc-row.rc-rr { padding: 6px 12px; }
+  .rc-rr .rc-st { padding: 0; background: none; }
 }
 @container (min-width: 480px) {
   .rc-row.rc-rr { grid-template-columns: minmax(0, 1fr) 46% 52px; }
@@ -333,9 +346,10 @@
 /* The divisions: two to a row on a phone, the records alone until asked. */
 .rc-divs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 280px), 1fr)); gap: 10px; }
 .rc-divs > .rc-card { margin-bottom: 0; container-type: inline-size; }
-.rc-row.rc-drow { grid-auto-columns: 37px; gap: 4px; padding: 6px 12px; }
+.rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) minmax(36px, max-content) 32px 34px 36px; gap: 4px; padding: 6px 12px; }
 .rc-drow .rc-p { font-size: var(--fs-xs); white-space: nowrap; }
 .rc-drow .rc-who { color: var(--text); font-size: var(--fs-sm); }
+.rc-drow .rc-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-first { --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--good)) 22%, transparent), transparent 85%); background: var(--rc-tile); }
 .rc-first .rc-who { font-weight: 700; }
 .rc-gone { opacity: .55; }
@@ -343,7 +357,7 @@
   font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 @container (max-width: 250px) {
   .rc-x { display: none; }
-  .rc-row.rc-drow { padding: 6px 9px; }
+  .rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 9px; }
   .rc-drow .rc-who { gap: 6px; }
 }
 @media (max-width: 640px) {

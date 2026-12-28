@@ -475,8 +475,8 @@ function rcNflMineHTML(d) {
     }
     const ch = ((d.chances || {})[team] || {}).playoffs;
     const odds = ch != null ? `, ${rcPct(ch)} to make the playoffs` : "";
-    return where || odds ? `<li>${teamMarkIn("nfl", team, 20)}<span><b>${escapeHtml(rcNflName(team))}</b>: ${
-      escapeHtml(where || "outside the race today")}${odds}</span></li>` : "";
+    return where || odds ? `<li>${teamMarkIn("nfl", team, 30)}<span><b>${escapeHtml(rcNflName(team))}</b>: ${
+      escapeHtml(where || "outside the race today")}${odds}${ch != null ? rcBar(ch, team) : ""}</span></li>` : "";
   }).filter(Boolean);
   return rows.length ? `<div class="rc-card rc-mine"><b>Your teams</b><ul class="rc-mine-list">${rows.join("")}</ul></div>` : "";
 }
@@ -492,7 +492,7 @@ function rcNflSeedSide(s, d) {
 function rcNflBoardHTML(d) {
   const st = d.settled || {}, t = d.today || {};
   if (!Object.values(st).some((x) => x && (x.in || x.out))) return "";
-  const lanes = [["in", "In"], ["race", "Racing"], ["out", "Out"]];
+  const lanes = [["in", "In", "rc-bd-in"], ["race", "Racing", "rc-bd-race"], ["out", "Out", "rc-bd-out"]];
   const of = (c) => {
     const e = t[c] || {};
     const order = [...(e.seeds || []), ...(e.hunt || [])].map((x) => x.team);
@@ -508,10 +508,12 @@ function rcNflBoardHTML(d) {
       : left > 0 ? `${lane.race.length} for ${left} ${left === 1 ? "spot" : "spots"}` : `${lane.race.length}`;
   };
   const mark = (team, k) => `<button type="button" class="rc-bd-t" style="${rcTone(team)}" data-rc-go="${escapeHtml(team)}" title="${
-    escapeHtml(rcNflName(team))}">${teamMarkIn("nfl", team, 24)}${k === "in" ? rcTick(rcStateOf(d, team)) : ""}</button>`;
-  return `<div class="rc-card rc-board" role="group" aria-label="Which clubs are in, still racing and out">
-    ${RC_NFL_CONFS.map((c) => `<section class="rc-bd-c"><b class="rc-bd-k">${c}</b>${lanes.map(([k, name]) => (by[c][k].length
-      ? `<div class="rc-bd-l rc-bd-${k}"><span class="rc-bd-n"><b>${name}</b><small>${note(k, by[c])}</small></span><span class="rc-bd-m">${
+    escapeHtml(rcNflName(team))}">${teamMarkIn("nfl", team, 30)}${k === "in" ? rcTick(rcStateOf(d, team)) : ""}</button>`;
+  // A lane neither conference has a club in is no lane: early on nobody is out.
+  const used = lanes.filter(([k]) => RC_NFL_CONFS.some((c) => by[c][k].length));
+  return `<div class="rc-card rc-board" style="--lanes:${used.length}" role="group" aria-label="Which clubs are in, still racing and out">
+    ${RC_NFL_CONFS.map((c) => `<section class="rc-bd-c"><b class="rc-bd-k">${c}</b>${used.map(([k, name, cls], i) => (by[c][k].length
+      ? `<div class="rc-bd-l ${cls}" style="--lane:${i + 2}"><span class="rc-bd-n"><b>${name}</b><small>${note(k, by[c])}</small></span><span class="rc-bd-m">${
         by[c][k].map((team) => mark(team, k)).join("")}</span></div>` : "")).join("")}</section>`).join("")}
   </div>`;
 }
