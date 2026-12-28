@@ -147,7 +147,12 @@ def test_nothing_lands_on_top_of_the_page():
     assert "|| !state.lastLoad ? \"hidden\" : \"\"" in APP[at:at + 900]
     at = APP.index("async function renderLiveBoard() {")
     body = APP[at:APP.index("\n}\n", at)]
-    assert body.index("lv-hold") < body.index("await fetchAllLive()"), "the scoreboard holds its place while the feeds answer"
+    wait = body[:body.index("await fetchAllLive()")]
+    assert '<div class="section-title">Live now</div>' in wait and "Loading the live games" in wait, (
+        "the scoreboard holds its place while the feeds answer, in words")
+    # The wait is the resting state's own card, so what stands under it does not move when no game is on.
+    card = '<div class="hd-quiet lv-quiet lv-rest"><i class="live-dot paused"></i><span class="lv-rest-t"><b>'
+    assert card in wait and card in body[len(wait):], "one card for the wait and for a quiet night"
 
 
 def test_no_style_rule_asks_the_whole_page_a_question():
