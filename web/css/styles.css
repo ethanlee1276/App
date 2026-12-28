@@ -9728,7 +9728,7 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
 .ob-bigger-note { margin: 4px 0 0; font-size: var(--fs-2xs); }
 @media (max-width: 900px) {
   /* The price spans the rank's column (28 December 2026): alone in it, the price made the column 129 px wide on an upright
-     iPad, so "#1" stood by itself and his face began 113 px on. */
+     iPad, so the rank stood by itself and his face began 113 px on. */
   .ob-card { grid-template-columns: max-content minmax(0, 1fr) auto auto;
     grid-template-areas: "rank who who who" "checks checks checks checks" "odds odds ring door"; }
   .ob-odds { justify-self: start; }
@@ -10833,7 +10833,7 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
 .sportbar-in .sport-btn.off-season:focus-visible { color: var(--hue); }
 /* The light theme's faint tier is 2.1:1 on ivory, and the names all but vanished (28 December 2026): 3.3, still
    quieter than a league in season (5.5). */
-:root[data-theme="light"] .sport-btn.off-season { --text-faint: #8A867F; }
+:root[data-theme="light"] .sport-btn.off-season { --text-faint: color-mix(in srgb, var(--text-mute) 75%, var(--bg)); }
 .sportbar-in .sport-btn:hover { color: var(--hue); }
 .sportbar-in .sport-btn.active { color: var(--hue); border-bottom-color: transparent; border-radius: 999px;
   background-color: color-mix(in oklab, var(--hue) 14%, transparent); }
