@@ -3628,8 +3628,8 @@ def card(t: dict, n, kind: str, sport: str = "") -> dict:
     needs, how the legs link, the backups and the caveats. ``n`` is its
     number among its kind, "" where it is the only one (`numbered`)."""
     joint = float(t.get("joint") or 0)
-    # ONE NAME FOR A TICKET EVERYWHERE (step ACG): "Three-leg parlay 1" on the report, the Live tab, Report
-    # Picks and the Record alike, beside "Two-leg parlay 1" and "Touchdown pair 1".
+    # ONE NAME FOR A TICKET EVERYWHERE (step ACG): "Three-leg parlay" on the report, the Live tab, Report
+    # Picks and the Record alike, beside "Two-leg parlay" and "Touchdown pair", numbered where there are more.
     head = (f"Three-leg parlay {n}" if kind == "three" else f"Two-leg parlay {n}" if kind == "two"
             else f"Three-leg {SCORER_WORDS.get(sport, 'scorer')} parlay {n}" if is_td3(t)
             else f"{SCORER_WORDS.get(sport, 'Scorer').capitalize()} pair {n}").strip()

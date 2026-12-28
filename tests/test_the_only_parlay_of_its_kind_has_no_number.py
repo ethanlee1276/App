@@ -78,6 +78,29 @@ def test_the_live_tab_says_the_same_names():
                                        "Two-leg parlay"], said
 
 
+def test_the_page_draws_the_same_names():
+    """web/js/report.js titles a game's tickets by itself (Report Picks, the Parlays page's report): run it."""
+    import json
+    import subprocess
+    boards = [_board(1, 1, 1), _board(2, 1, 3)]
+    stubs = """
+    const window = {};
+    const escapeHtml = (s) => String(s == null ? "" : s), escapeAttr = escapeHtml, slugify = (s) => s, teamName = (t) => String(t || "");
+    const playerAvatar = () => "", betMark = () => "", american = (o) => String(o);
+    """
+    js = stubs + (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8") + f"""
+    for (const b of {json.dumps(boards)}) {{
+      const html = window.QBReport.gameTickets(b.game_parlays.games[0], "nfl", {{}});
+      console.log(JSON.stringify([...html.matchAll(/>((?:Three-leg parlay|Two-leg parlay|Touchdown pair)(?: \d)?)</g)].map((m) => m[1])));
+    }}"""
+    got = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
+    assert got.returncode == 0, got.stderr[-600:]
+    one, many = (json.loads(x) for x in got.stdout.strip().splitlines())
+    assert one == ["Three-leg parlay", "Two-leg parlay", "Touchdown pair"], one
+    assert many == ["Three-leg parlay 1", "Three-leg parlay 2", "Two-leg parlay", "Touchdown pair 1", "Touchdown pair 2",
+                    "Touchdown pair 3"], many
+
+
 def test_numbered_is_the_one_place_that_decides():
     assert GP.numbered([]) == [] and GP.numbered(None) == []
     assert GP.numbered(["a"]) == [("", "a")]

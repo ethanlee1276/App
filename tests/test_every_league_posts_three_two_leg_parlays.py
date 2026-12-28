@@ -192,7 +192,11 @@ def test_every_page_draws_them_beside_the_others():
     assert 'const GP_KINDS = ["three", "two", "scorers", "scorers3", "sgpx_props", "sgpx2_props", "sgpx_td", "sgpx2_td", "sgpx_day_props", "sgpx_day2_props", "sgpx_day_td", "sgpx_day2_td"];' in js["record"]
     for name in ("more", "account"):
         copy = (ROOT / "web" / "js" / f"{name}.js").read_text(encoding="utf-8")
-        assert "three two-leg parlays" in copy and "in basketball, three two-leg" not in copy, name
+        assert "in basketball, three two-leg" not in copy, name
+    # One of each since 28 December 2026 (engine/parlayplan), and the list of everything we do says so.
+    more = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
+    assert "one of three legs, one of two and, in football and hockey, one touchdown or goal-scorer pair" in more
+    assert "three-leg parlays, three two-leg" not in more and "three touchdown or goal-scorer pairs" not in more
 
 
 if __name__ == "__main__":

@@ -204,15 +204,16 @@ def test_the_heartbeat_counts_the_short_and_the_filled():
     assert got["kept_threes_short"]["why"] == {"few_props": 1}, got
 
 
-def test_ask_and_the_record_page_say_three_of_each():
+def test_ask_and_the_record_page_say_what_a_game_posts():
+    # Three of each from 19 November, one of each since 28 December 2026 (engine/parlayplan).
     from engine import askbot
     desc = " ".join(str(t.get("description") or "") for t in askbot.TOOLS)
-    assert ("three three-leg and three two-leg player-prop parlays from its report, and in football and hockey "
-            "its three touchdown or goal-scorer pairs") in desc
+    assert ("three-leg and two-leg player-prop parlay from its report, one of each, and in football and hockey "
+            "its touchdown or goal-scorer pair") in desc
     js = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
     assert 'const GP_KINDS = ["three", "two", "scorers", "scorers3", "sgpx_props", "sgpx2_props", "sgpx_td", "sgpx2_td", "sgpx_day_props", "sgpx_day2_props", "sgpx_day_td", "sgpx_day2_td"];' in js and "GP_FILL_WORDS" in js
     rj = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
-    assert '.length, "scorers", sport)) }) : ""}${' in rj, \
+    assert 'card(t, no(all, t), "scorers", sport)) }) : ""}${' in rj, \
         "a short game's scorer note shows under the pairs it made"
 
 
