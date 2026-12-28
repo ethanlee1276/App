@@ -145,15 +145,20 @@
 .oa-hit:hover, .oa-hit:focus-visible { background: color-mix(in oklab, var(--brand) 12%, transparent); }
 .oa-hit-t { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .oa-hit-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-xs); }
-/* The list (js/owner.js EVERY ACCOUNT): who each is in large type, and where it stands. */
+/* The list (js/owner.js EVERY ACCOUNT): who each is in large type, a tick to choose it, and the order beside "Select all". */
 .oa-said:empty { display: none; }
 #od-acct { scroll-margin-top: calc(var(--topbar-h) + 10px); }
 .oa-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; margin: 0 0 6px; }
 .oa-order { margin-left: auto; }
-.oa-order select { font: inherit; font-size: var(--fs-sm); padding: 8px; color: var(--text);
+.oa-order select, .oa-ask-r select { font: inherit; font-size: var(--fs-sm); padding: 8px; color: var(--text);
   background: color-mix(in oklab, var(--text) 7%, var(--panel)); border: 0; border-radius: var(--radius-sm); }
 .oa-row { display: flex; align-items: stretch; }
 .oa-row .oa-hit { flex: 1; min-width: 0; align-content: center; }
+.oa-row.on .oa-hit { background: color-mix(in oklab, var(--brand) 15%, transparent); }
+.oa-tick { flex: none; display: grid; place-items: center; width: 38px; margin-left: -8px; cursor: pointer; }
+.oa-tick input { width: 19px; height: 19px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.oa-tick-all { display: flex; align-items: center; gap: 10px; width: auto; min-height: 36px; margin: 0; padding-left: 1px;
+  font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); }
 .oa-hit-l { display: grid; gap: 2px; min-width: 0; }
 .oa-row .oa-hit-t { font-size: var(--fs-lg); line-height: var(--lh-tight); }
 .oa-hit-w { font-size: var(--fs-sm); color: var(--text-dim); overflow-wrap: anywhere; line-height: var(--lh-snug); }
@@ -167,6 +172,34 @@
 .oa-v { color: var(--brand); font-size: var(--fs-sm); font-weight: 800; }
 .od-new { padding: 2px 7px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 800; vertical-align: 2px;
   background: color-mix(in oklab, var(--brand) 22%, transparent); color: var(--brand); }
+/* The bar for the ones ticked: at the foot of the screen while the list is on it, clear of the phone's own bar. */
+.oa-bar { position: sticky; bottom: 14px; z-index: 58; margin: 12px 0 0; padding: 12px; border-radius: var(--radius);
+  background: var(--panel-2); box-shadow: 0 10px 34px rgba(0, 0, 0, .45); }
+.oa-bar-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: var(--fs-sm); margin: 0 0 8px; }
+.oa-bar-b { display: flex; flex-wrap: wrap; gap: 6px; }
+.oa-bar .btn { padding: 8px 11px; font-size: var(--fs-sm); background: color-mix(in oklab, var(--text) 9%, transparent); }
+.oa-bar .btn.primary { background: var(--brand-solid); }
+.oa-bar .btn.oa-red { color: var(--bad); }
+.oa-bar .btn.oa-warn { background: color-mix(in oklab, var(--warn) 26%, var(--panel)); }
+.oa-bar .btn.oa-danger { background: var(--bad); color: var(--bg); }
+.oa-bar .btn:disabled { opacity: .5; }
+.oa-ask-h { margin: 0 0 6px; font-size: var(--fs-lg); outline: none; }
+.oa-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 24vh; overflow: auto; font-size: var(--fs-sm); }
+.oa-left { max-height: 13vh; margin-top: 4px; }
+.oa-names li { padding: 5px 9px; border-radius: var(--radius-sm); background: color-mix(in oklab, var(--text) 5%, transparent); overflow-wrap: anywhere; }
+.oa-why { display: block; font-size: var(--fs-xs); color: var(--text-mute); }
+.oa-ask-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.oa-bar form { display: grid; gap: 6px; margin: 10px 0 0; }
+.oa-bar form .oa-ask-r { margin-top: 4px; }
+.oa-out { margin: 0 0 10px; padding: 11px 12px; border-radius: var(--radius-sm); background: color-mix(in oklab, var(--good) 10%, transparent); }
+.oa-out .oa-bar-h { margin: 0; }
+@media (max-width: 760px) {
+  .oa-bar { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oa-bar.in { animation: oa-rise var(--dur-base) var(--ease-out); }
+  @keyframes oa-rise { from { opacity: 0; transform: translateY(10px); } }
+}
 .oa-top { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 2px; font-size: var(--fs-sm); }
 .oa-link { font: inherit; font-weight: 600; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer;
   overflow-wrap: anywhere; text-align: left; }

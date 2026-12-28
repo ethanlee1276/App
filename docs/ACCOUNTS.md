@@ -295,6 +295,7 @@ username or number and acts on it:
 | Suspend | `users.suspended_at`; sessions ended, phones unlinked, `session_user` answers None, and every way in (password, reset link, passkey, texted code) answers `SUSPENDED_MSG` |
 | Lift the suspension | clears it |
 | Reset username | `member<number>`, display name and bio cleared |
+| Give the verified badge / Take the badge off | `feed_profiles.verified`; an account with no username has nowhere to show one |
 | This one is mine / Count it again | `own_accounts`: left out of every number on the desk and listed under "Yours" alone, or back with the rest |
 | Delete | `delete_user`, after the account's email (or a phone account's number) is typed |
 
@@ -330,6 +331,24 @@ kept in that browser. **The names wait for the words:** while
 `web/privacy.html` §2.14 says "by its number alone", `names_ready()` is False
 and the server sends numbers only, so the list and the policy change together
 whichever is deployed first.
+
+**Several at once (2026-12-28).** "I also want to be able to select one or
+more accounts from the account list." A tick on each row, "Select all" of what
+is shown, and a bar at the foot of the screen: promote (free access or the
+badge), end free access, take the badge off, sign out, suspend, lift, leave out
+of the counts, copy their emails, delete. `act` takes a list of numbers and
+hands it to `act_many`: 1 to 200 (the page sends a hundred at a time, inside
+the 2,000 bytes the door reads), by the same rules as one, with an answer for
+each. What holds it back, in the server and not only on the page:
+
+- the owner's own accounts (`own_ids`, marked ones too) are refused everything;
+- an account Stripe can still charge is neither suspended nor deleted;
+- deleting takes the words "delete N", N the number of accounts in the request;
+- one that fails is rolled back and said, and the rest are still done.
+
+The page names every account an action will touch, and every one it will leave
+with why, before the button that does it. Making somebody another owner is not
+one of the actions: `python3 -m engine.siteowners add their@email` on the box.
 
 ## Where the code is
 

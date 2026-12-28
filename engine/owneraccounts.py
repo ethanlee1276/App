@@ -38,6 +38,8 @@ DO (`act`), each one a line in the record (`owner_actions`):
                  code), saying why; ``unsuspend`` lifts it;
   * ``rename``   reset a username (an offensive one) to ``member<number>``,
                  clearing the display name and the bio;
+  * ``verify``   the verified badge beside its username; ``unverify`` takes
+                 it off (28 December 2026);
   * ``mine``     one of the owner's own, a test account say: left out of
                  every number on the desk and listed under "Yours" alone
                  (engine/siteowners own_ids, 28 December 2026); ``unmine``
@@ -45,6 +47,10 @@ DO (`act`), each one a line in the record (`owner_actions`):
   * ``delete``   delete the account and everything attached to it, as the
                  member's own Delete does; the account's email is typed to
                  confirm it.
+
+SEVERAL AT ONCE (`act_many`): the same things to a list of accounts, by the
+same rules, with one answer for each. Making an account another owner of the
+site is in neither: that is a command on the box (engine/siteowners).
 
 REFUSED WHILE STRIPE CAN STILL CHARGE IT: suspend and delete. Stripe holds
 the money; locking a member out (or forgetting them) while their card keeps
@@ -75,7 +81,11 @@ MAX_GRANT_DAYS = 366
 LOG_KEEP_S = 365 * 86400
 #: How many accounts one search lists.
 FIND_LIMIT = 20
-ACTIONS = ("grant", "ungrant", "signout", "suspend", "unsuspend", "rename", "mine", "unmine", "delete")
+ACTIONS = ("grant", "ungrant", "signout", "suspend", "unsuspend", "rename", "verify", "unverify", "mine", "unmine", "delete")
+#: What can be done to several at once (`act_many`): a username is reset one at a time, and an own account is never chosen.
+MANY = ("grant", "ungrant", "signout", "suspend", "unsuspend", "verify", "unverify", "mine", "delete")
+#: The most accounts one request may name (the page sends batches of 100).
+MANY_MAX = 200
 STRIPE_CUSTOMER = "https://dashboard.stripe.com/{test}customers/{cid}"
 _CUS = re.compile(r"cus_[A-Za-z0-9]{1,190}")
 
@@ -315,13 +325,72 @@ def card(conn, user_id, now: float | None = None) -> dict | None:
 
 def act(conn, user_id, action: str, args: dict | None = None, now: float | None = None) -> tuple[int, dict]:
     """Do one thing to one account. ``(status, body)``; the body carries the
-    account's card as it now stands (or ``deleted``), or the refusal."""
+    account's card as it now stands (or ``deleted``), or the refusal. A list
+    of accounts is `act_many`'s, which answers for each."""
+    if isinstance(user_id, (list, tuple)):
+        return act_many(conn, user_id, action, args, now)
+    t = time.time() if now is None else float(now)
+    code, out = _act(conn, user_id, action, args, t)
+    if code == 200 and "done" in out:
+        out["card"] = card(conn, int(user_id), t)
+    return code, out
+
+
+def act_many(conn, ids, action: str, args: dict | None = None, now: float | None = None) -> tuple[int, dict]:
+    """The same thing to several accounts, each by the rules for one (`act`),
+    and an answer for each: ``results`` says which it was done to and why it
+    was not done to the rest. One that is refused stops none of the others.
+
+    The owner, 28 December 2026: "I also want to be able to select one or more
+    accounts from the account list, so I can select them all and delete them
+    all, or select a couple and delete them, or select a couple and promote
+    them". What that must never do by a slip of the thumb is refused here
+    whatever the page sends: the owner's own accounts (marked or not) are left
+    as they are, an account Stripe can still charge is neither suspended nor
+    deleted, and deleting takes the words "delete N" with N the number named."""
+    action = str(action or "")
+    args = args if isinstance(args, dict) else {}
+    if action not in MANY:
+        return 400, {"error": "That is done to one account at a time."}
+    want: list = []
+    for x in ids:
+        if isinstance(x, bool) or not isinstance(x, (int, str)) or not str(x).isdecimal():
+            return 400, {"error": "Which accounts?"}
+        if int(x) not in want:
+            want.append(int(x))
+    if not want:
+        return 400, {"error": "Choose at least one account."}
+    if len(want) > MANY_MAX:
+        return 400, {"error": f"At most {MANY_MAX} accounts at a time."}
+    if action == "delete" and " ".join(str(args.get("confirm") or "").lower().split()) != f"delete {len(want)}":
+        return 400, {"error": f"Type “delete {len(want)}” to delete {'this account' if len(want) == 1 else f'these {len(want)} accounts'}."}
+    from . import siteowners as SO
+    init(conn)
+    t = time.time() if now is None else float(now)
+    own = SO.own_ids(conn)
+    results = []
+    for uid in want:
+        if uid in own:
+            results.append({"id": uid, "ok": False, "error": "One of your own accounts: left as it is."})
+            continue
+        # The owner has typed how many; `_act` is told which address each is, and keeps every other rule it has.
+        row = conn.execute("SELECT email FROM users WHERE id = ?", (uid,)).fetchone() if action == "delete" else None
+        try:
+            code, out = _act(conn, uid, action, dict(args, confirm=row[0]) if row else args, t)
+        except Exception as exc:                             # noqa: BLE001 — said for this account; the rest still get their answer
+            conn.rollback()
+            code, out = 500, {"error": f"That did not go through ({type(exc).__name__})."}
+        results.append({"id": uid, "ok": True} if code == 200 else {"id": uid, "ok": False, "error": out.get("error") or "Refused."})
+    return 200, {"done": action, "n": sum(1 for r in results if r["ok"]), "results": results}
+
+
+def _act(conn, user_id, action: str, args: dict | None, t: float) -> tuple[int, dict]:
+    """One thing to one account, committed; ``{"done"}``, ``{"deleted"}`` or the refusal."""
     from . import accounts as A
     from . import billing as BI
     init(conn)
     BI.init(conn)
     args = args if isinstance(args, dict) else {}
-    t = time.time() if now is None else float(now)
     action = str(action or "")
     if action not in ACTIONS:
         return 400, {"error": "That is not something the desk can do."}
@@ -388,6 +457,19 @@ def act(conn, user_id, action: str, args: dict | None = None, now: float | None 
         if code != 200:
             return code, out
         _note(conn, uid, "rename", f"@{prof['handle']} to @{new}", t)
+    elif action in ("verify", "unverify"):
+        from . import socialfeed as SF
+        prof = SF.profile_of(conn, uid)
+        if uid in SO.fixed_ids(conn):
+            return 409, {"error": "That is one of the site’s own accounts: its badge stays as it is."}
+        if not prof:
+            return 409, {"error": "This account has no username yet, so there is nowhere to show a badge."}
+        if prof["verified"] == (action == "verify"):
+            return 409, {"error": "This account has the badge already." if action == "verify" else "This account has no badge."}
+        code, out = SF.set_verified(conn, prof["handle"], action == "verify")
+        if code != 200:
+            return code, out
+        _note(conn, uid, action, f"@{prof['handle']}", t)
     elif action in ("mine", "unmine"):
         if uid in SO.fixed_ids(conn):
             return 409, {"error": "That is one of the site’s own accounts: it is never in the desk’s counts."}
@@ -407,7 +489,7 @@ def act(conn, user_id, action: str, args: dict | None = None, now: float | None 
         conn.commit()
         return 200, {"deleted": True, "id": uid}
     conn.commit()
-    return 200, {"done": action, "card": card(conn, uid, t)}
+    return 200, {"done": action}
 
 
 def recent(conn, limit: int = 15) -> list[dict]:
