@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-29, 00:10 UTC · The main chat · the playoff pages, redrawn
+### 2026-12-29, 00:20 UTC · The main chat · the playoff pages, redrawn
 
 The owner: "Make the playoff charts look better. We can use better graphics on that page."
 
@@ -72,7 +72,7 @@ The owner: "Make the playoff charts look better. We can use better graphics on t
   "won't rest" are not), and a rest announced for this week still counts on Sunday after Saturday's games are in.
 - **For the owner to run:** nothing.
 
-### 2026-12-29, 00:10 UTC · The main chat · the owner's desk: who needs you, who was here, and several accounts at once
+### 2026-12-29, 00:20 UTC · The main chat · the owner's desk: who needs you, who was here, and several accounts at once
 
 The owner: "I want a list of the account names that logged on each day, and I don't want the logons and all that to be
 tracking me", and "select one or more accounts from the account list".
@@ -90,10 +90,13 @@ tracking me", and "select one or more accounts from the account list".
   hours and days stay as they were counted. The free sample report page (Codex's file) still counts the owner's view.
 - **For the owner to run:** nothing. Adding another owner account is done on the box: step JK in `docs/WHEN_YOU_ARE_HOME.md`.
 
-### 2026-12-29, 00:10 UTC · The main chat · the pages hold together on a phone and in the light theme
+### 2026-12-29, 00:20 UTC · The main chat · the pages hold together on a phone and in the light theme
 
 The owner: "The site can use better graphics and animations ... better ways the site moves and scrolls".
 
+- **The Parlays page shows its players.** Every leg opens on the player's headshot in a ring filled to our chance of it, with the
+  club's mark; the card's head has the clubs' marks and the whole parlay's chance in a ring. A leg that is in closes its ring
+  green, one that missed red. On a computer two cards stand side by side.
 - **What a user sees:** "Get picks" and the update time are whole on every phone. The Live tab gives each bet its room, says it is
   loading the moment it opens, draws once instead of jumping a screen, and puts each leg's game under its player. The Parlays
   page starts on its first ticket: how a list is built is behind "How these are built". "Bet it" is a full-size button on a phone. No words
