@@ -101,7 +101,7 @@ def test_the_badge_follows_the_fetch():
 
 def test_the_phone_chip_says_updated_and_live_or_demo_and_goes_amber():
     body = _fn("updateAgo")
-    assert "`Updated ${ago}`" in body and '"LIVE" : "DEMO"' in body
+    assert "`Updated ${ago}`" in body and '? `<span class="lr-src"> · LIVE</span>` : " · DEMO"' in body
     assert 'el.classList.toggle("failing", wireDown().length > 0)' in body
     assert ".live-refresh.failing {" in CSS
 

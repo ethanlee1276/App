@@ -3905,8 +3905,8 @@ function updateAgo() {
     // where this was invisible.
     // "Updated 3m · LIVE" on a phone (audit V-12): a bare "3m" was a
     // number nobody could read, and the source word was hidden at 390.
-    + `<span class="lr-short">${stale ? `Stale ${ago}` : `Updated ${ago}`} · ${
-        boardIsReal((state.data || {}).generated_from) ? "LIVE" : "DEMO"}</span>`;
+    + `<span class="lr-short">${stale ? `Stale ${ago}` : `Updated ${ago}`}${
+        boardIsReal((state.data || {}).generated_from) ? `<span class="lr-src"> · LIVE</span>` : " · DEMO"}</span>`;
   // WRITTEN ONLY WHEN IT CHANGED (the lag, 2026-10-09). This runs every
   // second, and the age reads the same for most of every minute; the
   // rewrite still replaced the chip's nodes each tick, and every observer

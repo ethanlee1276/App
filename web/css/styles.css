@@ -2080,7 +2080,7 @@ span.pr-res { margin: 6px 0 2px; }
 .live-refresh {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: var(--fs-sm); font-weight: 700; color: var(--text-dim);
-  padding: 5px 10px; border-radius: var(--radius-sm);
+  padding: 5px 10px; border-radius: var(--radius-sm); white-space: nowrap;
   background: var(--fill-subtle); border: var(--hairline) solid transparent;
 }
 .live-refresh .live-dot { background: var(--good); box-shadow: none; }
@@ -5650,6 +5650,9 @@ body.has-rail .shell {
   #data-source { max-width: 30vw; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; }
 }
+/* "Updated 3s · LIVE" ran to two lines and pushed the messages icon past the edge (28 December 2026). On a phone the
+   age is what matters; "DEMO" is never hidden. */
+@media (max-width: 430px) { .lr-src { display: none; } }
 
 /* ---------------- Render-fidelity pass (2026-08-11 evening) ------------
    "i want our stadiums and page too look exactly like this page
@@ -9029,6 +9032,13 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
   .slate-meta:has(#nav-up:not([hidden])) .tb-ask > span { display: none; }
   .slate-meta:has(#nav-up:not([hidden])) .tb-ask { padding: 0 9px; }
 }
+/* ON A PHONE "GET PICKS" IS WHOLE (28 December 2026). It is the way to pay, and the bar had no room for it beside the
+   update time: at 390 px 52 of its 98 px could be seen, at 360 px 82, at 430 px 88. The update time gives way first
+   (when a board is late the page's own line at the top says so in full), and on the narrowest phones the messages icon
+   too, which stays in the menu. */
+@media (max-width: 760px) { .slate-meta:has(#nav-up:not([hidden])) .live-refresh { display: none; } }
+@media (max-width: 380px) { .slate-meta:has(#nav-up:not([hidden])) #nav-msg { display: none; } }
+@media (max-width: 340px) { .slate-meta { gap: 7px; } .nav-up { padding-inline: 8px; } }
 
 /* The model's own reasons on a Most Likely row (likelyTagsHTML). */
 .ml-tags { display: flex; font-style: normal; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
