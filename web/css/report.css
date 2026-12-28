@@ -170,6 +170,9 @@
 .gr-pick.won { box-shadow: inset 0 0 0 1.5px var(--good); }
 .gr-pick.lost { box-shadow: inset 0 0 0 1.5px var(--bad); }
 .gr-pick-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; }
+/* A long name keeps its number beside it (28 December 2026: the number stood alone on a line above). */
+.gr-pick-head > .gr-pick-n { flex: none; align-self: flex-start; }
+.gr-pick-head > .gr-pick-what { flex: 1 1 calc(100% - 40px); min-width: 0; }
 .gr-pick-n { min-width: 1.4em; height: 1.4em; border-radius: 999px; display: inline-grid; place-items: center;
   font-size: .78em; font-weight: 700; background: color-mix(in srgb, var(--brand) 18%, transparent); }
 .gr-pick-px { font-size: .86em; color: var(--text-mute); font-variant-numeric: tabular-nums; }

@@ -938,6 +938,7 @@ main { max-width: 1360px; margin: 0 auto; overflow-x: clip; }
    wash was removed — nothing clips to the tile any more — and a text block
    that silently truncates is worse than one that pushes its own box taller. */
 .stats > .tile:first-child { border-left: 0; padding-left: 0; }
+@media (max-width: 760px) { .stats:not(#stats) > .tile:nth-child(odd) { border-left: 0; padding-left: 0; } }
 /* The tile's radial wash is gone with the tile. §8.7: gradient anything. */
 .tile .k { color: var(--text-mute); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .7px; font-weight: 600; }
 .tile .v { font-size: var(--fs-3xl); font-weight: 800; margin-top: 5px; letter-spacing: -0.5px; }
@@ -5936,6 +5937,7 @@ body.has-deck #rail-live { display: none; }
 .rail-slip .hd-rw .hd-big > * { overflow-wrap: normal; }
 /* v5: the Record page's lead — the deck's ribbons above the rooms. */
 .rec-ribbons { margin: 8px 0 16px; }
+.hd-stats:not(.rec-ribbons) + .hd-who { margin-top: 10px; }
 .hd-who { margin: -6px 0 12px; font-size: var(--fs-xs); color: var(--text-mute); max-width: var(--measure-tight); }
 /* v3: the live card's win-probability bar (home share filled). */
 .hd-wp { height: 4px; border-radius: 2px; background: var(--border); margin-top: 8px; overflow: hidden; }
