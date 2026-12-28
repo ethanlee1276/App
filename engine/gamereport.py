@@ -5334,8 +5334,13 @@ def card_kind(c: Ctx, r: dict) -> str:
     return f"{cap(kind)}: " + "; ".join(bits)
 
 
-def _card_parlay(built: dict) -> list:
-    """The game's first three-leg ticket and first scorer pair, one line each."""
+#: A ticket list's name on the short version, by the block's kind; the scorer pair's is the league's own word.
+CARD_PARLAY_WORDS = {"three": "The parlay", "two": "The two-leg parlay"}
+
+
+def _card_parlay(built: dict, sport: str = "") -> list:
+    """The game's first three-leg ticket, first two-leg ticket and first scorer pair, one line each."""
+    pair = "The touchdown pair" if sport in ("nfl", "cfb") else "The scorer pair"
     out = []
     for b in (built.get("parlays") or {}).get("blocks") or []:
         if b.get("type") != "parlays" or not b.get("items") or b.get("kind") == "scorers3":
@@ -5344,7 +5349,7 @@ def _card_parlay(built: dict) -> list:
         legs = " + ".join(str(l.get("pick") or "") for l in t.get("legs") or [] if l.get("pick"))
         parts = str(t.get("price_line") or "").split(" · ")
         price = "; ".join(p for p in parts if p == parts[0] or p.startswith("take it at"))
-        head = "The parlay" if b.get("kind") == "three" else "The touchdown pair"
+        head = CARD_PARLAY_WORDS.get(b.get("kind"), pair)
         if legs:
             out.append(f"{head}: {legs}" + (f" — {price}" if price else ""))
     return out
@@ -5519,7 +5524,7 @@ def sec_card(c: Ctx, built: dict, legs: bool = False) -> dict | None:
         blocks.append(_list(f"{pick_words(dict(r, _game_leg=r.get('kind') == 'game'))} "
                             f"({_pct(r.get('model_prob'))}): {str(r.get('held_note') or '').replace('held back: ', '')}"
                             for r in held))
-    par = _card_parlay(built)
+    par = _card_parlay(built, c.sport)
     if par:
         blocks.append(_list(par))
     if rows is not None and items:
