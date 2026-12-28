@@ -236,6 +236,8 @@ def test_a_side_turns_right_to_left_only_where_the_whole_bracket_fits():
     # bracket still being played (its scores and sites) is wider than a phone and never turned there.
     code = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
     turned = [m.start() for m in re.finditer(r"\.rc-bk-mirror \{ direction: rtl; \}", code)]
+    # The NBA's play-in is two short columns a side: it fits every screen, so its West is turned at every width.
+    turned = [i for i in turned if code[i - 10:i] != ".rc-bk-pi "]
     assert len(turned) == 2, turned
     wide = code.index("@container (min-width: 980px)")
     fit = code.index("@container (max-width: 979.98px)")

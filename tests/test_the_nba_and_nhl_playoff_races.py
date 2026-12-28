@@ -290,6 +290,85 @@ def test_the_page_draws_each_field_as_a_bracket_and_locks_only_the_chances():
     assert "Stanley Cup Final" in nhl and "WC" in nhl
 
 
+def _section(html, title, end='<div class="section-title">'):
+    """One section of a page: from its heading to the next one."""
+    i = html.index(f'<div class="section-title">{title}')
+    j = html.find(end, i + 10)
+    return html[i:j if j > 0 else len(html)]
+
+
+def test_both_pages_stand_in_the_nfl_page_s_look_with_the_play_in_a_block_of_its_own():
+    """The owner, 28 December 2026: "Make the playoff charts look better." The two conferences face each other across
+    the cup on the lit stage, and the NBA's play-in stands under the bracket: in front of it, its two extra columns
+    pushed the bracket off a phone and left the lines meeting nothing."""
+    for sport in SR.SPORTS:
+        today = _section(_render("seasonRaceHTML", sport, _race(sport)[0]), "If the season ended today")
+        assert today.count('class="rc-bk-wrap rc-stage"') == 1 and today.count("<svg") == 1, (sport, "one stage, one cup")
+        main = today[today.index('class="rc-bk rc-bk-fit'):today.index("rc-pi-h") if sport == "nba" else len(today)]
+        order = [main.index(k) for k in ('class="rc-bk-conf rc-bk-l"', 'class="rc-bk-c"', 'class="rc-bk-conf rc-bk-r"')]
+        assert order == sorted(order), (sport, "one conference, the cup, the other")
+        assert len(re.findall(r'class="rc-bk-game[ "]', main)) == 15, (sport, "the bracket itself is eight a side")
+        assert "Play-in" not in main, sport
+        if sport == "nba":
+            block = today[today.index("rc-pi-h"):]
+            assert len(re.findall(r'class="rc-bk-game[ "]', block)) == 6 and block.count("For the 8 seed") == 2
+            assert "winner: the 7 seed" in block and "the loser is out" in block
+            # A place the play-in fills reads "8 seed" where a phone has no room for more, and "The 8 seed" out loud.
+            assert main.count('<span class="rc-bk-nm">The 8 seed</span><span class="rc-bk-ab" aria-hidden="true">8 seed</span>') == 2
+            assert main.count('<span class="rc-bk-nm">The 7 seed</span>') == 2
+
+
+def test_a_member_s_race_is_bars_and_a_reader_without_a_plan_sees_none_of_it():
+    for sport in SR.SPORTS:
+        out, _ = _race(sport)
+        ch, html = out["chances"], _render("seasonRaceHTML", sport, out)
+        race = _section(html, "The race")
+        assert race.count('data-rc-row="') == 30 + (sport == "nhl") * 2 == len(ch), (sport, "every club has a row to jump to")
+        keys = ("playoffs", "playin" if sport == "nba" else "division", "conference", "title")
+        for team, x in ch.items():
+            row = race[race.index(f'data-rc-row="{team}"'):]
+            row = row[row.index("<summary"):row.index("</summary>")]
+            bars = [float(w) for w in re.findall(r'<i style="--w:([\d.]+);', row)]
+            assert len(bars) == 4 and all(abs(b - x[k]) <= .0011 for b, k in zip(bars, keys)), (team, bars, x)
+            assert len(re.findall(r"<b>[<>]?\d+%</b>", row)) == 4, (team, "each bar has its number over it")
+        # The leader of the title race heads its own card, under a cup.
+        best = max(ch, key=lambda t: ch[t]["title"])
+        card = race[race.index("rc-wake rc-title"):]
+        assert re.search(r'class="rc-tt rc-tt-1"[^>]*data-rc-go="%s"' % best, card), (sport, best)
+        # The free copy: the bracket and the tables, and not one of our numbers.
+        free = _render("seasonRaceHTML", sport, gate.redact(out, SR.FILES[sport]))
+        assert "%" not in re.sub(r'(?:style="[^"]*"|<svg.*?</svg>)', "", free, flags=re.S), (sport, "a member's chance on the free page")
+
+
+def test_a_standing_s_place_sits_beside_the_club_and_says_how_it_gets_in():
+    """The seed fell on a line of its own above the name: the table's `small` is a block."""
+    nba = _section(_render("seasonRaceHTML", "nba", _race("nba")[0]), "The conferences", "<p class=")
+    nhl = _section(_render("seasonRaceHTML", "nhl", _race("nhl")[0]), "The divisions", "<p class=")
+    for html, inn, near in ((nba, 12, 8), (nhl, 12, 4)):
+        assert "<small" not in html, "nothing in a row is a line of its own"
+        assert html.count('class="rc-place rc-place-in"') == inn and html.count('class="rc-place rc-place-near"') == near, (inn, near)
+    assert re.findall(r'<i class="rc-place[^"]*">(\w*)</i>', nba)[:15] == [str(n) for n in range(1, 16)]
+    assert nhl.count(">WC</i>") == 4 and nba.count("rc-cut") == 4 and nhl.count("rc-cut") == 4
+
+
+LOOK = """() => {
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
+  const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; };
+  const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+  const main = document.querySelector('#race-body .rc-bk-fit');
+  const cols = (sel) => [...main.querySelectorAll(sel + ' .rc-bk-col')].map((c) => [...c.querySelectorAll('.rc-bk-game')].map(mid));
+  const cut = [...document.querySelectorAll('#race-body .rc-bk-who b')].filter((b) => seen(b.closest('.rc-bk-who')) && b.scrollWidth > b.clientWidth + 1)
+    .map((b) => b.textContent);
+  const wrapped = [...document.querySelectorAll('#race-body .rc-srow:not(.rc-head)')].filter((r) => {
+    const kids = [...r.querySelectorAll('.rc-p, .rc-who')].filter(seen), one = kids.map(mid);
+    return r.getBoundingClientRect().height > 40 || Math.max(...one) - Math.min(...one) > 3; }).map((r) => r.dataset.rcRow);
+  return {games: document.querySelectorAll('#race-body .rc-bk-game').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
+    title: (document.getElementById('race-title') || {}).textContent || '', cut, wrapped, inner: innerWidth,
+    rows: document.querySelectorAll('#race-body .rc-srow:not(.rc-head)').length,
+    left: cols('.rc-bk-l'), right: cols('.rc-bk-r'), boxes: ['.rc-bk-l', '.rc-bk-c', '.rc-bk-r'].map((s) => box(main.querySelector(s)))};
+}"""
+
+
 def test_in_a_browser_both_races_draw_and_the_nba_switches_to_its_cup():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("skip: set QB_BROWSER_TESTS=1")
@@ -309,8 +388,9 @@ def test_in_a_browser_both_races_draw_and_the_nba_switches_to_its_cup():
             browser = pw.chromium.launch(**kw)
             try:
                 for sport in ("nhl", "nba"):
-                    for width in (390, 1366):
-                        ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
+                    for width in (360, 390, 820, 1366):
+                        ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block",
+                                                  reduced_motion="reduce")
                         page = ctx.new_page()
                         page.on("pageerror", lambda e: errs.append(str(e)))
                         page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
@@ -325,10 +405,7 @@ def test_in_a_browser_both_races_draw_and_the_nba_switches_to_its_cup():
                             page.wait_for_selector("#race-body [data-rc-mode]", timeout=15000)
                             page.click('#race-body [data-rc-mode="playoffs"]')
                         page.wait_for_selector("#race-body .rc-bk-game", timeout=15000)
-                        got[(sport, width)] = page.evaluate("""() => ({
-                          games: document.querySelectorAll('#race-body .rc-bk-game').length,
-                          wide: document.documentElement.scrollWidth > window.innerWidth + 1,
-                          title: (document.getElementById('race-title') || {}).textContent || ''})""")
+                        got[(sport, width)] = page.evaluate(LOOK)
                         if sport == "nba":
                             page.click('#race-body [data-rc-mode="cup"]')
                             page.wait_for_function("() => (document.getElementById('race-title') || {}).textContent.includes('NBA Cup')")
@@ -347,6 +424,15 @@ def test_in_a_browser_both_races_draw_and_the_nba_switches_to_its_cup():
         assert g["games"] == GAMES_DRAWN[sport], (sport, width, g)
         assert not g["wide"], f"{sport} at {width}px: the page scrolls sideways"
         assert ("NHL playoff race" if sport == "nhl" else "NBA playoff race") in g["title"], g
+        # The whole bracket on the screen at once, the cup between the two sides, each game level with the two that
+        # feed it, no club's name cut; and in the tables a row is one line.
+        (la, lb), (ca, cb), (ra, rb) = g["boxes"]
+        assert 0 <= la and lb <= ca + 1 and cb <= ra + 1 and rb <= g["inner"] + 1, (sport, width, g["boxes"])
+        for first, second, last in (g["left"], g["right"]):
+            assert abs(second[0] - (first[0] + first[1]) / 2) <= 2.5 and abs(second[1] - (first[2] + first[3]) / 2) <= 2.5, (sport, width)
+            assert abs(last[0] - (second[0] + second[1]) / 2) <= 2.5, (sport, width)
+        assert not g["cut"], (sport, width, g["cut"])
+        assert g["rows"] in (30, 32) and not g["wrapped"], (sport, width, g["wrapped"])
 
 
 if __name__ == "__main__":
