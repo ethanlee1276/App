@@ -1,4 +1,7 @@
 {
+  "claude/home-shortcuts": [
+    "web/js/app.js"
+  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
