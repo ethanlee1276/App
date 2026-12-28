@@ -667,6 +667,24 @@ def td_chances(slate, usage: dict | None = None) -> dict:
     return out
 
 
+def _playoff_picture(slate) -> dict:
+    """Who is in, who is out and whose stars may sit (engine/restwatch), off our own finals: an empty picture where
+    they cannot be read."""
+    try:
+        from . import restwatch
+        from .db import connect
+        conn = connect()
+        try:
+            out = [i.player for g in slate.games for i in g.injuries
+                   if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")]
+            return restwatch.picture(conn, out_men=out)
+        finally:
+            conn.close()
+    except Exception as exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the playoff picture not read ({type(exc).__name__}: {exc})")
+        return {"teams": {}, "active": False, "note": "", "unread": type(exc).__name__}
+
+
 def _likely_board(results: list, td_picks: list, td_watch: list,
                   census: dict | None = None, game_bets=None,
                   census_by_kind: dict | None = None,
@@ -1321,6 +1339,12 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
                           nfl_usage=nfl_usage, team_context=team_context,
                           team_notes=team_notes, sport="nfl",
                           ripples=ripples)
+    # THE PLAYOFF PICTURE BEFORE ANYTHING IS CHOSEN (28 December 2026; it was read once the boards were built): in the
+    # last week the first men of a club already in the playoffs take no over (engine/stakes).
+    from . import stakes as _stakes
+    pic = _playoff_picture(slate)
+    _final = pic.get("final_week") or {}
+    _stakes.hold(results, _final)
     _t = _clock.lap("run_slate", "price props", _t)
 
     game_bets = _game_bets(slate.games, config)
@@ -1339,6 +1363,7 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
     td_census: dict = {}
     from .touchdowns import TD_WATCH_LIMIT as _TD_WATCH_LIMIT
     ls, ls_watch = _long_shots(slate, nfl_usage, td_census)
+    ls, ls_watch = _stakes.clear(ls, _final), _stakes.clear(ls_watch, _final)
     _t = _clock.lap("run_slate", "long shots + touchdown menu", _t)
     # Built once and read twice — the board itself and the shelves it is
     # laid out on. Calling the builder again for the shelves would let
@@ -1384,6 +1409,7 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
     except Exception as _exc:                                 # noqa: BLE001
         print(f"  ⚠️  touchdown scenarios skipped: {_exc}")
         _scenarios = []
+    _scenarios = _stakes.clear(_scenarios, _final)
     _t = _clock.lap("run_slate", "touchdown scenarios", _t)
     # MATCHUP PICKS (engine/matchpicks): every game broken down offence
     # against defence into its touchdowns and its yards-and-catches bets —
@@ -1392,6 +1418,8 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
     try:
         from .matchpicks import build as _match_picks
         _matchups = _match_picks(_games, _partial.get("scan_reads") or {}, ls_watch, results)
+        for _m in _matchups if _final else ():                # (the last week's rule, on this shelf too)
+            _m["td"], _m["props"] = _stakes.clear(_m.get("td"), _final), _stakes.clear(_m.get("props"), _final)
     except Exception as _exc:                                 # noqa: BLE001
         print(f"  ⚠️  matchup picks skipped: {_exc}")
         _matchups = []
@@ -1523,18 +1551,9 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
     # matching props to Pass before the journal or the parlay screen can
     # touch them. Computed statuses only ever warn; the certainty rules
     # are tiebreaker-free by construction (engine/restwatch.py).
-    try:
-        from . import restwatch
-        from .db import connect as _hist_connect2
-        _hc2 = _hist_connect2()
-        try:
-            pic = restwatch.picture(_hc2)
-        finally:
-            _hc2.close()
-        restwatch.decorate(results, pic)
-        out["playoff_picture"] = pic
-    except Exception:                              # noqa: BLE001
-        out["playoff_picture"] = {"teams": {}, "active": False, "note": ""}
+    from . import restwatch
+    restwatch.decorate(results, pic)
+    out["playoff_picture"] = pic
     _t = _clock.lap("run_slate", "playoff picture", _t)
     # Schedule fatigue: short weeks, byes and the body clock. §7's open
     # item — the data was always in the schedule feed and nothing read

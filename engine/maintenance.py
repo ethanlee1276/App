@@ -2174,6 +2174,54 @@ def _last_result_day(hconn, sport: str) -> _dt.date | None:
         return None
 
 
+#: A FINISHED DAY'S BOX SCORES ARE READ ONCE MORE (28 December 2026). The leagues move a rebound, an assist or a shot
+#: on the day after a game, and a day was read by the settle pass and the night after it and never again, so 31
+#: parlay legs and 12 game report picks since 14 November were graded on a number the public box score no longer
+#: shows (`ledger.resettle_mismatches` can only right a grade once the row on file moves). Each night now opens the
+#: day before its first one again too, when its box scores have settled (sources/fetch.copy_is_early asks for the
+#: copy once more), so a game costs one more request. Not college basketball: up to 150 box scores a night for three
+#: such legs in seven weeks. Football's weekly file is read whole every night as it is.
+CORRECTION_DAYS = {"nba": 1, "wnba": 1, "nhl": 1}
+#: And this season's days from before that, newest first, this many a night until the season is through.
+CORRECTION_BACK_DAYS = 5
+
+
+def corrected_boxes(state: dict, hconn, sport: str, before: _dt.date, ingest, log=print,
+                    per_night: int = CORRECTION_BACK_DAYS) -> int:
+    """Read again, with the league's own ``ingest(iso_day)``, this season's days with a final from before
+    ``before``, newest first and ``per_night`` at a time, each once: their box scores were read on their own night
+    and not since (`CORRECTION_DAYS` covers the days from now on). ``state`` keeps the oldest day done
+    ("box_corrections"). Returns the days read. Never raises."""
+    if hconn is None or per_night <= 0:
+        return 0
+    done = state.setdefault("box_corrections", {})
+    try:
+        first = _season_start(sport, before).isoformat()
+        edge = min(str(done.get(sport) or "9999"), before.isoformat())
+        if edge < first:                                      # last season's mark
+            edge = before.isoformat()
+        days = [str(r[0]) for r in hconn.execute(
+            "SELECT DISTINCT period FROM games WHERE sport=? AND home_score IS NOT NULL AND period>=? AND period<? "
+            "ORDER BY period DESC LIMIT ?", (sport, first, edge, per_night)).fetchall()]
+    except Exception as exc:                                  # noqa: BLE001
+        log(f"  ⚠️  {sport} results: the season's older box scores could not be listed: {exc}")
+        return 0
+    read = 0
+    for d in days:
+        try:
+            res = ingest(d) or {}
+        except Exception as exc:                              # noqa: BLE001
+            log(f"  ⚠️  {sport} results: {d}'s box scores read again and failed: {exc}")
+            res = {}                                          # passed over, never asked for ever
+        if any("scoreboard" in str(x) or "scores" in str(x) for x in res.get("skipped") or []):
+            break                                             # the source is refusing: the day waits for tomorrow
+        done[sport] = d
+        read += 1
+    if read:
+        log(f"  {sport} results: {read} older day(s) read again for corrections, back to {done[sport]}")
+    return read
+
+
 def _catch_up_start(hconn, sport: str, yesterday: _dt.date) -> _dt.date:
     """Where this sport's results ingest resumes: GAP-AWARE, not fixed.
 
@@ -2185,7 +2233,8 @@ def _catch_up_start(hconn, sport: str, yesterday: _dt.date) -> _dt.date:
     floor = yesterday - _dt.timedelta(days=CATCH_UP_DAYS - 1)
     cap = yesterday - _dt.timedelta(days=MAX_CATCH_UP_DAYS - 1)
     last = _last_result_day(hconn, sport) if hconn is not None else None
-    return max(last or floor, cap)
+    # …and a day further back where the league corrects its box scores (CORRECTION_DAYS).
+    return max(min(last or floor, yesterday - _dt.timedelta(days=CORRECTION_DAYS.get(sport, 0))), cap)
 
 
 def _season_start(sport: str, day: _dt.date) -> _dt.date:
@@ -3669,6 +3718,7 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
             nconn = _ndb.connect()
             reread_days_without_final(state, _hconn, "nba", nstart, today,
                                       lambda day: ingest_nba_date(nconn, day), log)
+            corrected_boxes(state, _hconn, "nba", nstart, lambda day: ingest_nba_date(nconn, day), log)
             tot_g = tot_l = 0
             d = nstart
             while d <= yesterday:
@@ -3878,6 +3928,8 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
                     lambda day: _nhl.ingest_day(hconn2, day), hstart, yesterday, log)
                 if tot_g or tot_l:
                     log(f"  nhl results: {tot_g} game(s), {tot_l:,} log rows")
+                if not _stopped:
+                    corrected_boxes(state, _hconn, "nhl", hstart, lambda day: _nhl.ingest_day(hconn2, day), log)
                 # THE xG MODEL, refitted on every stored shot (engine/nhl/xg)
                 # — a few seconds, and last night's shots are in it.
                 from .nhl import xg as _xg

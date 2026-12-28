@@ -656,6 +656,9 @@ def league(board: dict, sport: str, now=None, full_dir=None, prev: dict | None =
                             lean_script(r, game_key, totals, sport)) if s]
         team = str(r.get("team") or "")
         sides, fixed = open_sides(said.get(_norm(r["player"])) or [], team, market)
+        # A first man of a club already in, in its last game: his under alone (engine/stakes, 28 December 2026).
+        if r.get("no_over"):
+            sides = tuple(s for s in sides if s != "over")
         j = judge(sigs, sides)
         po = p_over(r)
         side = j["side"]

@@ -17,10 +17,15 @@ and this module is careful to keep them apart:
       finish strictly ahead. At most four of them can be division
       winners, so at least three occupy wildcard seats — all seven seeds
       are gone.
+    - *a playoff place* (28 December 2026): too few clubs can still reach
+      its points for all the wild cards to go to others (engine/stakes.
+      certain).
 
   These tests miss clinches that arrive via tiebreakers (they fire a
   week later than the league's official X's) but they NEVER claim a
-  status falsely — a board should be late before it is wrong.
+  status falsely — a board should be late before it is wrong. Where the
+  playoff page has been built this season, its own proofs, the ties
+  included, are read with them (engine/stakes.raced).
 
 * **Risk, computed** — a certain status only matters for usage in the
   final stretch (Week 15 on). A clinched team gets a REST RISK flag, an
@@ -106,28 +111,34 @@ def standings(hconn, season: int) -> dict:
 
 
 def picture(hconn, season: int | None = None,
-            rest_path: Path | str | None = None) -> dict:
-    """Every team's status, under the certainty rules stated above."""
+            rest_path: Path | str | None = None, out_men=(), race_path: Path | str | None = None) -> dict:
+    """Every team's status, under the certainty rules stated above, and in
+    ``final_week`` the first men no over is taken on (engine/stakes):
+    ``out_men`` are the players already ruled out."""
+    from . import stakes
     from .seasons import season_of
     season = int(season or season_of("nfl", _dt.date.today().isoformat()))
     st = standings(hconn, season)
     teams, week = st["teams"], st["week"]
     conf_of = {t: cd[0] for t, cd in NFL_DIVISIONS.items()}
-    div_of = dict(NFL_DIVISIONS)
+    sure = stakes.certain(teams, NFL_DIVISIONS)
+    race = stakes.raced(season, race_path)
+    for t in teams:
+        proved = race.get(t) or {}
+        if proved.get("division") or (proved.get("in") and t not in sure):
+            sure[t] = "division" if proved.get("division") else "berth"
     out = {}
     for t, s in teams.items():
-        rivals_div = [r for r in teams if r != t and div_of[r] == div_of[t]]
-        div_clinched = s["played"] > 0 and all(
-            teams[r]["max_pts"] < s["pts"] for r in rivals_div)
         ahead_for_sure = sum(
             1 for r in teams
             if r != t and conf_of[r] == conf_of[t]
             and teams[r]["pts"] > s["max_pts"])
-        eliminated = s["played"] > 0 and ahead_for_sure >= 7
-        status = ("clinched — division" if div_clinched
+        eliminated = (s["played"] > 0 and ahead_for_sure >= 7) or bool((race.get(t) or {}).get("out"))
+        status = ("clinched — division" if sure.get(t) == "division"
+                  else "clinched — a playoff place" if t in sure
                   else "eliminated" if eliminated else "in the hunt")
         risk = ""
-        if week >= RISK_FROM_WEEK and div_clinched:
+        if week >= RISK_FROM_WEEK and t in sure:
             risk = "rest risk"
         elif week >= RISK_FROM_WEEK and eliminated:
             risk = "shutdown risk"
@@ -144,6 +155,7 @@ def picture(hconn, season: int | None = None,
             announced.append(team)
     return {"season": season, "week": week, "teams": out,
             "announced": sorted(set(announced)),
+            "final_week": stakes.final_week(hconn, season, teams, sure, race, announced, out_men),
             "active": week >= RISK_FROM_WEEK or bool(announced),
             "note": "" if week >= RISK_FROM_WEEK else (
                 "The playoff picture starts bending usage around Week "

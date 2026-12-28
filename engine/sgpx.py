@@ -154,6 +154,8 @@ import json
 import os
 from pathlib import Path
 
+from .parlayplan import day_kinds
+
 SPORTS = ("nfl", "cfb", "nba", "cbb", "wnba", "nhl", "mlb")
 #: A league's scorer on its scorer tickets' cards (gameparlays.SCORER_MARKETS): touchdowns in football, goals in hockey.
 SCORER_WORDS = {"nfl": "touchdown", "cfb": "touchdown", "nhl": "goal scorer"}
@@ -594,6 +596,9 @@ def build_day(sport: str, d: dict, result: dict, memo: dict | None = None, books
            # Whether a later game's legs were picked before its inactives (the NFL) or before it posted (step ACO).
            **({} if _waits_for_inactives(sport) else {"inactives": False})}
     for kind in KINDS:
+        if kind not in day_kinds(KINDS, sport):
+            out[kind] = []                                   # off the day's tickets (engine/parlayplan no_day_td)
+            continue
         pool = []
         for x in d["games"]:
             game = _label(x)
@@ -748,7 +753,7 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
         return _fair_share(kept, lambda leg: (window[leg["sgpx_game"]], bool(leg.get("sgpx_early"))))
 
     out: dict = {}
-    for kind in KINDS:
+    for kind in day_kinds(KINDS, sport):
         mine_ = list(day.get(kind) or [])
         open_ = [t for t in mine_ if not _is_begun(t, starts, now)]
         beside = open_ + [t for e in others for t in e.get(kind) or [] if not _is_begun(t, starts, now)]
