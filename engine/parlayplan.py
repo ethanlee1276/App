@@ -50,6 +50,14 @@ RULES = {
     #: change hands: since 12 December 95 college touchdown tickets, 10 won, -56.9 units. The whole season's 435 lost
     #: 111, which is all of what college's parlays lost.
     "no_bowl_td": ("QB_NO_BOWL_TD", False, "no college touchdown parlay in the bowls and playoff"),
+    #: A LEG OUR OWN BOARD ARGUES WITH. The Edge list had the other side of the same bet that day, or the leg is one
+    #: of the matchup shelf's own picks at that number (engine/matchpicks: they are journaled on paper, and lose). 409
+    #: two- and three-leg tickets carried one: -108 units. Read by a second reader with its own code: +35 units to 8
+    #: December and +36 after, inside the rest of these rules and after a same-game price cut.
+    #: EACH PARLAY FROM ITS GAME'S LIKELIEST LEGS (engine/gameparlays.likeliest_first carries what it did on the
+    #: record): the report's card gives its seats by more than chance, and the parlays took them in that order.
+    "likeliest": ("QB_LIKELIEST_LEGS", False, "each parlay built from its game's likeliest legs"),
+    "no_argued": ("QB_NO_ARGUED_LEGS", False, "no leg our own Edge pick bets against, or off the matchup shelf"),
 }
 
 
