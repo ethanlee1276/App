@@ -1543,10 +1543,16 @@ def resettle(conn) -> dict:
 
 #: The singles books a two-leg ticket's legs were taken from (engine/twoleg),
 #: and a game parlay's (engine/gameparlays): its own paper bucket first,
-#: which holds every leg it posted.
+#: which holds every leg it posted. AN SGPX TICKET'S TOO (28 December 2026):
+#: with no entry here its leg was looked up as a main pick, then in every
+#: other book but the paper one, and where only the paper row existed the leg
+#: read as missing and voided though the man had played: 39 tickets, seven of
+#: them shown as won that had lost and nine winners paid short (`resettle`
+#: reads every settled ticket again, so they put themselves right).
 TWO_LEG_CATS = {"two_edge": ("main", "paper"), "two_likely": ("likely", "likely_live", "board"),
                 "game_three": (PARLAY_LEG_CATEGORY,), "game_two": (PARLAY_LEG_CATEGORY,),
-                "game_td": (PARLAY_LEG_CATEGORY,), "game_td3": (PARLAY_LEG_CATEGORY,)}
+                "game_td": (PARLAY_LEG_CATEGORY,), "game_td3": (PARLAY_LEG_CATEGORY,),
+                **{s: (PARLAY_LEG_CATEGORY,) for s in SGPX_SOURCES}}
 
 
 def _matching_bet(conn, p, leg):
