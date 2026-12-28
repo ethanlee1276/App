@@ -251,7 +251,7 @@ def test_a_price_is_still_set_beside_the_run_s_own_share():
 
 
 def test_the_page_never_rounds_a_chance_up_to_certain():
-    """0.995 exactly (1,990 runs of 2,000) rounds to 100, so the club two short of certain read "100%", and a seed cell
+    """0.995 exactly (1,990 runs of 2,000) rounds to 100, so a club short of certain read "100%", and a seed cell
     at 0.997 read "100". The page's own arithmetic, every tenth of a point from nought to one."""
     import re
     import subprocess
