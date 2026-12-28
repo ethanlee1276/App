@@ -39,6 +39,7 @@ from _app import app_js  # noqa: E402  (app.js and the rooms it loads on first u
 
 APP = app_js()
 CSS = open(os.path.join(ROOT, "web", "css", "styles.css"), encoding="utf-8").read()
+MORE = open(os.path.join(ROOT, "web", "css", "more.css"), encoding="utf-8").read()  # these rows' styles since 28 Dec 2026
 SRV = open(os.path.join(ROOT, "server.py"), encoding="utf-8").read()
 
 
@@ -251,7 +252,7 @@ def test_the_scroll_edge_says_there_is_more_to_the_right():
 
 def test_the_leader_cards_and_stat_rows_have_their_styles():
     for sel in (".tld-card", ".tld-v", ".tst-row", ".tst-pos"):
-        assert sel + " " in CSS or sel + "," in CSS or sel + ":" in CSS, sel
+        assert sel + " " in MORE or sel + "," in MORE or sel + ":" in MORE, sel
 
 
 if __name__ == "__main__":

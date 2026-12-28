@@ -145,7 +145,7 @@ def test_the_status_page_shows_why_on_a_phone():
     app = app_js()
     css = (ROOT / "web" / "css" / "styles.css").read_text()
     assert 'class="st-why"' in app
-    i = css.index("@media (max-width: 640px) {\n  .cl-row")
+    i = css.index("@media (max-width: 640px) {\n  .st-row")
     block = css[i:css.index("}\n}", i)]
     assert ".st-why" in block and "display: block" in block.split(".st-why")[1][:120]
 
