@@ -1811,12 +1811,12 @@ function rosterGroupOf(pos) {
    asking for "49ers, SF, Purdy" on every league, which on the MLB page is
    an example of nothing you can type. */
 const ROSTER_PLACEHOLDER = {
-  nfl: "Search a team or a player… (e.g. 49ers, SF, Purdy)",
-  mlb: "Search a team or a player… (e.g. Yankees, NYY, Judge)",
-  nba: "Search a team or a player… (e.g. Celtics, BOS, Tatum)",
-  wnba: "Search a team or a player… (e.g. Liberty, NYL, Stewart)",
-  cbb: "Search a school or a player… (e.g. Duke, DUKE, Flagg)",
-  cfb: "Search a program or a player… (e.g. Georgia, UGA)",
+  nfl: "Search 49ers or Purdy",
+  mlb: "Search Yankees or Judge",
+  nba: "Search Celtics or Tatum",
+  wnba: "Search Liberty or Stewart",
+  cbb: "Search Duke or Flagg",
+  cfb: "Search Georgia or UGA",
 };
 
 const ROSTER_COPY = {
