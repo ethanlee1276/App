@@ -109,7 +109,7 @@ def test_the_live_page_opens_quiet_with_the_decks_card_and_nothing_twice():
     card = ('<div class="hd-quiet lv-quiet lv-rest"><i class="live-dot paused"></i><span class="lv-rest-t"><b>No games live</b>${\n'
             '        next ? `<span>${escapeHtml(next)}</span>` : ""}</span></div>')
     assert card in quiet, "the deck's quiet card, said once"
-    assert '<div class="section-title">Live now</div>\n      ' + card + '\n      ${why}<div class="yp-host"></div>`;\n    return;' in quiet, \
+    assert '<div class="section-title">Live now</div>\n      ' + card + '\n      ${why}<div class="yp-host"></div>`;\n    bets();\n    return;' in quiet, \
         "under the page's name; the feed's own reason, then the karma card and your players"
     for gone in ("boardEmptyDoors(", "bindEmptyDoors(", "every game in progress across the sports we model"):
         assert gone not in quiet, gone

@@ -620,11 +620,11 @@ async function renderBestParlays() {
          al.length}</button>` : ""}`
     : "";
   const body = subtabbedHTML("bestparlays", [
-    ["all", "All parlays", "Every kind, ranked together", all],
+    ["all", "All parlays", "Every kind, ranked together", all, "All"],
     ["games", "By game", "Every game’s parlays under its game", bpByGameHTML(d, sport)],
-    ["props", "Player prop parlays", "Two-leg and three-leg tickets", props],
-    ["scorers", pairTitle, pairHint, scorers],
-    ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined", sgpx]]);
+    ["props", "Player prop parlays", "Two-leg and three-leg tickets", props, "Props"],
+    ["scorers", pairTitle, pairHint, scorers, /goal/i.test(pairTitle) ? "Goals" : /home run/i.test(pairTitle) ? "HRs" : "TDs"],
+    ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined", sgpx, "SGPX"]]);
   // A ranking that failed says so (engine/gameparlays RANK_ERROR): its empty lists are not a quiet day.
   host.innerHTML = body.trim()
     ? `${body}${foot ? `<p class="set-note bp-foot">${escapeHtml(foot)}.</p>` : ""}`

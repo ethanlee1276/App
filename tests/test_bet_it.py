@@ -392,7 +392,12 @@ def test_the_whole_bar_opens_the_sheet_not_just_the_word():
     assert '.betit-box.btn .betit::after { content: ""; position: absolute; inset: 0; }' in css
     assert ".betit-box.btn:has(.betit:focus-visible) { outline: var(--focus-w) solid var(--brand);" in css
     assert ".potd-hero .potd-betit { margin-top: 10px; display: flex; justify-content: center; }" in css
-    assert ".betit-box.mini .betit::after" not in css and ".betit-box::after" not in css
+    # On a touch screen alone the small chip answers 12 px past itself (28 December 2026); the card round it still opens
+    # the card.
+    reach = css.index(".betit-box.mini .betit::after")
+    assert css.count(".betit-box.mini .betit::after") == 1 and "inset: -12px -6px" in css[reach:reach + 90]
+    assert css.rindex("@media (", 0, reach) == css.rindex("@media (pointer: coarse) {", 0, reach)
+    assert ".betit-box::after" not in css
     js = app_js()
     at = js.index("function betItClose(")
     handler = js[js.index('window.addEventListener("click", (e) => {', at):js.index("function escapeHtml(")]

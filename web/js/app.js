@@ -3905,8 +3905,8 @@ function updateAgo() {
     // where this was invisible.
     // "Updated 3m · LIVE" on a phone (audit V-12): a bare "3m" was a
     // number nobody could read, and the source word was hidden at 390.
-    + `<span class="lr-short">${stale ? `Stale ${ago}` : `Updated ${ago}`} · ${
-        boardIsReal((state.data || {}).generated_from) ? "LIVE" : "DEMO"}</span>`;
+    + `<span class="lr-short">${stale ? `Stale ${ago}` : `Updated ${ago}`}${
+        boardIsReal((state.data || {}).generated_from) ? `<span class="lr-src"> · LIVE</span>` : " · DEMO"}</span>`;
   // WRITTEN ONLY WHEN IT CHANGED (the lag, 2026-10-09). This runs every
   // second, and the age reads the same for most of every minute; the
   // rewrite still replaced the chip's nodes each tick, and every observer
@@ -6534,6 +6534,10 @@ function isLikelyBook(c) {
   return c === "likely" || c === "likely_live" || c === "board";
 }
 
+/* THE SCOREBOARD FIRST, THE BETS WITH IT (28 December 2026). The bets are drawn from the board and the games from
+   the live feeds, whichever lands first: the bets first, and the games above them pushed them down a whole screen when
+   they came. While the scoreboard's place is held (`renderLivePicks.hold`, set by renderLiveBoard) the bets' first
+   draw waits for it, 2.5 seconds at most. */
 function renderLivePicks() {
   const host = document.getElementById("live-picks");
   if (host && isWalled()) {
@@ -6546,6 +6550,7 @@ function renderLivePicks() {
   buzzOnSettle([...(((state.data || {}).live_picks) || []),
                 ...(((state.data || {}).live_potd) || [])]);
   if (!host) return;
+  if (renderLivePicks.hold && !host.firstElementChild) return;
   /* THE PHASE COMES FROM THE FAST FEED, NOT THE BUILD. `live_picks` is
      assembled when the BOARD is built — every 45 minutes or so for the
      football boards — and a row's `phase` is whatever its game's state
@@ -6767,10 +6772,12 @@ function renderLivePicks() {
   };
   const gameLine = (g) => {
     if (!g || !g.home) return "";
-    const score = (g.home_score != null)
+    // A score and a period once it has started: before that the feed says 0–0 (28 December 2026).
+    const on = g.state === "live" || g.state === "final";
+    const score = (on && g.home_score != null)
       ? `${escapeHtml(teamName(g.away))} ${g.away_score}–${g.home_score} ${escapeHtml(teamName(g.home))}`
       : `${escapeHtml(teamName(g.away))} @ ${escapeHtml(teamName(g.home))}`;
-    return `${score}${g.state === "final" ? " · Final" : g.period ? ` · ${escapeHtml(g.period)}` : ""}${
+    return `${score}${g.state === "final" ? " · Final" : on && g.period ? ` · ${escapeHtml(g.period)}` : ""}${
       g.doubleheader ? ` · DH Game ${g.game_number || 1}` : ""}`;
   };
   // The live situation strip: who's at the plate, outs, runners — plus a
@@ -6961,7 +6968,7 @@ function renderLivePicks() {
             ${marketLine(r)}
             ${betTrack(r)}
           </span>
-          <span style="text-align:right;white-space:nowrap">${statusBits(r)}</span>
+          <span class="lv-st">${statusBits(r)}</span>
         </div>`)(ridingAttrs(r), placedStamp(r.placed_at));
   /* A FINISHED GAME'S BET IS NOT A LIVE ONE. Ethan, 2026-09-24: "bets
      will still be on the live page even when the game is over." They
@@ -8404,7 +8411,7 @@ function gameMarketsHTML(g, opts) {
     ${cell(o.mlb ? "Run line" : "Spread", spTxt(homeSp == null ? null : -homeSp), spTxt(homeSp))}
     ${cell("ML", ml(awayMl), ml(homeMl))}
     ${cell("Total", total != null ? `O ${total.toFixed(1)}` : "—", total != null ? `U ${total.toFixed(1)}` : "—")}
-  </div>${o.open && !L ? lineOpenHTML(g, spTxt) : ""}`;
+  </div>${o.open && !L ? lineOpenHTML(g, spTxt, homeSp, total) : ""}`;
 }
 
 /* WHERE THE LINE OPENED (engine/lineopen). Ethan, 2026-09-28, on what the
@@ -8413,7 +8420,7 @@ function gameMarketsHTML(g, opts) {
    grid only (o.open) — the Home card stays the three columns. With the
    money split on the game it also says when the spread moved AGAINST the
    money — toward the side holding the minority of it. A note, not a pick. */
-function lineOpenHTML(g, spTxt) {
+function lineOpenHTML(g, spTxt, shownSp, shownTot) {
   const lo = g && g.line_open;
   if (!lo || (lo.spread_home == null && lo.total == null)) return "";
   const sp = lo.spread_home != null ? Number(lo.spread_home) : null;
@@ -8425,17 +8432,20 @@ function lineOpenHTML(g, spTxt) {
      06:07)" read as codes. The move says which way, as the report does
      (spread_move under 0 is toward the home side), and the first price
      its day. */
-  const moved = [];
-  if (lo.spread_move) {
-    moved.push(`the spread moved ${Math.abs(lo.spread_move).toFixed(1)} toward ${
-      escapeHtml(lo.spread_move < 0 ? g.home : g.away)}`);
-  }
-  if (lo.total_move) moved.push(`the total is ${lo.total_move > 0 ? "up" : "down"} ${Math.abs(lo.total_move).toFixed(1)}`);
+  // To the number drawn above it, else the board's own move, else a started game's close. "Unchanged" only of a move
+  // we know (28 December 2026: 14 of 15 started games said it of a line that had moved).
+  const c = lo.close || {}, moved = [];
+  const mv = (shown, m, k) => { const to = shown != null ? shown : m == null ? c[k] : null;
+    return lo[k] != null && to != null ? Number(to) - Number(lo[k]) : m != null ? Number(m) : null; };
+  const dS = mv(shownSp, lo.spread_move, "spread_home"), dT = mv(shownTot, lo.total_move, "total");
+  if (dS) moved.push(`the spread moved ${Math.abs(dS).toFixed(1)} toward ${escapeHtml(dS < 0 ? g.home : g.away)}`);
+  if (dT) moved.push(`the total is ${dT > 0 ? "up" : "down"} ${Math.abs(dT).toFixed(1)}`);
   const day = lo.since ? formatGameDate(String(lo.since)) : "";
   const since = day ? ` <span class="mini">(first priced ${escapeHtml(day)})</span>` : "";
   const rlm = lo.against_money;
-  return `<p class="gc-mk-open"><b>Opened</b> ${bits.join(" · ")}${since} · ${
-    moved.length ? `since then ${moved.join(" and ")}` : "unchanged"}</p>${rlm ? `<p class="gc-mk-rlm">The spread moved ${
+  return `<p class="gc-mk-open"><b>Opened</b> ${bits.join(" · ")}${since}${
+    moved.length ? ` · ${lo.close ? "by the start" : "since then"} ${moved.join(" and ")}`
+      : dS == null && dT == null ? "" : " · unchanged"}</p>${rlm ? `<p class="gc-mk-rlm">The spread moved ${
       Math.abs(Number(rlm.delta)).toFixed(1)} toward ${escapeHtml(teamName(rlm.toward === "home" ? g.home : g.away))} while ${
       Math.round(Number(rlm.money_share) * 100)}% of the money was on ${escapeHtml(teamName(rlm.money_on === "home" ? g.home : g.away))} — the books moved against the money.</p>` : ""}`;
 }
@@ -15870,7 +15880,8 @@ function historyProfileHTML(r0, label, logs, chips, tail = "") {
       ${formTiles([["L1", meanOf(vals.slice(0, 1))], ["L3", meanOf(vals.slice(0, 3))], ["L5", meanOf(vals.slice(0, 5))],
         ["L10", meanOf(vals.slice(0, 10))], ["Season", meanOf((logSeason(logs) || []).map((l) => l.value))]])}
       <div class="profile-spark" data-player="${escapeAttr(r0.player || "")}" data-mkt="${escapeAttr(label)}" data-history="1">${gamelogBars(vals, {
-        fit: true, stroke: teamPrimaryIn(r0.sport, r0.team), w: 320, h: 72,
+        fit: true, w: 320, h: 72,
+        stroke: `color-mix(in oklab, ${teamPrimaryIn(r0.sport, r0.team)} 45%, var(--text-dim))`,   // navy on the dark page read as no bars
         labels: logs.map((l) => `${when(l)} ${l.home ? "vs" : "@"} ${l.opponent}`),
       })}</div>
       <table class="log-table">
@@ -16141,7 +16152,7 @@ const _subtab = {};
 
 /**
  * Build a sub-tabbed view.
- * `groups` is [[id, label, hint, html], ...] in display order.
+ * `groups` is [[id, label, hint, html, short], ...] in display order; `short` is the name a phone has room for.
  * Returns the whole block: tab bar plus panels, ready to assign.
  */
 function subtabbedHTML(view, groups, opts) {
@@ -16204,7 +16215,8 @@ function subtabbedHTML(view, groups, opts) {
      fixing Fantasy is how a change nobody asked for ships. */
   const tabs = live.map((g) => `
     <button class="subnav-btn${g[0] === active ? " active" : ""}"
-            ${attrs(g)}>${escapeHtml(g[1])}</button>`).join("");
+            ${attrs(g)}>${g[4] ? `<span class="sn-f">${escapeHtml(g[1])}</span><span class="sn-s">${escapeHtml(g[4])}</span>`
+              : escapeHtml(g[1])}</button>`).join("");
   const hint = (live.find((g) => g[0] === active) || [])[2] || "";
   return `<div class="subnav-wrap" data-subnav="${escapeAttr(view)}">
     <div class="subnav" role="tablist" aria-label="Sections">${tabs}</div>
@@ -30049,7 +30061,11 @@ async function renderLiveBoard() {
   reportLiveAsk();
   // The first draw holds the scoreboard's place while the feeds answer:
   // filled after the bets below it were drawn, it pushed them 188px down.
-  if (!host.firstElementChild) host.innerHTML = `<div class="skeleton-card lv-hold" aria-hidden="true"></div>`;
+  const bets = () => { if (typeof renderLivePicks === "function" && renderLivePicks.hold) { renderLivePicks.hold = false; renderLivePicks(); } };
+  if (!host.firstElementChild) {
+    host.innerHTML = `<div class="skeleton-card lv-hold" aria-hidden="true"></div>`;
+    if (typeof renderLivePicks === "function") { renderLivePicks.hold = true; setTimeout(bets, 2500); }
+  }
   const games = await fetchAllLive();
   _liveDrawnSig = liveSig(games);
   liveTickArm(games);
@@ -30096,6 +30112,7 @@ async function renderLiveBoard() {
       <div class="hd-quiet lv-quiet lv-rest"><i class="live-dot paused"></i><span class="lv-rest-t"><b>No games live</b>${
         next ? `<span>${escapeHtml(next)}</span>` : ""}</span></div>
       ${why}<div class="yp-host"></div>`;
+    bets();
     return;
   }
   /* SHELVED BY LEAGUE ON "ALL". Ethan, 2026-09-01, from this very tab:
@@ -30147,6 +30164,7 @@ async function renderLiveBoard() {
                                           n: s === "all" ? games.length : (bySport[s] || 0) })),
                       { group: "lb-chips", attr: "data-chip", active: _liveChip })}
     ${nothingHere}${shelved}`;
+  bets();
   host.querySelectorAll("[data-live-view]").forEach((b) =>
     b.addEventListener("click", () => {
       _liveView = b.dataset.liveView === "feed" ? "feed" : "games";

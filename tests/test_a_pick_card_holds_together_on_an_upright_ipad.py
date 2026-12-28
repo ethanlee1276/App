@@ -1,0 +1,67 @@
+"""A pick card on an upright iPad keeps its number beside the face, and its chance in the middle of its ring.
+
+28 December 2026, at 820 px: the price stood alone in the rank's column and made it 129 px wide, so "#1" was by itself at
+the card's left and the face began 113 px on; and the ring's "63%" and "TOP" were pushed to its top and its foot. The
+price spans two columns now, and the ring holds its two lines in its middle; a tag is as wide as its words.
+CONTROL: both tests fail on the code before it.
+With QB_BROWSER_TESTS=1 the last test draws the card at 820, 390 and 844x390 and measures it."""
+import os
+import re
+from pathlib import Path
+
+CSS = (Path(__file__).resolve().parents[1] / "web" / "css" / "styles.css").read_text(encoding="utf-8")
+NC = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+
+
+def test_the_price_never_sets_the_ranks_width():
+    rule = next(m for m in re.findall(r"@media \(max-width: 900px\) \{(.*?)\n\}", NC, flags=re.S) if ".ob-card {" in m)
+    assert "grid-template-columns: max-content minmax(0, 1fr) auto auto;" in rule
+    assert '"odds odds ring door"' in rule and '"odds ring door ."' not in rule
+    assert ".ob-odds { justify-self: start; }" in rule
+
+
+def test_the_ring_centres_its_two_lines_and_a_tag_fits_its_words():
+    ring = re.search(r"\n\.ob-ring \{([^}]*)\}", NC).group(1)
+    assert "place-content: center;" in ring and "text-align: center;" in ring
+    assert ".ob-what > .ml-tag { align-self: flex-start; }" in NC
+
+
+def test_the_card_measured_in_a_browser():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: QB_BROWSER_TESTS=1 draws it)")
+        return
+    from playwright.sync_api import sync_playwright
+    body = ('<div class="one-board"><div class="ob-card tier-top"><span class="ob-rank">#1</span>'
+            '<div class="ob-who"><i class="face" style="width:52px;height:52px"></i><div class="ob-what"><b>A name</b>'
+            '<span class="ml-tag t">Good matchup</span></div></div><div class="ob-checkcol" style="grid-area:checks">checks</div>'
+            '<div class="ob-odds" style="grid-area:odds"><b>-230</b><small>take at -167 or better</small></div>'
+            '<div class="ob-ring tier-top" style="grid-area:ring"><b>63%</b><small>TOP</small></div></div></div>')
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        for w, h in ((820, 1180), (390, 844), (844, 390)):
+            page = b.new_page(viewport={"width": w, "height": h})
+            page.set_content(f"<style>{CSS}</style>{body}")
+            m = page.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), k = r('.ob-ring'),
+              a = r('.ob-ring b'), c = r('.ob-ring small'), t = r('.ml-tag');
+              return { gap: r('.ob-who').left - r('.ob-rank').right, off: (a.top + c.bottom) / 2 - (k.top + k.bottom) / 2,
+                between: c.top - a.bottom, shown: c.height > 0, tag: t.width, what: r('.ob-what').width }; }""")
+            if w == 820:
+                assert m["gap"] < 40, m
+            if m["shown"]:                      # a phone's smaller ring leaves "TOP" out
+                assert abs(m["off"]) < 2 and m["between"] < 3, (w, m)
+            page.close()
+        b.close()
+
+
+if __name__ == "__main__":
+    ran = fails = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            ran += 1
+            try:
+                fn()
+            except (AssertionError, AttributeError, StopIteration, ValueError) as e:
+                fails += 1
+                print("FAIL", name, str(e)[:200])
+    print(f"{ran} tests, {fails} failed" if fails else f"{ran} tests passed.")
+    raise SystemExit(1 if fails else 0)

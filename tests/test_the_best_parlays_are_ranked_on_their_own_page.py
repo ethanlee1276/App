@@ -211,8 +211,8 @@ def test_the_page_is_its_own_with_two_sections_and_most_likelys_tiers():
         i = APP.index(lst)
         assert '"bestparlays"' in APP[i:APP.index("]", i)], lst
     # Two sections, as asked: the player-prop parlays (two-leg and three-leg each ranked) and the pairs.
-    assert '["props", "Player prop parlays", "Two-leg and three-leg tickets", props]' in PAGE
-    assert '["scorers", pairTitle, pairHint, scorers]' in PAGE
+    assert '["props", "Player prop parlays", "Two-leg and three-leg tickets", props, "Props"]' in PAGE
+    assert '["scorers", pairTitle, pairHint, scorers, ' in PAGE
     assert '["nfl", "cfb"].includes(sport) ? ["Touchdown parlays", "touchdown pair", "Two players, each to score a touchdown"]' in PAGE
     assert 'sport === "nhl" ? ["Goal-scorer parlays", "goal-scorer pair", "Two players, each to score a goal"]' in PAGE
     assert 'const BP_TIERS = [["top", "Top parlays"' in PAGE and '["strong", "Strong"' in PAGE and '["look", "Worth a look"' in PAGE

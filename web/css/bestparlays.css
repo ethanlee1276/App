@@ -118,3 +118,15 @@
 /* Your Way on FanDuel's mark, and how a book takes it under the legs (9 December 2026; js/bestparlays.js bpWayHTML). */
 .bp-mb .bp-yw { font-style: normal; font-weight: 800; }
 .bp-way { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--good); }
+
+/* THE TABS TAKE ONE LINE OF A PHONE (28 December 2026, as the Record's do). They hold under the bar as the page goes by, and
+   wrapped to two lines with their sentence under them they held 146 px of an 844 px screen. A phone reads the short
+   names (app.js subtabbedHTML); a wider screen the full ones. */
+.sn-s { display: none; }
+@media (max-width: 720px) {
+  [data-subnav="bestparlays"] .subnav { flex-wrap: nowrap; gap: 2px; margin: 0 -8px; }
+  [data-subnav="bestparlays"] .subnav-btn { position: relative; flex: 1 0 auto; min-height: 36px; padding: 6px 4px; text-align: center; }
+  [data-subnav="bestparlays"] .subnav-btn::after { content: ""; position: absolute; inset: -4px -1px; }
+  [data-subnav="bestparlays"] .subnav-hint, .sn-f { display: none; }
+  .sn-s { display: inline; }
+}

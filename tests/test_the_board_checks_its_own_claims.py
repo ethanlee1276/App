@@ -138,7 +138,7 @@ def test_a_phone_sees_which_checks_failed():
     fn = fn[:fn.index("\n}\n")]
     assert 'note && cls === "st-bad" ? `<span class="st-why">${escapeHtml(note)}</span>`' in fn
     css = open(os.path.join(ROOT, "web", "css", "styles.css"), encoding="utf-8").read()
-    phone = css[css.index("@media (max-width: 640px) {\n  .cl-row"):]
+    phone = css[css.index("@media (max-width: 640px) {\n  .st-row"):]
     assert ".st-why { display: block;" in phone[:phone.index("\n}")]
 
 

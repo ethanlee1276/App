@@ -3,6 +3,239 @@
    styles.css, in its order there, because only these pages draw the classes
    it names; the few that a later rule of styles.css might have outranked
    stayed behind. Same tokens as the sheet. */
+
+/* Moved here from styles.css on 28 December 2026 (a first visit no longer carries them): rules only this file's own
+   pages can match, in the order they stood there, ahead of the rules below as they always were. */
+/* The scanner's empty section, as one row: name, then the reason in
+   the empty-panel voice. See scanSection(). */
+.scan-empty { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+  padding: 10px 0; border-bottom: var(--hairline) solid var(--border-soft); }
+.scan-empty b { color: var(--text); font-size: var(--fs-sm); font-weight: 700; flex: 0 0 auto; }
+.scan-more > summary { cursor: pointer; padding: 8px 14px; font-size: var(--fs-sm); color: var(--text-mute); }
+.scan-more[open] > summary { color: var(--text); }
+.scan-empty .panel-empty { flex: 1 1 240px; padding: 0; }
+/* The live feed's timestamp, right-aligned agate — the row layout is
+   .al-row's, shared with the rest of the Alerts page on purpose. */
+.feed-ago { color: var(--text-mute); font-size: var(--fs-xs); flex: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Feed titles are SENTENCES ("Edge appeared: Juan Soto OVER 1.5 Total
+   Bases"), and .al-t b's one-line ellipsis — right for the short alert
+   labels it was written for — cut them mid-name on a phone. A feed row
+   wraps to two lines instead: the sentence is the content, not a label
+   for it. Scoped to the zone so the original alert rows keep their
+   one-line discipline. */
+#feed-zone .al-t b { white-space: normal; overflow: visible; }
+/* ---------------- The book report card (Scanner) ---------------- */
+.br-head { margin-top: 22px; }
+/* The line that checks our own sharp-book list against the table above
+   it. Agate, same weight as .sw-note — it is a footnote about our
+   judgement, not a headline — but the named books are bold, because the
+   whole reason it is on the page is that somebody should be able to see
+   WHICH book we called sharp and were wrong about. */
+.br-vs { margin: 9px 2px 0; color: var(--text-mute); font-size: var(--fs-2xs);
+         line-height: var(--lh-body); max-width: var(--measure-wide); }
+.br-vs b { color: var(--text); font-weight: 700; }
+.cl-row { display: grid; grid-template-columns: 190px minmax(0, 1fr);
+  gap: 14px; padding: 12px 0;
+  border-bottom: var(--hairline) solid var(--border-soft); }
+.cl-row:last-child { border-bottom: 0; }
+.cl-when { color: var(--text-mute); font-size: var(--fs-sm);
+  display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+.cl-kind { padding: 1px 8px; border-radius: 999px; font-size: var(--fs-2xs);
+  font-weight: 700; letter-spacing: .02em;
+  border: var(--hairline) solid transparent;
+  background: var(--fill-subtle);
+}
+.cl-kind.cl-model { color: var(--brand); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
+.cl-kind.cl-fix { color: var(--good); }
+.cl-kind.cl-refuse { color: var(--text-mute); }
+.cl-what p { margin: 3px 0 0; color: var(--text-body);
+  line-height: var(--lh-body); max-width: var(--measure); }
+@media (max-width: 640px) {
+.cl-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.cl-when { flex-direction: row; align-items: baseline; gap: 8px; }
+}
+.fr-legs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ufc-corner { min-width: 0; }
+.ufc-corner .fc-name { font-weight: 700; font-size: var(--fs-md); }
+.ufc-corner .fc-meta { color: var(--text-mute); font-size: var(--fs-xs); margin-top: 2px; }
+.ufc-corner .fc-stats { color: var(--text-body); font-size: var(--fs-xs); margin-top: 3px; line-height: var(--lh-snug); }
+.ufc-corner .fc-cover { color: var(--text-mute); font-size: var(--fs-xs); margin-top: 2px; }
+/* Your own alerts: the watch chips and the one-line adder. Kept to a
+   row that wraps rather than a form, because three fields in a stack
+   reads as a settings page and this is one decision. */
+.al-watches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chip.al-watch { display: inline-flex; align-items: center; gap: 6px; }
+.al-unwatch {
+  background: none; border: none; color: var(--text-mute); cursor: pointer;
+  font-size: var(--fs-md); line-height: 1; padding: 0 0 0 2px;
+}
+.al-unwatch:hover { color: var(--bad); }
+.al-addrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.al-addrow select, .al-addrow input {
+  background: var(--panel-2); color: inherit; font-family: inherit;
+  border: var(--hairline) solid transparent; border-radius: var(--radius);
+  padding: 8px 10px;
+}
+.al-addrow input { flex: 1; min-width: 160px; }
+.ros-team:hover { border-color: transparent; }
+/* About — a reading page, not a dashboard. Longer measure, looser leading
+   and real paragraph rhythm, because this is the one page on the site
+   somebody actually reads top to bottom. */
+.about-lede { max-width: var(--measure); margin: 0 0 4px; }
+.about-lede p { color: var(--text-body); font-size: var(--fs-lg); line-height: var(--lh-body); margin: 0 0 12px; }
+.about-lede strong { color: var(--text); }
+@media (max-width: 560px) {
+  .about-lede p { font-size: var(--fs-lg); }
+}
+/* ============================================================
+   Standings + the postseason bracket
+   ============================================================
+   Same column idiom as the roster table: one column gives and the rest
+   are fixed, so nothing can clip its own numbers. The wide columns
+   (per-game scoring, home/away, L10) are the ones that drop on a phone —
+   the record, the percentage and the differential are what a standings
+   table is FOR, and they stay at every width. */
+.std-card { grid-column: 1 / -1; padding: 0; overflow: hidden; }
+.std-group {
+  padding: 10px 14px 6px; font-size: var(--fs-xs); font-weight: 800;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--text);
+  border-bottom: var(--hairline) solid var(--border-soft); background: var(--panel-2);
+}
+.std-head, .std-row {
+  display: grid; align-items: center; gap: 8px;
+  grid-template-columns:
+    24px 34px minmax(0, 1fr) 58px 46px 48px 74px 52px 52px 42px 52px;
+  padding: 7px 14px; border-bottom: var(--hairline) solid var(--border-soft);
+}
+.std-head {
+  color: var(--text-mute); font-size: var(--fs-2xs); text-transform: uppercase;
+  letter-spacing: .06em; font-weight: 700;
+}
+.std-row:last-child { border-bottom: none; }
+.std-rank { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700;
+  font-variant-numeric: tabular-nums; text-align: right; }
+/* Since 2026-08-25 the cell holds teamMark — the real crest with the
+   coloured-chip monogram underneath as its fallback — instead of a bare
+   coloured abbreviation ("we are not showing team logos on this page"). */
+.std-mark {
+  width: 26px; height: 26px;
+  display: grid; place-items: center;
+}
+.std-name { min-width: 0; font-size: var(--fs-md); font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.std-n { text-align: right; font-size: var(--fs-sm); color: var(--text-dim);
+  font-variant-numeric: tabular-nums; }
+.std-n.std-rec { font-weight: 700; color: var(--text); }
+.std-n.good { color: var(--good); }
+.std-n.bad { color: var(--bad); }
+@media (max-width: 760px) {
+  .std-head .std-wide, .std-row .std-wide { display: none; }
+  .std-head, .std-row {
+    grid-template-columns: 20px 30px minmax(0, 1fr) 54px 44px 46px 40px;
+    gap: 6px; padding: 7px 10px;
+  }
+}
+/* EVERY TEAM'S NAME WHOLE (28 December 2026). The ranking lists under the table are four cells, not eleven: on the
+   table's columns their names had what was left, 0 px on a phone, so "Under pressure" was a crest and a percentage.
+   On a phone the table reads the nickname and drops the streak, which the team's page has. */
+.std-row.std-unit-row { grid-template-columns: 24px 34px minmax(0, 1fr) auto; }
+.std-unit-row .std-name { white-space: normal; }
+.std-s { display: none; }
+@media (max-width: 480px) {
+  .std-head, .std-row { grid-template-columns: 20px 30px minmax(0, 1fr) 54px 44px 46px; }
+  .std-card .std-n:nth-child(10), .std-f { display: none; }
+  .std-s { display: inline; }
+  .std-card .std-name { white-space: normal; }
+}
+/* v5: the scanner's rows in the book's row (hd-scan): the right column
+   is a number over its detail; a pair's two legs read on the sub-line. */
+.hd-scan .hd-pl { font-family: var(--font-mono); font-size: var(--fs-sm); }
+.hd-scan .hd-state span { color: var(--text-mute); font-size: var(--fs-xs); text-align: right; }
+/* The right column yields: its detail wraps inside half the row, so the
+   bet and its legs keep a readable column on a phone. */
+.hd-scan .hd-state { flex: 0 1 auto; min-width: 0; max-width: 52%; }
+.hd-scan .hd-what { flex: 1 1 120px; min-width: 120px; }
+.hd-scan .hd-state .hd-warn { color: var(--warn); }
+.hd-scan .scan-copy { flex: none; align-self: center; padding: 3px 8px; border: var(--hairline) solid transparent;
+  border-radius: var(--radius-sm); background: var(--fill-tone); color: var(--text-mute); font-size: var(--fs-2xs);
+  font-weight: 700; cursor: pointer; }
+.hd-scan .scan-copy:hover { color: var(--text); border-color: transparent; }
+.hd-scan .pick-id { flex: 0 0 auto; }
+.scan-stake-row { display: flex; align-items: center; gap: 8px; }
+.scan-stake { width: 90px; background: var(--fill-tone); color: inherit; font: inherit;
+  border: var(--hairline) solid transparent; border-radius: var(--radius); padding: 4px 8px; }
+.tld-card {
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  padding: 12px 14px; border-radius: var(--radius);
+  border: var(--hairline) solid transparent; background: var(--panel-2);
+  color: var(--text-dim); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.tld-card:hover { border-color: transparent; }
+.tld-k { font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--text-mute); }
+.tld-who { font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.tld-pos { font-size: var(--fs-2xs); color: var(--text-mute);
+  letter-spacing: .08em; }
+.tld-v { font-size: var(--fs-xl); font-weight: 800; color: var(--text);
+  font-variant-numeric: tabular-nums; line-height: var(--lh-tight); }
+/* Stat-table rows are doors to the player, like the squad rows above. */
+.tst-row { cursor: pointer; }
+.tst-row:hover { background: var(--panel-2); }
+.tst-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.tst-pos { font-size: var(--fs-2xs); color: var(--text-mute);
+  letter-spacing: .08em; }
+.al-n { color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.al-cat.on .al-n { color: color-mix(in oklab, #fff 75%, transparent); }
+.al-list { padding: 0; }
+.al-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+  border-bottom: var(--hairline) solid var(--border-soft); }
+.al-row:last-child { border-bottom: 0; }
+.al-ic { width: 30px; height: 30px; flex: none; display: grid;
+  place-items: center; border-radius: 50%;
+  border: var(--hairline) solid transparent; background: var(--panel-2); }
+.al-ic.good { color: var(--good); }
+.al-ic.bad { color: var(--bad); }
+.al-ic.warn { color: var(--warn); }
+.al-ic.brand { color: var(--brand); }
+.al-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.al-t b { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.al-c { color: var(--text-mute); font-size: var(--fs-xs); }
+.pm-tape-svg { width: 100%; height: 100%; display: block; }
+.pmx-hero { position: relative; overflow: hidden; margin-bottom: 14px; display: flex;
+  padding: 24px 30px; border-radius: var(--radius-lg); border: var(--hairline) solid transparent; background: var(--panel);
+  /* Ethan, 2026-09-26: "we should make this a little smaller. it takes up
+     alot of the page". The banner was a full-width band with the words
+     stacked under it (~430px tall); it is the band's right side now, the
+     words beside it, about half the height. */
+  min-height: clamp(150px, 14vw, 200px); align-items: center; }
+.pmx-hero-txt { position: relative; z-index: 2; pointer-events: none; }
+.pmx-hero-txt * { pointer-events: auto; }
+.pmx-eyebrow { font-size: var(--fs-xs); letter-spacing: .15em; text-transform: uppercase; color: var(--brand); opacity: .85; }
+.pmx-title { font-family: var(--font-sans); font-weight: 800; font-size: clamp(28px, 2.6vw, 46px); line-height: 1;
+  letter-spacing: -.01em; margin: 4px 0 8px; color: var(--text); display: flex; align-items: flex-end; gap: .22em; flex-wrap: wrap; }
+.pmx-title > span:first-of-type { color: var(--brand); }
+.pmx-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: .62em; margin-left: .05em; }
+.pmx-bars i { display: block; width: .1em; background: var(--brand); border-radius: 2px; }
+.pmx-bars i:nth-child(1) { height: 35%; }
+.pmx-bars i:nth-child(2) { height: 55%; }
+.pmx-bars i:nth-child(3) { height: 78%; }
+.pmx-bars i:nth-child(4) { height: 100%; }
+.pmx-sub { font-size: var(--fs-md); color: var(--text); margin: 0; }
+.pmx-sub2 { color: var(--text-mute); font-size: var(--fs-sm); margin: 3px 0 0; }
+.pmx-art { position: absolute; inset: 0 0 0 auto; width: 64%; z-index: 0;
+  -webkit-mask-image: var(--grad-pmx-art); mask-image: var(--grad-pmx-art); }
+.pmx-art-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+/* tiles */
+.pmx-tiles, .pmx .pm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) {
+  .pmx-hero { padding: 18px 16px; min-height: 0; }
+  .pmx-art { width: 100%; opacity: .24; -webkit-mask-image: none; mask-image: none; }
+}
+/* End of the rules moved on 28 December 2026. */
+
 .pm-avatar {
   width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto;
   background: var(--panel-3); border: var(--hairline) solid transparent;
@@ -508,6 +741,8 @@
    four-up grid and the game-page table are its own. */
 .pr-buckets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 1100px) { .pr-buckets { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Two lists side by side left a name 48 px of a phone (28 December 2026). */
+@media (max-width: 480px) { .pr-buckets { grid-template-columns: minmax(0, 1fr); } }
 /* THE SQUAD ON A TEAM PAGE — who plays here, by position, with what he
    has done. Ethan, 2026-09-10: "We should show a depth chart and player
    stats and all that shit."

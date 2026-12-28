@@ -71,7 +71,7 @@ def test_each_games_tickets_sit_under_it_in_start_order_by_size_then_chance():
 def test_the_tab_draws_the_ranked_cards_second_after_every_kind():
     body = _piece("function bpByGameHTML(d, sport) {", "\n}")
     assert "bpCardHTML(y.r, i + 1, y.kind, sport)" in body, "the ranked tabs' own cards, Bet it and all"
-    assert '["all", "All parlays", "Every kind, ranked together", all],\n    ["games", "By game",' in PAGE
+    assert '["all", "All parlays", "Every kind, ranked together", all, "All"],\n    ["games", "By game",' in PAGE
     assert "bpByGameHTML(d, sport)]" in PAGE
     assert '[["threes", 0], ["twos", 1], ["scorers", 2]]' in PAGE, "the SGPX keep their own tab"
     for sel in (".bp-game-sec {", ".bp-game-h {", ".bp-game-h span {"):
