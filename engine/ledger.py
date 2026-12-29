@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib as _contextlib
 import datetime
+import hashlib
 import json
 import functools as _functools
 import math
@@ -29,6 +30,7 @@ import sqlite3
 import statistics
 import threading as _threading
 import time as _time
+from operator import itemgetter as _itemgetter
 from pathlib import Path
 
 from . import markets as _markets
@@ -9996,19 +9998,36 @@ DRIFT_FIELDS = ("sport", "date", "player", "market", "side", "line", "odds",
                 "hit_prob", "category")
 
 
-def _fmt_hash_value(v) -> str:
-    return "" if v is None else (f"{v:.6f}" if isinstance(v, float) else str(v))
+def _link(prev: str, values) -> str:
+    """One link of a chain: the link before it and the row's values, hashed.
+    Values are rendered with repr-free, locale-free formatting (nothing for
+    a missing one, six decimals for a float, the rest as written) so the
+    same row hashes identically on any machine.
+
+    BOTH CHAINS ARE SEALED AND WALKED THROUGH HERE (29 December 2026). Every
+    cycle walks the two of them whole, inside the web server, and so does
+    every export. A walk called a function for each value of each row, 1.4
+    million calls over 102,006 forecasts, with the whole table in memory (108
+    MB, and 148 of the change log). Every link is still worked out again and
+    compared, with one call a row and one row in hand (`_plain`)."""
+    return hashlib.sha256("\x1f".join([prev, *[
+        "" if v is None else v if v.__class__ is str else f"{v:.6f}" if isinstance(v, float) else str(v)
+        for v in values]]).encode("utf-8")).hexdigest()
+
+
+def _plain(conn, sql: str):
+    """A query's rows one at a time as plain tuples, and the place of each
+    column in them. A read can fail part way through the rows, too."""
+    cur = conn.cursor()
+    cur.row_factory = None
+    cur.execute(sql)
+    return cur, {c[0]: i for i, c in enumerate(cur.description)}
 
 
 def _forecast_hash(prev_hash: str, row: dict, v: int = 1) -> str:
-    """One row's link. Values are rendered with repr-free, locale-free
-    formatting so the same forecast hashes identically on any machine."""
-    import hashlib
+    """One forecast's link (`_link`), off a row by its fields' names."""
     fields = FORECAST_FIELDS_V2 if int(v or 1) >= 2 else FORECAST_FIELDS
-    parts = [prev_hash or GENESIS_HASH]
-    for f in fields:
-        parts.append(_fmt_hash_value(row.get(f)))
-    return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+    return _link(prev_hash or GENESIS_HASH, [row.get(f) for f in fields])
 
 
 def _utc_now_iso() -> str:
@@ -10085,56 +10104,68 @@ def verify_forecast_log(conn, drift: bool = True) -> dict:
     (2026-11-09). The daily heads, the record export, the nightly
     integrity report and the doctor all still ask for it.
     """
+    nothing = {"ok": True, "n": 0, "head": None, "broken_at": None,
+               "drifted": 0, "unexplained": 0, "missing": 0}
     try:
-        rows = conn.execute(
-            "SELECT * FROM forecast_log ORDER BY seq").fetchall()
+        rows, at = _plain(conn, "SELECT * FROM forecast_log ORDER BY seq")
     except Exception:                                  # noqa: BLE001
-        return {"ok": True, "n": 0, "head": None, "broken_at": None,
-                "drifted": 0, "unexplained": 0, "missing": 0}
-    prev = GENESIS_HASH
-    keys = rows[0].keys() if rows else []
-    for r in rows:
-        v = (r["v"] if "v" in keys else None) or 1
-        fields = FORECAST_FIELDS_V2 if v >= 2 else FORECAST_FIELDS
-        d = {f: r[f] for f in fields}
-        if r["prev_hash"] != prev or _forecast_hash(prev, d, v) != r["hash"]:
-            return {"ok": False, "n": len(rows), "head": None,
-                    "broken_at": r["seq"], "verified_through": r["seq"] - 1}
-        prev = r["hash"]
-    out = {"ok": True, "n": len(rows), "head": prev if rows else None,
-           "broken_at": None, "verified_through": len(rows)}
+        return nothing
+    # A log from before version 2 has no column for a row's version.
+    was, link, v = at["prev_hash"], at["hash"], at.get("v")
+    v1, v2 = (_itemgetter(*[at[f] for f in fields if f in at])
+              for fields in (FORECAST_FIELDS, FORECAST_FIELDS_V2))
+    prev, n = GENESIS_HASH, 0
+    try:
+        for r in rows:
+            n += 1
+            said = v2 if v is not None and (r[v] or 1) >= 2 else v1
+            if r[was] != prev or _link(prev, said(r)) != r[link]:
+                seq = r[at["seq"]]
+                return {"ok": False, "n": n + sum(1 for _ in rows), "head": None,
+                        "broken_at": seq, "verified_through": seq - 1}
+            prev = r[link]
+    except sqlite3.DatabaseError:                      # the read failed part way
+        return nothing
+    out = {"ok": True, "n": n, "head": prev if n else None,
+           "broken_at": None, "verified_through": n}
     if drift:
-        out.update(_forecast_drift(conn, rows))
+        out.update(_forecast_drift(conn))
     return out
 
 
-def _forecast_drift(conn, rows) -> dict:
-    cur = {r["id"]: r for r in conn.execute(
-        "SELECT id, " + ", ".join(DRIFT_FIELDS) + " FROM bets")}
+def _forecast_drift(conn) -> dict:
+    """The sealed forecasts the journal no longer matches. The database puts
+    each beside its bet and hands over the pairs that are not alike to the
+    letter, a few hundred of 102,000; `_same` judges those, as it judged
+    every pair when both tables were read out for it."""
+    n = len(DRIFT_FIELDS)
+    pairs = _plain(
+        conn, "SELECT f.bet_id, b.id, " + ", ".join(f"{t}.{c}" for t in "fb" for c in DRIFT_FIELDS)
+        + " FROM forecast_log f LEFT JOIN bets b ON b.id = f.bet_id WHERE b.id IS NULL OR NOT ("
+        + " AND ".join(f"f.{c} IS b.{c}" for c in DRIFT_FIELDS) + ")")[0].fetchall()
     try:
         audited = {r[0] for r in conn.execute(
-            "SELECT DISTINCT bet_id FROM bets_audit")}
+            "SELECT DISTINCT bet_id FROM bets_audit")} if pairs else set()
     except sqlite3.OperationalError:
         audited = set()
     drifted = unexplained = missing = 0
-    for r in rows:
-        b = cur.get(r["bet_id"])
-        if b is None:
+    for bet_id, bet, *both in pairs:
+        if bet is None:
             missing += 1
-        elif all(_same(r[f], b[f]) for f in DRIFT_FIELDS):
+        elif all(_same(a, b) for a, b in zip(both[:n], both[n:])):
             continue
         drifted += 1
-        if r["bet_id"] not in audited:
+        if bet_id not in audited:
             unexplained += 1
     return {"drifted": drifted, "unexplained": unexplained, "missing": missing}
 
 
+#: What a change-log link covers, in the order it is hashed.
+AUDIT_LINK_FIELDS = ("seq", "bet_id", "ts", "action", "reason", "old", "new")
+
+
 def _audit_hash(prev_hash: str, r) -> str:
-    import hashlib
-    parts = [prev_hash or AUDIT_GENESIS] + [
-        _fmt_hash_value(r[k]) for k in ("seq", "bet_id", "ts", "action",
-                                        "reason", "old", "new")]
-    return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+    return _link(prev_hash or AUDIT_GENESIS, [r[k] for k in AUDIT_LINK_FIELDS])
 
 
 def seal_audit(conn) -> int:
@@ -10159,21 +10190,27 @@ def seal_audit(conn) -> int:
 def verify_audit_log(conn) -> dict:
     """Recompute the audit chain; report the first break and how many rows
     are still waiting to be sealed."""
+    nothing = {"ok": True, "n": 0, "head": None, "broken_at": None, "pending": 0}
     try:
-        rows = conn.execute("SELECT * FROM bets_audit ORDER BY seq").fetchall()
+        rows, at = _plain(conn, "SELECT * FROM bets_audit ORDER BY seq")
     except sqlite3.OperationalError:
-        return {"ok": True, "n": 0, "head": None, "broken_at": None, "pending": 0}
+        return nothing
+    was, link = at["prev_hash"], at["hash"]
+    said = _itemgetter(*[at[f] for f in AUDIT_LINK_FIELDS])
     prev = AUDIT_GENESIS
     n = pending = 0
-    for r in rows:
-        if r["hash"] is None:
-            pending += 1
-            continue
-        if pending or r["prev_hash"] != prev or _audit_hash(prev, r) != r["hash"]:
-            return {"ok": False, "n": len(rows), "head": None,
-                    "broken_at": r["seq"], "verified_through": n, "pending": pending}
-        prev = r["hash"]
-        n += 1
+    try:
+        for r in rows:
+            if r[link] is None:
+                pending += 1
+                continue
+            if pending or r[was] != prev or _link(prev, said(r)) != r[link]:
+                return {"ok": False, "n": n + pending + 1 + sum(1 for _ in rows), "head": None,
+                        "broken_at": r[at["seq"]], "verified_through": n, "pending": pending}
+            prev = r[link]
+            n += 1
+    except sqlite3.OperationalError:                   # the read failed part way
+        return nothing
     return {"ok": True, "n": n, "head": prev if n else None, "broken_at": None,
             "verified_through": n, "pending": pending}
 
