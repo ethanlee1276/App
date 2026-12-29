@@ -94,7 +94,7 @@ def test_the_pipeline_multiplies_it_in():
     # and the NBA's first games of a season (engine/nba/context.early_factor, step ALG) after it; the defence's factor
     # is still one of the product's terms.
     assert ("proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m * home_m * arena_m "
-            "* usage_m\n                 * blow_m * early_m, 2)" in src)
+            "* usage_m\n                 * blow_m * early_m * margin_m, 2)" in src)
     build = open(_os.path.join(root, "nba_build.py"), encoding="utf-8").read()
     assert '"dvp_mult": _dm, "dvp_note": _dn,' in build
 
