@@ -179,7 +179,8 @@ def test_every_page_draws_them_beside_the_others():
     c = GR.Ctx(GAME, b, sport="nfl")
     blocks = GR.sec_parlays(c)["blocks"]
     heads = [x.get("text") for x in blocks if x.get("type") == "h"]
-    assert heads == ["Three-leg parlays", "Two-leg parlays", "Touchdown pairs"], heads
+    # (29 December 2026: what the game's total says sits above its touchdown parlays, gameparlays.td_outlook.)
+    assert heads == ["Three-leg parlays", "Two-leg parlays", "Touchdowns the lines expect", "Touchdown pairs"], heads
     kinds = [x.get("kind") for x in blocks if x.get("type") == "parlays"]
     assert kinds == ["three", "two", "scorers"], kinds
     two = next(x for x in blocks if x.get("kind") == "two")

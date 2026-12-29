@@ -181,6 +181,12 @@ SCORERS_BASE = 0.920
 #: 4.10. Kept because the devig needs a team-total-to-touchdowns step and
 #: a caller may want the affine form, but the proportional one is the
 #: default for a reason that was checked.
+#:
+#: 29 December 2026: on 5,244 team-games to week 16 of 2026 the proportional
+#: form was too low at that end (162 sides at 30 points or more: 3.64
+#: touchdowns, where it said 3.30 and this 3.59), so
+#: `touchdowns.expected_team_tds` now follows the points to the power 1.34
+#: (3.68 there). This one is still not used by default.
 TD_OFFSET, TD_DIVISOR = 5.36, 7.18
 
 #: Below this the sum is not a market. A game with three prices listed

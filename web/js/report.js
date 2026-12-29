@@ -565,9 +565,29 @@
         <p class="betit-fine">${tile2.length ? "A tile tagged by leg carries that leg only; add each one and they stack on the same slip as a parlay. " : ""}A same-game parlay is priced by the book, and pays less than the legs' own prices multiplied. Opens the book in a new tab; you place the bet there. Prices move — check before you place. 21+ · Gambling problem? 1-800-GAMBLER</p></template></span>`;
   }
 
+  /* WHAT THE GAME'S TOTAL SAYS, above its touchdown parlays (29 December 2026; engine/gameparlays.td_outlook): each side's
+     expected points and touchdowns off the over/under and the spread, a football for each touchdown and a part of one for
+     the rest, then how often scorers have landed together at a total like it. */
+  function tdLine(b) {
+    const sides = (b.teams || []).filter((t) => t && t.team && Number(t.tds) >= 0);
+    if (sides.length !== 2) return "";
+    const all = Math.round(sides.reduce((n, t) => n + Number(t.tds), 0) * 10) / 10;
+    const mark = (t) => (typeof teamMarkIn === "function" ? teamMarkIn(b.sport, t.team, 22) : "");
+    const name = (t) => (typeof teamNameIn === "function" ? teamNameIn(b.sport, t.team) : teamName(t.team));
+    const most = Math.min(7, Math.max(...sides.map((t) => Number(t.tds)))); // both strips start at one line
+    return `<div class="gr-tdl" style="--m:${most}"><div class="gr-tdl-head"><b>Over/under ${escapeHtml(String(b.total))}</b><span>about ${
+      escapeHtml(String(all))} touchdowns expected</span></div>
+      ${sides.map((t) => `<div class="gr-tdl-side">${mark(t)}<span class="gr-tdl-who"><b>${escapeHtml(name(t))}</b>
+        <small>${escapeHtml(String(t.points))} points expected</small></span>
+        <span class="gr-tdl-balls" style="--n:${Math.min(7, Number(t.tds))}" aria-hidden="true"></span>
+        <b class="gr-tdl-n">${Number(t.tds).toFixed(1)}</b></div>`).join("")}
+      ${b.land_text ? `<p class="gr-note">${escapeHtml(b.land_text)}</p>` : ""}</div>`;
+  }
+
   function block(b) {
     if (!b || !b.type) return "";
     if (b.type === "matchbars") return matchbars(b);
+    if (b.type === "tdline") return tdLine(b);
     /* WHO WE THINK WINS (engine/gamereport.sec_verdict, Ethan 2026-11-16): the
        call, and its chance as a bar split between the two clubs. */
     if (b.type === "winner") {
@@ -819,7 +839,7 @@
       out.push("", String(s.title || "").toUpperCase());
       for (const b of own) {
         if (!b || !b.type) continue;
-        if (b.type === "p" || b.type === "note" || b.type === "track") out.push(b.text);
+        if (b.type === "p" || b.type === "note" || b.type === "track" || b.type === "tdline") out.push(b.text);
         else if (b.type === "winner") {
           out.push(`${b.word || "Our call"}: ${b.name || b.team} — ${Math.round(Number(b.chance || 0) * 100)}% to win`);
           const r = b.ratings;
@@ -1289,8 +1309,8 @@
           + (g.threes_note ? `<p class="gr-note">${escapeHtml(g.threes_note)}</p>` : "")
         : g.threes_paper ? `<p class="gr-note">Three-leg parlays: on paper for now, built and graded but not posted.</p>`
         : `<p class="gr-note">${escapeHtml(postNote(g) || "No three-leg ticket without a conflict in this game.")}</p>`}${twos}
-        ${(g.scorers || []).length ? block({ type: "parlays", items: g.scorers.map((t, i, all) =>
-          card(t, no(all, t), "scorers", sport)) }) : ""}${
+        ${(g.scorers || []).length ? (!CLOSED && g.td_outlook ? block(Object.assign({ sport }, g.td_outlook, { type: "tdline" })) : "")
+          + block({ type: "parlays", items: g.scorers.map((t, i, all) => card(t, no(all, t), "scorers", sport)) }) : ""}${
           g.scorers_note ? `<p class="gr-note">${escapeHtml(g.scorers_note)}</p>` : ""}`;
     } finally { RESULTS = was; CLOSED = shut; }
   }

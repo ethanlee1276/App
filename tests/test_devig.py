@@ -154,16 +154,29 @@ def test_the_affine_team_total_form_is_offered_but_is_not_what_the_board_uses():
     against a realised 3.39, where the affine one gives 4.10).
 
     So this pins the decision, not just the constant: `expected_team_tds`
-    must stay proportional — zero points means zero touchdowns and
-    doubling the total doubles them — which the affine form is not."""
-    from engine.touchdowns import expected_team_tds
+    must stay a function through the origin — zero points means zero
+    touchdowns — which the affine form is not.
+
+    29 December 2026: on 5,244 team-games to week 16 of 2026 touchdowns
+    follow the expected points to the power 1.34, not straight
+    (touchdowns.NFL_TD_POINTS_POWER; its own test is
+    tests/test_touchdown_parlays_follow_the_game_total.py). QB_TD_CURVE=off
+    is the proportional form this was written on."""
+    import os
+    from engine.touchdowns import NFL_TD_POINTS_POWER, expected_team_tds
     assert expected_team_tds(0.0) == 0.0
-    assert abs(expected_team_tds(40.0) - 2 * expected_team_tds(20.0)) < 1e-9
+    assert abs(expected_team_tds(40.0) - 2 ** NFL_TD_POINTS_POWER * expected_team_tds(20.0)) < 1e-9
+    os.environ["QB_TD_CURVE"] = "off"
+    try:
+        straight = expected_team_tds(31.0)
+        assert abs(expected_team_tds(40.0) - 2 * expected_team_tds(20.0)) < 1e-9
+    finally:
+        del os.environ["QB_TD_CURVE"]
     assert expected_tds_affine(TD_OFFSET) == 0.0          # affine: a floor, not an origin
     assert expected_tds_affine(0.0) == 0.0                # and clamped, never negative
     assert abs(expected_tds_affine(TD_OFFSET + TD_DIVISOR) - 1.0) < 1e-9
-    # The disagreement at a big team total is the reason for the choice.
-    assert expected_tds_affine(31.0) > expected_team_tds(31.0)
+    # Where the three disagree, at a big team total: the straight line is the lowest (162 sides at 30 or more scored 3.64).
+    assert expected_team_tds(31.0) > expected_tds_affine(31.0) > straight
 
 
 # --- the guards ------------------------------------------------------------

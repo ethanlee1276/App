@@ -93,6 +93,32 @@ Eleven seasons, 2015 to 2025, box scores and snap counts.
 - A team is called "in" only when the points alone prove it (97 of the 110 teams in those seasons, none wrongly) or the
   playoff page has proved it with the tiebreakers.
 
+### The touchdown parlays and the game's total (29 December)
+
+The owner: "the touchdown game report parlays should be based on the game total and shit like that and other data too like we
+talked about". They were, but on the wrong slope: a team's touchdowns were scaled straight with the points the lines expect of
+it. On 5,244 regular-season team-games, 2017 to week 16 of 2026, they rise faster, with the points to the power 1.34:
+
+| Points expected | 14.8 | 17.2 | 19.2 | 21.2 | 23.1 | 25.1 | 27.1 | 29.8 |
+|---|---|---|---|---|---|---|---|---|
+| Touchdowns scored | 1.33 | 1.67 | 1.88 | 2.12 | 2.40 | 2.70 | 3.09 | 3.32 |
+| What we said | 1.57 | 1.83 | 2.04 | 2.25 | 2.46 | 2.66 | 2.88 | 3.16 |
+
+Our own picks this season said the same: on teams at 26 or more, 231 picks scored 52% where we said 45%; on teams at 18 up to
+22, 79 scored 32% where we said 43%. So `engine/touchdowns.expected_team_tds` follows the measured power now
+(`QB_TD_CURVE=off` puts the straight line back), and every NFL touchdown chance, the lists and the parlays move with it.
+The league's level stays where it was.
+
+- **Two scorers together** (29,000 pairs, 2016 to 2026). From opposite teams they are as good as unrelated at any total, so no
+  bonus. Two from one team get in each other's way a little, so their pair is priced a little lower.
+- **The report says it.** Above a game's touchdown parlays: the over/under, the points and touchdowns expected of each side, and
+  how often two and three likely scorers have landed together at a total like it. Two: 13 in 100 under 44.5, 18 to 47, 20 above.
+  Three: 4, 6 and 7.
+- **Tried and not built.** Putting scorers from high-scoring teams first, choosing by the spread or by the kind of game: on 2,025
+  games from 2019 to 2026 none beat taking the likeliest scorers once each man's chance is right (at 20 points or more first:
+  sixteen fewer two-leg wins, eight more three-leg ones; both inside the noise).
+- Three-leg touchdown parlays still need a total of 44.5, and every report still posts three of each where the game allows.
+
 ## Tried and thrown away
 
 Do not build these again without new evidence.

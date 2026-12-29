@@ -93,7 +93,9 @@ def test_the_nfl_touchdown_board_does_not_quote_the_sharp_book():
     teams = {"DET": Team("DET", "DET", DefenseProfile("DET")),
              "NO": Team("NO", "NO", DefenseProfile("NO"))}
     game = Game(home="DET", away="NO", weather=Weather(), date="2026-09-14",
-                kickoff="2026-09-14T17:00:00Z", total=44.0, spread=-3.0)
+                # (43, not 44, since 29 December 2026: this man's chance at 44 went from 22.8% to just over what a
+                # +600 price is trusted against, touchdowns.NFL_TD_POINTS_POWER, and a row is refused past that.)
+                kickoff="2026-09-14T17:00:00Z", total=43.0, spread=-3.0)
     prop = Prop(player="A Longshot", team="DET", opponent="NO", position="RB",
                 market=ANYTIME_TD,
                 logs=[GameLog(week=w, opponent="X", value=1) for w in range(1, 6)],

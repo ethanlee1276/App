@@ -340,6 +340,12 @@ LINK_MIN_N, LINK_PRIOR_N = 200, 400
 #: of one team share its touchdowns and rise with them: priced as unrelated.
 SAME_TEAM_CATCH_RHO = 0.10
 SAME_TEAM_SCORER_RHO = 0.0
+#: TWO TOUCHDOWN SCORERS OF ONE NFL TEAM get in each other's way, measured (29 December 2026): on 11,922 pairs of teammates
+#: from 2016 to 2026, once each man's own chance follows his team's expected points, both scored less often than two
+#: unrelated men would (-.065, se .018): one team's touchdowns are few, and each goes to one man. Two scorers of opposite
+#: teams were as good as unrelated (+.014, se .017, on 16,352 pairs) at every game total, so the shared pace every
+#: same-game pair of overs carries is not counted for them: the total is already in each man's own chance.
+SCORER_RHO = {"nfl": {"same": -0.06, "both": 0.0}}
 #: TWO LEGS THAT WANT OPPOSITE LEADS, priced instead of refused (2026-11-14).
 #: A back's carries want his team ahead and a receiver's catches want it
 #: chasing, so the first cut never put them on one ticket — and so refused
@@ -424,6 +430,52 @@ def td3_fits(sport: str, game: dict | None) -> bool:
         return False
     bar = td3_bar(sport)
     return bar is not None and total >= bar
+
+
+#: WHAT THE GAME'S TOTAL SAYS ABOVE ITS TOUCHDOWN PARLAYS (29 December 2026). The owner: "the touchdown game report parlays
+#: should be based on the game total and ... other data too like we talked about". Each man's chance is (touchdowns.
+#: expected_team_tds); this says it where the parlays are: the points and touchdowns the lines expect of each side, and how
+#: often scorers have landed together at a total like it. (a total from, two scorers, three scorers) in 100: each game's
+#: likeliest scorers paired three ways, on 2,025 regular-season games from 2019 to week 16 of 2026, each man's chance
+#: made from the seasons before. Two: 13.2 under 44.5 (842 games), 18.0 to 47 (521), 20.1 above (662). Three: 3.5, 5.5,
+#: 6.9. College has no such count here, so it says the points and touchdowns alone.
+TD_LAND = {"nfl": ((47.5, 20, 7), (44.5, 18, 6), (0.0, 13, 4))}
+
+
+def _side_tds(sport: str, points: float) -> float:
+    """The touchdowns a side the lines put at ``points`` scores, by the league's own touchdown model."""
+    if sport == "nfl":
+        from .touchdowns import expected_team_tds
+        return expected_team_tds(points)
+    from .cfb.tds import CFB_TD_PER_POINT
+    return max(0.0, points) * CFB_TD_PER_POINT
+
+
+def td_outlook(sport: str, game: dict | None) -> dict | None:
+    """{"total", "teams": [{"team", "points", "tds"} away then home], "text"} for a football game with a posted total and
+    spread, else None; the NFL's also says how often scorers land together there ("land", "land_text")."""
+    total, spread = _f((game or {}).get("total")), _f((game or {}).get("spread"))
+    home, away = (game or {}).get("home"), (game or {}).get("away")
+    if sport not in RESEARCH_SPORTS or not total or total <= 0 or spread is None or not (home and away):
+        return None
+    sides = []
+    for code, points in ((away, (total + spread) / 2.0), (home, (total - spread) / 2.0)):
+        points = max(0.0, points)
+        sides.append({"team": code, "points": round(points, 1), "tds": round(_side_tds(sport, points), 1)})
+    a, h = sides
+    text = (f"Over/under {total:g}: the lines expect about {a['points']:g} points from {a['team']} ({a['tds']:g} "
+            f"touchdowns) and {h['points']:g} from {h['team']} ({h['tds']:g}).")
+    out = {"total": total, "teams": sides, "text": text}
+    for low, two, three in TD_LAND.get(sport, ()):
+        if total >= low:
+            where = f"a total of {low:g} or more" if low else f"a total under {TD_LAND[sport][-2][0]:g}"
+            more = f", three of them {three} in 100" if td3_fits(sport, game) else ""
+            out["land"] = {"two": two, "three": three if more else None}
+            out["land_text"] = (f"In NFL games with {where}, two of the likeliest scorers both got in about {two} "
+                                f"times in 100{more} (2019 to 2026).")
+            out["text"] += " " + out["land_text"]
+            break
+    return out
 
 
 def is_td3(t) -> bool:
@@ -2001,9 +2053,12 @@ def pair_link(sport: str, a: dict, b: dict, game: dict | None) -> tuple:
                                     f"our rule keeps two pass catchers from one team off a touchdown ticket"), ""
             caveat = (f"{a.get('player')} and {b.get('player')} share {a.get('team')}'s scoring — "
                       f"both need {a.get('team')} to score more than once")
-            rho, why = SAME_TEAM_SCORER_RHO, ""
+            rho, why = SCORER_RHO.get(sport, {}).get("same", SAME_TEAM_SCORER_RHO), ""
         else:
             return False, rho, why, ""
+    elif sport in SCORER_RHO and P._family(a) == P._family(b) == "td" and P._side_up(a) and P._side_up(b) \
+            and (a.get("team") or "_a") != (b.get("team") or "_b"):
+        rho, why = SCORER_RHO[sport]["both"], ""
     na, nb = script_need(a, game), script_need(b, game)
     if na["margin"] * nb["margin"] < 0:
         opposed = (f"{a.get('player')} needs {na['why_margin']}; {b.get('player')} needs "
@@ -4242,6 +4297,9 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
         out["scorers"] = [dict(t, legs=[dict(slim(l), **({} if _leg_id(l) in first else {"filler": True}))
                                         for l in t["legs"]]) for t in got + (got3 if trios else [])]
         n_pairs = len(got)
+        outlook = td_outlook(sport, game)             # said only where touchdown parlays are posted (`_recount`)
+        if outlook:
+            out["td_outlook"] = outlook
         out["scorers_read"] = len(sc)
         if researched:
             out["scorers_priced"] = len(sc) if priced is None else int(priced)
@@ -5488,6 +5546,9 @@ def _recount(board: dict) -> None:
     if not isinstance(gp, dict):
         return
     twos = str(gp.get("sport") or "").lower() in TWO_SPORTS
+    for x in gp.get("games") or []:
+        if isinstance(x, dict) and not x.get("scorers"):
+            x.pop("td_outlook", None)
     attach_ranked(board, str(gp.get("sport") or ""))
     c = gp.get("counts")
     if isinstance(c, dict):

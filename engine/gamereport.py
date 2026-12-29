@@ -5695,6 +5695,10 @@ def sec_parlays(c: Ctx) -> dict | None:
     elif gp.get("twos_note"):
         blocks.append(_p(f"No two-leg parlay: {gp['twos_note']}"))
     duos, trios = scorer_split(gp.get("scorers"))
+    # WHAT THE GAME'S TOTAL SAYS (29 December, gameparlays.td_outlook), above its touchdown parlays.
+    outlook = gp.get("td_outlook")
+    if outlook and (duos or trios):
+        blocks += [_h("Touchdowns the lines expect"), dict(outlook, type="tdline", sport=c.sport)]
     pairs = [card(t, i, "scorers", c.sport) for i, t in numbered(duos)]
     if pairs:
         blocks += over(pairs, "Touchdown pair" if c.sport in ("nfl", "cfb") else "Scorer pair")
@@ -7061,7 +7065,7 @@ def to_text(report: dict) -> str:
         out += ["", s["title"].upper()]
         for b in s.get("blocks") or []:
             t = b.get("type")
-            if t in ("p", "note"):
+            if t in ("p", "note", "tdline"):
                 out.append(b["text"])
             elif t == "track":
                 out.append(f"[{b['text']}]")
