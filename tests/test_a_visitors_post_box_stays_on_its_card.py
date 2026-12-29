@@ -31,6 +31,7 @@ def test_the_box_takes_the_width_that_is_left():
 
 def test_the_button_never_covers_the_tools():
     assert "flex: 1 0 auto" in _rule(".fd-comp.locked-out .fd-tools"), "the tools keep their width, so the button wraps"
+    assert re.search(r"@media \(max-width: 480px\) \{ \.fd-comp\.locked-out \.fd-send \{[^}]*flex: 1 0 100%", CSS), "a full row on a phone"
 
 
 def test_the_boxes_in_a_browser():

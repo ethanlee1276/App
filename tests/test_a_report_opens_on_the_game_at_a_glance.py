@@ -76,6 +76,8 @@ def test_each_side_of_the_bar_is_that_clubs_chance_and_they_make_100():
         said = re.search(r"to win, an? (\d+)% chance", _said(sec)).group(1)
         assert mine == ("fav", said), (b["team"], b["chance"], bars)
         assert out[0].index("JAX") < out[0].index("DAL"), "the visitors stand on the left"
+        bright = [bool(f) for f in re.findall(r'gr-glance-n( fav)?">', out[0])]
+        assert bright == [b["team"] == "JAX", b["team"] == "DAL"], ("the bright number is the club we call", b["team"], bright)
 
 
 def test_a_chance_on_the_half_is_the_one_the_sentence_says():

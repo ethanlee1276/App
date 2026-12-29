@@ -44,6 +44,8 @@ def test_each_clubs_bar_is_its_own_count_on_one_scale():
         want = {k: round(100 * n / most, 1) for k, n in (("bad", out_n), ("warn", maybe)) if n}
         assert got == want, (sev, got, want)
         assert "<img nfl TEN>" in html
+    for cls in ("bad", "warn"):          # out is red and questionable amber, as the words beside them are
+        assert re.search(r"\.it-bar > i\.%s \{ background: var\(--%s\)" % (cls, cls), CSS), cls
     quiet = _node("injTeamBlock('Somewhere State', [{}], {out: 0, maybe: 0, most: 13, abbr: ''})")
     assert "it-bar" not in quiet and "<img" not in quiet and "no designations" in quiet
 
