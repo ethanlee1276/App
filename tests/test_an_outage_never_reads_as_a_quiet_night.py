@@ -43,7 +43,7 @@ def _node(src, expr):
     p = os.path.join(tempfile.mkdtemp(), "o.js")
     Path(p).write_text(src + f"\n(async () => {{ process.stdout.write(JSON.stringify(await ({expr}))); }})();")
     out = subprocess.run(["node", p], capture_output=True, text=True, timeout=60)
-    assert out.returncode == 0, out.stderr[-500:]
+    assert out.returncode == 0, out.stderr[:900]
     return json.loads(out.stdout)
 
 
@@ -73,7 +73,8 @@ def test_the_outage_card_says_what_when_and_what_to_do():
     seen, never = got
     assert "Couldn’t load the record" in seen and "3 min ago" in seen
     assert "data-retry" in seen and 'href="#status"' in seen and 'role="status"' in seen
-    assert "not an empty result" in seen
+    # It went on "nothing here means there is nothing to show", which reads as the opposite (29 December 2026).
+    assert "not an empty result. The last copy" in seen and "nothing here means" not in seen
     assert "Nothing from it has loaded in this visit." in never
 
 
@@ -148,11 +149,12 @@ def test_one_missed_file_is_asked_for_again_and_is_not_kept_for_the_visit():
     i = APP.index("const MISS_KEEP_MS")
     helper = APP[i:APP.index("\n}\n", i) + 2].replace("20000", "60")
     src = """
-      let down = true, asks = 0;
+      let down = true, asks = 0, code = 0;
       const _rosterCache = {}, _standingsCache = {}, state = { sport: "nfl" };
       let _recordCache = null, _topPickCache = null;
       const oneAsk = (k, go) => go(), adoptPooledRecord = (r) => r;
-      const boardFetch = async (u) => { asks++; if (down) throw new Error("net"); return { ok: true, json: async () => ({ u }) }; };
+      const boardFetch = async (u) => { asks++; if (code) return { ok: false, status: code }; if (down) throw new Error("net");
+        return { ok: true, json: async () => ({ u }) }; };
       const paidFetch = (n) => boardFetch("data/" + n), nap = (ms) => new Promise((r) => setTimeout(r, ms));
     """ + helper + "\n" + "\n".join(map(_fn, ("loadRosters", "loadStandings", "loadRecordOnce", "loadTopPickOnce")))
     src += """
@@ -163,6 +165,10 @@ def test_one_missed_file_is_asked_for_again_and_is_not_kept_for_the_visit():
         const after = asks; await all(); out.push(asks - after);                       // and what came is kept
         down = true; delete _rosterCache.nba; await loadRosters("nba"); down = false;
         _misses.forEach((g) => g()); out.push(await loadRosters("nba"));               // Retry waits for nothing
+        for (code of [500, 404]) {                                                    // a server's error, and no such file
+          await nap(90); const was = asks; delete _rosterCache.nfl; delete _standingsCache.nfl; _recordCache = null;
+          const three = () => Promise.all([loadRosters("nfl"), loadStandings("nfl"), loadRecordOnce()]);
+          await three(); await nap(90); await three(); out.push(asks - was); }
         return out; };
     """
     got = _node(src, "go()")
@@ -172,6 +178,9 @@ def test_one_missed_file_is_asked_for_again_and_is_not_kept_for_the_visit():
     assert [d.get("u") for d in got[2]] == ["data/rosters_nfl.json", "data/standings_nfl.json",
                                             "data/record_head.json", "data/day_top_pick.json"], got[2]
     assert got[3] == 0 and got[4] == {"u": "data/rosters_nba.json"}, got
+    # Four asks a time: the short record that does not come is followed by the whole one.
+    assert got[5] == 8, (got[5], "an error on the server is a miss: it was kept as an empty page for the visit")
+    assert got[6] == 4, (got[6], "a file the server does not have is not asked for again and again")
     i = APP.index('closest("[data-retry]")')
     assert "_misses.forEach((go) => go());" in APP[i:i + 200]
     for name, what in (("renderStandings", "the standings"), ("renderRosters", "the rosters"), ("renderRace", "the race")):
@@ -212,7 +221,7 @@ def test_retry_asks_again_for_the_page_it_is_on():
     # Every page with an outage card of its own is on the list.
     for name in ("renderRecord", "renderLab", "renderIntel", "renderFantasy", "renderMemes", "renderCrypto", "renderUFC",
                  "renderRace", "renderSimple", "renderProps", "renderFutures", "renderStandings", "renderRosters",
-                 "renderInjuries"):
+                 "renderInjuries", "renderPotdPage", "renderLiveBoard", "renderZeno", "renderVerify"):
         assert f'"{name}"' in draws and f"function {name}(" in APP, name
     src = """
       const did = [], window = {}, state = { view: "record", data: {} }, _misses = new Set([() => did.push("forgot")]);
@@ -275,6 +284,255 @@ def test_report_picks_and_parlays_say_they_could_not_load():
             return
         assert got[0] == f"COULD NOT LOAD {what}", (name, got[0][:200])
         assert empty in got[1] and "COULD NOT" not in got[1], (name, got[1][:200])
+
+
+# --- the pages that still read as a quiet night (29 December 2026) ---------------------------------------------------
+#: Runs one page's own function with a stand-in for everything it names and is not told about: a function that draws
+#: nothing. `box` is every host on the page; what the page says is what was put in it.
+STAGE = """
+const box = { innerHTML: "", classList: { toggle() {}, add() {}, remove() {} }, querySelectorAll: () => [], querySelector: () => null,
+  firstElementChild: {}, dataset: {}, style: {}, addEventListener() {} };
+const escapeHtml = String, icon = () => "", outageHTML = (w) => `<div class="empty-slate outage">COULD NOT LOAD ${w}</div>`;
+const stage = (src, name, known) => new Function("env", `with (env) { ${src}\n; return ${name}; }`)(
+  new Proxy({ box, escapeHtml, icon, outageHTML, ...known },
+    { has: (t, k) => typeof k === "string" && (k in t || !(k in globalThis)),
+      get: (t, k) => typeof k !== "string" ? undefined : k in t ? t[k] : () => "" }));
+const doc = { getElementById: () => box, querySelector: () => null, querySelectorAll: () => [], createElement: () => box };
+"""
+
+
+def _says(src, name, known="", call=None, unread="false"):
+    """What `name` puts on its page, with the board in hand marked `unread` or not."""
+    js = STAGE + """
+    const state = { sport: "nfl", view: "x", search: "", data: { unread: UNREAD, recommendations: [], games: [], game_bets: [],
+      most_likely: [], longshots: [], long_shots: [] } };
+    const run = stage(SRC, NAME, { state, document: doc, window: {}, KNOWN });
+    """
+    js = (js.replace("UNREAD", unread).replace("KNOWN", known).replace("SRC", json.dumps(src)).replace("NAME", json.dumps(name)))
+    return _node(js, "(async () => { const r = await " + (call or "run()") + "; return box.innerHTML || r || ''; })()")
+
+
+def test_the_pages_that_read_the_board_say_it_when_the_board_did_not_come():
+    """With nothing answering, Home said "This slate hasn't been built yet", Edge and Tonight "Nothing clears the bar right
+    now", Long Shots "No touchdown board right now", Trending "A quiet page is a quiet slate, not a broken one", Weather
+    "No conditions to report" and Line Shopping "Nothing out of line right now"."""
+    pages = (
+        ("renderEmptySlate", "tonight’s games", "No slate loaded", ""),
+        ("renderEdgeBoard", "the edge picks", "The Edge Board lists", ""),
+        ("renderLongShots", "the long shots", "No touchdown board right now", ""),
+        ("renderTonight", "tonight’s bets", "Tonight’s bets", "_tonightScope: 'sport', "
+                          "tonightPick: () => ({ props: [], bets: [], shots: [], ml: [], n: 0 })"),
+        ("renderTrending", "tonight’s board", "Nothing moving yet", ""),
+        ("renderWeather", "the weather", "No conditions to report", ""),
+        ("renderScanner", "the books’ prices", "Nothing out of", ""),
+    )
+    for name, what, quiet, known in pages:
+        src = _fn(name)
+        down, up = _says(src, name, known, unread="true"), _says(src, name, known)
+        if down is None:
+            return
+        assert f"COULD NOT LOAD {what}" in down, (name, down[:200])
+        assert "COULD NOT LOAD" not in up and quiet in up, (name, up[:200])
+        assert quiet not in down, (name, "it says both", down[:300])
+    # Home's own box is the panel already: one panel inside another was drawn 60 pixels further down.
+    assert "empty-slate" not in _says(_fn("renderEmptySlate"), "renderEmptySlate", unread="true")
+
+
+def test_the_pick_of_the_day_keeps_its_picks_when_a_refresh_fails():
+    """The page reads its file again every three minutes; one read that failed put "No league has named today's pick yet"
+    over the day's picks. They stay, and the file is asked for again in 20 seconds."""
+    src = """
+      const box = { innerHTML: "", firstElementChild: {} }, document = { getElementById: (i) => (i === "potd-body" ? box : null) };
+      const state = { view: "potd" }, isWalled = () => false, outageHTML = (w) => `COULD NOT LOAD ${w}`, _lastGood = new Map();
+      const pdPageHTML = (top) => (top.leagues ? `PICKS ${top.leagues}` : "No league has named today’s pick yet");
+      const loadRecordOnce = async () => ({}), pdAlertWire = () => {}, pdShareWire = () => {}, MISS_KEEP_MS = 20000;
+      let _topPickCache = null, answer, waits = [];
+      const setTimeout = (f, ms) => waits.push(ms), clearTimeout = () => {};
+      const paidFetch = async () => { if (!answer) throw new Error("net"); return answer; };
+      const ok = (b) => ({ ok: true, status: 200, json: async () => b }), gone = { ok: false, status: 404 };
+    """ + _fn("fetchJSON") + "\n" + (ROOT / "web" / "js" / "potd.js").read_text(encoding="utf-8").split("const PD_REFRESH_MS")[1].join(
+        ["const PD_REFRESH_MS", ""]).split("\n/* TELL THIS PHONE")[0] + """
+      const go = async (a) => { answer = a; await renderPotdPage(); return [box.innerHTML, waits.pop()]; };
+    """
+    got = _node(src, "(async () => [await go(gone), await go(null), await go(ok({ leagues: 5 })), await go(null), await go(ok({ leagues: 6 }))])()")
+    if got is None:
+        return
+    assert got == [["No league has named today’s pick yet", 180000], ["COULD NOT LOAD the Pick of the Day", 20000],
+                   ["PICKS 5", 180000], ["PICKS 5", 20000], ["PICKS 6", 180000]], got
+
+
+def test_the_live_tab_and_homes_strip_know_a_quiet_night_from_scores_that_did_not_come():
+    """With nothing answering both said "No games live"."""
+    i = APP.index("const MISS_KEEP_MS")
+    src = """
+      const LIVE_FEEDS = { nfl: "b/nfl", nba: "b/nba" }, LIVE_FAST = { nfl: "nfl", nba: "nba" };
+      const LIVE_READ_MS = 4000, LIVE_IDLE_READ_MS = 30000, LIVE_BOARD_MS = 30000, LIVE_BOARD_WAIT_MS = 5, SPORT_META = { nfl: {}, nba: {} };
+      let _liveAll = { at: 0, games: [] }, _liveBoards = {}, _liveFeedState = {}, _deckFast = { at: 0, games: [] }, asks = 0, say = {};
+      const state = { view: "live", sport: "mlb", data: null }, _boardFor = "", settings = () => ({}), whenStill = (k, f) => f();
+      const applyTeamColors = () => {}, renderLiveBoard = () => {}, oneAsk = (k, go) => go();
+      async function fetch(u) { asks++; const a = say[u]; if (a === undefined) throw new Error("net");
+        return { ok: a === 200, status: a, json: async () => ({ games: [] }) }; }
+      const boardFetch = fetch, deckFirstWord = () => "First game";
+    """ + APP[i:APP.index("\n}\n", i) + 2] + "\n" + "\n".join(map(_fn, ("fetchAllLive", "liveUnread", "fetchFastLiveAll", "deckQuietLine"))) + """
+      const go = async (a) => { say = a; _liveAll = { at: 0, games: [] }; _liveBoards = {}; _deckFast = { at: 0, games: [] }; _misses.clear();
+        await fetchAllLive(); await fetchFastLiveAll(); const was = asks; await fetchAllLive(); const held = asks - was;
+        _misses.forEach((f) => f()); await fetchAllLive();
+        return [liveUnread("all", _liveFeedState), liveUnread("nfl", _liveFeedState), _deckFast.down, held, asks > was]; };
+    """
+    got = _node(src, "(async () => { const out = [await go({}), await go({ nfl: 200, nba: 200, 'b/nfl': 200, 'b/nba': 200 }),"
+                     " await go({ nba: 200, 'b/nba': 200 }), await go({ nfl: 404, nba: 404, 'b/nfl': 404, 'b/nba': 404 }),"
+                     " deckQuietLine({ league: 'NFL', sport: 'nfl', down: true, queued: 2 }), deckQuietLine({ league: 'NFL', sport: 'nfl' })];"
+                     " process.stdout.write(JSON.stringify(out)); process.exit(0); })()")
+    if got is None:
+        return
+    assert got[0] == [True, True, ["nfl", "nba"], 0, True], (got[0], "nothing came: said so, held, and asked again by Retry")
+    assert got[1] == [False, False, [], 0, False], got[1]
+    assert got[2] == [False, True, ["nfl"], 0, True], (got[2], "one league's scores came: the tab still knows which did not")
+    assert got[3] == [False, False, [], 0, False], (got[3], "a league with no scoreboard file is not an outage")
+    assert got[4] == "The live NFL scores didn’t load. 2 bets queued." and got[5] == "No NFL games live.", got[4:]
+    body = _fn("renderLiveBoard")
+    i = body.index("if (liveUnread(_liveChip, _liveFeedState))")
+    assert 'outageHTML("the live scores", "live")' in body[i:i + 250] and i < body.index("<b>No games live</b>"), "the quiet card comes first"
+
+
+def test_tonight_in_every_league_says_which_boards_did_not_come():
+    """"No board built for this league yet" was said of a board that did not answer, and the nothing was kept a minute."""
+    src = """
+      const SPORT_CODES = ["nfl", "nba", "nhl"], SPORT_META = { nfl: { fallback: "data/nfl" }, nba: { fallback: "data/nba" }, nhl: { fallback: "data/nhl" } };
+      let _tonightAll = { at: 0, boards: {} }, _tonightScope = "all", asks = 0;
+      const box = { innerHTML: "", querySelectorAll: () => [] }, state = { sport: "nfl", view: "tonight" }, window = {};
+      const say = { nba: 404 }, lightNameFor = () => "light", normalizeSlate = (d) => d, tonightChipsHTML = () => "", escapeHtml = String;
+      const paidFetch = async (n) => { asks++; if (n === "light") return { ok: false, status: 404 };
+        if (!(n in say)) throw new Error("net"); return { ok: say[n] === 200, status: say[n], json: async () => ({}) }; };
+      say.nhl = 200;
+      const tonightLeagueOrder = (c) => c, tonightLeagueHTML = (s) => `BOARD ${s}`, lgCode = (s) => s.toUpperCase(), bindTonightChips = () => {};
+    """ + _fn("tonightBoards") + "\n" + _fn("renderTonightAll")
+    got = _node(src, "(async () => { await renderTonightAll(box); const first = asks, html = box.innerHTML; await renderTonightAll(box);"
+                     " say.nfl = 200; const again = asks; await renderTonightAll(box); const now = asks; await renderTonightAll(box);"
+                     " return [html, again > first, box.innerHTML, asks - now]; })()")
+    if got is None:
+        return
+    assert re.search(r"NFL\s*<span class=\"sub\">— this league’s board didn’t load</span>", got[0]), got[0]
+    assert re.search(r"NBA\s*<span class=\"sub\">— no board built for this league yet</span>", got[0]) and "BOARD nhl" in got[0], got[0]
+    assert got[1], "a board that did not come is asked for again the next time the list is drawn"
+    assert "BOARD nfl" in got[2] and got[3] == 0, (got[2], "and once all have answered they are kept for the minute")
+
+
+def test_zeno_the_proof_and_the_status_page_say_it_too():
+    """"The first import will fill this page", "No witness file yet" and "The site has stopped updating" were each a guess."""
+    src = STAGE + """
+      const known = { state: { view: "zeno" }, document: doc, window: {}, _wire: new Map(), loadRecordOnce: async () => ({}) };
+      const page = (src, name, more) => stage(src, name, { ...known, ...more });
+      const says = async (run) => { box.innerHTML = ""; await run(); return box.innerHTML; };
+      const zeno = %s, verify = %s, status = %s;
+      const answer = (status, body) => async () => { if (!status) throw new Error("net"); return { ok: status === 200, status, json: async () => body }; };
+      const fetchJSON = async (f) => { try { const r = await f(); return { data: r.ok ? await r.json() : null, failed: !r.ok && r.status !== 404 }; }
+        catch (e) { return { data: null, failed: true }; } };
+      const boards = [["a.json", "A"], ["b.json", "B"]];
+      const st = (stamp, hb) => says(page(status, "renderStatus", { STATUS_BOARDS: boards, boardStamp: async (f) => stamp(f), boardFetch: hb,
+        STATUS_SPORT_OF: {}, STATUS_MAX_AGE_H: {}, staleAfterMs: () => 9e9, plural: (n, w) => `${n} ${w}s`, problemSaid: () => [""], LEAGUE_LABEL: {},
+        ageText: () => "1 min", pluralWord: () => "" }));
+      const now = { at: Date.now() }, beat = { at_epoch: Date.now() / 1000, cycle_p50_s: 600, interval_s: 300 };
+    """ % tuple(json.dumps(_fn(n)) for n in ("renderZeno", "renderVerify", "renderStatus"))
+    got = _node(src, """(async () => [
+      await says(page(zeno, "renderZeno", { _wire: new Map([["data/record_head.json", false]]) })),
+      await says(page(zeno, "renderZeno", { _wire: new Map([["data/record_head.json", true]]) })),
+      await says(page(verify, "renderVerify", { fetchJSON, boardFetch: answer(0) })),
+      await says(page(verify, "renderVerify", { fetchJSON, boardFetch: answer(404) })),
+      await st(() => ({ unreachable: true }), answer(0)),
+      await st((f) => (f === "a.json" ? now : { unreachable: true }), answer(0)),
+      await st(() => now, answer(200, beat))])()""")
+    if got is None:
+        return
+    assert "COULD NOT LOAD Zeno’s picks" in got[0] and "first" not in got[0], got[0]
+    assert "will fill this page" in got[1] and "COULD NOT" not in got[1], got[1]
+    assert "COULD NOT LOAD the proof" in got[2] and "No witness file yet" in got[3] and "COULD NOT" not in got[3], got[2:4]
+    verdict = [re.search(r'class="st-verdict[^>]*>([^<]*)<', g).group(1) for g in got[4:]]
+    assert verdict[0].startswith("Nothing on the site is answering this page. It may be your connection"), verdict
+    assert verdict[1].startswith("The site has stopped updating"), (verdict, "a board answered, so the connection is fine")
+    assert verdict[2] == "Everything is running and every board is current.", verdict
+
+
+#: Every page that reads files, and what it says it could not load.
+PAGES = {"recommended": "tonight’s games", "edge": "the edge picks", "longshots": "the long shots", "live": "the live scores",
+         "potd": "the Pick of the Day", "likely": "the picks", "reportpicks": "the game reports", "bestparlays": "the parlays",
+         "tonight": "tonight’s bets", "trending": "tonight’s board", "weather": "the weather", "scanner": "the books’ prices",
+         "players": "tonight’s props", "sim": "the games", "zeno": "Zeno’s picks", "verify": "the proof",
+         "standings": "the standings", "rosters": "the rosters", "injuries": "the injury report", "futures": "the season projections"}
+QUIET = ("Nothing clears the bar", "No games live", "Nothing moving yet", "No conditions to report", "hasn’t been built", "No priced props",
+         "No touchdown board", "has named today’s pick", "Nothing out of", "No witness file", "No games are on the board", "first import",
+         "0.00u", "No NFL games live")
+
+
+def test_in_a_browser_every_page_says_it_and_retry_brings_the_page_back():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        return
+    import datetime as dt
+    import sys
+    sys.path.insert(0, str(ROOT))
+    try:
+        from playwright.sync_api import sync_playwright
+        import rendercheck
+    except ImportError:
+        return
+    now = dt.datetime.now(dt.timezone.utc)
+    game = {"date": now.date().isoformat(), "away": "NYG", "home": "DET", "start_time": (now + dt.timedelta(hours=3)).isoformat(),
+            "stadium": {"name": "Ford Field"}, "weather": {"temp_f": 41, "wind_mph": 17, "wind_dir": "out", "precip_chance": .4}}
+    board = {"sport": "nfl", "status": "ok", "generated_at": now.isoformat(), "date": now.date().isoformat(), "games": [game],
+             "recommendations": [], "game_bets": [], "most_likely": []}
+    srv, port = rendercheck._serve()
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            cx = b.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+            cx.add_init_script("try{for(const k of ['qb-seen-intro','qb_intro_v1','qb.tour'])localStorage.setItem(k,'1')}catch(e){}")
+            page = cx.new_page()
+            errors, up = [], []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+
+            def answer(route):
+                path = route.request.url.split("?")[0].split("/", 3)[-1]
+                if path.startswith("api/billing/status"):
+                    return route.fulfill(status=200, content_type="application/json",
+                                         body=json.dumps({"paywall": False, "account_wall": False, "entitled": True}))
+                if not up:
+                    return route.abort()
+                if path == "api/recommendations":
+                    return route.fulfill(status=200, content_type="application/json", body=json.dumps(board))
+                return route.fulfill(status=404, body="")
+            page.route("**/data/**", answer)
+            page.route("**/api/**", answer)
+            page.goto(f"http://127.0.0.1:{port}/?sport=nfl#edge")
+            read = """() => { const v = document.querySelector('.view.active'), up = (e) => e.offsetParent;
+              return { id: v.id, words: v.innerText, titles: [...v.querySelectorAll('.outage .es-title')].filter(up).map((e) => e.textContent),
+                retry: [...v.querySelectorAll('[data-retry]')].filter(up).length, art: v.querySelectorAll('.outage .es-icon svg.ea').length }; }"""
+            for view, what in PAGES.items():
+                page.evaluate("(v) => switchView(v)", view)
+                want, got = f"Couldn’t load {what}", None
+                for _ in range(60):
+                    got = page.evaluate(read)
+                    if got["id"] == f"view-{view}" and want in got["titles"] and got["art"]:
+                        break
+                    page.wait_for_timeout(200)
+                assert got["titles"] == [want] and got["retry"] == 1, (view, got["titles"], got["retry"], got["words"][:300])
+                assert got["art"] == 1, (view, "the card has its picture, as every empty page has")
+                said = [q for q in QUIET if q in got["words"]]
+                assert not said, (view, "it also reads as a quiet night", said)
+            # Retry, with the site answering again.
+            page.evaluate("switchView('weather')")
+            up.append(True)
+            page.evaluate("[...document.querySelectorAll('.view.active [data-retry]')].find((e) => e.offsetParent).click()")
+            words = ""
+            for _ in range(40):
+                words = page.evaluate("document.getElementById('weather-body').innerText")
+                if "Ford Field" in words:
+                    break
+                page.wait_for_timeout(200)
+            assert "Ford Field" in words and "Couldn’t load" not in words, words[:300]
+            assert not errors, errors
+        finally:
+            b.close()
+            srv.shutdown()
 
 
 if __name__ == "__main__":

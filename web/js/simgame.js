@@ -2355,7 +2355,9 @@
     // every final score we recommend (showFinals): a fight has no final score
     const finals = league === "ufc" ? "" : pane("finals", `<section class="sgr sgf" id="sg-finals">${wait}</section>`);
     if (!games.length) {
-      return `${lede}${bar}${pane("games", `<p class="empty">${league === "ufc" ? "No card inside the next eight days yet. The list fills when the bouts are priced."
+      const board = appState().data;
+      return `${lede}${bar}${pane("games", board && board.unread && typeof outageHTML === "function"
+        ? outageHTML("the games", league) : `<p class="empty">${league === "ufc" ? "No card inside the next eight days yet. The list fills when the bouts are priced."
         : "No games are on the board right now. The list fills as the week's lines post."}</p>`)}${finals}${rec}`;
     }
     let day = "", out = "";

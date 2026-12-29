@@ -48,7 +48,11 @@ VIEWS = ["recommended", "scanner", "longshots", "futures", "edge", "injuries",
          "weather", "players", "live", "trending", "rosters", "standings",
          "bankroll", "alerts", "tonight", "record", "intel", "fantasy",
          "memes", "mybets", "lab", "about", "why", "account", "paywall",
-         "game", "prop", "checkout"]
+         "game", "prop", "checkout",
+         # The pages the list had not grown with (29 December 2026, the day an edit made Weather blank here and the
+         # list was read again).
+         "likely", "reportpicks", "bestparlays", "props", "sim", "potd", "zeno", "verify", "status", "race", "simple",
+         "ufc", "crypto", "streak", "messages", "tools", "ask", "features", "methodology", "team"]
 
 
 # --- the source, always ------------------------------------------------------
@@ -129,8 +133,10 @@ def test_no_view_throws_or_draws_nothing_when_tapped_before_the_board():
             ctx = browser.new_context(viewport={"width": 390, "height": 844},
                                       is_mobile=True, has_touch=True,
                                       service_workers="block")
-            page = ctx.new_page()
-            page.on("pageerror", lambda e: errs.append(str(e)))
+            # Two tabs side by side, each with every other page: forty-eight pages in the time twenty-eight took.
+            tabs = [ctx.new_page(), ctx.new_page()]
+            for page in tabs:
+                page.on("pageerror", lambda e: errs.append(str(e)))
             # BEFORE THE BOARD, HELD THERE (9 December 2026). A board's requests are left unanswered, so the page stays
             # before its board and nothing a board queues can run on the null this test sets. The site never nulls a
             # board it drew, but here the board's files are missing, load() draws "an honest empty slate" in their
@@ -138,13 +144,15 @@ def test_no_view_throws_or_draws_nothing_when_tapped_before_the_board():
             # 'game_bets'" once in gate 1282. Everything else (the record, the account) answers as before.
             board = re.compile(r"/(api/(\w+/)?recommendations|api/board/\w+_picks\.json|data/(recommendations|"
                                r"mlb_recommendations|wnba|nba|cbb|cfb|nhl)(_picks)?\.json)")
-            page.route(lambda u: bool(board.search(urlparse(u).path)), lambda r: None)
-            page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="load")
+            for page in tabs:
+                page.route(lambda u: bool(board.search(urlparse(u).path)), lambda r: None)
+                page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="load")
             page.wait_for_timeout(2500)
             # `state.quiet` turns OFF the view transition. Without it a
             # throw inside a render is swallowed and every view reports
             # clean — which is what the first version of this did.
-            for v in VIEWS:
+            for at in range(0, len(VIEWS), len(tabs)):
+                pair = list(zip(tabs, VIEWS[at:at + len(tabs)]))
                 # NULLED AND SWITCHED IN ONE CALL. Doing it in two let the
                 # board fetch resolve in the gap and refill state.data, so
                 # a view was sometimes rendered WITH data and reported
@@ -154,19 +162,20 @@ def test_no_view_throws_or_draws_nothing_when_tapped_before_the_board():
                 # `state.quiet` turns off the view transition; without it
                 # a throw inside a render becomes a rejected promise the
                 # browser swallows and never reaches this try/catch.
-                thrown = page.evaluate(
+                thrown = [tab.evaluate(
                     """(v) => { state.quiet = true; state.data = null;
                                 try { switchView(v, false); return null; }
-                                catch (e) { return String((e && e.message) || e); } }""", v)
+                                catch (e) { return String((e && e.message) || e); } }""", v) for tab, v in pair]
                 page.wait_for_timeout(1300)
-                # An async render may have refilled it; keep it empty.
-                page.evaluate("() => { state.data = null; }")
-                info = page.evaluate("""() => {
-                  const a = document.querySelector('.view.active');
-                  const t = a ? a.innerText.trim() : '';
-                  return { len: t.length,
-                           head: t.replace(/\\s+/g, ' ').slice(0, 60) }; }""")
-                res[v] = {"threw": thrown, **info}
+                for (tab, v), threw in zip(pair, thrown):
+                    # An async render may have refilled it; keep it empty.
+                    tab.evaluate("() => { state.data = null; }")
+                    info = tab.evaluate("""() => {
+                      const a = document.querySelector('.view.active');
+                      const t = a ? a.innerText.trim() : '';
+                      return { len: t.length,
+                               head: t.replace(/\\s+/g, ' ').slice(0, 60) }; }""")
+                    res[v] = {"threw": threw, **info}
             # THE STRIP'S LIVE REDRAW, BOARD OR NOT (2026-10-28): the fast
             # scoreboard's redraw and its live timer call renderGames on
             # their own clock, and one landed while the board was still

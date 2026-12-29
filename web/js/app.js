@@ -3539,8 +3539,7 @@ function outageHTML(what, key) {
     : "Nothing from it has loaded in this visit.";
   return `<div class="empty-slate outage" role="status"><div class="es-icon">${icon("warn", 30)}</div>
     <div class="es-title">Couldn’t load ${escapeHtml(what)}</div>
-    <div class="es-sub">This is a connection or server problem, not an empty result —
-      nothing here means there is nothing to show. ${seen}</div>
+    <div class="es-sub">This is a connection or server problem, not an empty result. ${seen}</div>
     <div class="outage-acts"><button class="btn" type="button" data-retry>Retry</button>
       <a class="btn ghost" href="#status">Status</a></div></div>`;
 }
@@ -3549,7 +3548,7 @@ function outageHTML(what, key) {
 const RETRY_DRAWS = { record: "renderRecord", lab: "renderLab", intel: "renderIntel", fantasy: "renderFantasy",
   memes: "renderMemes", crypto: "renderCrypto", ufc: "renderUFC", race: "renderRace", simple: "renderSimple",
   props: "renderProps", futures: "renderFutures", standings: "renderStandings", rosters: "renderRosters",
-  injuries: "renderInjuries" };
+  injuries: "renderInjuries", potd: "renderPotdPage", live: "renderLiveBoard", zeno: "renderZeno", verify: "renderVerify" };
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-retry]");
   if (!b || b.classList.contains("cc-retry")) return;          // a chart's own, which asks for itself (carrychart.js)
@@ -5068,7 +5067,7 @@ const BOARD_BLOCKS = [
   ["advisory-note", () => { renderAdvisories(); }],
   ["talent-note", () => { renderTalent(); }],
   ["stats", () => { renderStats(); }],                       // the Edge page
-  ["empty-slate", () => { renderEmptySlate(); }],
+  ["empty-slate", () => { renderHomeSlate(); }],
   ["live-picks", () => { renderLivePicks(); }],              // the Live page
   ["best-bets", () => { renderBestBets(); }],                // the Edge page
   ["team-form", () => { renderTeamForm(); }],
@@ -5385,6 +5384,14 @@ function futuresTotals(d) {
       </div>`).join("")}`;
 }
 
+/* Home's empty box with its drawing. The box is there from the start and is filled again with every draw, so the drawing
+   every other empty panel gets once (enhanceEmpties) is put back each time: it had a 22 px mark in the picture's place
+   (29 December 2026). */
+function renderHomeSlate() {
+  renderEmptySlate();
+  if (window.emptyArt) emptyArt(document.getElementById("empty-slate"), "recommended");
+}
+
 /* ============================================================
    Empty state — nothing on the board
    ============================================================ */
@@ -5447,7 +5454,10 @@ function renderEmptySlate() {
      here Aug 2026 and retired with the preseason block (2026-08-25).
      Its lesson stays taught elsewhere: a reason has to travel to where
      the question gets asked. */
-  el.innerHTML = state.data.status === "unreachable"
+  // No copy of the board answered: the card says so, less its own box, which this one already is.
+  el.classList.toggle("outage", !!state.data.unread);
+  el.innerHTML = state.data.unread ? outageHTML("tonight’s games", state.sport).replace(/^<div[^>]*>|<\/div>$/g, "")
+    : state.data.status === "unreachable"
     /* AN EMPTY BOARD THAT KNOWS WHY IT IS EMPTY, and used to say the
        opposite. `cfb_build` and `nba_build` publish
        `status: "unreachable"` with the fetch error in `note` when the
@@ -5536,6 +5546,7 @@ async function loadRecordOnce() {
     try {
       let res = await boardFetch("data/record_head.json", { cache: "no-cache" });
       if (!res.ok) res = await boardFetch("data/record.json", { cache: "no-cache" });
+      if (!res.ok && res.status !== 404) throw res.status;
       _recordCache = res.ok ? adoptPooledRecord(await res.json()) : {};
     } catch (e) { _recordCache = missed(() => { _recordCache = null; }); }
     return _recordCache;
@@ -6699,11 +6710,14 @@ function renderLivePicks() {
     return;
   }
   if (!rows.length && !elsewhere && !potdRows.length && !reportRows.length && !rlHTML && !ouRows.length && !(sg && sg.n)) {
-    // A full tab now — an empty day says so instead of rendering nothing.
+    // A full tab now — an empty day says so instead of rendering nothing; a board that did not come is not an empty day, and
+    // one Retry a page is enough.
+    const noBoard = (state.data || {}).unread;
     host.innerHTML = `
       <div class="section-title">${iconMark("target")} Open bets ${leagueTag}
         <span class="sub">— every journaled bet on today’s card, tracked while its game runs</span></div>
-      <div class="card">${emptySlate("inbox", `No open ${leagueNow} bets on today’s card`, "Each pick we post for today shows here with the score and what it still needs, until it settles. Another league’s are on its own tab, above.")}</div>`;
+      ${noBoard ? document.querySelector("#live-board .outage") ? `<p class="rail-quiet">These didn’t load either.</p>`
+        : outageHTML(`our ${leagueNow} bets`, state.sport) : `<div class="card">${emptySlate("inbox", `No open ${leagueNow} bets on today’s card`, "Each pick we post for today shows here with the score and what it still needs, until it settles. Another league’s are on its own tab, above.")}</div>`}`;
     return;
   }
 
@@ -7848,6 +7862,7 @@ function renderStats() {
       : { k: "Suggested exposure", to: exposure, dec: 2, suf: "u",
           sub: riding.length ? "new bets only — riding money is already staked" : "" },
   ];
+  if (d.unread) tiles.forEach((t) => { t.to = null; t.sub = ""; });      // "0 props analyzed" is a claim about a board nobody read
   const fmt = (t) => t.to == null ? "—" : (t.pre || "") + Number(t.to).toFixed(t.dec) + (t.suf || "");
   const instant = state.static || state.quiet;
   document.getElementById("stats").innerHTML = tiles.map((t) =>
@@ -8889,10 +8904,11 @@ function tonightChipsHTML(scope, sport) {
 
 /* Every league's light board, once a minute. A league whose light copy
    is not on disk yet falls back to its board; a league with neither is
-   left out and said so. */
+   left out and said so, and one that did not answer (`down`) is asked again
+   the next time the list is drawn. */
 async function tonightBoards() {
   if (Date.now() - _tonightAll.at < 60000) return _tonightAll.boards;
-  const boards = {};
+  const boards = {}, down = [];
   await Promise.all(SPORT_CODES.map(async (s) => {
     const meta = SPORT_META[s];
     if (!meta) return;
@@ -8900,9 +8916,10 @@ async function tonightBoards() {
       let r = await paidFetch(lightNameFor(meta));
       if (!r.ok) r = await paidFetch(String(meta.fallback || "").replace(/^data\//, ""));
       if (r.ok) boards[s] = normalizeSlate(await r.json());
-    } catch (e) { /* left out, said below */ }
+      else if (r.status !== 404) down.push(s);
+    } catch (e) { down.push(s); }
   }));
-  _tonightAll = { at: Date.now(), boards };
+  _tonightAll = { at: down.length ? 0 : Date.now(), boards, down };
   return boards;
 }
 
@@ -8953,7 +8970,8 @@ async function renderTonightAll(host) {
   const order = tonightLeagueOrder(SPORT_CODES, state.sport);
   const blocks = order.map((s) => boards[s] ? tonightLeagueHTML(s, boards[s])
     : `<div class="section-title tn-league">${(SPORT_META[s] || {}).logo || ""} ${escapeHtml(lgCode(s))}
-        <span class="sub">— no board built for this league yet</span></div>`);
+        <span class="sub">— ${(_tonightAll.down || []).includes(s) ? "this league’s board didn’t load"
+          : "no board built for this league yet"}</span></div>`);
   host.innerHTML = `${tonightChipsHTML("all", state.sport)}
     <div class="section-title">Tonight, every league
       <span class="sub">— each league’s card, the one you are on first; tap a card to open it on its own board</span></div>
@@ -9011,6 +9029,11 @@ function renderTonight() {
   // tapping "Tonight" is asking who hits tonight — the model's
   // strongest measured ability — and only then what we would stake.
   if (!n && !shots.length && !ml.length) {
+    if (d.unread) {
+      host.innerHTML = tonightChipsHTML("sport", state.sport) + outageHTML("tonight’s bets", state.sport);
+      bindTonightChips(host);
+      return;
+    }
     host.innerHTML = `${tonightChipsHTML("sport", state.sport)}<div class="section-title">Tonight’s bets</div>
       <div class="empty-slate"><div class="es-icon">${icon("target", 30)}</div>
       <h3>${noMarketHeading()}</h3>
@@ -12802,7 +12825,7 @@ function renderLongShots() {
   }
   if (!picks.length) {
     host.innerHTML = watchlistHTML(watch, mlb);
-    note.innerHTML = watch.length
+    note.innerHTML = (state.data || {}).unread ? outageHTML("the long shots", state.sport) : watch.length
       ? `<div class="ls-note">No price clears the strict <b>value</b> bar tonight, so
          these are the model’s most likely ${mlb ? "home runs" : "scorers"} instead, with
          the price shown honestly. They are <b>not</b> value picks and are not journaled
@@ -14402,7 +14425,8 @@ function renderTrending() {
   // as every other empty board (enhanceEmpties). With rows, a column
   // that has none says so in the empty-panel voice, on the baseline.
   if (!cols.some((c) => c.rows.length)) {
-    host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("signal", 30)}</div>
+    host.innerHTML = (state.data || {}).unread ? outageHTML("tonight’s board", state.sport)
+      : `<div class="empty-slate"><div class="es-icon">${icon("signal", 30)}</div>
       <div class="es-title">Nothing moving yet</div>
       <div class="es-sub">Risers, fallers and the biggest edges come off tonight’s board
       once it stands. A quiet page is a quiet slate, not a broken one.</div></div>`;
@@ -14679,7 +14703,8 @@ async function renderPlayers() {
          an empty quote in it, on a page nobody had searched. Say the
          true thing instead: this league has nobody priced tonight, and
          the box still finds anyone. */
-      host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("search", 30)}</div>
+      host.innerHTML = (state.data || {}).unread ? outageHTML("tonight’s props", state.sport)
+        : `<div class="empty-slate"><div class="es-icon">${icon("search", 30)}</div>
         <div class="es-title">No priced props on the ${escapeHtml(lgCode(state.sport))} board tonight</div>
         <div class="es-sub">Nobody has a prop to list until a slate prices. Type a name above
         to open any player’s page.</div></div>`;
@@ -16883,6 +16908,7 @@ function renderEdgeBoard() {
   const rows = edgeBoardRows();
   if (!rows.length) {
     note.innerHTML = "";
+    if ((state.data || {}).unread) { host.innerHTML = outageHTML("the edge picks", state.sport); return; }
     host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("chart", 30)}</div>
       <h3>${noMarketHeading()}</h3>
       <p>${noMarketExplainer()}</p>
@@ -17986,7 +18012,7 @@ function renderWeather() {
     ? `<p class="muted wx-credit">Forecasts for games outside the US:
         <a href="https://www.met.no/en" target="_blank" rel="noopener">Weather data from MET Norway</a>.</p>` : "";
   host.innerHTML = (games.length ? `<div class="card" style="padding:0">
-      ${games.map(row).join("")}</div>${metno}` :
+      ${games.map(row).join("")}</div>${metno}` : (state.data || {}).unread ? outageHTML("the weather", state.sport) :
     `<div class="empty-slate"><div class="es-icon">${icon("cloud", 30)}</div>
       <div class="es-title">No conditions to report</div>
       <div class="es-sub">The slate carries a weather reading for every outdoor game once
@@ -20518,6 +20544,7 @@ async function loadRosters(sport) {
        answers in a few hundred bytes — the trade the record readers and
        the live scoreboards already make. */
     const res = await boardFetch(`data/rosters_${key}.json`, { cache: "no-cache" });
+    if (!res.ok && res.status !== 404) throw res.status;      // an error is no answer (missed); only "no such file" is kept
     _rosterCache[key] = res.ok ? await res.json() : {};
   } catch (e) { _rosterCache[key] = missed(() => { delete _rosterCache[key]; }); }
   return _rosterCache[key];
@@ -20544,6 +20571,7 @@ async function loadStandings(sport) {
   return oneAsk(`st|${key}`, async () => {
     try {
       const res = await boardFetch(`data/standings_${key}.json`, { cache: "no-cache" });
+      if (!res.ok && res.status !== 404) throw res.status;
       _standingsCache[key] = res.ok ? await res.json() : {};
     } catch (e) { _standingsCache[key] = missed(() => { delete _standingsCache[key]; }); }
     return _standingsCache[key];
@@ -27677,10 +27705,11 @@ async function fetchAllLive() {
         // `_liveFeedState`. Assumed failed until it answers, so a fetch
         // that throws below leaves a state that says so rather than one
         // that says nothing.
-        let feed = { ok: false, note: "", stamp: "", board };
+        let feed = { ok: false, note: "", stamp: "", board, down: true };
         try {
           // `no-cache`: asked every time, a 304 when it has not moved.
           const rf = await quick;
+          feed.down = !rf || rf.status !== 404;      // a file the server says is not there is not an outage (fetchJSON)
           if (rf && rf.ok) {
             const df = await rf.json();
             feed = { ok: true, note: String(df.note || ""),
@@ -27717,6 +27746,7 @@ async function fetchAllLive() {
   _liveAll = { at: Date.now(), games: out, finals: done };
   _liveAll.bare = !tab;
   _liveAll.all = all;             // every row, any state: the game page's Watch before kickoff
+  if (Object.values(_liveFeedState).some((f) => f.down)) missed(() => { _liveAll.at = 0; });      // Retry asks again at once
   if (late.length) Promise.all(late).then(() => { _liveAll.at = 0; if (state.view === "live") whenStill("live", renderLiveBoard); });
   return out;
   });
@@ -27771,7 +27801,12 @@ function liveFeedWhy(sport, feed, now) {
   return "";
 }
 
-/* Those sentences for the leagues the chip covers, in feed order. */
+/* Those sentences for the leagues the chip covers, in feed order; and first, whether any of their scoreboards came at
+   all: with none, "No games live" is a guess. */
+function liveUnread(chip, feeds) {
+  const asked = chip === "all" ? Object.values(feeds) : [feeds[chip]];
+  return asked.length > 0 && asked.every((f) => f && f.down);
+}
 function liveFeedWhyHTML(chip, feeds, now) {
   const sports = chip === "all" ? Object.keys(LIVE_FEEDS) : [chip];
   const lines = sports
@@ -29346,6 +29381,11 @@ async function renderLiveBoard() {
        feed's reason if it has one, and the karma card and your players
        under it. No second line under the name and no doors to Picks and
        the Record: the tab bar and the sidebar are those doors already. */
+    if (liveUnread(_liveChip, _liveFeedState)) {
+      host.innerHTML = `<div class="section-title">Live now</div>${outageHTML("the live scores", "live")}<div class="yp-host"></div>`;
+      bets();
+      return;
+    }
     host.innerHTML = `<div class="section-title">Live now</div>
       <div class="hd-quiet lv-quiet lv-rest"><i class="live-dot paused"></i><span class="lv-rest-t"><b>No games live</b>${
         next ? `<span>${escapeHtml(next)}</span>` : ""}</span></div>
@@ -29367,7 +29407,8 @@ async function renderLiveBoard() {
   const darkWhy = _liveChip !== "all" && !shown.length
     ? liveFeedWhyHTML(_liveChip, _liveFeedState, Date.now()) : "";
   const nothingHere = _liveChip !== "all" && !shown.length
-    ? `<p class="rail-quiet" style="margin:0 0 ${darkWhy ? 6 : 22}px">No ${escapeHtml(
+    ? liveUnread(_liveChip, _liveFeedState) ? outageHTML(`the live ${lgCode(_liveChip)} scores`, "live")
+    : `<p class="rail-quiet" style="margin:0 0 ${darkWhy ? 6 : 22}px">No ${escapeHtml(
         lgCode(_liveChip))} games in progress
         right now — ${games.length} live across the other leagues (choose All).</p>
        ${darkWhy}`
@@ -30070,8 +30111,8 @@ function deckFirstWord(sport) {
 
 /* The quiet-night line. Every clause is a fact we hold; a missing one
    is left out rather than guessed. */
-function deckQuietLine({ league, sport, first, queued }) {
-  const bits = [`No ${league} games live.`];
+function deckQuietLine({ league, sport, first, queued, down }) {
+  const bits = [down ? `The live ${league} scores didn’t load.` : `No ${league} games live.`];
   if (first) bits.push(`${deckFirstWord(sport)} ${first}.`);
   if (queued) bits.push(`${queued} bet${queued === 1 ? "" : "s"} queued.`);
   return bits.join(" ");
@@ -30091,16 +30132,16 @@ function deckStateWord(r) {
    a home strip that shows scores does not). */
 async function fetchFastLiveAll() {
   if (Date.now() - _deckFast.at < 15000) return _deckFast.games;
-  const out = [];
+  const out = [], down = [];
   await Promise.all(Object.entries(LIVE_FAST).map(async ([sport, url]) => {
     try {
       const r = await boardFetch(url, { cache: "no-store" });
-      if (!r.ok) return;
+      if (!r.ok) { if (r.status !== 404) down.push(sport); return; }
       const d = await r.json();
       (d.games || []).forEach((g) => out.push({ sport, g }));
-    } catch (e) {}
+    } catch (e) { down.push(sport); }
   }));
-  _deckFast = { at: Date.now(), games: out };
+  _deckFast = { at: Date.now(), games: out, down };
   return out;
 }
 
@@ -30159,7 +30200,7 @@ async function deckLiveHTML(riding, rows) {
           srcset="img/home/stadium-field@800.webp 800w, img/home/stadium-field.webp 1600w"
           sizes="(max-width: 720px) 100vw, 1000px" src="img/home/stadium-field@800.webp"></span>`;
     inner = `<div class="hd-quiet${field ? " has-field" : ""}">${field}<i class="live-dot paused"></i><span>${
-      escapeHtml(deckQuietLine({ league, sport: state.sport, first, queued }))}</span></div>`;
+      escapeHtml(deckQuietLine({ league, sport: state.sport, first, queued, down: (_deckFast.down || []).includes(state.sport) }))}</span></div>`;
   }
   return `${deckHead(`Live now <i class="hd-live-dot" aria-hidden="true"></i>`, "#live", "live", "Live")}${inner}`;
 }

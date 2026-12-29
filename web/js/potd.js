@@ -22,7 +22,7 @@ const PD_WITNESS = { exchange: "the exchange’s price", sharp: "the sharp book�
                      market: "the market’s fair", model: "our number" };
 // The page re-reads the file while it stays open, as the boards rebuild.
 const PD_REFRESH_MS = 180000;
-let _pdTimer = null;
+let _pdTimer = null, _pdLast = null;      // the last copy that came: a refresh that fails leaves the day's picks where they are
 
 async function renderPotdPage() {
   const host = document.getElementById("potd-body");
@@ -32,19 +32,17 @@ async function renderPotdPage() {
   const sub = document.getElementById("potd-sub");
   if (sub) sub.textContent = walled ? "— one pick a day in every league, free" : "— every league’s pick today";
   if (!host.firstElementChild) host.innerHTML = `<div class="skeleton-card" aria-hidden="true"></div>`;
-  let top = {};
-  try {
-    const res = await paidFetch("day_top_pick.json");
-    top = res.ok ? await res.json() : {};
-  } catch (e) { top = {}; }
+  const got = await fetchJSON(() => paidFetch("day_top_pick.json"), "potd");
+  const top = got.data || (got.failed && _pdLast) || {};
+  if (got.data) _pdLast = got.data;
   // The home card's own line reads the same file; keep it as fresh.
   if (top && typeof top === "object" && "pick" in top) _topPickCache = top;
   const rec = await loadRecordOnce().catch(() => ({})) || {};
   if (state.view !== "potd") return;
-  host.innerHTML = pdPageHTML(top || {}, rec, walled);
+  host.innerHTML = got.failed && !_pdLast ? outageHTML("the Pick of the Day", "potd") : pdPageHTML(top, rec, walled);
   pdAlertWire(host);
   pdShareWire(host, top || {}, rec);
-  _pdTimer = setTimeout(() => { if (state.view === "potd") renderPotdPage(); }, PD_REFRESH_MS);
+  _pdTimer = setTimeout(() => { if (state.view === "potd") renderPotdPage(); }, got.failed ? MISS_KEEP_MS : PD_REFRESH_MS);
 }
 
 /* TELL THIS PHONE WHEN IT IS UP (2026-11-03; Ethan, on the audit's "the

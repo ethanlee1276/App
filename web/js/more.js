@@ -980,7 +980,8 @@ async function renderZeno() {
     return;
   }
   if (!z || !z.overall) {
-    host.innerHTML = `<div class="card"><p class="list-note">Nothing here yet — the first
+    host.innerHTML = _wire.get("data/record_head.json") === false ? outageHTML("Zeno’s picks", "record")
+      : `<div class="card"><p class="list-note">Nothing here yet — the first
       import will fill this page.</p></div>`;
     return;
   }
@@ -4884,7 +4885,11 @@ async function renderStatus() {
   // and what the box itself finds wrong (engine/livecheck, 2026-12-08): a bad one keeps the verdict from reading good
   const wrong = (Array.isArray(hb && hb.problems) ? hb.problems : []).filter((p) => p && p.level === "bad");
   const wrongRows = new Set(wrong.map((p) => problemSaid(p, runs)[0])).size;   // as many as the card below shows
-  const verdict = loopDead
+  // Nothing at all answered: this page cannot tell a dropped connection from a site that is down, so it says both.
+  const silent = !hb && stamps.every((s) => s.unreachable);
+  const verdict = silent
+    ? ["bad", "Nothing on the site is answering this page. It may be your connection, or the site may be down: try again in a minute."]
+    : loopDead
     ? ["bad", "The site has stopped updating. Every page is showing its last copy until it starts again."]
     : late.length
       ? ["warn", `Running, but ${plural(late.length, "board")} ${late.length === 1 ? "is" : "are"} behind: ${
@@ -5436,6 +5441,7 @@ function renderScanner() {
      a split to size. */
   if (!stale.length && !longs.length && !arbs.length && !middles.length && !lows.length
       && !anchors.length && !steam.length) {
+    if (d.unread) { host.innerHTML = outageHTML("the books’ prices", state.sport) + scanFoot; return; }
     host.innerHTML = `${freshness}<div class="hd-quiet lv-quiet"><i class="live-dot paused"></i>Nothing out of
       line right now: no stale lines, no plus-money props, no arbitrage, no middles, no low holds,
       no sharp moves. The scanner checks every refresh; gaps open when one book moves before the
@@ -6128,13 +6134,9 @@ async function renderVerify() {
   const dt = document.getElementById("slate-date");
   if (dt) dt.textContent = "Verify · the record’s witness";
   host.innerHTML = `<p class="es-sub">Reading the anchors…</p>`;
-  let w = null;
-  try {
-    const r = await boardFetch("data/witness.json", { cache: "no-store" });
-    w = r.ok ? await r.json() : null;
-  } catch (e) { w = null; }
+  const got = await fetchJSON(() => boardFetch("data/witness.json", { cache: "no-store" }), "witness"), w = got.data;
   if (!w) {
-    host.innerHTML = `<div class="card"><p>No witness file yet — the box writes it after its first anchor.</p></div>`;
+    host.innerHTML = got.failed ? outageHTML("the proof", "witness") : `<div class="card"><p>No witness file yet — the box writes it after its first anchor.</p></div>`;
     return;
   }
   const when = (t) => `${escapeHtml(String(t || "").replace("T", " ").slice(0, 16))} UTC`;

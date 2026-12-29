@@ -131,7 +131,8 @@ def test_the_single_league_page_is_unchanged_but_for_the_chip_row():
     assert "const { props, bets, shots, ml, n } = tonightPick(d);" in fn
     # Three since 2026-09-26: the one Most Likely board's branch
     # (engine/likelyboard) carries the chips too.
-    assert fn.count('tonightChipsHTML("sport", state.sport)') == 3, "the chips on the empty page and the one board too"
+    # Four since 29 December 2026: the card for a board that did not come keeps the way to the other leagues.
+    assert fn.count('tonightChipsHTML("sport", state.sport)') == 4, "the chips on the empty page and the one board too"
     assert "Most likely to hit tonight" in fn and "Our edge bets" in fn and "bindTonightChips(host);" in fn
     i = APP.index('try { _tonightScope = localStorage.getItem("qb.tonight.scope")')
     assert "=== \"all\" ? \"all\" : \"sport\"" in APP[i:i + 120], "anything but a remembered All is the single league"
