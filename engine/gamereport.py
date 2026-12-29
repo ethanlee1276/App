@@ -6457,21 +6457,43 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
     return dict(_section("kinds", "How each pick holds up", blocks), **({"hint": hint} if hint else {}))
 
 
-def with_kinds(c: Ctx, sections: list) -> list:
-    """The report's sections with `sec_kinds` after who we think wins (or the card), finished as the others are. Never
-    raises: a report it cannot read stands without one."""
+def sec_left(c: Ctx, sections: list) -> dict | None:
+    """WHAT WE LEFT OFF, AND WHY (29 December 2026, engine/leftoff): the men next in line, for the same picks the parlays'
+    own cards name them for, and the bets we would otherwise like with the one thing that kept each off the parlays. Every
+    league. None before the picks have posted, with none on the card, or with nothing worth a line."""
+    from . import leftoff as F
+    card = next((s for s in sections if s.get("key") == "card"), None)
+    seated = [it.get("player") for b in (card or {}).get("blocks") or [] if isinstance(b, dict) and b.get("type") == "picks"
+              for it in b.get("items") or [] if isinstance(it, dict)]
+    got = F.items(c.result, c.sport, c.g, seated) if seated and F.on() else []
+    return dict(_section("left", "What we left off, and why", F.blocks(got)), hint=F.hint(got)) if got else None
+
+
+def _once_posted(c: Ctx, sections: list, write, after: tuple, what: str) -> list:
+    """The report's sections with the one ``write`` makes put after the last of ``after``, finished as the others are.
+    Never raises: a report it cannot read stands without it, and says so."""
     try:
-        got = sec_kinds(c, sections)
+        got = write(c, sections)
         if not got:
             return sections
         got = plain_all([got])
         color_names(c, got)
-        at = max((i for i, s in enumerate(sections) if s.get("key") in ("card", "verdict")), default=-1) + 1
+        at = max((i for i, s in enumerate(sections) if s.get("key") in after), default=-1) + 1
         return sections[:at] + got + sections[at:]
     except Exception as exc:                                 # noqa: BLE001
-        print(f"  ⚠️ how its picks hold up not written for {getattr(c, 'away', '')}@{getattr(c, 'home', '')} "
+        print(f"  ⚠️ {what} not written for {getattr(c, 'away', '')}@{getattr(c, 'home', '')} "
               f"({type(exc).__name__}: {exc})")
         return sections
+
+
+def with_kinds(c: Ctx, sections: list) -> list:
+    """…with how each pick holds up (`sec_kinds`), after who we think wins (or the card)."""
+    return _once_posted(c, sections, sec_kinds, ("card", "verdict"), "how its picks hold up")
+
+
+def with_left(c: Ctx, sections: list) -> list:
+    """…and what its parlays left off (`sec_left`), under that."""
+    return _once_posted(c, sections, sec_left, ("card", "verdict", "kinds"), "what its parlays left off")
 
 
 #: A FOLDED SECTION'S ANSWER, SAID BESIDE ITS TITLE (20 November 2026; Ethan:
@@ -6675,7 +6697,7 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
     # nothing in the report is a pick; after it, the picks it posted stand as posted.
     sections = picks_timeline(c, sections)
     # …and how each of them holds up in each kind of game, once they have posted (`sec_kinds`).
-    sections = with_kinds(c, sections)
+    sections = with_left(c, with_kinds(c, sections))
     # EVERY BET THE REPORT SHOWS (engine/reportbets), matched to the board
     # row it came from, for the board's Report Picks list and the record's
     # report book; lifted off the report by the attach step.
@@ -7184,6 +7206,9 @@ def to_text(report: dict) -> str:
                     if v.get("pick"):
                         out.append(f"      {v['pick']}")
                     out += _form_text(v)
+            elif t == "left":
+                from .leftoff import text as left_text
+                out += left_text(b)
             elif t == "players":
                 for v in b["items"]:
                     who = " ".join(str(x) for x in (v.get("team"), v.get("pos")) if x)

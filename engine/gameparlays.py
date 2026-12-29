@@ -5222,7 +5222,7 @@ def _book_gap(row: dict) -> str:
 
 
 def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
-                  book_why: dict | None = None) -> dict:
+                  book_why: dict | None = None, each: dict | None = None) -> dict:
     """What became of each of a report's player picks as a parlay leg, as counts
     (PICKLEGS1, 2026-11-19: three Sunday games' reports carried 12 picks and the
     board priced 3 of them as legs, and nothing said what the other nine were).
@@ -5275,6 +5275,10 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
     no_market" and the like: the NFL read 19 of 47 picks refused_book with
     its games' props bought (20 November 2026), and the count said no more.
 
+    ``each``, when given, takes every pick's own answer beside the counts (`_pick_key`: ``fate``, its leg's corrected
+    chance ``p`` where it is one, and ``how``, what the rule that kept it off read): what the report says of the bets
+    its parlays left off (engine/leftoff).
+
     {} when the report has no player pick. Never raises."""
     try:
         from .parlays import parlay_market
@@ -5316,19 +5320,25 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
         # quarterback card; the leg lists never made it a leg).
         scan = reads_by_player(board)
         lead, scrambles = _lead_carry(scan), scramble_rates(board)
-        ruled = {k for k, rows in held.items()
-                 if any(off_parlays(sport, dict(r, **({"_qb_unrated": True}
+        ruled: dict = {}
+        for k, rows in held.items():
+            for r in rows:
+                rule = off_parlays(sport, dict(r, **({"_qb_unrated": True}
                                                      if (r.get("qb_card") or {}).get("unrated") else {})),
-                                    scan, lead, scrambles) for r in rows)}
+                                   scan, lead, scrambles)
+                if rule:
+                    ruled.setdefault(k, rule)
         # …and the ones our own board argues with, or the league's second look does not back, off the same rows.
         argued, look = argued_legs(board), second_look(board, sport)
-        hushed = {k for k, rows in held.items() if argued and any(argued_leg(r, argued) for r in rows)}
+        hushed = {k: why for k, rows in held.items() if argued
+                  for why in [next((w for w in (argued_leg(r, argued) for r in rows) if w), "")] if why}
         unbacked = {k for k, rows in held.items() if look and all(look_refuses(look, r) for r in rows)}
         from . import stakes
         final = stakes.of_board(board) if sport == "nfl" else {}
         resting = {k for k, rows in held.items() if final and any(stakes.no_over(final, r) for r in rows)}
         out: dict = {}
         for k in want:
+            how = None
             if k in reads:
                 fate = "read"
             elif sport in SCORERS_APART and k[1] in _TD:
@@ -5338,16 +5348,16 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                         else "fill" if legs[k] >= FILL_LEG_FLOOR else "low")
             elif not parlay_market(k[1]):
                 fate = "no_parlay"
-            elif market_benched(sport, k[1], plan):
-                fate = "benched"
+            elif (bench := market_benched(sport, k[1], plan)):
+                fate, how = "benched", bench
             elif not winning_rides(sport, {"market": k[1], "side": k[2]}, winning):
                 fate = "not_winning"
-            elif harsh_over(sport, {"market": k[1], "side": k[2]}, (game or {}).get("weather")):
-                fate = "weather"
+            elif (harsh := harsh_over(sport, {"market": k[1], "side": k[2]}, (game or {}).get("weather"))):
+                fate, how = "weather", harsh
             elif k in ruled:
-                fate = "our_rule"
+                fate, how = "our_rule", ruled[k]
             elif k in hushed:
-                fate = "argued"
+                fate, how = "argued", hushed[k]
             elif k in unbacked:
                 fate = "not_backed"
             elif k in resting:
@@ -5369,6 +5379,8 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
             else:
                 fate = "absent"
             out[fate] = out.get(fate, 0) + 1
+            if each is not None:
+                each[k] = {"fate": fate, "p": legs.get(k), "how": how}
         return out
     except Exception:                                        # noqa: BLE001
         return {}

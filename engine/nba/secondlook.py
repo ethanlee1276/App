@@ -527,9 +527,9 @@ def build(conn, date: str, games: list, injuries: dict | None = None, injuries_r
         return {"men": {}, "error": f"{type(exc).__name__}: {exc}"[:160]}
 
 
-def votes(table: dict | None, bet: dict) -> int | None:
-    """How many of the two numbers put this bet at or above what its price needs: 0, 1 or 2. None where the look has
-    nothing to say: a man it does not know, a market it does not read, no price."""
+def _read(table: dict | None, bet: dict) -> tuple | None:
+    """([each number's chance], what the price needs) of a bet, or None where the look has nothing to say: a man it does
+    not know, a market it does not read, no price."""
     m = ((table or {}).get("men") or {}).get(_name(bet.get("player")))
     got = (m or {}).get(str(bet.get("market") or "").lower())
     if not got:
@@ -543,7 +543,13 @@ def votes(table: dict | None, bet: dict) -> int | None:
         return None
     needs = 100. / (odds + 100.) if odds > 0 else -odds / (100. - odds)
     stat = str(bet.get("market")).lower()
-    return sum(1 for mean in got if chance(mean, stat, side, line) >= needs)
+    return [chance(mean, stat, side, line) for mean in got], needs
+
+
+def votes(table: dict | None, bet: dict) -> int | None:
+    """How many of the two numbers put this bet at or above what its price needs: 0, 1 or 2, or None (`_read`)."""
+    got = _read(table, bet)
+    return None if got is None else sum(1 for p in got[0] if p >= got[1])
 
 
 def refuses(table: dict | None, bet: dict) -> bool:

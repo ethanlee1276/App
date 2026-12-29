@@ -54,6 +54,14 @@ def votes(table: dict | None, bet: dict) -> int | None:
     return look.votes(table, bet) if look is not None else None
 
 
+def says(table: dict | None, bet: dict) -> tuple | None:
+    """(the best chance any of the look's numbers gives this bet, what its price needs), or None: a league whose file does
+    not say its chances (``_read``), or a bet it has nothing to say of. For the reader (engine/leftoff); no pick asks."""
+    read = getattr(module((table or {}).get("sport") or ""), "_read", None)
+    got = read(table, bet) if read is not None else None
+    return None if not got or not got[0] else (max(got[0]), got[1])
+
+
 def refuses(table: dict | None, bet: dict) -> bool:
     """Whether the league's look leaves this bet out (`tonight`'s table). False with no table."""
     look = module((table or {}).get("sport") or "")

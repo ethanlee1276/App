@@ -833,6 +833,26 @@
         </div>`;
       }).join("")}</div>`;
     }
+    /* WHAT WE LEFT OFF, AND WHY (engine/leftoff, 29 December 2026): the parlays' own backups and who is next in line,
+       then the bets we would otherwise like, each with the one thing that kept it off. None is a pick: each carries its
+       bet as `off`, and a finished game marks it off the same results the picks are marked by. */
+    if (b.type === "left") {
+      const went = (b.items || []).map((v) => v.off && RESULTS && typeof RESULTS.grade === "function" ? RESULTS.grade(v.off) : null)
+        .filter((x) => x && (x.status === "won" || x.status === "lost"));
+      const won = went.filter((x) => x.status === "won").length;
+      return `${went.length > 1 ? `<p class="gr-left-went">${won} of these ${went.length} landed.</p>` : ""}
+        <div class="gr-people">${(b.items || []).map((v) => {
+          const tone = TONE[v.tone] || "";
+          const said = [v.team ? teamName(v.team) : "", v.price, v.chance ? `we say ${Math.round(100 * v.chance)}%` : ""];
+          return `<div class="gr-person ${tone}"${v.player ? ` data-open="player:${escapeAttr(slugify(v.player))}"` : ""}>
+            <div class="gr-person-head">${playerAvatar(v.player, v.team, { size: 36, headshot: v.headshot })}
+              <span class="gr-person-who"><b>${named(v.title, b.names)}</b>
+                <span>${escapeHtml(said.filter(Boolean).join(" · "))}</span></span>
+              <span class="ms-read-tag ${tone}">${escapeHtml(v.label)}</span></div>
+            <p class="gr-person-text">${named(v.why, b.names)}${resTag(v.off)}</p>
+          </div>`;
+        }).join("")}</div>`;
+    }
     /* OUR PICKS FOR THIS GAME (engine/gamereport.sec_card, 2026-11-15): the
        research's card — each pick, best first, with its price, our chance,
        the most to pay, how often he cleared it, why, and how its kind hit. */
@@ -1050,6 +1070,10 @@
             (v.why || []).forEach((w) => out.push(`    – ${w}`));
             if (v.pick) out.push(`    ${v.pick}`);
             (v.form || []).forEach(([k, lines]) => out.push(`    ${k}: ${(lines || []).join(" | ")}`));
+          }
+        } else if (b.type === "left") {
+          for (const v of b.items || []) {
+            out.push(`• ${v.title}${v.price ? ` (${v.price})` : ""}${v.chance ? `, ${Math.round(100 * v.chance)}%` : ""} [${v.label}]: ${v.why}`);
           }
         } else if (b.type === "picks") {
           for (const v of b.items || []) {

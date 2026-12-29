@@ -197,6 +197,8 @@
   background: var(--panel); min-width: 0; }
 .gr-person.up { border-color: transparent; background-color: color-mix(in oklab, var(--good) 10%, var(--panel)); }
 .gr-person.down { border-color: transparent; }
+/* On the green card a green word on its own green tint read at 4.3 to 1 in the light look: its tag stands on the plain panel. */
+.gr-person.up .ms-read-tag.up, .gr-person.up .gr-res { background-color: var(--panel); }
 .gr-person[data-open] { cursor: pointer; }
 /* The verdict can run to four words ("Favorable — breakout candidate"), so
    it sits under the name, never beside it: beside it, a long one squeezed
@@ -214,6 +216,8 @@
 .gr-person-who > span { color: var(--text-mute); font-size: var(--fs-xs); }
 .gr-why { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-sm);
   color: var(--text-dim); }
+/* How the bets we left off went, over them on a finished game (js/report.js, a "left" block). */
+.gr-left-went { margin: 10px 0 0; font-weight: 700; font-size: var(--fs-sm); }
 .gr-person-text { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
 .gr-extra { margin-top: 12px; }
 /* His form (engine/gamereport.form_lines): a label column and the lines

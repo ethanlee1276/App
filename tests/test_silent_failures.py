@@ -238,10 +238,11 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # and it prints "the picks' post time not applied for <game> (<error>)" into the
         # build's log, which no quiet build does.
         "picks_timeline",
-        # HOW A REPORT'S PICKS HOLD UP IN EACH KIND OF GAME (engine/gamereport.with_kinds, 29 December 2026): the sections
-        # stand without it, as they do before the picks post, so a failure prints "how its picks hold up not written for
-        # <game> (<error>)" into the build's log, which no quiet build does.
-        "with_kinds",
+        # A PART OF A REPORT WRITTEN ONCE ITS PICKS HAVE POSTED (engine/gamereport._once_posted, 29 December 2026: how they
+        # hold up in each kind of game, what we left off and why): the sections stand without it, as they do before the
+        # picks post, so a failure prints "how its picks hold up not written for <game> (<error>)" (or "what its parlays
+        # left off not written …") into the build's log, which no quiet build does.
+        "_once_posted",
         # A STARTER'S NEWEST INJURY WORD (engine/qbscenario.attach_news, step ABS, 2026-11-22):
         # on a fault the scenarios stand without it (the report says his status, as on a day
         # ESPN files no blurb), and it prints "the starters' newest injury word not read
