@@ -266,8 +266,8 @@ def _american(d: float) -> int:
 
 
 def legs_end(card: dict) -> list:
-    """How each leg stood when its ticket was settled, in the ticket's order: [won, lost, push or "" for one not
-    decided yet, his number then or None]. My Bets draws it beside the leg (web/js/extras.js) and the phone's line
+    """How each leg stood when its ticket was settled, in the ticket's order: [won, lost, push, void (his man did not
+    play) or "" for one not decided yet, his number then or None]. My Bets draws it beside the leg (web/js/extras.js) and the phone's line
     names the one that missed (engine/pushmine.bet_settled): 65.8% of our own lost parlays from 16 November to
     27 December 2026 missed by one leg, and "lost" alone does not say which."""
     return [[(l.get("live") or {}).get("result") or "", (l.get("live") or {}).get("current")]

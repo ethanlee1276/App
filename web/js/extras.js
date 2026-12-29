@@ -1370,8 +1370,8 @@
   }
   /* HOW EACH LEG ENDED, ON THE BET'S CARD (29 December 2026): My Bets drew a settled parlay as its legs' names and
      "Lost". A slip the box score settled keeps how each leg stood (js/slip.js settleOne, engine/slipwatch.legs_end): each
-     leg says so with its number (none for a leg still to play when another lost the ticket), and the table names the ones
-     that missed. Every saved slip's legs are drawn from the slip, not cut out of its one-line name, which put "3-leg
+     leg says so with its number (none for a leg still to play when another lost the ticket, or whose man did not play),
+     and the table names the ones that missed. Every saved slip's legs are drawn from the slip, not cut out of its one-line name, which put "3-leg
      parlay:" in front of the first and stopped at 160 characters. The cards are My Bets' own (js/account.js); this runs
      once they are drawn. */
   function legsOnCards(bets) {
@@ -1389,9 +1389,10 @@
           el.querySelector(".mbc-title").textContent = `${b.legs.length}-leg parlay`;
           list.innerHTML = b.legs.map((l, i) => {
             if (!ends) return `<li>${name(l)}</li>`;
-            const [r, at] = ends[i], word = { won: "Won", lost: "Missed", push: "Pushed" }[r] || "Still to play then";
+            const [r, at] = ends[i], word = { won: "Won", lost: "Missed", push: "Pushed", void: "Did not play" }[r] || "Still to play then";
             return `<li class="xt-leg ${{ won: "won", lost: "lost" }[r] || "even"}"><span>${name(l)}</span><b>${
-              icon(r === "won" ? "check" : r === "lost" ? "cross" : "dash", 13)}${!r || at == null ? "" : ` ${escapeHtml(String(at))}`}<i class="xt-sr"> ${word}</i></b></li>`;
+              icon(r === "won" ? "check" : r === "lost" ? "cross" : "dash", 13)}${r === "void" ? ` ${word}`
+                : `${!r || at == null ? "" : ` ${escapeHtml(String(at))}`}<i class="xt-sr"> ${word}</i>`}</b></li>`;
           }).join("");
         }
         const said = pick && ends && Q.missedWords(b);

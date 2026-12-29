@@ -10,6 +10,7 @@ and on the box (engine/slipwatch.settled) alike; My Bets draws it and the phone'
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,6 +42,7 @@ CARDS = [
     ("won", {"now": {"status": "won", "won": 2, "push": 0}, "legs": [_on(SKATT, "won", 14), _on(NABERS, "won", 5)]}),
     ("won, a leg pushed", {"now": {"status": "won", "won": 1, "push": 1}, "legs": [_on(SKATT, "push", 11.5), _on(NABERS, "won", 5)]}),
     ("no legs on the card", {"now": {"status": "lost", "won": 0, "push": 0}, "legs": []}),
+    ("lost, and a man sat out", {"now": {"status": "lost", "won": 0, "void": 1}, "legs": [_on(SKATT, "void"), _on(NABERS, "lost", 2)]}),
 ]
 
 
@@ -64,6 +66,7 @@ def test_the_box_and_the_page_keep_the_same_ends():
     assert ours[0]["legs_end"] == [["lost", 9], ["won", 6], ["won", None]], ours[0]
     assert ours[1]["legs_end"] == [["lost", 0], ["", 2], ["", None]], ("nothing yet is a number too", ours[1])
     assert "legs_end" not in ours[4], ours[4]
+    assert ours[5]["legs_end"] == [["void", None], ["lost", 2]], ours[5]
     page = _node("const vm = require('vm'), fs = require('fs'); const ctx = { window: {} }; vm.createContext(ctx);"
                  f"vm.runInContext(fs.readFileSync({json.dumps(str(ROOT / 'web/js/slip.js'))}, 'utf8'), ctx);"
                  f"const bets = {json.dumps([_bet(c) for _n, c in CARDS])}, cards = {json.dumps([c for _n, c in CARDS])};"
@@ -75,6 +78,16 @@ def test_the_box_and_the_page_keep_the_same_ends():
         assert b.get("legs_end") == a.get("legs_end") and b["result"] == a["result"], (name, a, b)
     assert page[0]["said"] == "The leg that missed: Cam Skattebo Over 11.5 Carries, at 9.", page[0]["said"]
     assert not page[2]["said"] and not page[4]["said"]
+
+
+def test_every_way_a_leg_can_end_has_its_word_on_my_bets():
+    """A leg whose man did not play came in on the same day as this list and read "Still to play then" on a settled
+    ticket: every result the page's cards know (slip.js RESULT) has its own word here."""
+    slip, extras = ((ROOT / "web" / "js" / f"{n}.js").read_text(encoding="utf-8") for n in ("slip", "extras"))
+    words = [dict(re.findall(r'(\w+): "([^"]*)"', re.search(pattern, src).group(1))) for pattern, src in (
+        (r"const RESULT = \{([^}]*)\};", slip), (r'word = \{([^}]*)\}\[r\] \|\| "Still to play then"', extras))]
+    assert set(words[0]) == set(words[1]) == {"won", "lost", "push", "void"}, words
+    assert words[1]["void"] == words[0]["void"] == "Did not play", words
 
 
 def _said(bet, done):
@@ -130,6 +143,8 @@ def test_my_bets_draws_how_each_leg_ended():
     long = dict(_bet({"legs": [_on(dict(SKATT, player=f"A Man With A Long Name {i}"), None) for i in range(6)]}, id="103",
                      book="FanDuel", sport="NFL", date="2026-12-29"),
                 desc=("6-leg parlay: " + " + ".join(f"A Man With A Long Name {i} Over 11.5 Carries" for i in range(6)))[:159] + "…")
+    sat = dict(_bet(CARDS[5][1], id="104", desc="2-leg parlay: Cam Skattebo Over 11.5 rush attempts + Malik Nabers Over 4.5 "
+                    "receptions", book="FanDuel", sport="NFL", date="2026-12-28"), **SW.settled(_bet(CARDS[5][1]), CARDS[5][1]))
     hand = {"id": "102", "desc": "2-leg parlay: Rams -3 + Over 44.5", "book": "Caesars", "sport": "NFL", "date": "2026-12-27",
             "stake": 10, "odds": 260, "result": "loss"}
     seen = """() => [...document.querySelectorAll('#mybets-body [data-mbid]')].map((c) => ({ id: c.dataset.mbid,
@@ -138,12 +153,16 @@ def test_my_bets_draws_how_each_leg_ended():
       pick: ((c.querySelector('.mbt-pick') || {}).textContent || '').replace(/\\s+/g, ' ').trim() }))"""
 
     def checks(page):
-        page.evaluate("(b) => { localStorage.setItem('qb_mybets_v1', JSON.stringify(b)); renderMyBets(); }", [lost, hand, long])
+        page.evaluate("(b) => { localStorage.setItem('qb_mybets_v1', JSON.stringify(b)); renderMyBets(); }", [lost, hand, long, sat])
         B._until(page, "!!document.querySelector('.xt-leg')")
         by = {c["id"]: c for c in page.evaluate(seen)}
         assert by["101"]["legs"] == [["xt-leg lost", "Cam Skattebo Over 11.5 Carries 0 Missed"],
                                      ["xt-leg even", "Malik Nabers Over 4.5 Receptions Still to play then"],
                                      ["xt-leg even", "DET moneyline Still to play then"]], by["101"]
+        assert by["104"]["legs"] == [["xt-leg even", "Cam Skattebo Over 11.5 Carries Did not play"],
+                                     ["xt-leg lost", "Malik Nabers Over 4.5 Receptions 2 Missed"]], by["104"]
+        assert page.evaluate("""() => { const b = document.querySelector('[data-mbid="104"] .xt-leg.even b');
+          return !b.querySelector('.xt-sr') && b.getBoundingClientRect().width > 60; }"""), "said where everyone can see it"
         assert by["102"]["legs"] == [["", "2-leg parlay: Rams -3"], ["", "Over 44.5"]], ("typed in by hand", by["102"])
         assert by["103"]["title"] == "6-leg parlay" and by["103"]["legs"] == [
             ["", f"A Man With A Long Name {i} Over 11.5 Carries"] for i in range(6)], by["103"]
