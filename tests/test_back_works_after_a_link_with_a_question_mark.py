@@ -139,6 +139,43 @@ def test_in_a_browser_back_shows_the_page_the_link_opened():
         srv.shutdown()
 
 
+def test_back_from_fantasy_shows_the_page_it_was_opened_from():
+    """Fantasy, UFC, Crypto and My Bets are tiles of the league bar, and a league's tile stays on its page: their step took the
+    place of the page before it, and Back from Fantasy skipped that one. CONTROL: on the code before, both halves fail."""
+    assert "{ enterStandaloneMode(b.dataset.sport, true); return; }" in APP and "\n  switchView(name, push);\n}" in APP
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    from playwright.sync_api import sync_playwright
+    import rendercheck
+    srv, port = rendercheck._serve()
+    home = f"http://127.0.0.1:{port}/"
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block")
+            ctx.add_init_script(f"for (const [k, v] of Object.entries({json.dumps(SEEN)})) localStorage.setItem(k, v);")
+            page = ctx.new_page()
+            page.route(lambda u: not u.startswith(home), lambda r: r.abort())
+            for part in ("api", "data"):
+                page.route(f"**/{part}/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+            page.route("**/api/billing/status*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(OPEN)))
+            page.goto(home + "?sport=nfl#standings", wait_until="load")
+            _until(page, "!!document.querySelector('#view-standings.active') && typeof mvStart === 'function'")
+            page.wait_for_timeout(1700)
+            for sel, view in (('.tabbar [data-view="live"]', "live"), ('[data-sport="fantasy"]', "fantasy"), ('[data-sport="crypto"]', "crypto")):
+                page.evaluate("(s) => document.querySelector(s).click()", sel)
+                _until(page, f"!!document.querySelector('#view-{view}.active') && location.hash === '#{view}'")
+                page.wait_for_timeout(100)
+            for view in ("fantasy", "live", "standings"):
+                page.go_back()
+                _until(page, f"!!document.querySelector('#view-{view}.active') && location.hash === '#{view}'")
+                page.wait_for_timeout(150)
+            b.close()
+    finally:
+        srv.shutdown()
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

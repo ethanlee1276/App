@@ -17025,7 +17025,7 @@ const STANDALONE_MODES = ["intel", "fantasy", "memes", "crypto", "ufc", "why", "
    left a baseball description in the corner of a page with nothing to do
    with baseball — and removing the line removes the bug outright. */
 
-function enterStandaloneMode(name) {
+function enterStandaloneMode(name, push) {
   // Rocket Radar is a tab of the Crypto page (15 December 2026): the Crypto tile stays lit on it.
   const lit = name === "memes" ? "crypto" : name;
   document.querySelectorAll(".sport-btn").forEach((x) =>
@@ -17058,7 +17058,9 @@ function enterStandaloneMode(name) {
   // renderRecord follows `state.sport` (its own default, in its own
   // words: "null = follow the sport you are on"); "All bets" is the
   // first chip, and a chip chosen this session is still kept.
-  switchView(name);
+  // `push`: the reader tapped Fantasy, UFC, Crypto or My Bets in the bar, a place to come Back from. It took the place of the
+  // page before it, so Back from Fantasy skipped the page it was opened from (29 December 2026).
+  switchView(name, push);
 }
 
 /* `next`: the caller opens another page in the same breath, so Home is not opened on the way (29 December 2026). From Fantasy
@@ -26757,7 +26759,7 @@ function bind() {
       // marked itself as the current league and un-marked the real one.
       if (!b.dataset.sport) return;
       if (b.dataset.sport === "crypto") { state.cryptoCoin = ""; state.cryptoTab = ""; }
-      if (STANDALONE_MODES.includes(b.dataset.sport)) { enterStandaloneMode(b.dataset.sport); return; }
+      if (STANDALONE_MODES.includes(b.dataset.sport)) { enterStandaloneMode(b.dataset.sport, true); return; }
       exitStandaloneMode();
       // On a game page, another league's button opens that league's game (pbpHop).
       const hop = state.view === "pbp" && state.pbp && state.pbp.league !== b.dataset.sport
