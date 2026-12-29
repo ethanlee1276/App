@@ -58,18 +58,43 @@
     return html;
   }
 
+  // WHERE A BET GOES FROM HERE (29 December 2026). Each of these pages ended at its last card, while its picks go on to
+  // the Live tab and then the Record: one line at the foot says so and goes there, to the Record's own tab for the page.
+  const PL_NEXT = { likely: "picks", props: "picks", reportpicks: "reports", bestparlays: "parlays", edge: "receipts",
+                    longshots: "more" };
+  function nextHTML(view) {
+    if (!PL_NEXT[view]) return "";
+    return `Once a game starts, follow its ${view === "bestparlays" ? "parlays" : "picks"} on <a href="#live">the Live tab</a>. `
+      + `How the finished ones did is on <a href="#record" data-rec-tab="${PL_NEXT[view]}">the Record</a>.`;
+  }
+  function foot(view, sec) {
+    let el = sec.querySelector(":scope > .prodnext");
+    if (!el) {
+      if (!nextHTML(view)) return;
+      el = document.createElement("p");
+      el.className = "board-legend prodline prodnext";
+      el.innerHTML = nextHTML(view);
+      el.addEventListener("click", (e) => {
+        const a = e.target.closest("[data-rec-tab]");
+        if (a) _subtab.record = a.dataset.recTab;
+      });
+    }
+    if (sec.lastElementChild !== el) sec.append(el);
+  }
+
   // Draw the open page's lines under its head (app.js prodLine calls it each time a product page is shown or drawn).
   window.prodLineFill = async function (view) {
     const products = PL_VIEWS[view];
     const sec = typeof document !== "undefined" ? document.getElementById(`view-${view}`) : null;
     // Most Likely's cards wear the price on the ring and the last ten games (js/likelytop.js), fetched with this line.
     if (view === "likely" && typeof loadRoom === "function") loadRoom("js/likelytop.js", "css/likelytop.css");
+    if (sec) foot(view, sec);
     if (!products || !sec || typeof loadRecordOnce !== "function") return;
     let rec = null;
     try { rec = await loadRecordOnce(); } catch (e) { if (view !== "likely") return; }
     if (state.view !== view) return;
     let html = products.map((p) => lineHTML(rec, p, p === "ufc" ? "ufc" : state.sport)).filter(Boolean).join("<br>");
-    let el = sec.querySelector(":scope > .prodline");
+    let el = sec.querySelector(":scope > .prodline:not(.prodnext)");
     // Keep the space and the explanation when the new league has no line.
     if (view === "likely" && el) {
       if (!el.dataset.fallback) el.dataset.fallback = el.innerHTML;
@@ -84,5 +109,5 @@
     }
     if (el.innerHTML !== html) el.innerHTML = html;
   };
-  window.QBProdLine = { block, lineHTML, PL_VIEWS };
+  window.QBProdLine = { block, lineHTML, nextHTML, PL_VIEWS };
 })();

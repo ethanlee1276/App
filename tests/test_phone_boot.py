@@ -68,7 +68,7 @@ def test_the_record_keeps_its_place_when_the_league_changes():
     got = run_js("""
       const window = {}, state = {view: "likely", sport: "nba"};
       const el = {innerHTML: "Explanation", dataset: {}, remove(){this.removed=true}};
-      const document = {getElementById: () => ({querySelector: () => el})};
+      const document = {getElementById: () => ({querySelector: () => el, lastElementChild: el})};
       const loadRecordOnce = async () => ({product_lines:{likely:{nba:{settled:125,win_rate:.6}}}});
     """ + PRODLINE + """
       (async () => {
