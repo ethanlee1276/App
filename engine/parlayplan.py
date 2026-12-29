@@ -95,6 +95,14 @@ RULES = {
     #: of 38.1%, -1.3); all 761 from +9.5 units to +38.5, the change +29.0 with an error of 18, and up in both halves.
     #: Their legs land as often either way (61.5% and 62.1%), so some of that is luck: off until the owner says so.
     "catch_any": ("QB_CATCH_ANY_SCRIPT", False, "a catch is not taken to need his side behind"),
+    #: ONE GOAL-SCORER PAIR A HOCKEY GAME (29 December 2026). "Three of each" was said of touchdown parlays, and football
+    #: keeps its three whatever this says; hockey's goal scorers were not asked about. Every hockey pair settled from 16
+    #: November to 28 December 2026, 282 games: the first on the card, nearly always the likeliest, won 44 (15.6% where
+    #: the legs' prices needed 15.3%), +3.7 units; the second and third, 543 of them, won 51 (9.4% of 13.0%), -169.3
+    #: units, and lost in each fortnight (-73.7, -24.3, -71.2). At the price each card says to take, +86.4 and -49.5.
+    #: Twenty-two other ways of choosing the second and third did no better, so what is left is how many: off until the
+    #: owner says so.
+    "one_goal_pair": ("QB_ONE_GOAL_PAIR", False, "one goal-scorer pair a hockey game"),
 }
 
 
@@ -117,7 +125,8 @@ def in_force() -> list:
 def places(kind: str, sport: str = "") -> int:
     """How many of a kind ("threes", "twos", "scorers") a game of this league posts, and fills up to."""
     if kind == "scorers":
-        return 1 if on("one_pair") else FULL[kind]
+        hockey = str(sport or "").lower() == "nhl"
+        return 1 if on("one_pair") or (hockey and on("one_goal_pair")) else FULL[kind]
     if kind in FEWER and on("fewer"):
         by = FEWER[kind]
         return by.get(str(sport or "").lower(), by[""])

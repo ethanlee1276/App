@@ -89,6 +89,42 @@ def test_one_scorer_pair_is_the_games_first():
         assert [GP.ident(t) for t in one[kind]] == [GP.ident(t) for t in three[kind]], kind
 
 
+def _hockey(**env):
+    """A hockey game with three priced goal scorers, so three pairs."""
+    rows = [{"player": n, "team": t, "opponent": o, "position": "C", "market": "anytime_goal", "side": "Yes",
+             "line": 0.5, "model_prob": p, "odds": 180, "book": "FanDuel", "home": "BOS", "away": "TOR",
+             "game_date": "2099-11-12", "kickoff": "2099-11-12T19:00:00-05:00"}
+            for n, t, o, p in (("A One", "BOS", "TOR", 0.40), ("B Two", "BOS", "TOR", 0.35), ("C Six", "TOR", "BOS", 0.30))]
+    b = {"date": "2099-11-12", "games": [{"home": "BOS", "away": "TOR", "date": "2099-11-12"}], "td_field": rows}
+    with _Env(**env):
+        return GP.build(b, "nhl")["games"][0]
+
+
+def test_one_goal_scorer_pair_a_hockey_game_and_football_keeps_its_three():
+    """Hockey's second and third pairs lost 169 units on 543 from 16 November to 28 December, its first was level. "Three
+    of each" was said of touchdown parlays, so this one is hockey's alone, and off until the owner says so."""
+    three, one = _hockey(), _hockey(QB_ONE_GOAL_PAIR="on")
+    assert len(three["scorers"]) == 3 and len(one["scorers"]) == 1, (len(three["scorers"]), len(one["scorers"]))
+    assert GP.ident(one["scorers"][0]) == GP.ident(three["scorers"][0]), "the pair it would have led with"
+    assert "scorers_note" not in one, "a game with all it posts is not short"
+    football = _nfl(QB_ONE_GOAL_PAIR="on")
+    assert len(football["scorers"]) == 3, "touchdown pairs are not hockey's"
+    with _Env(QB_ONE_GOAL_PAIR="on"):
+        assert [GP.places("scorers", s) for s in ("nhl", "NHL", "nfl", "cfb")] == [1, 1, 3, 3]
+        assert [GP.places(k, "nhl") for k in ("threes", "twos")] == [3, 3], "its player-prop parlays stand"
+
+
+def test_a_hockey_game_that_posted_three_pairs_keeps_them_when_the_rule_comes_on():
+    posted = _hockey()
+    mine = {"scorers": [[list(x) for x in GP.ident(t)] for t in posted["scorers"]],
+            GP.POSTED_TICKETS: {"scorers": copy.deepcopy(posted["scorers"])}}
+    now = _hockey(QB_ONE_GOAL_PAIR="on")
+    with _Env(QB_ONE_GOAL_PAIR="on"):
+        GP._rechoose_scorers(now, mine, list(posted["scorers"]), False, "nhl")
+        GP.hold_posted(now, mine, sport="nhl")
+    assert [GP.ident(t) for t in now["scorers"]] == [GP.ident(t) for t in posted["scorers"]], "as posted, all three"
+
+
 def test_one_two_leg_and_one_three_leg_a_game_in_every_league():
     nba, nhl = _league("nba", QB_FEWER_PARLAYS="on"), _league("nhl", QB_FEWER_PARLAYS="on")
     assert (len(nba["threes"]), len(nba["twos"])) == (1, 1), (nba.get("threes_note"), nba.get("twos_note"))
@@ -201,7 +237,7 @@ def test_the_owners_word_of_28_december_three_of_each_from_the_likeliest_legs():
     with _Owner():
         assert set(PP.RULES) == {"one_pair", "fewer", "no_day_td", "no_bowl_td", "likeliest", "no_argued",
                                  # asked of the owner on 29 December, each off until the answer:
-                                 "league_links", "late_cap", "catch_any"}
+                                 "league_links", "late_cap", "catch_any", "one_goal_pair"}
         assert {k for k in PP.RULES if PP.on(k)} == {"no_day_td", "likeliest", "no_argued"}, PP.in_force()
         for sport in GP.SPORTS:
             assert [GP.places(k, sport) for k in GP.LOCK_KINDS] == [3, 3, 3], sport
