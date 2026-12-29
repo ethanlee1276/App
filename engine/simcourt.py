@@ -52,6 +52,7 @@ import math
 import random
 import time
 from array import array
+from itertools import compress
 from statistics import NormalDist
 
 from . import losepaths as LP
@@ -1808,6 +1809,34 @@ def _lines_of(runs: Runs, p: int) -> dict:
     return lines
 
 
+#: A man who gets on in fewer of the games than this has his line over the ones he does kept beside the one over all
+#: of them (`on_floor`): his real night is graded only when he played it.
+ON_FLOOR_UNDER = 0.98
+
+
+def on_floor(match: Match, runs: Runs) -> dict:
+    """``{player: [share, {stat: [average, spread]}]}`` for each man who sits some of the games out: the share of them
+    he gets on in, and over those games his average and spread of the stats the record judges him by. Kept with the
+    pre-game sim for its grade (engine/simrecord.as_played), never in the page's file. Read before the learned stretch
+    (engine/simfit.widen), which gives a man who sat a few minutes."""
+    out: dict = {}
+    n = len(runs)
+    for p in range(len(match.players)):
+        clock = runs.lines.get((p, MIN))
+        on = n - clock.count(0) if clock is not None else 0
+        if not on or on >= ON_FLOOR_UNDER * n:
+            continue
+        row = {}
+        for s in (MIN, PTS, REB, AST):
+            xs = list(compress(runs.lines[(p, s)], clock)) if (p, s) in runs.lines else []
+            if xs:
+                unit, m = 60.0 if s == MIN else 1.0, _mean(xs)
+                sd = max(0.0, _mean([x * x for x in xs]) - m * m) ** 0.5
+                row[STAT_NAMES[s]] = [round(m / unit, 2), round(sd / unit, 2)]
+        out[str(p)] = [round(on / n, 3), row]
+    return out
+
+
 def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     n = len(runs)
     marg = [runs.home[i] - runs.away[i] for i in range(n)]
@@ -1859,6 +1888,7 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
     # parlays counted on him are read
     # WATCH IT COME IN (2026-12-02): the shown games' own lines, kept before the stretch (simgame.mark_shown)
     runs.shown = S.ShownLines(runs.lines, [g["seed"] for g in replays.values()])
+    floor = on_floor(match, runs)
     SFIT.widen(runs.lines, STAT_NAMES, fit)
     players = []
     for p, (name, side, position, _num) in enumerate(match.players):
@@ -1928,4 +1958,6 @@ def payload(match: Match, runs: Runs, base: int, fit=None) -> dict:
             "away": round(sum(1 for d in q1 if d < 0) / n, 4) if n else 0.0,
             "home": round(sum(1 for d in q1 if d > 0) / n, 4) if n else 0.0,
             "points": round(_mean([runs.q1[0][i] + runs.q1[1][i] for i in range(n)]), 2) if n else 0.0}
+    if floor:
+        out["on_floor"] = floor
     return out

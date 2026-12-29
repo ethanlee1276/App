@@ -23,6 +23,7 @@ Pure functions here; simrecord_build.py reads the files, the finals and the box 
 from __future__ import annotations
 
 import re
+from statistics import NormalDist
 
 from . import simgame as S
 
@@ -194,10 +195,14 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
     # league's own list (`NO_LOG`), so a pro whose line lacks a stat his league's logs carry still grades a zero, and
     # `uncarried` for the lines graded before it.
     unlogged = NO_LOG.get(league) or ()
+    floor = sim.get("on_floor") or {}
     for p in sim.get("players") or []:
         got = lines.get(name_key(p.get("name")))
         if got is None:
             continue
+        # a man the sims sit in some of their games: his line over the ones he gets on in, for the readings that set
+        # it beside a night he played (`as_played`)
+        share, played = floor.get(str(p.get("i"))) or (1.0, {})
         if p.get("pos") == "G" and p.get("starts") is not None and float(p["starts"]) < GOALIE_STARTS_MIN:
             continue
         for st, q in (p.get("lines") or {}).items():
@@ -216,6 +221,8 @@ def grade_players(sim: dict, lines: dict) -> tuple[list, list]:
                 # his minutes the sims were pulled to (engine/simcourt): the learning step reads starters and the
                 # bench apart (simfit.fit_league's roles), 8 December 2026
                 row["target_min"] = p["target_min"]
+            if st in played:
+                row["on"] = [share, *played[st]]
             rows.append(row)
         if p.get("td") is not None and p.get("pos") != "QB":
             scored = float(got.get("rush_td") or 0.0) + float(got.get("rec_td") or 0.0)
@@ -767,9 +774,10 @@ def _every_score_shown(rows: list, within: int) -> dict:
     return out
 
 
-def summary(rows: list, league: str = "nfl") -> dict:
+def summary(rows: list, league: str = "nfl", version=None) -> dict:
     """The record rolled up: the games (winner, Brier scores, misses, where finals fell in the sim's spread),
-    the players' bands, the touchdown chances, the picks and the parlays, and the defenders' tackles."""
+    the players' bands, the touchdown chances, the picks and the parlays, and the defenders' tackles. ``version``: the
+    league's engine now, whose games alone say who the sims run off (`as_played`); None reads every game's."""
     games = [r for r in rows if r.get("final")]
     decided = [r for r in games if r.get("winner") is not None]
     out = {"games": len(games),
@@ -866,10 +874,11 @@ def summary(rows: list, league: str = "nfl") -> dict:
                           "actual": _mean([d["actual"] for d in dfs]),
                           "abs_err": _mean([abs(d["expect"] - d["actual"]) for d in dfs])}
     if players:
-        roles = lean_by_role([p for p in players if p.get("stat") not in skip])
+        now = as_played(games, version)
+        roles = lean_by_role([p for r in now for p in r["players"] if p.get("stat") not in skip])
         if roles:
             out["lean_by_role"] = roles
-        off = [x for x in _players_off_all(games) if x.get("stat") not in skip]
+        off = [x for x in _players_off_all(now) if x.get("stat") not in skip]
         if off:
             out["players_off"] = off[:OFF_KEEP]
             # how many in all, past the OFF_KEEP named, and each stat's split (`off_by_stat`): what the heartbeat can
@@ -887,15 +896,36 @@ def summary(rows: list, league: str = "nfl") -> dict:
 #: 9.5% over it on 147 lines, 14 December) while one kind of man could run far off his own. Two readings now:
 #:   * `lean_by_role`: each band stat's lean (real less simulated, the average) by position, read from ROLE_MIN_N lines;
 #:   * `players_off`: each man whose simulated line ran off his real one in OFF_MIN_GAMES graded games or more, by
-#:     at least his stat's OFF_FLOOR and OFF_SHARE of his line, and by OFF_Z of its own game-to-game spread.
+#:     at least his stat's OFF_FLOOR and OFF_SHARE of his line, and further than luck takes a right sim (below).
 #: Numbers for the record (members') and counts for the heartbeat (`off_counts`); the live check says when there are
 #: any (engine/livecheck._sims). Nothing here moves a simulation.
+#:
+#: WHAT A RIGHT SIM SHOWS TOO (29 December 2026). The first rule asked for twice the spread of the man's own few nights,
+#: beside his average over every simulated game. Set against nights drawn from the very same sims (four games of real
+#: clubs a league, two of made-up ones for hockey, 1,500 plays of each), it named 70 to 204 men and stats in a league of
+#: the NBA's size (from 3 games a man to 20, when three men in ten read low on minutes), 136 to 31 in the NFL's and 88
+#: to 4 in the NHL's. The health page had 70, 96 and 66 on 28 December, and they read as the sims' misses. A man's real
+#: nights are the ones he played, and the average counted the sims he never got on in; and three nights close together
+#: make a small spread. So:
+#:   * a night is set beside the sims he gets on in (`as_played`);
+#:   * the spread is the larger of his nights' own and the simulated range's (`_spreads_of`);
+#:   * the bar rises with how many men and stats are read (`off_bar`), so luck alone names about OFF_LUCK in a league.
+#: The same right sims: 0 to 2 named in any league. Real misses still show: with every man doing 1.6 times what the sims
+#: say, 112 to 454 of the NBA's, 89 to 485 of the NFL's and 457 to 566 of the NHL's; at 1.3 times, 28 to 65, 22 to 60
+#: and 7 to 20.
 ROLE_MIN_N = 20
 
 OFF_MIN_GAMES = 3
 OFF_SHARE = 0.3
-OFF_Z = 2.0
+OFF_Z = 3.0
+OFF_LUCK = 1.0
 OFF_KEEP = 12
+#: The 90th percentile of the standard normal: half a 10th-to-90th range in its own spreads.
+_Z90 = 1.2815515655446004
+#: A basketball night graded before the sims kept who got on (`on_floor`): a man whose minutes' 10th, with the learned
+#: stretch taken out, is under this sat in a tenth of the sims or more. Of 205 NBA and college men the 105 who did read
+#: 0.06 or less there, the other 100 3.9 or more (29 December 2026).
+SAT_MIN = 1.0
 #: The least gap worth a name, a stat at a time (about a third of a typical man's game-to-game spread).
 OFF_FLOOR = {"pass_att": 4.0, "pass_cmp": 3.0, "pass_yds": 30.0, "rush_att": 1.5, "rush_yds": 10.0, "targets": 1.5,
              "receptions": 1.2, "rec_yds": 12.0, "sog": 0.8, "blocks": 0.6, "saves": 4.0, "shots_against": 4.0,
@@ -942,6 +972,55 @@ def _sim_of(p: dict):
         return None
 
 
+def as_played(games: list, version=None) -> list:
+    """The graded games with each man's night set beside the sims he plays in, for the two readings below: his average
+    and spread over the games he gets on in (``on``, engine/simcourt.on_floor) in place of those over every game. A
+    basketball night from before the sims kept that is left out where he sat in a tenth of them or more (SAT_MIN), and
+    a passer's where the sims did not start him (his median game throws no pass), as a goalie's is when he is graded
+    (GOALIE_STARTS_MIN). ``version``: only the games that engine played, so a fixed fault is not read for weeks after.
+    The rows themselves are never changed: the ranges the record shows and the sims learn from read them as they are."""
+    out = []
+    for r in games or []:
+        if version is not None and r.get("version") != version:
+            continue
+        players = r.get("players") or []
+        width = float((r.get("fit") or {}).get("min") or 1.0)
+        away = set()
+        for p in players:
+            lo, mid = p.get("p10"), p.get("p50")
+            if lo is None or mid is None or p.get("on"):
+                continue
+            if p.get("stat") == "min":
+                sat = float(lo) <= 0 or float(mid) - (float(mid) - float(lo)) / width < SAT_MIN
+            else:
+                sat = p.get("stat") == "pass_att" and p.get("pos") == "QB" and float(mid) <= 0
+            if sat:
+                away.add((p.get("name"), p.get("side")))
+        out.append(dict(r, players=[dict(p, mean=p["on"][1], sd=p["on"][2]) if p.get("on") else p
+                                    for p in players if (p.get("name"), p.get("side")) not in away]))
+    return out
+
+
+def _spreads_of(p: dict) -> tuple:
+    """A graded line's simulated spread for a real line under it and for one over it: its own where kept
+    (`as_played`), else its 10th to 90th as a normal's, or that side's half of it where it is the longer (a receiver's
+    yards run further over his middle than under it)."""
+    try:
+        if p.get("sd") is not None:
+            return float(p["sd"]), float(p["sd"])
+        lo, mid, hi = float(p["p10"]), float(p["p50"]), float(p["p90"])
+    except (KeyError, TypeError, ValueError):
+        return 0.0, 0.0
+    whole = (hi - lo) / (2 * _Z90)
+    return max(whole, (mid - lo) / _Z90), max(whole, (hi - mid) / _Z90)
+
+
+def off_bar(read: int) -> float:
+    """How many spreads off a man has to be to be named, with ``read`` men and stats read: the point luck passes about
+    OFF_LUCK times in that many (3.4 at the NBA's 1,300, 3.9 at college basketball's 10,000), OFF_Z at the least."""
+    return max(OFF_Z, NormalDist().inv_cdf(1.0 - OFF_LUCK / (2.0 * read))) if read > OFF_LUCK else OFF_Z
+
+
 def lean_by_role(players: list) -> dict:
     """``{stat: {position: {"n", "sim", "real", "lean"}}}`` over the graded lines of the band stats, a position read
     from ROLE_MIN_N lines or more: the simulated and real averages and the real less the simulated."""
@@ -971,7 +1050,7 @@ def lean_by_role(players: list) -> dict:
 def players_off(games: list) -> list:
     """The men the sims run off: ``[{"name", "pos", "stat", "games", "sim", "real", "lean", "z", "last"}]``, the
     largest by its spread first, OFF_KEEP of them (see OFF_FLOOR)."""
-    return _players_off_all(games)[:OFF_KEEP]
+    return _players_off_all(as_played(games))[:OFF_KEEP]
 
 
 def off_by_stat(off: list) -> dict:
@@ -990,7 +1069,8 @@ def off_by_stat(off: list) -> dict:
 
 
 def _players_off_all(games: list) -> list:
-    """Every man the sims run off (`players_off`), the largest by its spread first, none left out."""
+    """Every man the sims run off (`players_off`), the largest by its spread first, none left out. ``games``: as
+    `as_played` sets them."""
     acc: dict = {}
     for r in games or []:
         for p in r.get("players") or []:
@@ -1002,22 +1082,27 @@ def _players_off_all(games: list) -> list:
             except (TypeError, ValueError):
                 continue
             a = acc.setdefault((name_key(p["name"]), st), {"name": p["name"], "pos": p.get("pos"), "d": [],
-                                                           "sim": [], "real": [], "last": ""})
+                                                           "sim": [], "real": [], "under": [], "over": [],
+                                                           "last": ""})
             a["d"].append(real - sim)
+            under, over = _spreads_of(p)
+            a["under"].append(under ** 2)
+            a["over"].append(over ** 2)
             a["sim"].append(sim)
             a["real"].append(real)
             a["last"] = max(a["last"], str(r.get("date") or ""))
     out = []
-    for (_k, st), a in acc.items():
+    read = {k: a for k, a in acc.items() if len(a["d"]) >= OFF_MIN_GAMES}
+    bar = off_bar(len(read))
+    for (_k, st), a in read.items():
         n = len(a["d"])
-        if n < OFF_MIN_GAMES:
-            continue
         lean = sum(a["d"]) / n
         sim, real = sum(a["sim"]) / n, sum(a["real"]) / n
         floor = OFF_FLOOR[st]
-        sd = max((sum((d - lean) ** 2 for d in a["d"]) / (n - 1)) ** 0.5, floor / 2.0)
+        sd = max((sum((d - lean) ** 2 for d in a["d"]) / (n - 1)) ** 0.5,
+                 (sum(a["over" if lean > 0 else "under"]) / n) ** 0.5, floor / 2.0)
         z = lean / (sd / n ** 0.5)
-        if abs(lean) < floor or abs(lean) < OFF_SHARE * max(abs(sim), abs(real), floor) or abs(z) < OFF_Z:
+        if abs(lean) < floor or abs(lean) < OFF_SHARE * max(abs(sim), abs(real), floor) or abs(z) < bar:
             continue
         out.append({"name": a["name"], "pos": a["pos"], "stat": st, "games": n, "sim": round(sim, 2),
                     "real": round(real, 2), "lean": round(lean, 2), "z": round(z, 2), "last": a["last"]})
@@ -1102,6 +1187,8 @@ KEEP_KEYS = ("version", "trials", "away", "home", "spread", "total", "implied", 
              # the one-story tickets (engine/losepaths.story, 9 December 2026): a shadow test, graded beside the
              # posted tickets (H21)
              "story",
+             # basketball's men who sit some of the sims out: their lines over the games they get on in (`as_played`)
+             "on_floor",
              # the stretch each learned stat's lines were given (engine/simfit): the next fit reads the ranges as the
              # engine played them
              "fit",
@@ -1390,10 +1477,10 @@ def _num(v):
     return int(v) if v.is_integer() else round(v, 1)
 
 
-def record_doc(where, league: str = "nfl", today=None) -> dict:
+def record_doc(where, league: str = "nfl", today=None, version=None) -> dict:
     """The record the Sim Games page reads: the roll-up, and the newest games one line each; a game whose page is
     still kept (LINE_DAYS) carries its graded players' lines beside their ranges ("lines"), and our graded picks and
-    posted parlays beside the sims' shares ("picks", "parlays")."""
+    posted parlays beside the sims' shares ("picks", "parlays"). ``version``: the league's engine now (`summary`)."""
     import datetime as _dt
     today = today or _dt.date.today()
     got = rows(where, league)
@@ -1429,4 +1516,4 @@ def record_doc(where, league: str = "nfl", today=None) -> dict:
             line["tds"] = {"said": round(sum(t["p"] for t in tds), 2), "scored": int(sum(t["hit"] for t in tds))}
         games.append(line)
     return {"league": _sport(league), "built_at": _dt.datetime.now().isoformat(timespec="seconds"),
-            "summary": summary(got, league), "games": games}
+            "summary": summary(got, league, version), "games": games}

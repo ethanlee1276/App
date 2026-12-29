@@ -44,7 +44,7 @@ def test_the_page_shows_the_tracker():
     js = (ROOT / "web" / "js" / "simgame.js").read_text()
     assert "function scoreTrackHTML(rec)" in js and "Final score tracker" in js
     assert "${scoreTrackHTML(rec)}${byStatHTML(s.props)}" in js
-    assert '"summary": summary(got, league)' in (ROOT / "engine" / "simrecord.py").read_text()
+    assert '"summary": summary(got, league, version)' in (ROOT / "engine" / "simrecord.py").read_text()
 
 
 def test_balldontlie_rows_are_stored_as_espns_would_be():

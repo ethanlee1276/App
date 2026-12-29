@@ -662,7 +662,7 @@ def record_pass(full_dir: Path, league: str = "nfl") -> dict:
             counts = SR.grade_pass(conn, full_dir, league=league)
         finally:
             conn.close()
-        doc = SR.record_doc(full_dir, league)
+        doc = SR.record_doc(full_dir, league, version=engine_version(league))
         if SF.family(league):
             fit = SF.fit_league(SR.rows(full_dir, league), league, engine_version(league))
             SF.save(league, fit)
@@ -1002,11 +1002,15 @@ def main(argv=None) -> int:
         if int(g.get("game_number") or 1) > 1:
             # a doubleheader's later game: its own file and its own grade (simgameboard.file_name, simrecord.leg_of)
             doc["game_number"] = int(g["game_number"])
-        # the one-story tickets are a shadow test (the audit's 5.7, H21): kept with the pre-game sim and graded there,
-        # never in the page's file
+        # the one-story tickets are a shadow test (the audit's 5.7, H21), and basketball's men who sit some of the sims
+        # out have their lines over the ones they get on in (simcourt.on_floor): both kept with the pre-game sim and
+        # graded there, never in the page's file
         story = doc.pop("story", None)
+        floor = doc.pop("on_floor", None)
         write(full_dir, fname, doc)
         rosters[fname] = SB.players_in(doc, two)
+        if floor:
+            doc["on_floor"] = floor
         if pregame:
             SR.save_pregame(full_dir, dict(doc, story=story) if story else doc, inputs, league)
         game_s.append(time.monotonic() - t1)
