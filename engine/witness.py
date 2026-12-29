@@ -28,8 +28,9 @@ pending proof; once mined, the upgraded proof names the Bitcoin block.
 A block's time is set by the whole network, so the proof says: "this
 exact chain head existed before block N was mined", and every pick
 sealed up to that head therefore existed then too. The same head is
-posted to the public channel QB_HEADS_WEBHOOK names (Discord keeps its
-own timestamps), a second witness that needs no software to read.
+posted to the public channel QB_HEADS_WEBHOOK names, when one is set
+(Discord keeps its own timestamps), a second witness that needs no
+software to read.
 
 The proofs are ordinary .ots files (web/data/ots/<head>.ots), the format
 every OpenTimestamps tool reads, so a reader checks one with
@@ -45,12 +46,14 @@ writes its own store (data/witness.db), the .ots files and the JSON.
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
 import os
 import sqlite3
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -63,6 +66,9 @@ EXPORT = ROOT / "web" / "data" / "witness.json"
 #: digests and commits them to Bitcoin on its own schedule (hours).
 CALENDARS = ("https://a.pool.opentimestamps.org", "https://b.pool.opentimestamps.org",
              "https://a.pool.eternitywall.com", "https://ots.btc.catallaxy.com")
+#: Where a finished proof is asked for: the calendar named INSIDE the receipt, never the pool the head went to. The name
+#: came from another server, so only the three operators the OpenTimestamps client itself trusts are ever asked.
+CALENDAR_HOSTS = (".calendar.opentimestamps.org", ".calendar.eternitywall.com", ".calendar.catallaxy.com")
 MAGIC = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94"
 OP_SHA256 = 0x08
 PENDING_TAG = bytes.fromhex("83dfe30d2ef90c8e")
@@ -75,16 +81,19 @@ OPS_BINARY = {0xf0: "append", 0xf1: "prepend"}
 #: half an hour is finer than any claim the page makes (a pick's own
 #: `lead_min` says how far before its game it was journaled).
 MIN_GAP_S = 1800
-#: Ask the calendar for the Bitcoin proof once a pending anchor is this old.
-UPGRADE_AFTER_S = 3600
+#: Ask the calendar for the Bitcoin proof once a pending anchor is this old: it batches for an hour and waits for six blocks.
+UPGRADE_AFTER_S = 4 * 3600
 TIMEOUT_S = 10
+#: A receipt is a few hundred bytes; the OpenTimestamps client reads no more than this of one.
+MAX_RECEIPT = 10000
 EXPORT_DAYS = 45
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS anchors (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT, head TEXT UNIQUE, seq_to INTEGER, n INTEGER, calendar TEXT,
-    status TEXT, height INTEGER, ots BLOB, upgraded_ts TEXT, posted INTEGER DEFAULT 0, note TEXT
+    status TEXT, height INTEGER, ots BLOB, upgraded_ts TEXT, posted INTEGER DEFAULT 0, note TEXT,
+    asked INTEGER DEFAULT 0
 );
 """
 
@@ -164,14 +173,72 @@ def walk(timestamp: bytes) -> dict:
     return out
 
 
+def _apply(op: int, msg: bytes, arg: bytes) -> bytes | None:
+    """One step of a receipt on its message; None for a hash this Python does not have."""
+    if op == 0xf0:
+        return msg + arg
+    if op == 0xf1:
+        return arg + msg
+    if op == 0xf2:
+        return msg[::-1]
+    if op == 0xf3:
+        return msg.hex().encode()
+    try:
+        return hashlib.new(OPS_UNARY[op], msg).digest()
+    except ValueError:
+        return None
+
+
+def waiting(timestamp: bytes, digest: bytes) -> list[tuple]:
+    """Each pending attestation in a receipt: (what its calendar committed to, the calendar, the bytes it fills in the
+    receipt, whether nothing follows it at its step). What was committed to is the digest carried through the receipt's own
+    steps, a nonce and a hash at the least: the calendar has never seen the digest itself."""
+    out: list = []
+
+    def item(pos: int, msg, last: bool) -> int:
+        start, tag = pos, timestamp[pos]
+        pos += 1
+        if tag == 0x00:
+            payload, end = _read_varbytes(timestamp, pos + 8)
+            if timestamp[pos:pos + 8] == PENDING_TAG and msg is not None:
+                out.append((msg, _read_varbytes(payload, 0)[0].decode("utf-8", "replace"), start, end, last))
+            return end
+        arg = b""
+        if tag in OPS_BINARY:
+            arg, pos = _read_varbytes(timestamp, pos)
+        elif tag not in OPS_UNARY:
+            raise ValueError(f"unknown op 0x{tag:02x}")
+        return stamp(pos, None if msg is None else _apply(tag, msg, arg))
+
+    def stamp(pos: int, msg) -> int:
+        while timestamp[pos] == 0xFF:
+            pos = item(pos + 1, msg, False)
+        return item(pos, msg, True)
+
+    try:
+        stamp(0, digest)
+    except (IndexError, ValueError):
+        return []
+    return out
+
+
 # ─── the calendars ─────────────────────────────────────────────────────────
+
+class _SameAddress(urllib.request.HTTPRedirectHandler):
+    """A calendar that sends us somewhere else is not followed there."""
+    def redirect_request(self, *_a, **_k):
+        return None
+
 
 def _http(method: str, url: str, body: bytes | None = None) -> bytes:
     req = urllib.request.Request(url, data=body, method=method, headers={
         "Accept": "application/vnd.opentimestamps.v1",
         "User-Agent": "qellys-witness/1", "Content-Type": "application/x-www-form-urlencoded"})
-    with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
-        return r.read()
+    with urllib.request.build_opener(_SameAddress).open(req, timeout=TIMEOUT_S) as r:
+        got = r.read(MAX_RECEIPT + 1)
+    if len(got) > MAX_RECEIPT:
+        raise ValueError(f"{url}: more than a receipt")
+    return got
 
 
 def stamp_digest(digest: bytes, calendars=CALENDARS, http=_http) -> tuple[str, bytes]:
@@ -189,16 +256,26 @@ def stamp_digest(digest: bytes, calendars=CALENDARS, http=_http) -> tuple[str, b
     raise RuntimeError(f"no calendar answered: {last}")
 
 
-def upgrade_digest(digest: bytes, calendar: str, http=_http) -> bytes | None:
-    """The calendar's current timestamp for the digest — with the Bitcoin
-    attestation once mined, None while still pending (HTTP 404)."""
-    try:
-        got = http("GET", f"{calendar}/timestamp/{digest.hex()}")
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return None
-        raise
-    return got if got and walk(got)["bitcoin"] else None
+def upgrade_receipt(digest: bytes, timestamp: bytes, http=_http) -> bytes | None:
+    """The receipt with the calendar's Bitcoin proof in the pending attestation's place; None until it has one (HTTP 404).
+
+    IT WAS ASKED FOR THE WRONG THING UNTIL 29 DECEMBER 2026: the head itself, at the pool the head was sent to. A calendar
+    answers for what it committed to and nothing else, so every ask since 6 October came back 404 and all 2,374 anchors
+    still read "Bitcoin proof pending". The receipts already held say what to ask for, so the old ones finish too."""
+    for commitment, uri, start, end, last in waiting(timestamp, digest):
+        at = urllib.parse.urlsplit(uri)
+        host = at.hostname or ""
+        if not last or at.scheme != "https" or at.port or not host.endswith(CALENDAR_HOSTS):
+            continue
+        try:
+            got = http("GET", f"https://{host}/timestamp/{commitment.hex()}")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                continue
+            raise
+        if got and walk(got)["bitcoin"]:
+            return timestamp[:start] + got + timestamp[end:]
+    return None
 
 
 # ─── the store ─────────────────────────────────────────────────────────────
@@ -208,6 +285,9 @@ def connect(path: Path | str = STORE) -> sqlite3.Connection:
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    if "asked" not in {r[1] for r in conn.execute("PRAGMA table_info(anchors)")}:      # a store from before 29 December 2026
+        conn.execute("ALTER TABLE anchors ADD COLUMN asked INTEGER DEFAULT 0")
+        conn.commit()
     return conn
 
 
@@ -277,28 +357,34 @@ def anchor(ledger_conn, store=None, now: _dt.datetime | None = None, http=_http,
 
 def upgrade_pending(store=None, now: _dt.datetime | None = None, http=_http,
                     after_s: int = UPGRADE_AFTER_S, out_dir: Path = OTS_DIR, limit: int = 20) -> int:
-    """Fetch the Bitcoin proof for pending anchors old enough to have one.
-    Returns how many were upgraded."""
+    """Fetch the Bitcoin proof for pending anchors old enough to have one, ``limit`` of them a call: the ones asked for
+    least first, so one that is not ready never holds up the rest, and the newest of those. Returns how many were upgraded."""
     now = now or _dt.datetime.now(_dt.timezone.utc)
     store = store or connect()
-    n = 0
-    rows = store.execute("SELECT * FROM anchors WHERE status='pending' ORDER BY id").fetchall()
-    for r in rows[:limit]:
-        if (now - _parse(r["ts"])).total_seconds() < after_s:
-            continue
+    n, bad = 0, []
+    rows = store.execute("SELECT * FROM anchors WHERE status='pending' ORDER BY asked, id DESC").fetchall()
+    for r in [r for r in rows if (now - _parse(r["ts"])).total_seconds() >= after_s][:limit]:
+        digest = bytes.fromhex(r["head"])
+        store.execute("UPDATE anchors SET asked=asked+1 WHERE id=?", (r["id"],))
+        store.commit()
         try:
-            got = upgrade_digest(bytes.fromhex(r["head"]), r["calendar"], http)
-        except Exception:                                    # noqa: BLE001
+            got = upgrade_receipt(digest, bytes(r["ots"])[len(ots_file(digest, b"")):], http)
+        except Exception as exc:                             # noqa: BLE001
+            bad.append(f"{type(exc).__name__}: {exc}")
+            if len(bad) == 3:                                # the calendars are not answering: not twenty waits of ten seconds
+                break
             continue
         if not got:
             continue
         info = walk(got)
-        ots = ots_file(bytes.fromhex(r["head"]), got)
+        ots = ots_file(digest, got)
         store.execute("UPDATE anchors SET status='bitcoin', height=?, ots=?, upgraded_ts=? WHERE id=?",
                       (min(info["bitcoin"]), ots, _iso(now), r["id"]))
         store.commit()
         _write_ots(r["head"], ots, out_dir)
         n += 1
+    if bad:
+        print(f"  witness        : {len(bad)} proof(s) not fetched, the last: {bad[-1]}")
     return n
 
 
@@ -368,8 +454,9 @@ def export_payload(ledger_conn, store=None, now: _dt.datetime | None = None, day
     head, seq = chain_head(ledger_conn)
     return {"generated_at": _iso(now), "head": head, "seq": seq,
             "anchors": anchors, "days": sorted(by_day.values(), key=lambda d: d["date"], reverse=True),
-            "how": "Each anchor is the forecast chain's head hash, stamped on OpenTimestamps and posted "
-                   "publicly; the .ots file verifies with `ots verify` against that head.",
+            "how": "Each anchor is the forecast chain's head hash, stamped on OpenTimestamps"
+                   + (" and posted publicly" if any(a["posted"] for a in anchors) else "")
+                   + "; the .ots file verifies with `ots verify` against that head.",
             "webhook": bool(os.environ.get("QB_HEADS_WEBHOOK", "").strip())}
 
 

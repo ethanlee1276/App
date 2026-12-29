@@ -5977,7 +5977,7 @@ async function renderVerify() {
   host.innerHTML = `<div class="card"><p>Every pick is sealed into a hash chain the moment it is journaled: each link
       covers the pick and the link before it, so nothing past can be edited or removed without changing every hash
       after it. Whenever the chain grows, its head is stamped on <b>OpenTimestamps</b> — a Bitcoin timestamp nobody,
-      including us, can backdate — and posted publicly. A pick sealed before an anchor existed before that anchor’s block.</p>
+      including us, can backdate${(w.anchors || []).some((a) => a.posted) ? ", and posted publicly" : ""}. A pick sealed before an anchor existed before that anchor’s block.</p>
       <p>Current head <code>${escapeHtml(String(w.head || "—"))}</code>, through pick #${escapeHtml(String(w.seq || 0))}.
       To check an anchor yourself, download its proof and run <code>ots verify</code> (opentimestamps.org) against the
       head shown; it needs nothing from us but the bytes of the proof.</p></div>

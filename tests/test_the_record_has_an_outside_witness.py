@@ -24,21 +24,32 @@ from engine import witness as W                                # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 NOW = dt.datetime(2026, 10, 11, 15, 0, tzinfo=dt.timezone.utc)
 CAL = "https://a.pool.opentimestamps.org"
+#: The calendar behind that pool, as its receipts name it: the one that has the proof.
+ALICE = "https://alice.btc.calendar.opentimestamps.org"
 
 
 def vb(b: bytes) -> bytes:
     return W.varint(len(b)) + b
 
 
-def pending_ts(nonce=b"\x01" * 8, uri=CAL) -> bytes:
+def pending_ts(nonce=b"\x01" * 8, uri=ALICE) -> bytes:
     """append(nonce) → sha256 → pending attestation, as a calendar answers."""
     return b"\xf0" + vb(nonce) + b"\x08" + b"\x00" + W.PENDING_TAG + vb(vb(uri.encode()))
 
 
+def committed(digest: bytes, nonce=b"\x01" * 8) -> bytes:
+    """What the calendar holds for a digest it was sent: the digest and its nonce, hashed."""
+    return hashlib.sha256(digest + nonce).digest()
+
+
+def block_ts(height=870000, sibling=b"\x07" * 32) -> bytes:
+    """What a calendar answers for a commitment once it is mined: the steps up its tree, then the Bitcoin block."""
+    return b"\xf1" + vb(sibling) + b"\x08\x08" + b"\x00" + W.BITCOIN_TAG + vb(W.varint(height))
+
+
 def bitcoin_ts(height=870000, nonce=b"\x01" * 8) -> bytes:
-    """The upgraded form: the same ops, then a fork — the pending receipt
-    kept beside the Bitcoin block attestation."""
-    pend = b"\x00" + W.PENDING_TAG + vb(vb(CAL.encode()))
+    """A receipt with a fork: the pending attestation kept beside the Bitcoin block's."""
+    pend = b"\x00" + W.PENDING_TAG + vb(vb(ALICE.encode()))
     btc = b"\x00" + W.BITCOIN_TAG + vb(W.varint(height))
     return b"\xf0" + vb(nonce) + b"\x08" + b"\xff" + pend + btc
 
@@ -52,9 +63,9 @@ def test_varints_and_the_ots_file_layout():
 
 
 def test_walk_reads_pending_and_bitcoin_attestations_and_forks():
-    assert W.walk(pending_ts()) == {"pending": [CAL], "bitcoin": [], "ok": True}
+    assert W.walk(pending_ts()) == {"pending": [ALICE], "bitcoin": [], "ok": True}
     got = W.walk(bitcoin_ts(870123))
-    assert got["bitcoin"] == [870123] and got["pending"] == [CAL] and got["ok"]
+    assert got["bitcoin"] == [870123] and got["pending"] == [ALICE] and got["ok"]
     bad = W.walk(b"\x99\x00")
     assert bad["ok"] is False and "unknown op" in bad["error"]
 
@@ -81,8 +92,10 @@ def _ledger(dates):
 
 
 class FakeCalendar:
-    def __init__(self, upgraded=False, down=False):
-        self.upgraded, self.down, self.calls = upgraded, down, []
+    """A pool that takes digests and the calendar behind it, which answers as the real one does: for what it committed to,
+    at its own address, and 404 for anything else, the digest it was sent included."""
+    def __init__(self, upgraded=False, down=False, uri=ALICE):
+        self.upgraded, self.down, self.uri, self.calls, self.holds, self.late = upgraded, down, uri, [], set(), set()
 
     def __call__(self, method, url, body=None):
         self.calls.append((method, url))
@@ -90,10 +103,12 @@ class FakeCalendar:
             raise OSError("no route to host")
         if method == "POST":
             assert url.endswith("/digest") and len(body) == 32
-            return pending_ts()
-        if not self.upgraded:
-            raise urllib.error.HTTPError(url, 404, "Pending", {}, None)
-        return bitcoin_ts()
+            self.holds.add(committed(body).hex())
+            return pending_ts(uri=self.uri)
+        at, _, asked = url.rpartition("/timestamp/")
+        if self.upgraded and at == ALICE and asked in self.holds - self.late:
+            return block_ts()
+        raise urllib.error.HTTPError(url, 404, "Not found", {}, None)
 
 
 def test_an_anchor_is_made_when_the_head_moves_and_the_gap_has_passed():
@@ -129,19 +144,106 @@ def test_a_dead_calendar_costs_the_anchor_not_the_seal():
     assert store.execute("SELECT COUNT(*) FROM anchors").fetchone()[0] == 0
 
 
+def _through(timestamp: bytes, msg: bytes) -> tuple:
+    """A receipt with no forks run from its digest, as `ots verify` does: (what it comes to at the block, the block)."""
+    pos = 0
+    while timestamp[pos] != 0:
+        op, arg = timestamp[pos], b""
+        pos += 1
+        if op in W.OPS_BINARY:
+            arg, pos = W._read_varbytes(timestamp, pos)
+        msg = {0xf0: lambda: msg + arg, 0xf1: lambda: arg + msg, 0x08: lambda: hashlib.sha256(msg).digest()}[op]()
+    assert timestamp[pos + 1:pos + 9] == W.BITCOIN_TAG
+    payload, end = W._read_varbytes(timestamp, pos + 9)
+    assert end == len(timestamp), "nothing after the block"
+    return msg, W._read_varint(payload, 0)[0]
+
+
 def test_a_pending_anchor_is_upgraded_to_its_bitcoin_block_once_the_calendar_has_it():
     conn, d = _ledger(["2026-10-10"])
     store = W.connect(d / "witness.db")
     cal = FakeCalendar()
     W.anchor(conn, store, NOW, http=cal, post=lambda s: True, out_dir=d / "ots")
-    assert W.upgrade_pending(store, NOW + dt.timedelta(minutes=10), http=cal, out_dir=d / "ots") == 0, "too young"
-    assert W.upgrade_pending(store, NOW + dt.timedelta(hours=2), http=cal, out_dir=d / "ots") == 0, "still pending"
+    cal.calls.clear()
+    assert W.upgrade_pending(store, NOW + dt.timedelta(minutes=10), http=cal, out_dir=d / "ots") == 0 and not cal.calls, "too young"
+    assert W.upgrade_pending(store, NOW + dt.timedelta(hours=5), http=cal, out_dir=d / "ots") == 0, "still pending"
+    head = store.execute("SELECT head FROM anchors").fetchone()[0]
+    digest = bytes.fromhex(head)
+    # What it committed to, at its own address: never the head, never the pool the head went to.
+    assert cal.calls == [("GET", f"{ALICE}/timestamp/{committed(digest).hex()}")], cal.calls
     cal.upgraded = True
-    assert W.upgrade_pending(store, NOW + dt.timedelta(hours=3), http=cal, out_dir=d / "ots") == 1
+    assert W.upgrade_pending(store, NOW + dt.timedelta(hours=6), http=cal, out_dir=d / "ots") == 1
     row = store.execute("SELECT * FROM anchors").fetchone()
     assert row["status"] == "bitcoin" and row["height"] == 870000
-    head = row["head"]
-    assert W.walk((d / "ots" / f"{head}.ots").read_bytes()[len(W.MAGIC) + 2 + 32:])["bitcoin"] == [870000]
+    # The proof a reader downloads runs from the head itself to the block, with no step missing.
+    proof = (d / "ots" / f"{head}.ots").read_bytes()
+    assert proof == row["ots"] and proof.startswith(W.ots_file(digest, b""))
+    want = hashlib.sha256(hashlib.sha256(b"\x07" * 32 + committed(digest)).digest()).digest()
+    assert _through(proof[len(W.ots_file(digest, b"")):], digest) == (want, 870000)
+    assert W.upgrade_pending(store, NOW + dt.timedelta(hours=7), http=cal, out_dir=d / "ots") == 0, "asked once"
+
+
+def test_what_a_receipt_waits_for_is_worked_out_through_every_step_it_can_hold():
+    digest = hashlib.sha256(b"a head").digest()
+    pend = b"\x00" + W.PENDING_TAG + vb(vb(ALICE.encode()))
+    steps = b"\xf1" + vb(b"before") + b"\x02" + b"\xf2" + b"\xf3" + b"\xf0" + vb(b"after") + b"\x08"
+    want = hashlib.sha256(hashlib.sha1(b"before" + digest).digest()[::-1].hex().encode() + b"after").digest()
+    assert W.waiting(steps + pend, digest) == [(want, ALICE, len(steps), len(steps + pend), True)]
+    # Two calendars on one receipt: the first is followed by more, so nothing can stand in its place.
+    bob = b"\x00" + W.PENDING_TAG + vb(vb(b"https://bob.btc.calendar.opentimestamps.org"))
+    got = W.waiting(b"\x08" + b"\xff" + pend + bob, digest)
+    assert [(c == hashlib.sha256(digest).digest(), u.split("//")[1][:3], last) for c, u, _s, _e, last in got] == [
+        (True, "ali", False), (True, "bob", True)], got
+    assert W.waiting(b"\x99\x00", digest) == [] == W.waiting(b"\x08", digest), "not a receipt"
+
+
+def test_only_a_calendar_the_ots_client_trusts_is_asked():
+    digest = hashlib.sha256(b"a head").digest()
+    for uri in ("https://localhost", "https://10.0.0.1", "http://alice.btc.calendar.opentimestamps.org",
+                "https://calendar.opentimestamps.org.evil.example", "https://alice.btc.calendar.opentimestamps.org:8443",
+                "https://user@evil.example/.calendar.opentimestamps.org"):
+        asked = []
+        assert W.upgrade_receipt(digest, pending_ts(uri=uri), http=lambda *a: asked.append(a)) is None and not asked, uri
+    assert W._SameAddress().redirect_request(None, None, 302, "", {}, "http://169.254.169.254/") is None
+
+
+def test_one_that_is_not_ready_never_holds_up_the_rest():
+    conn, d = _ledger(["2026-10-10"])
+    store = W.connect(d / "witness.db")
+    cal = FakeCalendar(upgraded=True)
+    heads = []
+    for i in range(7):
+        h = hashlib.sha256(f"head {i}".encode()).hexdigest()
+        cal("POST", f"{CAL}/digest", bytes.fromhex(h))
+        store.execute("INSERT INTO anchors (ts, head, seq_to, n, calendar, status, ots) VALUES (?,?,?,?,?,?,?)",
+                      (W._iso(NOW), h, i + 1, i + 1, CAL, "pending", W.ots_file(bytes.fromhex(h), pending_ts())))
+        heads.append(h)
+    store.commit()
+    cal.late = {committed(bytes.fromhex(h)).hex() for h in heads[-2:]}          # the two newest are not mined yet
+    done = lambda: [r[0] - 1 for r in store.execute("SELECT id FROM anchors WHERE status='bitcoin' ORDER BY id")]
+    at = NOW + dt.timedelta(hours=5)
+    for want in ([], [3, 4], [1, 2, 3, 4], [0, 1, 2, 3, 4]):
+        W.upgrade_pending(store, at, http=cal, out_dir=d / "ots", limit=2)
+        assert done() == want, (want, done())
+    # Calendars that do not answer cost three waits, not one for every anchor.
+    cal.down = True
+    cal.calls.clear()
+    for h in heads:
+        store.execute("UPDATE anchors SET status='pending', ots=? WHERE head=?", (W.ots_file(bytes.fromhex(h), pending_ts()), h))
+    assert W.upgrade_pending(store, at, http=cal, out_dir=d / "ots") == 0 and len(cal.calls) == 3
+
+
+def test_a_store_from_before_keeps_its_anchors():
+    d = Path(tempfile.mkdtemp())
+    old = sqlite3.connect(d / "witness.db")
+    old.executescript(W.SCHEMA.replace(",\n    asked INTEGER DEFAULT 0", ""))
+    old.execute("INSERT INTO anchors (ts, head, status) VALUES ('2026-10-11T12:00:00Z', 'ab', 'pending')")
+    old.commit()
+    assert "asked" not in {r[1] for r in old.execute("PRAGMA table_info(anchors)")}
+    old.close()
+    for _ in range(2):
+        row = W.connect(d / "witness.db").execute("SELECT * FROM anchors").fetchone()
+        assert (row["head"], row["asked"]) == ("ab", 0)
 
 
 def test_the_export_reveals_picks_only_for_days_whose_games_are_over():
@@ -157,6 +259,12 @@ def test_the_export_reveals_picks_only_for_days_whose_games_are_over():
     assert [x["date"] for x in p["days"]] == ["2026-10-12", "2026-10-11", "2026-10-10"]
     out = W.export(conn, store, NOW, path=d / "witness.json")
     assert (d / "witness.json").exists() and out["head"] == p["head"]
+    # The head was posted here; where none ever was, the page does not say so (29 December 2026: none of 2,374 had been).
+    assert "posted publicly" in p["how"]
+    store.execute("UPDATE anchors SET posted=0")
+    assert "posted publicly" not in W.export_payload(conn, store, NOW)["how"]
+    more = (ROOT / "web" / "js" / "more.js").read_text()
+    assert '${(w.anchors || []).some((a) => a.posted) ? ", and posted publicly" : ""}' in more and "and posted publicly." not in more
 
 
 def test_run_does_all_three_and_survives_an_empty_chain():
