@@ -2964,7 +2964,7 @@ select.calc-in { width: auto; font-weight: 600; }
   border: var(--hairline) solid transparent; background: var(--fill-subtle);
   color: var(--text-dim); cursor: pointer; }
 .tf-btn:hover { color: var(--text); }
-.tf-btn.on { background: var(--brand); color: var(--ink-on-gold);
+.tf-btn.on { background: var(--brand); color: var(--brand-ink);
   border-color: transparent; font-weight: 800; }
 .tf-note { color: var(--text-mute); font-size: var(--fs-2xs); }
 .tf-card { padding: 12px 14px; }

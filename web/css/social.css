@@ -42,7 +42,7 @@
 /* ── the Social nav (desktop) ───────────────────────────────────────────── */
 .fd-nav { flex-direction: column; gap: 4px; position: sticky; top: calc(var(--topbar-h) + 14px); }
 .fd-postbtn { display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; margin: 0 0 12px;
-  border: 0; border-radius: var(--radius); background: var(--grad-brand); color: var(--ink-on-gold);
+  border: 0; border-radius: var(--radius); background: var(--grad-brand); color: var(--brand-ink);
   font: inherit; font-size: var(--fs-xl); font-weight: 800; cursor: pointer; box-shadow: var(--glow);
   transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast); }
 .fd-postbtn:hover { filter: brightness(1.06); }
@@ -113,7 +113,7 @@
   color: var(--text-dim); font: inherit; font-size: var(--fs-sm); }
 .fd-comp.open .fd-comp-sport { display: block; }
 .fd-send { display: inline-flex; align-items: center; gap: 6px; padding: 9px 20px; border: 0; border-radius: 999px;
-  background: var(--grad-brand); color: var(--ink-on-gold); font: inherit; font-size: var(--fs-lg); font-weight: 800;
+  background: var(--grad-brand); color: var(--brand-ink); font: inherit; font-size: var(--fs-lg); font-weight: 800;
   cursor: pointer; text-decoration: none; white-space: nowrap; box-shadow: var(--glow); }
 .fd-send:disabled { opacity: .6; cursor: progress; }
 .fd-comp.locked-out .fd-send { font-size: var(--fs-md); }
@@ -152,7 +152,7 @@
   border: var(--hairline) solid var(--fd-line); }
 .fd-seg button { padding: 6px 11px; border: 0; border-radius: 6px; background: none; color: var(--text-dim); font: inherit;
   font-size: var(--fs-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
-.fd-seg button.on { background: var(--grad-brand); color: var(--ink-on-gold); }
+.fd-seg button.on { background: var(--grad-brand); color: var(--brand-ink); }
 .fd-seg.wide { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 6px; }
 
 .fd-input { min-width: 0; padding: 10px 12px; border-radius: var(--radius-sm); border: var(--hairline) solid transparent;
@@ -161,7 +161,7 @@
 textarea.fd-input { resize: vertical; line-height: var(--lh-snug); }
 
 .fd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 16px; border-radius: 999px;
-  border: var(--hairline) solid transparent; background: var(--grad-brand); color: var(--ink-on-gold); font: inherit;
+  border: var(--hairline) solid transparent; background: var(--grad-brand); color: var(--brand-ink); font: inherit;
   font-size: var(--fs-md); font-weight: 800; cursor: pointer; text-decoration: none; white-space: nowrap; }
 .fd-btn.ghost { background: transparent; border-color: transparent; color: var(--text); background-color: var(--fill-tone); }
 .fd-btn.ghost:hover { border-color: transparent; color: var(--brand-2); }
@@ -178,7 +178,7 @@ textarea.fd-input { resize: vertical; line-height: var(--lh-snug); }
   border: var(--hairline) solid transparent; background: var(--panel); color: var(--text-dim);
   font-size: var(--fs-md); font-weight: 600; text-decoration: none; transition: border-color var(--dur-fast), color var(--dur-fast); }
 .fd-chip:hover { border-color: transparent; color: var(--text); }
-.fd-chip.on { background: var(--grad-brand); border-color: transparent; color: var(--ink-on-gold); font-weight: 800; }
+.fd-chip.on { background: var(--grad-brand); border-color: transparent; color: var(--brand-ink); font-weight: 800; }
 .fd-chip small { color: var(--text-mute); font-weight: 700; }
 .fd-chip.off { opacity: .55; }
 
@@ -313,8 +313,8 @@ a.fd-slip:hover { border-color: transparent; }
 .fd-tail b { font-weight: 800; }
 .fd-tail .fd-n { padding-left: 9px; border-left: var(--hairline) solid color-mix(in srgb, var(--brand) 45%, transparent);
   font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 600; }
-.fd-tail:hover, .fd-tail.on { background: var(--grad-brand); color: var(--ink-on-gold); }
-.fd-tail:hover .fd-n, .fd-tail.on .fd-n { border-left-color: color-mix(in srgb, var(--ink-on-gold) 30%, transparent); }
+.fd-tail:hover, .fd-tail.on { background: var(--grad-brand); color: var(--brand-ink); }
+.fd-tail:hover .fd-n, .fd-tail.on .fd-n { border-left-color: color-mix(in srgb, var(--brand-ink) 30%, transparent); }
 .fd-tail.locked { border-style: dashed; }
 .fd-tailed { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--text-mute); font-size: var(--fs-sm); font-weight: 700; }
 
@@ -417,7 +417,7 @@ a.fd-slip:hover { border-color: transparent; }
 .fd-discord { display: flex; align-items: center; gap: 14px; color: var(--text); text-decoration: none; }
 .fd-discord:hover { border-color: transparent; }
 .fd-discord-ic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px;
-  background: var(--grad-brand); color: var(--ink-on-gold); }
+  background: var(--grad-brand); color: var(--brand-ink); }
 .fd-discord-t { flex: 1; display: grid; gap: 3px; line-height: var(--lh-tight); }
 .fd-discord-t b { font-size: var(--fs-lg); }
 .fd-discord-t span { color: var(--text-mute); font-size: var(--fs-sm); }
@@ -620,7 +620,7 @@ button.fd-pstat:hover b { color: var(--brand-2); }
    crown line, the pinned post's label, and the founder's Moderation tab.
    Set only by the box command engine/socialfeed.crown. */
 .fd-founder { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px 1px 5px;
-  border-radius: 999px; background: var(--grad-brand); color: var(--ink-on-gold); vertical-align: middle;
+  border-radius: 999px; background: var(--grad-brand); color: var(--brand-ink); vertical-align: middle;
   font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: var(--lh-snug); }
 .fd-av-founder { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--brand-2); }
 .fd-prof.founder { border-color: transparent; box-shadow: var(--glow-soft); }
@@ -648,7 +648,7 @@ button.fd-pstat:hover b { color: var(--brand-2); }
 .fd-pk-sports { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; max-width: 520px; }
 .fd-pk-sports a { padding: 6px 4px; border-radius: 6px; color: var(--text-dim); font-size: var(--fs-sm); font-weight: 700;
   text-align: center; text-decoration: none; white-space: nowrap; }
-.fd-pk-sports a.on { background: var(--grad-brand); color: var(--ink-on-gold); }
+.fd-pk-sports a.on { background: var(--grad-brand); color: var(--brand-ink); }
 .fd-pk-week { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 12px 0; }
 .fd-pk-week b { text-align: center; font-size: var(--fs-md); }
 .fd-pk-gate { padding: 12px 14px; color: var(--text-dim); }
