@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -121,6 +122,22 @@ def test_the_loop_the_boards_the_steps_and_the_chores():
     assert any("build failed" in w for w in nfl) and any("last rebuilt" in w for w in nfl)
     assert any("3 of 600 claims fail (FLOOR 3)" in w for w in nfl)
     assert ("chores.daily", L.BAD) in got and ("chores.settle", L.BAD) in got
+
+
+def test_the_sims_are_not_stuck_while_their_round_may_still_run():
+    """Every league's pass in one step (launch.refresh_simgame): "stuck in simgame for 51 minutes" on 29 December, with
+    the lane at work. The limit is the lane's own, read here off launch.py; the other lanes' is as it was."""
+    src = (ROOT / "launch.py").read_text(encoding="utf-8")
+    own = [int(a) * int(b) for a, b in re.findall(r"^SIM_(?:LANE_S|PASS_TIMEOUT_S) = (\d+) \* (\d+)$", src, re.M)]
+    assert len(own) == 2 and L.SIM_STUCK_S == sum(own), (own, L.SIM_STUCK_S)
+
+    def said(lane, s):
+        return [p["what"] for p in L.problems(_hb(chores={lane: {"stuck": True, "step": "simgame", "running_s": s}}), now=NOW)
+                if p["part"] == f"chores.{lane}"]
+    assert said("sim", 51 * 60) == [] and said("sim", L.SIM_STUCK_S) == []
+    assert said("sim", 71 * 60) == ["The sim chores are stuck in simgame for 71 minutes."]
+    assert said("daily", 51 * 60) == ["The daily chores are stuck in simgame for 51 minutes."]
+    assert said("settle", 51 * 60)
 
 
 def test_the_weekly_jobs_and_the_deep_refit_round():

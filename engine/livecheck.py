@@ -56,6 +56,11 @@ STEP_SLOW_S = 30 * 60
 CHORES_MAX_H = 30.0
 #: The settle pass runs through the day (hours).
 SETTLE_MAX_H = 8.0
+#: The sims' one step is every league's pass in turn: no pass starts after half an hour, and a pass is stopped at forty
+#: minutes (launch.SIM_LANE_S, SIM_PASS_TIMEOUT_S), so nothing is wrong with it before the two together. The heartbeat
+#: calls any step stuck at 45 minutes, and on 29 December the rounds took 30 to 47, with one at 51 while 64 college and
+#: 20 NBA and hockey games were played again: the Status page said "Needs fixing" of a lane at work.
+SIM_STUCK_S = 70 * 60
 #: A weekly job past this many days since it last ended has missed its week (days); the backup is the one that
 #: matters most.
 WEEKLY_MAX_DAYS = 8.5
@@ -270,7 +275,7 @@ def _chores(hb, now, ctx):
     for lane, c in sorted((hb.get("chores") or {}).items()):
         if not isinstance(c, dict):
             continue
-        if c.get("stuck"):
+        if c.get("stuck") and not (lane == "sim" and (c.get("running_s") or 0) <= SIM_STUCK_S):
             out.append(_problem(f"chores.{lane}", BAD, f"The {lane} chores are stuck in {c.get('step')} for "
                                 f"{_age_words(c.get('running_s') or 0)}.", "engine/maintenance"))
         if c.get("killed"):
