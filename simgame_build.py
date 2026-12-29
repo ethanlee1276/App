@@ -870,7 +870,8 @@ def main(argv=None) -> int:
         reserve = SB.reserve_list(league, latest)
 
         def outs_of(g):
-            return out | {SB._norm(r["player"]) for r in SB.reserve_rows(reserve, logs, (g["away"], g["home"]))}
+            return out | {SB.at_club(r["player"], r["team"])
+                          for r in SB.reserve_rows(reserve, logs, (g["away"], g["home"]))}
 
         def make_inputs(g):
             return SB.game_inputs(g, logs, proj, tds, outs_of(g), board, routes, league)
@@ -1021,7 +1022,7 @@ def main(argv=None) -> int:
             if inputs is None or g["state"] not in ("pre", ""):
                 continue
             for scen in QS.for_game(board, (g["home"], g["away"])):
-                got = SB.sits_inputs(g, scen, logs, proj, tds, out, board, routes)
+                got = SB.sits_inputs(g, scen, logs, proj, tds, outs_of(g), board, routes)
                 if got is None:
                     continue
                 s_inputs, meta = got

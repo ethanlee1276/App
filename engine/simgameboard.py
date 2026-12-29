@@ -269,23 +269,34 @@ def reserve_list(league: str, season) -> dict:
         return {}
 
 
+def kickers_of(mine: dict) -> list:
+    """``[(name, rate)]``, the newest first: the men who kick for a club, off its part of `team_logs`."""
+    return mine.get("kickers") or ([(mine["kicker"], mine.get("kick_rate"))] if mine.get("kicker") else [])
+
+
 def reserve_rows(reserve: dict | None, logs: dict, codes) -> list:
     """The injury rows (``injury_rows``' shape) of each man on his club's reserve list who played for it in the logs
-    the sims read, by the logs' own spelling of his name: the sims play without him and the page lists him out."""
+    the sims read, by the logs' own spelling of his name: the sims play without him and the page lists him out.
+
+    THE DEFENCE AND THE KICKER TOO (29 December 2026): those games hold who threw, ran and caught, so a defender or a
+    kicker put on injured reserve was never found, and the sim credited him with tackles or had him kick. The
+    defenders who played lately and the men who kick for the club (`team_logs`) are looked up beside them."""
     if not reserve:
         return []
-    by = {(_CLUB.get(str(t).upper(), str(t).upper()), _norm(n)): w for (t, n), w in reserve.items()}
+    by = {(club_code(t), _norm(n)): w for (t, n), w in reserve.items()}
     rows = []
     for code in codes:
-        club, seen = _CLUB.get(str(code).upper(), str(code).upper()), set()
-        for _s, _w, g in (logs.get(code) or {}).get("games") or []:
-            for p in g:
-                k = _norm(p)
-                if k in seen:
-                    continue
-                seen.add(k)
-                if (club, k) in by:
-                    rows.append({"player": p, "team": code, "status": by[(club, k)], "cleared": False})
+        mine, seen = logs.get(code) or {}, set()
+        names = [p for _s, _w, g in mine.get("games") or [] for p in g]
+        names += [p for p, v in (mine.get("defenders") or {}).items() if v.get("recent")]
+        names += [p for p, _rate in kickers_of(mine)]
+        for p in names:
+            k = _norm(p)
+            if k in seen:
+                continue
+            seen.add(k)
+            if (club_code(code), k) in by:
+                rows.append({"player": p, "team": code, "status": by[(club_code(code), k)], "cleared": False})
     return rows
 
 
@@ -666,8 +677,10 @@ def _day_num(period):
 
 def team_logs(conn, teams, seasons, league: str = "nfl") -> dict:
     """``{team: {"games": playsim team games, "positions": {player: pos}, "kicker": name, "kick_rate": p,
-    "defenders": defenders()}}``. College's (``league="cfb"``) are read off its days, with no defenders (its logs
-    keep none)."""
+    "kickers": [(name, rate), ...], "defenders": defenders()}}``. College's (``league="cfb"``) are read off its days,
+    with no defenders (its logs keep none). ``kickers``: the newest first (``kicker``, whoever kicked last), then any
+    other man who kicked in the games the club's profile reads (playsim.LOOKBACK), the one to turn to when the first
+    is ruled out (`team_inputs`); a man who last kicked for it before those is nobody's stand-in."""
     from . import playsim
     teams = sorted(set(teams))
     cfb = league_of(league) == "cfb"
@@ -701,14 +714,19 @@ def team_logs(conn, teams, seasons, league: str = "nfl") -> dict:
     league_rate = 0.767 if cfb else 0.845
     out = {}
     for t in teams:
-        kk = kick.get(t) or {}
-        kicker = max(kk, key=lambda p: (kk[p]["last"], kk[p]["fg_att"])) if kk else None
-        rate = None
-        if kicker and kk[kicker]["fg_att"]:
+        kk, games = kick.get(t) or {}, tg.get(t) or []
+        first = games[-playsim.LOOKBACK:][0] if games else (0, 0)
+        since = first[0] * (100000000 if cfb else 100) + first[1]
+        kickers = []
+        for p in sorted(kk, key=lambda p: (kk[p]["last"], kk[p]["fg_att"]), reverse=True):
+            if kickers and kk[p]["last"] < since:
+                break
             # his rate, shrunk to the league's over twenty kicks (college's 0.767, the 2025 play file's)
-            rate = (kk[kicker]["fg_made"] + league_rate * 20) / (kk[kicker]["fg_att"] + 20)
-        out[t] = {"games": tg.get(t) or [], "positions": {p: v[1] for p, v in (pos.get(t) or {}).items()},
-                  "kicker": kicker, "kick_rate": rate, "defenders": defs.get(t) or {}}
+            kickers.append((p, (kk[p]["fg_made"] + league_rate * 20) / (kk[p]["fg_att"] + 20) if kk[p]["fg_att"]
+                            else None))
+        kicker, rate = kickers[0] if kickers else (None, None)
+        out[t] = {"games": games, "positions": {p: v[1] for p, v in (pos.get(t) or {}).items()},
+                  "kicker": kicker, "kick_rate": rate, "kickers": kickers, "defenders": defs.get(t) or {}}
     return out
 
 
@@ -745,18 +763,19 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
             return False
         return name in priced or name in recent
 
-    # the quarterback: the one the board prices passing for, else the depth chart's replacement
+    # the quarterback: the one the board prices passing for, else the depth chart's replacement; never a man ruled out
+    pos_of = logs.get("positions") or {}
     qb = prof["qb"]
     if books is None:
         passers = sorted(((v.get("pass_att") or v.get("pass_yds") or 0.0, p) for p, v in (proj or {}).items()
-                          if v.get("pass_att") or v.get("pass_yds")), reverse=True)
+                          if (v.get("pass_att") or v.get("pass_yds")) and _norm(p) not in out), reverse=True)
     else:
         # the men a book prices to throw, in throws (his yards over YDS_A_THROW where he has no attempts row), and
         # one ruled out or pulled gives way to the next
         passers = sorted(((v.get("pass_att") or v.get("pass_yds") / YDS_A_THROW, p) for p, v in (proj or {}).items()
                           if (v.get("pass_att") or v.get("pass_yds")) and _norm(p) not in out
                           and books.get(p, set()).intersection(PASS_ROWS)), reverse=True)
-    if passers and _norm(passers[0][1]) not in out:
+    if passers:
         qb = passers[0][1]
     elif starter and _norm(starter) not in out:
         qb = starter
@@ -766,14 +785,22 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
                 qb = c["replacement"]
                 break
         if _norm(qb) in out:
-            others = [p for p, st in (games[-1][2] if games else {}).items() if st.get("pass_att") and p != qb]
-            if others:
-                qb = others[0]
+            # HE IS OUT AND NOBODY NAMES WHO STARTS (29 December 2026): whoever threw most in his club's newest game
+            # with a passer who is not out, back over the games the profile reads. The newest game alone was read
+            # before, so a starter who had thrown every pass of it was seated though the report had him out, and so
+            # was a relief man who was out himself. With nobody, the engine seats a passer with no name (its
+            # "<CLUB> QB", at the league's rates): the page never shows a man the report rules out.
+            qb = None
+            for _s, _w, g in reversed(games[-playsim.LOOKBACK:]):
+                threw = [(st["pass_att"], p) for p, st in g.items() if st.get("pass_att") and _norm(p) not in out
+                         and (pos_of.get(p) or "QB") == "QB"]
+                if threw:
+                    qb = max(threw)[1]
+                    break
     # A RECEIVER'S RATES AGAINST HIS OWN POSITION'S. The profile shrinks every man's catch rate and yards a catch
     # toward one league-wide prior (0.64, 11.0), which lifted a back's (the league's backs: 0.78 and 7.4 a catch)
     # by near two yards a catch: the record's backtest had backs 5.8 receiving yards a game over. Each is shrunk
     # toward his own position's instead (the 2025-26 charted targets), with the profile's weights.
-    pos_of = logs.get("positions") or {}
     raw: dict = {}
     for _s, _w, g in games[-playsim.LOOKBACK:]:
         for p, st in g.items():
@@ -823,9 +850,12 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
             if p != qb and st.get("pass_att") and (pos_of.get(p) or "QB") == "QB" and _norm(p) not in out:
                 thrown[p] = thrown.get(p, 0.0) + float(st["pass_att"])
     qb2 = max(thrown, key=lambda p: (thrown[p], p)) if thrown else None
+    # the kicker: the newest of his club's who is not out (`team_logs`), else a man with no name (the engine's
+    # "<CLUB> kicker", at the league's rate)
+    kicker, rate = next((k for k in kickers_of(logs) if _norm(k[0]) not in out), (None, None))
     doc = {"qb": qb, "qb2": qb2, "pass_att": prof["pass_att"], "rush_att": prof["rush_att"],
            "receivers": receivers, "rushers": rushers, "positions": logs.get("positions") or {},
-           "kicker": logs.get("kicker"), "kick_rate": logs.get("kick_rate"),
+           "kicker": kicker, "kick_rate": rate,
            "defenders": {p: {m: v[m] for m in DEF_MARKETS.values()} for p, v in dfs}}
     if league_of(league) == "cfb":
         # its pace: the league's snaps a team-game over its own (a college box's carries hold its sacks)
