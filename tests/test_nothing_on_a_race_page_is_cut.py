@@ -1,4 +1,4 @@
-"""No name on a race page is cut, on any screen.
+"""No name on a race page is cut, on any screen, and no two columns run together.
 
 29 December 2026: every league's race page was drawn in every state it has, on
 ten screens from a small phone to a wide desktop, and read by a script for words
@@ -18,6 +18,12 @@ who asked for less movement has every change made a transition of a hundredth of
 a millisecond, and a name measured in one still has its old size), and, in a
 browser, every league's page with the longest names in the tightest places: no
 word cut, none broken in the middle, no club's mark squeezed by its name.
+
+And, the same day, words of two columns with next to nothing between them, found
+by the same reading of 320 pages: on an iPad the NFL's divisions printed four
+clubs with a tie as "2-2-15-4-1", and the NBA's bracket "EAST FINALSBEST OF
+SEVEN"; on a folding phone the NBA's race was headed "PLAY-INCONF". A space is 3
+to 4 pixels at these sizes: nothing in two cells of a line stands closer.
 
     python3 tests/test_nothing_on_a_race_page_is_cut.py
     QB_BROWSER_TESTS=1 python3 tests/test_nothing_on_a_race_page_is_cut.py
@@ -106,13 +112,17 @@ CUT = r"""() => {
       if (s.display === 'none' || s.visibility === 'hidden' || s.clipPath.includes('inset(50%)')) return true;
       if (up.tagName === 'DETAILS' && !up.open && e.tagName !== 'SUMMARY') return true; } return false; };
   const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  const stood = [], near = [];
   let words = 0;
   for (let n; (n = walk.nextNode());) {
     const word = n.nodeValue.trim().replace(/\s+/g, ' '), p = n.parentElement;
     if (!word || p.closest('.team-mark-wrap, svg') || gone(p)) continue;
     words += 1;
     const r = document.createRange(); r.selectNodeContents(n);
-    const pieces = [...r.getClientRects()].filter((q) => q.width > 1 && q.height > 1).length;
+    const lines = [...r.getClientRects()].filter((q) => q.width > 1 && q.height > 1), pieces = lines.length;
+    let cell = p;
+    while (cell !== host && getComputedStyle(cell).display === 'inline') cell = cell.parentElement;
+    lines.forEach((q) => stood.push({ word, cell, l: q.left, r: q.right, t: q.top, b: q.bottom }));
     let why = '';
     for (let e = p; e !== host && !why; e = e.parentElement) { const s = getComputedStyle(e);
       if (/hidden|clip/.test(s.overflowX) && s.display !== 'inline' && e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1) why = `${e.scrollWidth} in ${e.clientWidth}`; }
@@ -122,12 +132,18 @@ CUT = r"""() => {
   }
   const thin = [...host.querySelectorAll('.rc-who > .team-mark-wrap')].filter((m) => !gone(m) && Math.abs(m.getBoundingClientRect().width - parseFloat(getComputedStyle(m).height)) > 1)
     .map((m) => `${m.parentElement.textContent.trim().slice(0, 20)}: its mark is ${m.getBoundingClientRect().width.toFixed(1)} wide`);
-  return { words, cut: [...new Set(out)], thin: [...new Set(thin)], wide: document.documentElement.scrollWidth > innerWidth + 1,
+  // Two words of two cells on one line, less than a space apart.
+  stood.sort((x, y) => x.t - y.t);
+  stood.forEach((x, i) => { for (let j = i + 1; j < stood.length && stood[j].t < x.b - 1; j += 1) { const y = stood[j];
+      if (x.cell === y.cell || x.cell.contains(y.cell) || y.cell.contains(x.cell) || Math.min(x.b, y.b) - y.t < .5 * Math.min(x.b - x.t, y.b - y.t)) continue;
+      const [a, b] = x.l < y.l ? [x, y] : [y, x];
+      if (b.l - a.r < 3) near.push(`${a.word} | ${b.word}: ${(b.l - a.r).toFixed(1)} apart (${a.cell.className})`); } });
+  return { words, cut: [...new Set(out)], near: [...new Set(near)], thin: [...new Set(thin)], wide: document.documentElement.scrollWidth > innerWidth + 1,
            names: [...host.querySelectorAll('.rc-bk-nm')].filter((e) => !gone(e)).map((e) => e.textContent) };
 }"""
 
-#: A folding phone's outer screen, a small phone, a phone, an iPad upright, one on its side, two laptops and a desktop.
-WIDTHS = (344, 360, 390, 744, 1180, 1280, 1366, 1440)
+#: A folding phone's outer screen, a small phone, a phone, two iPads upright, one on its side, two laptops and a desktop.
+WIDTHS = (344, 360, 390, 744, 820, 1180, 1280, 1366, 1440)
 LONGEST = {"nfl": ["WAS", "TB", "ARI", "SEA", "LAC", "MIA", "PIT", "NE", "CAR", "GB", "NYG", "TEN", "JAX", "CLE"],
            "nba": ["MIN", "POR", "CLE", "GSW", "MEM", "WAS", "MIL", "OKC", "PHX", "NOP"],
            "nhl": ["VGK", "TOR", "CBJ", "CAR", "CHI", "NSH", "DET", "TBL", "WSH", "MTL"]}
@@ -167,7 +183,11 @@ def _pages():
     import test_the_playoff_race_is_drawn_as_a_bracket as drawn
     import test_the_race_pages as pages
     race = {s: season._race(s)[0] for s in ("nba", "nhl")}
-    return [("the NFL's race", "nfl", "nfl_race.json", "", _tight("nfl", pages._nfl()))] + [
+    football = _tight("nfl", pages._nfl())
+    for clubs in football["standings"].values():                            # two of each four have a tie in every record
+        for r in clubs[:2]:
+            r.update(record="8-6-1", div="2-2-1", conf="5-4-1")
+    return [("the NFL's race", "nfl", "nfl_race.json", "", football)] + [
         (f"the NFL's playoffs after {k} games", "nfl", "nfl_race.json", "", _tight("nfl", nfl._at(2025, k))) for k in (3, 6, 13)] + [
         ("the NBA's race", "nba", "nba_race.json", "playoffs", _tight("nba", race["nba"])),
         ("the NBA Cup's groups", "nba", "nba_cup.json", "cup", pages._fixtures()[1]),
@@ -194,7 +214,7 @@ def _drawn():
             try:
                 for width in WIDTHS:
                     # Half the screens ask for less movement: the names are measured the same either way.
-                    ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block",
+                    ctx = browser.new_context(viewport={"width": width, "height": {744: 1133, 820: 1180}.get(width, 900)}, service_workers="block",
                                               reduced_motion="reduce" if WIDTHS.index(width) % 2 else "no-preference")
                     page, body = ctx.new_page(), {}
                     page.on("pageerror", lambda e: errs.append(str(e)))
@@ -214,7 +234,8 @@ def _drawn():
                             on = sport
                         page.evaluate("""async (o) => { const s = settings(); s.teams = o.mine; if (o.half) state.raceNba = o.half;
                             await document.fonts.ready; await renderRace();
-                            for (let i = 0; i < 2; i += 1) await new Promise((r) => requestAnimationFrame(r)); }""",
+                            for (let i = 0; i < 2; i += 1) await new Promise((r) => requestAnimationFrame(r));
+                            for (const a of document.getAnimations()) try { a.finish(); } catch (e) { /* one that never ends */ } }""",
                                       {"half": half, "mine": [f"nfl:{t}" for t in ("WAS", "TB")] + ["nba:MIN", "nba:BOS", "nhl:VGK"]})
                         got[(what, width)] = page.evaluate(CUT)
                     ctx.close()
@@ -225,14 +246,15 @@ def _drawn():
     return got, errs
 
 
-def test_in_a_browser_no_name_on_any_race_page_is_cut():
+def test_in_a_browser_no_name_on_any_race_page_is_cut_and_no_two_columns_run_together():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("skip: set QB_BROWSER_TESTS=1")
         return
     got, errs = _drawn()
     assert not errs, errs
     assert len(got) == len(WIDTHS) * 12
-    bad = {f"{what} at {width}px": g["cut"][:4] + g["thin"][:2] for (what, width), g in got.items() if g["cut"] or g["thin"]}
+    bad = {f"{what} at {width}px": g["cut"][:4] + g["near"][:4] + g["thin"][:2]
+           for (what, width), g in got.items() if g["cut"] or g["near"] or g["thin"]}
     assert not bad, json.dumps(bad, indent=1)[:3000]
     for (what, width), g in got.items():
         assert g["words"] > 60, (what, width, g["words"], "the page was drawn")

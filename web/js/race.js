@@ -1184,7 +1184,7 @@ function rcSeasonTeamsHTML(sport, d, c) {
   const nba = sport === "nba";
   const cell = (p, lead) => `<span class="rc-sv${lead ? " rc-sv-lead" : ""}"><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
   const mini = (label, p) => `<span class="rc-mm"><small>${label}</small><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
-  return `<div class="rc-card rc-flush rc-race rc-wake">
+  return `<div class="rc-card rc-flush rc-race${nba ? " rc-race-nba" : ""} rc-wake">
     <div class="rc-conf-h">${escapeHtml(c)}</div>
     <div class="rc-row rc-sr rc-head"><span>Team</span><span>In</span><span>${nba ? "Play-in" : "Div"}</span><span>Conf</span><span>${nba ? "Title" : "Cup"}</span></div>
     ${rows.map((r) => {

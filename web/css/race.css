@@ -496,7 +496,8 @@ i.rc-bk-seed { font-style: normal; }
   .rc-bk-fit .rc-bk-col:not(:first-child) b { font-size: var(--fs-2xs); }
   .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-ab { font-size: var(--fs-xs); }
   .rc-bk-fit .rc-bk-colh { display: flex; align-items: flex-end; height: 2.5em; line-height: var(--lh-tight); letter-spacing: .02em; white-space: normal; }
-  .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-colh { justify-content: center; text-align: center; }
+  .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-colh, .rc-bk-fit .rc-bk-c .rc-bk-colh { justify-content: center; text-align: center; }
+  .rc-bk-fit .rc-bk-col:last-child:not(:first-child) .rc-bk-colh, .rc-bk-fit .rc-bk-c .rc-bk-colh { padding: 0 7px; }  /* a side's last heading meets the cup's */
   .rc-bk-fit .rc-bk-mirror .rc-bk-col:first-child .rc-bk-colh { direction: ltr; justify-content: flex-end; }
   .rc-bk-fit .rc-bk-c .rc-bk-col { flex: 1 1 0; }
   .rc-bk-fit .rc-bk-c .rc-bk-side { grid-template-columns: minmax(0, 1fr); padding: 4px; text-align: center; }
@@ -645,6 +646,10 @@ i.rc-bk-seed { font-style: normal; }
 @container (max-width: 372px) { .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) repeat(4, 40px); gap: 6px; } }
 @container (max-width: 330px) { .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) repeat(4, 38px); gap: 4px; padding: 7px 10px; } .rc-sr .rc-who { gap: 6px; } .rc-sr .rc-who b { font-size: var(--fs-sm); } }
 @container (max-width: 340px) { .rc-sr .rc-dv { display: none; } }
+/* The NBA's second column is headed "Play-in", wider than any chance under it. */
+.rc-race-nba .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) 42px 48px 42px 42px; }
+@container (max-width: 372px) { .rc-race-nba .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) 38px 46px 38px 38px; } }
+@container (max-width: 330px) { .rc-race-nba .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) 37px 46px 37px 37px; } }
 /* Where its season is headed: what it has, and the band it ends in. */
 .rc-span { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; }
 .rc-span small { color: var(--text-mute); font-size: var(--fs-2xs); font-weight: 600; }
@@ -696,18 +701,20 @@ i.rc-bk-seed { font-style: normal; }
 .rc-sv .pos { color: var(--good); }
 .rc-sv .rc-bar > i { background: var(--text-faint); }
 .rc-sv-up .rc-bar > i { background: var(--good); }
-/* The divisions: two to a row on a phone, the records alone until asked. */
+/* The divisions: two to a row on a phone, the records alone until asked. A record with a tie in it ("8-6-1") is a number
+   longer than the rest, and each column has room for one (29 December 2026: four clubs' read "2-2-15-4-1"). */
 .rc-divs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@container (min-width: 1130px) { .rc-divs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 1140px) { .rc-divs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .rc-divs > .rc-card { margin-bottom: 0; container-type: inline-size; }
-.rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) 36px 30px 30px 31px; gap: 7px; padding: 6px 10px; }
+.rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) 44px 36px 36px 34px; gap: 9px; padding: 6px 10px; }
 .rc-drow .rc-p { font-size: var(--fs-xs); white-space: nowrap; }
 .rc-drow .rc-x:not(.rc-pd) { font-size: var(--fs-2xs); }
 .rc-drow.rc-head { letter-spacing: 0; }
 .rc-drow .rc-who { gap: 7px; color: var(--text); font-size: var(--fs-sm); }
 .rc-drow .rc-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Four across a laptop: "Commanders" beside its record, its two smaller ones and its points. */
-@container (max-width: 289.98px) { .rc-row.rc-drow, .rc-drow .rc-who { gap: 5px; } }
+@container (max-width: 315.98px) { .rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) 37px 33px 33px 30px; gap: 6px; } .rc-drow .rc-who { gap: 5px; } }
+@container (max-width: 289.98px) { .rc-row.rc-drow { gap: 5px; padding: 6px 8px; } }
 .rc-first {
   --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--good)) var(--rc-wash, 22%), transparent), transparent 85%);
   background: var(--rc-tile); }
