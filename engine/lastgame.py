@@ -231,7 +231,7 @@ def say(row: dict, name: str) -> list:
     gap = row.get("gap")
     if gap is not None and gap >= 3.0:
         why.append(f"the betting line rates them {gap:.0f} points below what their earlier games say")
-    head = f"{name} {IN[row['why']]}, and this is their last game before the playoffs. "
+    head = f"{name} {IN[row['why']]}, and this is their last game of the regular season. "
     told = row.get("said") or {}
     by = f" ({told['source'] + ': ' if told.get('source') else ''}{chr(8220)}{told['title']}{chr(8221)})" if told else ""
     if row.get("announced"):
