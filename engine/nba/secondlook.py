@@ -180,6 +180,10 @@ class Man:
 class Look:
     """The league's box scores, a day at a time, oldest first (`season`, `add_day`); then `project` for a man tonight."""
 
+    #: A man out tonight counts from this many games already missed: from one. The look that counts tonight's own news
+    #: (engine/nba/latenews) reads him from none.
+    SINCE = 1
+
     def __init__(self):
         self.men, self.clubs, self.roster = {}, {}, {}
         self.prev, self.sum, self.gn, self.seas = None, {}, 0, None
@@ -222,6 +226,13 @@ class Look:
                 bigs += r[1] if r[3] in ("C", "PF") else 0.
         return mins, bigs, asts
 
+    def hear(self, kickoff, now=None) -> None:
+        """How much of tonight's injury news is still to come. The look counts nobody newly out, so nothing."""
+
+    def minutes(self, man, team: str, date, out, x: tuple) -> float:
+        """His minutes tonight, off the line's own inputs."""
+        return _clip(sum(a * b for a, b in zip(MIN_B, x)), 2., 42.)
+
     def project(self, man, team: str, opp: str, home: bool, date, out=None, opp_out=None, back: float = 0.,
                 pos: str = "") -> dict | None:
         """{"min", a stat: the fitted number, "plain_" + a stat: the plain one}, or None with fewer than MIN_GAMES
@@ -251,7 +262,7 @@ class Look:
         x = (1., m3, m8, m20, p.lm, st, s10, st * m8 / 30., b2b, 1. if busy >= 3 else 0., 1. if off >= 8 else 0.,
              1. if 5 <= off < 8 else 0., ap, ap * st, max(pm, 0.) * st, fr, fr * (34. - min(m8, 34.)) / 10., h, new,
              m8 * m8 / 30., min(ns, 20) / 20., back / 30.)
-        xm = _clip(sum(a * b for a, b in zip(MIN_B, x)), 2., 42.)
+        xm = self.minutes(man, team, date, out, x)
         o = {"min": xm, "m8": m8}
         lp = self._league("poss")
         pace = _ln(g6(A, "poss", lp) * g6(O, "poss", lp) / 1e4)
@@ -297,7 +308,7 @@ class Look:
         for t in g["teams"]:
             here = {m["id"] for m in g["men"] if m["team"] == t}
             R = self.roster.get(t, {})
-            o[t] = ({i for i, r in R.items() if i not in here and r[4] >= 1},
+            o[t] = ({i for i, r in R.items() if i not in here and r[4] >= self.SINCE},
                     sum(r[1] for i, r in R.items() if i in here and r[4] >= 2 and r[1] >= 15))
         return o
 
@@ -419,6 +430,15 @@ def season_days(conn, season: int, before: str = "") -> tuple[list, dict]:
     return out, said
 
 
+def _kind() -> tuple:
+    """(the look the build walks, what its saved walk is called, the files behind it). The one that counts tonight's own
+    news (engine/nba/latenews) where that switch is on."""
+    from . import latenews, stakes
+    if latenews.on():
+        return latenews.Fresh, "late_look", (__file__, latenews.__file__, stakes.__file__)
+    return Look, "second_look", __file__
+
+
 def walked(conn, date: str) -> tuple[Look, list]:
     """(the look walked through last season and this one's days before ``date``, what each season read). Kept until the
     rows it read change: last season's by that season's own count, this one's by the days before tonight alone, so the
@@ -426,9 +446,10 @@ def walked(conn, date: str) -> tuple[Look, list]:
     from .. import logcache
     from ..seasons import season_of
     now = season_of("nba", str(date)[:10])
+    kind, name, files = _kind()
 
     def last():
-        look = Look()
+        look = kind()
         days, said = season_days(conn, now - 1)
         look.season(now - 1)
         for d, games in days:
@@ -436,7 +457,7 @@ def walked(conn, date: str) -> tuple[Look, list]:
         return look, said
 
     def both():
-        look, before = logcache.memo(conn, "second_look_last", "nba", [now - 1], last, code=__file__)
+        look, before = logcache.memo(conn, name + "_last", "nba", [now - 1], last, code=files)
         days, said = season_days(conn, now, date)
         look.season(now)
         for d, games in days:
@@ -447,7 +468,7 @@ def walked(conn, date: str) -> tuple[Look, list]:
                                  "AND period<?", (now, str(date)[:10])).fetchone())
     except Exception:                                        # noqa: BLE001 — the read itself says what is wrong
         seen = []
-    return logcache.memo(conn, "second_look", "nba", [now - 1], both, code=__file__, extra=[now, str(date)[:10], *seen])
+    return logcache.memo(conn, name, "nba", [now - 1], both, code=files, extra=[now, str(date)[:10], *seen])
 
 
 def tonight(look: Look, date, games: list, hurt=None, where: dict | None = None) -> dict:
@@ -462,13 +483,14 @@ def tonight(look: Look, date, games: list, hurt=None, where: dict | None = None)
         h, a = divisions.canonical("nba", g.get("home")), divisions.canonical("nba", g.get("away"))
         if not h or not a:
             continue
+        look.hear(g.get("kickoff"))
         news = {}
         for t in (h, a):
             R = look.roster.get(t, {})
             if hurt is None:
                 news[t] = (None, 0.)
                 continue
-            gone = {i for i, r in R.items() if r[4] >= 1 and
+            gone = {i for i, r in R.items() if r[4] >= look.SINCE and
                     (i in hurt or (where.get(i) or look.men[i].team) != t)}
             news[t] = (gone, sum(r[1] for i, r in R.items() if 2 <= r[4] <= 10 and r[1] >= 15 and i not in gone))
         for t, u in ((h, a), (a, h)):
