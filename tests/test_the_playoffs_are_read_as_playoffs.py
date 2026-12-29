@@ -52,6 +52,7 @@ def test_the_schedule_finds_a_playoff_game_and_counts_none():
     assert g["round"] == "WC" and g["coach"]["CIN"] == "Coach Home"
     assert SP.game_spots(s, g, "PIT")["div_rematch"] == "third meeting with CIN this season"
     assert s.playoff_game("CIN", "PIT", "2027-01-17") is None
+    assert s.playoff_game("SF", "SEA", "2027-01-16") is None, "another game of the same day"
 
 
 def _ctx(row, home, away, sport="nfl", **g):
@@ -85,6 +86,10 @@ def test_the_super_bowl_is_no_trip_abroad():
     assert "international trip" in " ".join(FT.state_for(_game(london), "SF")["notes"]), "London still is"
     g = _sched().playoff_game("SF", "BUF", "2027-02-14")
     assert "long_trip" not in SP.game_spots(_sched(), g, "BUF")
+
+
+def test_a_playoff_game_moved_for_a_fire_is_no_trip_abroad():
+    assert not WX.abroad("2027-01-18") and not WX.abroad("2027-02-14") and WX.abroad("2026-10-11") and WX.abroad("")
 
 
 def test_the_super_bowl_is_at_its_own_stadium():

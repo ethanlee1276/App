@@ -110,6 +110,7 @@ def _final(**kw):
 def test_the_last_game_alone_and_the_clubs_in_alone():
     got = _final()
     assert sorted(got) == ["BUF"] and got["BUF"]["why"] == "division" and got["BUF"]["settled"] is False, got
+    assert sorted(got["BUF"]["names"]) == ["Jim Lead", "Josh Starter", "Tight One", "Wide One"], "as printed, for the headlines"
     assert _final(race={"BUF": {"seed": 1}})["BUF"]["settled"] is True
     assert _final(race={"BUF": {"seed": None, "in": True}})["BUF"]["settled"] is False
     assert _final(announced=["BUF"])["BUF"]["settled"] is True

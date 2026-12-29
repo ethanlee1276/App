@@ -101,6 +101,11 @@ def test_off_nothing_moves_and_on_he_alone():
         assert abs(v / season[k] - want) < 0.011, (k, v, season[k])
 
 
+def test_the_numbers_are_the_measured_ones():
+    assert PB.MULT == {"rush_yds": 0.75, "rush_att": 0.86}, "a new measure comes with new words (`say`, the module note)"
+    assert "25% fewer yards" in PB.say({"SEA": "A"}, ["SEA"], str)
+
+
 def test_the_line_says_whether_the_numbers_take_it():
     say = lambda: PB.say({"SEA": "Second Back"}, ["SEA", "DET"], lambda t: "Seahawks")      # noqa: E731
     off, on = _with(None, say), _with("on", say)

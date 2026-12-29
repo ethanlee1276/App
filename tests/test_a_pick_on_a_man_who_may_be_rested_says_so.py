@@ -59,6 +59,17 @@ def test_a_posted_pick_says_what_changed():
     assert "may rest him" in note and "Shown as posted" in note and "No book" not in note
 
 
+def test_a_posted_under_keeps_its_own_note_and_every_list_is_read():
+    b = _board()
+    was = b["most_likely"][0]["lock_note"]
+    b["most_likely"][0].update(side="UNDER", market="rush_yds", line=70.5)
+    b["long_shots"] = [{"player": "Lead Back", "team": "BUF", "market": "anytime_td", "side": "YES"}]
+    b["longshot_watch"] = [dict(b["long_shots"][0])]
+    assert LG.warn_picks(b) == 5
+    assert b["most_likely"][0]["lock_note"] == was, "a rest is no trouble to his under"
+    assert b["long_shots"][0]["warnings"] and b["longshot_watch"][0]["warnings"]
+
+
 def test_a_team_that_plays_on_marks_nobody_and_takes_its_note_back():
     b = _board()
     LG.warn_picks(b)

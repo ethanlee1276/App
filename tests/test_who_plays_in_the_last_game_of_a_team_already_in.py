@@ -191,6 +191,34 @@ def test_fantasy_counts_a_first_man_for_the_part_he_will_play():
     assert calm["Ace Thrower"]["expected"] == 10.0 and not calm["Ace Thrower"]["status"], "a club that plays on"
 
 
+def test_the_weeks_file_is_built_with_it():
+    board = {"date": "2027-W18", "games": [{"home": "BUF", "away": "NYJ"}], "recommendations": [
+        {"player": "Ace Thrower", "team": "BUF", "opponent": "NYJ", "position": "QB", "market": "pass_yds",
+         "projection": 250}]}
+    ace = lambda b: next(p for p in FW.from_board(b)["players"] if p["player"] == "Ace Thrower")        # noqa: E731
+    assert not ace(board)["status"]
+    got = ace(dict(board, last_game=_read(-5.0, {"seed": 1})))
+    assert got["status"] == "May be rested" and got["expected"] < ace(board)["expected"], got
+
+
+def test_a_receiver_who_is_rested_still_plays_a_part():
+    """In the 33 games a first receiver kept about a third of his ball and a quarterback about an eighth."""
+    last = {"BUF": {"chance": 1.0, "men": [{"player": "Ace Thrower", "pos": "QB"}, {"player": "Top Catcher", "pos": "WR"}]}}
+    qb, wr = LG.share(last, "BUF", "Ace Thrower"), LG.share(last, "buf", "Top Catcher")
+    assert 0.05 < qb < 0.2 and 0.2 < wr < 0.45, (qb, wr)
+    assert LG.share(last, "BUF", "Four Man") == 1.0 == LG.share(last, "NYJ", "Ace Thrower") == LG.share(None, "", "")
+
+
+def test_a_coach_who_says_they_play_is_believed_and_a_line_no_book_posted_is_not():
+    import time
+    said = [{"title": "Bills' starters will play in Week 18, coach says", "epoch": time.time() - 60, "source": "ESPN"}]
+    args = (_conn(), _picture(), [{"home": "BUF", "away": "NYJ", "spread": -5.0, "posted": True}], {"BUF": {"seed": 1}})
+    assert LG.read(*args)["BUF"]["chance"] > 0.75 > LG.PLAYS >= LG.read(*args, news=said)["BUF"]["chance"]
+    assert "will play" in LG.say(LG.read(*args, news=said)["BUF"], "The Bills")[0]
+    made_up = LG.read(_conn(), _picture(), [{"home": "BUF", "away": "NYJ", "spread": -5.0, "posted": False}], {"BUF": {"seed": 1}})
+    assert made_up["BUF"]["gap"] is None, "a number of our own is no word from the books"
+
+
 def test_the_public_copy_keeps_the_chance_to_itself():
     pub = gate.redact({"games": [], "recommendations": [], "last_game": _read(-5.0, {"seed": 1})}, "recommendations.json")
     assert not pub.get("last_game"), pub.get("last_game")
