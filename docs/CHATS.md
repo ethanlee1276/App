@@ -54,6 +54,19 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 00:35 UTC · The main chat · the Status page's red line about the NFL board
+
+The owner sent the Status page: "Needs fixing: The nfl board's self-check: 7 of 646 claims fail (CROSSED 7)."
+
+**What a user sees**
+- **The Status page:** that line goes at the next NFL build. It was counting Sunday's finished games: their reports are
+  the ones written before kickoff, and the check held them to matchup cards read again after the game, which a finished
+  game's page never shows (`engine/boardtruth.py`).
+- **Game reports:** when a player's card leans against the edge the report names and has no reason of its own to give,
+  the report now says "though our own read on him leans the other way" (`engine/gamereport.py`).
+
+**For the owner to run:** nothing.
+
 ### 2026-12-29, 00:20 UTC · The main chat · the playoff pages, redrawn
 
 The owner: "Make the playoff charts look better. We can use better graphics on that page."
