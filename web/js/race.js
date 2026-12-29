@@ -1260,9 +1260,9 @@ function seasonRaceHTML(sport, d) {
 /* ONE GROUP: the table in the league's own order (the engine applies the
    tiebreakers, so the rows already stand as they would be read out), the
    differential in its own coloured column because it is the tiebreaker
-   most often reached, and for a member each game left listed once — from
-   the home side — with our chance and the margin we expect, since a margin
-   is what moves the differential. */
+   most often reached, and for a member each game left listed once, the side
+   we favour with our chance and the margin we expect, since a margin is
+   what moves the differential. */
 function cupGroupHTML(name, rows, d, locked) {
   const ch = d.chances || {}, rem = d.remaining || {};
   const today = d.today || {};
@@ -1291,8 +1291,8 @@ function cupGroupHTML(name, rows, d, locked) {
     ${!locked && left.length ? `<details class="rc-left"><summary>Group games left, at our price<i class="rc-caret" aria-hidden="true"></i></summary>
       ${left.sort((x, y) => (x.date < y.date ? -1 : 1)).map((g) => `<span class="rc-game">${escapeHtml(rcDay(g.date))} ·
         ${escapeHtml(teamNameIn("nba", g.opp))} at ${escapeHtml(teamNameIn("nba", g.team))}
-        <b class="${g.p >= 0.5 ? "pos" : "neg"}">${escapeHtml(teamNameIn("nba", g.team))} ${rcPct(g.p)}</b>
-        <small>by ${Math.abs(g.margin).toFixed(1)} ${g.margin >= 0 ? "" : "the other way"}</small></span>`).join("")}</details>` : ""}
+        <b>${escapeHtml(teamNameIn("nba", g.p >= 0.5 ? g.team : g.opp))} ${rcPct(Math.max(g.p, 1 - g.p))}</b>
+        <small>by ${Math.abs(g.margin).toFixed(1)}</small></span>`).join("")}</details>` : ""}
   </div>`;
 }
 

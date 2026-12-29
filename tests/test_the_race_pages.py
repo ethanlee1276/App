@@ -290,6 +290,20 @@ def test_a_list_that_opens_ends_in_the_arrow_that_says_so():
     assert all(f".{name}[open]" in turned for name in seen), ("and it turns when the list is open", turned)
 
 
+def test_a_cup_game_to_come_names_the_side_we_favour():
+    """"Pacers 43% by 2.5 the other way", in red and on two lines of a phone, was "Knicks 57% by 2.5" (29 December 2026)."""
+    cup = _fixtures()[1]
+    said = re.findall(r'<span class="rc-game">[^·]+·\s*(\w+) at (\w+)\s*<b[^>]*>(\w+) ([^<]+)</b>\s*<small>by ([\d.]+)([^<]*)</small>',
+                      _render("cupHTML", cup))
+    want = {(g["opp"], home): (g["p"], g["margin"]) for home, left in cup["remaining"].items() for g in left if g["home"]}
+    assert len(said) == len(want) > 10 and any(p < .5 for p, _m in want.values()), "some of them favour the road side"
+    for away, home, club, chance, by, more in said:
+        p, margin = want[(away, home)]
+        assert club == (home if p >= .5 else away) and not more.strip(), (away, home, p, club, more)
+        assert chance == ">99%" or int(chance.rstrip("%")) >= 50, (club, chance)
+        assert abs(float(by) - abs(margin)) < .051, (by, margin)
+
+
 def test_before_group_play_no_one_leads_the_cup():
     """At 0-0 the order is our rating's; the night before group play the
     page tagged a leader in every group and a wild-card holder anyway."""
