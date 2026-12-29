@@ -4047,7 +4047,7 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
                 if ident(t) in late:
                     said += _third_ride(t, chosen, spec["kind"])
                 if ident(t) in mixed:
-                    said = [_mlb_mixed.SAID] + said
+                    said = [_mlb_mixed.said(t)] + said
                 if said:
                     t["caveats"] = list(t.get("caveats") or []) + said
                     t["filled"] = True

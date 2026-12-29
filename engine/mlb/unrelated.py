@@ -22,12 +22,15 @@ WHAT IT DOES, when switched on: only for a game still short of its three after e
 ticket the game already has.
 
 THE RECORD. Last season's own picks, 25 July to 27 September, put through the site's own ticket maker (615 games; the
-record holds the picks we wrote down, not every price, so more games come up short here than would live):
+record holds the picks we wrote down, posted or not, not every price, so more games come up short here than would live):
 
     three-leg   games with all three 239 -> 362   349 added, hit 24.1% (needed 23.0), +13.1u, +3.8% a ticket (+/- 12.8)
                 25 July to 31 August -9.0%, September +54.5%
     two-leg     games with all three 355 -> 465   260 added, hit 41.9% (needed 39.3), +21.0u, +8.1% a ticket (+/- 10.4)
                 25 July to 31 August +0.3%, September +35.2%
+
+Worked out again apart, with the picks made during games left out (613 games): three-leg 355 added, hit 22.5% (needed
+22.7), -0.7u (-0.2%, +/- 12.7); two-leg 255 added, hit 42.4% (needed 39.1), +24.9u (+9.8%, +/- 10.6).
 
 Level money, near enough: what it buys is a full card, not an edge. No ticket the game already had was moved.
 
@@ -43,6 +46,9 @@ BATS = ("hits", "total_bases", "home_runs", "runs", "rbis", "hits_runs_rbis", "s
 KS = ("strikeouts", "pitcher_strikeouts")
 SAID = ("One hitter over and one under in the same game: over six seasons two hitters' nights had almost nothing to do "
         "with each other, so each leg stands on its own")
+#: …and when what is parted is a starter's strikeouts and his own side's bats, every hitter on the same side of his line.
+SAID_K = ("A starter's strikeouts beside his own team's hitters: over six seasons the two had almost nothing to do with "
+          "each other, so each leg stands on its own")
 
 
 def on(sport: str) -> bool:
@@ -77,6 +83,12 @@ def mixed(t: dict, game: dict | None) -> bool:
     """Does this ticket hold two legs wanting opposite kinds of game?"""
     from .. import gameparlays as G
     return len({n for n in (G.script_need(l, game)["points"] for l in t.get("legs") or []) if n}) > 1
+
+
+def said(t: dict) -> str:
+    """Which of the two sentences is true of this ticket."""
+    bats = {str(l.get("side") or "").upper() for l in t.get("legs") or [] if str(l.get("market") or "").lower() in BATS}
+    return SAID if len(bats) > 1 else SAID_K
 
 
 def say(t: dict, game: dict | None) -> dict:

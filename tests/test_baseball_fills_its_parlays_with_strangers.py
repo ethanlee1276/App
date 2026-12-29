@@ -72,7 +72,18 @@ def test_only_strangers_pair():
 
 
 def test_the_record_can_name_the_kind():
-    assert 'mixed: "one hitter over, one under"' in (ROOT / "web/js/record.js").read_text(encoding="utf-8")
+    assert (ROOT / "web/js/record.js").read_text(encoding="utf-8").count('mixed: "unrelated picks, to make three"') == 2
+
+
+def test_the_note_is_true_of_the_ticket_it_is_on():
+    """A starter's strikeouts beside his own side's hitters is a mixed ticket with no hitter's under on it."""
+    legs = [dict(_leg("Ace", "MIN", "strikeouts", "OVER", 5.5, .62)), LEGS[0]]
+    on = _made(size=2, legs=legs)
+    assert len(on) == 1 and not _made(size=2, on="off", legs=legs), on
+    note = " ".join(on[0]["caveats"])
+    assert "A starter's strikeouts beside his own team's hitters" in note and "One hitter over" not in note, note
+    note = " ".join(_made()[-1]["caveats"])
+    assert "One hitter over and one under" in note and "strikeouts" not in note, note
 
 
 if __name__ == "__main__":
