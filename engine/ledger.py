@@ -1001,6 +1001,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     # The pick key (audit A2-5) — after every column exists, before the
     # audit triggers, which the one-time rebuild drops and this re-installs.
     _ensure_pick_key(conn, path)
+    conn.execute(POTD_INDEX_SQL)         # it names `game_day`, so after that column too
     # The audit trail and the forecast log's version-2 columns — AFTER
     # every column the triggers name exists, BEFORE the first sweep below
     # writes, so that sweep's changes are logged like any other.
@@ -2398,12 +2399,22 @@ def log_pick_of_the_day(conn, payload: dict) -> int:
 #: expression, so they cannot disagree about which day a row is.
 POTD_DAY_SQL = "(CASE WHEN COALESCE(game_day, '') <> '' THEN game_day ELSE substr(ts, 1, 10) END)"
 
+#: THE PICK OF THE DAY ROWS OF ONE DAY, the question the lock and its readers ask, and the index that answers it: a
+#: few hundred rows of the journal's hundred thousand, filed by their day. Every build and page that asked read the
+#: whole journal for them, off the disk when it was not in memory (29 December 2026: 30.6 MB for a journal of 102,006
+#: rows, a page or two with the index; the football board's look took 11.8 and 4.2 seconds on the box, some of which
+#: its next read of the journal, for the open bets, now waits for instead). The category is written out, not bound, so
+#: that the question names the part of the table the index covers.
+POTD_ON_DAY_SQL = f"category='{POTD_CATEGORY}' AND {POTD_DAY_SQL}=?"
+POTD_INDEX_SQL = (f"CREATE INDEX IF NOT EXISTS bets_potd_day ON bets ({POTD_DAY_SQL}, ts) "
+                  f"WHERE category='{POTD_CATEGORY}'")
+
 
 def potd_day_taken(conn, sport: str, day: str) -> bool:
     """Has ``sport`` already journaled its Pick of the Day for ``day`` (its game's day, Eastern)?"""
     return conn.execute(
-        f"SELECT 1 FROM bets WHERE category=? AND sport=? AND {POTD_DAY_SQL}=? LIMIT 1",
-        (POTD_CATEGORY, sport, str(day or "")[:10])).fetchone() is not None
+        f"SELECT 1 FROM bets WHERE {POTD_ON_DAY_SQL} AND sport=? LIMIT 1",
+        (str(day or "")[:10], sport)).fetchone() is not None
 
 
 def journal_potd(card: dict, conn=None,
@@ -2707,8 +2718,8 @@ def potd_results(conn, day: str) -> dict:
         # The day is the lock's own (`POTD_DAY_SQL`): the game's day, not the UTC date it was journaled on.
         rows = conn.execute(
             "SELECT sport, player, market, side, line, status, pnl_units FROM bets "
-            f"WHERE category=? AND {POTD_DAY_SQL}=? ORDER BY ts",
-            (POTD_CATEGORY, str(day or "")[:10])).fetchall()
+            f"WHERE {POTD_ON_DAY_SQL} ORDER BY ts",
+            (str(day or "")[:10],)).fetchall()
     except Exception:                                         # noqa: BLE001
         return {}
     out: dict = {}
@@ -2765,8 +2776,8 @@ def locked_potd_picks(conn, day: str, strict: bool = False) -> dict:
         rows = conn.execute(
             "SELECT sport, player, market, side, line, book, odds, "
             "hit_prob, edge, projection, date, ts, game_day, grade FROM bets "
-            f"WHERE category=? AND {POTD_DAY_SQL}=? ORDER BY ts",
-            (POTD_CATEGORY, str(day or "")[:10])).fetchall()
+            f"WHERE {POTD_ON_DAY_SQL} ORDER BY ts",
+            (str(day or "")[:10],)).fetchall()
     except Exception:                                         # noqa: BLE001
         # A ledger from before `game_day` existed: the same query without it.
         try:
