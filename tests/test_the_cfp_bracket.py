@@ -304,7 +304,7 @@ def _render(payload):
     {race}
     console.log(JSON.stringify(cfpHTML({json.dumps(payload)})));
     """
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 

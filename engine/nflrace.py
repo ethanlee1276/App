@@ -42,22 +42,31 @@ asked of the coming week's games: which results settle a place for a club
 whatever else happens, at most three of them to a way and three ways to a
 club. A club the search could not settle in its allowance is not named.
 
-OURS AND NOT OURS. The standings, the seeds if it ended today and what
-clinches this week are facts off the schedule's results, and free. The chances, each game left at our
-price and the games that swing the race are the model's, and paid
-(gate.PAID_KEYS_BY_FILE). Every game left is one draw at `futures.win_prob`
+THE PLAYOFFS THEMSELVES (`playoffs`, 29 December 2026). Once the last
+regular game is final the file is the bracket: the fourteen, every round
+with its results, each winner in its next game as soon as that is certain
+(the divisional round is reseeded, so who meets the 1 seed waits on the
+other games), and the champion.
+
+OURS AND NOT OURS. The standings, the seeds if it ended today, what
+clinches this week and the playoff bracket are facts off the schedule's
+results, and free. The chances, each game left at our price and the games
+that swing the race are the model's, and paid (gate.PAID_KEYS_BY_FILE).
+Every game left is one draw at `futures.win_prob`
 on the ratings the futures board plays the season with
 (`futuresdata.blended_ratings`), so the race and the Futures page agree about
 every game; ratings stay where they are for the rest of the season (no
 injuries, no trades), and no game is drawn as a tie.
 
 PURE BELOW `publish`: schedule rows, ratings and a date in, a payload out —
-tested without a network (tests/test_the_nfl_playoff_race.py).
+tested without a network (tests/test_the_nfl_playoff_race.py,
+tests/test_the_nfl_playoff_bracket.py).
 """
 
 from __future__ import annotations
 
 import datetime as _dt
+import itertools
 import math
 import random
 from collections import defaultdict
@@ -71,6 +80,11 @@ DIVISIONS = ("East", "North", "South", "West")
 BERTHS = 7
 #: The Wild Card round, by seed: the higher seed hosts. Seed 1 rests.
 WILD_CARD = ((2, 7), (3, 6), (4, 5))
+#: The playoff rounds, as nflverse's schedule names them, and the days each is played, counted from the last day of the
+#: regular season: the same in every season since the Monday Wild Card game came in (2021 to 2025) and in the league's
+#: calendar for 2026.
+ROUNDS = {"WC": "wild_card", "DIV": "divisional", "CON": "championship", "SB": "super_bowl"}
+NIGHTS = {"wild_card": (6, 7, 8), "divisional": (13, 14), "championship": (21,), "super_bowl": (35,)}
 SIMS = 10000
 SWING_SHOWN = 8
 #: A move smaller than this, or a game with fewer draws than this on its
@@ -463,20 +477,65 @@ def clinching(race, facts, rem, clubs, order) -> list:
     return out
 
 
-def _bracket(seeds, net, rng):
-    """One conference's playoffs: its champion."""
+def reseeded(alive) -> tuple:
+    """The divisional round from the four seeds still in, each game (home, away): the best at home to the lowest, the
+    better of the other two at home to the other."""
+    top, a, b, low = sorted(alive)
+    return (top, low), (a, b)
+
+
+def _bracket(seeds, net, rng, won=None, reach=None):
+    """One conference's playoffs: its champion. ``won``, {the two clubs: the winner}, is the games already played;
+    ``reach`` counts the clubs that got to each round."""
     s = {k + 1: t for k, t in enumerate(seeds)}
 
-    def game(home, away, neutral=False):
-        p = FU.win_prob("nfl", net[home], net[away], neutral=neutral)
-        return home if rng.random() < p else away
-    alive = [1] + [h if game(s[h], s[a]) == s[h] else a for h, a in WILD_CARD]
-    alive.sort()
-    top, a, b, c = alive
-    d1 = top if game(s[top], s[c]) == s[top] else c
-    d2 = a if game(s[a], s[b]) == s[a] else b
-    hi, lo = sorted((d1, d2))
-    return s[hi] if game(s[hi], s[lo]) == s[hi] else s[lo]
+    def game(hi, lo):
+        h, a = s[hi], s[lo]
+        w = won.get(frozenset((h, a))) if won else None
+        if w is None:
+            w = h if rng.random() < FU.win_prob("nfl", net[h], net[a]) else a
+        return hi if w == h else lo
+    alive = [1] + [game(h, a) for h, a in WILD_CARD]
+    last = sorted(game(h, a) for h, a in reseeded(alive))
+    if reach is not None:
+        for x in alive:
+            reach["divisional"][s[x]] += 1
+        for x in last:
+            reach["championship"][s[x]] += 1
+    return s[game(*last)]
+
+
+TIEBREAKERS = ("win percentage, then the league's own steps: head-to-head, division record (in a division), common games, "
+               "conference record, strength of victory, strength of schedule; a wild-card tie takes each division's best "
+               "club first; what is still level goes to our rating")
+
+
+def _as_it_stands(base, now, teams, div, out_) -> tuple:
+    """(each conference's seven and the clubs just outside, each division in order) off the results: ``now`` is `seed`'s
+    answer for the table ``base``, ``out_`` the clubs that cannot get in any more."""
+    today, standings = {}, {}
+    for c in CONFERENCES:
+        seeds, divs, out = now[c]
+        champs = set(seeds[:4])
+        last = seeds[-1] if len(seeds) == BERTHS else None
+
+        def back(i):
+            if last is None:
+                return None
+            return round(((base.w[last] - base.w[i]) + (base.l[i] - base.l[last])) / 2.0, 1)
+        today[c] = {
+            "seeds": [{"seed": s, "team": teams[i], "record": base.record(i),
+                       "why": f"{div[i]} leader" if i in champs else "Wild card"}
+                      for s, i in enumerate(seeds, 1)],
+            "hunt": [{"team": teams[i], "record": base.record(i), "back": back(i)}
+                     for i in [i for i in out if i not in out_][:HUNT_SHOWN]],
+        }
+        for d in DIVISIONS:
+            standings[f"{c} {d}"] = [{
+                "team": teams[i], "record": base.record(i), "div": base.record(i, "d"),
+                "conf": base.record(i, "c"), "pf": int(base.pf[i]), "pa": int(base.pa[i]),
+            } for i in divs[d]]
+    return today, standings
 
 
 def build(rows: list, ratings: dict, today: str, season: int | None = None,
@@ -633,29 +692,7 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
     swing.sort(key=lambda s: -s["swing"])
 
     now = seed(base, members)
-    today_out, standings = {}, {}
-    for c in CONFERENCES:
-        seeds, divs, out = now[c]
-        champs = set(seeds[:4])
-        last = seeds[-1] if len(seeds) == BERTHS else None
-
-        def back(i):
-            if last is None:
-                return None
-            return round(((base.w[last] - base.w[i]) + (base.l[i] - base.l[last])) / 2.0, 1)
-        today_out[c] = {
-            "seeds": [{"seed": s, "team": teams[i], "record": base.record(i),
-                       "why": f"{div[i]} leader" if i in champs else "Wild card"}
-                      for s, i in enumerate(seeds, 1)],
-            "hunt": [{"team": teams[i], "record": base.record(i), "back": back(i)}
-                     for i in [i for i in out if not facts[i]["out"]][:HUNT_SHOWN]],
-        }
-        for d in DIVISIONS:
-            standings[f"{c} {d}"] = [{
-                "team": teams[i], "record": base.record(i), "div": base.record(i, "d"),
-                "conf": base.record(i, "c"), "pf": int(base.pf[i]), "pa": int(base.pa[i]),
-            } for i in divs[d]]
-
+    today_out, standings = _as_it_stands(base, now, teams, div, {i for i in range(n) if facts[i]["out"]})
     if clinch is None:
         clinch = {"week": week, "rows": clinching(race, facts, rem, clubs, [i for c in CONFERENCES for i in now[c][0] + now[c][2]])}
 
@@ -672,10 +709,7 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
         "clinch": clinch,
         "games_played": len(played),
         "games_left": len(rem),
-        "tiebreakers": ("win percentage, then the league's own steps: head-to-head, division record (in a "
-                        "division), common games, conference record, strength of victory, strength of schedule; "
-                        "a wild-card tie takes each division's best club first; what is still level goes to "
-                        "our rating"),
+        "tiebreakers": TIEBREAKERS,
         # THE MODEL'S HALF — paid (gate.PAID_KEYS_BY_FILE["nfl_race.json"]).
         "chances": chances,
         "remaining": remaining,
@@ -683,10 +717,183 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
     }
 
 
+# --- the playoffs themselves -------------------------------------------------------------
+def playoff_games(rows: list, season: int) -> dict:
+    """{the two clubs: the game} for every playoff game of the season on the schedule: two clubs meet in it once at
+    most. Each game its round, day, sides, ground and, once it is final, its scores and winner."""
+    out = {}
+    for r in rows:
+        rnd = ROUNDS.get(str(r.get("game_type") or "").strip().upper())
+        if not rnd or str(r.get("season", "")).strip() != str(season):
+            continue
+        h, a = canonical("nfl", str(r.get("home_team", ""))), canonical("nfl", str(r.get("away_team", "")))
+        if not h or not a:
+            continue
+        hs, as_ = _num(r.get("home_score")), _num(r.get("away_score"))
+        done = hs is not None and as_ is not None and hs != as_
+        out[frozenset((h, a))] = {
+            "round": rnd, "date": str(r.get("gameday") or "")[:10], "home": h, "away": a, "site": str(r.get("stadium") or ""),
+            "done": done, "home_score": int(hs) if done else None, "away_score": int(as_) if done else None,
+            "winner": (h if hs > as_ else a) if done else None, "overtime": done and _num(r.get("overtime")) == 1}
+    return out
+
+
+def _sides(ways: list) -> dict:
+    """Who is certain to be in a game, over every way the games before it can go (``ways``: its (home, away) seeds in
+    each): the home and the away seed, None where it is not known yet; ``hosts``, whether the home side is certain to be
+    at home; and the seeds each open side can still be."""
+    homes, aways = {h for h, _a in ways}, {a for _h, a in ways}
+    home = next(iter(homes)) if len(homes) == 1 else None
+    away = next(iter(aways)) if len(aways) == 1 else None
+    hosts = home is not None
+    # Certain to play, not certain where: it takes the open side, and nobody is said to be at home.
+    for x in set.intersection(*({h, a} for h, a in ways)) - {home, away}:
+        home, away = (x, away) if home is None else (home, x)
+    known = {home, away} - {None}
+    rest = sorted({x for w in ways for x in w} - known)
+    return {"home": home, "away": away, "hosts": hosts,
+            "home_may": [] if home else rest if known else sorted(homes), "away_may": [] if away else rest if known else sorted(aways)}
+
+
+def playoff_bracket(field: dict, post: dict) -> dict:
+    """THE PLAYOFFS, ROUND BY ROUND: ``field`` is each conference's seven (seed, team), ``post`` the games
+    (`playoff_games`). Every round's games with their results, each winner in its next game, and the champion.
+
+    RESEEDED BY THE REAL RULE, AND NEVER GUESSED. The 1 seed hosts the lowest seed left and the other two winners meet at
+    the better one's, so one Wild Card result can say nothing of the next round or settle it (a 7 seed that wins goes to
+    the 1 seed whatever else happens). Every way the games left can go is tried, and a club is put in a game only when it
+    is there in all of them; ``home_may`` and ``away_may`` are the seeds an open side can still be. The Wild Card games
+    are in the order they are drawn: first the one whose winner meets the 1 seed (4 v 5 until that is known)."""
+    out: dict = {"set": True, "champion": None}
+    ends = []
+    for c in CONFERENCES:
+        team = {x["seed"]: x["team"] for x in field[c]}
+        code = {t: s for s, t in team.items()}
+
+        def game(gid, rnd, ways, frm):
+            x = _sides(ways)
+            h, a = team.get(x["home"]), team.get(x["away"])
+            known = post.get(frozenset((h, a))) if h and a else None
+            flip = bool(known) and known["home"] != h
+            hs, as_ = ("away_score", "home_score") if flip else ("home_score", "away_score")
+            return {"id": f"{c.lower()}-{gid}", "round": rnd, "conference": c, "home": h, "away": a, "home_seed": x["home"],
+                    "away_seed": x["away"], "hosts": x["hosts"], "neutral": False, "home_may": x["home_may"],
+                    "away_may": x["away_may"], "from": [f"{c.lower()}-{f}" for f in frm], "date": (known or {}).get("date", ""),
+                    "done": bool(known and known["done"]), "home_score": (known or {}).get(hs), "away_score": (known or {}).get(as_),
+                    "winner": (known or {}).get("winner"), "overtime": bool((known or {}).get("overtime"))}
+
+        def ends_of(games):
+            """The seeds that can win each: one once it is played."""
+            return [[code[g["winner"]]] if g["done"] else [g["home_seed"], g["away_seed"]] for g in games]
+        first = {pair: game(f"wc{pair[0]}", "wild_card", [pair], []) for pair in WILD_CARD}
+        ways = [reseeded((1, *won)) for won in itertools.product(*ends_of(first[p] for p in WILD_CARD))]
+        low = {w[0][1] for w in ways}
+        feeds = [p for p in WILD_CARD if low <= set(p)]
+        top = feeds[0] if feeds else WILD_CARD[-1]
+        rest = sorted((p for p in WILD_CARD if p != top), reverse=True)
+        if all(first[p]["done"] for p in rest):                     # the home side's own game stands first
+            rest.sort(key=lambda p: code[first[p]["winner"]])
+        div = [game("div1", "divisional", [w[0] for w in ways], [f"wc{p[0]}" for p in (feeds or WILD_CARD)]),
+               game("div2", "divisional", [w[1] for w in ways], [f"wc{p[0]}" for p in (rest if feeds else WILD_CARD)])]
+        # Each way the divisional round can go, by the way the Wild Card round did.
+        won = {frozenset((g["home_seed"], g["away_seed"])): code[g["winner"]] for g in div if g["done"]}
+        lasts = [tuple(sorted(x)) for w in ways
+                 for x in itertools.product(*([won[frozenset(g)]] if frozenset(g) in won else list(g) for g in w))]
+        fin = game("final", "championship", lasts, ["div1", "div2"])
+        out[c] = {"wild_card": [first[top], *(first[p] for p in rest)], "divisional": div, "championship": fin}
+        ends.append((fin["winner"], code.get(fin["winner"])))
+    (afc, s1), (nfc, s2) = ends
+    known = post.get(frozenset((afc, nfc))) if afc and nfc else None
+    score = lambda t: None if not known or not known["done"] else known["home_score" if known["home"] == t else "away_score"]  # noqa: E731
+    out["super_bowl"] = {
+        "id": "super-bowl", "round": "super_bowl", "home": afc, "away": nfc, "home_seed": s1, "away_seed": s2, "hosts": False,
+        "neutral": True, "home_may": [], "away_may": [], "from": ["afc-final", "nfc-final"], "date": (known or {}).get("date", ""),
+        "site": (known or {}).get("site", ""), "done": bool(known and known["done"]), "home_score": score(afc),
+        "away_score": score(nfc), "winner": (known or {}).get("winner"), "overtime": bool((known or {}).get("overtime"))}
+    out["champion"] = out["super_bowl"]["winner"]
+    return out
+
+
+def bracket_games(br: dict) -> list:
+    """Every game of a bracket, first to last."""
+    return [g for c in CONFERENCES for g in br[c]["wild_card"]] + [g for c in CONFERENCES for g in br[c]["divisional"]] \
+        + [br[c]["championship"] for c in CONFERENCES] + [br["super_bowl"]]
+
+
+def playoffs(rows: list, ratings: dict, today: str, season: int, sims: int = SIMS, seed_=None) -> dict:
+    """The file once the regular season is over: the fourteen and their bracket, our line on each game still to play, and
+    each club's chance to reach each round and win it all with every result so far kept. The keys the season's file has
+    keep their meaning, so what reads it (engine/stakes, the Futures page, Ask) needs no word of the change."""
+    rng = random.Random(seed_)
+    clubs = league()
+    teams, conf = [t for t, _c, _d in clubs], [c for _t, c, _d in clubs]
+    div = [f"{c} {d}" for _t, c, d in clubs]
+    idx = {t: i for i, t in enumerate(teams)}
+    net = [float(ratings.get(t, 0.0) or 0.0) for t in teams]
+    members = defaultdict(list)
+    for i, (_t, c, d) in enumerate(clubs):
+        members[(c, d)].append(i)
+    played, _left = schedule(rows, season)
+    base = _Table(len(teams), conf, div, net)
+    for g in played:
+        base.add(idx[g["home"]], idx[g["away"]], g["home_score"], g["away_score"])
+    now = seed(base, members)
+    place = {i: s for c in CONFERENCES for s, i in enumerate(now[c][0], 1)}
+    field, standings = _as_it_stands(base, now, teams, div, set(range(len(teams))) - set(place))
+    for c in CONFERENCES:
+        for x in field[c]["seeds"]:
+            x["why"] = x["why"].replace(" leader", " winner")               # the season is over: won, not led
+    post = playoff_games(rows, season)
+    br = playoff_bracket({c: field[c]["seeds"] for c in CONFERENCES}, post)
+    games = bracket_games(br)
+    last = max(g["date"] for g in played)
+    br["nights"] = {r: [str(_dt.date.fromisoformat(last) + _dt.timedelta(days=k)) for k in ks] for r, ks in NIGHTS.items()}
+
+    lines = {g["id"]: {"p_home": round(CL.shown(FU.win_prob("nfl", net[idx[g["home"]]], net[idx[g["away"]]], neutral=g["neutral"]), 1), 3)}
+             for g in games if g["home"] and g["away"] and not g["done"]}
+    won = {frozenset((idx[g["home"]], idx[g["away"]])): idx[g["winner"]] for g in games if g["done"]}
+    reach = {k: defaultdict(int) for k in ("divisional", "championship", "conference", "title")}
+    for _ in range(sims):
+        a, b = (_bracket(now[c][0], net, rng, won, reach) for c in CONFERENCES)
+        reach["conference"][a] += 1
+        reach["conference"][b] += 1
+        w = won.get(frozenset((a, b)))
+        if w is None:
+            w = a if rng.random() < FU.win_prob("nfl", net[a], net[b], neutral=True) else b
+        reach["title"][w] += 1
+    # A round a club has reached is certain, and one a beaten club had not is out of its reach; nothing else is either.
+    there = {"divisional": {field[c]["seeds"][0]["team"] for c in CONFERENCES}, "championship": set(), "conference": set(), "title": set()}
+    nxt = {"wild_card": "divisional", "divisional": "championship", "championship": "conference", "super_bowl": "title"}
+    beaten = set()
+    for g in games:
+        if g["done"]:
+            there[nxt[g["round"]]].add(g["winner"])
+            beaten |= {g["home"], g["away"]} - {g["winner"]}
+    chances, settled = {}, {}
+    for i, t in enumerate(teams):
+        s = place.get(i)
+        settled[t] = ({"in": True, "division" if s <= CL.CHAMPS else "no_division": True, "top" if s == 1 else "no_top": True, "seed": s}
+                      if s else {"out": True, "no_division": True, "no_top": True})
+        chances[t] = {"playoffs": float(bool(s)), "division": float(bool(s) and s <= CL.CHAMPS), "bye": float(s == 1), "seed": s,
+                      **{k: CL.shown(reach[k][i], sims, t in there[k], not s or (t in beaten and t not in there[k])) for k in reach}}
+    return {
+        "sport": "nfl", "season": int(season), "date": today, "week": None, "sims": sims,
+        "format": {"berths": BERTHS, "byes": 1, "wild_card": [list(x) for x in WILD_CARD]},
+        "today": field, "standings": standings, "settled": settled, "clinch": {"week": None, "rows": []},
+        "teams": sorted(({"team": t, "conference": conf[i], "division": div[i], "record": base.record(i)} for i, t in enumerate(teams)),
+                        key=lambda r: (-chances[r["team"]]["title"], chances[r["team"]]["seed"] or 99, r["team"])),
+        "games_played": len(played), "games_left": 0, "tiebreakers": TIEBREAKERS, "bracket": br,
+        # THE MODEL'S HALF — paid (gate.PAID_KEYS_BY_FILE["nfl_race.json"]).
+        "bracket_lines": lines, "chances": chances, "remaining": {}, "swing": [],
+    }
+
+
 def publish(day: _dt.date, out_path: str = "web/data/nfl_race.json") -> str:
     """Build the race off the futures board's ratings and the schedule, and
-    write it through the gate. Returns the build-log line. From the first
-    week of the season to the last regular-season game; nothing else."""
+    write it through the gate. Returns the build-log line. From the season's
+    first results to its last regular game the race; from there to the Super
+    Bowl the playoffs (`playoffs`), which stay up, champion and all, until
+    the next season has results of its own."""
     from pathlib import Path
     from . import gate
     from .db import connect
@@ -698,13 +905,13 @@ def publish(day: _dt.date, out_path: str = "web/data/nfl_race.json") -> str:
     try:
         rows = landed(load_schedules(), conn, season)
         played, left = schedule(rows, season)
-        ratings, prior_share, _n = blended_ratings(conn, "nfl", season) if played and left else ({}, 0.0, 0)
+        ratings, prior_share, _n = blended_ratings(conn, "nfl", season) if played else ({}, 0.0, 0)
     finally:
         conn.close()
-    if not left:
-        return "NFL playoff race: no regular-season games left, not built"
     if not played:
         return "NFL playoff race: no games played yet, not built"
+    if not left:
+        return _publish_playoffs(rows, played, ratings, prior_share, day, season, Path(out_path))
     # PLAYED OUT AGAIN ONLY WHEN SOMETHING IT READS HAS MOVED (engine/
     # racecache): a score, a game left, a rating, the day, or this code.
     from . import racecache
@@ -731,3 +938,25 @@ def publish(day: _dt.date, out_path: str = "web/data/nfl_race.json") -> str:
                     if out["today"][c]["seeds"])
     return (f"NFL playoff race: week {out['week']}, {out['games_left']} games left, "
             f"{out['sims']:,} seasons played out — today {top}")
+
+
+def _publish_playoffs(rows, played, ratings, prior_share, day, season, p) -> str:
+    """The playoffs' file, built again when a result, a date, a rating or the day moves; once there is a champion nothing
+    does, so the last bracket and the day it was built stand."""
+    from . import gate, racecache
+    post = sorted(playoff_games(rows, season).values(), key=lambda g: (g["date"], g["home"]))
+    over = any(g["round"] == "super_bowl" and g["done"] for g in post)
+    inputs = racecache.key("nfl playoffs", SIMS, season, played, post, *(() if over else (day.isoformat(), ratings, prior_share)),
+                           racecache.source_of(__file__), racecache.source_of(CL.__file__))
+    held = racecache.kept(p, inputs)
+    if held:
+        return f"NFL playoffs: no result, date or rating has moved since {str(held['generated_at'])[:16].replace('T', ' ')} — kept"
+    out = playoffs(rows, ratings, day.isoformat(), season)
+    out["prior_share"], out["inputs"] = prior_share, inputs
+    out["generated_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    gate.publish(out, p, p.name)
+    games = bracket_games(out["bracket"])
+    won = out["bracket"]["champion"]
+    return (f"NFL playoffs: {sum(g['done'] for g in games)} of {len(games)} games played"
+            + (f", {won} won the Super Bowl" if won else f", {out['sims']:,} brackets played out"))

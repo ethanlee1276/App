@@ -333,7 +333,7 @@ GEOMETRY = """() => {
   const cut = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who b, #race-body .rc-bk-live .rc-bk-who b')].filter((b) => b.closest('.rc-bk-who') && seen(b.closest('.rc-bk-who'))
     && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent);
   // A club reads "4 CAR" on both sides, never "CAR4" where the NFC is turned.
-  const turned = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who')].filter((w) => seen(w)).filter((w) => {
+  const turned = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who, #race-body .rc-bk-last .rc-bk-who')].filter((w) => seen(w)).filter((w) => {
     const n = w.querySelector('.rc-bk-seed'), t = [...w.querySelectorAll('.rc-bk-nm, .rc-bk-ab')].find(seen);
     return n && t && n.getBoundingClientRect().left > t.getBoundingClientRect().left; }).map((w) => w.textContent);
   // The last game's middle, the three parts top to bottom, and any note that runs past its game.
@@ -374,6 +374,12 @@ def _playoff_on():
     return out
 
 
+def _nfl_playoffs_on():
+    """The NFL's own bracket with eight of last season's thirteen playoff games played."""
+    import importlib
+    return importlib.import_module("test_the_nfl_playoff_bracket")._at(2025, 8, sims=1500)
+
+
 def _browser():
     from playwright.sync_api import sync_playwright
     import rendercheck
@@ -388,7 +394,8 @@ def _browser():
                 kw["executable_path"] = "/opt/pw-browsers/chromium"
             browser = pw.chromium.launch(**kw)
             try:
-                for what, name, payload in (("nfl", "nfl_race.json", nfl), ("cfb", "cfp_race.json", cfp),
+                for what, name, payload in (("nfl", "nfl_race.json", nfl), ("nfl on", "nfl_race.json", _nfl_playoffs_on()),
+                                            ("cfb", "cfp_race.json", cfp),
                                             ("cfb on", "cfp_race.json", _playoff_on())):
                     sport = what.split()[0]
                     for width in WIDTHS:
@@ -432,10 +439,20 @@ def test_in_a_browser_each_game_sits_level_with_its_feeders_and_every_round_can_
         assert not g["wide"], f"{sport} at {width}px: the page scrolls sideways"
         assert all(g["swipe"]), f"{sport} at {width}px: a round no one can swipe to"
     for width in WIDTHS:
-        for wc, div, title in got[("nfl", width)]["cols"]:
-            assert len(wc) == 4 and len(div) == 2 and len(title) == 1
-            assert _level(wc[0], div[0], wc[1]) and _level(wc[2], div[1], wc[3]), (width, wc, div)
-            assert _level(div[0], title[0], div[1]), (width, div, title)
+        for what in ("nfl", "nfl on"):
+            for wc, div, title in got[(what, width)]["cols"]:
+                assert len(wc) == 4 and len(div) == 2 and len(title) == 1
+                assert _level(wc[0], div[0], wc[1]) and _level(wc[2], div[1], wc[3]), (what, width, wc, div)
+                assert _level(div[0], title[0], div[1]), (what, width, div, title)
+        # The NFL's playoffs with results in them: the Super Bowl between the two title games where the conferences face
+        # each other, and under both, last, where they do not; no name or note cut, no side turned round.
+        g = got[("nfl on", width)]
+        afc, cup, nfc = g["tall"]
+        if width >= 1000:
+            assert g["dir"] == "rtl" and all(_level(c[2][0], g["fin"]) for c in g["cols"]), (width, g["fin"], g["cols"])
+        else:
+            assert afc[1] <= nfc[0] + 1 and nfc[1] <= cup[0] + 1, (width, g["tall"])
+        assert not g["cut"] and not g["notes"] and not g["turned"], (width, g["cut"], g["notes"], g["turned"])
         # College football's two halves, before selection day and while it is being played: each first-round game
         # level with the bye seed's its winner goes to, no name and no note cut. The last game is level with the
         # middle of the two semifinals beside it, or, on a phone, between the two halves.

@@ -15,7 +15,9 @@ Sunday games that swing it" — "do all of them". What these hold:
     priced off the Futures page's own win chance, and the swing games are
     next week's, each with the clubs it moves;
   * the standings and the seeds are free, the chances, games left and swing
-    games paid; the NFL build writes the file and the page reads it.
+    games paid; the NFL build writes the file and the page reads it;
+  * with no game left to play there is no race: from there the file is the
+    playoff bracket (tests/test_the_nfl_playoff_bracket.py).
 
 Run directly: `python3 tests/test_the_nfl_playoff_race.py`
 """
@@ -142,7 +144,8 @@ def test_the_season_played_out_adds_up_and_prices_with_the_futures_page():
 
 def test_the_model_half_is_paid_and_the_facts_are_free():
     out = R.build(_season(), {}, "2026-10-15", season=2026, sims=300, seed_=1)
-    assert gate.PAID_KEYS_BY_FILE["nfl_race.json"] == ("chances", "remaining", "swing")
+    # …and, since 29 December 2026, our line on each playoff game still to play (tests/test_the_nfl_playoff_bracket.py).
+    assert gate.PAID_KEYS_BY_FILE["nfl_race.json"] == ("chances", "remaining", "swing", "bracket_lines")
     assert "nfl_race.json" in gate.KNOWN_BOARDS and "nfl_race.json" in gate.MIXED_FILES
     pub = gate.redact(out, "nfl_race.json")
     assert not pub.get("chances") and not pub.get("remaining") and not pub.get("swing")
@@ -158,7 +161,7 @@ def test_the_nfl_build_writes_it_and_the_page_reads_it():
     assert "  nfl: [], mlb: [\"race\"]," in app
 
 
-def test_out_of_season_it_is_not_built():
+def test_with_no_game_left_there_is_no_race():
     rows = [r for r in _season() if r["home_score"]]
     assert R.schedule(rows, 2026)[1] == []
 

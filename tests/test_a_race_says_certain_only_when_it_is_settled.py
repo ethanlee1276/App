@@ -324,7 +324,7 @@ def test_the_page_never_rounds_a_chance_up_to_certain():
     for (let i = 0; i <= 1000; i += 1) out.push([i, rcPct(i / 1000), rcSeedsHTML([i / 1000, 0, 0, 0, 0, 0, 0])]);
     console.log(JSON.stringify(out));
     """
-    done = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    done = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr[-2000:]
     for i, said, cells in json.loads(done.stdout):
         assert (said == "100%") == (i == 1000) and (said == "0%") == (i == 0), (i, said)
