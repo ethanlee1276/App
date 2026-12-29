@@ -196,7 +196,7 @@ def tickets(sport: str, game: dict, legs: list, books=None, held: dict | None = 
 
 
 #: Said on a ticket with an over and an under in it, where a ticket says what game it needs.
-ANY_GAME = "any script, as its overs and its unders do not need different games"
+ANY_GAME = "any kind of game: its overs and its unders do not pull against each other"
 
 
 def _ticket(sport: str, game: dict, legs: list, pool: list) -> dict | None:
