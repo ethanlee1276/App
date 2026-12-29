@@ -236,6 +236,13 @@ def test_a_games_page_brings_it_when_the_replay_is_opened():
         after = page.evaluate("Math.round(document.querySelector('.gp-sim-viz').getBoundingClientRect().height)")
         assert len(asked) == 1 and abs(after - held) <= 2, (asked, held, after)
         assert not page.evaluate("!!document.querySelector('[data-chart-room=held]')")
+        # Each chart as wide as its own box, turned over and back too: the dial was drawn 27 px wider than its card, off the
+        # middle, and 200 px wider once the phone had been on its side (the column kept the width of what stood in it).
+        wide = """[...document.querySelectorAll('.gp-sim-gauge, .gp-sim-hist')].every((e) => Math.abs(
+          e.querySelector('canvas').getBoundingClientRect().width - e.getBoundingClientRect().width) < 2)"""
+        for w, h in ((390, 844), (844, 390), (390, 844)):
+            page.set_viewport_size({"width": w, "height": h})
+            assert _until(page, wide, ms=2500), (w, page.evaluate(LOOK))
     _run(f"?sport=nfl#game/{slug}", {"recommendations": json.dumps(board, default=str)}, act, slow=.6)
     # …and where a closed fold's charts have no width, so nothing can watch them, and no other chart stands on the page: then
     # opening the fold is what asks.
