@@ -5366,13 +5366,6 @@ body.has-rail .shell {
 .rv-early b { color: var(--text); }
 .rv-from { margin: 4px 0 12px; font-size: var(--fs-sm); color: var(--text-mute); }
 
-/* The money/paper sentence. Quieter than `.rv-early`, which is a warning
-   with a panel behind it — this is not a caveat, it is the SCOPE of the
-   number above it, and a reader who is not asking should skim past. */
-.rv-split { margin: 14px 0 0; color: var(--text-body);
-  font-size: var(--fs-sm); line-height: var(--lh-snug);
-  max-width: var(--measure-wide); }
-.rv-split b { color: var(--text); font-weight: 700; }
 
 /* v5: THE TWO BOOKS UNDER THE ONE NUMBER (verdictBooksHTML). The tiles
    above are the pooled book; these are each book's own line, diagram
@@ -10282,6 +10275,13 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
 /* A live bet's standing, at the right of its row, wraps before it takes the bet's own room (28 December 2026: kept on one
    line it left the bet a column 27 px wide on a phone, one letter to a line). */
 .lv-st { flex: none; max-width: 40%; text-align: right; }
+.lv-sub { display: block; color: var(--text-mute); font-size: var(--fs-xs); }
+/* On a phone it stands under the bet: beside it, it left the bet 150 px of 350. */
+@media (max-width: 560px) {
+  .rec-row.line:has(> .lv-st) { flex-wrap: wrap; }
+  .lv-st { flex: 1 0 100%; max-width: none; padding-left: 58px; text-align: left; }
+  .lv-sub { display: inline; margin-left: 4px; }
+}
 /* THE PAGE HOLDS A SCREEN BEFORE ITS DATA LANDS, at every width (the December audit's sweep): on phones since the
    first-screen work, and from 8 December on tablets and desktops too, where the footer started on screen and was
    pushed down as the board arrived, a layout shift of 0.13 to 0.42 on nearly every page at 768 px and up. */

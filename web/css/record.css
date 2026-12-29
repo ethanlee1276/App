@@ -615,3 +615,10 @@
   .rec-scopes ~ .subnav-wrap .subnav-btn { flex: 1 0 auto; min-height: 36px; padding: 6px 2px; font-size: min(3.1vw, var(--fs-sm)); text-align: center; }
   .rec-scopes ~ .subnav-wrap .subnav-hint { display: none; }
 }
+/* The money/paper sentence. Quieter than `.rv-early`, which is a warning
+   with a panel behind it — this is not a caveat, it is the SCOPE of the
+   number above it, and a reader who is not asking should skim past. */
+.rv-split { margin: 14px 0 0; color: var(--text-body);
+  font-size: var(--fs-sm); line-height: var(--lh-snug);
+  max-width: var(--measure-wide); }
+.rv-split b { color: var(--text); font-weight: 700; }
