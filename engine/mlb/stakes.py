@@ -29,6 +29,11 @@ five innings (15 outs) and through six (18), as it was and as it was due, in bot
     bats in their club's first ten games, two or more total bases: 18-23 .358, due .375 (12,158); 24-26 .341, due .369
     (7,627). Home runs .112, due .125. Every other game .370, due .373.
 
+    starters in their club's first ten games, through six innings (worked out apart, on the same files, by the check of
+    this work): 18-23 .323, due .418 (1,470 starts); 24-26 .330, due .396 (874). Games 11 to 15: within two points. The
+    same check put the clinched at .270 (due .435), those out of it at .293 (.352) and the playoffs from 2023 at .466
+    (.708) through five innings.
+
 FLAT OR TOO SMALL TO SAY: August after the trade deadline (within a point and a half on outs); a clinched club's bats
 (-0.6 to -1.1 points of a hit); strikeouts in the last week for clubs not clinched. A club out of it before its last seven
 games gives its starters 5 to 8 points less too, but only 193 such starts in 2024 to 2026 say so.
@@ -48,6 +53,9 @@ LAST, FIRST = 7, 10
 SHORT = {"clinched": (.27, .43), "out": (.31, .38)}
 PLAYOFFS = (.48, .68)                # five innings, 2023 to 2026
 COLD = (.35, .37)                    # two or more total bases, a club's first ten games
+EARLY = (.33, .41)                   # six innings, a club's first ten games
+#: A kept copy of the league's table older than this many seconds says nothing of tonight.
+OLD_S = 20 * 3600
 
 
 def standing(rows: list, group) -> dict:
@@ -71,25 +79,48 @@ def standing(rows: list, group) -> dict:
     return out
 
 
-def report(conn, day: str, games: list) -> dict:
+def _table(season: int, day: str) -> list:
+    """The league's own regular-season table ([{"team", "wins", "games"}]), or [] when what is on file is older than
+    yesterday. NEVER our own count of the finals on file: they hold spring training too (about thirty games a club), so a
+    club read "clinched, 7 games left" in the middle of August and its first ten games were over before opening day."""
+    import time
+    from ..sources import fetch as F, leaguestandings
+    rows = leaguestandings.fetch("mlb", season)
+    kept = F._cache_path(f"standings_mlb_{season}.json")
+    if kept.exists() and time.time() - kept.stat().st_mtime > OLD_S:      # (the reader gives an old copy when no answer comes)
+        return []
+    return [{"team": r["team"], "wins": r["wins"], "games": r["wins"] + r["losses"]} for r in rows]
+
+
+def report(day: str, games: list, table=None, dates=None) -> dict:
     """{"AWAY@HOME": {"stakes": {"playoffs": True} or {club: `standing`}}} for the game reports, the games with something
-    to say alone. {} for a day the table cannot speak for (no finals stored of this season)."""
-    from .. import divisions, playoffs, standings
+    to say alone. ``table(season, day)`` and ``dates(season)`` read the league's table and calendar."""
+    from .. import divisions, playoffs
+    from ..sources.fetch import DataUnavailable
     day, out = str(day)[:10], {}
     season = int(day[:4])
-    after = playoffs.is_postseason("mlb", season, day)
-    rows = [] if after else list(standings.team_rows(standings.compute(conn, "mlb", season, today=day)))
+    try:
+        if dates is None:
+            from .sources.mlbstats import season_dates as dates
+        when = dates(season) or {}
+    except DataUnavailable:                                   # (the site's usual dates stand in, as on the Standings page)
+        when = {}
+    opens, october = when.get("regular_start"), when.get("post_start") or str(playoffs.post_start("mlb", season))
+    after = day >= october
+    rows = [] if after or (opens and day < opens) else (table or _table)(season, day)
     # A table that lacks a club, or a league's games, proves nothing: thirty clubs, each within a few games of the rest.
     whole = len(rows) == 30 and min(r["games"] for r in rows) >= max(r["games"] for r in rows) - 6
-    table = standing(rows, lambda t: divisions.group_of("mlb", t)) if whole else {}
+    stand = standing(rows, lambda t: divisions.group_of("mlb", t)) if whole else {}
+    # A club yet to play is in its first ten games only once the season has opened.
+    early = lambda s: s["played"] < FIRST and bool(opens or s["played"])      # noqa: E731
     for g in games or []:
         key = f"{g.get('away')}@{g.get('home')}"
         if after:
             out[key] = {"stakes": {"playoffs": True}}
             continue
-        got = {t: table[divisions.canonical("mlb", t)] for t in (g.get("away"), g.get("home"))
-               if divisions.canonical("mlb", t) in table}
-        got = {t: s for t, s in got.items() if (0 < s["left"] <= LAST and s["state"] != "open") or s["played"] < FIRST}
+        got = {t: stand[divisions.canonical("mlb", t)] for t in (g.get("away"), g.get("home"))
+               if divisions.canonical("mlb", t) in stand}
+        got = {t: s for t, s in got.items() if (0 < s["left"] <= LAST and s["state"] != "open") or early(s)}
         if got:
             out[key] = {"stakes": got}
     return out
@@ -106,7 +137,7 @@ def lines(said: dict | None, name, many) -> list:
     if said.get("playoffs"):
         return ["Starters come out early in the playoffs. From 2023 to 2026 they got through five innings "
                 f"{_pct(PLAYOFFS[0])} of the time, where their own numbers said {_pct(PLAYOFFS[1])}."]
-    out, cold = [], False
+    out, cold, told = [], False, set()
     for t, s in said.items():
         if s["played"] < FIRST:
             cold = True
@@ -117,10 +148,14 @@ def lines(said: dict | None, name, many) -> list:
         what = {"out": f"{who} can no longer make the playoffs", "first": f"{who} {has} won the division",
                 "in": f"{who} {has} clinched a playoff place"}[s["state"]]
         got, due = SHORT[kind]
-        out.append(f"{what[:1].upper()}{what[1:]}, with {when} left. Teams like that pull their starters early in the last week. "
-                   f"{_pct(got)} got through six innings, where their own numbers said {_pct(due)}.")
+        out.append(f"{what[:1].upper()}{what[1:]}, with {when} left. " + (
+            "The same goes for their starter." if kind in told else
+            "Teams like that pull their starters early in the last week. "
+            f"{_pct(got)} got through six innings, where their own numbers said {_pct(due)}."))
+        told.add(kind)
     if cold:
-        out.append("Bats are a little cold in a team's first ten games. "
-                   f"{_pct(COLD[0])} of starting hitters had two or more total bases, where their own numbers said "
-                   f"{_pct(COLD[1])}.")
+        out.append("Starters are held back in a team's first ten games. "
+                   f"{_pct(EARLY[0])} got through six innings, where their own numbers said {_pct(EARLY[1])}. "
+                   f"Bats are a little cold too: {_pct(COLD[0])} of starting hitters had two or more total bases, where "
+                   f"their own numbers said {_pct(COLD[1])}.")
     return out

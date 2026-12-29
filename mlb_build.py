@@ -1012,11 +1012,8 @@ def main() -> None:
         # first ten games. Words for the reports alone; no number and no pick moves.
         _when = {}
         try:
-            from engine import db as _sdb
             from engine.mlb import stakes as _stk
-            _sc = _sdb.connect()
-            _when = _stk.report(_sc, args.date, result.get("games") or [])
-            _sc.close()
+            _when = _stk.report(args.date, result.get("games") or [])
         except Exception as _skx:                                 # noqa: BLE001
             print(f"  ⚠️  the reports' season words skipped: {_skx}")
         print(f"  {_lgr.attach(result, 'mlb', meta=_when, out=args.out)}")

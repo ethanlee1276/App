@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from engine import db, divisions, leaguereport                      # noqa: E402
+from engine import divisions, leaguereport                          # noqa: E402
 from engine.mlb import stakes                                       # noqa: E402
 
 CLUBS = sorted(divisions.MLB)
@@ -59,44 +59,69 @@ def test_clinched_and_out_hold_however_the_games_left_go():
     assert min(seen.values()) > 20, seen
 
 
-def _season(conn, day, left, wins):
-    """Finals that give each club ``wins`` of its 162 - left games before ``day``: every game against a team of no league."""
-    import datetime as dt
-    rows, start = [], dt.date(2027, 3, 28)
-    for t in CLUBS:
-        for i in range(162 - left):
-            d = (start + dt.timedelta(days=i)).isoformat()
-            rows.append({"sport": "mlb", "season": 2027, "period": d, "date": d, "game_id": f"{t}-{i}", "home": t,
-                         "away": "ZZZ", "home_score": 5.0 if i < wins[t] else 2.0, "away_score": 3.0, "total": 8.5,
-                         "spread": 0.0})
-    db.upsert_games(conn, rows)
-    conn.commit()
+DATES = {"regular_start": "2027-03-25", "post_start": "2027-09-28"}
 
 
-def test_the_reports_words_come_off_the_stored_finals():
-    from engine import standings
-    conn = db.connect(Path(tempfile.mkdtemp()) / "h.db")
-    wins = {t: 80 for t in CLUBS}
-    lad, sf = "LAD", "SF"
-    wins[lad], wins[sf] = 105, 52
-    keep = standings.compute
-    # The finals of a real season are 30 clubs' own; the made-up opponent is taken out of the table here.
-    _season(conn, "2027-09-10", 4, wins)
+def _rows(left, wins):
+    return [{"team": t, "wins": wins[t], "games": 162 - left} for t in CLUBS]
 
-    def table(*a, **k):
-        got = keep(*a, **k)
-        got["groups"] = [dict(g, teams=[r for r in g["teams"] if r["team"] in divisions.MLB]) for g in got["groups"]]
-        return got
-    standings.compute = table
-    try:
-        got = stakes.report(conn, "2027-09-20", [{"away": sf, "home": lad}, {"away": "NYY", "home": "BOS"}])
-        oct_ = stakes.report(conn, "2027-10-15", [{"away": sf, "home": lad}])
-    finally:
-        standings.compute = keep
+
+def _wins():
+    return dict({t: 80 for t in CLUBS}, LAD=105, SF=52)
+
+
+def _said(day, games, rows, dates=DATES):
+    return stakes.report(day, games, table=lambda season, d: rows, dates=lambda season: dates)
+
+
+def test_the_reports_words_come_off_the_leagues_table():
+    games = [{"away": "SF", "home": "LAD"}, {"away": "NYY", "home": "BOS"}]
+    got = _said("2027-09-20", games, _rows(4, _wins()))
     assert set(got) == {"SF@LAD"}, "a game between two clubs still in it says nothing"
     s = got["SF@LAD"]["stakes"]
-    assert (s[lad]["state"], s[sf]["state"], s[lad]["left"]) == ("first", "out", 4), s
-    assert oct_ == {"SF@LAD": {"stakes": {"playoffs": True}}}
+    assert (s["LAD"]["state"], s["SF"]["state"], s["LAD"]["left"]) == ("first", "out", 4), s
+    assert _said("2027-08-15", games, _rows(37, _wins())) == {}, "37 games left is not the last week"
+    assert _said("2027-09-20", games, _rows(4, _wins())[:29]) == {}, "a table short of a club proves nothing"
+
+
+def test_the_playoffs_start_when_the_league_says():
+    g = [{"away": "SF", "home": "LAD"}]
+    oct_ = {"SF@LAD": {"stakes": {"playoffs": True}}}
+    assert _said("2027-09-28", g, []) == oct_, "the league's own first day"
+    assert _said("2027-10-02", g, [], {}) == oct_, "no calendar: the usual date"
+
+
+def test_a_clubs_first_ten_games_start_on_opening_day():
+    g, none = [{"away": "SF", "home": "LAD"}], [{"team": t, "wins": 0, "games": 0} for t in CLUBS]
+    first = _said("2027-03-25", g, none)["SF@LAD"]["stakes"]
+    assert set(first) == {"SF", "LAD"} and first["SF"]["played"] == 0, first
+    assert _said("2027-03-20", g, none) == {}, "spring training is not the season"
+    assert _said("2027-03-20", g, none, {}) == {}, "no calendar and nothing played: nothing said"
+    ten = [{"team": t, "wins": 5, "games": 10} for t in CLUBS]
+    assert _said("2027-04-05", g, ten) == {}, "the eleventh game is like any other"
+
+
+def test_spring_finals_and_an_old_copy_never_count():
+    """The finals on file hold spring training too (engine/db.coverage_gaps says so), so the table is the league's; and
+    a copy of it kept from two days ago says nothing of tonight."""
+    import os
+    import time
+    from engine.sources import fetch as F, leaguestandings as L
+    d = Path(tempfile.mkdtemp())
+    keep = (F.CACHE_DIR, L.fetch)
+    F.CACHE_DIR = d
+    asked = []
+    L.fetch = lambda sport, season: asked.append((sport, season)) or [{"team": "LAD", "wins": 3, "losses": 1}]
+    try:
+        assert stakes._table(2027, "2027-04-01") == [{"team": "LAD", "wins": 3, "games": 4}]
+        assert asked == [("mlb", 2027)]
+        kept = d / "standings_mlb_2027.json"
+        kept.write_text("{}", encoding="utf-8")
+        assert stakes._table(2027, "2027-04-01"), "a copy of this hour is good"
+        os.utime(kept, (time.time() - 2 * 86400,) * 2)
+        assert stakes._table(2027, "2027-04-01") == []
+    finally:
+        F.CACHE_DIR, L.fetch = keep
 
 
 def _short(said):
@@ -112,9 +137,12 @@ def test_the_report_says_it_and_says_nothing_the_rest_of_the_year():
     assert "The Giants can no longer make the playoffs, with one game left." in text
     assert "Starters come out early in the playoffs." in _short({"stakes": {"playoffs": True}})
     cold = _short({"stakes": {t: {"state": "open", "left": 156, "played": 6} for t in ("SF", "LAD")}})
-    assert cold.count("Bats are a little cold") == 1
+    assert cold.count("Bats are a little cold") == 1 and cold.count("Starters are held back in a team's first ten games") == 1
+    both = _short({"stakes": {t: {"state": "in", "left": 2, "played": 160} for t in ("SF", "LAD")}})
+    assert both.count("have clinched a playoff place, with 2 games left.") == 2, both[:800]
+    assert both.count("pull their starters early") == 1 and "The same goes for their starter." in both, "said once"
     plain = _short({})
-    assert "pull their starters" not in plain and "Bats are a little cold" not in plain
+    assert "pull their starters" not in plain and "Bats are a little cold" not in plain and "held back" not in plain
 
 
 def test_the_build_hands_it_to_the_reports():
