@@ -1497,14 +1497,14 @@ def _name_every_pull(root) -> bool:
         return False
 
 
-def event_pulls(sport: str, since: float | None = None, cache_dir=None) -> list:
-    """The paths of a league's cached event pulls, off their names' own folder; with ``since`` (epoch seconds), those
-    named at or after it (a pull is never newer than its name). The whole cache is listed on the first call on a box,
-    and on every call only where the names cannot be kept. A folder given by hand is listed as it stands: only
-    `_request` leaves names, and it writes to the fetch cache alone."""
+def event_pulls(sport: str, since: float | None = None, cache_dir=None, event_id: str = "") -> list:
+    """The paths of a league's cached event pulls (``event_id``: that event's), off their names' own folder; with
+    ``since`` (epoch seconds), those named at or after it (a pull is never newer than its name). The whole cache is
+    listed on the first call on a box, and on every call only where the names cannot be kept. A folder given by hand
+    is listed as it stands: only `_request` leaves names, and it writes to the fetch cache alone."""
     root = Path(cache_dir) if cache_dir else CACHE_DIR
     folder = root / PULLS_DIR
-    head = f"{EVENT_PULL}{sport}_"
+    head = f"{EVENT_PULL}{sport}_" + (f"{event_id}_" if event_id else "")
     out = []
     try:
         named = not cache_dir and (((folder / PULLS_NAMED).exists() and os.access(folder, os.W_OK))
@@ -1543,13 +1543,13 @@ def newest_event_cache(event_id: str, sport: str = "nfl"):
     for the markets it carries. Serve the newest one; the markets it
     lacks stay unpriced until the next paid pull, and the file's own
     age dates it (see `apply_odds_to_slate`).
+
+    FOUND BY NAME (29 December 2026, `event_pulls`). A cached rebuild asks this for every game on its slate it never
+    bought, and each ask listed the whole paid cache to say there was nothing: on a night with most of the games
+    unbought, once a game, every build.
     """
     best = None
-    try:
-        candidates = list(CACHE_DIR.glob(f"odds_event_{sport}_{event_id}_*.json"))
-    except OSError:
-        candidates = []
-    for path in candidates:
+    for path in event_pulls(sport, event_id=event_id):
         try:
             mtime = path.stat().st_mtime
         except OSError:

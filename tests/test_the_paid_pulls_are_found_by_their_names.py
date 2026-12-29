@@ -9,6 +9,7 @@ hold:
   * the cache is listed once on a box, to name the pulls bought before, and never again;
   * the count is the one a listing gives: after a new pull, a second pull of a game, a pull with other markets;
   * a pull whose name could not be left, or a folder we may not write to, is listed the old way, so none is missed;
+  * a cached board looks for the games it never bought by name too, not once through the whole cache for each;
   * and only recent pulls are looked at, by their names' own dates.
 
 Run directly: `python3 tests/test_the_paid_pulls_are_found_by_their_names.py`
@@ -218,6 +219,71 @@ def test_the_names_are_dated_as_the_pulls_and_only_event_pulls_have_one():
         O._name_pull("odds_board_cbb.json")
         O._name_pull("odds_slip_event_cbb_e9_aa.json")
         assert len(list((box.cache / O.PULLS_DIR).iterdir())) == 5
+
+
+def _listed_lookup(event_id, sport="nfl"):
+    """The newest pull of an event off a listing of the whole cache, as it was looked for before."""
+    best = None
+    for path in O.CACHE_DIR.glob(f"odds_event_{sport}_{event_id}_*.json"):
+        mtime = path.stat().st_mtime
+        if best is None or mtime > best[0]:
+            best = (mtime, path)
+    payload = O._read_cached_json(best[1]) if best else None
+    return (best[1], payload) if payload is not None else (None, None)
+
+
+def _slate():
+    from engine.data_loader import Slate
+    from engine.models import DefenseProfile, Game, Team, Weather
+    pairs = [("GB", "CHI"), ("KC", "DEN"), ("BUF", "MIA"), ("SEA", "SF")]
+    teams = {t: Team(t, t, DefenseProfile(t)) for pair in pairs for t in pair}
+    return Slate(date="2026-W17", teams=teams, props=[],
+                 games=[Game(home=h, away=a, weather=Weather(dome=False), spread=-2.5, total=47.0) for h, a in pairs])
+
+
+def test_a_cached_board_looks_for_the_games_it_never_bought_by_name():
+    """One game bought with today's request, one with an older one, two never bought."""
+    names = {"e1": ("Green Bay Packers", "Chicago Bears"), "e2": ("Kansas City Chiefs", "Denver Broncos"),
+             "e3": ("Buffalo Bills", "Miami Dolphins"), "e4": ("Seattle Seahawks", "San Francisco 49ers")}
+    events = [{"id": e, "home_team": h, "away_team": a} for e, (h, a) in names.items()]
+
+    def bought(e, price):
+        h, a = names[e]
+        return {**events[int(e[1]) - 1], "bookmakers": [{"key": "fanduel", "title": "FanDuel", "markets": [
+            {"key": "h2h", "outcomes": [{"name": h, "price": -price}, {"name": a, "price": price - 20}]}]}]}
+    keep = O.list_events, O.newest_event_cache
+
+    def board(lookup=None):
+        slate = _slate()
+        O.list_events = lambda key, ttl=300, sport="nfl", cache_only=False: events
+        O.newest_event_cache = lookup or keep[1]
+        LISTED.clear()
+        WATCH[0] = True
+        try:
+            res = O.apply_odds_to_slate(slate, api_key="k", sport="nfl", cache_only=True)
+        finally:
+            WATCH[0] = False
+            O.list_events, O.newest_event_cache = keep
+        return ([(g.home, g.away, g.home_ml, g.away_ml) for g in slate.games],
+                (res.events_used, res.name_fallback, res.cache_misses, res.alt_fallback, res.matched),
+                sum(1 for p in LISTED if Path(p) == O.CACHE_DIR))
+    with _Box() as box:
+        cfg = O.SPORT_CONFIG["nfl"]
+        today = (list(cfg["markets"]) + list(cfg["scorers"]) + list(cfg["alternates"]) + ["h2h", "totals", "spreads"])
+        box.before(O.event_cache_name("e1", today, O.DEFAULT_BOOKS, "nfl"), bought("e1", 150), 1)
+        box.before(O.event_cache_name("e2", ["player_rush_yds", "h2h"], O.DEFAULT_BOOKS, "nfl"), bought("e2", 210), 9)
+        box.before(O.event_cache_name("e2", ["player_pass_yds", "h2h"], O.DEFAULT_BOOKS, "nfl"), bought("e2", 220), 2)
+        old = board(_listed_lookup)
+        assert old[1][:3] == (2, 1, 2) and old[0][:2] == [("GB", "CHI", -150, 130), ("KC", "DEN", -220, 200)], old
+        first = board()
+        assert first[:2] == old[:2] and first[2] <= 1, (first, old)
+        again = board()
+        assert again[:2] == old[:2] and again[2] == 0, (again[2], "a listing of the paid cache a game never bought")
+        # Bought since: found at once, under whatever it asked for.
+        box.buy("nfl", "e3", bought("e3", 180), ["player_receptions", "h2h"])
+        now = board()
+        assert now[:2] == board(_listed_lookup)[:2] and now[2] == 0 and now[1][:3] == (3, 2, 1), now
+        assert O.newest_event_cache("e", "nfl") == (None, None), "another event's pull is never this one's"
 
 
 def test_every_event_pull_is_written_by_the_one_request_that_names_it():
