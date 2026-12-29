@@ -175,6 +175,7 @@
     "engine/simplefeed.py",
     "engine/standings.py",
     "standings_build.py",
+    "tests/test_a_clubs_letters_read_on_its_tile.py",
     "tests/test_a_game_report_keeps_watch.py",
     "tests/test_a_list_of_rows_has_no_empty_bands.py",
     "tests/test_a_rankings_number_is_drawn.py",
