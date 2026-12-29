@@ -139,10 +139,10 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
     run cannot keep the other two from theirs (the board keeps reading its
     previous fit meanwhile).
 
-    ``round_of`` is the round's first day. The recency dial is handed it
-    (``--resume-after``): the dial writes each market as it is fitted and
-    keeps the ones fitted since then, so a run cut off inside the dial
-    loses only the market it was walking."""
+    ``round_of`` is the round's first day. The recency dial and the
+    temperatures are handed it (``--resume-after``): each writes a market
+    as it is fitted and keeps the ones fitted since then, so a run cut off
+    inside one loses only the market it was walking."""
     import time as _time
     lines = []
     finished = True
@@ -180,7 +180,7 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
     # ON A CURVE THE BOARD IS NOT ON YET, ALL OR NOTHING (29 December 2026). calibrate.py saves each market as it is
     # fitted. While a switch this refit decides is still to be thrown (`switches.apply_target`, after a clean refit) the
     # board prices on the old curve, and a market saved early would correct it for the new one for as long as the refit
-    # takes; those markets are saved together at the end, as they always were.
+    # takes; those markets are saved together at the end, as they always were, in the one run that throws the switch.
     waiting = [n for n in held if switches.is_on(n) != switches.target(n)]
     order = [f for f in REFIT_ORDER if f[0] != last] + [f for f in REFIT_ORDER if f[0] == last]
     for label, script in order:
@@ -188,9 +188,11 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
             lines.append(f"deep refit: {sport} {label} — done earlier this round")
             continue
         cmd = [sys.executable, script, "--from-db", db, "--sport", sport]
-        if round_of and script == "formfit.py":
+        at_end = bool(waiting) and script == "calibrate.py"
+        resumes = label in RESUMES and not at_end
+        if round_of and resumes:
             cmd += ["--resume-after", round_of]
-        if waiting and script == "calibrate.py":
+        if at_end:
             cmd += ["--save-at-end"]
         t0 = _time.monotonic()
         bound = TIMEOUT_S if deadline is None else min(TIMEOUT_S, deadline - t0)
@@ -200,36 +202,39 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
             finished = False
             break
         note(f"  {sport} {label}: running {script} (up to {bound / 60:.0f} min)…")
-        kept_before = _dial_kept(sport, round_of) if label in RESUMES else None
+        kept_before = _dial_kept(sport, round_of) if script == "formfit.py" else None
         try:
             r = subprocess.run(cmd, cwd=ROOT, capture_output=True,
                                text=True, timeout=bound, env=env)
         except subprocess.TimeoutExpired as exc:
             ran = _time.monotonic() - t0
             whole = bound >= TOO_LONG_SHARE * TIMEOUT_S and ran >= TOO_LONG_SHARE * TIMEOUT_S
-            kept_after = _dial_kept(sport, round_of) if label in RESUMES else None
-            if label in RESUMES:
-                # How far it got before the cut, in its own words (formfit.py
-                # says each setting as it is kept, flushed): the log then
-                # shows how long one setting takes on the box.
-                said = [ln.strip() for ln in _timed_out_text(exc).splitlines() if " scored — " in ln]
-                if said:
-                    lines.append(f"deep refit: {sport} {label} — {len(said)} setting(s) scored before "
-                                 f"the cut; the last: {said[-1]}")
-                    note(lines[-1])
-            if label in RESUMES and whole and kept_before is not None \
-                    and (kept_after is None or kept_after <= kept_before):
-                # Its whole time, and not one setting more kept (a market's
-                # grid it had to start afresh counts as none): it did not
-                # move. The round counts the stall (STALLS_TO_SET_ASIDE).
+            # How far it got before the cut, in its own words (formfit.py
+            # says each setting as it is kept, calibrate.py each market, both
+            # flushed): the log then shows how long one takes on the box.
+            text, said, what, stuck = _timed_out_text(exc), [], "", False
+            if script == "formfit.py":
+                said, what = [ln.strip() for ln in text.splitlines() if " scored — " in ln], "setting(s) scored"
+                kept_after = _dial_kept(sport, round_of)
+                stuck = kept_before is not None and (kept_after is None or kept_after <= kept_before)
+            elif resumes:
+                said, what = _fitted_lines(text), "market(s) fitted and saved"
+                stuck = not said
+            if said:
+                lines.append(f"deep refit: {sport} {label} — {len(said)} {what} before "
+                             f"the cut; the last: {said[-1]}")
+                note(lines[-1])
+            if resumes and whole and stuck:
+                # Its whole time, and not one setting or market more kept (a
+                # market's grid it had to start afresh counts as none): it did
+                # not move. The round counts the stall (STALLS_TO_SET_ASIDE).
                 lines.append(f"⚠️  {sport} {label}: ran the whole {bound / 60:.0f} min a fitter may "
                              f"have and kept no market it had not kept before — stalled")
                 note(lines[-1])
                 finished = False
                 tell(label, ran, "stalled")
                 continue
-            if (label not in RESUMES and bound >= TOO_LONG_SHARE * TIMEOUT_S
-                    and ran >= TOO_LONG_SHARE * TIMEOUT_S):
+            if whole and not resumes:
                 # The whole of a fitter's time, and still not done: no run
                 # can finish it. Set aside for the round so the sport's
                 # other fitters, and what waits on the sport, go ahead; the
@@ -272,9 +277,9 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
         # nightly log. What matters is which markets MOVED.
         moved = [ln.strip() for ln in (r.stdout or "").splitlines()
                  if "the record moved" in ln or "adopted" in ln.lower()]
-        # The dial's markets fitted in an earlier run of the round, kept.
+        # The markets fitted in an earlier run of the round, kept.
         kept = [ln for ln in (r.stdout or "").splitlines() if " kept — fitted " in ln]
-        fitted_now = [ln for ln in (r.stdout or "").splitlines() if " settled " in ln and "Brier" in ln]
+        fitted_now = _fitted_lines(r.stdout or "")
         if kept:
             lines.append(f"deep refit: {sport} {label} — {len(kept)} market(s) fitted earlier "
                          f"this round, kept")
@@ -283,12 +288,16 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
                          f"market(s) moved")
             for m in moved[:4]:
                 lines.append(f"    {m}")
+        elif script == "calibrate.py":
+            # It stores what it measured for every market it walks: nothing here is adopted or refused.
+            if fitted_now or not kept:
+                lines.append(f"deep refit: {sport} {label} — {len(fitted_now)} market(s) fitted and saved")
         elif fitted_now or not kept:
             lines.append(f"deep refit: {sport} {label} — nothing adopted "
                          f"(the record did not beat the default)")
     if env is not None and finished and clean:
         for name in held:
-            if name != "spread":
+            if name != "spread" and name in waiting:
                 # Only a run that fitted the count markets' calibration itself, on the narrow curve, throws the
                 # count switch: not one whose calibration was fitted earlier in the round (maybe on the wide
                 # curve, before a deploy), nor one whose store does not show each of them fitted today.
@@ -310,7 +319,7 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
         # The refit's own log is written over every night, and a run that was cut off or not clean said nothing of
         # the switch at all. Each wait is now kept beside the switch (switches.note_wait) and shown on the heartbeat.
         for name in held:
-            if name == "spread":
+            if name == "spread" or name not in waiting:
                 continue
             why = ("the refit was cut off before its fitters were done; the next run resumes it" if not finished
                    else "not a clean refit: " + ("; ".join(bad) if bad else
@@ -318,6 +327,11 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
             lines.append(f"deep refit: {sport} {name} switch waits — {why}")
             _count_waits(switches, name, why)
     return lines, finished
+
+
+def _fitted_lines(text: str) -> list:
+    """A fitter's own line for each market it fitted, out of what it printed."""
+    return [ln.strip() for ln in text.splitlines() if " settled " in ln and "Brier" in ln]
 
 
 def _count_waits(switches, name: str, why: str) -> None:
@@ -798,7 +812,17 @@ TOO_LONG_SHARE = 0.9
 #: dial writes each market as it goes, ``--resume-after``): one cut off by
 #: its whole time has still moved, so it is tried again. The others start
 #: over each time and are the ones a run can be too short for.
-RESUMES = ("recency dial",)
+#:
+#: THE TEMPERATURES TOO (29 December 2026). calibrate.py wrote a league's
+#: markets once, after the last, so the NBA's eleven and college
+#: basketball's five, which take longer than a fitter may have, were set
+#: aside every round with nothing kept. The pieces that fit one market at a
+#: time (COUNT_FITS) take only the markets still off the narrow curve: once
+#: each was on it (20 December) nothing refitted any of them again. Now each
+#: market is written as it is fitted, the oldest first, and the round's next
+#: run fits the ones it has not reached. Not while a switch waits on this
+#: refit: `_refit_sport`.
+RESUMES = ("recency dial", "temperatures")
 
 #: A RESUMING FITTER THAT KEEPS NOTHING HAS STALLED (2026-11-06). The dial is
 #: tried again after a cut on the belief that a cut-off run "has still
@@ -808,7 +832,8 @@ RESUMES = ("recency dial",)
 #: second stall sets the dial aside like a fitter no run can finish (its last
 #: fit stands), so one market that outgrows a run cannot keep the sport's
 #: other two fitters, and with them the round, waiting for ever. One stall
-#: alone is a busy night and is tried again.
+#: alone is a busy night and is tried again. The temperatures the same way:
+#: a whole run in which calibrate.py finished no market is a stall.
 STALLS_TO_SET_ASIDE = 2
 
 #: AN UNFINISHED ROUND CARRIES OVER (2026-11-06). Each Wednesday began a new

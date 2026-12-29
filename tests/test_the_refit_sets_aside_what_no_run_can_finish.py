@@ -12,11 +12,13 @@ still dated 17 October. What these hold:
   * a check that ran the most a run can give and did not finish is set aside
     for the round, named in the round's line, and what waited on it goes
     ahead the next run;
-  * a sport's fitter that starts over each time (the player memory, the
-    temperatures) and ran its whole time is set aside the same way, the
-    sport finishes with the others, and the NBA's switch is not thrown on a
-    refit missing one; the recency dial, which keeps what it fitted, is
-    still tried again (tests/test_the_refit_resumes_inside_a_sport.py).
+  * a sport's fitter that starts over each time (the player memory, and the
+    temperatures while a switch waits on them) and ran its whole time is set
+    aside the same way, the sport finishes with the others, and the NBA's
+    switch is not thrown on a refit missing one; the recency dial and, from
+    29 December 2026, the temperatures keep what they fitted and are tried
+    again (tests/test_the_refit_resumes_inside_a_sport.py,
+    tests/test_the_weekly_calibration_carries_on_where_it_stopped.py).
 
 Run directly: `python3 tests/test_the_refit_sets_aside_what_no_run_can_finish.py`
 """
@@ -196,10 +198,13 @@ def test_the_round_counts_a_set_aside_fitter_as_done_for_the_round():
 
 def test_the_nba_switch_is_not_thrown_on_a_refit_missing_a_fitter():
     src = (ROOT / "engine" / "deepfit.py").read_text(encoding="utf-8")
-    i = src.index('if (label not in RESUMES and bound >= TOO_LONG_SHARE * TIMEOUT_S')
+    i = src.index('if whole and not resumes:')
     block = src[i:i + 1200]
     assert "clean = False" in block, "a refit missing a fitter never throws the NBA's switch"
-    assert D.RESUMES == ("recency dial",)
+    # Until 29 December 2026 the temperatures started over each time as well: calibrate.py now saves each market as it
+    # is fitted. While a switch waits on them they are one run as before (`at_end`).
+    assert D.RESUMES == ("recency dial", "temperatures")
+    assert "resumes = label in RESUMES and not at_end" in src
     assert D.NBA_CHECK_GUESS_S["nba_vacancy"] >= 30 * 60, "the box's own time for that much replay"
 
 

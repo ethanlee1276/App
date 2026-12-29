@@ -22,7 +22,8 @@ college basketball's five take longer than that on the box: their refits of 24
 and 25 December ended with no calibration written, and college rebounds stood at
 29 November. Each market is its own walk of the model's raw chances, so saving
 one early changes no number another one fits. With the oldest first, a run that
-is cut off has refreshed the markets that needed it most.
+is cut off has refreshed the markets that needed it most, and the refit's next
+run carries on from there (``--resume-after``, as formfit.py's).
 
 Ingest real history first, e.g.:
     python3 ingest.py mlb --from 2026-04-01 --to 2026-07-01
@@ -32,6 +33,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import json
+import os
 
 from engine import calibrate as cal
 from engine import db as _db
@@ -109,15 +112,69 @@ def _count_share(sport: str, market: str) -> float:
         return 0.0
 
 
-def _oldest_first(sport: str, markets: list, stored: dict) -> list:
+def _entry(stored: dict, sport: str, market: str) -> dict:
+    e = stored.get(f"{sport}:{market}")
+    return e if isinstance(e, dict) else {}
+
+
+def _oldest_first(sport: str, markets: list, stored: dict, begun=()) -> list:
     """``markets``, the one whose stored calibration is oldest first (one never fitted before them all; the table's
     order between equals). A market the books' own lines have the last word on (`cal.BASIS_BOOK`, engine/propcal)
-    comes after the rest: `cal.save` never writes this fit over that one."""
+    comes after the rest: `cal.save` never writes this fit over that one. After those, the ones a run of this round
+    was stopped in (``begun``, `_begun`), the one stopped longest ago first."""
     def key(m):
-        e = stored.get(f"{sport}:{m}")
-        e = e if isinstance(e, dict) else {}
-        return e.get("basis") == cal.BASIS_BOOK, str(e.get("fitted_at") or "")[:10]
+        e = _entry(stored, sport, m)
+        return (begun.index(m) + 1 if m in begun else 0, e.get("basis") == cal.BASIS_BOOK,
+                str(e.get("fitted_at") or "")[:10])
     return sorted(markets, key=key)
+
+
+def _kept(sport: str, market: str, e: dict, since: str) -> str:
+    """Why the refit's round has nothing to fit in ``market``, whose stored calibration is ``e``, or "": it was fitted
+    on or after ``since``, the round's first day, on the curve this run prices (`_count_share`), or the books' own
+    lines have the last word on it, so this fit would not be stored (`cal.save`)."""
+    if e.get("basis") == cal.BASIS_BOOK:
+        return "the books' own lines have the last word on it"
+    day = str(e.get("fitted_at") or "")[:10]
+    if (day >= since[:10] and e.get("basis") == cal.BASIS_HISTORY
+            and (e.get("count_share") or 0.0) == _count_share(sport, market)):
+        return f"fitted {day}, earlier this round"
+    return ""
+
+
+#: THE MARKET A RUN WAS STOPPED IN GOES LAST (29 December 2026). The refit's round runs this again until every market
+#: is fitted (``--resume-after``). With the oldest first, a market that outgrows a run would be begun first every time
+#: and keep all the others from theirs, so each market is noted here as it is begun and taken off when it is done.
+BEGUN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "cache", "calibrate_begun.json")
+
+
+def _begun_store() -> dict:
+    try:
+        with open(BEGUN_PATH, encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def _begun(sport: str, since: str) -> list:
+    """The markets of ``sport`` begun and not finished in the round of ``since``."""
+    mine = _begun_store().get(sport)
+    if not isinstance(mine, dict) or mine.get("round") != since:
+        return []
+    return [m for m in mine.get("markets") or [] if isinstance(m, str)]
+
+
+def _note_begun(sport: str, since: str, markets: list) -> None:
+    got = dict(_begun_store(), **{sport: {"round": since, "markets": markets}})
+    tmp = f"{BEGUN_PATH}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(BEGUN_PATH), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(got, fh, indent=1, sort_keys=True)
+        os.replace(tmp, BEGUN_PATH)
+    except OSError:
+        pass                                             # a note never stops a fit
 
 
 def fit_market(conn, market: str, min_history, min_samples: int,
@@ -153,6 +210,9 @@ def main() -> None:
                          "(default: the sport's own floor)")
     ap.add_argument("--min-samples", type=int, default=200,
                     help="settled props required before a correction is trusted")
+    ap.add_argument("--resume-after", default=None, metavar="DATE",
+                    help="keep each market whose stored calibration was fitted on or after DATE (the weekly refit "
+                         "passes its round's first day) and fit the rest, the oldest first")
     ap.add_argument("--save-at-end", action="store_true",
                     help="save every market together once the last is fitted, not each as it is (the weekly refit asks "
                          "for it while it fits on a curve the board is not on yet)")
@@ -171,16 +231,28 @@ def main() -> None:
 
     conn = _db.connect(args.db)
     sport = args.sport
-    markets = [args.market] if args.market else _oldest_first(sport, SPORT_MARKETS[sport],
-                                                              cal.read_store(cal.DEFAULT_PATH))
+    stored = cal.read_store(cal.DEFAULT_PATH)
+    begun = _begun(sport, args.resume_after) if args.resume_after else []
+    markets = [args.market] if args.market else _oldest_first(sport, SPORT_MARKETS[sport], stored, begun)
 
     fitted: dict[str, cal.Calibration] = {}
+    kept = 0
     path = cal.DEFAULT_PATH
     print(f"Fitting {sport} calibration from {args.db}\n")
     for market in markets:
         label = MARKET_LABELS.get(market, market)
+        if args.resume_after:
+            why = _kept(sport, market, _entry(stored, sport, market), args.resume_after)
+            if why:
+                print(f"  {label:16} kept — {why}")
+                kept += 1
+                continue
+            _note_begun(sport, args.resume_after, [m for m in begun if m != market] + [market])
         got, err = fit_market(conn, market, args.min_history,
                               args.min_samples, sport=sport)
+        if args.resume_after:
+            begun = [m for m in begun if m != market]
+            _note_begun(sport, args.resume_after, begun)
         if err:
             print(f"  {label:16} skipped — {err}")
             continue
@@ -234,6 +306,9 @@ def main() -> None:
             cal.reset_cache()
         print("\n".join(said), flush=True)
 
+    if not fitted and kept:
+        print("\nNothing left to fit this round.")
+        return
     if not fitted:
         print("\nNothing fitted. Ingest history first, e.g.:\n"
               "  python3 ingest.py mlb --from 2026-04-01 --to 2026-07-01")
