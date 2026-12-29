@@ -78,7 +78,7 @@ def test_a_man_who_sits_second_nights_is_named_and_one_who_plays_them_is_not():
     assert [m["player"] for m in may] == ["Rest Man BOS"] and may[0]["sat"] == may[0]["of"] >= 8, may
     said = W.lines("the Celtics", "are", got["BOS"])
     assert len(said) == 1 and said[0].endswith(
-        f"chance that Rest Man BOS sits for the Celtics: he has missed {may[0]['sat']} of his {may[0]['of']} second"
+        f"chance that Rest Man BOS sits for the Celtics. He has missed {may[0]['sat']} of his {may[0]['of']} second"
         " nights of a back-to-back since last season."), said
     p = W.chances(_db(), DAY.isoformat(), GAMES)
     assert p[S._name("Rest Man BOS")] > .3 > .1 > p[S._name("Iron Man BOS")], p
@@ -176,17 +176,22 @@ def test_where_a_club_stands_is_proved_from_the_wins():
 def test_what_is_left_to_play_for_is_said_in_plain_words():
     say = lambda state, left, are="are": W.lines("the Hawks" if are == "are" else "Miami", are, {   # noqa: E731
         "state": state, "left": left})
-    assert say("locked", 1) == ["The Hawks cannot move from the seed they hold in the last game of the season: teams like "
+    assert say("locked", 1) == ["The Hawks cannot move from the seed they hold in the last game of the season. Teams like "
                                 "that have sat 57% of their regulars this late."]
-    assert say("top6", 3, "is") == ["Miami is sure of a top-six seed with 3 games left: teams like that have sat 39% of "
+    assert say("top6", 3, "is") == ["Miami is sure of a top-six seed with 3 games left. Teams like that have sat 39% of "
                                     "their regulars this late."]
-    assert say("out", 8) == ["The Hawks cannot reach the play-in any more with 8 games left: bench men on teams like "
+    assert say("out", 8) == ["The Hawks cannot reach the play-in any more with 8 games left. Bench men on teams like "
                              "that run about a quarter more minutes than usual."]
     # A club that holds fourth and could still fall out is in this state too, so the words may not say it is below six.
     held = stakes.standing(_table([70, 60, 58, 48, 47, 47, 47, 46, 40, 30, 20, 19, 18, 17, 16]), lambda t: "East")["T03"]
     assert held["state"] == "climb" and held["best"] == 4, held
-    assert say("climb", 2) == ["The Hawks still have a top-six seed to play for with 2 games left: teams like that still "
+    assert say("climb", 2) == ["The Hawks still have a top-six seed to play for with 2 games left. Teams like that still "
                                "play their regulars, and sat only 9% of them this late."], say("climb", 2)
+    every = [x for k in W.STANDS for n in (1, 2, 8) for x in say(k, n)] + [
+        x for m in ({"of": 9, "sat": 4}, {"back": 1}, {"back": 3}, {"last": 1}, {"second": True}, {"away": 5}) for x in W.lines(
+            "the Heat", "are", {"may": [{"player": "A", "chance": .2, "second": False, "sat": 0, "of": 0, "away": 0, "back": 0,
+                                         "missed": 2, "last": 0, **m}]})]
+    assert len(every) == 17 and not [x for x in every if ":" in x], "a colon sets the words before it in bold"
     assert say("locked", 7) == [] and say("open", 2) == [] and say("", 0) == []
 
 
@@ -197,7 +202,7 @@ def test_the_reports_short_version_says_it():
     LR.attach(board, "nba", meta=meta)
     short = next(s for s in board["game_reports"][0]["sections"] if s.get("key") == "short")
     text = str(short)
-    assert "chance that Rest Man BOS sits for the Celtics: he has missed" in text, text[:600]
+    assert "chance that Rest Man BOS sits for the Celtics. He has missed" in text, text[:600]
     bare = {"date": "2026-12-20", "games": [dict(board["games"][0])]}
     LR.attach(bare, "nba", meta={})
     assert "chance that" not in str(bare["game_reports"][0]["sections"])

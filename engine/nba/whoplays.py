@@ -251,7 +251,8 @@ STANDS = {"locked": ("cannot move from the seed they hold", "cannot move from th
 
 
 def lines(club: str, are: str, got: dict) -> list:
-    """What ``got`` (`report`, one club) says, in sentences: ``club`` its name in a sentence, ``are`` "are" or "is"."""
+    """What ``got`` (`report`, one club) says, in sentences: ``club`` its name in a sentence, ``are`` "are" or "is".
+    No colon in them: the page sets the words before one in bold where they are short, as it does a heading."""
     out, state, left = [], (got or {}).get("state"), int((got or {}).get("left") or 0)
     if state in STANDS and left and (left <= 3 or state == "out"):
         what = STANDS[state][are == "is"]
@@ -263,7 +264,7 @@ def lines(club: str, are: str, got: dict) -> list:
                     f"{round(100 * SAT[state])}% of them this late")
         else:
             then = f"teams like that have sat {round(100 * SAT[state])}% of their regulars this late"
-        out.append(f"{club[:1].upper()}{club[1:]} {what}: {then}.")
+        out.append(f"{club[:1].upper()}{club[1:]} {what}. {then[:1].upper()}{then[1:]}.")
     for m in (got or {}).get("may") or []:
         if m["of"] >= 3 and m["sat"] >= .2 * m["of"]:
             why = f"he has missed {m['sat']} of his {m['of']} second nights of a back-to-back since last season"
@@ -279,7 +280,7 @@ def lines(club: str, are: str, got: dict) -> list:
         else:
             why = f"he has dropped out of the lineup {m['away']} times since last season"
         word = next(w for top, w in ODDS if m["chance"] < top)
-        out.append(f"{word} that {m['player']} sits for {club}: {why}.")
+        out.append(f"{word} that {m['player']} sits for {club}. {why[:1].upper()}{why[1:]}.")
     for m in (got or {}).get("back") or []:
         less = round(100 * (1. - m["share"]))
         if m["missed"] >= 2 and less > 0:
