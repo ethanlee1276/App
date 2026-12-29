@@ -118,7 +118,7 @@ def test_our_lions_card_would_have_said_it_needed_points():
                        "more."), said
     grid = s["blocks"][1]
     # The check ran on every bet we priced, a quarter of the NBA's never posted: it is not said to be "our own picks".
-    assert "then checked on 7,183 bets we priced this season." in grid["note"] and "picks" not in " ".join(GR.KIND_FROM.values()), grid["note"]
+    assert "then checked on 7,183 bets we priced this season." in grid["note"] and "own picks" not in " ".join(GR.KIND_FROM.values()), grid["note"]
     low, high = grid["head"].index("Low-scoring"), grid["head"].index("High-scoring")
     for r in grid["rows"]:
         assert int(r[low][:-1]) < int(r[1][:-1]) < int(r[high][:-1]), r
