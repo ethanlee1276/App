@@ -56,7 +56,8 @@ def _node(body):
           "const slots = []; const document = { querySelectorAll: () => slots };\n"
           + NORM + "\n" + UFC + f"\nUFC_LIVE = {json.dumps(LIVE)};\n"
           + f"process.stdout.write(JSON.stringify((() => {{ {body} }})()));")
-    out = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=60)
+    # On standard input: one argument holds 128 KB at most.
+    out = subprocess.run([node, "-"], input=js, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-1500:]
     return json.loads(out.stdout)
 

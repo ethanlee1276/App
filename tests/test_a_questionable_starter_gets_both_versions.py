@@ -164,7 +164,7 @@ def test_the_nfl_build_makes_them_and_the_page_opens_the_section():
     lu = (ROOT / "engine" / "cfb" / "lineup.py").read_text(encoding="utf-8")
     assert '"passers": passers, "priced_qbs": priced_qbs(slate)}' in lu
     js = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
-    assert 'const OPEN_SECTIONS = ["graded", "card", "swing", "short"];' in js
+    assert 'const OPEN_SECTIONS = ["graded", "card", "swing", "kinds", "short"];' in js
     assert GR.SECTIONS[0] is GR.sec_swing
 
 

@@ -6437,9 +6437,11 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
     card = next((s for s in sections if s.get("key") == "card"), None)
     if not sh or not card:
         return None
+    from .valuepick import GROUP
     roles, cols, rows = K.minutes_of(c.result), K.columns(c.sport, sh), []
     for b in card.get("blocks") or []:
-        if not isinstance(b, dict) or b.get("type") != "picks":
+        # The report's own picks: a value pick beside them is a bet of the Edge book's, on its own and no parlay's leg.
+        if not isinstance(b, dict) or b.get("type") != "picks" or b.get("group") == GROUP:
             continue
         for it in b.get("items") or []:
             bet = it.get("bet") if isinstance(it, dict) else None

@@ -128,6 +128,11 @@ def test_our_lions_card_would_have_said_it_needed_points():
     more = [item(*CARD[3], read_only=True), item(dict(CARD[3][0], game=True), .6, "Lions -7")]
     assert [r[0] for r in _section("nfl", LIONS, CARD[:3], also=more)["blocks"][1]["rows"]] == [w for _b, _p, w in CARD[:3]]
     assert _section("nfl", LIONS, [], also=more) is None and _section("nfl", {"home": "DET", "away": "NYG"}, CARD) is None
+    # …nor is a value pick under them, a bet of the Edge book's (engine/valuepick).
+    from engine import valuepick as V
+    c = types.SimpleNamespace(sport="nfl", g=LIONS, result={"games": [LIONS]})
+    blocks = [{"type": "picks", "items": [item(*CARD[0])]}, {"type": "picks", "group": V.GROUP, "items": [item(*CARD[3])]}]
+    assert [r[0] for r in GR.sec_kinds(c, [{"key": "card", "blocks": blocks}])["blocks"][1]["rows"]] == [CARD[0][2]]
     # A back whose side wins big beside a catcher's under: what hurts one leaves the other alone, and it says so.
     apart = [(_bet("Jahmyr Gibbs", "DET", "rush_yds", 79.5, "RB"), .64, "Jahmyr Gibbs over 79.5 rushing yards"),
              (_bet("Malik Nabers", "NYG", "receptions", 6.5, "WR", "UNDER"), .62, "Malik Nabers under 6.5 receptions")]

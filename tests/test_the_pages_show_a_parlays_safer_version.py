@@ -41,7 +41,9 @@ const team = (t) => ({ id: t, primary: "#224466" }), teamsForSport = () => ({}),
 
 
 def _node(js, before=BEFORE):
-    out = subprocess.run([shutil.which("node") or "/opt/node22/bin/node", "-e", before + js], capture_output=True, text=True, timeout=60)
+    # On standard input: one argument holds 128 KB at most, and report.js alone is nearly that.
+    out = subprocess.run([shutil.which("node") or "/opt/node22/bin/node", "-"], input=before + js, capture_output=True, text=True,
+                         timeout=60)
     assert out.returncode == 0, out.stderr[-900:]
     return json.loads(out.stdout)
 

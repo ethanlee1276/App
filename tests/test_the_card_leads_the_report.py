@@ -98,8 +98,9 @@ def _card(rep):
 def test_the_card_comes_first_and_ranks_the_games_posted_picks():
     rep = _report()
     keys = [s["key"] for s in rep["sections"]]
-    # Our picks first, then who we think wins (gamereport.sec_verdict, 2026-11-16), then the short version.
-    assert keys[:3] == ["card", "verdict", "short"], keys
+    # Our picks first, then who we think wins (gamereport.sec_verdict, 2026-11-16), how each pick holds up in each kind of
+    # game (gamereport.sec_kinds, 29 December), then the short version.
+    assert keys[:4] == ["card", "verdict", "kinds", "short"], keys
     sec = _card(rep)
     assert sec["title"] == "Our picks for this game"
     items = sec["blocks"][0]["items"]

@@ -95,7 +95,8 @@ def test_the_page_draws_the_same_names():
       const html = window.QBReport.gameTickets(b.game_parlays.games[0], "nfl", {{}});
       console.log(JSON.stringify([...html.matchAll(/>((?:Three-leg parlay|Two-leg parlay|Touchdown pair)(?: \\d)?)</g)].map((m) => m[1])));
     }}"""
-    got = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
+    # On standard input: one argument holds 128 KB at most, and report.js alone is past it with these boards.
+    got = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr[-600:]
     one, many = (json.loads(x) for x in got.stdout.strip().splitlines())
     assert one == ["Three-leg parlay", "Two-leg parlay", "Touchdown pair"], one
