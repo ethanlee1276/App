@@ -54,6 +54,48 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 15:05 UTC · The main chat · how each pick holds up in each kind of game; a safer version beside a parlay; wider NBA parlays; the NFL's last weeks
+
+The owner, with the research behind a Lions parlay that hit: "Our game reports is not doing stuff like that ... use this example
+as a way to learn and build and grow and do better for our game reports". On the NBA: "we're only cycling through like the same
+3 picks ... we need to expand more if possible". On the NFL: "who's going to be used and who's not and who's clinched". 54 commits.
+
+**What a user sees**
+- **"How each pick holds up", new on every game report:** a coloured grid of every pick and parlay against each kind of game (each
+  side winning big or by a little, a low, usual or high score), with how often each kind happens and, in words, the danger most
+  of the card shares. A finished game's grid outlines what it turned out to be. On our own Lions card of 28 December it says all
+  four picks land less often in a low-scoring game, which is what it was. Each parlay's card says what hurts it most. The
+  football numbers come from ten seasons of box scores and held up on 7,183 graded NFL picks; basketball, college basketball and
+  hockey have tables of their own, and college football reads the NFL's for now.
+- **A safer version under a two- or three-leg parlay:** the same players at easier numbers, at one book, with its price and chance,
+  and once the game is over whether it landed. It is there to read; the parlay above it is still the pick. It shows where one book
+  sells the easier numbers: about nine in ten NFL parlays, three in four NBA ones, one in five in hockey. Replayed on the 2,218
+  graded since 16 November that would have had one: about 51 in 100 land where ours landed 36, for about the same money.
+- **What one miss costs:** each parlay's card says how often it misses by one leg, and a game's report names the leg its parlays
+  share.
+- **NBA parlays from every kind of bet the box scores back**, not rebounds and assists overs only: about six kinds a game where
+  there were under four, still three and three. In the replay the money is about level: this is variety, not a new edge.
+- **NBA reports say who may sit tonight** (the second night of a back-to-back), who returns and for how many minutes, and in April
+  what a team has left to play for. The reason under a basketball pick is about that bet, and says how his last games landed.
+- **The NFL's last weeks:** reports know which week it is, say how likely a team already in is to rest its starters, who plays
+  instead and what the coach has said. A playoff game's report knows it is one.
+- **What a football game's script does to a pick is measured now.** The report said a blowout puts the winner's back at risk and
+  sends late catches to the side behind. Ten seasons say the opposite: his rushing yards beat his usual in 61% of games won by 15
+  or more (45% in all), and a routed side's receivers' yards beat theirs in 31% (40% in all).
+- **"Beat the close" and "lucky win"** no longer count a pick as ahead of the market because it was made at an easier line than
+  the market's own. **The Record's closing-line numbers fall** to what the market really did.
+
+**Which picks change:** the NBA's report parlays and, since SGPX is made from them, its NBA legs (above; `QB_NBA_WIDER=off` on
+the box puts the old rules back). In the NFL's last week the football Pick of the Day and first-touchdown Long Shots keep the
+rule the Most Likely list has had since 28 December: no over on a first man of a team that may rest him. A man who changed clubs
+has one row a bet, not two. Nothing else.
+
+**Built and switched off, each waiting on the owner:** `QB_PLAYOFF_BACKS` (a playoff team's second back gets less), `QB_REST_NEWS`
+(a headline alone counts as the coach's word), `QB_NBA_LATE_NEWS`, `QB_NBA_WHO_SITS`, `QB_CBB_MARGIN`, `QB_CBB_AVAIL` (who is out
+in college basketball, from the conferences' own reports), `QB_LEAGUE_LINKS`, `QB_SGPX_LATE_CAP`.
+
+**For the owner to run:** nothing.
+
 ### 2026-12-29, 12:10 UTC · The main chat · what clinches this week; Fantasy opens on the week; a picture on every empty page; shorter rounds on the box
 
 The owner: "go back through and pick up all work and make sure everything was done and all agents finished work", "Better
