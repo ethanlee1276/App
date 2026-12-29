@@ -91,6 +91,7 @@ def test_the_tickets_chance_is_drawn_and_each_leg_wears_its_face():
     js = ("const vm = require('vm'); const fs = require('fs');"
           "const esc = (s) => String(s == null ? '' : s).replace(/[&<>\"']/g, (c) => '&#' + c.charCodeAt(0) + ';');"
           "const ctx = { window: {}, escapeHtml: esc, escapeAttr: esc, slugify: (s) => s, teamName: (t) => t,"
+          " chanceRing: (p, c) => `[ring ${c} ${Math.round(100 * p)}]`,"
           " playerAvatar: (n, t, o) => `[face ${n} ${t} ${o.size} ${o.headshot || 'none'}]` }; vm.createContext(ctx);"
           f"vm.runInContext(fs.readFileSync({json.dumps(str(ROOT / 'web' / 'js' / 'report.js'))}, 'utf8'), ctx);"
           f"process.stdout.write(ctx.window.QBReport.gameTickets({json.dumps(g)}, 'nfl'));")
@@ -106,9 +107,10 @@ def test_the_tickets_chance_is_drawn_and_each_leg_wears_its_face():
         # the least price to take it at stands in its own box since 22 December, and is not said in the line too
         assert '<p class="gr-parlay-price">fair +191</p>' in card, card[:500]
         assert card.count("+206 or better") == 1 and "<b>Only at +206 or better</b>" in card, card[:900]
-    assert ('<span class="gr-parlay-who"><span class="gr-parlay-face">[face A One NYG 24 https://x/a.png]</span><b>'
+    # Since 29 December each face sits in the ring that fills to its leg's chance, as on the Parlays page.
+    assert ('<span class="gr-parlay-who"><span class="gr-parlay-face">[ring gr-ring 70][face A One NYG 34 https://x/a.png]</span><b>'
             in cards[0]), cards[0][:700]
-    assert "[face B Two NYG 24 none]" in cards[0], "the club's own mark where the board has no face"
+    assert "[face B Two NYG 34 none]" in cards[0], "the club's own mark where the board has no face"
     # The engine's card: a leg carries the face its board row has, and its price line opens with the number.
     b_leg = dict(leg("A One"), headshot="https://x/a.png")
     card = GP.card(dict(_ticket([]), legs=[b_leg, leg("B Two"), leg("C Three")]), 1, "three", "nfl")

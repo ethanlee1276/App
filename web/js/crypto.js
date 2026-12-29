@@ -3297,12 +3297,13 @@ function cxJumpHTML(c, has = {}) {
     `<button type="button" class="chip" data-jump="${id}">${label}</button>`).join("")}</nav>`;
 }
 
-/* The jump row against what the page holds now: a chip whose section is empty (a coin whose file has not come, or
-   carries no long view) is hidden, and shows again once its section fills. */
-function cxSyncJump(host) {
+/* The jump row against what the page holds now: a chip whose section is empty (a coin that carries no long view) is
+   hidden. While the coin's own file is on its way (`coming`) every chip stands: hidden for that second, their coming
+   back wrapped the row on to a second line and moved the page under it (36 px on an iPad). */
+function cxSyncJump(host, coming) {
   host.querySelectorAll(".cx-jump [data-jump]").forEach((b) => {
     const el = document.getElementById(b.dataset.jump);
-    b.hidden = !el || !el.innerHTML.trim();
+    b.hidden = !coming && (!el || !el.innerHTML.trim());
   });
 }
 
@@ -3412,6 +3413,15 @@ function cxReportHTML(d, c, deep) {
       + "saw. Members only.") + (recHTML ? `<div class="card cx-report cx-report-rec">${recHTML}</div>` : "");
   }
   if (!deep) {
+    /* THE REPORT'S ROOM, KEPT WHILE IT IS ON ITS WAY (29 December 2026): it is the first card and the longest, and it
+       landed half a second after the chart, over it: a member reading the chart had it taken away (a layout shift of
+       0.65 on an iPad, 0.42 on a phone). Its shape stands there now, as tall as the report is (css .cx-report-wait).
+       A coin with no daily candles has no report coming, and keeps the short card. */
+    if (!CX.deepFailed && c.chart) {
+      return `<div class="card cx-report cx-report-wait"><h3 class="cx-h3">Today’s report</h3>
+        <p class="cx-note" role="status">Loading today’s report…</p>
+        <div class="cx-hz" aria-hidden="true"><i></i><i></i><i></i><i></i></div><i class="cx-wait-lines" aria-hidden="true"></i></div>`;
+    }
     return `<div class="card cx-report"><h3 class="cx-h3">Today’s report</h3><p class="cx-note">${CX.deepFailed
       ? "Today’s report did not load: the connection or the server failed, not the report. Open the coin again in a minute to try again."
       : "Loading today’s report…"}</p></div>`;
@@ -3852,7 +3862,7 @@ function cxWireCoin(host, d, c) {
     const to = el && (el.getClientRects().length ? el : el.firstElementChild);
     if (to) to.scrollIntoView({ behavior: state.quiet ? "auto" : "smooth", block: "start" });
   }));
-  cxSyncJump(host);
+  cxSyncJump(host, c.chart && !CX.file[c.id]);
   // The buy-over-time calculator: each input re-works the sums under the form, which keeps its focus.
   const dca = host.querySelector("[data-cx-dca]");
   if (dca) {

@@ -202,9 +202,9 @@ function bpPostedHTML(at) {
    ring filled as far as our chance of the leg; the club's mark sits at the corner; the head wears the clubs' marks and
    the whole ticket in a ring of its own. Every number a ring draws is printed beside it, so all of it is hidden from a
    screen reader. A face or a mark that does not load leaves its initials on the club's colour. Written light (a disc and
-   an <img>, not visuals.js's drawn helmet): a Saturday's page holds some 300 legs over its five lists. */
-const bpRing = (p) => `<svg class="bp-ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/><circle cx="22" cy="22" r="20"
-  pathLength="100" stroke-dasharray="${Math.round(100 * Math.max(0, Math.min(1, Number(p) || 0)))} 100"/></svg>`;
+   an <img>, not visuals.js's drawn helmet): a busy night's page holds hundreds of legs
+   over its five lists, and this is some 900 characters where the helmet and its photo are 2,100. */
+const bpRing = (p) => chanceRing(p, "bp-ring");
 function bpDisc(cls, word, club, img) {
   return `<span class="${cls}${img && img.up ? " art-on" : ""}" data-i="${escapeAttr(word)}" style="--club:${
     escapeAttr(club.primary)};--ink:${idealText(club.primary)}">${img ? `<img alt="" ${img.attrs} data-onload="art-on" data-onerr="${

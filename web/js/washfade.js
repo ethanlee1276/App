@@ -86,4 +86,7 @@ function wfWatch() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") _wfLook = wfLooks(); });
 }
 
+/* The rest of the site's movement (the marker that glides between tabs, the bars that fill) comes with it. */
+if (typeof loadRoom === "function" && !window.QB_STALE) loadRoom("js/motion.js", "css/motion.css");
+
 wfWatch();

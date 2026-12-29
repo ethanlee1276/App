@@ -748,9 +748,11 @@
           <span class="gr-parlay-meter" aria-hidden="true"><i style="width:${pct}%"></i></span><span>by our numbers</span></div>
           ${rest ? `<p class="gr-parlay-price">${escapeHtml(rest)}</p>` : ""}`;
       };
-      // Each leg wears its player's face (the club's helmet where the board has none), as the picks above do.
+      // Each leg wears its player's face (the club's helmet where the board has none), as the picks above do, in the
+      // ring that fills to his chance: the Parlays page's own (29 December 2026; the owner: "Use headshots instead").
       const face = (l) => (l.player && typeof playerAvatar === "function"
-        ? `<span class="gr-parlay-face">${playerAvatar(l.player, l.team, { size: 24, headshot: l.headshot })}</span>` : "");
+        ? `<span class="gr-parlay-face">${typeof chanceRing === "function" && l.chance ? chanceRing(l.chance, "gr-ring") : ""}${
+          playerAvatar(l.player, l.team, { size: 34, headshot: l.headshot })}</span>` : "");
       /* A FINISHED GAME'S TICKET, SETTLED (step ACC; Ethan's screenshot of a betting app's "Recently Settled"
          list): each leg in its box, green when it won and red when it lost, the ticket green or red as a whole,
          the units it won or lost at the price the card said to take it at (the record's price,
@@ -807,7 +809,7 @@
         ${t.one_book && !CLOSED ? `<p class="gr-parlay-book${t.one_book_gone ? " gone" : ""}">${escapeHtml(t.one_book)}</p>` : ""}
         ${!CLOSED && mainsWays(t.mains).length ? `<p class="gr-parlay-way">${escapeHtml(mainsWays(t.mains).join(". "))}.</p>` : ""}
         <ol class="gr-parlay-legs">${(t.legs || []).map((l) => `<li${l.player
-          ? ` data-open="player:${escapeAttr(slugify(l.player))}"` : ""}>
+          ? ` data-open="player:${escapeAttr(slugify(l.player))}"` : ' class="bare"'}>
           <span class="gr-parlay-pick"><span class="gr-parlay-who">${face(l)}<b>${named(l.pick || "", b.names)}</b></span>${gameTag(l)}${l.price
             ? ` <span class="gr-parlay-px">${escapeHtml(!CLOSED && l.now ? l.now : l.price)}</span>${!CLOSED && l.now && l.now !== l.price
               ? ` <span class="gr-parlay-was">posted ${escapeHtml(l.price)}</span>` : ""}` : ""}${l.chance

@@ -15121,7 +15121,8 @@ async function leagueSearch(q) {
 const LEAGUE_PAUSE_MS = 280;
 async function leagueSearchAfterPause(q, seq, host) {
   if (!_leagueCache.has(`${state.sport}|${q}`)) {
-    if (host) host.innerHTML = `<div class="section-title minor">Searching ${escapeHtml(lgCode(state.sport))} players
+    if (host) host.innerHTML = state.playerSlug ? `<p class="plr-soon">${escapeHtml(state.search)}</p>`
+      : `<div class="section-title minor">Searching ${escapeHtml(lgCode(state.sport))} players
       <span class="sub">— “${escapeHtml(state.search.trim())}”</span></div>`;
     if (!state.playerSlug) await new Promise((r) => setTimeout(r, LEAGUE_PAUSE_MS));
     if (seq !== _playersSeq) return null;

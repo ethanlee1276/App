@@ -73,7 +73,7 @@ const out = [];
 for (const c of {json.dumps(cases)}) {{
   _profRows = new Map(Object.entries(c.rows || {{}}));
   _profTab = c.tab || {{}};
-  const slot = {{ name: c.name, innerHTML: '' }};
+  const slot = {{ name: c.name, innerHTML: '', classList: {{ toggle() {{}}, remove() {{}} }} }};
   const page = {{ _plr: {{ player: c.player, sport: c.sport }}, querySelector: (s) => (s === '.plr-charts' ? slot : null) }};
   plrChartsInto(page, c.d);
   const first = slot.innerHTML;
