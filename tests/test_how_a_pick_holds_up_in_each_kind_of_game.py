@@ -268,9 +268,14 @@ def test_as_many_football_games_are_close_as_really_are():
     away = K.shares("cfb", {"home": "DET", "away": "NYG", "spread": 7.0, "total": 55.5})
     home = K.shares("cfb", {"home": "NYG", "away": "DET", "spread": -7.0, "total": 55.5})
     assert away["fav"] == home["fav"] == "NYG" and all(abs(a - b) < 1e-9 for a, b in zip(away["margin"], home["margin"])), "the same from either side"
-    # College football's 1,093 games of 2025 and 2026 from week 6 on, the favorite by 8.5 on average: 37.7 in 100.
-    sh = K.shares("cfb", {"home": "DET", "away": "NYG", "spread": -8.5, "total": 53.5})["margin"]
-    assert abs(100 * (sh[2] + sh[3]) - 37.7) < 5.0, ("the plain curve said 31", sh)
+    # College football's own: 4,582 closing spreads of 2021 to 2025. The NFL's three numbers said 1.7 in 100 too many of them.
+    was, gap, off = ((1.9, 585, 43.9), (3.4, 586, 48.1), (5.7, 563, 42.1), (7.6, 467, 38.3), (11.4, 682, 37.5), (16.0, 543, 27.4),
+                     (22.8, 585, 17.3), (36.9, 571, 4.7)), 0.0, 0.0
+    for by, n, close in was:
+        sh = K.shares("cfb", {"home": "DET", "away": "NYG", "spread": -by, "total": 53.5})["margin"]
+        gap, off = gap + n * (100 * (sh[2] + sh[3]) - close), off + n * abs(100 * (sh[2] + sh[3]) - close)
+    n = sum(x[1] for x in was)
+    assert abs(gap / n) < 0.8 and off / n < 2.5, ("as many as there were, in all and at each size of spread", gap / n, off / n)
     # A game our own simulation has played keeps its margins.
     sim = [.2, .17, .21, .2, .12, .1]
     assert K.shares("nfl", dict(LIONS, sim={"margin_hist": sim}))["margin"] == [x / sum(sim) for x in sim]

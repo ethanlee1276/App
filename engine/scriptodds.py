@@ -296,14 +296,17 @@ def home_chance(sport: str, game: dict) -> float | None:
 #: FOOTBALL COMES IN THREES AND SEVENS, SO MORE OF IT IS CLOSE THAN A CURVE SAYS. Of 3,267 NFL games since 2015 with a closing
 #: line 48.6% ended 1 to 7 points apart, where the curve about the line says 38.5%, and 21.7% by 8 to 14, where it says
 #: 28.5%. Each side's rout, middling and close wins are taken this many times and put back to its own chance to win. Fitted
-#: on 2015 to 2020 they told the 1,657 games since better than the curve did (log loss 1.6158 against 1.6432), and
-#: college football's 1,093 of 2025 and 2026 too, unfitted (1.5527 against 1.5716). The NBA's curve gains nothing by it.
-FOOTBALL_SHAPE = (1.0, 0.88, 1.47)
+#: on 2015 to 2020 they told the 1,657 games since better than the curve did (log loss 1.6158 against 1.6432).
+#: COLLEGE FOOTBALL'S OWN, off its 4,591 closing spreads of 2021 to 2025: 32.5% ended 1 to 7 apart, where the curve says 26.4%
+#: and the NFL's three numbers 34.4%. Fitted on half the seasons and read on the others they do as well as the NFL's (1.3392
+#: and 1.4014 against 1.3395 and 1.3997; the bare curve 1.3504 and 1.4120), and they come out at what happened.
+#: The NBA's curve gains nothing by it.
+FOOTBALL_SHAPE = {"nfl": (1.0, 0.88, 1.47), "cfb": (1.0, 0.86, 1.33)}
 
 
-def _shaped(side: list) -> list:
+def _shaped(side: list, sport: str) -> list:
     """One side's wins, the widest first, in football's own shape: how often it wins at all is not touched."""
-    got = [x * k for x, k in zip(side, FOOTBALL_SHAPE)]
+    got = [x * k for x, k in zip(side, FOOTBALL_SHAPE[sport])]
     return [x * sum(side) / sum(got) for x in got] if sum(got) > 0 else side
 
 
@@ -313,7 +316,7 @@ def _curve(sport: str, mean: float, sd: float) -> list:
     edges = [math.inf] + [c - 0.5 for c in cuts[:-1]] + [0.0] + [-(c - 0.5) for c in reversed(cuts[:-1])] + [-math.inf]
     at = [1.0 if e == math.inf else 0.0 if e == -math.inf else cdf(e) for e in edges]
     m = [max(0.0, a - b) for a, b in zip(at, at[1:])]
-    return _shaped(m[:3]) + _shaped(m[:2:-1])[::-1] if sport in FOOTBALL else m
+    return _shaped(m[:3], sport) + _shaped(m[:2:-1], sport)[::-1] if sport in FOOTBALL else m
 
 
 def shares(sport, game: dict | None) -> dict | None:
