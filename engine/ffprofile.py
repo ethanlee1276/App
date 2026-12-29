@@ -118,6 +118,7 @@ def _build(conn, player: str, today: str | None) -> dict:
     weeks = sorted(by_week)
     games = sum(1 for w in weeks if "fp_ppr" in by_week[w]) or len(weeks)
 
+    order, (ranks, def_n) = _shared(conn, pos, season, stats)
     out = {
         "player": player, "team": team, "position": pos, "season": season,
         "games": games,
@@ -125,15 +126,46 @@ def _build(conn, player: str, today: str | None) -> dict:
         "bio": {},                        # filled by the roster payload,
                                           # browser-side — it is already
                                           # a web/data file.
-        "season_stats": _season_tiles(conn, player, pos, season,
-                                      stats, by_week, games),
+        "season_stats": _season_tiles(player, stats, by_week, games, order),
         "weekly": _weekly(by_week, meta, weeks),
         "gamelog": _gamelog(conn, team, season, stats, by_week, meta, weeks),
         "utilization": _utilization(pos, by_week, games),
     }
-    ranks, def_n = _defense_ranks(conn, pos, season)
     out["schedule"] = _schedule(team, season, weeks, ranks, def_n)
     return out
+
+
+#: WHAT EVERY PLAYER OF A POSITION SHARES, KEPT (29 December 2026, the speed pass). The season ranks and the defence
+#: ranks are the same for all of a position's players, and were counted again for every panel opened: one player's
+#: panel took 5.3 s on the live site and 1.1 s when asked again at once. Kept until a box score of the season lands
+#: (engine/logcache.generations). {(file, season, position): (stamp, {market: [players, best first]}, (ranks, n))}
+_SHARED: dict = {}
+
+
+def _shared(conn, pos, season, stats) -> tuple:
+    """(each market's players by season total, the defences' ranks) for one position."""
+    from . import logcache
+    key = (logcache.db_file(conn), season, pos)
+    gens = logcache.generations(conn, "nfl", [season]) if key[0] else None
+    hit = _SHARED.get(key)
+    if gens is not None and hit and hit[0] == gens:
+        return hit[1], hit[2]
+    order = {}
+    for market, _label in stats:
+        peers = conn.execute(
+            "SELECT player, SUM(value) AS t, COUNT(*) AS g "
+            "FROM player_game_logs WHERE sport='nfl' AND season=? "
+            "AND market=? AND position=? GROUP BY player "
+            "HAVING g >= ?", (season, market, pos, MIN_RANK_GAMES)).fetchall()
+        # INT and fumbles would want ascending; every market this
+        # module ships counts UP, interceptions included on purpose —
+        # the tile says "5th in INT" and means volume, so the label
+        # carries it honestly rather than the sort lying about it.
+        order[market] = [p["player"] for p in sorted(peers, key=lambda p: -(p["t"] or 0))]
+    ranks = _defense_ranks(conn, pos, season)
+    if gens is not None:
+        _SHARED[key] = (gens, order, ranks)
+    return order, ranks
 
 
 def _face(conn, player: str) -> str:
@@ -146,7 +178,7 @@ def _face(conn, player: str) -> str:
         return ""
 
 
-def _season_tiles(conn, player, pos, season, stats, by_week, games) -> list:
+def _season_tiles(player, stats, by_week, games, order) -> list:
     """Totals with position ranks, computed against the same logs."""
     tiles = []
     for market, label in stats:
@@ -155,25 +187,12 @@ def _season_tiles(conn, player, pos, season, stats, by_week, games) -> list:
         if not vals:
             continue
         total = round(sum(vals), 1)
-        # Rank BY TOTAL among same-position players with a sample. One
-        # query per tile is fine: the page asks for one player at a time.
-        peers = conn.execute(
-            "SELECT player, SUM(value) AS t, COUNT(*) AS g "
-            "FROM player_game_logs WHERE sport='nfl' AND season=? "
-            "AND market=? AND position=? GROUP BY player "
-            "HAVING g >= ?", (season, market, pos, MIN_RANK_GAMES)).fetchall()
+        # Rank BY TOTAL among same-position players with a sample (_shared).
+        ordered = order.get(market) or []
         rank = n = None
-        if len(peers) >= 5:
-            # INT and fumbles would want ascending; every market this
-            # module ships counts UP, interceptions included on purpose —
-            # the tile says "5th in INT" and means volume, so the label
-            # carries it honestly rather than the sort lying about it.
-            ordered = sorted(peers, key=lambda p: -(p["t"] or 0))
+        if len(ordered) >= 5:
             n = len(ordered)
-            for i, p in enumerate(ordered):
-                if p["player"] == player:
-                    rank = i + 1
-                    break
+            rank = ordered.index(player) + 1 if player in ordered else None
         tiles.append({"market": market, "label": label, "total": total,
                       "per_game": round(total / games, 1) if games else None,
                       "rank": rank, "of": n})
@@ -263,6 +282,31 @@ def _defense_ranks(conn, pos, season) -> tuple[dict, int]:
              for i, d in enumerate(ordered)}, len(ordered))
 
 
+#: The schedule file is every season's games (7,000 rows of 46 columns) and was read whole for each panel, a third of
+#: its time. The games still to play are kept, these fields of them, until the file moves or this long has passed
+#: (nflverse.load_schedules is then asked again, which is what downloads a fresh one).
+_AHEAD: dict = {}
+AHEAD_KEEP_S = 600
+_AHEAD_FIELDS = ("season", "week", "home_team", "away_team", "home_score", "gameday", "gametime", "spread_line",
+                 "total_line")
+
+
+def _games_ahead() -> list:
+    from .sources import fetch, nflverse
+    try:
+        st = os.stat(fetch.CACHE_DIR / "games.csv")
+        stamp = (st.st_mtime_ns, st.st_size, nflverse.load_schedules)
+    except OSError:
+        stamp = None
+    if stamp is not None and _AHEAD.get("stamp") == stamp and time.time() - _AHEAD["at"] < AHEAD_KEEP_S:
+        return _AHEAD["rows"]
+    rows = [{k: r.get(k) for k in _AHEAD_FIELDS} for r in nflverse.load_schedules()
+            if not (r.get("home_score") or "").strip()]
+    if stamp is not None:
+        _AHEAD.update(stamp=stamp, at=time.time(), rows=rows)
+    return rows
+
+
 def _schedule(team, season, played_weeks, ranks, def_n) -> dict:
     """Next games from the cached nflverse schedule, matchup-ranked.
 
@@ -276,8 +320,7 @@ def _schedule(team, season, played_weeks, ranks, def_n) -> dict:
     except Exception:                                        # noqa: BLE001
         sched_season = season
     try:
-        from .sources import nflverse
-        sched = nflverse.load_schedules()
+        sched = _games_ahead()
     except Exception:                                        # noqa: BLE001
         return {}
     future = []

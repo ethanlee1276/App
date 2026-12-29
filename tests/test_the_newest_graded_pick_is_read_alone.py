@@ -72,6 +72,57 @@ def test_the_first_look_counts_nothing_and_reads_one_row():
     assert firstlook.last_graded(_Seen(L.connect(":memory:"))) is None, "an empty record has no newest pick"
 
 
+def test_no_ask_reads_the_whole_table_or_sorts_it():
+    """29 December 2026: over every league at once SQLite read all of `bets` and sorted it, 746 ms on the live site for
+    one row. A league at a time, each ask starts at the end of that league's own rows."""
+    conn = _ledger()
+    seen = []
+
+    class _Asked(_Seen):
+        def execute(self, sql, args=()):
+            seen.append((sql, args))
+            return self.conn.execute(sql, args)
+
+    assert L.newest_settled(_Asked(conn))["player"] == "P5"
+    for sql, args in seen:
+        for step in conn.execute("EXPLAIN QUERY PLAN " + sql, args).fetchall():
+            said = step[3]
+            assert not said.startswith("SCAN") or "INDEX" in said, said + " <- " + sql[:120]
+            assert said != "USE TEMP B-TREE FOR ORDER BY", "the whole league sorted: " + sql[:120]
+    # Two leagues on one day: the later row, as the page's own order has it.
+    day = conn.execute("SELECT MAX(date) FROM bets").fetchone()[0]
+    conn.execute("INSERT INTO bets (sport,date,game_day,player,market,side,line,odds,book,hit_prob,stake_units,"
+                 "stake_dollars,status,category,pnl_units) VALUES ('cbb',?,?,'Late','points','OVER',5.5,-110,"
+                 "'DraftKings',0.6,1.0,10.0,'won','main',0.9)", (day, day))
+    assert L.newest_settled(conn)["player"] == "Late" == L.settled_page(conn)["rows"][0]["player"]
+
+
+def test_the_first_look_opens_the_short_record_once_and_never_the_whole_one():
+    import json
+    from engine import widgetfeed
+    web = Path(tempfile.mkdtemp())
+    (web / "data").mkdir()
+    pick = {"player": "A", "market": "ast", "side": "over", "line": 2.5, "odds": -120, "book": "DraftKings",
+            "fair_prob": 0.6, "recommended": True}
+    (web / "data" / "day_top_pick.json").write_text(json.dumps(
+        {"date": "2026-12-29", "sport": "nba", "pick": pick, "bet": True}), encoding="utf-8")
+    (web / "data" / "record_head.json").write_text(json.dumps(
+        {"potd": {"settled": 3, "wins": 2, "losses": 1, "net_units": 0.4}, "report": {"wins": 5, "losses": 4}}),
+        encoding="utf-8")
+    (web / "data" / "record.json").write_text(json.dumps(
+        {"potd": {"settled": 9, "wins": 9, "losses": 0, "net_units": 9}}), encoding="utf-8")
+    opened, was = [], widgetfeed._load
+    widgetfeed._load = lambda path: (opened.append(Path(path).name), was(path))[1]
+    try:
+        got = firstlook.build(web, dt.date(2026, 12, 29), conn=_ledger())
+    finally:
+        widgetfeed._load = was
+    assert got["free_pick"]["record"] == {"w": 2, "l": 1, "p": 0, "units": 0.4}, got["free_pick"]
+    assert got["reports"]["picks"] == {"w": 5, "l": 4, "units": 0.0}
+    assert opened.count("record_head.json") == 1, opened
+    assert "record.json" not in opened, opened
+
+
 if __name__ == "__main__":
     import inspect
     fails = ran = 0

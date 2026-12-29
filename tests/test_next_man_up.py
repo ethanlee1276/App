@@ -140,7 +140,8 @@ def test_the_line_names_three_heirs_with_their_shares_and_nothing_without_one():
 def test_the_page_reads_it_once_draws_it_under_the_row_and_says_what_it_is():
     i = APP.index("async function renderInjuries()")
     body = APP[i:APP.index("\n/* ONE TEAM, FOLDED", i)]
-    assert 'if (sport === "nfl") {' in body and "const fx = await loadNextUp();" in body
+    assert 'if (sport === "nfl") {' in body and "const fx = await (nextAsk || loadNextUp());" in body
+    assert '(state.sport || "nfl") === "nfl" ? loadNextUp() : null' in body, "asked for early, football only"
     assert "_nextUp.set(nextUpKey({ player: e.hurt, team: e.team }), e)" in body
     assert "<b>Next man up</b> names who holds an injured player’s work" in body
     assert "never a\n      claim about who is on your league’s wire" in body

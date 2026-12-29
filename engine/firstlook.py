@@ -119,10 +119,12 @@ def free_pick(web: Path = WEB, today: _dt.date | None = None) -> dict | None:
         return None
     out = {k: pick[k] for k in FREE_PICK_FIELDS if pick.get(k) not in (None, "")}
     out["sport"] = str(top.get("sport") or pick.get("sport") or "")
-    try:
-        rec = json.loads((Path(web) / "data" / "record.json").read_text(encoding="utf-8")).get("potd") or {}
-    except (OSError, ValueError, AttributeError):
-        rec = {}
+    # The slim copy first, which this build has read already (widgetfeed.build): the whole record is 2.2 MB
+    # and was opened here for one block, 153 ms of each build on the live site.
+    from engine import widgetfeed
+    rec = widgetfeed._load_kept(Path(web) / "data" / "record_head.json").get("potd")
+    if not isinstance(rec, dict):
+        rec = widgetfeed._load_kept(Path(web) / "data" / "record.json").get("potd")
     if isinstance(rec, dict) and rec.get("settled"):
         out["record"] = {"w": int(rec.get("wins") or 0), "l": int(rec.get("losses") or 0),
                          "p": int(rec.get("pushes") or 0), "units": round(float(rec.get("net_units") or 0), 1)}
@@ -148,8 +150,8 @@ def reports(web: Path = WEB, where=None) -> dict | None:
     graded is left out; None with none at all."""
     from engine import widgetfeed
     out: dict = {}
-    head = widgetfeed._load(Path(web) / "data" / "record_head.json") \
-        or widgetfeed._load(Path(web) / "data" / "record.json")
+    head = widgetfeed._load_kept(Path(web) / "data" / "record_head.json") \
+        or widgetfeed._load_kept(Path(web) / "data" / "record.json")
     rep = head.get("report") if isinstance(head.get("report"), dict) else {}
     w, l = int(rep.get("wins") or 0), int(rep.get("losses") or 0)
     if w + l:

@@ -106,6 +106,42 @@ def test_the_phone_chip_says_updated_and_live_or_demo_and_goes_amber():
     assert ".live-refresh.failing {" in CSS
 
 
+def test_the_record_and_the_injury_report_ask_for_everything_at_once_and_say_when_nothing_answered():
+    """29 December 2026. With no answer the Record stood empty for six seconds, one file's second try after another's,
+    and the injury report ended on "nobody carries a designation right now"."""
+    stubs = """
+      const asked = [], box = { innerHTML: "" };
+      const document = { getElementById: () => box };
+      const never = new Promise(() => {}), state = { sport: "nfl" }, _lastGood = new Map(), _wire = new Map();
+      const outageHTML = (what) => `COULD NOT LOAD ${what}`, icon = () => "", newsSectionHTML = () => "NEWS";
+      const boardFetch = (u) => { asked.push(u); return Promise.reject(new Error("net")); };
+      const paidFetch = (n) => { asked.push(n); return never; };
+      const zenoTickets = () => { asked.push("zeno"); return never; };
+      let _nextUp;
+    """
+    record = _node(stubs + _fn("renderRecord"),
+                   "Promise.race([renderRecord(), new Promise((r) => setTimeout(r, 300))])"
+                   ".then(() => [asked, box.innerHTML])")
+    if record is None:
+        return
+    assert sorted(record[0]) == ["data/record.json", "predmarkets.json", "zeno"], record
+    assert record[1] == "COULD NOT LOAD the record", record
+    inj = stubs + """
+      let answer = null, letGo;
+      const loadInjuryBoard = () => { asked.push("board"); return new Promise((r) => { letGo = () => r(answer); }); };
+      const loadNews = async () => { asked.push("news"); return null; };
+      const loadNextUp = async () => { asked.push("nextup"); return null; };
+      const go = async (wire) => {
+        _wire.set("data/injuries.json", wire); box.innerHTML = ""; asked.length = 0;
+        const done = renderInjuries(), before = asked.slice();
+        letGo(); await done; return [before, box.innerHTML]; };
+    """ + _fn("renderInjuries")
+    failed, none = _node(inj, "go(false).then(async (a) => [a, await go(true)])")
+    assert sorted(failed[0]) == ["board", "news", "nextup"], "all three before the first has answered: %r" % failed
+    assert failed[1] == "COULD NOT LOAD the injury reportNEWS", failed
+    assert "No injury designations to show" in none[1] and "COULD NOT" not in none[1], none
+
+
 def test_retry_reruns_the_view():
     i = APP.index('closest("[data-retry]")')
     assert "renderAll()" in APP[i:i + 300]
