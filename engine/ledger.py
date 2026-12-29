@@ -9714,9 +9714,21 @@ def newest_settled(conn, sport: str | None = None) -> dict | None:
     of every settled bet, fifty rows each graded for its process): 564 ms of the server's time on the live site,
     again each time the record changed."""
     where, args = _settled_where(sport)
-    row = conn.execute("SELECT date, sport, player, market, side, line, odds, book, grade, status, pnl_units, "
-                       "hit_prob FROM bets " + where + " ORDER BY date DESC, id DESC LIMIT 1", args).fetchone()
-    return dict(row) if row else None
+    ask = ("SELECT id, date, sport, player, market, side, line, odds, book, grade, status, pnl_units, hit_prob "
+           "FROM bets " + where)
+    last = " ORDER BY date DESC, id DESC LIMIT 1"
+    # A LEAGUE AT A TIME (29 December 2026, the speed pass). `bets_pick_key` starts with the league and its date, so
+    # one league's newest is a step from the end of its rows; over every league at once SQLite reads the whole table
+    # and sorts it. The live site still said 746 ms for this one row; on a made ledger of 102,006 bets, 60 to 4 ms.
+    if sport:
+        rows = [conn.execute(ask + last, args).fetchone()]
+    else:
+        rows, at = [], conn.execute("SELECT MIN(sport) FROM bets").fetchone()[0]
+        while at is not None:
+            rows.append(conn.execute(ask + " AND sport=?" + last, (*args, at)).fetchone())
+            at = conn.execute("SELECT MIN(sport) FROM bets WHERE sport > ?", (at,)).fetchone()[0]
+    row = max((r for r in rows if r is not None), key=lambda r: (r["date"], r["id"]), default=None)
+    return {k: row[k] for k in row.keys() if k != "id"} if row else None
 
 
 def settled_page(conn, sport: str | None = None, kind: str | None = None,
