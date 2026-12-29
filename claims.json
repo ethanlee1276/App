@@ -162,6 +162,7 @@
     "web/js/crypto.js",
     "web/js/more.js",
     "web/js/motion.js",
+    "web/js/playerpage.js",
     "web/js/record.js",
     "web/js/report.js",
     "web/js/reportpicks.js",
