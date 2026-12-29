@@ -619,11 +619,15 @@ function leagueCrests() {
    and nothing about the tap changes. A heartbeat without the list (an
    older server, a file that would not load) changes nothing. */
 /* …AND STANDS LAST (29 December 2026): baseball's grey button stood third in December, between two leagues with games
-   on. The list is kept, so the next visit's row is drawn in its order at once and never moves under a thumb. */
+   on. The list is kept, so the next visit's row is drawn in its order at once and never moves under a thumb. And a league
+   whose season has ended is not the one the next visit opens on because it was the last one read (startSport). */
 function markSeasons(seasons) {
   if (!seasons || !Array.isArray(seasons.over)) return;
-  try { localStorage.setItem("qb_over", JSON.stringify(seasons)); } catch (e) {}
   const out = new Set(seasons.over.map((s) => String(s).toLowerCase()));
+  try {
+    localStorage.setItem("qb_over", JSON.stringify(seasons));
+    if (out.has(localStorage.getItem("qb.sport"))) localStorage.removeItem("qb.sport");
+  } catch (e) {}
   document.querySelectorAll('.sportbar-in .sport-btn[data-kind="league"]').forEach((b) => {
     if (b.dataset.titleBase === undefined) b.dataset.titleBase = b.getAttribute("title") || "";
     const off = out.has(b.dataset.sport);
@@ -7070,8 +7074,7 @@ function renderLivePicks() {
     `our likeliest picks on today’s card, each followed live to the final, ${likelyStaked ? "staked with real money on this league"
       : "tracked on paper at a flat stake"} and graded on their own book.`,
     `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card yet.`,
-    `${plural(likely.length, "Most Likely row")} on today’s card, ranked by how likely each is, not by its price, and
-        graded on their own book on the Record page.`, "", 0, "likely")
+    `${plural(likely.length, "Most Likely bet")} on today’s card, the likeliest first, graded on their own book.`, "", 0, "likely")
   + panel(ouRows, "Over/Under picks",
     `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
       each followed live to the final and tracked on paper at a flat stake.`,
@@ -7081,7 +7084,7 @@ function renderLivePicks() {
   + panel(shots, "Long shots",
     `the Long Shots board’s picks on today’s card, followed live to the final at a flat stake on their own book.`,
     `No open ${escapeHtml(leagueNow)} long shots on today’s card.`,
-    `${plural(shots.length, "long shot")} on today’s card, graded apart from the Edge record.`, "", 0, "shots")
+    `${plural(shots.length, "long shot")}, graded apart from the Edge record.`, "", 0, "shots")
   + panel(edge, "Open edge bets",
     `every edge bet on today’s card, all placed before their games, each followed live to the final.`,
     `No open ${escapeHtml(leagueNow)} edge bets on today’s card.`,

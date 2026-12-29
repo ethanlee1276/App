@@ -6,6 +6,9 @@ counts. The greyed ones stand after the rest now, each half in the order it alwa
 a league where it was. The list is kept in the browser, so the next visit draws the row in its order from the start and it does
 not move under a thumb.
 
+And the league last read is the one the site opens on next time: one whose season has ended no longer is, so somebody who
+followed baseball until October does not open on its empty page all winter. A link that names it still does.
+
 CONTROL: on the page before it the first two tests fail (the row never moves, nothing is kept). Broken by hand, a sort by
 name, a move on every heartbeat and a place that is not given back each fail the first."""
 import json
@@ -24,21 +27,21 @@ def _row():
     return re.findall(r'<button class="sport-btn[^"]*" data-sport="(\w+)" data-kind="league"', HTML)
 
 
-def _run(steps):
+def _run(steps, last="nba"):
     if not shutil.which("node"):
         print("      (skipped: node is not installed here)")
         return None
     at = APP.index("function markSeasons(")
     js = """
-let kept = {}, moves = 0;
-const localStorage = { setItem: (k, v) => { kept[k] = v; } };
+let kept = { "qb.sport": %s }, moves = 0;
+const localStorage = { setItem: (k, v) => { kept[k] = v; }, getItem: (k) => (k in kept ? kept[k] : null), removeItem: (k) => { delete kept[k]; } };
 const box = { kids: [], append(b) { moves++; this.kids = this.kids.filter((x) => x !== b).concat([b]); } };
 box.kids = %s.map((s) => ({ dataset: { sport: s }, title: s, parentNode: box, getAttribute() { return this.title; },
   classList: { on: false, toggle(_, v) { this.on = v; } } }));
 const document = { querySelectorAll: () => box.kids };
 %s
 const said = %s.map((x) => { moves = 0; markSeasons(x); return [box.kids.map((b) => b.dataset.sport), moves]; });
-console.log(JSON.stringify([said, kept]));""" % (json.dumps(_row()), APP[at:APP.index("\n}\n", at) + 3], json.dumps(steps))
+console.log(JSON.stringify([said, kept]));""" % (json.dumps(last), json.dumps(_row()), APP[at:APP.index("\n}\n", at) + 3], json.dumps(steps))
     out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-600:]
     return json.loads(out.stdout)
@@ -63,6 +66,17 @@ def test_the_next_visit_draws_the_row_in_its_order_at_once():
     if got is not None:
         assert json.loads(got[1]["qb_over"]) == {"over": ["mlb"]}, got[1]
     assert re.search(r'leagueCrests\(\);\ntry \{ markSeasons\(JSON\.parse\(localStorage\.getItem\("qb_over"\)\)\); \} catch', APP)
+
+
+def test_the_next_visit_does_not_open_on_a_season_that_is_over():
+    over = _run([{"over": ["mlb"]}], last="mlb")
+    on = _run([{"over": ["mlb"]}], last="nba")
+    if over is None:
+        return
+    assert "qb.sport" not in over[1], "startSport takes the league in season when none is kept"
+    assert on[1]["qb.sport"] == "nba", "a league still playing is opened again"
+    at = APP.index("function startSport(")
+    assert 'localStorage.getItem("qb.sport")' in APP[at:APP.index("\n}\n", at)]
 
 
 def test_a_swipe_follows_the_row_as_it_stands():
