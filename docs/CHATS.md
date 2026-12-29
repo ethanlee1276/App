@@ -54,6 +54,33 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 06:35 UTC · The main chat · touchdowns follow the game's total; the site moves; the desk's security card
+
+The owner: the touchdown parlays "should be based on the game total ... and other data too", "Better animations, better
+graphics, better ways the site moves and scrolls", and, with a picture of the desk's security card, "Also fix these issues".
+
+**What a user sees**
+- **NFL touchdown chances:** a team's touchdowns now rise faster than its expected points, as they did in ten seasons of
+  games. A side expected to score 15 gets about 15% fewer touchdowns than we used to say, one expected to score 27 about
+  7% more. Every NFL touchdown chance moves with it: the lists, the pairs and the three-leg parlays.
+- **Football game reports:** a new block over the touchdown parlays, "Touchdowns the lines expect": the over/under, each
+  side's expected points and touchdowns drawn as footballs, and how often two or three of the likeliest scorers all got in
+  at a total like it. Which games post a three-leg touchdown parlay has not changed (a total of 44.5 or more).
+- **A report's own parlays** wear their players' headshots, each in a ring filled to the leg's chance, as the Parlays page does.
+- **The site moves:** the gold marker slides from the tab you were on to the one you tapped; the rings and bars a tap brings
+  in fill to their number; the Record's line draws itself. A phone or computer set to less motion gets none of it.
+- **Pages hold still while they load:** a player's page opens on his name instead of the search page's title, and its chart
+  no longer pushes the rest down; a coin's report has its place before it arrives.
+- **Signing up by phone:** a right code is taken on a second press too. It was refused, as already used.
+- **The owner's desk:** "Sign-ins and security" says what each refusal was, whether it is the site doing its job or needs
+  the owner, and tells Stripe's own messages from a stranger's.
+
+**For the other chats:** `css/styles.css` says "No entrance animation on a view change". The owner's words above replace that
+for what a tap brings in (`js/motion.js` has the rules it keeps: a transform only, never on a refresh or a scroll).
+
+**For the owner to run:** nothing. To turn the touchdown change off: `sudo ./deploy/setenv.sh QB_TD_CURVE off`. The web
+server settings waiting in docs/WHEN_YOU_ARE_HOME.md now list the two new files as well; the site works without them.
+
 ### 2026-12-29, 00:55 UTC · The main chat · a game short of three parlays takes a last step to three
 - **Why:** "there should always be 3", and on Sunday 7 of the NFL's 15 games had posted fewer than three three-leg parlays:
   five whose legs made no other one with each on two of its parlays at most, two with fewer than three legs.
