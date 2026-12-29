@@ -7,7 +7,8 @@ once and say the same, word for word, as a fresh read; a new row of that season,
 again; another season's row does not; and a read that failed is not kept.
 
   * the report's angles (engine/angles.nfl_tables): 17.8 and 13.3 seconds;
-  * the round numbers a player is chasing and the bonuses on file (engine/incentives.milestones and report): 9.9 and 5.4.
+  * the round numbers a player is chasing and the bonuses on file (engine/incentives.milestones and report): 9.9 and 5.4;
+  * each man's share of the work game by game, where a new role shows (engine/rolechange.ideas_section): 8.2 and 3.2.
 
     python3 tests/test_the_football_builds_season_reads_are_kept.py
 """
@@ -218,6 +219,35 @@ def test_the_bonuses_are_measured_off_kept_totals():
         table.write_text(json.dumps(was), encoding="utf-8")
         more, n = site.build("incentives", ask)
         assert n == 0 and len(more["entries"]) == 7
+
+
+def test_the_shares_a_new_role_shows_in_are_read_once():
+    with _Site() as site:
+        board = {"recommendations": [{"player": f"{c} {pos}{i} Smith", "team": c, "opponent": "LV"}
+                                     for c in CLUBS for i, (pos, _m) in enumerate(MEN)]}
+        ask = lambda m: m.ideas_section([], [], board, "nfl", site.conn)                 # noqa: E731
+        # Which season is the newest is asked every time, off an index alone; that season's rows are read once.
+        fresh, n = site.build("rolechange", ask, kept=False)
+        assert n == 2 and fresh["players"]["NE RB2 Smith"]["reads"]["snap"]["games_ago"] == 6, (n, fresh)
+        assert site.build("rolechange", ask) == (fresh, 2)
+        again, n = site.build("rolechange", ask)
+        assert n == 1 and repr(again) == repr(fresh), f"the second build read the logs {n} times"
+        site.add(season=SEASON - 1, week=7, market="targets", value=9)
+        assert site.build("rolechange", ask) == (fresh, 1), "another season's row"
+        site.add(market="targets", value=30)
+        moved, n = site.build("rolechange", ask)
+        assert n == 2 and repr(moved) == repr(site.build("rolechange", ask, kept=False)[0]) != repr(fresh)
+        assert moved["players"]["KC WR3 Smith"]["reads"]["tgt"]["weeks"][-1] == 13
+        was = logcache.code_hash
+        logcache.code_hash = lambda p: was(p) + "new"
+        try:
+            assert site.build("rolechange", ask)[1] == 2, "new code reads them again"
+        finally:
+            logcache.code_hash = was
+        # A new season's first game makes it the newest: his shares there are what the page says.
+        site.add(season=SEASON + 1, week=1, market="targets", value=8)
+        first, n = site.build("rolechange", ask)
+        assert n == 2 and set(first["players"]) <= {"KC WR3 Smith"}, first
 
 
 if __name__ == "__main__":
