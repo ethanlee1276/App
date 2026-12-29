@@ -965,7 +965,7 @@
             l.bet ? resTag(l.bet) : ""}</span>
           ${legNewsHTML(news[i], "gr-leg-news")}${!CLOSED && l.now_gone ? `<p class="gr-parlay-gone">${escapeHtml(l.now_gone)}</p>` : ""}
           ${(l.why || []).length ? `<ul class="gr-why">${items(l.why)}</ul>` : ""}</li>`).join("")}</ol>
-        ${saferHTML(t.safer)}
+        ${outs.length ? "" : saferHTML(t.safer)}
         ${t.script ? `<p class="gr-parlay-script">${escapeHtml(t.script)}</p>` : ""}
         ${t.rule_note ? `<p class="gr-parlay-rule${t.td_rule ? " ok" : ""}">${escapeHtml(t.rule_note)}</p>` : ""}
         ${(t.links || []).length ? `<ul class="gr-list gr-parlay-links">${items(t.links)}</ul>` : ""}

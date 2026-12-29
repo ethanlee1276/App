@@ -5,7 +5,7 @@ The owner sent the research they bet the Giants at Lions game with: less of the 
 six of its seven legs came in. What these hold:
 
   * the report's panel: every easier number at the book's price now, one the book took down said so, and the two chances
-    drawn as bars of their own length beside what each pays; nothing where there is no safer version;
+    drawn as bars of their own length beside what each pays; nothing where there is no safer version, or a man on it is out;
   * once the game is over: landed or missed, from what each man really did; a man who did not play comes off, a number not
     in yet says nothing, and so does a parlay left with fewer than two men;
   * what a safer version is, said once under a game's parlays, in the engine's own words; the copied report says each one;
@@ -115,6 +115,19 @@ def test_no_safer_version_no_panel_and_no_words_about_one():
         assert panels == [] and "afer version" not in html, html[-400:]
     # A touchdown parlay never has one.
     assert "afer version" not in _panels(_game(twos=[], scorers=[_ticket(safer=None)]))[1]
+
+
+def test_a_man_ruled_out_takes_the_safer_version_with_him():
+    """The card says "Don't bet this one as written: Malik Nabers is out", and the same man at an easier number stood under
+    it at 46% with a price to take it at, until the book took his numbers down."""
+    import test_a_ruled_out_leg_is_said_on_its_parlay as N
+    g = _game(home="NYG", away="WAS", posted_at=N._at(0))
+    draw = f"return R.gameTickets({json.dumps(g)}, 'nfl', {{}});"
+    for who, shown in (("Malik Nabers", 0), ("Somebody Else", 1)):
+        html = N._node(N._doc([N._up(who, "NYG", "Out", 20)]), draw)
+        assert ("gr-parlay-out" in html, html.count('class="gr-safer"')) == (not shown, shown), (who, html[:900])
+    bp = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")
+    assert '${outs.length ? "" : bpSaferHTML(t)}' in _fn(bp, "function bpCardHTML(row, n, kind, sport) {"), "the Parlays page too"
 
 
 def test_what_it_is_is_said_once_in_the_engines_own_words():

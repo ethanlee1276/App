@@ -283,7 +283,7 @@ function bpCardHTML(row, n, kind, sport) {
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
-    ${bpSaferHTML(t)}
+    ${outs.length ? "" : bpSaferHTML(t)}
     ${bpWhyHTML(t)}
     ${against.length ? `<p class="bp-why">${e.tier === "strong" ? "One check against it" : "Against it"}: ${escapeHtml(against.join("; "))}.</p>` : ""}
     <div class="bp-acts">${outs.length ? "" : `<span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
