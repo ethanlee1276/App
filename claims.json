@@ -413,6 +413,7 @@
     "tests/test_by_game_ranks_highest_to_lowest.py",
     "tests/test_cacheclass.py",
     "tests/test_client_ip.py",
+    "tests/test_cold_open.py",
     "tests/test_each_game_gets_its_parlays.py",
     "tests/test_each_tier_wears_its_colour.py",
     "tests/test_espnfantasy.py",
