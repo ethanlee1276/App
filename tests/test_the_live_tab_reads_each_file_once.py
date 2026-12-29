@@ -103,6 +103,35 @@ let _standingsCache = {}; const boardFetch = fetch;
     assert "warm.then(() => { if (state.view === \"live\") renderLiveBoard(); });" in board, "and draw again when they land"
 
 
+def test_the_bets_are_drawn_once_an_opening_and_under_the_scoreboard():
+    """29 December 2026, the NFL's 11,800 elements of bets: opened from another page, they were drawn six times for the
+    same words (the board, the scoreboard, the tables, the wait), and first before the games above them, which pushed
+    them 576 px down the phone (layout shift 1.17 on the way from another page)."""
+    fn = APP[APP.index("function renderLivePicks() {"):]
+    fn = fn[:fn.index("\n}\n") + 3]
+    head = fn[fn.index("  if (!host) return;\n"):fn.index("  /* THE PHASE COMES FROM THE FAST FEED")]
+    tail = fn[fn.index("  // The names a drawn face makes up"):fn.index("  /* FOLDED AS IT IS DRAWN")]
+    tail = "  const html = NOW;\n" + tail
+    r = subprocess.run(["node", "-e", """
+let WROTE = 0, NOW = ""; const above = { firstElementChild: null };
+const host = { get firstElementChild() { return this.h ? {} : null; }, h: "", set innerHTML(v) { WROTE++; this.h = v; } };
+const document = { getElementById: (id) => (id === "live-board" ? above : host) };
+function renderLivePicks() {
+""" + head + tail + """}
+const face = (uid, who) => `<svg aria-label="${who}"><defs><radialGradient id="${uid}bg"/></defs><circle fill="url(#${uid}bg)"/></svg>`;
+const out = [], draw = (html) => { NOW = html; renderLivePicks(); out.push(WROTE); };
+draw(face("axg2jnt", "Cam Ward"));                       // opened from another page: nothing stands above yet
+above.firstElementChild = {}; renderLivePicks.hold = true;
+draw(face("axg2jnt", "Cam Ward"));                       // the wait's card is up, the games are not
+renderLivePicks.hold = false;
+draw(face("axg2jnt", "Cam Ward"));                       // with the games
+draw(face("a5yogcb", "Cam Ward")); draw(face("a3yg9yn", "Cam Ward"));   // the tables, the reports: nothing new
+draw(face("a3yg9yn", "Bo Nix"));                         // news
+console.log(JSON.stringify([out, host.h.includes("a3yg9yn")]));"""], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-900:]
+    assert json.loads(r.stdout) == [[0, 0, 1, 1, 1, 2], True], r.stdout
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:

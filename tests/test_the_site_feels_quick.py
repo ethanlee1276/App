@@ -98,7 +98,7 @@ def test_one_settle_pass_per_frame_replaces_the_document_wide_sweeps():
     assert "requestAnimationFrame(settleNow)" in settled and "if (_settle.queued" in settled, "one pass per frame"
     # Caught by the crawl: renderLongShots rewrites `#longshots-sub` itself,
     # so the sweep has to start above the element that changed.
-    assert "_settle.roots.add(t.parentElement || t);" in settled
+    assert '_settle.roots.add(p && p !== document.body && p.tagName !== "MAIN" ? p : t);' in settled
     now = _fn("settleNow")
     assert "!all.some((o) => o !== el && o.contains(el))" in now, "a subtree inside another is swept once"
     for call in ("enhanceSectionSubs(root, true);", "armSortable(root);", "watchWideTables(root);"):
@@ -142,6 +142,24 @@ def test_the_marks_and_sorting_still_reach_every_render():
 
 
 # --- the one-second tick ------------------------------------------------------
+def test_a_drawing_sweeps_what_it_drew_and_never_every_page():
+    """29 December 2026. The settle pass starts above what changed, and above a page is every page the visit has drawn:
+    the record's line put into Edge swept 54,000 elements by the sixth page of a visit, for one paragraph."""
+    got = _node("""
+      const el = (tagName, parentElement, k) => ({ nodeType: 1, tagName, parentElement, k });
+      const body = el("BODY", null, "body"), main = el("MAIN", body, "main"), page = el("SECTION", main, "page"),
+            box = el("DIV", page, "box"), sub = el("SPAN", box, "sub"), dock = el("DIV", body, "dock"), sheet = el("DIV", body, "sheet");
+      const document = { body }, _settle = { roots: new Set(), queued: true }; let _readerY = 0;
+      """ + _fn("domSettled") + """
+      const of = (...records) => { _settle.roots.clear(); domSettled(records); return [..._settle.roots].map((x) => x.k); };
+      console.log(JSON.stringify([of({ target: sub }), of({ target: box }), of({ target: page }), of({ target: dock }),
+        of({ target: body, addedNodes: [sheet, { nodeType: 3 }] }), of({ target: main, addedNodes: [page] }), of({ target: body, addedNodes: [] })]));
+    """)
+    if got is None:
+        print("  SKIP node not installed"); return
+    assert got == [["box"], ["page"], ["page"], ["dock"], ["sheet"], ["page"], []], got
+
+
 def test_the_freshness_chip_is_written_only_when_it_changes():
     body = _fn("updateAgo")
     assert "if (chip !== el._chipHTML) { el._chipHTML = chip; el.innerHTML = chip; }" in body
@@ -422,7 +440,7 @@ def test_the_board_blocks_live_on_three_pages_and_draw_once_each():
     assert body.index("renderRail();") < body.index("drawBoard();") \
         < body.index("OFFSCREEN_PAGES.forEach(([host, draw, onVisit]) => drawOrDefer(host, draw, onVisit));")
     ds = _fn("drawStale")
-    assert ds.index("flushBoard();") < ds.index("for (const [id, draw] of [..._stalePages])"), \
+    assert ds.index("flushBoard(own);") < ds.index("for (const [id, draw] of [..._stalePages])"), \
         "an opened board page draws what is queued before anything of its own"
 
 
@@ -486,7 +504,9 @@ def test_another_page_draws_first_and_the_board_follows_in_short_tasks():
     assert got["later"] == names, "then every block once, in order, the second load replacing the first"
     assert got["tasks"] >= 5 and got["most"] <= 4, (got["tasks"], got["most"])
     assert 1 <= got["before"] < len(names), got["before"]
-    assert got["opened"] == names and got["openedLeft"] == 0, "opening Home draws the rest, in order, first"
+    want = names[:got["before"]] + [n for n in names[got["before"]:] if n in home]
+    assert got["opened"] == want and got["openedLeft"] == len(names) - len(want), \
+        "opening Home draws the rest of its own, in order, first; the Edge and Live pages' keep their turn (29 December 2026)"
     assert got["thrown"] == [n for n in names if n != names[3]], "the others still draw"
     assert got["errs"] == ["boom"], "and the error is reported, not swallowed"
 

@@ -31,7 +31,8 @@ def test_a_bets_standing_wraps_before_the_bet_does():
 
 
 def test_the_bets_wait_for_the_scoreboard_above_them():
-    assert "if (renderLivePicks.hold && !host.firstElementChild) return;" in _fn("renderLivePicks")
+    assert ("if (!host.firstElementChild && (renderLivePicks.hold || (above && !above.firstElementChild))) return;"
+            in _fn("renderLivePicks")), "nor are they drawn first when the tab is opened from another page"
     board = _fn("renderLiveBoard")
     assert "renderLivePicks.hold = true; setTimeout(bets, 2500);" in board, "they never wait on it for good"
     # The wait is drawn first (the page's name and a card that says so), then the scoreboard in one of its two shapes, and

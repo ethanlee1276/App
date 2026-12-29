@@ -4974,13 +4974,12 @@ function drawOrDefer(id, draw, onVisit) {
 }
 
 /* The page being opened draws whatever of it is stale, before it shows —
-   the board's queued blocks first, all of them in order, if it is one of
-   theirs (drawBoard). */
+   the board's queued blocks first, in order (drawBoard). ITS OWN (29 December 2026): it drew every block still
+   waiting, so on a phone, where they wait for their page, opening Edge built Home and the Live tab too, hidden,
+   15,000 elements ahead of Edge's own. The others keep their turn. */
 function drawStale(name) {
-  if (_boardQueue.length && _boardQueue.some(([id]) => {
-    const view = pageOfHost(id);
-    return view && view.id === `view-${name}`;
-  })) flushBoard();
+  const own = (b) => { const view = pageOfHost(b[0]); return !view || view.id === `view-${name}`; };
+  if (_boardQueue.some((b) => own(b) && pageOfHost(b[0]))) flushBoard(own);
   for (const [id, draw] of [..._stalePages]) {
     const view = pageOfHost(id);
     if (view && view.id === `view-${name}`) { _stalePages.delete(id); draw(); }
@@ -5104,13 +5103,11 @@ function boardNext() {
   }, boardHeld() ? 300 : 0);
 }
 
-/* Everything still waiting, in order, now: one of their pages is opening. */
-function flushBoard() {
-  clearTimeout(_boardTimer);
-  _boardTimer = null;
-  const left = _boardQueue;
-  _boardQueue = [];
-  left.forEach(drawBlock);
+/* What still waits for the page now opening, in order, now. */
+function flushBoard(own) {
+  const now = _boardQueue.filter(own);
+  _boardQueue = _boardQueue.filter((b) => !now.includes(b));
+  now.forEach(drawBlock);
 }
 
 /* A block that throws is reported, not swallowed, and the rest still draw. */
@@ -6542,6 +6539,7 @@ function isLikelyBook(c) {
 function renderLivePicks() {
   const host = document.getElementById("live-picks");
   if (host && isWalled()) {
+    renderLivePicks.drew = "";
     host.innerHTML = memberLockHTML("Our picks on these games, live",
       // The Pick of the Day itself is free (2026-10-30); what this locks is
       // the tracking — its live chance among the rest.
@@ -6551,7 +6549,10 @@ function renderLivePicks() {
   buzzOnSettle([...(((state.data || {}).live_picks) || []),
                 ...(((state.data || {}).live_potd) || [])]);
   if (!host) return;
-  if (renderLivePicks.hold && !host.firstElementChild) return;
+  // The first draw is the scoreboard's to give, above them (renderLiveBoard): opened from another page they were drawn
+  // first and pushed 576px down as it landed (29 December 2026).
+  const above = document.getElementById("live-board");
+  if (!host.firstElementChild && (renderLivePicks.hold || (above && !above.firstElementChild))) return;
   /* THE PHASE COMES FROM THE FAST FEED, NOT THE BUILD. `live_picks` is
      assembled when the BOARD is built — every 45 minutes or so for the
      football boards — and a row's `phase` is whatever its game's state
@@ -7051,7 +7052,7 @@ function renderLivePicks() {
   /* THE ORDER (9 December 2026; Ethan: "game report bets, same game parlay X bets, most likely bets, over under picks,
      edge bets ... the long shot bets ... at the bottom right before the edge bets. The edge bets should always be at
      the bottom"): the day's pick, the game reports' bets, SGPX, Most Likely, Over/Under, long shots, Edge. */
-  host.innerHTML = potdPanel + panel(reportLeft, "Game report bets",
+  const html = potdPanel + panel(reportLeft, "Game report bets",
     `every bet a game report posted on today’s card, game by game: its card’s picks,
       its matchup reads’, its breakout and fade picks, and its parlays leg by leg, each
       followed live from kickoff to the final. A game not started yet lists its bets as
@@ -7098,6 +7099,13 @@ function renderLivePicks() {
         Stat lines and scores update every few seconds while a game runs, from the
         same feed the game cards read; every bet settles officially against ingested
         final results overnight.`, "", 0, "edge");
+  // Asked for again by the board, the scoreboard and the report read as each lands, most often with nothing new: what
+  // is on the page stands (29 December 2026: seven draws of 11,800 elements on one opening of the tab).
+  // The names a drawn face makes up for its own shading are new each time, and no news.
+  const says = html.replace(/(id="|url\(#|href="#)(a|tm)[a-z0-9]{3,12}/g, "$1");
+  if (says === renderLivePicks.drew && host.firstElementChild) return;
+  renderLivePicks.drew = says;
+  host.innerHTML = html;
   /* FOLDED AS IT IS DRAWN (9 December 2026, the visual audit's layout shift on the Live tab). The page folds a long
      heading's line behind "why?" and a long note behind "more" in its settle pass, on the next animation frame; this
      panel is drawn again whenever a board, the scoreboard or the report read lands, and a draw that came in a frame's
@@ -22949,7 +22957,15 @@ function domSettled(records) {
     // element as the target, and a sweep of its descendants would never
     // see the element itself — its subtitle kept the dash the sweep trims.
     const t = r.target;
-    if (t && t.nodeType === 1) _settle.roots.add(t.parentElement || t);
+    if (!t || t.nodeType !== 1) continue;
+    // …but a page is its own root, and of the body or main only what was added is (29 December 2026): the line a
+    // product page leads with, put into its page, swept every page the visit had drawn, 54,000 elements by the sixth.
+    if (t === document.body || t.tagName === "MAIN") {
+      for (const n of r.addedNodes) if (n.nodeType === 1) _settle.roots.add(n);
+    } else {
+      const p = t.parentElement;
+      _settle.roots.add(p && p !== document.body && p.tagName !== "MAIN" ? p : t);
+    }
   }
   // Where the reader was before this drawing, by the last scroll they made
   // (FOLDKEEP1): a fold drawn shut can pull the page up before the pass
