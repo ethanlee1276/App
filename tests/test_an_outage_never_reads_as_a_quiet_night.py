@@ -251,6 +251,32 @@ def test_most_likely_says_it_could_not_load_the_picks():
     assert 'state.data.unread = e2.message !== "fallback";' in load and '"gateway" : "fallback"' in load
 
 
+def test_report_picks_and_parlays_say_they_could_not_load():
+    """29 December 2026. With no copy of the board answering, Most Likely said so and these two still said "No game reports
+    on this board yet" and "No parlays ranked on this board yet", with no Retry."""
+    for name, file, what, empty in (("renderReportPicks", "reportpicks", "the game reports", "No game reports on this board yet"),
+                                    ("renderBestParlays", "bestparlays", "the parlays", "No parlays ranked on this board yet")):
+        body = (ROOT / "web" / "js" / f"{file}.js").read_text()
+        i = body.index(f"function {name}(")
+        body = "async " * (body[i - 6:i] == "async ") + body[i:body.index("\n}\n", i) + 2]
+        src = """
+          const box = { innerHTML: "", querySelectorAll: () => [], querySelector: () => null };
+          const document = { getElementById: (i) => (/-body$/.test(i) ? box : null) }, window = {}, _subtab = {};
+          const state = { sport: "nfl", data: {} }, icon = () => "", escapeHtml = String, subtabbedHTML = (v, t) => t[0][3];
+          const outageHTML = (w) => `COULD NOT LOAD ${w}`, bpNewsKey = () => "", bpLostKey = () => "", rpNewsKey = () => "";
+          let _bpBet, _bpLegs, _bpLostDrawn;
+          const rpFactsHTML = () => "", RP_SGPX_SPORTS = [], nothing = () => {};
+          const bindSubtabs = nothing, revealChildren = nothing, rpOnShow = nothing, rpSlateFill = nothing, rpFactsScroll = nothing;
+        """ + body + """
+          const go = async (unread) => { state.data = { unread }; await """ + name + """(); return box.innerHTML; };
+        """
+        got = _node(src, "go(true).then(async (a) => [a, await go(false)])")
+        if got is None:
+            return
+        assert got[0] == f"COULD NOT LOAD {what}", (name, got[0][:200])
+        assert empty in got[1] and "COULD NOT" not in got[1], (name, got[1][:200])
+
+
 if __name__ == "__main__":
     import inspect
     fns = [f for n, f in sorted(globals().items()) if n.startswith("test_") and inspect.isfunction(f)]
