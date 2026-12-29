@@ -103,6 +103,17 @@ def test_a_tie_game_is_one_of_the_ways():
     assert race.settled(pit, fixed={0: "t"})["out"]
 
 
+def test_a_club_clinched_on_strength_of_victory_reads_so_the_day_it_is():
+    """29 December 2024, a week to play: Seattle at the Rams was still to come and Seattle could draw level, but no result
+    left could close the gap in the records of the clubs the two had beaten, and the league crowned the Rams that night.
+    Read as two ranges of their own, not as one gap, the two strengths overlapped and the Rams still read as racing."""
+    base, left = _table(2024, left=16)
+    race = C.Race(base, left, MEMBERS, R.seed)
+    rams, seahawks = race.settled(IX["LA"]), race.settled(IX["SEA"])
+    assert rams["in"] and rams["division"] and not rams["top"], rams
+    assert seahawks["out"] and seahawks["no_division"], seahawks
+
+
 def test_a_club_that_can_still_miss_is_not_a_hundred_percent():
     d = _today()
     ch, fact = d["chances"], d["settled"]

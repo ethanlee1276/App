@@ -18,7 +18,8 @@ left, not by drawing them:
   * only games of clubs that can still finish level with it are branched on (won, lost, tied: the NFL has ties);
   * where the records leave a tie, the league's own steps decide it (nflrace.order): head-to-head, division record,
     common games, conference record, then strength of victory and of schedule. The last two hang on games between clubs
-    that have nothing to do with this one, so they are read as a range, and only a gap no result can close decides;
+    that have nothing to do with this one: every such game goes, for each two of the clubs level, the way that closes
+    the gap between them most, and only a gap still open then decides;
   * a tie no step settles, among any clubs, is tried every way it can go: which of two rivals wins their division can
     be what keeps a third club out.
 
@@ -223,22 +224,32 @@ class Race:
                 tb.draw(h, a)
             else:
                 tb.win(h, a) if r == "h" else tb.win(a, h)
+        todo = [g for k, g in enumerate(self.left) if k not in out]
         picks: list = []
 
         def level(pool):
             """The clubs of ``pool`` that go on: by strength of victory, then of schedule, where no result still to
-            come can close the gap; else the one this pass gives the tie to."""
+            come can close the gap; else the one this pass gives the tie to.
+
+            TWO CLUBS' GAP IS ONE NUMBER (29 December 2026). Each club's strength used to be a range of its own, as if a
+            game between a club one of them beat and a club the other beat could be won by both: with a week of 2024 left
+            the Rams, whom the league had crowned that Sunday, still read as racing Seattle."""
             for src in (tb.beat, tb.met):
-                lo, hi = {}, {}
+                share = {}
                 for i in pool:
-                    n = sum(src.get((i, j), 0) * self.games[j] for j in range(self.n)) or 1
-                    lo[i] = sum(src.get((i, j), 0) * pts[j] for j in range(self.n)) / (2.0 * n)
-                    hi[i] = lo[i] + sum(src.get((i, j), 0) * rest[j] for j in range(self.n)) / n
-                top = max(lo.values())
-                may = [i for i in pool if hi[i] >= top - 1e-9]
-                if len(may) == 1 or (len(may) < len(pool) and all(hi[i] - lo[i] < 1e-9 for i in pool)):
+                    n = 2.0 * sum(src.get((i, j), 0) * self.games[j] for j in range(self.n)) or 1.0
+                    share[i] = [src.get((i, j), 0) / n for j in range(self.n)]
+
+                def most(i, j):
+                    """The most ``i`` can still end ahead of ``j`` by."""
+                    d = [x - y for x, y in zip(share[i], share[j])]
+                    return sum(x * p for x, p in zip(d, pts)) + sum(2 * max(d[h], d[a]) for h, a in todo)
+                gap = {(i, j): most(i, j) for i in pool for j in pool if i != j}
+                may = [i for i in pool if all(gap[i, j] >= -1e-9 for j in pool if j != i)]
+                settled = all(abs(gap[i, j] + gap[j, i]) < 1e-9 for i, j in gap)
+                if len(may) == 1 or (settled and len(may) < len(pool)):
                     return may
-                if any(hi[i] - lo[i] > 1e-9 for i in pool):
+                if not settled:
                     pool = may
                     break
             asked.append(len(pool))
