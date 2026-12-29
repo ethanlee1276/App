@@ -12,6 +12,7 @@ holds a placeholder nothing can be sent to.
 
 import io
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 from engine import smsverify as SV                              # noqa: E402
 
 ENV = {SV.ENV_SID: "AC_test", SV.ENV_TOKEN: "tok_test", SV.ENV_SERVICE: "VA_test"}
+os.environ["QB_SECLOG"] = str(Path(tempfile.mkdtemp()) / "security.jsonl")     # a check nobody answered is logged
 
 
 def test_off_until_all_three_values_are_set():
@@ -97,6 +99,9 @@ def test_twilio_is_asked_with_the_number_and_the_code():
 
 def test_a_refusal_never_carries_the_token():
     import urllib.error
+
+    # (Since 28 December 2026 a code Twilio approved stays right until it leads to an account: the test above approved this.)
+    SV.used("+14155552671")
 
     def opener(req, timeout=15):
         raise urllib.error.HTTPError(req.full_url, 401, "no", {}, None)

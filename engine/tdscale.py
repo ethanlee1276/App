@@ -6,6 +6,9 @@
 Ethan, 2026-10-04: "can we do that same work for the most likely td
 models. we want the tds better too."
 
+(29 December 2026: the NFL's base now bends by itself, touchdowns.NFL_TD_POINTS_POWER; this fits what is left of it by
+position. What follows was measured when the base was a straight line, and college's still is.)
+
 WHAT THE RECORD SAID. The model scales a team's touchdowns straight with
 its implied total (touchdowns.expected_team_tds — 27 expected points is
 27/21.5 of an average team's touchdowns) and a game-script step by the
@@ -70,7 +73,16 @@ POSITIONS = ("RB", "WR", "TE", "QB")
 GAMMA_GRID = tuple(round(-0.5 + 0.1 * i, 1) for i in range(26))       # -0.5 .. 2.0
 MIN_ROWS = 1500
 MIN_SEASONS_BETTER = 4
+#: The file's version, by league: a fit made on top of another base formula is not read. The NFL's went to 2 on 29 December
+#: 2026, when touchdowns.expected_team_tds began to follow a team's expected points by the measured power itself: an
+#: exponent fitted on the straight ratio would count the same thing twice. Until the weekly run fits the NFL again its
+#: positions stand at 0, the base alone.
 STORE_VERSION = 1
+STORE_VERSIONS = {"nfl": 2}
+
+
+def store_version(sport: str = "nfl") -> int:
+    return STORE_VERSIONS.get(str(sport or "nfl").lower(), STORE_VERSION)
 
 _STATE = {"enabled": True}
 _CACHE: dict = {}
@@ -96,7 +108,7 @@ def load(path=None, sport: str = "nfl") -> dict:
         store = json.loads(Path(path or _store(sport)).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return store if store.get("version") == STORE_VERSION else {}
+    return store if store.get("version") == store_version(sport) else {}
 
 
 def gamma_for(position: str, sport: str = "nfl") -> float:
@@ -111,7 +123,7 @@ def gamma_for(position: str, sport: str = "nfl") -> float:
         stamp = (str(p), None)
     got = _CACHE.get(sport)
     if not got or got[0] != stamp:
-        got = _CACHE[sport] = (stamp, load(p).get("gamma") or {})
+        got = _CACHE[sport] = (stamp, load(p, sport).get("gamma") or {})
     return float((got[1].get(str(position or "").upper()) or {}).get("g", 0.0))
 
 
@@ -235,7 +247,7 @@ def save(res: dict, path=None, sport: str = "nfl") -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     gamma = {k: {"g": v["g"], "n": v["n"], "gain": v["gain"]} for k, v in res.items() if v["passed"]}
     tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(json.dumps({"version": STORE_VERSION, "gamma": gamma,
+    tmp.write_text(json.dumps({"version": store_version(sport), "gamma": gamma,
                                "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
                                .isoformat(timespec="seconds")}, indent=1), encoding="utf-8")
     tmp.replace(p)

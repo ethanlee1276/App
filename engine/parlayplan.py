@@ -19,7 +19,7 @@ ones lost 1,035. The Record's own number, at the price each card says to take, g
 
 EVERY RULE IS A SWITCH, and a rule that changes which tickets post is on only once the owner has said yes to it
 (``RULES``: its default is the owner's word, with the day). Any of them can be put back without a deploy, by its own
-name: ``sudo ./deploy/setenv.sh QB_ONE_PAIR off``.
+name: ``sudo ./deploy/setenv.sh QB_LIKELIEST_LEGS off``.
 
 A ticket already posted never changes (engine/gameparlays.hold_posted): a rule speaks for what is built after it.
 
@@ -47,11 +47,17 @@ FEWER = {"threes": {"": 1}, "twos": {"": 1}}
 #: THE OWNER'S WORD, 28 December 2026, asked each rule by number with what it did on the record: "Yes to everything if
 #: it makes shit better". Each was read again on the record before it went on.
 YES = True
+#: AND THREE OF EACH AGAIN, the same evening, on a report posted with one of each: "there should always be 3 2leg td
+#: parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports
+#: like we talked about". So the rules that posted fewer of a report's own parlays are off: one pair, one of each size,
+#: and none of college's touchdown parlays in the bowls. What they measured stands above and below, for the next time
+#: it is asked. The rules that choose WHICH legs a parlay rides stay on.
+THREE_OF_EACH = False
 
 RULES = {
     # key: (the switch, on unless it says otherwise, what it does)
-    "one_pair": ("QB_ONE_PAIR", YES, "one scorer pair a game"),
-    "fewer": ("QB_FEWER_PARLAYS", YES, "one two-leg and one three-leg parlay a game"),
+    "one_pair": ("QB_ONE_PAIR", THREE_OF_EACH, "one scorer pair a game"),
+    "fewer": ("QB_FEWER_PARLAYS", THREE_OF_EACH, "one two-leg and one three-leg parlay a game"),
     #: THE DAY-LONG TOUCHDOWN SGPX. Scorers from windows hours apart: 119 tickets at -62.6 units, 18 won, down in both
     #: leagues that make them (the NFL -32.7 of 55, college -29.9 of 64) and in both halves. A window's own touchdown
     #: tickets are left as they are (142 at +9.9).
@@ -59,7 +65,7 @@ RULES = {
     #: COLLEGE TOUCHDOWN PARLAYS IN THE BOWLS. From the end of the regular season players sit out bowls and roles
     #: change hands: since 12 December 95 college touchdown tickets, 10 won, -56.9 units. The whole season's 435 lost
     #: 111, which is all of what college's parlays lost.
-    "no_bowl_td": ("QB_NO_BOWL_TD", YES, "no college touchdown parlay in the bowls and playoff"),
+    "no_bowl_td": ("QB_NO_BOWL_TD", THREE_OF_EACH, "no college touchdown parlay in the bowls and playoff"),
     #: A LEG OUR OWN BOARD ARGUES WITH. The Edge list had the other side of the same bet that day, or the leg is one
     #: of the matchup shelf's own picks at that number (engine/matchpicks: they are journaled on paper, and lose). 409
     #: two- and three-leg tickets carried one: -108 units. Read by a second reader with its own code: +35 units to 8

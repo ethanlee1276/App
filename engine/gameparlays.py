@@ -221,6 +221,24 @@ TAKE_EDGE = 0.05
 MAX_SHARED = 1
 #: No leg rides on more than this many of a game's tickets.
 MAX_USES = 2
+#: ALWAYS THREE OF EACH (the owner, the evening of 28 December 2026: "there should always be 3 2leg td parlays and 3
+#: 3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports"). On Sunday the
+#: 27th, 7 of the NFL's 15 games posted fewer than three three-leg parlays: 5 whose legs made no other one with each on
+#: MAX_USES at most, 2 with fewer than three legs. So a game still short after every other fill takes a last step
+#: (`tickets_of`): its other priced props from FILL_LEG_FLOOR, then a leg on a third of its parlays (LAST_USES; one
+#: more in the NBA's cap too), then a longer ticket (LAST_FLOOR: every leg at FILL_LEG_FLOOR). Each such leg is named
+#: on its card, and the ticket is journaled apart (``fill`` "last"), so the record says how they do. Never a leg a
+#: rule keeps off every parlay (`legs_for`): a game with too few of the rest still posts fewer, and says why.
+#: Off without a deploy: ``sudo ./deploy/setenv.sh QB_ALWAYS_THREE off``.
+LAST_USES = 3
+LAST_FLOOR = {3: 0.12, 2: 0.24}
+LAST_POOL = 18
+ALWAYS_ENV = "QB_ALWAYS_THREE"
+
+
+def always_three_on() -> bool:
+    """Whether a game still short takes the last step to three of each (QB_ALWAYS_THREE=off turns it off)."""
+    return os.environ.get(ALWAYS_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
 #: ONE NBA LEG, AT MOST TWO OF A GAME'S PARLAYS (step ABG, 22 November 2026; Ethan's answer to
 #: decision 18: "Yes limit it"). MAX_USES holds a leg to two tickets of each list, so one NBA leg could
 #: ride four of a game's six parlays, two three-leg and two two-leg. On the NBA's tickets graded at their
@@ -322,6 +340,12 @@ LINK_MIN_N, LINK_PRIOR_N = 200, 400
 #: of one team share its touchdowns and rise with them: priced as unrelated.
 SAME_TEAM_CATCH_RHO = 0.10
 SAME_TEAM_SCORER_RHO = 0.0
+#: TWO TOUCHDOWN SCORERS OF ONE NFL TEAM get in each other's way, measured (29 December 2026): on 11,922 pairs of teammates
+#: from 2016 to 2026, once each man's own chance follows his team's expected points, both scored less often than two
+#: unrelated men would (-.065, se .018): one team's touchdowns are few, and each goes to one man. Two scorers of opposite
+#: teams were as good as unrelated (+.014, se .017, on 16,352 pairs) at every game total, so the shared pace every
+#: same-game pair of overs carries is not counted for them: the total is already in each man's own chance.
+SCORER_RHO = {"nfl": {"same": -0.06, "both": 0.0}}
 #: TWO LEGS THAT WANT OPPOSITE LEADS, priced instead of refused (2026-11-14).
 #: A back's carries want his team ahead and a receiver's catches want it
 #: chasing, so the first cut never put them on one ticket — and so refused
@@ -406,6 +430,52 @@ def td3_fits(sport: str, game: dict | None) -> bool:
         return False
     bar = td3_bar(sport)
     return bar is not None and total >= bar
+
+
+#: WHAT THE GAME'S TOTAL SAYS ABOVE ITS TOUCHDOWN PARLAYS (29 December 2026). The owner: "the touchdown game report parlays
+#: should be based on the game total and ... other data too like we talked about". Each man's chance is (touchdowns.
+#: expected_team_tds); this says it where the parlays are: the points and touchdowns the lines expect of each side, and how
+#: often scorers have landed together at a total like it. (a total from, two scorers, three scorers) in 100: each game's
+#: likeliest scorers paired three ways, on 2,025 regular-season games from 2019 to week 16 of 2026, each man's chance
+#: made from the seasons before. Two: 13.2 under 44.5 (842 games), 18.0 to 47 (521), 20.1 above (662). Three: 3.5, 5.5,
+#: 6.9. College has no such count here, so it says the points and touchdowns alone.
+TD_LAND = {"nfl": ((47.5, 20, 7), (44.5, 18, 6), (0.0, 13, 4))}
+
+
+def _side_tds(sport: str, points: float) -> float:
+    """The touchdowns a side the lines put at ``points`` scores, by the league's own touchdown model."""
+    if sport == "nfl":
+        from .touchdowns import expected_team_tds
+        return expected_team_tds(points)
+    from .cfb.tds import CFB_TD_PER_POINT
+    return max(0.0, points) * CFB_TD_PER_POINT
+
+
+def td_outlook(sport: str, game: dict | None) -> dict | None:
+    """{"total", "teams": [{"team", "points", "tds"} away then home], "text"} for a football game with a posted total and
+    spread, else None; the NFL's also says how often scorers land together there ("land", "land_text")."""
+    total, spread = _f((game or {}).get("total")), _f((game or {}).get("spread"))
+    home, away = (game or {}).get("home"), (game or {}).get("away")
+    if sport not in RESEARCH_SPORTS or not total or total <= 0 or spread is None or not (home and away):
+        return None
+    sides = []
+    for code, points in ((away, (total + spread) / 2.0), (home, (total - spread) / 2.0)):
+        points = max(0.0, points)
+        sides.append({"team": code, "points": round(points, 1), "tds": round(_side_tds(sport, points), 1)})
+    a, h = sides
+    text = (f"Over/under {total:g}: the lines expect about {a['points']:g} points from {a['team']} ({a['tds']:g} "
+            f"touchdowns) and {h['points']:g} from {h['team']} ({h['tds']:g}).")
+    out = {"total": total, "teams": sides, "text": text}
+    for low, two, three in TD_LAND.get(sport, ()):
+        if total >= low:
+            where = f"a total of {low:g} or more" if low else f"a total under {TD_LAND[sport][-2][0]:g}"
+            more = f", three of them {three} in 100" if td3_fits(sport, game) else ""
+            out["land"] = {"two": two, "three": three if more else None}
+            out["land_text"] = (f"In NFL games with {where}, two of the likeliest scorers both got in about {two} "
+                                f"times in 100{more} (2019 to 2026).")
+            out["text"] += " " + out["land_text"]
+            break
+    return out
 
 
 def is_td3(t) -> bool:
@@ -1983,9 +2053,12 @@ def pair_link(sport: str, a: dict, b: dict, game: dict | None) -> tuple:
                                     f"our rule keeps two pass catchers from one team off a touchdown ticket"), ""
             caveat = (f"{a.get('player')} and {b.get('player')} share {a.get('team')}'s scoring — "
                       f"both need {a.get('team')} to score more than once")
-            rho, why = SAME_TEAM_SCORER_RHO, ""
+            rho, why = SCORER_RHO.get(sport, {}).get("same", SAME_TEAM_SCORER_RHO), ""
         else:
             return False, rho, why, ""
+    elif sport in SCORER_RHO and P._family(a) == P._family(b) == "td" and P._side_up(a) and P._side_up(b) \
+            and (a.get("team") or "_a") != (b.get("team") or "_b"):
+        rho, why = SCORER_RHO[sport]["both"], ""
     na, nb = script_need(a, game), script_need(b, game)
     if na["margin"] * nb["margin"] < 0:
         opposed = (f"{a.get('player')} needs {na['why_margin']}; {b.get('player')} needs "
@@ -2422,9 +2495,10 @@ def side_bar() -> tuple:
 
 def choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
            shared: tuple = (MAX_SHARED, None), keep=None, prior: dict | None = None,
-           cover: set | None = None) -> list[dict]:
+           cover: set | None = None, most: int = MAX_USES) -> list[dict]:
     """``n`` of ``tickets`` (`_choose`), and with ``keep`` the tickets the game
-    posted last build first, in their order (`ident`).
+    posted last build first, in their order (`ident`). ``most``: how many of
+    them a leg may ride (LAST_USES on a short game's last step).
 
     A POSTED TICKET STAYS UNTIL A LEG BREAKS (ZQ, 2026-11-20). Ethan, on rows
     reading "Parlays 0 of 28" and "1 of 42": "why do we have 30 parlays being
@@ -2440,12 +2514,23 @@ def choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
     SIDE_EDGE). Never fewer tickets than a fresh choice makes, nor more that
     pull against the others (APART_NOTE: the tickets are built to win
     together first)."""
-    got = _choose(tickets, n, rank, researched, shared, prior=prior, cover=cover)
+    got = _choose(tickets, n, rank, researched, shared, prior=prior, cover=cover, most=most)
     if keep:
-        mine = _choose(tickets, n, rank, researched, shared, keep, prior=prior, cover=cover)
+        mine = _choose(tickets, n, rank, researched, shared, keep, prior=prior, cover=cover, most=most)
         apart = lambda ts: sum(APART_NOTE in (t.get("caveats") or []) for t in ts)   # noqa: E731
         if len(mine) >= len(got) and apart(mine) <= apart(got):
             return mine
+    return got
+
+
+def choose_all(tickets: list[dict], n: int, keep=None, **kw) -> list[dict]:
+    """`choose`, and where a place is still empty, once more with a leg on one more of them (ALWAYS THREE), what it
+    had chosen first."""
+    got = choose(tickets, n, keep=keep, **kw)
+    if len(got) < n and always_three_on():
+        wide = choose(tickets, n, keep=list(keep or []) + [ident(t) for t in got], most=LAST_USES, **kw)
+        if len(wide) > len(got):
+            return wide
     return got
 
 
@@ -2459,7 +2544,7 @@ def ident(t: dict) -> tuple:
 
 def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
             shared: tuple = (MAX_SHARED, None), keep=(), prior: dict | None = None,
-            cover: set | None = None) -> list[dict]:
+            cover: set | None = None, most: int = MAX_USES) -> list[dict]:
     """The likeliest first (or by ``rank``, a sort key — the scorer pairs'
     research, `_by_research`); each next one shares at most MAX_SHARED legs
     with every ticket already chosen, and no leg rides on more than
@@ -2526,10 +2611,11 @@ def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
             lim = limit if limit is not None else len(ids) - 1
             if any(len(ids & {_leg_id(l) for l in c["legs"]}) > lim for c in out):
                 return False
-            if any(uses.get(i, 0) >= MAX_USES for i in ids):
+            if any(uses.get(i, 0) >= most for i in ids):
                 return False
-            # …nor more than GAME_CAP_USES of the game's tickets in every list (step ABG).
-            if prior is not None and any(capped.get(_cap_key(l), 0) >= GAME_CAP_USES for l in t["legs"]):
+            # …nor more than GAME_CAP_USES of the game's tickets in every list (step ABG; one more where ``most`` is).
+            if prior is not None and any(capped.get(_cap_key(l), 0) >= GAME_CAP_USES + most - MAX_USES
+                                         for l in t["legs"]):
                 return False
             return not (together and pulls_apart(t, out))
         # The posted tickets first, under the loosest pass they could have been
@@ -3735,7 +3821,8 @@ def _parlays_word(n: int, kind: str) -> str:
 
 def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = None,
                extra: list[dict] | None = None, picks: set | None = None, posted: dict | None = None,
-               size: int = 3, books=None, prior_uses: dict | None = None, full: bool = False) -> dict:
+               size: int = 3, books=None, prior_uses: dict | None = None, full: bool = False,
+               last: list[dict] | None = None) -> dict:
     """A game's three-leg tickets (``threes``) from ``legs``, each with its
     backups from the same legs; those that clear THREE_FLOOR first. Beside them
     what the notes count: the legs tried (``pool``), the trios without a
@@ -3764,7 +3851,9 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
     whole is chosen ahead of one no book does. ``prior_uses``: how many of the
     game's tickets already chosen each leg rides (`game_uses`), where the league
     caps a leg across them (GAME_CAP_SPORTS, step ABG). ``full``: every place
-    a game has, whatever `places` says, for `likeliest_first` to choose from."""
+    a game has, whatever `places` says, for `likeliest_first` to choose from.
+    ``last``: the game's other props under the fill's floor, for a game still
+    short after every fill (ALWAYS THREE, LAST_USES)."""
     spec = _size_spec(size, sport, full)
     br = books or (lambda t: 0)
     floor, long_floor, n_min, shared = spec["floor"], spec["long"], spec["min"], spec["shared"]
@@ -3845,10 +3934,29 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
             wide = choose(cands + rest, n_min, rank=rank, keep=held(got), shared=shared, prior=prior_uses) if rest else got
             if len(wide) > len(got):
                 got = wide
+        late: set = set()
+        if len(got) < n_min and always_three_on():
+            # ALWAYS THREE (LAST_USES): the game's props under the fill's floor, then a leg on a third of its tickets,
+            # then a longer ticket; each step only for the places the one before it left.
+            had, seen = {ident(t) for t in got}, {_leg_id(l) for l in wider}
+            deep = (wider + sorted((l for l in last or [] if _leg_id(l) not in seen),
+                                   key=lambda l: -float(l["p"])))[:LAST_POOL]
+            every = [t for t in (ticket(sport, list(c), game, memo) for c in itertools.combinations(deep, size))
+                     if t and placeable(t)]
+            for most, low in ((MAX_USES, long_floor), (LAST_USES, long_floor), (LAST_USES, LAST_FLOOR[size])):
+                wide = choose([t for t in every if float(t["joint"]) >= low], n_min, rank=rank, keep=held(got),
+                              shared=shared, prior=prior_uses, most=most)
+                if len(wide) > len(got):
+                    got = wide
+                if len(got) >= n_min:
+                    break
+            late = {ident(t) for t in got} - had
         if len(got) > len(chosen):
             chosen = got
             for t in chosen:
                 said = _fill_caveats(t, own, size, sport)
+                if ident(t) in late:
+                    said += _third_ride(t, chosen, spec["kind"])
                 if said:
                     t["caveats"] = list(t.get("caveats") or []) + said
                     t["filled"] = True
@@ -3864,6 +3972,8 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
                             t["fill"] = "props"
                     elif outside(t):
                         t["fill"] = "one"
+                    if ident(t) in late:
+                        t["fill"] = "last"
     for t in chosen:
         # A backup is a leg to take in another's place: one a book lists now.
         t["backups"] = [{"for": b["for"], "leg": slim(b["leg"])}
@@ -3886,10 +3996,10 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
 #: (engine/parlayledger ``fill``) so the record says how each kind does apart:
 #: one prop the report did not pick beside two of its picks ("one"), the Most
 #: Likely board's picks standing in ("board"), the game's best props, last
-#: ("props"), and a scorer pair with a stand-in scorer ("stand_in"). A ticket
+#: ("props"), a short game's last step ("last", LAST_USES), and a scorer pair with a stand-in scorer ("stand_in"). A ticket
 #: of the report's own picks carries none, unless it rides a pick from a deeper card's fifth or sixth seat
 #: ("deep", `mark_deep`).
-FILL_KINDS = ("one", "board", "props", "stand_in", "deep")
+FILL_KINDS = ("one", "board", "props", "last", "stand_in", "deep")
 
 #: A TICKET ON A DEEPER CARD'S PICK, READ APART (15 December 2026). Every game's card ranks six picks since
 #: 15 December, where a featured game's alone did (engine/gamereport.card_deep_on), so a game's tickets take more of
@@ -3935,7 +4045,11 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
     whose seats are not in order of chance.
 
     College basketball's two-leg one stays as it was chosen (its likeliest pair did worse in both halves).
-    ``legs``: the game's legs in full, by `_leg_id`; ``own``: the report's picks among them."""
+    ``legs``: the game's legs in full, by `_leg_id`; ``own``: the report's picks among them.
+
+    NEVER FEWER THAN THE GAME HAD (the owner, the evening of 28 December: "there should always be 3"): where the
+    likeliest leave a place empty, the game's own next ticket takes it. And where a league caps a leg across a game's
+    lists (`game_cap_on`), its two-leg tickets are chosen around its three-leg ones, as `tickets_of` chooses them."""
     full = {_leg_id(l): l for l in legs or []}
     pool: dict = {}
     for made, key in ((made3, "threes"), (made2, "twos")):
@@ -3954,11 +4068,18 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
         if size == 3 or sport not in LIKELIEST_TWO_OFF:
             cands = [t for t in (ticket(sport, list(c), game, memo) for c in itertools.combinations(best, size))
                      if t and float(t["joint"]) >= spec["long"] and not any(l.get("_unlisted") for l in t["legs"])]
+            prior = _uses_before(posted, made3["threes"]) if size == 2 and game_cap_on(sport) else None
             new = choose(cands, spec["n"], rank=lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9)),
-                         keep=(posted or {}).get(spec["key"]), shared=spec["shared"])
+                         keep=(posted or {}).get(spec["key"]), shared=spec["shared"], prior=prior)
             if new:
                 was = {ident(t): t for t in got}
-                got = [was.get(ident(t)) or _finish(sport, game, t, own, best, size) for t in new]
+                full_up, mine = min(len(got), spec["n"]), [was.get(ident(t)) or _finish(sport, game, t, own, best, size)
+                                                           for t in new]
+                for t in got:
+                    if len(mine) < full_up and ident(t) not in {ident(o) for o in mine} and _fits_beside(mine, t) \
+                            and _under_cap(mine, t, prior):
+                        mine.append(t)
+                got = mine if len(mine) >= full_up else got
         made[spec["key"]] = got[:spec["n"]]
         kinds = [t.get("fill") for t in made[spec["key"]]]
         made.update(filled=sum(bool(t.get("filled")) for t in made[spec["key"]]),
@@ -3967,6 +4088,15 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
 
 #: Where a game's two-leg ticket stays as it was chosen (`likeliest_first`).
 LIKELIEST_TWO_OFF = ("cbb",)
+
+
+def _under_cap(chosen: list, t: dict, prior: dict | None) -> bool:
+    """May ``t`` join ``chosen`` where a league caps a leg across a game's lists: every leg of it on fewer than
+    GAME_CAP_USES of them and of ``prior`` (the game's other tickets). True where there is no cap (None)."""
+    if prior is None:
+        return True
+    uses = game_uses(chosen)
+    return all(uses.get(_cap_key(l), 0) + prior.get(_cap_key(l), 0) < GAME_CAP_USES for l in t.get("legs") or [])
 
 
 def _finish(sport: str, game: dict, t: dict, own: set, legs: list, size: int) -> dict:
@@ -3983,6 +4113,15 @@ def _finish(sport: str, game: dict, t: dict, own: set, legs: list, size: int) ->
     t["backups"] = [{"for": b["for"], "leg": slim(b["leg"])} for b in backups(sport, t, legs, game)]
     t["legs"] = [dict(slim(l), **({} if _leg_id(l) in own or board_pick(l) else {"filler": True})) for l in t["legs"]]
     return t
+
+
+def _third_ride(t: dict, chosen: list, kind: str) -> list[str]:
+    """What a short game's last ticket says of a leg that rides more than MAX_USES of its parlays (LAST_USES)."""
+    many = [l for l in t.get("legs") or [] if sum(_leg_id(l) in {_leg_id(o) for o in c["legs"]} for c in chosen) > MAX_USES]
+    if not many:
+        return []
+    return [f"{_and([str(l.get('player') or '') for l in many])} {'rides' if len(many) == 1 else 'ride'} three of this "
+            f"game's {kind} parlays: it had too few legs that fit to give each another"]
 
 
 def board_pick(leg: dict) -> bool:
@@ -4136,6 +4275,8 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
                           keep=[ident(t) for t in got])
             if len(wide) > len(got):
                 got = wide
+        if len(got) < n_want:
+            got = choose_all(pairs, n_want, rank=rank, researched=researched, keep=[ident(t) for t in got])
         trios = []
         if td3_fits(sport, game):
             # Three scorers in a high-scoring game (TD3_TOTAL): the likeliest first, as it was measured; its next
@@ -4148,12 +4289,17 @@ def build_game(sport: str, game: dict, legs: list[dict], scorers: list[dict],
                 trios = pairs_of(sc + extra, {_leg_id(l) for l in extra}, 3)
                 wide = choose(trios, TD3_PER_GAME, rank=likeliest, keep=[ident(t) for t in got3])
                 got3 = wide if len(wide) > len(got3) else got3
+            if len(got3) < TD3_PER_GAME:
+                got3 = choose_all(trios, TD3_PER_GAME, rank=likeliest, keep=[ident(t) for t in got3])
         if pairs_out is not None:
             pairs_out[game_label(game)] = pairs
         first = {_leg_id(l) for l in sc}
         out["scorers"] = [dict(t, legs=[dict(slim(l), **({} if _leg_id(l) in first else {"filler": True}))
                                         for l in t["legs"]]) for t in got + (got3 if trios else [])]
         n_pairs = len(got)
+        outlook = td_outlook(sport, game)             # said only where touchdown parlays are posted (`_recount`)
+        if outlook:
+            out["td_outlook"] = outlook
         out["scorers_read"] = len(sc)
         if researched:
             out["scorers_priced"] = len(sc) if priced is None else int(priced)
@@ -4559,15 +4705,15 @@ def lock_on() -> bool:
     return os.environ.get(LOCK_ENV, "on").strip().lower() not in ("off", "0", "no", "false")
 
 
-def _fits_beside(chosen: list, t: dict) -> bool:
-    """Whether ``t`` may join ``chosen``: no leg on more than MAX_USES tickets, and no more than all but
+def _fits_beside(chosen: list, t: dict, most: int = MAX_USES) -> bool:
+    """Whether ``t`` may join ``chosen``: no leg on more than ``most`` tickets, and no more than all but
     one of its legs shared with any one of them (`_choose`'s second pass)."""
     key = lambda l: (str(l.get("player") or ""), str(l.get("market") or ""), str(l.get("side") or "").upper())  # noqa: E731
     legs = {key(l) for l in t.get("legs") or [] if isinstance(l, dict)}
     if len(legs) < 2:
         return False
     for leg in legs:
-        if sum(1 for c in chosen for l in c.get("legs") or [] if isinstance(l, dict) and key(l) == leg) >= MAX_USES:
+        if sum(1 for c in chosen for l in c.get("legs") or [] if isinstance(l, dict) and key(l) == leg) >= most:
             return False
     return all(len({key(l) for l in c.get("legs") or [] if isinstance(l, dict)} & legs) <= len(legs) - 1
                for c in chosen)
@@ -4593,12 +4739,12 @@ def hold_posted(x: dict, mine: dict, sport: str = "") -> int:
         posted_of = lambda k: [t for t in full.get(k) or [] if isinstance(t, dict) and len(t.get("legs") or []) >= 2]  # noqa: E731
         counts = game_uses(*(posted_of(k) for k in GAME_CAP_LISTS)) if capped else {}
 
-        def admit(kind: str, t: dict) -> bool:
+        def admit(kind: str, t: dict, most: int = MAX_USES) -> bool:
             # Under the cap (step ABG): every leg on fewer than GAME_CAP_USES of the game's tickets so far.
             if not capped or kind not in GAME_CAP_LISTS:
                 return True
             keys = {_cap_key(l) for l in t.get("legs") or [] if isinstance(l, dict)}
-            if any(counts.get(k, 0) >= GAME_CAP_USES for k in keys):
+            if any(counts.get(k, 0) >= GAME_CAP_USES + most - MAX_USES for k in keys):
                 return False
             for k in keys:
                 counts[k] = counts.get(k, 0) + 1
@@ -4616,13 +4762,16 @@ def hold_posted(x: dict, mine: dict, sport: str = "") -> int:
             full_up = lambda three: (sum(is_td3(o) for o in out) >= TD3_PER_GAME if three else      # noqa: E731
                                      sum(kind != "scorers" or not is_td3(o) for o in out)
                                      >= (places(kind, sport) or len(was)))
-            for t in x.get(kind) or []:
-                if full_up(kind == "scorers" and is_td3(t)):
-                    continue
-                if isinstance(t, dict) and ident(t) not in ids and _fits_beside(
-                        out if kind != "scorers" else [o for o in out if is_td3(o) == is_td3(t)], t) and admit(kind, t):
-                    out.append(t)
-                    ids.add(ident(t))
+            # A place still empty takes a ticket whose leg rides one more of them (ALWAYS THREE, LAST_USES).
+            for most in (MAX_USES, LAST_USES) if always_three_on() else (MAX_USES,):
+                for t in x.get(kind) or []:
+                    if full_up(kind == "scorers" and is_td3(t)):
+                        continue
+                    if isinstance(t, dict) and ident(t) not in ids and _fits_beside(
+                            out if kind != "scorers" else [o for o in out if is_td3(o) == is_td3(t)], t, most) \
+                            and admit(kind, t, most):
+                        out.append(t)
+                        ids.add(ident(t))
             x[kind] = sorted(out, key=is_td3) if kind == "scorers" else out
             held += len(was)
             # A game whose places are full says nothing about being short.
@@ -5174,16 +5323,20 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
     # (step WH), so it rides only beside two of the report's (`tickets_of`).
     extra = [l for l in mine if _leg_id(l) not in strong
              and (_leg_id(l) in picked or float(l.get("p") or 0) >= FILL_OTHER_FLOOR)]
+    # …and what is under that floor only for a game still short after every fill (ALWAYS THREE, LAST_USES).
+    seen = strong | {_leg_id(l) for l in extra}
+    last = [l for l in mine if _leg_id(l) not in seen]
     # The tickets it posted last build first, each while it is still one of these (ZQ, `choose`).
     books = book_ranker(quote_index(board), carried_picks(board), sp)
     from .parlayplan import on
     wide, kept = on("likeliest"), posted_for(board, game)
-    made = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=kept, books=books, full=wide)
+    made = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=kept, books=books, full=wide,
+                      last=last)
     # THE TWO-LEG TICKETS (TWO_SPORTS): from the same picks and props, to their own bars, the posted ones first.
-    made2 = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=kept, size=2, books=books, full=wide,
+    made2 = tickets_of(sp, game, legs, extra=extra, picks=picked, posted=kept, size=2, books=books, full=wide, last=last,
                        prior_uses=_cap_prior(board, game, sp, made["threes"])) if sp in TWO_SPORTS else None
     if wide:
-        likeliest_first(sp, game, made, made2, legs + extra, picked, kept, books)
+        likeliest_first(sp, game, made, made2, legs + extra + last, picked, kept, books)
     chosen, n_threes, n_pool = made["threes"], made["threes_fit"], made["pool"]
     mark_deep(chosen, deep)
     x["threes"] = chosen
@@ -5267,9 +5420,13 @@ def _cap_prior(board: dict, game: dict, sport: str, threes: list) -> dict | None
     """What a game's two-leg tickets are chosen around where its league caps a leg across the game's
     lists (step ABG): the three-leg tickets it posted, which the lock holds (`hold_posted`), or else this
     build's. None where the league has no cap."""
-    if not game_cap_on(sport):
-        return None
-    held = ((posted_for(board, game).get(POSTED_TICKETS) or {}).get("threes") or []) if lock_on() else []
+    return _uses_before(posted_for(board, game), threes) if game_cap_on(sport) else None
+
+
+def _uses_before(posted: dict | None, threes: list) -> dict:
+    """How many of a game's three-leg tickets each leg rides: the ones it posted where the lock holds them, or else
+    ``threes``, this build's."""
+    held = (((posted or {}).get(POSTED_TICKETS) or {}).get("threes") or []) if lock_on() else []
     held = [t for t in held if isinstance(t, dict) and len(t.get("legs") or []) >= 2]
     return game_uses(held or threes)
 
@@ -5339,8 +5496,8 @@ def _rechoose_scorers(x: dict, mine: dict, cands, researched: bool, sport: str =
     n_want = places("scorers", sport)
     # A stand-in stays marked as the leg its research did not pick (LEG_KEYS "filler"), as the build marks it.
     x["scorers"] = [dict(t, legs=[dict(slim(l), **({"filler": True} if l.get("stand_in") else {})) for l in t["legs"]])
-                    for t in choose(cands, n_want, rank=scorer_rank(researched),
-                                    researched=researched, keep=mine["scorers"])]
+                    for t in choose_all(cands, n_want, rank=scorer_rank(researched),
+                                        researched=researched, keep=mine["scorers"])]
     note = str(x.get("scorers_note") or "")
     if len(x["scorers"]) >= n_want:
         x.pop("scorers_note", None)
@@ -5389,6 +5546,9 @@ def _recount(board: dict) -> None:
     if not isinstance(gp, dict):
         return
     twos = str(gp.get("sport") or "").lower() in TWO_SPORTS
+    for x in gp.get("games") or []:
+        if isinstance(x, dict) and not x.get("scorers"):
+            x.pop("td_outlook", None)
     attach_ranked(board, str(gp.get("sport") or ""))
     c = gp.get("counts")
     if isinstance(c, dict):

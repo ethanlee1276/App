@@ -179,7 +179,8 @@ def test_every_page_draws_them_beside_the_others():
     c = GR.Ctx(GAME, b, sport="nfl")
     blocks = GR.sec_parlays(c)["blocks"]
     heads = [x.get("text") for x in blocks if x.get("type") == "h"]
-    assert heads == ["Three-leg parlays", "Two-leg parlays", "Touchdown pairs"], heads
+    # (29 December 2026: what the game's total says sits above its touchdown parlays, gameparlays.td_outlook.)
+    assert heads == ["Three-leg parlays", "Two-leg parlays", "Touchdowns the lines expect", "Touchdown pairs"], heads
     kinds = [x.get("kind") for x in blocks if x.get("type") == "parlays"]
     assert kinds == ["three", "two", "scorers"], kinds
     two = next(x for x in blocks if x.get("kind") == "two")
@@ -193,7 +194,7 @@ def test_every_page_draws_them_beside_the_others():
     for name in ("more", "account"):
         copy = (ROOT / "web" / "js" / f"{name}.js").read_text(encoding="utf-8")
         assert "in basketball, three two-leg" not in copy, name
-    # Three of each on every report again since 29 December 2026 (the owner), and the list of everything we do says so.
+    # Three of each (engine/parlayplan), and the list of everything we do says so.
     more = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
     assert "three of two legs, three of three and, in football and hockey, touchdown or goal-scorer parlays too" in more
     assert "one of three legs, one of two" not in more

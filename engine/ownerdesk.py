@@ -614,7 +614,65 @@ SEC_LINES = (("login", "ok", "Sign-ins"), ("login", "fail", "Failed sign-ins"),
              ("webhook", "bad_signature", "Stripe messages failing their signature"),
              ("webhook", "failed", "Stripe messages not applied (Stripe sends them again)"),
              ("redeem", "refused", "Codes refused"),
+             ("phone_check", "unavailable", "Phone codes the text service could not check"),
              ("account_delete", "wrong_password", "Deletes with a wrong password"))
+#: WHAT A REFUSAL WAS, AND WHETHER IT IS NORMAL (28 December 2026). The owner, of this card: "Also fix these issues". It gave
+#: the counts and no more, so the site turning away a typing mistake read the same as something broken. Each line now says
+#: what it is, and for the ones the log knows more about, what they were (`_sec_why`).
+SEC_NOTES = {
+    ("login", "fail"): "A wrong email or password. Eight in a row lock that account for 15 minutes.",
+    ("passkey_login", "fail"): "A passkey that did not match, or was cancelled part-way.",
+    ("phone_verify", "fail"): "A code typed wrong, or after it ran out. Asking for a new one works.",
+    ("phone_check", "unavailable"): "The text service did not answer, so a right code may have been refused.",
+    ("signup", "fail"): "The form was sent back, and can be sent again.",
+    ("signup", "network_cap"): "Too many new accounts from one address in an hour.",
+    ("rate_limit", "blocked"): "Somebody asked too fast and was told to wait a minute.",
+    ("owner_token", "refused"): "A page only the owner’s key opens, asked for without the right one.",
+    ("founder", "refused"): "A page only the owner’s account opens, asked for by somebody else.",
+    ("redeem", "refused"): "A code that did not work, typed by somebody signed in.",
+    ("account_delete", "wrong_password"): "The account was kept.",
+    ("webhook", "failed"): "Stripe sends each of these again until it is taken.",
+}
+#: The rate limit's counters (server.RATE_*), in words.
+RATE_WORDS = {"read": "opening pages very fast", "build": "opening pages very fast", "auth": "tries at signing in or up",
+              "push": "alert settings", "calendar": "calendars and widgets", "pace": "calendars and widgets",
+              "split": "calendars and widgets", "widget": "calendars and widgets", "ticket": "calendars and widgets",
+              "leagueseason": "a fantasy league’s season", "crypto": "coin look-ups", "wallet": "wallet look-ups",
+              "explain": "questions to Ask", "ask": "questions to Ask", "track": "following bets",
+              "activity": "the site’s own visit counts", "here": "the site’s own visit counts",
+              "clienterror": "a page reporting its errors"}
+#: The doors a key or the owner's account opens, in words.
+DOOR_WORDS = {"/api/zeno/tickets": "Zeno’s page, from a browser holding an old owner key",
+              "/api/zeno/import": "adding a bet to Zeno’s page", "/api/research": "the research box"}
+#: STRIPE'S OWN ADDRESSES, as the networks the log keeps (engine/seclog.mask_ip): docs.stripe.com/ips, "Webhook
+#: notifications". A message failing its signature from one of these is Stripe's own, signed with another secret: a second
+#: webhook at Stripe for this site, or a secret that changed. From anywhere else it is a stranger's post, and turning it
+#: away is what the check is for. (Nine of the twelve were read again on 29 December 2026; the three 54.187 ones could not be.)
+STRIPE_NETS = frozenset(f"{a}.0/24" for a in (
+    "3.18.12", "3.130.192", "13.235.14", "13.235.122", "18.211.135", "35.154.171", "52.15.183", "54.88.130",
+    "54.187.174", "54.187.205", "54.187.216"))
+
+
+def _sec_why(j: dict) -> str | None:
+    """What one refused line was, in a few words: its counter, door, reason or answer. None where the log has no more."""
+    kind, outcome = j.get("kind"), j.get("outcome")
+    if (kind, outcome) == ("rate_limit", "blocked"):
+        b = str(j.get("bucket") or "")
+        return RATE_WORDS.get(b) or ("the site’s own visit counts" if b.startswith("event")
+                                     else "game pages" if b.startswith(("game", "report")) else b.replace("_", " ") or None)
+    if outcome == "refused" and kind in ("owner_token", "founder"):
+        p = str(j.get("path") or "").rstrip("/")
+        return DOOR_WORDS.get(p) or p or None
+    if (kind, outcome) == ("redeem", "refused"):
+        r = str(j.get("reason") or "")
+        return ("too many tries" if r.startswith("Too many") else "used before" if "already used" in r
+                else "not one of our codes" if "not valid" in r else r or None)
+    if (kind, outcome) == ("signup", "fail"):
+        return {409: "an email that already has an account",
+                400: "the email, the password or the 21-or-older box"}.get(j.get("status"))
+    if (kind, outcome) == ("login", "fail"):
+        return {403: "wrong email or password", 429: "locked after eight tries"}.get(j.get("status"))
+    return None
 #: Failed sign-ins in the last hour that need the owner: somebody trying passwords.
 SPRAY_HOUR = 50
 #: Stripe messages failing their signature in a day: the webhook's secret may
@@ -624,7 +682,40 @@ WEBHOOK_BAD = 3
 
 def _sec_row(j: dict):
     return (_dt.datetime.fromisoformat(str(j["ts"])).timestamp(), str(j.get("kind") or ""),
-            str(j.get("outcome") or ""), j.get("net"), j.get("who"))
+            str(j.get("outcome") or ""), j.get("net"), j.get("who"), _sec_why(j))
+
+
+def _stripe(rows: list, t: float, conn=None) -> dict:
+    """The messages failing Stripe's signature, whose they were, and the ones the site took (billing_events): together
+    they say whether payments are reaching it. ``say``: that in words. ``needs``: whether it is the owner's to settle."""
+    bad = [(ts, net) for ts, kind, outcome, net, _who, _why in rows if (kind, outcome) == ("webhook", "bad_signature")]
+    theirs = [ts for ts, net in bad if net is None or net in STRIPE_NETS]        # (no address kept: cannot be ruled out)
+    out = {"bad_day": sum(ts >= t - DAY_S for ts, _n in bad), "bad_week": len(bad),
+           "theirs_day": sum(ts >= t - DAY_S for ts in theirs), "theirs_week": len(theirs), "ok_week": None, "ok_last_h": None}
+    if conn is not None:
+        try:
+            n, last = conn.execute("SELECT COUNT(*), MAX(seen_at) FROM billing_events WHERE seen_at >= ?",
+                                   (t - 7 * DAY_S,)).fetchone()
+            out["ok_week"] = int(n or 0)
+            out["ok_last_h"] = round(max(0.0, t - float(last)) / 3600, 1) if last else None
+        except Exception:                                    # noqa: BLE001 — no billing table yet: nothing taken to count
+            pass
+    if not bad:
+        return out
+    out["needs"] = bool(theirs)
+    if not theirs:
+        out["say"] = ("None came from Stripe’s own addresses: strangers posting to the payments door, and turned away. "
+                      "Nothing to do.")
+    elif out["ok_week"]:
+        out["say"] = (f"{len(theirs)} of the {len(bad)} came from Stripe itself, signed with a secret that isn’t this site’s, "
+                      f"while {out['ok_week']} others were taken this week: payments are arriving. Most likely Stripe has a "
+                      "second webhook for this site. At Stripe, open Developers, then Webhooks: the one whose deliveries fail "
+                      "is the extra one, and can be removed.")
+    else:
+        out["say"] = (f"{len(theirs)} of the {len(bad)} came from Stripe itself and none was taken this week: the signing "
+                      "secret here does not match Stripe’s. At Stripe, open Developers, then Webhooks, copy the signing "
+                      "secret, and set it on the server as STRIPE_WEBHOOK_SECRET.")
+    return out
 
 
 def security(now: float | None = None, path: Path | None = None, conn=None) -> dict:
@@ -643,16 +734,20 @@ def security(now: float | None = None, path: Path | None = None, conn=None) -> d
     p = Path(path or SL.path())
     rows = [r for f in (p.with_suffix(p.suffix + ".1"), p) for r in _parsed_lines(f, _sec_row) if r[0] >= t - 7 * DAY_S]
     counts: dict = {}
+    whys: dict = {}
     mine = SO.own_tags(conn) if conn is not None else set()
-    for ts, kind, outcome, _net, who in rows:
+    for ts, kind, outcome, _net, who, why in rows:
         if who and who in mine and outcome in ("ok", "asked", "sent"):
             continue
+        if why:
+            w = whys.setdefault((kind, outcome), {})
+            w[why] = w.get(why, 0) + 1
         c = counts.setdefault((kind, outcome), [0, 0])
         c[1] += 1
         if ts >= t - DAY_S:
             c[0] += 1
     if mine:                         # a passkey's and a phone code's lines say nothing of whose they were
-        ok = [(ts, kind, who) for ts, kind, outcome, _net, who in rows if outcome == "ok" and kind in OH.LOGIN_KINDS]
+        ok = [(ts, kind, who) for ts, kind, outcome, _net, who, _why in rows if outcome == "ok" and kind in OH.LOGIN_KINDS]
         for i, a in ((0, t - DAY_S), (1, t - 7 * DAY_S)):
             for kind, n in OH.own_logins(conn, ok, a, t + 1).items():
                 c = counts.get((kind, "ok"))
@@ -661,7 +756,7 @@ def security(now: float | None = None, path: Path | None = None, conn=None) -> d
     hours: dict = {}
     nets: dict = {}
     whos: dict = {}
-    for ts, kind, outcome, net, who in rows:
+    for ts, kind, outcome, net, who, _why in rows:
         if ts < t - DAY_S or outcome != "fail" or kind not in ("login", "passkey_login"):
             continue
         h = int((t - ts) // 3600)
@@ -670,14 +765,32 @@ def security(now: float | None = None, path: Path | None = None, conn=None) -> d
             nets[net] = nets.get(net, 0) + 1
         if who:
             whos[who] = whos.get(who, 0) + 1
-    return {"lines": [{"k": words, "day": counts[(k, o)][0], "week": counts[(k, o)][1], "kind": k, "outcome": o}
-                      for k, o, words in SEC_LINES if (counts.get((k, o)) or [0, 0])[1]],
+    stripe = _stripe(rows, t, conn)
+    lines = []
+    for k, o, words in SEC_LINES:
+        if not (counts.get((k, o)) or [0, 0])[1]:
+            continue
+        x = {"k": words, "day": counts[(k, o)][0], "week": counts[(k, o)][1], "kind": k, "outcome": o}
+        note = stripe.get("say") if (k, o) == ("webhook", "bad_signature") else SEC_NOTES.get((k, o))
+        if note:
+            x["note"] = note
+        if whys.get((k, o)):
+            x["why"] = [{"w": w, "n": n} for w, n in sorted(whys[(k, o)].items(), key=lambda a: (-a[1], a[0]))[:4]]
+        lines.append(x)
+    held = (counts.get(("password_reset_mail", "daily_cap"), [0, 0])[0]
+            + counts.get(("password_reset_mail", "new_accounts_cap"), [0, 0])[0])
+    # What on this card is the owner's to settle; the rest is the site turning a mistake or a stranger away.
+    needs = [w for w, hit in (("Stripe’s messages", stripe.get("needs")),
+                              ("the failed sign-ins this hour", hours.get(0, 0) >= SPRAY_HOUR),
+                              ("the reset emails being held", held),
+                              ("the reset emails that failed", counts.get(("password_reset_mail", "failed"), [0, 0])[0]),
+                              ("the text service", counts.get(("phone_check", "unavailable"), [0, 0])[0]),
+                              ("the Stripe messages not applied", counts.get(("webhook", "failed"), [0, 0])[0])) if hit]
+    return {"lines": lines, "stripe": stripe, "needs": needs,
             "fails_hour": hours.get(0, 0), "fails_worst_hour": max(hours.values(), default=0),
             "fails_one_network": max(nets.values(), default=0), "networks_failing": len(nets),
             "fails_one_account": max(whos.values(), default=0),
-            "stripe_bad_day": counts.get(("webhook", "bad_signature"), [0, 0])[0],
-            "resets_held_day": counts.get(("password_reset_mail", "daily_cap"), [0, 0])[0]
-            + counts.get(("password_reset_mail", "new_accounts_cap"), [0, 0])[0]}
+            "stripe_bad_day": stripe["theirs_day"], "resets_held_day": held}
 
 
 # --- how people use the site ----------------------------------------------------------

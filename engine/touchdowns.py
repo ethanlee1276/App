@@ -44,6 +44,7 @@ temperature now (`fit_calibration`), which brings the worst band from
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 from typing import Optional
 
@@ -344,9 +345,33 @@ def team_implied_total(game: Game, team: str) -> float:
     return half + game.spread / 2.0
 
 
+#: A TEAM'S TOUCHDOWNS RISE FASTER THAN ITS EXPECTED POINTS (29 December 2026). The owner: "the touchdown game report
+#: parlays should be based on the game total and ... other data too". This scaled straight: a team the lines put at 27
+#: points was given 27/22.6 of an average team's touchdowns. On 5,244 regular-season team-games, 2017 to 2026 week 16
+#: (nflverse rushing and receiving touchdowns on the closing total and spread), they follow the points to the power 1.34
+#: (se .05), over 1 in every season (1.09 to 1.62). Fitted on 2017-2021 alone (1.27) it says 2022-2026 better than the
+#: straight line does (deviance 2,269 against 2,294). A team that scores little kicks more of it:
+#:     expected points   14.8   17.2   19.2   21.2   23.1   25.1   27.1   29.8
+#:     touchdowns        1.33   1.67   1.88   2.12   2.40   2.70   3.09   3.32
+#:     scaled straight   1.57   1.83   2.04   2.25   2.46   2.66   2.88   3.16
+#: Our own settled board picks this season said the same: on teams at 26 points or more 52% scored where we said 45 (231
+#: picks), on teams at 18 up to 22 32% where we said 43 (79). With this in, the chances we gave those 573 fit what
+#: happened better (log loss .0033 a pick, t 2.1 by game). Only the slope moved: the fit's own level is 2% under the 2.40
+#: here, and those picks scored more than we said, not less (46% against 43%), so that level fits them worse (.0025).
+#: engine/tdscale fits each position's own step on top of it.
+#: Off without a deploy: ``sudo ./deploy/setenv.sh QB_TD_CURVE off``.
+NFL_TD_POINTS_POWER = 1.34
+
+
+def td_points_power() -> float:
+    """The power a team's touchdowns follow its expected points by; 1.0 (straight) with QB_TD_CURVE=off."""
+    off = os.environ.get("QB_TD_CURVE", "on").strip().lower() in ("off", "0", "no", "false")
+    return 1.0 if off else NFL_TD_POINTS_POWER
+
+
 def expected_team_tds(implied_total: float) -> float:
     """Offensive touchdowns a team scoring ``implied_total`` points is worth."""
-    return max(0.0, implied_total) * (NFL_AVG_TEAM_OFF_TDS / NFL_AVG_TEAM_POINTS)
+    return NFL_AVG_TEAM_OFF_TDS * (max(0.0, implied_total) / NFL_AVG_TEAM_POINTS) ** td_points_power()
 
 
 def infer_red_zone(prop: Prop, opportunity_share: float) -> RedZoneUsage:

@@ -268,13 +268,15 @@ def test_three_touchdown_pairs_with_his_reasons():
         if any(l["player"] == "Rachaad White" for l in t["legs"]):
             assert t.get("fill") == "stand_in" and any("Rachaad White" in c for c in t["caveats"]), t
     assert "WAS’s run defense ranks 22nd of 32" in sk, sk
-    # His pair, asked directly: two Giants scorers, priced as unrelated, the
+    # His pair, asked directly: two Giants scorers, priced a little under
+    # unrelated (29 December 2026, gameparlays.SCORER_RHO: measured, one
+    # team's touchdowns each go to one man; as unrelated before), the
     # caveat that both need the Giants to score twice, and Likely's reason
     # the defence's touchdowns to tight ends.
     b = board()
     sc = {l["player"]: l for l in GP.enrich(GP.scorer_legs(b, "nfl"), b)}
     t = GP.ticket("nfl", [sc["Cam Skattebo"], sc["Isaiah Likely"]], GAME)
-    assert t and abs(t["joint"] - 0.45 * 0.30) < 0.002, t and t["joint"]
+    assert t and abs(t["joint"] - 0.1268) < 0.0005 and t["joint"] < 0.45 * 0.30, t and t["joint"]
     assert any("share NYG's scoring" in c for c in t["caveats"]), t["caveats"]
     assert "touchdowns to tight ends" in " | ".join(sc["Isaiah Likely"]["why"])
 

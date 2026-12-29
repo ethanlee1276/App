@@ -1182,9 +1182,11 @@ const GP_TIERS_SINCE = "2026-11-21";
 const GP_FILL_WORDS = {
   // "deep": the report's own picks, one from a deeper card's fifth or sixth seat (gameparlays.mark_deep, 15 December).
   three: { report: "the report’s own picks", deep: "with a fifth or sixth pick",
-           one: "two picks and one other prop", board: "Most Likely picks standing in", props: "the game’s best props" },
+           one: "two picks and one other prop", board: "Most Likely picks standing in",
+           last: "filled last, to make three", props: "the game’s best props" },
   two: { report: "the report’s own picks", deep: "with a fifth or sixth pick",
-         one: "a pick and one other prop", board: "Most Likely picks standing in", props: "the game’s best props" },
+         one: "a pick and one other prop", board: "Most Likely picks standing in",
+         last: "filled last, to make three", props: "the game’s best props" },
   scorers: { report: "our researched scorers", stand_in: "with a stand-in scorer" },
 };
 GP_FILL_WORDS.scorers3 = GP_FILL_WORDS.scorers;

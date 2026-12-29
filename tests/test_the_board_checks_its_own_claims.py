@@ -185,6 +185,31 @@ def test_a_board_row_under_even_with_nothing_behind_it_is_a_problem():
     assert '"UNDER EVEN": "under 50%, nothing backing it"' in APP
 
 
+def test_the_board_takes_off_exactly_what_the_check_would_count():
+    """The owner's rule of 7 October ("take picks off once they drop under 50% unless we have data to back" it) asks
+    nothing about what lowered the chance. The hold did: it read only the record's note and the price's, so a number
+    an adopted reading (engine/ideagate) brought under even stayed up, and the check counted it (one on the college
+    basketball board, 28 December 2026)."""
+    from engine import likelyboard as LB
+    notes = ({}, {"idea_note": "an adopted reading"}, {"cal_note": "the record"}, {"trust_note": "the price"},
+             {"cal_note": "the record", "cal_raised": True})
+    rows = [dict({"player": f"P{i}", "kind": "prop", "market": "pts", "side": "over", "line": 10.5, "model_prob": p,
+                  "checks": {"matchup": m}, "locked": posted}, **note)
+            for i, (p, m, posted, note) in enumerate((p, m, posted, note) for p in (0.49, 0.5, 0.56)
+                                                     for m in (None, True, False) for posted in (False, True)
+                                                     for note in notes)]
+    td = {"player": "TD", "kind": "td", "market": "anytime_td", "side": "YES", "line": 0.5, "model_prob": 0.42,
+          "lane": "td", "checks": {"matchup": None}}
+    left = [r for r in rows + [td] if not LB.held_reason(r, r["checks"])]
+    b = _clean()
+    b["likely_board"] = {"rows": left}
+    assert "UNDER EVEN" not in T.check(b)["by_check"], T.check(b)["problems"]
+    held = [r for r in rows if r not in left and r["model_prob"] < 0.5]
+    assert len(held) == 10 and not any(r["locked"] or r["checks"]["matchup"] is True for r in held), len(held)
+    assert td in left and all(r in left for r in rows if r["locked"]), "a posted pick and a touchdown keep their seats"
+    assert LB.held_reason(rows[0], {"matchup": None}) == "held back: our chance is 49% — under 50%, and no matchup read backs it"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

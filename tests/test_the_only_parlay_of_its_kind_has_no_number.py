@@ -108,12 +108,12 @@ def test_none_of_one_is_said_in_words():
     assert GP.pairs_lead(0, 1, "cfb") == "No touchdown pair" and GP.pairs_lead(0, 1, "nhl") == "No goal-scorer pair"
     b = __import__("test_each_game_gets_its_parlays").board()                         # the shared fixture…
     b["td_field"] = []                                                               # …with no scorer priced
-    was = os.environ.pop("QB_ONE_PAIR", None)                                        # (that file turns the rule off)
+    was = os.environ.get("QB_ONE_PAIR")
+    os.environ["QB_ONE_PAIR"] = "on"                                                 # …and one pair a game
     try:
         note = GP.build(b, "nfl")["games"][0].get("scorers_note") or ""
     finally:
-        if was is not None:
-            os.environ["QB_ONE_PAIR"] = was
+        os.environ.pop("QB_ONE_PAIR") if was is None else os.environ.update(QB_ONE_PAIR=was)
     assert note.startswith("No touchdown pair: ") and "0 of" not in note and " 0 more" not in note, note
 
 

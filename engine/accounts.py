@@ -514,12 +514,16 @@ def create_phone_user(conn, phone: str, confirmed=False) -> tuple[int, dict]:
         conn.commit()
     except sqlite3.IntegrityError:
         return 409, {"error": "There is already an account with that number."}
+    SV.used(phone)
     _consented(conn, cur.lastrowid)
     return 200, {"id": int(cur.lastrowid), "email": SV.placeholder_email(phone), "phone": phone}
 
 
 def user_by_phone(conn, phone: str):
     row = conn.execute("SELECT id, email FROM users WHERE phone=?", (str(phone or ""),)).fetchone()
+    if row:
+        from . import smsverify as SV
+        SV.used(phone)                               # the code that got here has done its work (smsverify.KEEP_S)
     return {"id": int(row[0]), "email": row[1]} if row else None
 
 

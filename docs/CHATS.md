@@ -54,7 +54,74 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-29, 00:10 UTC · The main chat · the playoff pages, redrawn
+### 2026-12-29, 06:55 UTC · The main chat · touchdowns follow the game's total; the site moves; the desk's security card
+
+The owner: the touchdown parlays "should be based on the game total ... and other data too", "Better animations, better
+graphics, better ways the site moves and scrolls", and, with a picture of the desk's security card, "Also fix these issues".
+
+**What a user sees**
+- **NFL touchdown chances:** a team's touchdowns now rise faster than its expected points, as they did in ten seasons of
+  games. A side expected to score 15 gets about 15% fewer touchdowns than we used to say, one expected to score 27 about
+  7% more. Every NFL touchdown chance moves with it: the lists, the pairs and the three-leg parlays.
+- **Football game reports:** a new block over the touchdown parlays, "Touchdowns the lines expect": the over/under, each
+  side's expected points and touchdowns drawn as footballs, and how often two or three of the likeliest scorers all got in
+  at a total like it. Which games post a three-leg touchdown parlay has not changed (a total of 44.5 or more).
+- **A report's own parlays** wear their players' headshots, each in a ring filled to the leg's chance, as the Parlays page does.
+- **The site moves:** the gold marker slides from the tab you were on to the one you tapped; the rings and bars a tap brings
+  in fill to their number; the Record's line draws itself. A phone or computer set to less motion gets none of it.
+- **Closing the menu or a pop-up leaves the page where it was.** On every phone it used to show the page's top and slide
+  back down for half a second. A page opened from far down a list opens at its top at once.
+- **Crypto:** a tapped coin opens without waiting for the network, and going back lands on the row it was opened from.
+- **A tapped card grows into the page it opens** on phones and iPads, and a day of the Record's calendar into its picks.
+- **Pages hold still while they load:** a player's page opens on his name instead of the search page's title, and its chart
+  no longer pushes the rest down; a coin's report has its place before it arrives.
+- **Signing up by phone:** a right code is taken on a second press too. It was refused, as already used.
+- **The owner's desk:** "Sign-ins and security" says what each refusal was, whether it is the site doing its job or needs
+  the owner, and tells Stripe's own messages from a stranger's.
+
+**For the other chats:** `css/styles.css` says "No entrance animation on a view change". The owner's words above replace that
+for what a tap brings in (`js/motion.js` has the rules it keeps: a transform only, never on a refresh or a scroll).
+`html` no longer says `scroll-behavior: smooth`: a jump that should glide says `behavior: "smooth"` itself.
+
+**For the owner to run:** nothing. To turn the touchdown change off: `sudo ./deploy/setenv.sh QB_TD_CURVE off`. The web
+server settings waiting in docs/WHEN_YOU_ARE_HOME.md now list the two new files as well; the site works without them.
+
+### 2026-12-29, 00:55 UTC · The main chat · a game short of three parlays takes a last step to three
+- **Why:** "there should always be 3", and on Sunday 7 of the NFL's 15 games had posted fewer than three three-leg parlays:
+  five whose legs made no other one with each on two of its parlays at most, two with fewer than three legs.
+- **What a user sees:** such a game now fills to three. It takes its other priced props at 50% or better, then puts a leg on
+  a third of its parlays, then takes a longer ticket. Each of those legs is named on its card, and the Record counts these
+  parlays apart ("filled last, to make three"), so it will show whether they pay. A game that has its three is unchanged.
+- **Still fewer:** where the legs our rules leave (no hurt men, no NBA leg the box scores don't back) are too few for three.
+- **For the owner to run:** nothing. To turn it off: `sudo ./deploy/setenv.sh QB_ALWAYS_THREE off`.
+
+### 2026-12-29, 00:50 UTC · The main chat · three of each parlay in every game report again
+- **Why:** the owner, on the Lions' report, which had posted one of each: "there should always be 3 2leg td parlays and 3
+  3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports like we talked about".
+- **What a user sees:** three two-leg and three three-leg player prop parlays on every game's report and, in football and
+  hockey, three touchdown or goal-scorer pairs, college bowls included. A game that had already posted one of each keeps it
+  and is filled to three at its next build. A game with too few good legs can still post fewer, and its report says why.
+- **Not changed:** the NFL's three-leg touchdown parlays still post where the over/under is 44.5 or more, as the owner asked
+  on the 27th. The rules that choose which legs a parlay rides, the hockey price rule, the last-week rule and no all-day
+  touchdown SGPX stay on. Each rule still has its own switch (docs/GAME_REPORTS_2026-12-28.md).
+- **For the owner to run:** nothing.
+
+### 2026-12-29, 00:35 UTC · The main chat · the Status page's red lines
+
+The owner sent the Status page: "Needs fixing: The nfl board's self-check: 7 of 646 claims fail (CROSSED 7)."
+
+**What a user sees**
+- **The Status page:** that line goes at the next NFL build. It was counting Sunday's finished games: their reports are
+  the ones written before kickoff, and the check held them to matchup cards read again after the game, which a finished
+  game's page never shows (`engine/boardtruth.py`).
+- **Most Likely:** a pick that drops under 50% with no matchup read behind it now comes off whatever lowered it. One
+  had stayed on the college basketball list tonight, and the Status page said so (`engine/likelyboard.py`).
+- **Game reports:** when a player's card leans against the edge the report names and has no reason of its own to give,
+  the report now says "though our own read on him leans the other way" (`engine/gamereport.py`).
+
+**For the owner to run:** nothing.
+
+### 2026-12-29, 00:20 UTC · The main chat · the playoff pages, redrawn
 
 The owner: "Make the playoff charts look better. We can use better graphics on that page."
 
@@ -72,7 +139,7 @@ The owner: "Make the playoff charts look better. We can use better graphics on t
   "won't rest" are not), and a rest announced for this week still counts on Sunday after Saturday's games are in.
 - **For the owner to run:** nothing.
 
-### 2026-12-29, 00:10 UTC · The main chat · the owner's desk: who needs you, who was here, and several accounts at once
+### 2026-12-29, 00:20 UTC · The main chat · the owner's desk: who needs you, who was here, and several accounts at once
 
 The owner: "I want a list of the account names that logged on each day, and I don't want the logons and all that to be
 tracking me", and "select one or more accounts from the account list".
@@ -90,10 +157,13 @@ tracking me", and "select one or more accounts from the account list".
   hours and days stay as they were counted. The free sample report page (Codex's file) still counts the owner's view.
 - **For the owner to run:** nothing. Adding another owner account is done on the box: step JK in `docs/WHEN_YOU_ARE_HOME.md`.
 
-### 2026-12-29, 00:10 UTC · The main chat · the pages hold together on a phone and in the light theme
+### 2026-12-29, 00:20 UTC · The main chat · the pages hold together on a phone and in the light theme
 
 The owner: "The site can use better graphics and animations ... better ways the site moves and scrolls".
 
+- **The Parlays page shows its players.** Every leg opens on the player's headshot in a ring filled to our chance of it, with the
+  club's mark; the card's head has the clubs' marks and the whole parlay's chance in a ring. A leg that is in closes its ring
+  green, one that missed red. On a computer two cards stand side by side.
 - **What a user sees:** "Get picks" and the update time are whole on every phone. The Live tab gives each bet its room, says it is
   loading the moment it opens, draws once instead of jumping a screen, and puts each leg's game under its player. The Parlays
   page starts on its first ticket: how a list is built is behind "How these are built". "Bet it" is a full-size button on a phone. No words

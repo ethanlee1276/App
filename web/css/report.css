@@ -126,6 +126,22 @@
 .gr-graded.lost { color: var(--bad); background: color-mix(in oklab, var(--bad) 14%, transparent); }
 .gr-winner-tag { padding: 2px 8px; border-radius: 999px; background: var(--fill-subtle); font-size: var(--fs-xs);
   font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+/* What the game's total says, above its touchdown parlays (report.js tdLine): a football a touchdown, the last one cut to
+   the part expected. The strip is one shape repeated, so its width is the number. */
+.gr-tdl { padding: 12px 14px; border-radius: var(--radius); background: var(--panel); margin: 2px 0 10px; }
+.gr-tdl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 6px; }
+.gr-tdl-head > b { font-size: var(--fs-lg); }
+.gr-tdl-head > span { color: var(--text-mute); font-size: var(--fs-sm); }
+.gr-tdl-side { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.gr-tdl-who { flex: 1; min-width: 0; display: grid; }
+.gr-tdl-who > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-tdl-who > small { color: var(--text-mute); font-size: var(--fs-xs); }
+.gr-tdl-balls { --ic-ball: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 14"><path fill-rule="evenodd" d="M1 7C3.6 2.400 7.200 1 11 1s7.400 1.400 10 6c-2.600 4.600-6.200 6-10 6S3.600 11.600 1 7zm6.500-.6v1.200h7V6.400z"/></svg>');
+  --b: 22px; flex: none; width: calc(var(--n) * var(--b)); height: 14px; margin-right: calc((var(--m) - var(--n)) * var(--b));
+  background: var(--gold); -webkit-mask: var(--ic-ball) left center / var(--b) 14px repeat-x;
+  mask: var(--ic-ball) left center / var(--b) 14px repeat-x; }
+.gr-tdl-n { flex: none; min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 430px) { .gr-tdl-balls { --b: 19px; } }
 .gr-people { display: grid; gap: 10px; margin: 10px 0; grid-template-columns: 1fr; }
 @media (min-width: 861px) { .gr-people { grid-template-columns: 1fr 1fr; } }
 .gr-person { padding: 12px 14px; border: var(--hairline) solid transparent; border-radius: var(--radius);

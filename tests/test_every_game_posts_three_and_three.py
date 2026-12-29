@@ -86,7 +86,7 @@ def test_each_wider_level_adds_to_what_the_one_before_made():
         last["caveats"]
     src = (ROOT / "engine" / "gameparlays.py").read_text(encoding="utf-8")
     body = src[src.index("def tickets_of("):src.index("def board_pick(")]
-    assert body.count("keep=held(got)") == 2, "the Most Likely level and the last both add, never replace"
+    assert body.count("keep=held(got)") == 3, "the Most Likely level, the best props and the last step add, never replace"
 
 
 def _t(joint, *legs):
@@ -160,7 +160,7 @@ def test_a_filled_ticket_is_journaled_with_how_it_was_made_up():
     got = [r["fill"] for r in c.execute("SELECT fill FROM parlays ORDER BY id")]
     assert got == [None, "one", "props", "stand_in", None], got
     # "deep" (15 December 2026, gameparlays.mark_deep): a ticket of the report's picks riding a fifth or sixth seat's.
-    assert set(GP.FILL_KINDS) == {"one", "board", "props", "stand_in", "deep"}
+    assert set(GP.FILL_KINDS) == {"one", "board", "props", "last", "stand_in", "deep"}
 
 
 def test_the_heartbeat_counts_the_short_and_the_filled():
@@ -205,12 +205,11 @@ def test_the_heartbeat_counts_the_short_and_the_filled():
 
 
 def test_ask_and_the_record_page_say_what_a_game_posts():
-    # How many a game posts is engine/parlayplan's to say (three of each; one of each for some hours of 28 December
-    # 2026), so Ask's words name the kinds and no number.
+    # Three of each since 19 November (one of each for an evening, 28 December 2026: engine/parlayplan).
     from engine import askbot
     desc = " ".join(str(t.get("description") or "") for t in askbot.TOOLS)
-    assert ("three-leg and two-leg player-prop parlays from its report, and in football and hockey "
-            "its touchdown or goal-scorer parlays") in desc and "one of each" not in desc
+    assert ("three three-leg and three two-leg player-prop parlays from its report, and in football and hockey "
+            "its touchdown or goal-scorer parlays") in desc
     js = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
     assert 'const GP_KINDS = ["three", "two", "scorers", "scorers3", "sgpx_props", "sgpx2_props", "sgpx_td", "sgpx2_td", "sgpx_day_props", "sgpx_day2_props", "sgpx_day_td", "sgpx_day2_td"];' in js and "GP_FILL_WORDS" in js
     rj = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
