@@ -69,6 +69,7 @@ ALTITUDE_FT = 4000
 NEW_COACH_GAMES = 4
 REVENGE_GAMES = 8
 LATE_FROM_WEEK = 15                  # engine/restwatch.RISK_FROM_WEEK
+LAST_WEEK = 18                       # engine/restwatch.LAST_WEEK: in the playoffs nobody is told who won a division
 REGULAR_SEASON_GAMES = 17
 MILESTONES = {"rec_yds": 1000, "rush_yds": 1000, "receptions": 100, "pass_yds": 4000,
               "pass_td": 30, "anytime_td": 10}
@@ -305,8 +306,9 @@ def game_spots(sched: Schedule, g: dict | None, team, staff: dict | None = None)
     if clock is not None and clock <= BODY_CLOCK_EARLY:
         out["body_clock"] = f"kicks off at {_clock(clock)} by the team's home clock"
     if g["div"] or DIVISIONS.get(team) == DIVISIONS.get(opp):
-        if any(opp in (x["home"], x["away"]) for x in sched.before(team, g)):
-            out["div_rematch"] = f"second meeting with {opp} this season"
+        met = sum(opp in (x["home"], x["away"]) for x in sched.before(team, g))
+        if met:                            # two division rivals can meet a third time, in the playoffs
+            out["div_rematch"] = f"{'second' if met == 1 else 'third'} meeting with {opp} this season"
     cg = coach_games(sched, g, team, staff)
     if cg and cg[1] <= NEW_COACH_GAMES:
         out["new_coach"] = f"game {cg[1]} under {cg[0]}"
@@ -320,7 +322,7 @@ def game_spots(sched: Schedule, g: dict | None, team, staff: dict | None = None)
         mine = _home_surface(sched, team, g["season"])
         if here and mine and here != mine:
             out["surface_switch"] = f"{here} here, {mine} at home"
-    if g["week"] >= LATE_FROM_WEEK:
+    if LATE_FROM_WEEK <= g["week"] <= LAST_WEEK:
         st = statuses(sched, g["season"], g["week"]).get(team)
         if st:
             out["late_season"] = (f"{team} has clinched its division" if st == "clinched"

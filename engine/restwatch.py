@@ -1,8 +1,7 @@
 """NFL rest watch — who is safe, who is dead, and who might sit starters.
 
 The December trap the incentive tracker does not cover: a team that has
-already clinched rests starters in Weeks 17-18, and a team that is
-mathematically dead shuts its veterans down — so a prop priced off a
+already clinched rests starters in its LAST game — so a prop priced off a
 player's season-long usage is a bet on a rotation that no longer exists.
 "Recommend props accordingly" means three different strengths of claim,
 and this module is careful to keep them apart:
@@ -27,10 +26,14 @@ and this module is careful to keep them apart:
   playoff page has been built this season, its own proofs, the ties
   included, are read with them (engine/stakes.raced).
 
-* **Risk, computed** — a certain status only matters for usage in the
-  final stretch (Week 15 on). A clinched team gets a REST RISK flag, an
-  eliminated team a SHUTDOWN RISK flag. These decorate matching prop
-  cards as warnings; they never gate, because coaches differ.
+* **Risk, computed** — a club already in gets a REST RISK flag in its
+  last game of the regular season, and only there. It decorates matching
+  prop cards as a warning and never gates, because coaches differ.
+  Until 29 December 2026 it was meant to run from Week 15, and an
+  eliminated club got a SHUTDOWN RISK flag; eleven seasons (2015 to 2025,
+  engine/stakes) say neither is so: two games from the end a club already
+  in plays its men as ever (overs +1.7 points, standard error 3.0), and a
+  club already out does to the last (+1.2, 2.1).
 
 * **Announced, curated** — "coach says starters sit Sunday" is beat-writer
   reporting with no feed, so it lives in data/nfl_rest_watch.json exactly
@@ -49,8 +52,11 @@ from .divisions import NFL as NFL_DIVISIONS
 
 REST_PATH = Path("data/nfl_rest_watch.json")
 REGULAR_SEASON_GAMES = 17
-#: The stretch where a certain status starts bending usage.
+#: The week the page starts listing who is in and who is out (engine/spots.LATE_FROM_WEEK is the same week).
 RISK_FROM_WEEK = 15
+#: The regular season's last week. The games table holds the playoffs too (weeks 19 to 22), and a playoff game is no
+#: part of a record, of the games left, or of who has clinched.
+LAST_WEEK = 18
 
 
 def load_rest_watch(path: Path | str | None = None) -> dict:
@@ -67,14 +73,11 @@ def load_rest_watch(path: Path | str | None = None) -> dict:
 
 
 def _week_no(period: str) -> int | None:
-    """"2026-W14" → 14; anything else → None."""
-    s = str(period or "")
-    if "-W" not in s:
-        return None
-    try:
-        return int(s.split("-W")[1])
-    except (ValueError, IndexError):
-        return None
+    """"014" (how the games table keeps an NFL week, engine/ingest.nfl_game_rows) and "2026-W14" (how a bet is dated)
+    → 14; anything else → None. Only the second was read until 29 December 2026, so on the site itself the week was
+    always 0: no flag was ever raised and a rest announced for a week never counted."""
+    s = str(period or "").split("-W")[-1].strip()
+    return int(s) if s.isdigit() and len(s) <= 3 else None
 
 
 def standings(hconn, season: int) -> dict:
@@ -94,10 +97,16 @@ def standings(hconn, season: int) -> dict:
         (season,)).fetchall()
     out = {t: {"wins": 0, "losses": 0, "ties": 0, "played": 0}
            for t in NFL_DIVISIONS}
-    last_week = 0
+    last_week, beaten = 0, set()
     for r in rows:
         h, a = r["home"], r["away"]
+        wk = _week_no(r["period"]) or 0
         if h not in out or a not in out:
+            continue
+        last_week = max(last_week, wk)
+        if wk > LAST_WEEK:
+            if r["home_score"] != r["away_score"]:
+                beaten.add(a if float(r["home_score"]) > float(r["away_score"]) else h)
             continue
         hs, as_ = float(r["home_score"]), float(r["away_score"])
         for t in (h, a):
@@ -109,14 +118,18 @@ def standings(hconn, season: int) -> dict:
             w, l = (h, a) if hs > as_ else (a, h)
             out[w]["wins"] += 1
             out[l]["losses"] += 1
-        last_week = max(last_week, _week_no(r["period"]) or 0)
     for t, s in out.items():
         s["pts"] = 2 * s["wins"] + s["ties"]
         s["remaining"] = max(0, REGULAR_SEASON_GAMES - s["played"])
         s["max_pts"] = s["pts"] + 2 * s["remaining"]
-    to_come = {_week_no(r[0]) for r in hconn.execute(
-        "SELECT period FROM games WHERE sport='nfl' AND season=? AND home_score IS NULL", (season,))}
-    return {"teams": out, "week": last_week + (last_week not in to_come) if last_week else 0}
+    waiting = [(_week_no(r[0]), r[1], r[2]) for r in hconn.execute(
+        "SELECT period, home, away FROM games WHERE sport='nfl' AND season=? AND home_score IS NULL", (season,))]
+    to_come = {w for w, _h, _a in waiting}
+    #: Every club with a playoff game on the schedule, played or not.
+    bracket = {t for w, h, a in waiting if (w or 0) > LAST_WEEK for t in (h, a)} | {
+        t for r in rows if (_week_no(r["period"]) or 0) > LAST_WEEK for t in (r["home"], r["away"])}
+    return {"teams": out, "week": last_week + (last_week not in to_come) if last_week else 0,
+            "beaten": beaten, "bracket": bracket}
 
 
 def picture(hconn, season: int | None = None,
@@ -146,11 +159,11 @@ def picture(hconn, season: int | None = None,
         status = ("clinched — division" if sure.get(t) == "division"
                   else "clinched — a playoff place" if t in sure
                   else "eliminated" if eliminated else "in the hunt")
+        if week > LAST_WEEK:              # the playoffs: who won its division in December is no news about this game
+            status = ("eliminated" if t in st["beaten"] or not (t in sure or t in st["bracket"]) else "in the playoffs")
         risk = ""
-        if week >= RISK_FROM_WEEK and t in sure:
+        if t in sure and s["remaining"] == 1 and week <= LAST_WEEK:
             risk = "rest risk"
-        elif week >= RISK_FROM_WEEK and eliminated:
-            risk = "shutdown risk"
         out[t] = {**{k: s[k] for k in ("wins", "losses", "ties",
                                        "remaining")},
                   "status": status, "risk": risk, "note": ""}
@@ -167,10 +180,8 @@ def picture(hconn, season: int | None = None,
             "final_week": stakes.final_week(hconn, season, teams, sure, race, announced, out_men),
             "active": week >= RISK_FROM_WEEK or bool(announced),
             "note": "" if week >= RISK_FROM_WEEK else (
-                "The playoff picture starts bending usage around Week "
-                f"{RISK_FROM_WEEK}. Statuses are computed from our own "
-                "ingested finals with tiebreaker-free certainty rules; "
-                "announced rests go in data/nfl_rest_watch.json.")}
+                f"Who is in and who is out is listed from week {RISK_FROM_WEEK}. A team already in the playoffs rests "
+                f"its first-choice players, if at all, in week {LAST_WEEK}.")}
 
 
 def decorate(recommendations: list[dict], pic: dict) -> dict:
@@ -198,12 +209,8 @@ def decorate(recommendations: list[dict], pic: dict) -> dict:
                   "price, not an edge")
             gated += 1
         else:
-            label = ("has clinched — starters may rest or leave early"
-                     if s["risk"] == "rest risk"
-                     else "is eliminated — veterans may be shut down")
             r.setdefault("reasons", []).append(
-                f"Playoff picture: {t} {label}. Week "
-                f"{pic.get('week', '?')} usage can detach from the season "
-                f"the projection was built on")
+                f"Playoff picture: {t} is already in the playoffs and this is its last game of the regular season. "
+                f"Its first-choice players may sit or leave early")
             warned += 1
     return {"gated": gated, "warned": warned}

@@ -20,7 +20,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _game(week, home, away, hs, as_):
-    return {"sport": "nfl", "season": 2026, "period": f"2026-W{week}",
+    # The period as the site keeps it (engine/ingest.nfl_game_rows). These rows said "2026-W14", a bet's date, until 29
+    # December 2026, so the tests passed while the site itself read every week as 0.
+    return {"sport": "nfl", "season": 2026, "period": f"{week:03d}",
             "game_id": f"g{week}-{home}-{away}", "home": home, "away": away,
             "home_score": hs, "away_score": as_, "spread": 0.0,
             "total": None, "roof": "open", "surface": "grass",
@@ -69,7 +71,7 @@ def test_a_dominant_division_lead_is_a_certain_clinch():
     pic = RW.picture(_season(), 2026, _rest([]))
     assert pic["teams"]["KC"]["status"] == "clinched — division"
     assert pic["week"] == 15
-    assert pic["teams"]["KC"]["risk"] == "rest risk"
+    assert pic["teams"]["KC"]["risk"] == "", "five games left: nobody rests yet"
 
 
 def test_a_catchable_lead_is_not_called_clinched():
@@ -83,16 +85,16 @@ def test_a_catchable_lead_is_not_called_clinched():
 def test_seven_teams_past_the_ceiling_is_a_certain_elimination():
     pic = RW.picture(_season(), 2026, _rest([]))
     assert pic["teams"]["NYJ"]["status"] == "eliminated"
-    assert pic["teams"]["NYJ"]["risk"] == "shutdown risk"
+    assert pic["teams"]["NYJ"]["risk"] == "", "a club that is out plays on as ever (engine/stakes)"
 
 
 def test_certainty_without_the_stretch_carries_no_risk_flag():
     """A Week-10 clinch is real but nobody rests in Week 10 — the status
-    shows, the risk waits for Week 15."""
+    shows, the risk waits for the last game."""
     pic = RW.picture(_season(week=9), 2026, _rest([]))
     assert pic["teams"]["KC"]["status"] == "clinched — division"
     assert pic["teams"]["KC"]["risk"] == ""
-    assert pic["active"] is False and "Week" in pic["note"]
+    assert pic["active"] is False and "week 18" in pic["note"]
 
 
 # --- the curated override ----------------------------------------------------
@@ -103,7 +105,7 @@ def test_an_announced_rest_lands_on_the_right_week_only():
     assert pic["announced"] == ["KC"]
     wrong_week = _rest([{"team": "KC", "week": 18}])
     pic2 = RW.picture(_season(), 2026, wrong_week)
-    assert pic2["teams"]["KC"]["risk"] == "rest risk"      # computed only
+    assert pic2["teams"]["KC"]["risk"] == "" and pic2["announced"] == []
 
 
 def test_the_week_is_the_one_being_played_until_its_last_game_is_in():
@@ -120,10 +122,48 @@ def test_the_week_is_the_one_being_played_until_its_last_game_is_in():
     assert pic["week"] == 16 and pic["announced"] == []
 
 
+def _full(week):
+    """Every club's games through ``week``: KC wins them all, everybody else splits."""
+    h = connect(":memory:")
+    clubs = sorted(RW.NFL_DIVISIONS)
+    clubs.remove("KC")
+    games = []
+    for w in range(1, week + 1):
+        rest = clubs[w % 31:] + clubs[:w % 31]
+        for a, b in zip(["KC"] + rest[:15], rest[15:31]):
+            games.append(_game(w, a, b, 24, 10) if a == "KC" or (w + clubs.index(a)) % 2 else _game(w, a, b, 10, 24))
+    upsert_games(h, games)
+    return h
+
+
+def test_the_warning_is_for_the_last_game_of_a_club_already_in():
+    h = _full(16)
+    assert RW.picture(h, 2026, _rest([]))["week"] == 17
+    # Sixteen of seventeen played: the last one is next.
+    pic = RW.picture(h, 2026, _rest([]))
+    assert pic["teams"]["KC"]["remaining"] == 1 and pic["teams"]["KC"]["risk"] == "rest risk", pic["teams"]["KC"]
+    assert {t: s["risk"] for t, s in pic["teams"].items() if s["risk"] and not s["status"].startswith("clinched")} == {}
+    two = RW.picture(_full(15), 2026, _rest([]))["teams"]["KC"]
+    assert two["remaining"] == 2 and two["status"].startswith("clinched") and two["risk"] == "", two
+
+
+def test_the_playoffs_are_no_part_of_a_record_or_of_who_is_in():
+    h = _full(17)
+    before = RW.picture(h, 2026, _rest([]))["teams"]
+    upsert_games(h, [_game(19, "KC", "NYJ", 20, 27), _game(19, "BUF", "NE", 20, 17), _game(20, "BUF", "NYJ", None, None)])
+    pic = RW.picture(h, 2026, _rest([]))
+    kc, buf, nyj = (pic["teams"][t] for t in ("KC", "BUF", "NYJ"))
+    assert pic["week"] == 20
+    assert (kc["wins"], kc["losses"]) == (17, 0) and (nyj["wins"], nyj["losses"]) == (before["NYJ"]["wins"], before["NYJ"]["losses"])
+    assert kc["status"] == "eliminated" and buf["status"] == nyj["status"] == "in the playoffs", (kc, buf, nyj)
+    assert not any(s["risk"] for s in pic["teams"].values()) and pic["final_week"] == {}
+
+
 # --- the decoration: gate vs warn -------------------------------------------
 def test_an_announced_rest_gates_and_a_computed_risk_only_warns():
     p = _rest([{"team": "KC", "week": 15, "note": "coach confirmed"}])
     pic = RW.picture(_season(), 2026, p)
+    pic["teams"]["NYJ"]["risk"] = "rest risk"
     recs = [
         {"player": "KC Starter", "team": "KC", "market": "rec_yds",
          "recommended": True, "grade": "A", "hit_prob": 0.58, "reasons": []},
@@ -138,7 +178,7 @@ def test_an_announced_rest_gates_and_a_computed_risk_only_warns():
     assert kc["recommended"] is False and kc["grade"] == "Pass"
     assert "Announced rest" in kc["reasons"][0]
     assert nyj["recommended"] is True and nyj["grade"] == "A"
-    assert any("shut down" in x for x in nyj["reasons"])
+    assert any("its last game of the regular season" in x for x in nyj["reasons"])
     assert nyj["hit_prob"] == 0.55                 # warnings never price
     assert buf["reasons"] == [] and "risk" not in str(buf.get("grade"))
 

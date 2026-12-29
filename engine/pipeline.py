@@ -1547,7 +1547,7 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
         out["incentives"] = {"entries": [], "milestones": [], "note": ""}
     _t = _clock.lap("run_slate", "incentives + milestones", _t)
     # The playoff picture — the incentive tracker's mirror. Clinched
-    # teams rest, eliminated teams shut down, and an ANNOUNCED rest flips
+    # teams may rest in their last game, and an ANNOUNCED rest flips
     # matching props to Pass before the journal or the parlay screen can
     # touch them. Computed statuses only ever warn; the certainty rules
     # are tiebreaker-free by construction (engine/restwatch.py).

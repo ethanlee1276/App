@@ -2855,7 +2855,7 @@ def sec_context(c: Ctx) -> dict | None:
             lines.append(f"Prime time: {s['primetime']}")
             said_prime = True
         if s.get("div_rematch") and not said_rematch:
-            lines.append("A division rematch — the second meeting this season")
+            lines.append("Division rivals: the " + s["div_rematch"].split(" meeting")[0] + " meeting this season")
             said_rematch = True
         if s.get("long_trip") and not is_neutral(c):
             lines.append(f"{t} travels {s['long_trip']}")
@@ -2872,7 +2872,7 @@ def sec_context(c: Ctx) -> dict | None:
         r = pp.get(t) or {}
         if r.get("note"):
             lines.append(f"{t}: {r['note']}")
-        elif r.get("status") and r.get("status") != "in the hunt":
+        elif r.get("status") and r.get("status") not in ("in the hunt", "in the playoffs"):
             lines.append(f"{t}: {r['status']}")
     calls = tendency_lines(c)
     blocks = [_list(lines)]

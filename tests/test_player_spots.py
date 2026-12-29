@@ -229,6 +229,17 @@ def test_late_season_reads_clinched_and_eliminated_without_tiebreakers():
     assert "late_season" not in SP.game_spots(s, s.game(2025, 14, "BUF"), "BUF"), "before week 15, nothing"
 
 
+def test_a_playoff_game_is_told_of_no_december_clinch_and_counts_the_third_meeting():
+    # 29 December 2026: the wild-card game of two division rivals read "the second meeting this season", and every club's
+    # report through to the Super Bowl said it "has clinched its division".
+    rows = [_row(2025, w, "MIA", "BUF", score=(10, 30)) for w in range(1, 17)]
+    rows += [_row(2025, 19, "MIA", "BUF")]
+    s = SP.Schedule(rows)
+    assert SP.statuses(s, 2025, 19).get("BUF") == "clinched"
+    wild = SP.game_spots(s, s.game(2025, 19, "BUF"), "BUF")
+    assert "late_season" not in wild and wild["div_rematch"] == "third meeting with MIA this season", wild
+
+
 def test_a_revenge_game_is_the_first_meeting_after_eight_games_with_them():
     games = [("MIN", "X")] * 8 + [("NYG", "Y"), ("NYG", "MIN"), ("NYG", "MIN")]
     assert SP.revenge(games, 9) == "MIN" and SP.revenge(games, 10) is None, "only the first meeting"
