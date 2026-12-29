@@ -89,7 +89,7 @@ def test_a_college_quarterback_out_benched_or_back():
     rows = [{"player": "Wide Out", "team": "C"}, {"player": "Backup QB", "team": "C"}, {"player": "X", "team": "Z"}]
     assert Q.stamp(rows, ch) == 2
     assert rows[1]["qb_card"]["note"].startswith("Starting in place of Star QB") and "qb_card" not in rows[2]
-    for bit in ("_cqb.changes(_cqb.passers(conn, day.year, _teams), _cfb_inj, _priced_qbs)",
+    for bit in ("_cqb.changes(_cqb.passers(conn, season, _teams), _cfb_inj, _priced_qbs)",
                 "_cqb.stamp(list(out.get(\"recommendations\") or []) + list(rows or []) + list(watch or []), _qb_ch)",
                 '_gd["qb_cards"] = _cards'):
         assert bit in BUILD, bit

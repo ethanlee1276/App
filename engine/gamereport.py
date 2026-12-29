@@ -1838,6 +1838,22 @@ def newest_word(c: Ctx, team, player, designations: bool = True) -> str:
     return f"the newest word: {said}" + (f", per {w['by']}" if w.get("by") else "")
 
 
+def _bowl_blocks(c: Ctx) -> list:
+    """A COLLEGE BOWL OR PLAYOFF GAME (engine/cfb/bowls): which of the season's leaders no sportsbook has a price on. A
+    playoff game's line is the same for both teams, so it is said once."""
+    if c.sport != "cfb":
+        return []
+    from .cfb.bowls import KEY as at, say
+    bowl, out = c.result.get(at) or {}, []
+    for t in c.teams:
+        r = bowl.get(t) or {}
+        if r.get("kind") == "playoff":
+            return [_h("Who plays"), _list(say(r))]
+        if say(r):
+            out += [_h(f"{c.name(t)}: who plays in this bowl"), _list(say(r))]
+    return out
+
+
 def sec_injuries(c: Ctx) -> dict | None:
     blocks = []
     rows = [r for r in c.scan.get("injuries") or [] if isinstance(r, dict)]
@@ -1860,6 +1876,7 @@ def sec_injuries(c: Ctx) -> dict | None:
         last = (c.result.get("last_game") or {}).get(t)
         if last:
             blocks += [_h(f"{c.name(t)}: do the starters play?"), _list(_last_say(last, f"The {c.name(t)}"))]
+    blocks += _bowl_blocks(c)
     # ON A RESERVE LIST (the roster's own status, engine/gamescan
     # .reserve_rows): the men the weekly report never lists, with what they
     # took with them — Ethan's reports open on them ("Terry McLaurin, IR —
@@ -4517,6 +4534,11 @@ def sec_short(c: Ctx, built: dict) -> dict | None:
     from .lastgame import short as _rest_short
     items += [_sentence(x) for t in c.teams for x in [_rest_short(
         (c.result.get("last_game") or {}).get(t) or {"chance": 0.0}, f"The {c.name(t)}")] if x]
+    # …AND SO IS A BOWL ONE OF ITS LEADERS IS MOST LIKELY NOT PLAYING (engine/cfb/bowls).
+    if c.sport == "cfb":
+        from .cfb.bowls import KEY as _bowl_key, short as _bowl_short
+        items += [_sentence(x) for t in c.teams
+                  for x in [_bowl_short((c.result.get(_bowl_key) or {}).get(t), c.name(t))] if x]
     edges = _edges(c)
     crossed = []
     if edges:

@@ -11,6 +11,31 @@ lines, rebuilt into a scratch database because `data/history.db` on a
 fresh clone is empty. Everything below that carries a number was measured
 on that rebuild, not reasoned from the source.
 
+## Read again on 29 December 2026: why the touchdown bets lost this season
+
+The chance is honest. What we posted cost more than it was worth, by the price and by our own chance.
+
+* **Points.** A college team's rushing and receiving touchdowns follow its expected points to the power 1.083 (error .017,
+  9,177 team-games of 2021 to 2025, 1.075 to 2022 and 1.092 since). The NFL's power is 1.34. The board's straight line is 4%
+  low at 38 points and more and 3% high at 20 to 26, so nothing was bent.
+* **The player.** The board's own chain (engine/cfbtdfit.run) over 55,922 player-games of the same seasons, those it put at
+  20% or more: men with under .2 touchdowns a game said 26.6%, scored 28.5%; .2 to .4 28.7 and 29.7; .4 to .7 34.1 and 34.9;
+  .7 and over 47.1 and 47.8. Backs 39.6 and 39.6, catchers 31.7 and 32.3. Quarterbacks 34.0 and 40.6: LOW, a sack takes
+  yards off the share they are read by, and worth a look before next season.
+* **The bets.** (Counted again the same day; the first count here had posted and unposted bets together.) The record holds
+  2,824 graded touchdown bets, each once, and 1,881 of them were NEVER POSTED: they are the scanner's own test list ("stale"),
+  bets whose price stood out. Those said 35.4%, hit 25.4%, needed 26.6%, +1.5 units: level. The 943 we did post said 42.1%,
+  hit 45.6%, needed 50.7%, -85.9 units at one unit each (615 to 24 November -54.6, 328 since -31.2). They scored a little
+  MORE than we said. 924 of the 943 were posted at a price that needed more than our own chance: a report posts its likeliest
+  scorers whatever they cost, and that is the loss. With the price and our chance in one line, ours adds nothing (.05 and .06
+  beside the price's .82 and .66).
+* **A lead for next season, not built.** The price and his own touchdowns a game, nothing else: chance = 1 / (1 + exp(-(-.080
+  + .638 x log odds of the price + .303 x log(touchdowns a game + .1)))). Fitted on one half and read on the other, bets it
+  puts above their price: about 700 to 24 November hit 26.3% against 24.3% needed, +62 units (error 8 points in the 100, by
+  day); about 250 since, 24.4% against 20.6%, +86 (error 22). NEARLY ALL OF THAT IS ON BETS WE NEVER POSTED, long prices
+  mostly. Of the bets we did post it backs only 106, +7.6 units, and turns away 808, -78.5: worth knowing which to turn away,
+  no proof of a winner. About ten versions were looked at. Few college games are left this season. Ask it again in October.
+
 ## Read this first: verification is INCOMPLETE
 
 Each proposal was to be attacked by an adversarial verifier. **Thirty of

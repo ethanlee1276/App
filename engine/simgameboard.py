@@ -748,7 +748,9 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
     file, hurt, benched or beaten out, at a proxy line, and the one with the most throws a game was seated here as
     the man "the board prices", so the starter it had named (``qb_read``) was never asked for. Replayed on the last
     twenty December games with the board's own rows: the man who threw most started for 21 of 40 sides, 14.2 throws a
-    line against 26.4; read this way, 35 of 40 and 19.5 against 25.9 (nearer, still short). The same rows kept
+    line against 26.4; read this way, 35 of 40 and 19.5 against 25.9 (nearer, still short). WHAT IS LEFT IS THE SEAT, NOT
+    THE THROWS (29 December 2026): 70 games from 14 November on, played from the logs before each with the man who
+    really started seated, gave him 27.9 throws against 27.3 real and his side 30.0 against 29.4 (140 sides). The same rows kept
     receivers and backs in the game who had stopped playing (`_in_the_game`). Switched by CFB_BOOKED_ONLY."""
     from . import playsim
     games, out = logs.get("games") or [], out_at(out, code)

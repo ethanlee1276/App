@@ -96,7 +96,7 @@ def test_cfb_ratings_are_fit_on_one_season():
     # ingested season, which would rate graduated players.
     i = src.index("teamrates.ratings_for_season(")
     call = src[i:src.index(")", i)]
-    assert '"cfb", day.year' in call, (
+    assert '"cfb", season' in call, (
         "cfb_build must bound team ratings to the season being built — "
         "college rosters turn over every year, so an unbounded fit rates "
         "graduated players")

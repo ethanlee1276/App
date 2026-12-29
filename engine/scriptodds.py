@@ -55,16 +55,22 @@ TOTAL_CUT = {"nfl": 10, "cfb": 10, "nba": 14, "cbb": 14}
 GOALS_LOW, GOALS_HIGH = 4, 8
 #: How often each happens (low, high). NFL: of 3,267 games since 2015, 21.9% landed 10 or more under the closing total
 #: and 22.7% 10 or more over, and the same at a low, a middling and a high total. College football: its totals land
-#: 15.7 points off where they are put (cfb/ratings.PRIOR), which is 27% each way. Basketball: 23.9% and 21.5% of 5,341
+#: 15.75 points off their closing total: of 4,590 games of 2021 to 2025, 26.1% landed 10 or more under and 26.1% 10 or
+#: more over, and which way goes with the total itself (CFB_TOTALS). Basketball: 23.9% and 21.5% of 5,341
 #: NBA games landed 14 or more off what the two teams usually score.
-TOTAL_SHARES = {"nfl": (0.219, 0.227), "cfb": (0.27, 0.27), "nba": (0.225, 0.225), "cbb": (0.225, 0.225)}
+TOTAL_SHARES = {"nfl": (0.219, 0.227), "cfb": (0.261, 0.261), "nba": (0.225, 0.225), "cbb": (0.225, 0.225)}
+#: College football's by where its total is put: (under this total, (low, high)). 687, 1,227, 1,424 and 1,252 games. A
+#: total of 58 or more lands low far oftener than high, and 2021 to 2023 and 2024 to 2025 each say so (31.4% and 32.5%
+#: low, 23.1% and 23.0% high); under 46 both say the opposite (20.7% and 20.6% low).
+CFB_TOTALS = ((46, (0.207, 0.255)), (52, (0.243, 0.295)), (58, (0.254, 0.262)), (999, (0.317, 0.231)))
 #: Hockey's go with its line. 3,188 games: 23.3% had four goals or fewer and 24.8% eight or more, a little less at each
 #: end than goals falling at random would give at their average of 6.2 (25.9% and 28.4%): those two ratios.
 GOALS_TIGHTER = (0.90, 0.87)
 #: How far a margin lands from its line, for a game our own simulation has not played (the NFL's is gamebets', college
-#: football's cfb/ratings.PRIOR's). Hockey's is what gives an even game a three-goal margin 39.5% of the time, as 3,188
+#: football's 15.3 off the closing spread in 4,590 games of 2021 to 2025, 15.0 to 15.6 a season; our own ratings miss by
+#: 16.5). Hockey's is what gives an even game a three-goal margin 39.5% of the time, as 3,188
 #: games had.
-MARGIN_SD = {"nfl": 13.5, "cfb": 16.5, "nba": 13.0, "cbb": 12.0, "nhl": 2.94}
+MARGIN_SD = {"nfl": 13.5, "cfb": 15.3, "nba": 13.0, "cbb": 12.0, "nhl": 2.94}
 
 #: THE TABLES. {(who, market): (margins, totals)}. Margins from his own team's side: won by 15 or more, by 8 to 14, by
 #: 1 to 7, lost by 1 to 7, by 8 to 14, by 15 or more. Totals: low-scoring, the usual, high-scoring. Each number is what
@@ -73,9 +79,9 @@ MARGIN_SD = {"nfl": 13.5, "cfb": 16.5, "nba": 13.0, "cbb": 12.0, "nhl": 2.94}
 #: NBA's starters and .03 to .06 for hockey's forwards.
 #:
 #: FOOTBALL (2015 to 2026, 1,827 to 13,358 player-games a line; RB backs, WT receivers and tight ends, QB passers with 22
-#: attempts or more a game, K kickers, LB and DB tacklers). College football reads the NFL's: its own has not been
-#: measured. What it overturned: a rout does NOT send garbage-time catches to the team behind (its receivers' yards fall
-#: most of all then), and the back of the team that wins big has his BEST night for yards and touchdowns, not a risky one.
+#: attempts or more a game, K kickers, LB and DB tacklers). College football has its own (CFB_STEPS).
+#: What it overturned: a rout does NOT send garbage-time catches to the team behind (its receivers' yards fall most of
+#: all then), and the back of the team that wins big has his BEST night for yards and touchdowns, not a risky one.
 FOOTBALL_STEPS = {
     ("RB", "rush_att"): ((+0.66, +0.78, +0.37, -0.20, -0.56, -1.03), (+0.04, -0.02, +0.02)),
     ("RB", "rush_yds"): ((+0.77, +0.50, +0.22, -0.25, -0.43, -0.91), (-0.13, -0.02, +0.17)),
@@ -101,6 +107,31 @@ FOOTBALL_STEPS = {
     ("K", "fg_made"): ((+0.30, +0.38, +0.54, -0.05, -0.59, -1.10), (-0.09, +0.07, -0.08)),
     ("LB", "tackles_ast"): ((-0.37, -0.16, +0.02, +0.12, +0.13, +0.12), (0.0, 0.0, 0.0)),
     ("DB", "tackles_ast"): ((-0.38, -0.08, +0.01, +0.17, +0.04, +0.13), (-0.10, -0.01, +0.11)),
+}
+#: COLLEGE FOOTBALL (29 December 2026; 2021 to 2026, 3,820 to 19,685 player-games a line, measured the NFL's way, the
+#: errors .03 to .12). Each half of a line, the margins and the totals, was fitted on 2021 to 2023 and checked on the
+#: seasons since, then the other way round, and replaces the NFL's only where it beat it both times: 18 of the 36 halves.
+#: The rest keep the NFL's, and so do kickers and tacklers, never measured here. On 6,909 of our own graded college props
+#: this season, each at the kind of game it turned out to be, the college numbers say more than the NFL's (log loss .6458
+#: against .6485, the price alone .6512), before 25 November and since; fitted again without a game of 2026, .6462.
+#: THE DIFFERENCE THAT MATTERS: a college sack counts as the quarterback's own run, so his runs rise in a loss and his
+#: yards fall, where the NFL's do the opposite; and a college back sits once a rout is won.
+_N = FOOTBALL_STEPS
+CFB_STEPS = {
+    **FOOTBALL_STEPS,
+    ("RB", "rush_att"): ((+0.22, +0.66, +0.39, -0.06, -0.33, -0.67), _N[("RB", "rush_att")][1]),
+    ("RB", "rush_yds"): ((+0.51, +0.50, +0.21, -0.20, -0.37, -0.76), _N[("RB", "rush_yds")][1]),
+    ("RB", "rec_yds"): (_N[("RB", "rec_yds")][0], (-0.25, -0.02, +0.26)),
+    ("RB", "rush_rec_yds"): ((+0.46, +0.47, +0.22, -0.15, -0.30, -0.75), (-0.21, 0.0, +0.21)),
+    ("RB", "anytime_td"): ((+0.68, +0.26, +0.11, -0.17, -0.45, -0.93), _N[("RB", "anytime_td")][1]),
+    ("WT", "rec_yds"): (_N[("WT", "rec_yds")][0], (-0.30, -0.02, +0.32)),
+    ("WT", "anytime_td"): ((+0.39, +0.14, +0.08, -0.05, -0.33, -0.58), (-0.48, 0.0, +0.40)),
+    ("QB", "pass_td 1+"): ((+0.85, +0.42, +0.21, +0.12, -0.19, -0.97), (-0.63, +0.02, +0.89)),
+    ("QB", "pass_td 2+"): (_N[("QB", "pass_td 2+")][0], (-0.92, -0.03, +0.91)),
+    ("QB", "rush_att"): ((-0.52, +0.24, +0.32, +0.39, +0.23, -0.21), (+0.08, -0.07, +0.05)),
+    ("QB", "rush_yds"): ((+0.28, +0.29, +0.24, +0.06, -0.28, -0.72), _N[("QB", "rush_yds")][1]),
+    ("QB", "anytime_td"): ((+0.38, +0.32, +0.23, -0.07, -0.36, -0.87), (-0.46, +0.01, +0.39)),
+    ("QB", "pass_int"): ((-0.76, -0.49, -0.17, +0.39, +0.71, +0.63), _N[("QB", "pass_int")][1]),
 }
 #: THE NBA (2022-23 to this season). A starter is a man at STARTER_MIN minutes or more over his recent games. His overs die
 #: when his team loses by 15 or more (he sits: .911 of his usual minutes) and hardly move when it wins by that much.
@@ -169,7 +200,7 @@ NHL_STEPS = {
     ("D", "blocks"): ((+0.07, +0.13, -0.06, -0.16), (+0.02, +0.02, -0.06)),
     ("G", "saves"): ((+0.41, +0.34, -0.06, -0.60), (+0.23, +0.10, -0.35)),
 }
-STEPS = {"nfl": FOOTBALL_STEPS, "cfb": FOOTBALL_STEPS, "nba": NBA_STEPS, "cbb": CBB_STEPS, "nhl": NHL_STEPS}
+STEPS = {"nfl": FOOTBALL_STEPS, "cfb": CFB_STEPS, "nba": NBA_STEPS, "cbb": CBB_STEPS, "nhl": NHL_STEPS}
 STARTER_MIN = 28.0
 
 #: The same bet under another name.
@@ -281,6 +312,9 @@ def shares(sport, game: dict | None) -> dict | None:
         t = _goals(_f(g.get("total")))
     else:
         t = TOTAL_SHARES[sport]
+        line = _f(g.get("total"))
+        if sport == "cfb" and line and line >= 25:
+            t = next(share for under, share in CFB_TOTALS if line < under)
     return {"fav": home if at_home else away, "dog": away if at_home else home, "margin": m if at_home else m[::-1],
             "total": [t[0], 1.0 - t[0] - t[1], t[1]]}
 
