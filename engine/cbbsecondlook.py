@@ -24,6 +24,9 @@ the games before it):
 So it is OFF. What it does say, worth asking again at 500 ridden legs: set beside the price, its number carries weight
 (.50, error .22) where our own college chance carries none (.04, error .59).
 
+IT CAN LEAVE A GAME SHORT, and nothing fills the gap yet: on a made-up game with eight priced men, all three three-leg
+parlays stood in 60 of 60 tries with two men refused, 30 of 60 with four and none with six. Settle that before it goes on.
+
 SWITCH: QB_CBB_LOOK=on. Off by default; no build reads or keeps anything of it while it is off.
 
 Standard library only; two reads of `player_game_logs`.
