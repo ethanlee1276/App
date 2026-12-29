@@ -103,16 +103,35 @@ def _most(rank: int, n: int) -> str:
     return "the fewest" if r == 1 else f"the {_ord(r)}-fewest"
 
 
+class _NotRead(Exception):
+    """The logs could not be read: said by ``nfl_tables`` as {}, and never kept."""
+
+
 def nfl_tables(conn, season: int, before_week: int | None = None) -> dict:
     """{"wr1": {defence: …}, "te": {…}, "qb_rush": {…}, "rz": {offence: …},
     "n": teams} — this season's games before ``before_week``. {} when the
-    logs cannot be read."""
+    logs cannot be read.
+
+    KEPT UNTIL THE SEASON'S LOGS CHANGE (engine/logcache, 29 December 2026):
+    17.8 and 13.3 seconds of the NFL build on the box, every build, for
+    tables that move only when a game's rows do. A read that failed is not
+    kept."""
+    from . import logcache
+    try:
+        return logcache.memo(conn, "report_angles", "nfl", (int(season),),
+                             lambda: _nfl_tables(conn, season, before_week), code=__file__, extra=[before_week])
+    except _NotRead:
+        return {}
+
+
+def _nfl_tables(conn, season: int, before_week: int | None = None) -> dict:
+    """``nfl_tables``, read afresh; raises ``_NotRead`` where the logs cannot be."""
     try:
         q = ("SELECT player, team, opponent, position, period, market, value FROM player_game_logs "
              "WHERE sport='nfl' AND season=? AND market IN (%s)" % ",".join("?" * len(MARKETS)))
         rows = conn.execute(q, (int(season), *MARKETS)).fetchall()
-    except Exception:                                        # noqa: BLE001
-        return {}
+    except Exception as exc:                                 # noqa: BLE001
+        raise _NotRead(str(exc)) from exc
     cells: dict = defaultdict(dict)        # (player, team, week) -> {market: value}, plus opp/pos
     for r in rows:
         r = dict(r) if not isinstance(r, dict) else r

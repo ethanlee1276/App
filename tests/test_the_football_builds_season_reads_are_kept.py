@@ -1,0 +1,175 @@
+"""The football build reads its season tables once, and again only when that season's rows change (29 December 2026).
+
+Four parts of the NFL build walked the season's game logs on every build, up to 60.6 and 28.2 of its 408 and 253 seconds
+on the box in the two health files of 28 December, for numbers that move only when a game is ingested. Each is kept
+between builds now (engine/logcache.memo), and each is held here the same way: two builds in two processes read the logs
+once and say the same, word for word, as a fresh read; a new row of that season, another week or new code reads them
+again; another season's row does not; and a read that failed is not kept.
+
+  * the report's angles (engine/angles.nfl_tables): 17.8 and 13.3 seconds.
+
+    python3 tests/test_the_football_builds_season_reads_are_kept.py
+"""
+from __future__ import annotations
+
+import importlib
+import os
+import random
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
+
+import engine                                                                       # noqa: E402
+from engine import db, logcache                                                     # noqa: E402
+
+SEASON = 2026
+CLUBS = ("BUF", "MIA", "NE", "NYJ", "KC", "DEN", "LV", "LAC")
+#: (position, {market: (low, high)}) of the men each club has.
+MEN = (("QB", {"rush_yds": (-3, 60), "rush_att": (1, 9), "pass_yds": (150, 340), "pass_td": (0, 4), "snap_pct": (.9, 1)}),
+       ("RB", {"rush_yds": (10, 130), "carries": (4, 24), "targets": (0, 6), "receptions": (0, 5), "rz_car": (0, 4),
+               "i5_car": (0, 2), "anytime_td": (0, 2), "snap_pct": (.2, .8)}),
+       ("RB", {"rush_yds": (0, 60), "carries": (0, 12), "targets": (0, 4), "rz_car": (0, 2), "snap_pct": (.1, .7)}),
+       ("WR", {"targets": (4, 14), "receptions": (2, 10), "rec_yds": (15, 150), "rec_td": (0, 2), "rz_tgt": (0, 3),
+               "anytime_td": (0, 2), "snap_pct": (.6, 1)}),
+       ("WR", {"targets": (1, 9), "receptions": (0, 6), "rec_yds": (0, 90), "rec_td": (0, 1), "snap_pct": (.2, 1)}),
+       ("TE", {"targets": (1, 9), "receptions": (0, 7), "rec_yds": (0, 90), "rec_td": (0, 1), "rz_tgt": (0, 2),
+               "snap_pct": (.4, 1)}))
+
+
+def _season_rows(season, weeks, seed=5):
+    """A season of eight clubs: every club plays every week, one man changes club halfway and one takes a job over."""
+    rnd, rows = random.Random(seed), []
+    for wk in range(1, weeks + 1):
+        order = list(CLUBS)
+        rnd.shuffle(order)
+        for home, away in zip(order[::2], order[1::2]):
+            for club, opp, at_home in ((home, away, 1), (away, home, 0)):
+                for i, (pos, markets) in enumerate(MEN):
+                    name = f"{club} {pos}{i} Smith"
+                    if (club, i) == ("MIA", 4) and wk > weeks // 2:
+                        name = "BUF WR4 Smith"                      # he was Buffalo's until the season's middle
+                    if (club, i) == ("BUF", 4) and wk > weeks // 2:
+                        name = "BUF WR9 Newman"
+                    for market, (lo, hi) in markets.items():
+                        v = rnd.uniform(lo, hi)
+                        if (club, i, market) == ("NE", 2, "snap_pct"):
+                            v = .1 if wk <= weeks // 2 else .8      # and he takes the job over
+                        rows.append({"sport": "nfl", "season": season, "period": f"{wk:03d}", "game_id":
+                                     f"{season}-{wk}-{home}", "player": name, "team": club, "opponent": opp,
+                                     "position": pos, "home": at_home, "market": market,
+                                     "value": round(v, 2) if market == "snap_pct" else round(v)})
+    return rows
+
+
+class _Site:
+    """A real history file in a folder of its own, the kept reads on, and every question about the game logs counted."""
+
+    def __enter__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = os.environ.get("QB_FEEDSTATE_DIR")
+        os.environ["QB_FEEDSTATE_DIR"] = os.path.join(self.tmp.name, "kept")
+        self.was, logcache.enabled_for = logcache.enabled_for, lambda conn: True
+        self.conn = db.connect(os.path.join(self.tmp.name, "history.db"))
+        db.upsert_player_logs(self.conn, _season_rows(SEASON - 1, 6, seed=9) + _season_rows(SEASON, 12))
+        self.conn.executemany("INSERT INTO games (sport, season, period, game_id, home, away, home_score, away_score) "
+                              "VALUES ('nfl',?,?,?,?,?,?,?)",
+                              [(SEASON, f"{w:03d}", f"{SEASON}-{w}-{h}", h, a, 20, 17)
+                               for w in range(1, 13) for h, a in zip(CLUBS[::2], CLUBS[1::2])])
+        self.conn.commit()
+        self.asked = []
+        return self
+
+    def __exit__(self, *exc):
+        logcache.enabled_for = self.was
+        self.conn.close()
+        if self.old is None:
+            os.environ.pop("QB_FEEDSTATE_DIR", None)
+        else:
+            os.environ["QB_FEEDSTATE_DIR"] = self.old
+        self.tmp.cleanup()
+
+    def add(self, season=SEASON, week=13, player="KC WR3 Smith", market="rec_yds", value=171.0):
+        db.upsert_player_logs(self.conn, [{"sport": "nfl", "season": season, "period": f"{week:03d}", "game_id":
+                                           f"{season}-{week}-KC", "player": player, "team": "KC", "opponent": "LV",
+                                           "position": "WR", "home": 1, "market": market, "value": value}])
+        self.conn.commit()
+
+    def build(self, module, ask, kept=True):
+        """What a build in a new process gets from ``ask(module)``, and how many times it read the logs."""
+        sys.modules.pop(f"engine.{module}", None)
+        if hasattr(engine, module):
+            delattr(engine, module)
+        logcache.enabled_for = lambda conn: kept
+        asked = []
+        self.conn.set_trace_callback(lambda q: asked.append(q) if "FROM player_game_logs" in q else None)
+        try:
+            return ask(importlib.import_module(f"engine.{module}")), len(asked)
+        finally:
+            self.conn.set_trace_callback(None)
+            logcache.enabled_for = lambda conn: True
+
+
+def _held(site, module, ask, most=1, touch=None):
+    """The rule every one of the reads keeps: read once, said again word for word, and read again when it should be."""
+    fresh, n = site.build(module, ask, kept=False)
+    assert fresh and n >= most, (fresh, n)
+    first, n1 = site.build(module, ask)
+    second, n2 = site.build(module, ask)
+    assert repr(first) == repr(fresh) and repr(second) == repr(fresh), f"{module}: not what a fresh read says"
+    assert n1 >= most and n2 == 0, f"{module}: the second build read the logs {n2} times"
+    site.add(season=SEASON - 1, week=7)
+    assert site.build(module, ask) == (fresh, 0), f"{module}: read again for another season's row"
+    (touch or site.add)()
+    moved, n3 = site.build(module, ask)
+    assert n3 >= most and repr(moved) == repr(site.build(module, ask, kept=False)[0]), f"{module}: a new row not read"
+    assert repr(moved) != repr(fresh), f"{module}: the new row changes nothing, so this shows nothing"
+    was = logcache.code_hash
+    logcache.code_hash = lambda p: was(p) + ("new" if f"{module}.py" in str(p) else "")
+    try:
+        assert site.build(module, ask)[1] >= most, f"{module}: new code served the old code's answer"
+    finally:
+        logcache.code_hash = was
+
+
+def test_the_reports_angles_are_read_once():
+    with _Site() as site:
+        _held(site, "angles", lambda m: m.nfl_tables(site.conn, SEASON, before_week=16))
+        # Another week is another answer, and a day's board (no week) one more.
+        week = lambda m, w: m.nfl_tables(site.conn, SEASON, before_week=w)             # noqa: E731
+        for w in (6, None):
+            got, n = site.build("angles", lambda m: week(m, w))
+            assert n == 1 and repr(got) == repr(site.build("angles", lambda m: week(m, w), kept=False)[0]), w
+        assert site.build("angles", lambda m: week(m, 6))[0]["wr1"]["LV"]["games"] == 5, "five games before week six"
+
+
+class _Locked:
+    """The history connection while another program holds the file: a question about the logs fails, the rest answer."""
+
+    def __init__(self, conn, on="FROM player_game_logs"):
+        self.conn, self.on = conn, on
+
+    def execute(self, q, *args):
+        if self.on in q:
+            raise sqlite3.OperationalError("database is locked")
+        return self.conn.execute(q, *args)
+
+
+def test_angles_that_could_not_be_read_are_not_kept():
+    with _Site() as site:
+        from engine import angles
+        assert angles.nfl_tables(_Locked(site.conn), SEASON, before_week=16) == {}, "nothing said, as before"
+        assert angles.nfl_tables(site.conn, SEASON, before_week=16)["wr1"], "and read as soon as it can be"
+
+
+if __name__ == "__main__":
+    n = 0
+    for k, v in sorted(list(globals().items())):
+        if k.startswith("test_") and callable(v):
+            v()
+            n += 1
+    print(f"{n} tests passed.")
