@@ -92,6 +92,17 @@ def test_the_shadow_book_keeps_one_a_back_a_week():
     assert "2 easier carries" in SB.say({"carries": 2})
 
 
+def test_the_shadow_book_takes_the_price_a_reader_could_have_had():
+    two = [{"book": b, "line": 17.5, "over_odds": o, "under_odds": 300} for b, o in (("DraftKings", -400), ("FanDuel", -350), ("Bovada", -300))]
+    got = SB.carry_rows({"date": "2026-W17", "recommendations": [_row(alt_lines=two)]}, "nfl", now=NOW)
+    assert [(c["book"], c["odds"]) for c in got] == [("FanDuel", -350)], got
+    # Once his game is under way the number is no longer one: nothing is written.
+    began = {"date": "2026-W17", "recommendations": [_row(kickoff="2026-12-29T17:00:00Z", game_date="2026-12-29")],
+             "games": [{"home": "DET", "away": "NYG", "date": "2026-12-29", "kickoff": "2026-12-29T17:00:00Z", "status": "in_progress"}]}
+    late = dt.datetime(2026, 12, 29, 19, 0, tzinfo=dt.timezone.utc)
+    assert SB.carry_rows(began, "nfl", now=late) == []
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:

@@ -114,6 +114,43 @@ def test_the_work_moves_the_number():
     assert _table(hurt=None, gone_last=True)["men"]["kc second"]["rush_att"][0] > men["kc second"]["rush_att"][0] * 1.1
 
 
+def _late(conn, week, who, team, opp, **stats):
+    for k, v in dict({"snap_pct": .65, "carries": 18, "rush_yds": 80}, **stats).items():
+        conn.execute("INSERT INTO player_game_logs VALUES ('nfl',2026,?,?,?,?,1,'RB',?,?)", (f"{week:03d}", who, team, opp, k, v))
+
+
+def test_the_weeks_own_games_are_never_in_its_numbers():
+    conn, plain = _db(), _table()["men"]["kc lead"]
+    _late(conn, 9, "KC Lead", "KC", "BUF", carries=40, rush_yds=300)        # the night itself, already in the store
+    _late(conn, 9, "BUF Lead", "BUF", "KC")
+    _switch("on")
+    try:
+        assert L.build(conn, 2026, 9, GAMES, set())["men"]["kc lead"] == plain
+        assert L.build(conn, 2026, 10, GAMES, set())["men"]["kc lead"]["rush_yds"][1] > plain["rush_yds"][1] * 1.2
+    finally:
+        _switch(None)
+
+
+def test_a_man_who_changed_clubs_or_dropped_off_the_report():
+    def without_him(weeks, lead_goes_to=None):
+        conn = _db()
+        for w in weeks:
+            for t, u in (("KC", "BUF"), ("BUF", "KC"), ("NYJ", "MIA"), ("MIA", "NYJ")):
+                _late(conn, w, f"{t} Second", t, u, carries=6, rush_yds=25, snap_pct=.3)
+            if lead_goes_to:
+                _late(conn, w, "KC Lead", lead_goes_to, "MIA")
+        return conn
+    _switch("on")
+    try:
+        men = L.build(without_him((9, 10, 11), "NYJ"), 2026, 12, GAMES, set())["men"]
+        assert "kc lead" not in men and "kc second" in men, "a man was read for the club he left"
+        # Two games gone and no word of him: he is back tonight. Three, and the report no longer names him: he is out.
+        two, three = (L.build(without_him(range(9, 9 + n)), 2026, 9 + n, GAMES, set())["men"]["kc second"]["rush_att"][0] for n in (2, 3))
+        assert three > two * 1.1, (two, three)
+    finally:
+        _switch(None)
+
+
 def test_a_soft_defence_gives_more():
     _switch("on")
     try:
