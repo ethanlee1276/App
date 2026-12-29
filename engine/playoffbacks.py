@@ -46,12 +46,12 @@ def second_backs(slate) -> dict:
     clubs = {t for g in games for t in (g.home, g.away)}
     if not clubs:
         return {}
-    gone = {(i.team, normalize_name(i.player)) for g in games for i in g.injuries or []
+    gone = {(i.team, normalize_name(str(i.player or ""))) for g in games for i in g.injuries or []
             if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")}
     touches: dict = {}
     seen: dict = {}
     for p in slate.props:
-        if p.team in clubs and (p.team, normalize_name(p.player)) not in gone and str(p.position or "").upper() in _BACKS and p.market in ("rush_att", "receptions"):
+        if p.team in clubs and (p.team, normalize_name(str(p.player or ""))) not in gone and str(p.position or "").upper() in _BACKS and p.market in ("rush_att", "receptions"):
             got = [float(g.value) for g in p.logs or [] if not getattr(g, "prior", False)][:GAMES]
             if got:
                 mine = touches.setdefault(p.team, {})

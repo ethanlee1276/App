@@ -89,6 +89,11 @@ def test_with_the_first_back_out_the_second_is_the_first():
     assert named("Out") == {} == named("IR") == named("Doubtful")
     assert named("Out", third=True) == {"SEA": "Third Back"}
     assert named("Questionable") == {"SEA": "Second Back"}
+    s = _slate()
+    s.games[0].injuries = [Injury(team="SEA", player=None, position="", role="", status=None)]
+    assert PB.stamp(s) == {"SEA": "Second Back"}, "a listing with no name costs no board"
+    s.games[0].injuries = None
+    assert PB.stamp(s) == {"SEA": "Second Back"}
     assert named("Out", team="DET") == {"SEA": "Second Back"}, "another club's man of that name"
 
 
