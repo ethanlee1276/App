@@ -1885,8 +1885,8 @@ def main() -> None:
         # chart with every book on it reads it back (engine/linebooks).
         from engine.proptape import note_for as _tape_note
         print(_tape_note(args.league, slate))
-        # WHO THE SPORTSBOOKS TOOK DOWN (engine/hoopsdown): football's and hockey's builds read the mark, this one never
-        # did, and college has no other word on who sits. Said in the report; the board reads it only when switched on.
+        # WHO THE SPORTSBOOKS TOOK DOWN (engine/hoopsdown): football's and hockey's reports say so, this one only
+        # left him out of its reads, and college has no other word on who sits. Said in the report; the board reads it only when switched on.
         _down: dict = {}
         if args.league in ("nba", "cbb"):
             try:
@@ -2540,9 +2540,11 @@ def main() -> None:
                             ({"player": p, "status": i.get("status") or "", "injury": i.get("injury") or ""}
                              for p, i in (listed or {}).items() if (hist.get(p) or {}).get("team") == _side),
                             key=lambda r: r["player"])
-                    _dn = sorted((_down.get(f"{_gd['away']}@{_gd['home']}") or {}).get("down") or {})
-                    if _dn:
-                        _tp["pulled"] = _dn
+                    _dw = _down.get(f"{_gd['away']}@{_gd['home']}")
+                    if _dw and _dw["down"]:
+                        _tp["pulled"] = sorted(_dw["down"])
+                    if _dw:                                  # for the report's changes log
+                        _gr_meta.setdefault(f"{_gd['away']}@{_gd['home']}", {})["priced"] = sorted(_dw["priced"])
                     _gd["nba_tape"] = _tp
             _nba_leans = _nleans_of(out["scan_reads"])
             _nr = sum(len(v.get("players") or []) for v in _ns["reads"].values())

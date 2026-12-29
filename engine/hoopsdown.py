@@ -3,8 +3,8 @@
     python3 -m engine.hoopsdown          # how often such a man really sat, off the box's own games (reads only)
 
 A sportsbook that takes every bet on a man off its board has usually heard something. The odds reader has marked such men
-on every league's games since 26 September (engine/pricedplayers, `Game.pulled_players`): football's and hockey's builds
-read the mark, and basketball's never did. In college basketball it is the only word there is on who sits: ESPN's
+on every league's games since 26 September (engine/pricedplayers, `Game.pulled_players`): football's and hockey's reports
+say so, and basketball's build only left such a man out of its matchup reads, without a word. In college basketball it is the only word there is on who sits: ESPN's
 college injury list named nobody on 23 November and nobody on 29 December.
 
 WHAT IT DOES
@@ -139,15 +139,16 @@ def note(league: str, day: str, found: dict, now: float | None = None) -> int:
     return len(kept)
 
 
-def words(names: list) -> str:
-    """The report's line on the men taken down; "" for none."""
+def words(names: list, read: bool = True) -> str:
+    """The report's line on the men taken down; "" for none. ``read``: the injury list answered this build; when it did
+    not, a man it names may be here, and the line must not say it is silent about him."""
     names = [n for n in names or [] if n]
     if not names:
         return ""
     who = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
     one = len(names) == 1
-    return (f"Every sportsbook we read has taken its bets on {who} down since an earlier look, and no injury "
-            f"report says why. That is often the first sign {'a player' if one else 'players'} will not play, so check "
+    return (f"Every sportsbook we read has taken its bets on {who} down since an earlier look, and "
+            f"{'no injury report says why' if read else 'we could not read the injury report'}. That can be the first sign {'a player' if one else 'players'} will not play, so check "
             f"before you bet on {'this one' if one else 'them'} or the teammates")
 
 

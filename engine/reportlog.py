@@ -239,7 +239,10 @@ def diff(old: dict, new: dict, home: str, away: str) -> list:
         # (engine/pricedplayers); a book that lists an out player's name
         # again is still not news a reader can use.
         listed = {p for p, st in (new.get("injuries") or {}).items() if st in OUT}
-        for p in sorted(op - np_ - listed):
+        # Basketball says who has a price now (``priced``): a man who left the list any other way (a report named him,
+        # the build read no fresh price) is not back.
+        back = op - np_ - listed
+        for p in sorted(back & set(new["priced"]) if "priced" in new else back):
             out.append(f"The books have props on {name(p)} again")
     ow, nw = old.get("weather"), new.get("weather")
     if ow and nw and _weather_moved(ow, nw):
@@ -310,6 +313,9 @@ def carry(old: dict, new: dict) -> dict:
     if ow and nw and not _weather_moved(ow, nw):
         keep["weather"] = ow
     keep["who"] = {**(old.get("who") or {}), **(new.get("who") or {})}
+    if "priced" in new:                                      # down until a look prices him, as `diff` reads it
+        keep["pulled"] = sorted((set(old.get("pulled") or []) | set(new.get("pulled") or [])) - set(new["priced"]))
+        del keep["priced"]
     # A starter not named this build (still "to be announced") keeps the
     # last one named: an announcement that blinks is not a change.
     if isinstance(old.get("starters"), dict) and isinstance(new.get("starters"), dict):

@@ -6,7 +6,8 @@ builds read the mark and basketball's never did, and college basketball has no o
   * the odds reader leaves the newest look's names and its time on the basketball game;
   * only a man who really plays, on no injury list, whose team-mates still have prices, is said to be down, and only
     from a look taken before the tip;
-  * the report says it, nobody is told he "could shine", and the changes log carries it;
+  * the report says it, nobody is told he "could shine", and the changes log carries it, and calls him back only when a
+    book prices him again;
   * the board counts him as out only when switched on, and off is the default;
   * what is kept can be graded, in the state a man held at a given time before the tip.
 
@@ -27,7 +28,7 @@ _TMP = tempfile.mkdtemp()
 os.environ["QB_FEEDSTATE_DIR"] = _TMP
 from engine import feedstate, hoopsdown as HD                # noqa: E402
 os.environ[feedstate.ENV_VAR] = _TMP
-from engine import gamereport as GR, leaguereport as L       # noqa: E402
+from engine import gamereport as GR, leaguereport as L, reportlog as RL  # noqa: E402
 from engine.nba.arena import ARENA_LEAGUES                    # noqa: E402,F401  (the package loads)
 
 MEN = ["Star Man", "Second Man", "Third Man", "Fourth Man", "Fifth Man"]
@@ -106,9 +107,41 @@ def test_the_report_says_it_and_reads_him_as_out():
     assert "Star Man" in said and "taken its bets" in said and "injury report" in said, said
     from engine.availability import OUT, _key, statuses
     assert statuses(c)[_key("Star Man")] == OUT
-    assert L.nba_more(g, {"injuries_read": True})["pulled"] == ["Star Man"], "the changes log sees him"
+    assert L.nba_more(g, {"injuries_read": True, "priced": []})["pulled"] == ["Star Man"], "the changes log sees him"
+    c.meta["injuries_read"] = False
+    unread = _text(L.nba_injuries(c))
+    assert "could not read the injury report" in unread and "no injury report" not in unread, unread
     del g["nba_tape"]["pulled"]
     assert L.nba_injuries(c) is None and HD.words([]) == ""
+
+
+def _snap(pulled, priced, injuries=None):
+    """The changes log's facts for one build; ``priced`` None: no fresh look at the prices."""
+    g = {"home": "NYK", "away": "IND", "date": "2030-01-09", "nba_tape": {"pulled": pulled}}
+    meta = {"injuries_read": True, "injuries": [{"player": p, "team": "IND", "status": s} for p, s in (injuries or {}).items()]}
+    if priced is not None:
+        meta["priced"] = priced
+    return RL.facts(g, {}, more=L.nba_more(g, meta))
+
+
+def test_the_changes_log_says_he_is_back_only_when_a_book_prices_him():
+    def run(*snaps):
+        path = os.path.join(tempfile.mkdtemp(), "log.json")
+        for i, s in enumerate(snaps):
+            got = RL.update(path, {"IND@NYK|2030-01-09": (s, "NYK", "IND")}, f"2030-01-09T1{i}:00:00")
+        return [x for e in got["IND@NYK|2030-01-09"]["entries"] for x in e["changes"]]
+    up, down = _snap([], ["Star Man"]), _snap(["Star Man"], [])
+    took, back = "Every book took down its props on Star Man", "The books have props on Star Man again"
+    assert run(up, down) == [took]
+    said = run(up, down, _snap([], [], {"Star Man": "Questionable"}), _snap([], [], {"Star Man": "Questionable"}))
+    assert said[0] == took and not any("have props on" in x for x in said), said              # a report named him; no book has
+    assert run(up, down, _snap([], None), down) == [took], "a build with no fresh price says nothing either way"
+    assert run(up, down, up, up) == [took, back], "said once"
+    q = _snap([], [], {"Star Man": "Questionable"})
+    assert run(up, down, q, _snap([], ["Star Man"], {"Star Man": "Questionable"}))[-1] == \
+        "The books have props on Star Man (IND) again"
+    # football's facts carry no `priced`: they read as they did
+    assert RL.diff({"pulled": ["A"]}, {"pulled": []}, "H", "V") == ["The books have props on A again"]
 
 
 def test_the_board_counts_him_out_only_when_switched_on():
@@ -125,9 +158,12 @@ def test_the_board_counts_him_out_only_when_switched_on():
     from engine.sources.oddsapi import normalize_name as nn
     listed = HD.overlay({nn("Hurt Man"): {"player": "Hurt Man", "status": "Questionable"}}, _found())
     assert listed[nn("Hurt Man")]["status"] == "Questionable", "a report's word stands"
+    named = HD.overlay({nn("Star Man"): {"player": "Star Man", "status": "Questionable"}}, _found())
+    assert named[nn("Star Man")]["status"] == "Questionable", "even on the man they took down"
     assert [n for n, _m in NB.absences(_hist(), listed)["IND"]] == ["Star Man"], "his minutes are open, as any man's ruled out"
     src = (ROOT / "nba_build.py").read_text(encoding="utf-8")
     assert "if _hd.on() and any(" in src
+    assert '["priced"] = sorted(_dw["priced"])' in src, "the changes log is told who has a price"
 
 
 def test_what_is_kept_is_graded_in_the_state_he_held():
