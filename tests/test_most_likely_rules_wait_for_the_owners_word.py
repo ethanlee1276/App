@@ -6,6 +6,7 @@ owner says whether they go on. What these hold:
   * off, every list is as it was, and nothing more is read;
   * on, a new pick the rule minds is no pick, the counts say why, and the reports' parlays still see it;
   * a pick already posted stays, on the main list and where only the matchup picks made it;
+  * a pick it keeps off leaves its seat empty: the next likeliest, which no replay read, does not take it;
   * each rule is its own league's alone, and one switch turns on one rule.
 
     python3 tests/test_most_likely_rules_wait_for_the_owners_word.py
@@ -62,13 +63,13 @@ def _full(r):
                  "implied_prob": .62, "market_label": "x", "reasons": [], "line": None}, **r)
 
 
-def _list(rows, sport, previous=None, look=None):
+def _list(rows, sport, previous=None, look=None, **kw):
     real = K.from_prop
     K.from_prop = lambda row, *_a, **_k: dict(row)
     try:
         cut, kinds = [], {}
         got = K.build([_full(r) for r in rows], sport=sport, cut=cut, census_by_kind=kinds, previous=previous, look=look,
-                      now="2026-12-29T22:00:00Z")
+                      now="2026-12-29T22:00:00Z", **kw)
         return got, cut, kinds
     finally:
         K.from_prop = real
@@ -97,6 +98,18 @@ def test_the_box_scores_check_on_the_nbas_list():
         got, cut, _k = _list([STAR, ROLE], "nba", previous={"rows": [before]}, look=LOOK)
         assert _who(got) == ["Role Man", "Star Man"] and not cut, "a posted pick was turned away"
         assert _who(_list([STAR, ROLE], "nba", look=None)[0]) == ["Role Man", "Star Man"]
+
+
+def test_a_pick_kept_off_leaves_its_seat_empty():
+    # One market has K.PER_MARKET seats: the role man (66%) holds one of them, and the last man, the least likely, none.
+    men = [dict(ROLE, player=f"Man {i}", model_prob=round(.69 - i / 1000, 3)) for i in range(K.PER_MARKET - 1)]
+    rows = men + [ROLE, dict(ROLE, player="Last Man", model_prob=.60)]
+    with _on():
+        assert "Role Man" in _who(_list(rows, "nba", look=LOOK, limit=1)[0]) and len(_list(rows, "nba", look=LOOK, limit=1)[0]) == K.PER_MARKET
+    with _on("look"):
+        got, cut, _k = _list(rows, "nba", look=LOOK, limit=1)
+        assert _who(got) == _who(men), ("a pick nobody measured took the seat", _who(got))
+        assert _who(cut) == ["Last Man", "Role Man"], "both still go where the reports' parlays look"
 
 
 def test_the_near_even_prop_and_the_dear_touchdown():
@@ -133,6 +146,11 @@ def test_the_matchup_picks_ask_the_same_and_a_posted_one_stays():
         assert _who(board["rows"]) == ["Role Man"], "the one already posted stays, the new one is held back"
         assert _who(board["held"]) == ["Second Man"] and board["rule_held"] == 1
         assert "box-score" in board["held"][0]["held_note"]
+        # One carried forward as locked is not asked at all, whatever the last board said of it.
+        carried = _board()
+        carried["matchup_picks"][0]["props"][1]["locked"] = True
+        again = B.build(carried, sport="nba")
+        assert _who(again["rows"]) == ["Second Man"] and again["rule_held"] == 1 and _who(carried[potd.POOL_KEY]) == ["Role Man"]
         # Off the page's matchup picks, and still where the reports' parlays look.
         B.harmonize(result)
         assert _who(result["matchup_picks"][0]["props"]) == ["Role Man"] and _who(result[potd.POOL_KEY]) == ["Second Man"]

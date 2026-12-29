@@ -3382,17 +3382,17 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
             _refuse(funnel[r.get("kind") or "prop"]["refused"], DEAR_WORDS)
         if cut is not None:
             cut.extend(dear)
-    # …AND THE RULES THAT WAIT FOR THE OWNER'S WORD (engine/likelyrules; every one off): asked the same way.
+    # …AND THE RULES THAT WAIT FOR THE OWNER'S WORD (engine/likelyrules; every one off). THE SEAT STAYS EMPTY: they are
+    # asked here and act once the seats are given out (`ruled_off`, below), as each was replayed. Taken out before the
+    # cut, the 41st likeliest pick took the seat of the one refused, and nobody has measured those.
     from . import likelyrules
+    ruled_off: set = set()
     if likelyrules.any_on(sport):
-        ruled = [(r, likelyrules.refusal(r, sport, look)) for r in out if hold_key(r) not in held]
-        off = {id(r) for r, why in ruled if why}
-        out = [r for r in out if id(r) not in off]
-        for r, why in ruled:
+        for r in out:
+            why = None if hold_key(r) in held else likelyrules.refusal(r, sport, look)
             if why:
+                ruled_off.add(id(r))
                 _refuse(funnel[r.get("kind") or "prop"]["refused"], why)
-                if cut is not None:
-                    cut.append(r)
     out.sort(key=lambda r: -float(r["model_prob"] or 0.0))
     # TWO CAPS, ONE ORDER. Player rows keep LIMIT; game rows keep
     # GAME_LIMIT; the survivors are one list in probability order, so a
@@ -3433,6 +3433,8 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
     # The same rule for the game shelf (HELD_SEATS).
     games += [r for r in game_rows[GAME_LIMIT:] if _posted(r, held)][
         :GAME_LIMIT * (HELD_SEATS - 1)]
+    # …AND THE SEATS A RULE EMPTIED (no rule reads a game's own line). Each still goes to `cut` with the rest unseated.
+    players = [r for r in players if id(r) not in ruled_off]
     # WHAT THE MARGIN ALONE DECIDED: held rows seated here that the same
     # cut without it would have dropped. Counted so the margin is judged
     # on the box, not argued (HOLD_MARGIN).

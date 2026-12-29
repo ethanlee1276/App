@@ -19,17 +19,22 @@ import os
 #: look: THE BOX SCORES DO NOT BACK IT (engine/secondlooks). The NBA's list, 7,055 picks at -42.8 units: neither of the
 #: look's two numbers backs 2,804 of them at their price, and those made -112.8 (early -38.1, late -74.7); the 4,251 it
 #: leaves made +70.0 (early +81.1, late -11.0). Votes shuffled inside a day, a market and a side refused -73.6 on
-#: average (25.9), so about a third of the gain is which picks it is. The NFL's look refuses no worse a pick than it
-#: keeps (engine/nfl/secondlook), so the NFL is not here.
+#: average (25.9), so about a third of the gain is which picks it is. READ AGAIN by a second reader from the box scores
+#: up: 2,790 refused at -97.7, the rest +54.9 (a shuffle did as badly 16 times in 100); told nothing about who is out but
+#: the last game's absentees, 2,717 at -60.5 and the rest +17.7 (47 in 100). The same day's priced bets that were NOT
+#: posted, 55 in 100 or likelier (2,487), split the same way: not backed 992 at -61.5 (-27.3, -34.2), backed 1,471 at
+#: +49.7 (+30.7, +18.9), 11 in 100. The NFL's look refuses no worse a pick than it keeps, so the NFL is not here.
 #:
-#: price: A PLAYER PROP AT NEAR EVEN MONEY OR LONGER. The NFL's list, 2,591 picks at -120.6 units: a prop whose price
-#: needs under 60 in 100 (longer than -150), touchdowns apart, 259 of them hit 47.1 where the price needed 55.0 and we
-#: said 59.9: -37.9 units (early -27.4 on 230, late -10.5 on 29). Shuffled inside a week and a side: 1 time in 100 as bad.
-#: The rest are still under their prices, by a little: 2,332 at -82.7 (late 663 at -7.8, -1.2%).
+#: price: A PLAYER PROP AT NEAR EVEN MONEY OR LONGER. THE BOARD ALREADY DOES MOST OF THIS: since 31 October it asks 60 in
+#: 100 of a prop on a number held at or under the books' own (likelyboard.tightened_reason), which a price needing under
+#: 60 seldom clears. On paper the rule looks better than it is: of the NFL's 2,591 picks it refuses 259 that made -37.9
+#: (47.1 hit, 55.0 needed; early -27.4 on 230, late -10.5 on 29), but 169 of them are weeks 7 and 8, before that, and 86
+#: had been held back already and made -27.0. The 173 never held made -10.9, and since week 11 they are 25 at -1.4. Shuffled
+#: inside a week, a market and a side, 21 in 100 did as badly. Leave it off.
 #:
 #: score: A TOUCHDOWN PRICED WELL ABOVE OUR OWN NUMBER. College football's touchdowns, our chance times the price under
 #: .90: 477 hit 48.4 where the price needed 52.3 and we said 41.5, -38.7 units (early -27.4, late -11.3); the other 130
-#: made +11.3. Shuffled inside a day: 7 times in 100 as bad.
+#: made +11.3. Shuffled inside a day: 7 to 10 times in 100 as bad. It takes four of every five of the page's touchdowns.
 RULES = {"look": ("nba", "QB_NBA_LOOK_LIKELY", "none of our box-score numbers backs it at this price"),
          "price": ("nfl", "QB_NFL_LIKELY_PRICE", "a player prop at close to even money, which has lost for us"),
          "score": ("cfb", "QB_CFB_TD_PRICE", "a touchdown priced well above our own number")}
