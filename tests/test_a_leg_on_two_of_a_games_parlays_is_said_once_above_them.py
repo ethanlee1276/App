@@ -1,8 +1,8 @@
 """A leg on more than one of a game's parlays is said once above them (web/js/report.js sharedLegs; 29 December 2026).
 
-A game's three parlays lean on the same few legs. Of 520 games with three-leg tickets graded 16 November to 27 December every
-one had a leg on two of them or more, and 70% of the tickets that lost by one leg lost by one that another of the game's
-tickets wore too (39% of the two-leg ones). A reader who bets all three was told it nowhere. One line above each kind on a
+A game's three parlays lean on the same few legs. Of the 666 games that posted two three-leg tickets or more, 16 November to
+28 December, every one had a leg on two of them, and 65% of the 839 tickets that lost by one leg lost by one that another of
+the game's tickets wore too (45% of 971 two-leg ones). A reader who bets all three was told it nowhere. One line above each kind on a
 game's report, and one under each game's name on the Parlays page's By game tab, names the leg on the most of them and what
 its miss costs. What these hold: the words for each case, the report before its game and not after, and in a browser
 (QB_BROWSER_TESTS=1) the By game tab, counted again here from the cards it drew.
@@ -55,6 +55,21 @@ def test_the_words_for_each_way_three_can_share_a_leg():
     got = _page(f"{json.dumps([c for c, _ in cases])}.map((c) => R.sharedLegs(c))")
     for (c, want), said in zip(cases, got):
         assert said == want, (c, said, want)
+
+
+def test_a_parlay_with_a_man_ruled_out_is_not_counted():
+    cases = [([[A, B], [A, C], [D, E]], "is on 2 of the 3 you can still bet, so one miss there loses 2 of them."),
+             ([[A, B], [A, C], [A, D]], "is on all 3 you can still bet, so one miss there loses every one."),
+             ([[A, B], [A, C]], "If you bet more than one: Al is on both you can still bet, so one miss there loses both."),
+             ([[A, B], [C, D]], "No leg is on two of the 2 you can still bet, so one miss costs one parlay."), ([[A, B]], "")]
+    for (c, want), said in zip(cases, _page(f"{json.dumps([c for c, _ in cases])}.map((c) => R.sharedLegs(c, 1))")):
+        assert said.endswith(want), (c, said, want)
+    # The report itself: Daniels is on both its parlays, until Nabers is ruled out of one and a single one is left to bet.
+    T = __import__("test_a_ruled_out_leg_is_said_on_its_parlay")
+    both = "If you bet more than one: Jayden Daniels is on both of these, so one miss there loses both."
+    assert both in T._html()["all"]
+    now = T._html(updates=[T._up("Malik Nabers", "NYG", "Out", 41)])["all"]
+    assert "gr-parlay-out" in now and "If you bet more than one" not in now, now[:600]
 
 
 def _leg(who, line):

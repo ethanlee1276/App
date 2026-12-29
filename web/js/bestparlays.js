@@ -541,7 +541,8 @@ const bpHowHTML = (words) => `<details class="bp-how"${_bpHow ? " open" : ""}><s
    December 2026). Written once that file is in: this tab is never the one the page opens on. */
 const bpSharedHTML = (rows) => {
   const x = rows.filter((y) => !y.r.out).map((y) => (y.r.t.legs || []).map((l) => [l.player, bpLegText(l)])), R = window.QBReport;
-  return x.length < 2 ? "" : `<p class="bp-shared" data-bp-shared="${escapeAttr(JSON.stringify(x))}">${R ? escapeHtml(R.sharedLegs(x)) : ""}</p>`;
+  const at = [x, rows.length - x.length];                     // …and how many have a man ruled out: shown last, not counted
+  return x.length < 2 ? "" : `<p class="bp-shared" data-bp-shared="${escapeAttr(JSON.stringify(at))}">${R ? escapeHtml(R.sharedLegs(...at)) : ""}</p>`;
 };
 function bpByGameHTML(d, sport) {
   const games = bpGameRows(d);
@@ -716,7 +717,7 @@ async function renderBestParlays() {
   // Each card's Bet it button, the report's own (js/report.js parlayBet), once that file is in.
   if ((_bpBet.length || host.querySelector("[data-bp-of]:empty")) && typeof loadReport === "function") loadReport().then((R) => {
     if (!R || typeof R.parlayBet !== "function") return;
-    host.querySelectorAll("[data-bp-shared]:empty").forEach((el) => { el.textContent = R.sharedLegs(JSON.parse(el.dataset.bpShared)); });
+    host.querySelectorAll("[data-bp-shared]:empty").forEach((el) => { el.textContent = R.sharedLegs(...JSON.parse(el.dataset.bpShared)); });
     host.querySelectorAll("[data-bp-of]:empty").forEach((el) => {
       el.innerHTML = R.outOfHTML(R.outOf(...JSON.parse(el.dataset.bpOf)));
       if (!el.innerHTML) el.remove();
