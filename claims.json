@@ -144,6 +144,7 @@
     "tests/test_the_security_card_says_what_each_was.py"
   ],
   "claude/site-page-fixes": [
+    "deploy/Caddyfile",
     "engine/lineopen.py",
     "engine/shrink.py",
     "web/css/bestparlays.css",
