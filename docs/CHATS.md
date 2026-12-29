@@ -54,12 +54,12 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-29, 19:10 UTC · The main chat · what our parlays leave off, and why; the whole site's look, its ways around and its safety; the college playoff's right nights
+### 2026-12-29, 19:25 UTC · The main chat · what our parlays leave off, and why; the whole site's look, its ways around and its safety; the college playoff's right nights
 
 The owner's word of this morning: "audit the whole site for the visuals, the graphics, animations ... the organization of the site
 ... the speed of the site and the security of the site", and "I feel like we're not pulling from every source we could be". And with the
 Lions research: "use this example as a way to learn and build and grow and do better for our game reports". Four builders, three
-checkers who had built none of it. 93 commits. **Nothing in it changes which picks or parlays post.** The speed work is the fifth
+checkers who had built none of it. 98 commits. **Nothing in it changes which picks or parlays post.** The speed work is the fifth
 builder's and comes in a push of its own.
 
 **What a user sees in a game report**
@@ -82,6 +82,8 @@ builder's and comes in a push of its own.
   parlays did as posted, and what each came to. They are graded from tonight on.
 - Two picks on a parlay are said to want opposite results only where the numbers say so (655 of 1,500 made-up parlays carried the
   old line, 164 carry the new).
+- A bowl's report says "about nine in ten" of the leaders without a price did not play. It said 28 of 31, which was a little
+  generous: a bet on a player who sits is voided and leaves no price in our file. 24 of 27 is fair.
 
 **Most Likely has a fifth order, "Best of each kind first":** the likeliest of every kind of bet, then the second of each. By hit
 rate the first ten of an NBA list were rebounds overs, steals unders and assists overs 77 times in 100. The picks and their tiers
@@ -96,6 +98,8 @@ scores would have closed five days before the final.
   for each kind of pick. Search finds our own pages by everyday words ("parlays", "cancel my subscription"). A game's page, the Live
   tab and every picks page have a way straight to the next place. A league whose season is over stands last and the site no longer
   opens on one. The Status page says in plain words what is wrong and whether it mends itself.
+- Ask Qellys knows the whole menu and the new parts of a report. Asked "where are the parlays" it named Report Picks, and it had
+  never heard of Sim Games, Crypto, Toolbox, Social, Status or the safer version.
 
 **How it looks**
 - Injuries and news: a row a headline, and a bar for how many players each club is missing. Most Likely uses a computer's width. The
