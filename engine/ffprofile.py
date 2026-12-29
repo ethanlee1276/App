@@ -25,7 +25,9 @@ machine with logs fills everything its logs can fill.
 from __future__ import annotations
 
 import os
-from collections import defaultdict
+import threading
+import time
+from collections import OrderedDict, defaultdict
 
 from . import db as _db
 
@@ -58,15 +60,38 @@ GAMELOG_WEEKS = 8
 WEEKLY_N = 10
 
 
+#: ONE PLAYER'S PAGE IS WORKED OUT ONCE IN TEN MINUTES, HOWEVER MANY OPEN IT (29 December 2026). Every visit built it
+#: again: 4.7 seconds live for one page that day, 0.9 of them the one processor every reader shares. The logs behind it
+#: change once a night. The last KEEP_N players are kept, and nobody we hold no log for is (a made-up name costs one
+#: small look-up and takes no room).
+KEEP_S = 600.0
+KEEP_N = 300
+_KEPT: OrderedDict = OrderedDict()                          # (database, player, day) -> (when, the page)
+_KEPT_LOCK = threading.Lock()
+
+
 def profile(player: str, db_path=None, today: str | None = None) -> dict:
     path = str(db_path or _db.DEFAULT_DB)
     if not player or not os.path.exists(path):
         return {}
+    key, now = (path, player, today), time.monotonic()
+    with _KEPT_LOCK:
+        hit = _KEPT.get(key)
+        if hit and now - hit[0] < KEEP_S:
+            _KEPT.move_to_end(key)
+            return hit[1]
     conn = _db.connect(path)
     try:
-        return _build(conn, player, today)
+        out = _build(conn, player, today)
     finally:
         conn.close()
+    if out:
+        with _KEPT_LOCK:
+            _KEPT[key] = (now, out)
+            _KEPT.move_to_end(key)
+            while len(_KEPT) > KEEP_N:
+                _KEPT.popitem(last=False)
+    return out
 
 
 def _build(conn, player: str, today: str | None) -> dict:

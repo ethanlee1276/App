@@ -237,7 +237,8 @@ def test_the_backups_from_the_files_own_dates():
         (night / "last_run.json").write_text(json.dumps({"at": NOW - 5 * 3600, "offsite": "failed"}))
         _aged(week / "backup_2026-11-02.zip", 12 * 24)
         keys = [p["key"] for p in OA.problems({"backups": OD.backups(NOW, nightly=night, weekly=week)}, now=NOW)]
-        assert keys[:3] == ["backup", "offsite", "weekly-zip"], keys
+        # …and "history": this folder never had a copy of the odds history, which is said since 29 December 2026.
+        assert keys[:4] == ["backup", "history", "offsite", "weekly-zip"], keys
         # The reason the script kept rides to the desk and the alert.
         (night / "last_run.json").write_text(json.dumps({"at": NOW - 5 * 3600, "offsite": "failed",
                                                          "why": "rclone: Failed to sync: Cap exceeded (403)."}))

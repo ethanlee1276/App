@@ -78,6 +78,104 @@ def test_the_receipts_carry_every_bucket():
     assert "category" in ledger.RECEIPT_COLUMNS
 
 
+def test_the_file_is_the_receipts_and_is_built_once_however_many_ask():
+    import csv
+    import io
+    import gzip
+    import tracemalloc
+    import server as S
+    conn = _book()
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=list(ledger.RECEIPT_COLUMNS), lineterminator="\n")
+    w.writeheader()
+    w.writerows(ledger.receipts(conn))
+    assert gzip.decompress(ledger.receipts_csv_gz(conn)).decode() == buf.getvalue()
+
+    class Door(S.Handler):
+        def __init__(self):
+            self.said, self.path, self.client_address, self.headers = [], "/api/record/receipts.csv", ("127.0.0.1", 1), {}
+
+        def _send(self, code, body, *a, **k):
+            self.said.append((code, body if isinstance(body, bytes) else b"".join(body)))
+            self.sent = (len(body), dict(k.get("headers") or []))
+    opened, was, kept = [], ledger.connect, dict(S._RECEIPTS)
+    ledger.connect = lambda *a, **k: opened.append(1) or _book()
+    S._RECEIPTS.clear()
+    try:
+        door = Door()
+        for _ in range(3):
+            door._receipts_csv()
+        assert [c for c, _ in door.said] == [200] * 3 and len({b for _, b in door.said}) == 1
+        assert door.said[0][1].decode() == buf.getvalue() and opened == [1], opened
+        assert door.sent[0] == len(door.said[0][1]) and "Content-Encoding" not in door.sent[1], door.sent
+        door.headers = {"Accept-Encoding": "gzip, deflate, br"}         # a browser: the kept copy as it is
+        door._receipts_csv()
+        assert gzip.decompress(door.said[-1][1]) == door.said[0][1] and door.sent[1]["Content-Encoding"] == "gzip", door.sent
+        door.headers = {}
+        S._RECEIPTS["at"] -= S.RECEIPTS_KEEP_S + 1                       # past its time: built again
+        door._receipts_csv()
+        assert opened == [1, 1]
+        # A journal that cannot be read says so, and the next caller tries again.
+        S._RECEIPTS.clear()
+        ledger.connect = lambda *a, **k: 1 / 0
+        door._receipts_csv()
+        assert door.said[-1][0] == 503 and not S._RECEIPTS
+    finally:
+        ledger.connect = was
+        S._RECEIPTS.clear()
+        S._RECEIPTS.update(kept)
+    # A caller that takes no gzip gets the same file a piece at a time, never the whole of it in memory at once.
+    plain = b"".join(b"%d,over,%d\n" % (i, i * 7919 % 1000) for i in range(300_000))
+    big = S._Unpacked(gzip.compress(plain, mtime=0))
+    tracemalloc.start()
+    n = sum(len(part) for part in big)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert n == len(big) == len(plain) and peak < 1_000_000, (n, len(plain), peak)
+    assert b"".join(big) == plain
+
+
+def test_six_downloads_at_once_are_one_build_and_the_same_file_with_and_without_gzip():
+    """Over a real connection: what a browser and a plain program are sent."""
+    import gzip
+    import threading
+    import time
+    import urllib.request
+    import server as S
+    opened, was, kept, got = [], ledger.connect, dict(S._RECEIPTS), []
+
+    def slow(*a, **k):
+        opened.append(1)
+        time.sleep(0.5)
+        return _book()
+
+    def ask(gz):
+        r = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/api/record/receipts.csv",
+                                   headers={"Accept-Encoding": "gzip"} if gz else {})
+        with urllib.request.urlopen(r, timeout=20) as a:
+            body = a.read()
+            assert int(a.headers["Content-Length"]) == len(body) and (a.headers["Content-Encoding"] == "gzip") == gz
+            got.append(gzip.decompress(body) if gz else body)
+    srv = S.BoundedHTTPServer(("127.0.0.1", 0), S.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    ledger.connect = slow
+    S._RECEIPTS.clear()
+    try:
+        ts = [threading.Thread(target=ask, args=(i % 2 == 0,)) for i in range(6)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+    finally:
+        ledger.connect = was
+        S._RECEIPTS.clear()
+        S._RECEIPTS.update(kept)
+        srv.shutdown()
+        srv.server_close()
+    assert len(got) == 6 and len(set(got)) == 1 and got[0].startswith(b"id,") is (ledger.RECEIPT_COLUMNS[0] == "id"), got
+    assert got[0].count(b"\n") > 1 and opened == [1], (len(opened), got[0][:80])
+
+
 def test_an_open_pick_is_not_a_receipt():
     """Including one would let a reader compute a record that counts
     bets which have not happened yet."""

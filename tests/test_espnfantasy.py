@@ -454,6 +454,34 @@ def test_the_empty_state_still_says_what_is_missing():
     assert ".ff-sync-alone" in css, "unstyled section"
 
 
+def test_a_new_league_makes_room_and_one_kept_costs_nothing():
+    import tempfile
+    from pathlib import Path
+    d = Path(tempfile.mkdtemp())
+    for i in range(7):
+        f = d / f"espn_ffl_2026_{i}.json"
+        f.write_text("{}")
+        os.utime(f, (1000 + i, 1000 + i))
+    (d / "espn_nfl_scoreboard.json").write_text("{}")
+    assert ef._room_for("espn_ffl_2026_3.json", d, cap=5) == "espn_ffl_2026_3.json"
+    assert len(list(d.glob("espn_ffl_*"))) == 7, "a league already kept removed others"
+    ef._room_for("espn_ffl_2026_new.json", d, cap=5)
+    left = sorted(f.name for f in d.glob("*"))
+    assert left == ["espn_ffl_2026_3.json", "espn_ffl_2026_4.json", "espn_ffl_2026_5.json", "espn_ffl_2026_6.json",
+                    "espn_nfl_scoreboard.json"], left
+    # The read itself makes the room, and the monthly clean-up knows the files.
+    was, asked = (ef._room_for, ef.fetch_text), []
+    ef._room_for = lambda name, *a, **k: asked.append(name) or name
+    ef.fetch_text = lambda *a, **k: '{"settings": {}}'
+    try:
+        ef.fetch_league(2026, "77")
+    finally:
+        ef._room_for, ef.fetch_text = was
+    assert asked == ["espn_ffl_2026_77.json"], asked
+    from engine import maintenance as M
+    assert "espn_ffl_" in M.PRUNABLE_CACHE_PREFIXES
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

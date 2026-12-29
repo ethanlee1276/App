@@ -197,13 +197,16 @@ function mcMomBar(m) {
     <i style="width:${v}%;background:${tone}"></i><b style="color:${tone}">${v}</b></span>`;
 }
 
+/* The reasons behind a coin's risk, for a title: some are another site's own words, so they are escaped where drawn. */
+const mcWhy = (c) => ((c.risk_why || []).length ? ":\n" + c.risk_why.map((w) => "· " + w).join("\n") : "");
+
 /* Risk as a named badge. The number alone told a newcomer nothing —
    "risk 55" reads as noise; "ELEVATED 55" reads as a verdict. */
 function mcRiskBadge(c, gate = 60) {
   const r = c.risk || 0;
   const [label, tone] = r >= gate ? ["GATED", "var(--bad)"]
     : r >= 35 ? ["ELEVATED", "var(--warn)"] : ["LOW RISK", "var(--good)"];
-  const why = (c.risk_why || []).length ? ":\n" + c.risk_why.map((w) => "· " + w).join("\n") : "";
+  const why = escapeAttr(mcWhy(c));
   return `<span class="mc-riskb" style="color:${tone};border-color:${tone}"
     title="RiskScore ${r}/100 — authorities, LP lock, holder concentration, liquidity, age, wash pattern${why}">${label} ${r}</span>`;
 }
@@ -633,7 +636,7 @@ async function renderMemes() {
     .map((c, ix) => {
       const i = c.ind || {};
       const gated = c.risk >= (d.risk_gate || 60);
-      return `<tr${gated ? ` class="mc-gated" title="RiskScore ${c.risk} — over the gate; excluded from the rocket list${(c.risk_why || []).length ? ":\n" + c.risk_why.map((w) => "· " + w).join("\n") : ""}"` : ""}>
+      return `<tr${gated ? ` class="mc-gated" title="RiskScore ${c.risk} — over the gate; excluded from the rocket list${escapeAttr(mcWhy(c))}"` : ""}>
         <td class="num">${ix + 1}</td>
         <td>${mcName(c)}</td>
         <td class="num">${mcAge(i.age_min)}</td>

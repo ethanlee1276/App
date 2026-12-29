@@ -1,18 +1,28 @@
 # Backups — getting a copy off the box
 
-Two databases cannot be rebuilt if the droplet dies:
+These cannot be rebuilt if the droplet dies:
 
 | | |
 |---|---|
 | `data/accounts.db` | other people's accounts, and who has paid |
 | `data/ledger.db` | the bet journal and the public record — the evidence the whole positioning rests on |
+| `data/zeno.db` | the owner's own tickets |
+| `data/witness.db` | the outside proof that each pick was written down before its game |
+| four tables of `data/history.db` | every sportsbook price we stored, when each injury was first seen, how honest the odds were run by run, and the crews |
+| `data/crowd.db`, `memeledger.db`, `kalshi_trades.db`, `analytics.db` | smaller records nothing else keeps |
 
 Everything else regenerates from the pipeline.
 
-`./deploy/backup.sh` already snapshots both nightly and keeps 14 of each.
-**On the same disk as the databases.** That survives a mistake and does
-not survive a dead server, and the dead server is the case you are
-actually buying insurance against.
+`./deploy/backup.sh` copies them nightly. It keeps 14 of the first four and
+3 of the rest, on the same disk as the databases, and sends the folder to the
+offsite copy once one is set (below). The disk alone survives a mistake and
+not a dead server, and the dead server is what you are buying insurance
+against.
+
+`history.db` is copied whole while the disk has room for it. It outgrew that
+in December 2026 (11.8 GB, with 9.4 GB free), so on those nights only the four
+tables that cannot be fetched again are packed, as
+`history-keep-….jsonl.gz` (`deploy/historykeep.py`).
 
 ---
 
@@ -159,7 +169,8 @@ cd /srv/qellys && ./deploy/backup.sh --check
 It restores the newest copy of each database into a scratch file, asks
 SQLite whether it is intact, reports how old it is, and looks at the
 offsite copy. It **fails** if there is no offsite destination at all, if
-a backup is corrupt, or if the newest one is more than 48 hours old —
+a backup is corrupt, if the newest one is more than 48 hours old, or if
+the newest copy of the odds history is more than eight days old —
 which is how you find out the nightly job stopped.
 
 A backup nobody has restored is a hope. This restores one every time.
@@ -174,20 +185,28 @@ sudo systemctl stop qellys
 
 # from the offsite copy
 rclone copy b2:qellys-backups/db/accounts-20260821T040000Z.db.gz /tmp/
+rm -f data/accounts.db-wal data/accounts.db-shm     # the old file's own notes
 gunzip -c /tmp/accounts-20260821T040000Z.db.gz > data/accounts.db
 
 sudo systemctl start qellys
 ```
 
-Same for `ledger.db`. Stop the service first — restoring under a running
+Same for the others. The packed odds history goes back into a new or an
+existing `history.db`, adding only the rows it lacks:
+
+```bash
+python3 deploy/historykeep.py restore /tmp/history-keep-20261229T040000Z.jsonl.gz data/history.db
+```
+
+Stop the service first — restoring under a running
 writer gets you a file neither version agrees with.
 
 ---
 
 ## What is not backed up, and why
 
-* **`data/history.db`** — large, and rebuilds from `ingest.py`. Backing
-  it up would dominate the archive to protect something reproducible.
+* **The rest of `data/history.db`** when the disk cannot hold a whole
+  copy: games and player logs, which `ingest.py` reads again.
 * **`web/data/*.json`** — rebuilds from the pipeline on the next run.
 * **Stripe** — holds its own records. If the box is lost, subscriptions
   keep billing and keep their history; what is lost on our side is the

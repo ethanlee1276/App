@@ -19,7 +19,8 @@ WHAT IT COSTS, AND WHY IT IS FENCED. Each code sent is a paid text (Twilio
 Verify bills per successful verification, plus the carrier's fee), and an
 open "text this number" button is how SMS-pumping fraud runs up a bill:
 somebody scripts it at premium-rate numbers abroad. So:
-  * US and Canadian numbers only (+1), checked here before Twilio is asked;
+  * US and Canadian numbers only (+1, by area code), checked here before
+    Twilio is asked, and at most PER_DAY codes in a day from the whole site;
   * at most PER_NUMBER sends to one number and PER_IP from one address an
     hour, in memory (Twilio's own Fraud Guard sits behind that);
   * a wrong code is answered the same way whatever was wrong.
@@ -104,13 +105,27 @@ def configured(env=None) -> bool:
     return not problems(env)
 
 
+#: +1 IS TWENTY COUNTRIES. A text to the others' numbers costs many times a
+#: US one, and a 900 number bills whoever calls it; toll-free and personal
+#: numbers take no code. Puerto Rico, the US Virgin Islands, Guam, American
+#: Samoa and the Northern Marianas are the US and stay (29 December 2026).
+NOT_OURS = frozenset(
+    "242 246 264 268 284 345 441 473 649 658 664 721 758 767 784 809 829 849 868 869 876 "    # other countries
+    "900 700 456 710 500 521 522 523 524 525 526 527 528 529 533 544 566 577 588 "              # no place, or paid
+    "800 822 833 844 855 866 877 888".split())                                                    # toll-free
+#: Codes the whole site texts in a day. Each is about five cents, so this is
+#: about $25 on the worst day; the phone option was off that day.
+PER_DAY = 500
+
+
 def normalize(phone) -> str:
     """``+1XXXXXXXXXX`` for a US or Canadian number, or "". The area code and
-    exchange may not start with 0 or 1 (the North American plan's own rule)."""
+    exchange may not start with 0 or 1 (the North American plan's own rule),
+    and the area code is one of theirs (NOT_OURS)."""
     d = re.sub(r"\D", "", str(phone or ""))
     if len(d) == 11 and d.startswith("1"):
         d = d[1:]
-    if len(d) != 10 or d[0] in "01" or d[3] in "01":
+    if len(d) != 10 or d[0] in "01" or d[3] in "01" or d[:3] in NOT_OURS or d[1:3] == "11":
         return ""
     return "+1" + d
 
@@ -133,11 +148,16 @@ def allow(phone: str, ip: str, now: float | None = None) -> bool:
     """Room for one more text to this number from this address."""
     t = time.time() if now is None else now
     for k in list(_sent):
-        _sent[k] = [x for x in _sent[k] if t - x < WINDOW_S]
+        _sent[k] = [x for x in _sent[k] if t - x < (86400 if k == "day" else WINDOW_S)]
         if not _sent[k]:
             _sent.pop(k)
     if len(_sent.get(f"n:{phone}", [])) >= PER_NUMBER or len(_sent.get(f"i:{ip}", [])) >= PER_IP:
         return False
+    if len(_sent.get("day", [])) >= PER_DAY:
+        from . import seclog
+        seclog.event("phone_start", "day_full")
+        return False
+    _sent.setdefault("day", []).append(t)
     _sent.setdefault(f"n:{phone}", []).append(t)
     _sent.setdefault(f"i:{ip}", []).append(t)
     return True

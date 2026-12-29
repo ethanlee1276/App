@@ -396,13 +396,15 @@ def _run_updater(repo, bindir):
 
 
 def _fake_systemctl():
-    """A systemctl on PATH that records its argv instead of acting."""
+    """A systemctl on PATH that records its argv instead of acting; asked how
+    the app is (`show`), it says nothing needs doing, and that is not an act."""
     import tempfile
     bindir = tempfile.mkdtemp()
     log = os.path.join(bindir, "calls")
     path = os.path.join(bindir, "systemctl")
     with open(path, "w") as f:
-        f.write(f'#!/bin/sh\necho "$@" >> {log}\n')
+        f.write(f'#!/bin/sh\n[ "$1" = show ] && {{ echo ActiveState=inactive; exit 0; }}\n'
+                f'echo "$@" >> {log}\n')
     os.chmod(path, 0o755)
     return bindir, log
 
@@ -513,6 +515,111 @@ def test_the_real_repo_ignores_the_state_file():
     r = subprocess.run(["git", "-C", ROOT, "check-ignore",
                         "data/autoupdate.json"], capture_output=True)
     assert r.returncode == 0, "data/autoupdate.json is not gitignored"
+
+
+# --- an app that stopped or went silent (29 December 2026) ------------------
+def _updater():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("autoupdate_under_test", os.path.join(ROOT, "deploy", "autoupdate.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    calls = []
+
+    class Sub:
+        SubprocessError = subprocess.SubprocessError
+
+        @staticmethod
+        def run(args, **kw):
+            calls.append(" ".join(args))
+            return subprocess.CompletedProcess(args, 0, "", "")
+    m.subprocess = Sub
+    return m, calls
+
+
+def test_an_app_that_gave_up_is_started_again_once_an_hour():
+    import tempfile
+    m, calls = _updater()
+    repo, t = tempfile.mkdtemp(), 1_800_000_000.0
+    ask = lambda now, state="failed": m._revive(repo, "qellys", now, unit=lambda s: (state, 9999.0),   # noqa: E731
+                                                answers=lambda: True)
+    note = ask(t)
+    assert calls == ["systemctl reset-failed qellys", "systemctl restart qellys"], calls
+    assert "started again" in note and "it had stopped" in note, note
+    ask(t + 300)
+    assert len(calls) == 2, "a second start inside the hour"
+    ask(t + 3600)
+    assert len(calls) == 4, "never tried again"
+    # The words stay a day, and one stopped by hand is the owner's.
+    assert "started again" in ask(t + 7200, "active") and ask(t + 3600 + 90000, "active") == ""
+    ask(t + 200000, "inactive")
+    assert len(calls) == 4, calls
+
+
+def test_a_silent_app_is_restarted_on_the_third_silence_in_a_row():
+    import tempfile
+    m, calls = _updater()
+    repo, t = tempfile.mkdtemp(), 1_800_000_000.0
+
+    def ask(i, says, up=9999.0):
+        return m._revive(repo, "qellys", t + 300 * i, unit=lambda s: ("active", up), answers=lambda: says)
+    ask(0, False), ask(1, False), ask(2, True), ask(3, False), ask(4, False)
+    assert calls == [], "an answer in between starts the count again"
+    note = ask(5, False)
+    assert calls == ["systemctl reset-failed qellys", "systemctl restart qellys"] and "answered nobody" in note, (calls, note)
+    # One that has just started is warming its boards, not silent.
+    for i in range(20, 30):
+        ask(i, False, up=120.0)
+    assert len(calls) == 2
+
+
+def test_any_answer_counts_and_silence_is_told():
+    import http.server
+    import threading
+    m, _calls = _updater()
+
+    class Busy(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):                                         # noqa: N802
+            self.send_response(503)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Busy)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+    assert m._answers(port) is True, "busy is an answer"
+    srv.shutdown()
+    srv.server_close()
+    assert m._answers(port) is False
+
+
+def test_looking_after_the_app_never_stops_the_update():
+    import tempfile
+    m, _calls = _updater()
+
+    def broken(_s):
+        raise RuntimeError("systemd is away")
+    assert "failed: systemd is away" in m._revive(tempfile.mkdtemp(), "qellys", 1.8e9, unit=broken)
+    _, repo, _ = _make_repo()
+    import tempfile as tf
+    empty = tf.mkdtemp()                                          # no systemctl at all
+    state = _run_updater(repo, empty)
+    assert state["ok"] and state["note"] == "up to date", state
+
+
+def test_the_five_minute_run_starts_a_stopped_app_and_says_so():
+    """The whole updater, with a systemctl that says the app has failed."""
+    _, repo, _ = _make_repo()
+    bindir, log = _fake_systemctl()
+    path = os.path.join(bindir, "systemctl")
+    with open(path, encoding="utf-8") as f:
+        sh = f.read()
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(sh.replace("ActiveState=inactive", "ActiveState=failed"))
+    state = _run_updater(repo, bindir)
+    with open(log, encoding="utf-8") as f:
+        assert f.read().splitlines() == ["reset-failed qellys", "restart qellys"]
+    assert state["ok"] and "the app was started again" in state["note"], state
 
 
 if __name__ == "__main__":

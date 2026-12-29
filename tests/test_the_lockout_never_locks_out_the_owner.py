@@ -36,6 +36,83 @@ def test_guesses_from_one_network_do_not_lock_the_owner_elsewhere():
     assert code == 200 and out["email"] == "owner@example.com", "the owner is never refused"
 
 
+OWNER, GOOD = "owner@example.com", "correct horse battery"
+
+
+def _from_everywhere(A, conn, email=OWNER, nets=60, each=1):
+    """Wrong passwords from many networks, few from each; the answers."""
+    return [A.authenticate(conn, email, "wrong guess", where=f"198.51.{n}.0/24")[0]
+            for n in range(nets) for _ in range(each)]
+
+
+def test_guesses_from_many_networks_stop_at_the_accounts_own_count():
+    """29 December 2026: eight a network is no limit when the networks are many."""
+    A, conn = _acct()
+    A._known.clear()
+    home = "203.0.113.0/24"
+    assert A.authenticate(conn, OWNER, GOOD, where=home)[0] == 200
+    said = _from_everywhere(A, conn)
+    assert said.count(403) == A.ACCOUNT_FAILS and said.count(429) == 60 - A.ACCOUNT_FAILS, said
+    # Past the count the right password from a stranger's network is not even looked at...
+    real, A.verify_password = A.verify_password, lambda *a: 1 / 0
+    try:
+        code, out = A.authenticate(conn, OWNER, GOOD, where="192.0.2.0/24")
+    finally:
+        A.verify_password = real
+    assert code == 429 and "Forgot password?" in out["error"] and "passkey" in out["error"], out
+    # ...while the owner at home, whose network has signed in, is not refused and gets no fewer tries.
+    assert A.authenticate(conn, OWNER, "a typo", where=home)[0] == 403
+    assert A.authenticate(conn, OWNER, GOOD, where=home)[0] == 200
+    # Fifteen minutes on, one network's own lock is over and the account's count is not.
+    A._fails[f"{OWNER}|"] = [t - A.LOCKOUT_S - 60 for t in A._fails[f"{OWNER}|"]]
+    assert A.authenticate(conn, OWNER, GOOD, where="192.0.2.0/24")[0] == 429
+    # An hour later it is over.
+    A._fails[f"{OWNER}|"] = [t - A.ACCOUNT_S for t in A._fails[f"{OWNER}|"]]
+    assert A.authenticate(conn, OWNER, GOOD, where="192.0.2.0/24")[0] == 200
+
+
+def test_the_emailed_link_opens_a_held_account_and_an_unknown_address_is_answered_the_same():
+    A, conn = _acct()
+    A._known.clear()
+    _from_everywhere(A, conn)
+    away = "192.0.2.0/24"
+    held = A.authenticate(conn, OWNER, GOOD, where=away)
+    assert held[0] == 429
+    code, _ = A.finish_reset(conn, A.start_reset(conn, OWNER), "a brand new passphrase")
+    assert code == 200 and A.authenticate(conn, OWNER, "a brand new passphrase", where=away)[0] == 200
+    assert _from_everywhere(A, conn, "nobody@example.com").count(429) == 60 - A.ACCOUNT_FAILS
+    assert A.authenticate(conn, "nobody@example.com", GOOD, where=away) == held, "an address with no account says so"
+
+
+def test_one_network_alone_never_reaches_the_accounts_count():
+    """A member who forgot theirs: eight every fifteen minutes is the most one network gets."""
+    A, conn = _acct()
+    A._known.clear()
+    assert (A.ACCOUNT_S / A.LOCKOUT_S) * A.MAX_FAILS < A.ACCOUNT_FAILS
+
+
+def test_what_is_known_of_networks_stays_small():
+    A, _conn = _acct()
+    A._known.clear()
+    for i in range(30):
+        A._know(OWNER, f"10.0.{i}.0/24")
+    assert len(A._known[OWNER]) == A.KNOWN_NETS and "10.0.29.0/24" in A._known[OWNER]
+    for i in range(A.KNOWN_MAX + 50):
+        A._know(f"m{i}@example.com", "10.0.0.0/24")
+    assert len(A._known) == A.KNOWN_MAX and OWNER not in A._known
+    A._known.clear()
+
+
+def test_the_old_password_is_not_guessed_from_a_phone_left_signed_in():
+    A, conn = _acct()
+    uid = conn.execute("SELECT id FROM users").fetchone()[0]
+    codes = [A.change_password(conn, uid, f"guess {i}", "a brand new passphrase")[0] for i in range(12)]
+    assert codes == [403] * A.MAX_FAILS + [429] * (12 - A.MAX_FAILS), codes
+    assert A.change_password(conn, uid, GOOD, "a brand new passphrase")[0] == 429
+    A._fails.clear()                                 # fifteen minutes on
+    assert A.change_password(conn, uid, GOOD, "a brand new passphrase")[0] == 200
+
+
 def test_a_spray_of_throwaway_keys_does_not_forgive_the_target():
     A, conn = _acct()
     target = "owner@example.com|198.51.100.0/24"

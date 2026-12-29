@@ -238,7 +238,11 @@ def test_the_privacy_policy_names_every_table_that_holds_personal_data():
     # post and kept it", as the post's kind, its number and when. Nobody's
     # account is in it, and it goes when the post does.
     assert "feed_kept ( kind TEXT NOT NULL, item_id INTEGER NOT NULL, made REAL NOT NULL" in re.sub(r"\s+", " ", schema)
-    for table in sorted(tables - {"feed_kept"}):
+    # account_numbers (engine/accounts, 29 December 2026): one row, the highest account number ever used up, so the
+    # next person never gets it. No address, no name, no date, and no list of who left.
+    assert "account_numbers ( only_row INTEGER PRIMARY KEY CHECK (only_row = 1), last INTEGER NOT NULL );" in re.sub(
+        r"\s+", " ", schema)
+    for table in sorted(tables - {"feed_kept", "account_numbers"}):
         assert table in PRIVACY, (
             f"the table `{table}` stores something about a person and the "
             "Privacy Policy does not name it. Add it to §2, or explain in "

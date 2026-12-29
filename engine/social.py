@@ -301,6 +301,8 @@ def invite_accept(conn, user_id: int, token: str) -> tuple[int, dict]:
     me = int(user_id)
     if owner == me:
         return 400, {"error": "That is your own invite link."}
+    if _apart(conn, me, owner):
+        return 400, {"error": "That invite is not live."}
     if _n_friends(conn, me) >= MAX_FRIENDS or _n_friends(conn, owner) >= MAX_FRIENDS:
         return 400, {"error": "One of you has a full friends list."}
     already = conn.execute(
@@ -308,9 +310,9 @@ def invite_accept(conn, user_id: int, token: str) -> tuple[int, dict]:
         (me, owner)).fetchone()
     if already:
         return 200, {"friend": display_name(conn, owner), "already": True}
-    conn.execute("INSERT INTO friendships (user_id, friend_id, created_at) "
+    conn.execute("INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) "
                  "VALUES (?,?,?)", (me, owner, now))
-    conn.execute("INSERT INTO friendships (user_id, friend_id, created_at) "
+    conn.execute("INSERT OR IGNORE INTO friendships (user_id, friend_id, created_at) "
                  "VALUES (?,?,?)", (owner, me, now))
     conn.execute("UPDATE friend_invites SET uses=uses+1 WHERE token=?", (tok,))
     conn.commit()
@@ -420,6 +422,8 @@ def request_send(conn, from_id: int, to_id: int) -> tuple[int, dict]:
     if conn.execute("SELECT 1 FROM friendships WHERE user_id=? AND friend_id=?",
                     (me, them)).fetchone():
         return 200, {"already_friends": True}
+    if _apart(conn, me, them):
+        return 403, {"error": "You can't add this account."}
     reverse = conn.execute(
         "SELECT id FROM friend_requests WHERE from_id=? AND to_id=?",
         (them, me)).fetchone()
@@ -487,7 +491,21 @@ def requests_in(conn, me: int) -> list[dict]:
              "created_at": r["created_at"]}
             for r in conn.execute(
                 "SELECT id, from_id, created_at FROM friend_requests "
-                "WHERE to_id=? ORDER BY created_at DESC", (int(me),))]
+                "WHERE to_id=? ORDER BY created_at DESC", (int(me),))
+            if not _apart(conn, me, r["from_id"])]
+
+
+#: A BLOCK STOPS MESSAGES TOO (29 December 2026). It hid posts and ended the
+#: follow, and somebody blocked who was still a friend could go on writing.
+#: The friendship itself stays, so unblocking puts everything back.
+BLOCKED = {"error": "You can't message this account."}
+
+
+def _apart(conn, a: int, b: int) -> bool:
+    """Either of the two has blocked the other (engine/socialfeed)."""
+    return _has(conn, "feed_blocks") and conn.execute(
+        "SELECT 1 FROM feed_blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)",
+        (int(a), int(b), int(b), int(a))).fetchone() is not None
 
 
 # --- the shares --------------------------------------------------------------
@@ -506,6 +524,8 @@ def share_pick(conn, from_id: int, to_id: int, sport: str, date: str,
                       (int(from_id), int(to_id))).fetchone()
     if not ok:
         return 403, {"error": "You can only send picks to your friends."}
+    if _apart(conn, from_id, to_id):
+        return 403, dict(BLOCKED)
     sport = str(sport or "").strip().lower()[:8]
     date = str(date or "").strip()[:10]
     player = str(player or "").strip()[:60]
@@ -550,6 +570,8 @@ def share_parlay(conn, from_id: int, to_id: int, sport: str, date: str,
                       (int(from_id), int(to_id))).fetchone()
     if not ok:
         return 403, {"error": "You can only send picks to your friends."}
+    if _apart(conn, from_id, to_id):
+        return 403, dict(BLOCKED)
     sport = str(sport or "").strip().lower()[:8]
     date = str(date or "").strip()[:10]
     clean = []
@@ -714,6 +736,8 @@ def dm_send(conn, from_id: int, to_id: int, body: str) -> tuple[int, dict]:
                       (int(from_id), int(to_id))).fetchone()
     if not ok:
         return 403, {"error": "You can only message your friends."}
+    if _apart(conn, from_id, to_id):
+        return 403, dict(BLOCKED)
     body = str(body or "").strip()[:DM_MAX]
     if not body:
         return 400, {"error": "Say something first."}

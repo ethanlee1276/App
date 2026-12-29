@@ -310,6 +310,23 @@ def test_only_a_key_this_site_can_check_is_kept():
         _refused(PK.unb64u, bad or "!", 4096, said="not readable")
 
 
+def test_a_key_too_long_to_check_quickly_is_refused_and_never_worked_on():
+    import time
+    big, long_e = (1 << 4100) + 1, (1 << 4000) + 1
+    for n, e in ((big, 65537), ((1 << 2047) + 1, long_e)):
+        cose = {1: 3, 3: -257, -1: n.to_bytes((n.bit_length() + 7) // 8, "big"), -2: e.to_bytes((e.bit_length() + 7) // 8, "big")}
+        try:
+            PK.key_of(cose)
+            raise AssertionError("a key nothing real makes was kept")
+        except PK.PasskeyError as exc:
+            assert "too large" in str(exc), exc
+        t = time.perf_counter()
+        assert not PK.rs256_ok((n, e), b"m", b"\x01" * ((n.bit_length() + 7) // 8)) and time.perf_counter() - t < 0.02
+    # What phones and computers make is kept: 2,048 to 4,096 bits, exponent 65537.
+    for bits in (2048, 3072, 4096):
+        assert PK._rsa_quick((1 << bits) - 1, 65537)
+
+
 def test_signing_in_checks_the_signature_the_handle_and_the_count():
     conn, (fan, other) = _db()
     dev = Device()

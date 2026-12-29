@@ -20,9 +20,12 @@ puts the same list at its top under "Needs you":
             own record (engine/bugscan.record_server)
   backup    the newest nightly copy of the accounts or the journal is
             ownerdesk.NIGHTLY_LATE_H hours old (deploy/backup.sh, 4am)
+  history   no copy of the odds history in ownerdesk.HISTORY_LATE_D days
   offsite   last night's run made its copy but not the offsite one
   weekly-zip  no weekly zip of the small files in ownerdesk.WEEKLY_LATE_D days
   signins   ownerdesk.SPRAY_HOUR failed sign-ins in the last hour
+  codes     CODE_GUESSES wrong free codes in an hour, or CODE_GUESSERS accounts
+            typing them (engine/redeem.refusals)
   webhook   ownerdesk.WEBHOOK_BAD Stripe messages failing their signature in
             a day: the webhook secret may have changed, and payments with it
   mail      ownerdesk.MAIL_FAILS emails failing to send in a day, more than went
@@ -64,6 +67,13 @@ BUSY_N = 40
 CRASHES_24H = 50
 SERVER_ERRORS_24H = 25
 OWNER_EVERY_S = 15 * 60
+#: Wrong free codes in an hour, and accounts typing them, before the owner hears. One account gets eight tries an
+#: hour (engine/redeem), so either is a dozen accounts at it: a code misprinted in a post, or somebody guessing.
+CODE_GUESSES = 100
+CODE_GUESSERS = 12
+#: New accounts in an hour before the owner hears. One network may make only a few an hour (server.SIGNUPS_PER_HOUR),
+#: so this many is a crowd, or a machine with many addresses.
+SIGNUPS_HOUR = 200
 LABELS = {"nfl": "NFL", "cfb": "college football", "nba": "NBA", "wnba": "WNBA", "nhl": "NHL", "mlb": "MLB",
           "ufc": "UFC", "cbb": "college basketball"}
 
@@ -167,6 +177,12 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
         out.append({"key": "backup", "title": f"The nightly backup is {_hours(max(late) * 3600)} hours old",
                     "body": "The newest copy of the accounts or the bet journal. deploy/backup.sh runs at 4am "
                             "from root's cron; the desk has each database's age."})
+    hist = (b.get("dbs") or {}).get("history") or {}
+    if b.get("no_history") or float(hist.get("age_h") or 0) >= OD.HISTORY_LATE_D * 24:
+        out.append({"key": "history", "title": ("The odds history has no backup" if b.get("no_history") else
+                                                f"The odds history was last backed up {int(float(hist['age_h']) // 24)} days ago"),
+                    "body": "Every sportsbook price we stored is in it, and none can be bought again. deploy/backup.sh "
+                            "packs it nightly when the disk has room; its log says why it did not."})
     run = b.get("run") or {}
     try:
         recent = float(run.get("age_h")) < 30
@@ -311,6 +327,27 @@ def flagged(conn) -> list[dict]:
                      "hides it or keeps it up."}]
 
 
+def codes_tried(conn, now: float) -> list[dict]:
+    """A lot of wrong free codes in the last hour, as a problem or nothing."""
+    from . import redeem as RD
+    n, who = RD.refusals(conn, now)
+    if n < CODE_GUESSES and who < CODE_GUESSERS:
+        return []
+    return [{"key": "codes", "title": f"{n:,} wrong free codes typed in the last hour",
+             "body": f"From {who:,} account{'s' if who != 1 else ''}. A code misprinted in a post does this, and so does "
+                     "somebody guessing. Each account gets eight tries an hour and twenty a day."}]
+
+
+def signups_rush(conn, now: float) -> list[dict]:
+    """Many more new accounts in an hour than a good post brings, or nothing."""
+    n = int(conn.execute("SELECT COUNT(*) FROM users WHERE created_at > ?", (now - 3600,)).fetchone()[0])
+    if n < SIGNUPS_HOUR:
+        return []
+    return [{"key": "signups", "title": f"{n:,} new accounts in the last hour",
+             "body": "A post doing very well, or somebody making accounts by machine. The desk's account list shows the "
+                     "newest first: real people pick names and look at picks."}]
+
+
 def alerts_pass(conn, now: float | None = None, health: dict | None = None, data_dir: Path | None = None) -> int:
     """Queue today's alert for each problem not yet told today; how many."""
     from . import ownerdesk as OD
@@ -336,6 +373,11 @@ def alerts_pass(conn, now: float | None = None, health: dict | None = None, data
         room = flagged(conn)
     except Exception:                                        # noqa: BLE001 — the box's own problems still go
         room = []
+    for ask in (codes_tried, signups_rush):
+        try:
+            room += ask(conn, t)
+        except Exception:                                    # noqa: BLE001 — as above, each on its own
+            pass
     for p in problems(h, data_dir, t) + room:
         for uid in uids:
             told += bool(PM.tell(conn, uid, f"owner:{p['key']}:{day}", PA.ACCOUNT, p["title"], p["body"],

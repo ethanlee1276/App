@@ -121,6 +121,30 @@ def test_utilization_speaks_per_game_and_snap_share():
         "receiving air yards on a passer is a broken stat wearing a zero"
 
 
+def test_a_page_is_worked_out_once_and_a_made_up_name_is_never_kept():
+    path, built = _fixture(), []
+    was, keep_n = ffprofile._build, getattr(ffprofile, "KEEP_N", None)
+    ffprofile._build = lambda conn, player, today: built.append(player) or was(conn, player, today)
+    try:
+        first = ffprofile.profile("QB Hero", path)
+        assert first["player"] == "QB Hero" and ffprofile.profile("QB Hero", path) == first
+        assert built == ["QB Hero"], built
+        # Another man is his own page, and nobody we hold nothing for takes room.
+        assert ffprofile.profile("QB Peer 2", path)["player"] == "QB Peer 2"
+        assert ffprofile.profile("Nobody At All", path) == {}
+        assert not [k for k in ffprofile._KEPT if k[1] == "Nobody At All"]
+        # Past its time it is worked out again, and only the last few are held.
+        key = (path, "QB Hero", None)
+        ffprofile._KEPT[key] = (ffprofile._KEPT[key][0] - ffprofile.KEEP_S - 1, first)
+        ffprofile.profile("QB Hero", path)
+        assert built.count("QB Hero") == 2
+        ffprofile.KEEP_N = 1
+        ffprofile.profile("QB Peer 3", path)
+        assert [k[1] for k in ffprofile._KEPT] == ["QB Peer 3"]
+    finally:
+        ffprofile._build, ffprofile.KEEP_N = was, keep_n
+
+
 def test_no_db_degrades_to_empty():
     assert ffprofile.profile("Anyone", db_path="/no/such.db") == {}
 

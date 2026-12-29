@@ -99,6 +99,9 @@ class Stub:
         os.makedirs(os.path.join(self.tree, "data"))
         self.script = os.path.join(self.tree, "deploy", "backup.sh")
         shutil.copy2(SCRIPT, self.script)     # copy2 keeps the mode bits
+        pack = os.path.join(ROOT, "deploy", "historykeep.py")
+        if os.path.exists(pack):
+            shutil.copy2(pack, os.path.join(self.tree, "deploy"))
         # Named so that a restored backup proves which tree it came from —
         # see test_the_backup_is_taken_from_the_fixture_tree below.
         db = sqlite3.connect(os.path.join(self.tree, "data", "ledger.db"))
@@ -525,6 +528,195 @@ def test_the_comparison_is_skipped_when_there_is_no_live_copy_to_compare_to():
         assert "no live copy here" in r.stdout, r.stdout
         assert "4 fixture_bets" in r.stdout, \
             "the counts should still be reported without a live copy"
+
+
+# --- a history file too big for the disk (29 December 2026) -------------------
+KEPT = {"odds_history": 7001, "injury_events": 12, "calibration_runs": 3}
+
+
+def _history(stub, free_mb=6000):
+    """A live history.db with the tables that cannot be fetched again and one
+    that can, and a `df` that says how much room there is."""
+    db = sqlite3.connect(os.path.join(stub.tree, "data", "history.db"))
+    db.execute("CREATE TABLE odds_history (sport TEXT, taken_at TEXT, line REAL, over_odds INTEGER, "
+               "PRIMARY KEY (sport, taken_at))")
+    db.execute("CREATE TABLE injury_events (player TEXT PRIMARY KEY, first_seen TEXT)")
+    db.execute("CREATE TABLE calibration_runs (ts TEXT PRIMARY KEY, bins TEXT)")
+    db.execute("CREATE TABLE player_game_logs (player TEXT)")
+    db.executemany("INSERT INTO odds_history VALUES (?,?,?,?)",
+                   [("nfl", f"t{i}", i / 2, None if i % 7 == 0 else -110) for i in range(KEPT["odds_history"])])
+    db.executemany("INSERT INTO injury_events VALUES (?,?)", [(f"José {i}", "x") for i in range(12)])
+    db.executemany("INSERT INTO calibration_runs VALUES (?,?)", [(str(i), "[1]") for i in range(3)])
+    db.execute("INSERT INTO player_game_logs VALUES ('read again by the ingest')")
+    db.commit()
+    db.close()
+    path = os.path.join(stub.bin, "df")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(f"#!/bin/sh\necho head\necho disk 48000 {48000 - free_mb} {free_mb} 80% /\n")
+    os.chmod(path, 0o755)
+    os.environ["QB_BACKUP_MEASURE_MB"] = "0"           # measured like the big one it stands for
+    os.remove(os.path.join(stub.tree, "data", "ledger.db"))     # it would be measured too
+
+
+def _packed(stub):
+    return sorted(f for f in os.listdir(stub.backups) if f.startswith("history-keep-"))
+
+
+def test_history_too_big_to_copy_is_packed_and_restores_the_same_rows():
+    with Stub() as s:
+        try:
+            _history(s)                                # 6,000 MB free of 48,000 leaves under 15%
+            got = s.run(remote=s.remote)
+            assert "SKIPPED: data/history.db" in got.stdout, got.stdout + got.stderr
+            assert not [f for f in os.listdir(s.backups) if f.startswith("history-2")], "it was copied whole"
+            made = _packed(s)
+            assert len(made) == 1 and made[0].endswith(".jsonl.gz"), (got.stdout, os.listdir(s.backups))
+            assert made[0] in os.listdir(s.remote), "the pack did not go offsite"
+            tool = os.path.join(s.tree, "deploy", "historykeep.py")
+            back = os.path.join(s.dir, "back.db")
+            for _ in range(2):                         # twice is once
+                r = subprocess.run([sys.executable, tool, "restore", os.path.join(s.backups, made[0]), back],
+                                   capture_output=True, text=True)
+                assert r.returncode == 0, r.stderr
+            a, b = sqlite3.connect(os.path.join(s.tree, "data", "history.db")), sqlite3.connect(back)
+            for t, n in KEPT.items():
+                rows = a.execute(f"SELECT * FROM {t} ORDER BY 1, 2").fetchall()
+                assert len(rows) == n and rows == b.execute(f"SELECT * FROM {t} ORDER BY 1, 2").fetchall(), t
+            assert not b.execute("SELECT 1 FROM sqlite_master WHERE name='player_game_logs'").fetchone()
+            a.close()
+            b.close()
+        finally:
+            os.environ.pop("QB_BACKUP_MEASURE_MB", None)
+
+
+def test_check_reads_the_pack_and_fails_without_one_or_with_an_old_one():
+    with Stub() as s:
+        try:
+            _history(s)
+            s.run(remote=s.remote)
+            os.environ.pop("QB_BACKUP_MEASURE_MB")
+            ok = s.run("--check", remote=s.remote)
+            assert ok.returncode == 0 and "7001 odds_history" in ok.stdout, ok.stdout + ok.stderr
+            pack = os.path.join(s.backups, _packed(s)[0])
+            old = os.path.getmtime(pack) - 9 * 86400
+            os.utime(pack, (old, old))
+            late = s.run("--check", remote=s.remote)
+            assert late.returncode != 0 and "STALE: the newest copy of history" in late.stdout, late.stdout
+            whole = open(pack, "rb").read()
+            with open(pack, "wb") as fh:               # cut off half way
+                fh.write(whole[:len(whole) // 2])
+            cut = s.run("--check", remote=s.remote)
+            assert cut.returncode != 0 and "CORRUPT OR EMPTY" in cut.stdout, cut.stdout
+            os.remove(pack)
+            gone = s.run("--check", remote=s.remote)
+            assert gone.returncode != 0 and "MISSING: no backup of history" in gone.stdout, gone.stdout
+        finally:
+            os.environ.pop("QB_BACKUP_MEASURE_MB", None)
+
+
+def test_a_pack_is_whole_or_it_is_refused_and_the_newest_three_are_kept():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("historykeep_t", os.path.join(ROOT, "deploy", "historykeep.py"))
+    HK = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(HK)
+    with Stub() as s:
+        try:
+            _history(s)
+            live, bad = os.path.join(s.tree, "data", "history.db"), os.path.join(s.dir, "bad.jsonl.gz")
+
+            def write(lines):
+                with gzip.open(bad, "wt", encoding="utf-8") as fh:
+                    fh.write("\n".join(lines) + "\n")
+            head = '{"table": "odds_history", "columns": ["sport", "taken_at"], "sql": "CREATE TABLE odds_history (sport, taken_at)"}'
+            # A good gzip whose last line never came, one that says more than it holds, one with nothing in it.
+            for lines in ([head, '["nfl", "t1"]'], [head, '["nfl", "t1"]', '{"end": {"odds_history": 2}}'], ['{"end": {}}']):
+                write(lines)
+                assert HK.check(bad)[0] is False, lines
+            fresh = os.path.join(s.dir, "fresh.db")
+            write([head, '["nfl", "t1"]'])
+            try:
+                HK.restore(bad, fresh)
+                raise AssertionError("half a file was put back")
+            except ValueError:
+                assert not os.path.exists(fresh), "it was opened before it was read through"
+            # Whole, and empty of what the live file holds.
+            write([head, '{"end": {"odds_history": 0}}'])
+            ok, said = HK.check(bad, live)
+            assert not ok and "EMPTY IN THE BACKUP but not live: odds_history" in said, said
+            os.makedirs(s.backups, exist_ok=True)
+            for day in range(1, 6):
+                p = os.path.join(s.backups, f"history-keep-2026010{day}T040000Z.jsonl.gz")
+                open(p, "wb").close()
+                os.utime(p, (day * 1000, day * 1000))
+            got = s.run(remote=s.remote)
+            kept = _packed(s)
+            assert len(kept) == 3 and kept[:2] == ["history-keep-20260104T040000Z.jsonl.gz",
+                                                   "history-keep-20260105T040000Z.jsonl.gz"], (kept, got.stdout)
+        finally:
+            os.environ.pop("QB_BACKUP_MEASURE_MB", None)
+
+
+def test_the_big_one_is_last_so_a_run_cut_short_has_the_rest():
+    src = open(os.path.join(ROOT, "deploy", "backup.sh"), encoding="utf-8").read()
+    assert src.index('DBS+=("data/witness.db")') < src.index('DBS+=("data/${_n}.db")') < src.index('DBS+=("data/history.db")')
+
+
+def test_a_disk_with_no_room_for_the_pack_says_so_and_the_rest_still_runs():
+    with Stub() as s:
+        try:
+            _history(s, free_mb=900)
+            got = s.run(remote=s.remote)
+            assert "cannot be fetched again need 2048 MB free" in got.stdout and not _packed(s), got.stdout
+            assert "offsite copy updated" in got.stdout
+        finally:
+            os.environ.pop("QB_BACKUP_MEASURE_MB", None)
+
+
+def test_the_proof_and_the_small_stores_are_copied_nightly_and_not_at_a_deploy():
+    names = ("witness", "crowd", "memeledger", "kalshi_trades", "analytics")
+    with Stub() as s:
+        for n in names:
+            db = sqlite3.connect(os.path.join(s.tree, "data", f"{n}.db"))
+            db.execute("CREATE TABLE t (x)")
+            db.execute("INSERT INTO t VALUES (1)")
+            db.commit()
+            db.close()
+        os.environ["QB_BACKUP_HISTORY"] = "0"          # as deploy/deploy.sh runs it
+        try:
+            s.run(remote=s.remote)
+        finally:
+            os.environ.pop("QB_BACKUP_HISTORY")
+        assert not [f for f in os.listdir(s.backups) if f.startswith("witness-")]
+        for day in range(1, 6):                        # five older copies of each
+            for n in names:
+                p = os.path.join(s.backups, f"{n}-2026010{day}T040000Z.db.gz")
+                with gzip.open(p, "wb") as fh:
+                    fh.write(b"x")
+                os.utime(p, (day * 1000, day * 1000))
+        s.run(remote=s.remote)
+        kept = {n: len([f for f in os.listdir(s.backups) if f.startswith(n + "-")]) for n in names}
+        assert kept == {"witness": 6, "crowd": 3, "memeledger": 3, "kalshi_trades": 3, "analytics": 3}, kept
+        assert "witness" in s.run("--check", remote=s.remote).stdout
+
+
+def test_the_owner_hears_when_the_odds_history_has_no_copy():
+    from engine import owneralerts as OA
+    from engine import ownerdesk as OD
+    import time
+    d = tempfile.mkdtemp()
+    try:
+        for n, days in (("accounts-20261229T040000Z.db.gz", 0.5), ("ledger-20261229T040000Z.db.gz", 0.5),
+                        ("history-20261201T040000Z.db.gz", 28)):
+            p = os.path.join(d, n)
+            open(p, "wb").close()
+            os.utime(p, (time.time() - days * 86400,) * 2)
+        ask = lambda: [p["key"] for p in OA.problems({"backups": OD.backups(nightly=d, weekly=d)})]   # noqa: E731
+        assert ask() == ["history"]
+        open(os.path.join(d, "history-keep-20261229T040000Z.jsonl.gz"), "wb").close()
+        assert ask() == []                             # the pack counts as its copy
+        assert [p["key"] for p in OA.problems({"backups": {"dbs": {}, "no_history": True}})] == ["history"]
+    finally:
+        shutil.rmtree(d)
 
 
 if __name__ == "__main__":

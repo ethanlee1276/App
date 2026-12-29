@@ -127,6 +127,16 @@ def test_the_alerts_reach_the_site_accounts_phones_once_a_day():
         assert OA.alerts_pass(conn, now=T + 900, health=h, data_dir=boards) == 0, "once a day each"
         assert OA.alerts_pass(conn, now=T + 86400, health=h, data_dir=boards) == 1, \
             "the next day the disk is still full (the board's game was yesterday)"
+        # A rush of new accounts reaches the phone too, and is not kept from it by the wrong codes' count failing.
+        conn.executemany("INSERT INTO users (email, verifier, created_at) VALUES (?,?,?)",
+                         [(f"r{i}@example.com", "v", T + 86400) for i in range(OA.SIGNUPS_HOUR)])
+        conn.commit()
+        real, OA.codes_tried = OA.codes_tried, lambda *a: 1 / 0
+        try:
+            assert OA.alerts_pass(conn, now=T + 86500, health=h, data_dir=boards) == 1
+        finally:
+            OA.codes_tried = real
+        assert conn.execute("SELECT 1 FROM push_mine WHERE id LIKE 'owner:signups:%'").fetchone()
     finally:
         conn.close()
         shutil.rmtree(d, ignore_errors=True)
@@ -168,6 +178,18 @@ def test_the_minutes_push_pass_runs_it():
     assert '"owner": 0.0' in pm and "_oa.alerts_pass(conn, now=t, data_dir=Path(web) / \"data\")" in pm
     od = READ("engine", "ownerdesk.py")
     assert 'needs=_section(_needs, h, t)' in od and '"alerts": _section(_alerts, conn)' in od
+
+
+def test_a_rush_of_new_accounts_is_said_and_a_good_day_is_not():
+    import sqlite3
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, created_at REAL)")
+    c.executemany("INSERT INTO users (created_at) VALUES (?)", [(T - 10 * i,) for i in range(OA.SIGNUPS_HOUR - 1)])
+    c.executemany("INSERT INTO users (created_at) VALUES (?)", [(T - 7200,)] * 900)
+    assert OA.signups_rush(c, T) == []
+    c.execute("INSERT INTO users (created_at) VALUES (?)", (T - 5,))
+    got = OA.signups_rush(c, T)
+    assert [p["key"] for p in got] == ["signups"] and "200 new accounts" in got[0]["title"], got
 
 
 if __name__ == "__main__":

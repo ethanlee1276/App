@@ -84,6 +84,18 @@ def test_a_missed_team_code_is_text_not_markup():
     assert got[5] == ""
 
 
+def test_a_coins_risk_reasons_stay_inside_their_title():
+    got = _node(_line("const mcWhy = ") + "\nconst escapeAttr = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')"
+                ".replace(/\"/g,'&quot;');\n" + _fn("mcRiskBadge"),
+                "mcRiskBadge({risk: 70, risk_why: ['RugCheck flags: \"><img src=x>', 'no socials']})")
+    if got is None:
+        return
+    assert "<img" not in got and "&quot;" in got and "no socials" in got, got
+    # And nowhere else in the room is a reason drawn as it came.
+    room = (ROOT / "web" / "js" / "memes.js").read_text(encoding="utf-8")
+    assert room.count("risk_why") == 2 and room.count("escapeAttr(mcWhy(c))") == 2
+
+
 def test_the_top_bar_icons_refuse_a_non_http_link():
     body = _fn("barLink")
     assert 'safeHref(url) === "#"' in body

@@ -415,6 +415,17 @@ Value **/api/**. Then: Cache eligibility **Bypass cache**. Deploy.
 Cloudflare does not cache the API by default; this makes sure a signed-in
 reader's answer can never be stored and handed to someone else.
 
+A second rule, `Keep the boards a minute`: Field **URI Path**, Operator
+**starts with**, Value **/data/**. Cache eligibility **Eligible for cache**;
+Edge TTL **Use cache-control header if present, bypass cache if not**;
+Browser TTL **Respect origin**. Deploy. Cloudflare does not keep a `.json`
+file by itself, so without this every reader's copy of the record (2.2 MB, 355
+KB packed, 29 December 2026) is packed again by the box's one processor. The
+site already says how long each file is good for: a minute for the boards,
+and "ask again" for the live scores, which this rule obeys. Nothing under
+`/data/` holds a paid pick; those are answered by `/api/`, which rule 5 never
+stores.
+
 **6. Speed → Settings (it may say Optimization):**
 - HTTP/2: On. HTTP/3 (with QUIC): On. 0-RTT: Off.
 - Early Hints: On.
@@ -457,6 +468,8 @@ curl -s -o /dev/null -D - https://qellysbook.com/api/cfb/recommendations | grep 
 - The font: `MISS` the first time, `HIT` the second: art and fonts come
   from Cloudflare now.
 - The API: `DYNAMIC` or `BYPASS`, never `HIT`.
+- A board, asked twice within the minute: `HIT` the second time:
+  `curl -s -o /dev/null -D - https://qellysbook.com/data/record.json | grep -i cf-cache-status`
 - Then step 0's timing line again, three times, and compare.
 - Stripe → Developers → Webhooks → the endpoint → Send test webhook: `200`.
 - On your phone: sign in, open Live during a game, ask Ask Qellys one
@@ -507,14 +520,48 @@ fixing regardless.
 
 ### Lock the origin
 
-Cloudflare only protects what goes through it. The droplet's IP is public,
-and anyone who has it can skip the whole edge. Restrict 80/443 to
-Cloudflare:
+Cloudflare only protects what goes through it. Do this only after every check
+in step 10 has passed, with `cfips.sh --check` saying about 22 ranges, and
+with nobody mid-game. Keep your ssh window open; ssh itself is never touched.
+
+**1. Look at what is open now** (reads only). Note how 80 and 443 are
+written, because step 4 removes exactly those lines:
 
 ```
-sudo ufw allow from 173.245.48.0/20 to any port 443 proto tcp
-# …and the rest of the list in /etc/qellys/cloudflare-ips.txt
+sudo ufw status numbered
 ```
+
+**2. Let every Cloudflare range in**, both ports. This adds and removes
+nothing else:
+
+```
+grep -oE '^[0-9a-fA-F.:]+/[0-9]+' /etc/qellys/cloudflare-ips.txt | while read -r r; do sudo ufw allow proto tcp from "$r" to any port 80,443; done
+```
+
+**3. Open the site on your phone, off the wifi.** It must load.
+
+**4. Take away the two open doors.** Until this step the ones above lock
+nothing, because the old rules still let everybody in. Use the words step 1
+showed; these are the usual ones, and "Could not delete" means yours are
+written another way:
+
+```
+sudo ufw delete allow 80/tcp
+sudo ufw delete allow 443/tcp
+```
+
+**5. Check again**: the phone loads the site, and Stripe's test webhook still
+answers `200`.
+
+**The way back**, at any moment, is one line:
+
+```
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
+```
+
+If you ever switch the proxy off (grey cloud), run the way back FIRST: with
+the doors locked and no Cloudflare in front, nobody can reach the site. When
+Cloudflare's ranges change, run step 2 again after `cfips.sh`.
 
 ---
 

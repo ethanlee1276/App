@@ -1397,12 +1397,13 @@ def already_handled(conn, event_id: str) -> bool:
     """
     if not event_id:
         return False
-    row = conn.execute("SELECT 1 FROM billing_events WHERE event_id=?",
-                       (str(event_id),)).fetchone()
-    if row:
+    # One statement, so two deliveries at the same moment are one of each: the
+    # second is a duplicate rather than an error, whose handling would have
+    # taken the first one's mark away (`forget_event`).
+    if conn.execute("INSERT OR IGNORE INTO billing_events (event_id, seen_at) VALUES (?,?)",
+                    (str(event_id), time.time())).rowcount != 1:
+        conn.commit()
         return True
-    conn.execute("INSERT INTO billing_events (event_id, seen_at) VALUES (?,?)",
-                 (str(event_id), time.time()))
     conn.execute("DELETE FROM billing_events WHERE seen_at < ?",
                  (time.time() - 60 * 86400,))
     conn.commit()
@@ -1427,6 +1428,14 @@ def user_for_customer(conn, customer_id: str) -> int | None:
     return int(row["user_id"]) if row else None
 
 
+def _gone(conn, user_id) -> bool:
+    """True when there is an accounts table and this account is not in it."""
+    try:
+        return conn.execute("SELECT 1 FROM users WHERE id=?", (int(user_id),)).fetchone() is None
+    except sqlite3.OperationalError:
+        return False
+
+
 def apply_event(conn, event: dict) -> bool:
     """Move a subscription to what Stripe says it is. True if applied.
 
@@ -1444,6 +1453,13 @@ def apply_event(conn, event: dict) -> bool:
     if uid is None:
         uid = user_for_customer(conn, event.get("customer_id"))
     if uid is None:
+        return False
+    if _gone(conn, uid):
+        # AN ACCOUNT THAT HAS BEEN DELETED (29 December 2026): a checkout left open and paid after it, say. There is
+        # no row to write, and an error here had Stripe send it again for three days. Noted for the owner, who can
+        # find the payment in Stripe by its customer.
+        from . import seclog
+        seclog.event("webhook", "no_account", provider="stripe", event=str(event.get("event") or "")[:60])
         return False
     was = conn.execute("SELECT status, period_end, event_at FROM subscriptions "
                        "WHERE user_id=?", (int(uid),)).fetchone()

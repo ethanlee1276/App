@@ -9587,6 +9587,27 @@ def receipts(conn, since: str | None = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def receipts_csv_gz(conn) -> bytes:
+    """The same rows as `receipts`, as the file people download, gzip-packed and written a row at a time: the site
+    keeps it between downloads, so the whole list is never in memory at once."""
+    import csv
+    import io
+    import zlib
+    pack, out, buf = zlib.compressobj(6, zlib.DEFLATED, 31), [], io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(RECEIPT_COLUMNS)
+    for i, r in enumerate(conn.execute(
+            f"SELECT {', '.join(RECEIPT_COLUMNS)} FROM bets WHERE status IN ('won','lost','push') AND stake_units > 0 "
+            "ORDER BY date ASC, id ASC"), 1):
+        w.writerow(tuple(r))
+        if i % 500 == 0:
+            out.append(pack.compress(buf.getvalue().encode("utf-8")))
+            buf.seek(0)
+            buf.truncate()
+    out += [pack.compress(buf.getvalue().encode("utf-8")), pack.flush()]
+    return b"".join(out)
+
+
 def _recap_or_empty(conn) -> dict:
     """The week's recap, or an empty one: a recap that fails must never
     cost the Record page its export."""

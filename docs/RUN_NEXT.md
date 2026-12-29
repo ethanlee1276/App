@@ -982,6 +982,19 @@ Or the race check through the catch-up:
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
 
+## 01m. The night after the 29 December security push: did the backup keep everything (read-only)
+
+The odds history had outgrown the free disk (11.8 GB, 9.4 GB free), so its nightly copy was skipped. From this push the
+parts of it that cannot be fetched again are packed small and kept every night, with the proof of the record and four
+small stores. Run it any time after 04:30Z the next day; it changes nothing. The first line is the disk's free room,
+the second the packed odds history (good is a date of last night and a few hundred MB at most; "No such file" means it
+did not run). The rest is step KO: `'offsite': 'ok'` means last night's copies also left the box, and `'failed'` says
+why. Without that every copy sits on the one disk.
+
+```bash
+cd /srv/qellys && df -h / | tail -1 && (sudo ls -lt /var/backups/qellys | grep -m1 history-keep || echo "No such file"); nice -n 19 bash tools/catchup.sh KO
+```
+
 ## 01l. A few days after 24 December: how the SGPX parlays from later games are doing (read-only), and their off switch
 
 Since 24 December an SGPX parlay leaves the parlay pages when its first game starts, and new ones post from the games

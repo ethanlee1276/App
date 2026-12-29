@@ -60,6 +60,25 @@ def test_only_a_north_american_mobile_shaped_number():
     assert SV.is_placeholder("14155552671@phone.invalid") and not SV.is_placeholder("you@example.com")
 
 
+def test_the_other_countries_behind_plus_one_get_no_paid_text():
+    for bad in ("(876) 555-2671", "+1 809 555 2671", "(900) 555-2671", "(888) 555-2671", "(500) 555-2671", "(411) 555-2671"):
+        assert SV.normalize(bad) == "", bad
+    # Every place that is the United States or Canada, the far ones too.
+    for ok in ("787", "340", "671", "684", "670", "907", "808", "212", "310", "313", "416", "604", "867", "902", "989"):
+        assert SV.normalize(f"({ok}) 555-2671") == f"+1{ok}5552671", ok
+
+
+def test_the_whole_site_texts_so_many_codes_a_day():
+    SV._sent.clear()
+    try:
+        got = [SV.allow(f"+1415555{i:04d}", f"10.0.{i // 250}.{i % 250}", now=1000.0 + i) for i in range(SV.PER_DAY + 3)]
+        assert got == [True] * SV.PER_DAY + [False] * 3
+        assert not SV.allow("+14165550000", "10.9.9.9", now=1000.0 + 86000), "a day is a day, not an hour"
+        assert SV.allow("+14165550000", "10.9.9.9", now=1000.0 + 86400 + SV.PER_DAY)
+    finally:
+        SV._sent.clear()
+
+
 def test_the_texts_are_capped_per_number_and_per_address():
     SV._sent.clear()
     n = "+14155552671"

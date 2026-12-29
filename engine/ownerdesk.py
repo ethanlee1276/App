@@ -529,6 +529,8 @@ NIGHTLY_DBS = ("accounts", "ledger", "zeno", "history")
 NIGHTLY_DIRS = (Path("/var/backups/qellys"),)
 #: A nightly copy of the accounts or the journal older than this needs the owner.
 NIGHTLY_LATE_H = 36
+#: The newest copy of the odds history (whole, or the tables that cannot be fetched again) older than this.
+HISTORY_LATE_D = 8
 #: And a weekly zip (engine/maintenance) older than this.
 WEEKLY_LATE_D = 9
 
@@ -562,7 +564,9 @@ def backups(now: float | None = None, nightly: Path | None = None, weekly: Path 
     if out["found"]:
         for name in NIGHTLY_DBS:
             got = []
-            for f in d.glob(f"{name}-*.db.gz"):
+            # History is copied whole, or, when the disk cannot hold that, as
+            # the tables that cannot be fetched again (deploy/historykeep.py).
+            for f in (*d.glob(f"{name}-*.db.gz"), *d.glob(f"{name}-keep-*.jsonl.gz")):
                 try:
                     st = f.stat()
                 except OSError:
@@ -571,6 +575,9 @@ def backups(now: float | None = None, nightly: Path | None = None, weekly: Path 
             if got:
                 m, size = max(got)
                 out["dbs"][name] = {"age_h": round((t - m) / 3600, 1), "mb": round(size / 1e6, 1), "kept": len(got)}
+        # A history file here and no copy of it anywhere: never backed up.
+        if "history" not in out["dbs"] and out["dbs"] and (ROOT / "data" / "history.db").exists():
+            out["no_history"] = True
         try:
             run = json.loads((d / "last_run.json").read_text(encoding="utf-8"))
             out["run"] = {"age_h": round((t - float(run["at"])) / 3600, 1), "offsite": str(run.get("offsite") or "")}
@@ -613,6 +620,7 @@ SEC_LINES = (("login", "ok", "Sign-ins"), ("login", "fail", "Failed sign-ins"),
              ("owner_token", "refused", "Owner doors refused"), ("founder", "refused", "Founder doors refused"),
              ("webhook", "bad_signature", "Stripe messages failing their signature"),
              ("webhook", "failed", "Stripe messages not applied (Stripe sends them again)"),
+             ("webhook", "no_account", "Payments for an account that was deleted"),
              ("redeem", "refused", "Codes refused"),
              ("phone_check", "unavailable", "Phone codes the text service could not check"),
              ("account_delete", "wrong_password", "Deletes with a wrong password"))
@@ -632,12 +640,14 @@ SEC_NOTES = {
     ("redeem", "refused"): "A code that did not work, typed by somebody signed in.",
     ("account_delete", "wrong_password"): "The account was kept.",
     ("webhook", "failed"): "Stripe sends each of these again until it is taken.",
+    ("webhook", "no_account"): "Somebody paid after deleting their account. Refund it in Stripe: nothing here can use it.",
 }
 #: The rate limit's counters (server.RATE_*), in words.
 RATE_WORDS = {"read": "opening pages very fast", "build": "opening pages very fast", "auth": "tries at signing in or up",
               "push": "alert settings", "calendar": "calendars and widgets", "pace": "calendars and widgets",
               "split": "calendars and widgets", "widget": "calendars and widgets", "ticket": "calendars and widgets",
-              "leagueseason": "a fantasy league’s season", "crypto": "coin look-ups", "wallet": "wallet look-ups",
+              "leagueseason": "a fantasy league’s season", "leaguedesk": "a fantasy league’s desk",
+              "share": "too many pages at one moment", "crypto": "coin look-ups", "wallet": "wallet look-ups",
               "explain": "questions to Ask", "ask": "questions to Ask", "track": "following bets",
               "activity": "the site’s own visit counts", "here": "the site’s own visit counts",
               "clienterror": "a page reporting its errors"}
@@ -785,7 +795,8 @@ def security(now: float | None = None, path: Path | None = None, conn=None) -> d
                               ("the reset emails being held", held),
                               ("the reset emails that failed", counts.get(("password_reset_mail", "failed"), [0, 0])[0]),
                               ("the text service", counts.get(("phone_check", "unavailable"), [0, 0])[0]),
-                              ("the Stripe messages not applied", counts.get(("webhook", "failed"), [0, 0])[0])) if hit]
+                              ("the Stripe messages not applied", counts.get(("webhook", "failed"), [0, 0])[0]),
+                              ("the payment with no account", counts.get(("webhook", "no_account"), [0, 0])[0])) if hit]
     return {"lines": lines, "stripe": stripe, "needs": needs,
             "fails_hour": hours.get(0, 0), "fails_worst_hour": max(hours.values(), default=0),
             "fails_one_network": max(nets.values(), default=0), "networks_failing": len(nets),

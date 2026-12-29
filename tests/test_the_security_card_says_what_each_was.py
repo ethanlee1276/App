@@ -107,7 +107,7 @@ def test_each_refusal_says_what_it_was_and_never_whose():
 
 def test_every_kind_of_refusal_the_server_logs_has_its_words():
     src = (ROOT / "server.py").read_text(encoding="utf-8")
-    buckets = set(re.findall(r'_rate_limited\(\s*\w+,\s*(?:bucket=)?"(\w+)"\)', src)) | {"read", "build"}
+    buckets = set(re.findall(r'_rate_limited\(\s*\w+,\s*(?:bucket=)?"(\w+)"\)', src)) | {"read", "build", "share"}
     assert len(buckets) > 12, buckets
     for b in sorted(buckets):
         got = OD._sec_why({"kind": "rate_limit", "outcome": "blocked", "bucket": b})

@@ -13,9 +13,7 @@ file. Uses only the Python standard library.
 
 from __future__ import annotations
 
-import csv
 import hashlib
-import io
 import ipaddress
 import json
 import os
@@ -24,6 +22,7 @@ import select
 import sys
 import threading
 import time
+import zlib
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -245,6 +244,11 @@ RATE_TRACK_PER_MIN = 6
 #: reload or a league switch a few more. Its own bucket, so a stranger
 #: walking league ids cannot turn the read limit into Sleeper's problem.
 RATE_SEASON_PER_MIN = 6
+#: The league desk works out every trade in the league on each open (0.6 s of the one processor for twelve teams of
+#: sixteen, more for deep rosters), and had only the 300 reads a minute (29 December 2026). A reader opens it once, a
+#: reload or a league switch a few more. The Live tab's once-a-minute look at a Sleeper matchup trades nothing and is
+#: not counted.
+RATE_DESK_PER_MIN = 20
 #: A past game's page (/api/game, engine/gamearchive): every game not yet
 #: kept is a read of the league's feed, so the door has a ceiling per
 #: reader — a team's schedule tapped through at a reader's pace — and one
@@ -393,9 +397,9 @@ _INSECURE_LOGIN = (
 MAX_PROFILE_BYTES = 1_000_000        # thousands of bets fit; junk bounces
 #: Connecting or disconnecting Yahoo is the one action on this server that
 #: changes what a third party may see, so it is restricted to the machine
-#: running it. Reading stays LAN-wide like the rest of the site.
+#: running it. Reading its leagues is the owner's (`_yahoo_refused`).
 _YAHOO_LOCAL = ("Connect Yahoo from the computer running this server. "
-                "Reading works from anywhere on your network, but granting "
+                "The leagues are read there or signed in as the owner; granting "
                 "or revoking access to a Yahoo account should not be "
                 "possible from another device on the same wifi.")
 MAX_TOMBSTONES = 500
@@ -405,11 +409,26 @@ _PROFILE_LOCK = threading.Lock()
 
 
 def _int(v) -> int:
-    """A body's id field as an int, 0 when it is not one."""
+    """A body's id field as an int, 0 when it is not one the database can hold."""
     try:
-        return int(v or 0)
-    except (TypeError, ValueError):
+        n = int(v or 0)
+    except (TypeError, ValueError, OverflowError):
         return 0
+    return n if -2 ** 63 <= n < 2 ** 63 else 0
+
+
+def _said(raw: bytes):
+    """A body's JSON, in words every store can hold. A phone that cuts a caption in the middle of an emoji sends half
+    of one, which no database or password check takes: it raised there, and the caller was dropped (29 December 2026).
+    The half is left out and the rest stands."""
+    got = json.loads(raw)
+    if b"\\ud" in raw or b"\\uD" in raw:                      # an emoji, or half of one: ordinary bodies skip this
+        words = json.dumps(got, ensure_ascii=False)
+        try:
+            words.encode("utf-8")
+        except UnicodeEncodeError:
+            return json.loads(words.encode("utf-8", "ignore"))
+    return got
 
 
 def _karma_note(fn):
@@ -1453,6 +1472,32 @@ _MAKING_LOCK = threading.Lock()
 MAKING_WAIT_S = 150.0
 
 
+#: The settled picks' download as last built, gzip-packed, and for how long it stands. Picks settle in passes some ten
+#: minutes apart, so a copy this old misses at most the last one.
+_RECEIPTS: dict = {}
+RECEIPTS_KEEP_S = 600.0
+
+
+class _Unpacked:
+    """A gzip-packed answer for a caller that takes no gzip, unpacked as it is written: `_send` counts it and writes it
+    in pieces, so a slow caller never holds the whole of it (47 MB each on 120,000 picks, for as long as they read)."""
+
+    def __init__(self, packed: bytes):
+        self.packed = packed
+
+    def __len__(self) -> int:
+        return int.from_bytes(self.packed[-4:], "little")      # gzip's own last word: the size unpacked
+
+    def __iter__(self):
+        un = zlib.decompressobj(31)
+        for at in range(0, len(self.packed), 16384):
+            todo = self.packed[at:at + 16384]
+            while todo:
+                yield un.decompress(todo, 65536)
+                todo = un.unconsumed_tail
+        yield un.flush()
+
+
 def _made_once(key, make, may_start=lambda: True):
     """(`make()`'s answer, whether this caller made it), run once for everybody asking for `key` meanwhile; an error is
     everybody's too. (None, None) when nobody is making it and `may_start()` says this caller may not."""
@@ -2001,6 +2046,27 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
 
+    def parse_request(self):
+        """The base's, and the caller's share of the places (`_share_take`): over it, a "busy" and no more."""
+        if not super().parse_request():
+            return False
+        if self.path.startswith("/api/billing/webhook"):    # a payment message is never turned away for this
+            return True
+        who = self._client_ip()
+        if _share_take(who):
+            self._share_of = who
+            return True
+        self.close_connection = True                        # any body goes unread
+        _seclog("rate_limit", "blocked", who, bucket="share", path=urlparse(self.path).path)
+        self._send(503, _BUSY_ONE, ".json", headers=[("Retry-After", "2")])
+        return False
+
+    def finish(self):
+        who, self._share_of = getattr(self, "_share_of", None), None
+        if who:
+            _share_give(who)
+        super().finish()
+
     def _rate_limited(self, limit: int, bucket: str = "read") -> bool:
         """True when this caller is over the ceiling.
 
@@ -2323,7 +2389,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True     # body goes unread
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2344,7 +2410,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2358,7 +2424,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                            # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2374,7 +2440,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                            # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2403,7 +2469,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                            # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2448,7 +2514,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"that picture is too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length))
+                body = _said(self.rfile.read(length))
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2462,7 +2528,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"too many slips"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length))
+                body = _said(self.rfile.read(length))
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2476,7 +2542,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"question too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length))
+                body = _said(self.rfile.read(length))
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2522,7 +2588,7 @@ class Handler(BaseHTTPRequestHandler):
         if length <= 0 or length > MAX_PROFILE_BYTES:
             return self._send(413, b'{"error":"profile payload too large"}', ".json")
         try:
-            body = json.loads(self.rfile.read(length))
+            body = _said(self.rfile.read(length))
             assert isinstance(body, dict)
         except Exception:
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3001,6 +3067,9 @@ class Handler(BaseHTTPRequestHandler):
         platform = (query.get("platform") or ["sleeper"])[0].strip().lower()
         if platform not in ("sleeper", "espn", "yahoo"):
             return self._send(400, b'{"error":"unknown platform"}', ".json")
+        if (platform != "sleeper" or (query.get("live") or [""])[0] != "1") \
+                and self._rate_limited(RATE_DESK_PER_MIN, "leaguedesk"):
+            return None
         # THE ID CHECK IS PER PLATFORM. `\d{1,25}` is right for Sleeper
         # and ESPN and rejects every Yahoo league key ever issued — they
         # look like `461.l.1234567`, and a shared regex would have made
@@ -3009,6 +3078,8 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[0-9]{1,6}\.l\.[0-9]{1,12}", league_id):
                 return self._send(
                     400, b'{"error":"bad yahoo league key"}', ".json")
+            if self._yahoo_refused():
+                return None
             return self._league_desk_yahoo(league_id, query)
         if not re.fullmatch(r"\d{1,25}", league_id):
             return self._send(400, b'{"error":"bad league id"}', ".json")
@@ -3430,6 +3501,8 @@ class Handler(BaseHTTPRequestHandler):
                 real = cfips.visitor(self.headers.get("CF-Connecting-IP"))
                 if real:
                     return real
+            # A caller with no proxy in front: one home, one count too.
+            return cfips.household(edge)
         except Exception:                                    # noqa: BLE001
             # Identifying the caller must never be the thing that fails a
             # request. Worst case we are back to the edge address, which
@@ -3472,7 +3545,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             from engine import bugscan
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
             bugscan.record_client(got, ua=self.headers.get("User-Agent") or "",
                                   commit=bugscan.running_commit())
         except Exception:                                    # noqa: BLE001
@@ -3499,7 +3572,7 @@ class Handler(BaseHTTPRequestHandler):
         if self._rate_limited(RATE_PUSH_PER_MIN, "push"):
             return
         try:
-            body = json.loads(raw or b"{}")
+            body = _said(raw or b"{}")
             assert isinstance(body, dict)
         except Exception:                                    # noqa: BLE001
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3641,8 +3714,8 @@ class Handler(BaseHTTPRequestHandler):
         if not AN.enabled():
             return self._send(204, b"", ".json")
         try:
-            got = json.loads(body or b"{}")
-        except ValueError:
+            got = _said(body or b"{}")
+        except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict) or got.get("e") not in AN.CLIENT_EVENTS:
             got = None
@@ -3689,8 +3762,8 @@ class Handler(BaseHTTPRequestHandler):
         if self._rate_limited(RATE_EVENT_PER_MIN, "activity"):
             return                                      # the limiter has answered 429
         try:
-            got = json.loads(body or b"{}")
-        except ValueError:
+            got = _said(body or b"{}")
+        except (ValueError, RecursionError):
             got = None
         if isinstance(got, dict):
             A = _acct()
@@ -3718,8 +3791,8 @@ class Handler(BaseHTTPRequestHandler):
         if self._rate_limited(RATE_EVENT_PER_MIN, "here"):
             return                                      # the limiter has answered 429
         try:
-            got = json.loads(body or b"{}")
-        except ValueError:
+            got = _said(body or b"{}")
+        except (ValueError, RecursionError):
             got = None
         if isinstance(got, dict):
             if got.get("leave"):
@@ -3826,8 +3899,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
-        except ValueError:
+            got = _said(body or b"{}")
+        except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict):
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3851,8 +3924,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
-        except ValueError:
+            got = _said(body or b"{}")
+        except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict):
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3876,7 +3949,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._site_door(conn):
                 return
             try:
-                got = json.loads(body or b"{}")
+                got = _said(body or b"{}")
             except ValueError:
                 got = None
             if not isinstance(got, dict):
@@ -3906,8 +3979,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
-        except ValueError:
+            got = _said(body or b"{}")
+        except (ValueError, RecursionError):
             got = None
         lconn = L.connect()
         try:
@@ -3935,8 +4008,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
-        except ValueError:
+            got = _said(body or b"{}")
+        except (ValueError, RecursionError):
             got = None
         lconn = L.connect()
         try:
@@ -3993,7 +4066,7 @@ class Handler(BaseHTTPRequestHandler):
             if ctype != "application/json":
                 return self._send(415, b'{"error":"send JSON"}', ".json")
             try:
-                got = json.loads(body or b"{}")
+                got = _said(body or b"{}")
             except ValueError:
                 got = None
             if not isinstance(got, dict):
@@ -5574,7 +5647,7 @@ class Handler(BaseHTTPRequestHandler):
                 # crafted client lands nowhere, because share_pick has no
                 # parameter to receive it.
                 code, out = SOC.share_pick(
-                    conn, who["id"], int(body.get("to") or 0),
+                    conn, who["id"], _int(body.get("to")),
                     str(body.get("sport") or ""), str(body.get("date") or ""),
                     str(body.get("player") or ""),
                     str(body.get("market") or ""),
@@ -5590,7 +5663,7 @@ class Handler(BaseHTTPRequestHandler):
                         for l in (body.get("legs") or [])
                         if isinstance(l, dict)]
                 code, out = SOC.share_parlay(
-                    conn, who["id"], int(body.get("to") or 0),
+                    conn, who["id"], _int(body.get("to")),
                     str(body.get("sport") or ""), str(body.get("date") or ""),
                     legs, str(body.get("note") or ""))
                 return self._send(code, json.dumps(out).encode(), ".json")
@@ -5603,15 +5676,15 @@ class Handler(BaseHTTPRequestHandler):
                                   ".json")
             if path == "request":
                 code, out = SOC.request_send(conn, who["id"],
-                                             int(body.get("to") or 0))
+                                             _int(body.get("to")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "answer-request":
                 code, out = SOC.request_answer(
-                    conn, who["id"], int(body.get("id") or 0),
+                    conn, who["id"], _int(body.get("id")),
                     bool(body.get("accept")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "remove":
-                SOC.friend_remove(conn, who["id"], int(body.get("friend") or 0))
+                SOC.friend_remove(conn, who["id"], _int(body.get("friend")))
                 return self._send(200, b'{"removed":true}', ".json")
             if path == "revoke-invite":
                 SOC.invite_revoke(conn, who["id"])
@@ -5621,12 +5694,12 @@ class Handler(BaseHTTPRequestHandler):
                 # Body text only — dm_send has no parameter through
                 # which a pick field could ride along with the words.
                 code, out = SOC.dm_send(conn, who["id"],
-                                        int(body.get("to") or 0),
+                                        _int(body.get("to")),
                                         str(body.get("body") or ""))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "thread":
                 code, out = SOC.thread(conn, who["id"],
-                                       int(body.get("friend") or 0))
+                                       _int(body.get("friend")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "delete-message":
                 # Hides ONE item from this viewer's threads. Never the
@@ -5634,24 +5707,24 @@ class Handler(BaseHTTPRequestHandler):
                 # why that would be a reach into somebody else's account.
                 code, out = SOC.delete_item(conn, who["id"],
                                             str(body.get("kind") or ""),
-                                            int(body.get("id") or 0))
+                                            _int(body.get("id")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "delete-thread":
                 code, out = SOC.delete_thread(conn, who["id"],
-                                              int(body.get("friend") or 0))
+                                              _int(body.get("friend")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "nickname":
                 # Your private label for a friend — empty clears it. It
                 # is stored against YOUR id only and never shown to the
                 # friend it names.
                 code, out = SOC.nickname_set(conn, who["id"],
-                                             int(body.get("friend") or 0),
+                                             _int(body.get("friend")),
                                              str(body.get("name") or ""))
                 return self._send(code, json.dumps(out).encode(), ".json")
             # "seen", scoped to one conversation when a friend is named.
             friend = body.get("friend")
             SOC.mark_seen(conn, who["id"],
-                          int(friend) if friend else None)
+                          _int(friend) if friend else None)
             return self._send(200, b'{"seen":true}', ".json")
         finally:
             conn.close()
@@ -6788,7 +6861,7 @@ class Handler(BaseHTTPRequestHandler):
             if not who:
                 return self._send(401, b'{"error":"sign in first"}', ".json")
             try:
-                body = json.loads(raw.decode() or "{}")
+                body = _said(raw or b"{}")
             except Exception:                                # noqa: BLE001
                 body = {}
             try:
@@ -6830,7 +6903,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(401,
                     b'{"error":"Sign in first, then redeem your code."}', ".json")
             try:
-                body = json.loads(raw.decode() or "{}")
+                body = _said(raw or b"{}")
             except Exception:                                # noqa: BLE001
                 body = {}
             code = str(body.get("code") or "")
@@ -6885,7 +6958,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "checkout":
                     try:
-                        body = json.loads(raw.decode() or "{}")
+                        body = _said(raw or b"{}")
                     except Exception:                        # noqa: BLE001
                         body = {}
                     # NOT DEFAULTED. `price_for` refuses an unknown plan,
@@ -6958,7 +7031,7 @@ class Handler(BaseHTTPRequestHandler):
                                                 f"{base}/#account")
                     else:
                         try:
-                            body = json.loads(raw.decode() or "{}")
+                            body = _said(raw or b"{}")
                         except Exception:                    # noqa: BLE001
                             body = {}
                         GF.confirm(conn, who["id"], str(body.get("s") or "")[:200])
@@ -7190,6 +7263,24 @@ class Handler(BaseHTTPRequestHandler):
         host = self._client_ip()
         return host in ("127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost")
 
+    def _yahoo_refused(self) -> bool:
+        """True after refusing: a connected Yahoo account is its owner's, so its leagues are read by one of the
+        site's owners signed in, or from this machine. Nothing to guard until one is connected."""
+        from engine.sources import yahoofantasy as yf
+        if not yf.connected() or self._local_only():
+            return False
+        from engine import siteowners as SO
+        conn = _acct().connect()
+        try:
+            who = self._account(conn)
+            if who and SO.is_owner(conn, who["id"]):
+                return False
+        finally:
+            conn.close()
+        self._send(403, b'{"error":"These Yahoo leagues belong to the site\'s owner. Sign in as the owner to read them."}',
+                   ".json")
+        return True
+
     def _yahoo(self, path: str, query: dict):
         from engine.sources import yahoofantasy as yf
         from engine.sources.fetch import DataUnavailable
@@ -7215,6 +7306,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(
                 {"url": yf.authorize_url(cid)}).encode(), ".json")
         if path == "leagues":
+            if self._yahoo_refused():
+                return None
             try:
                 return self._send(200, json.dumps(
                     {"leagues": yf.my_leagues()}).encode(), ".json")
@@ -7239,7 +7332,7 @@ class Handler(BaseHTTPRequestHandler):
         body = {}
         if 0 < length <= 4096:
             try:
-                body = json.loads(self.rfile.read(length)) or {}
+                body = _said(self.rfile.read(length)) or {}
             except Exception:                                # noqa: BLE001
                 body = {}
         elif length > 4096:
@@ -7494,6 +7587,8 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             return self._send(400, b'{"error":"unknown sport"}', ".json")
         if not name.strip():
             return self._send(400, b'{"error":"team is required"}', ".json")
+        if only not in ("", "schedule"):                    # any other word made the whole page and kept none of it
+            return self._send(400, b'{"error":"only is schedule"}', ".json")
         if only:
             # One season's schedule (the Schedule tab's chips): small, never kept.
             answer, mine = self._made(("team", sport, name.strip().lower(), opp.strip().lower(), only, season),
@@ -8215,35 +8310,37 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         recommending and no unsettled edge, so it gives away nothing
         that is still worth money.
 
-        Built in memory rather than streamed: the journal is thousands
-        of rows, not millions, and a half-written download that fails
-        mid-stream is worse than a slow one.
+        Built whole rather than streamed: a half-written download that fails
+        mid-stream is worse than a slow one. And built once in RECEIPTS_KEEP_S
+        however many ask (29 December 2026): every download took 1.9 s of the
+        one processor and 168 MB, from a door anybody may open.
         """
-        try:
+        def made():
             from engine import ledger as L
             conn = L.connect()
-        except Exception:                                    # noqa: BLE001
-            return self._send(503, b"receipts unavailable", ".txt")
+            try:
+                _RECEIPTS.update(z=L.receipts_csv_gz(conn), at=time.time())
+            finally:
+                conn.close()
+            return _RECEIPTS["z"]
+        packed = _RECEIPTS.get("z") if time.time() - _RECEIPTS.get("at", 0) < RECEIPTS_KEEP_S else None
         try:
-            rows = L.receipts(conn)
-        except Exception:                                    # noqa: BLE001
+            if packed is None:
+                packed, mine = self._made(("receipts",), made)
+                if mine is None:
+                    return None                             # the refusal has been sent
+        except Exception as exc:                            # noqa: BLE001
+            sys.stderr.write(f"  receipts: {type(exc).__name__}: {exc}\n")
             return self._send(503, b"receipts unavailable", ".txt")
-        finally:
-            conn.close()
-        buf = io.StringIO()
-        w = csv.DictWriter(buf, fieldnames=list(L.RECEIPT_COLUMNS),
-                           extrasaction="ignore", lineterminator="\n")
-        w.writeheader()
-        for r in rows:
-            w.writerow(r)
-        body = buf.getvalue().encode("utf-8")
         # A filename with the date in it, because a person downloading
         # this twice a month should not end up with receipts(3).csv and
         # no idea which is which.
         stamp = time.strftime("%Y-%m-%d")
-        self._send(200, body, ".csv", headers=[
+        # Every browser takes gzip, so the kept copy goes out as it is.
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        self._send(200, packed if gz else _Unpacked(packed), ".csv", headers=[
             ("Content-Disposition",
-             f'attachment; filename="qellys-receipts-{stamp}.csv"')])
+             f'attachment; filename="qellys-receipts-{stamp}.csv"')] + ([("Content-Encoding", "gzip")] if gz else []))
 
     def do_HEAD(self):
         """Headers only, for anything the static handler would serve.
@@ -8470,7 +8567,8 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             self.send_header("Last-Modified", formatdate(mtime, usegmt=True))
             self.send_header("Access-Control-Expose-Headers", "Last-Modified")
         self.end_headers()
-        self.wfile.write(body)
+        for part in (body if isinstance(body, _Unpacked) else (body,)):
+            self.wfile.write(part)
 
 
 def _lan_ip():
@@ -8506,6 +8604,36 @@ def _lan_ip():
 #: serves every static file, so the only things reaching Python are API
 #: calls, and each is a sqlite read measured in milliseconds.
 MAX_INFLIGHT = max(4, int(os.environ.get("QB_MAX_INFLIGHT", "") or 64))
+
+#: ONE ADDRESS MAY HOLD HALF THE PLACES AT ONCE, NOT ALL OF THEM (29 December 2026). The ceiling counts the crowd and
+#: never whose it is, so one slow caller could leave nobody else a place. Half: a page asks for some twenty things and
+#: each is answered in milliseconds, so a household, a dorm or a phone carrier's shared address is never near 32 at
+#: one moment. This machine itself (the checks, a site run at home) is not counted.
+SHARE_EACH = max(2, MAX_INFLIGHT // 2)
+_SHARE: dict = {}
+_SHARE_LOCK = threading.Lock()
+_BUSY_ONE = b'{"error":"The site is busy for a moment. Try that again in a couple of seconds."}'
+
+
+def _share_take(who: str) -> bool:
+    if who in ("127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"):
+        return True
+    with _SHARE_LOCK:
+        n = _SHARE.get(who, 0)
+        if n >= SHARE_EACH:
+            return False
+        _SHARE[who] = n + 1
+        return True
+
+
+def _share_give(who: str) -> None:
+    with _SHARE_LOCK:
+        n = _SHARE.get(who, 0) - 1
+        if n > 0:
+            _SHARE[who] = n
+        else:
+            _SHARE.pop(who, None)
+
 
 def _busy_response() -> bytes:
     """The 503, assembled so the length is COUNTED rather than typed.

@@ -112,12 +112,15 @@ does not fit. `oob` — Yahoo shows a code to paste — is supported for
 exactly this shape and is the default. A real redirect URI can be passed
 if you ever have one.
 
-*Connecting is loopback-only.* Reading the site is LAN-wide, as it always
-has been. Granting or revoking a third party's access to a Yahoo account
-is not the same class of action, so `/api/yahoo/connect` and
-`/api/yahoo/disconnect` only answer requests from the machine running the
-server. A phone on the same coffee-shop wifi can read your lineup; it
-cannot connect or disconnect your Yahoo account.
+*Connecting is loopback-only.* Granting or revoking a third party's access
+to a Yahoo account is not the same class of action as reading the site, so
+`/api/yahoo/connect` and `/api/yahoo/disconnect` only answer requests from
+the machine running the server.
+
+*Its leagues are the owner's to read* (29 December 2026). The site is on the
+internet now, not a home network, so once an account is connected its league
+list and its league desk answer that machine, or one of the site's owners
+signed in, and nobody else.
 
 *Scoring is mapped by NAME, not by stat id.* Yahoo hands back both — and
 sends **two different names for the same stat** (`name` "Passing Yards",

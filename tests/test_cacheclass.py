@@ -105,6 +105,12 @@ def test_a_prefix_match_is_not_a_pruning_promise():
             f"{name} is classified by the audit and skipped by the pruner"
 
 
+def test_a_fantasy_league_a_visitor_names_is_pruned():
+    """29 December 2026: it escaped the sweep below because the name is made
+    on a line of its own, and nothing ever removed one."""
+    assert "espn_ffl_2026_123.json".startswith(PRUNABLE_CACHE_PREFIXES)
+
+
 def test_the_audit_found_more_than_the_one_name():
     """`nba_box_` was in the list and `wnba_box_` was not — the tell that
     the list was assembled by hand rather than derived."""
