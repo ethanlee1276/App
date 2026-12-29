@@ -116,6 +116,37 @@ def test_a_part_nobody_gave_words_keeps_the_checks():
     assert "Something new broke." in _seen(_card([{"part": "brandnew", "level": "bad", "what": "Something new broke."}]))
 
 
+def test_what_a_row_promises_is_what_the_box_does():
+    """The checker, 29 December 2026: a job that runs once a week was said to run again overnight, a daily pass that also
+    reads last night's games was said to leave tonight's picks alone, and a site that cannot name its version was said to
+    be waiting for changes."""
+    said = lambda part, what, level="warn": _seen(_card([{"part": part, "level": level, "what": what}]))
+    once_a_week = said("weekly.posspread", "The posspread job exited with 1: KeyError.", "bad")
+    assert "overnight" not in once_a_week and "last week’s" not in once_a_week and "a week away" in once_a_week, once_a_week
+    assert "carries on overnight" in said("weekly.deepfit", "The deep refit's round of 2026-12-09 still owes nba after 20 days")
+    assert "a week away" in said("weekly.backupzip", "The backupzip job exited with 1: No space left", "bad")
+    daily = said("chores.daily", "The daily chores last finished 2.0 days ago.", "bad")
+    assert "not affected" not in daily and "last night’s games" in daily, daily
+    assert "are not on yet" in said("commit", "The box runs aaaaaaaa; the branch's head is bbbbbbbb. A push not taken")
+    assert "not on yet" not in said("commit", "The heartbeat does not say which code is running.")
+    unread = said("box", "This check could not read box: KeyError: 'load'")
+    assert "busy" not in unread and "could not be read" in unread and "KeyError" not in unread, unread
+
+
+def test_a_thing_to_watch_never_shares_a_row_with_one_that_is_broken():
+    rows = [{"part": f"weekly.{j}", "level": lv, "what": f"The {j} job exited with 1: x."} for j, lv in (("a", "bad"), ("b", "warn"))]
+    said = _seen(_card(rows))
+    assert said.count("Needs fixing") == 1 and said.count("To watch") == 1, said
+
+
+def test_a_failed_builds_reason_is_not_a_command():
+    i, j = MORE.index("function buildNote("), MORE.index("function buildsCardHTML(")
+    got = _node(MORE[i:j] + "\nconsole.log(JSON.stringify([\"Command '['/usr/bin/python3', 'nba_build.py']' timed out after 180 "
+                "seconds\", \"Command '['/usr/bin/python3', 'nba_build.py']' returned 1\", \"\", \"no games came back\"].map(buildNote)));")
+    assert got[0].startswith("took too long") and got[1].startswith("did not finish"), got
+    assert got[2] == "kept the last good board" and got[3] == "no games came back", got
+
+
 def _verdict(hb, ages_h):
     """The page's first line, with each file built this many hours ago."""
     i, j = MORE.index("const STATUS_BOARDS = ["), MORE.index("async function boardStamp(")

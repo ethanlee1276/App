@@ -4618,7 +4618,9 @@ const PROBLEM_WORDS = {
     : /sweep/.test(p.what) ? ["The last round of updates did not finish. Pages show their last good copy.", MENDS_SOON]
     : ["Nothing on the site has updated{age}: every page is showing its last copy.", "It restarts itself after 90 minutes."],
   heartbeat: () => ["The site has not said how it is doing.", "This page fills in once the next round finishes."],
-  commit: () => ["The newest changes to the site are not on yet. Everything works as it did before them.", "They usually arrive within the hour."],
+  commit: (p) => /does not say/.test(p.what)
+    ? ["The site cannot say which version of itself it is running. Nothing on a page is wrong.", "It is read again at each update."]
+    : ["The newest changes to the site are not on yet. Everything works as it did before them.", "They usually arrive within the hour."],
   step_fail: () => ["The {who} could not be updated; the last good copy is showing.", MENDS_SOON],
   step_s: () => ["The {who} took a long time to update, so other pages were a little late.", "Nothing is missing."],
   disk_free_gb: (p) => p.level === "bad"
@@ -4630,11 +4632,13 @@ const PROBLEM_WORDS = {
     : /schedule/.test(p.what) ? ["The {who} has no games or picks: its schedule could not be read.", MENDS_SOON]
     : ["The {who} could not be updated{age}; the last good copy is showing.", MENDS_SOON],
   "chores.settle": () => ["Finished games are being graded late, so the Record may be behind.", "It picks up where it stopped on its next run."],
-  "chores.daily": () => ["The daily upkeep did not finish. Tonight’s picks are not affected.", "It picks up where it stopped on its next run."],
-  "weekly.backup": () => ["The weekly backup is late or did not finish. The site itself is fine.", MENDS_NOT],
+  "chores.daily": () => ["The daily upkeep did not finish. Picks still post, but some may not count last night’s games yet.", "It picks up where it stopped on its next run."],
+  "weekly.backup": () => ["The weekly backup is late or did not finish. The site itself is fine.", "The next try can be a week away."],
   weekly: (p) => /calibration/.test(p.what)
     ? ["Part of the {who} model has not been tuned to recent games{age}. Picks still post, on the older tuning.", "The weekly tuning tries again overnight."]
-    : ["A weekly job that keeps the models tuned did not finish. Picks still post, on last week’s tuning.", "It runs again overnight."],
+    : /^weekly\.deepfit/.test(p.part)
+      ? ["The weekly tuning of the models did not finish. Picks still post, on the older tuning.", "It carries on overnight."]
+      : ["A weekly upkeep job did not finish. Picks still post.", "It runs again at its next turn, a week away at most."],
   espn_doors: (p) => p.level === "bad"
     ? ["ESPN is refusing the site, so scores, injuries and news may be old.", "It keeps asking."]
     : ["One of ESPN’s two addresses is refusing the site. The other one answers, so nothing is missing.", "Already handled."],
@@ -4658,6 +4662,8 @@ const PROBLEM_WORDS = {
    How long is what the check says ("6.0 days old", "3.2 hours ago"), or the age of the board's own file (`age_h`). */
 function problemSaid(p, boards) {
   const part = String(p.part || ""), dot = part.split("."), head = part.split(/[._]/)[0], what = String(p.what);
+  // a check that could not be read says nothing about its part
+  if (/^This check could not read/.test(what)) return ["One of the site’s checks on itself could not be read. No page is known to be wrong.", "It is read again at each update.", ""];
   const key = [part, /^weekly\.backup/.test(part) ? "weekly.backup" : "", dot[0], head]
     .find((k) => k && Object.prototype.hasOwnProperty.call(PROBLEM_WORDS, k));
   if (!key) return [what, "", ""];
