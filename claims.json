@@ -172,6 +172,7 @@
     "web/js/chat.js"
   ],
   "claude/safer-lines": [
+    "closecheck.py",
     "engine/availability.py",
     "engine/cbbavail.py",
     "engine/chain.py",
@@ -192,7 +193,9 @@
     "engine/restnews.py",
     "engine/saferlines.py",
     "engine/scriptodds.py",
+    "engine/secondlooks.py",
     "injuries_build.py",
+    "lossaudit.py",
     "tests/test_a_basketball_picks_reason_fits_the_bet.py",
     "tests/test_a_college_number_reads_tonights_margin_against_its_clubs_usual.py",
     "tests/test_a_finished_fight_says_how_our_bet_went.py",
@@ -210,6 +213,7 @@
     "tests/test_an_easier_line_did_not_beat_the_close.py",
     "tests/test_an_nba_report_says_who_may_sit_tonight.py",
     "tests/test_college_basketball_reads_the_conferences_reports.py",
+    "tests/test_every_league_can_have_its_own_second_look.py",
     "tests/test_fewer_parlays_where_the_record_says_so.py",
     "tests/test_first_touchdown.py",
     "tests/test_hoops_matchup_read.py",
