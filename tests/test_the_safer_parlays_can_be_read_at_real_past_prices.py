@@ -130,6 +130,42 @@ def test_nothing_is_spent_until_it_is_told_yes():
     assert feed.left == 5000 and "1 game left for another run: the budget was reached" in said, said
 
 
+def test_the_budget_holds_whatever_the_count_of_credits_does():
+    """The count is a file the site writes as it buys: it can be missing, or go up when the month turns over."""
+    _conn, men = _night()
+    keys = sorted(KEY.values())[:2]
+    want = {(f"2026-12-{d}", "WAS@NYG"): {"at": f"2026-12-{d}T18:00:00Z", "keys": keys} for d in range(10, 20)}
+    assert SP.cost(want) == 210
+
+    def buy(feed, budget, state):
+        was = oh.fetch_historical_events, oh.fetch_historical_event_odds, oddsbudget.load, time.sleep
+        oh.fetch_historical_events, oh.fetch_historical_event_odds = feed.events, feed.odds
+        oddsbudget.load, time.sleep = state, lambda s: None
+        try:
+            return SP.buy("nfl", want, [], budget, log=lambda s: None)
+        finally:
+            oh.fetch_historical_events, oh.fetch_historical_event_odds, oddsbudget.load, time.sleep = was
+
+    seen = lambda left: SimpleNamespace(remaining=left, last_seen_iso="2026-12-29T00:00:00")            # noqa: E731
+    feed = Feed(men)
+    got, said, missed = buy(feed, 100, lambda *a, **k: seen(feed.left))
+    assert (len(got), said, 5000 - feed.left) == (4, 84, 84), (len(got), said, feed.left)
+    # No count to read: nothing is bought, and it says why.
+    feed = Feed(men)
+    got, said, missed = buy(feed, 100, lambda *a, **k: SimpleNamespace(remaining=0, last_seen_iso=""))
+    assert not got and feed.left == 5000 and "could not be read" in next(iter(missed)), (missed, feed.left)
+    # …with no budget to keep, it goes ahead: the whole was said and answered yes to.
+    feed = Feed(men)
+    assert len(buy(feed, 0, lambda *a, **k: SimpleNamespace(remaining=0, last_seen_iso=""))[0]) == 10
+    # The month turns over after the second game: what was spent before it still counts.
+    feed = Feed(men)
+    got, said, missed = buy(feed, 100, lambda *a, **k: seen(feed.left + (20000 if feed.left < 4960 else 0)))
+    assert 63 <= 5000 - feed.left <= 105 and len(got) < 6, (len(got), said, 5000 - feed.left)
+    # The first game of a day carries that day's list too, and a budget one short of the two stops before it.
+    feed = Feed(men)
+    assert not buy(feed, 20, lambda *a, **k: seen(feed.left))[0] and feed.left == 5000
+
+
 def test_the_safer_ones_are_the_pages_own_rule_on_those_prices():
     conn, men = _night()
     tix = SP.tickets(conn, "nfl", "2020-01-01")
