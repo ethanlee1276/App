@@ -15,6 +15,7 @@
 
 const RACE_FILES = { nfl: "nfl_race.json", cfb: "cfp_race.json", nba: "nba_cup.json", cbb: "ncaa_race.json",
                      nhl: "nhl_race.json" };
+const RACE_ON = { nfl: "NFL playoffs", cfb: "College Football Playoff" };     // once its bracket is set it is not a race
 const RACE_TITLES = { nfl: "NFL playoff race", cfb: "College Football Playoff race", nba: "NBA Cup",
                       cbb: "NCAA tournament", nhl: "NHL playoff race" };
 
@@ -32,6 +33,11 @@ function rcPct(x) {
 function rcDay(iso) {
   const s = String(iso || "").slice(0, 10);
   return (typeof formatGameDate === "function" && formatGameDate(s)) || s;
+}
+/* "Jan 17", where two or three days share a line. */
+function rcShortDay(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 }
 
 async function rcLoad(name) {
@@ -112,7 +118,41 @@ function rcGo(host, team) {
   void row.offsetWidth;
   row.classList.add("rc-lit");
 }
+/* A division under a club's name: hockey's longest by the league's own short word, since "Metropolitan" is cut on a
+   phone and a tablet. */
+function rcDiv(name) { return name === "Metropolitan" ? "Metro" : String(name || ""); }
+/* A NAME IS WHOLE OR IT IS THE CLUB'S LETTERS (29 December 2026: "Seahawk…", "SE… 41", "Golden K…" on a laptop). What
+   fits hangs on the screen, the score beside it and the name itself, so it is measured on the page: a name that is cut
+   loses its star, then is set smaller, twice, then gives way to its letters, and letters that are cut lose the seed
+   (race.css): one step at a time, for every tile at once. Again when the bracket's width changes, and once when the
+   fonts are in. */
+const RC_FIT = ["rc-bk-lean", "rc-bk-snug", "rc-bk-small", "rc-bk-short", "rc-bk-bare"];
+function rcFitNames(host) {
+  const names = [...host.querySelectorAll(".rc-bk-side[data-rc-go] .rc-bk-who b")];
+  names.forEach((b) => b.closest(".rc-bk-side").classList.remove(...RC_FIT));
+  let cut = names;
+  RC_FIT.forEach((step) => {
+    // by its pieces' own edges: a cut of under a pixel still ends a name in dots, and scrollWidth rounds it away
+    cut = cut.filter((b) => Math.max(...[...b.children].map((x) => x.getBoundingClientRect().right)) > b.getBoundingClientRect().right);
+    cut.forEach((b) => b.closest(".rc-bk-side").classList.add(step));
+  });
+}
+function rcFitOn(host) {
+  const bracket = host.querySelector(".rc-bk-wrap");
+  if (!bracket) return;
+  rcFitNames(host);
+  if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => rcFitNames(host));
+  if (typeof ResizeObserver !== "function") return;
+  let wide = bracket.clientWidth;
+  new ResizeObserver(() => {
+    if (bracket.clientWidth === wide) return;
+    wide = bracket.clientWidth;
+    rcFitNames(host);
+  }).observe(bracket);
+}
+
 function rcWire(host) {
+  rcFitOn(host);
   host.querySelectorAll("[data-rc-go]").forEach((b) => {
     if (!rcRowOf(host, b.dataset.rcGo)) b.disabled = true;
     else b.addEventListener("click", () => rcGo(host, b.dataset.rcGo));
@@ -177,6 +217,7 @@ async function renderRace() {
     rcWire(host);
     return;
   }
+  if (title && (d.bracket || {}).set && RACE_ON[sport]) title.childNodes[0].nodeValue = `${RACE_ON[sport]} `;
   if (sub) sub.textContent = sport === "cbb"
     ? ((d.bracket || {}).set
       ? `— the 68 the committee named. Our ratings play the bracket out ${Number(d.sims || 0).toLocaleString()} times.`
@@ -184,7 +225,8 @@ async function renderRace() {
     : sport === "nba"
     ? `— the groups, the differential tiebreaker and our chances, ${Number(d.sims || 0).toLocaleString()} tournaments played out.`
     : sport === "nfl"
-      ? `— 14 teams, 7 a conference. Our ratings play the rest of the season ${Number(d.sims || 0).toLocaleString()} times.`
+      ? ((d.bracket || {}).champion ? "— the fourteen, and how it went."
+        : `— 14 teams, 7 a conference. Our ratings play the ${(d.bracket || {}).set ? "playoffs out" : "rest of the season"} ${Number(d.sims || 0).toLocaleString()} times.`)
       : (d.bracket || {}).set
         ? `— the twelve the committee named. Our game model plays the playoff out ${Number(d.sims || 0).toLocaleString()} times.`
         : `— 12 teams. Our game model plays the rest of the season ${Number(d.sims || 0).toLocaleString()} times.`;
@@ -209,7 +251,7 @@ async function renderRace() {
 function rcBkSide(sport, s) {
   const meta = s && s.meta ? `<small>${escapeHtml(s.meta)}${s.why ? `<span class="rc-bk-why"> · ${escapeHtml(s.why)}</span>` : ""}</small>` : "";
   if (!s || !s.team) {
-    const tbd = escapeHtml((s && s.tbd) || "To be decided");
+    const tbd = escapeHtml((s && s.tbd) || "To be decided").replace(/ v /g, "\u00a0v\u00a0");   // no line ends inside "2 v 3"
     return `<div class="rc-bk-side rc-bk-tbd"><i class="rc-bk-dot" aria-hidden="true"></i><span class="rc-bk-who"><b>${
       s && s.ab ? `<span class="rc-bk-nm">${tbd}</span><span class="rc-bk-ab" aria-hidden="true">${escapeHtml(s.ab)}</span>` : tbd}</b>${meta}</span></div>`;
   }
@@ -239,7 +281,7 @@ function rcKoGame(sport, d, g, tbd, nm, where) {
   const side = (team, seed, score, i) => (team
     ? { team, seed, name: nm(team), score, won: g.done ? g.winner === team : null, p: line ? (i ? 1 - line.p_home : line.p_home) : null }
     : { tbd: tbd[i] || "To be decided" });
-  const note = (g.done ? `<b class="rc-bk-fin">Final</b> ` : "")
+  const note = (g.done ? `<b class="rc-bk-fin">${g.overtime ? "Final, OT" : "Final"}</b> ` : "")
     + [g.date ? rcDay(g.date) : "", where].filter(Boolean).map((x) => `<span>${escapeHtml(x)}</span>`).join(" ");
   return { done: !!g.done, note, sides: [side(g.home, g.home_seed, g.home_score, 0), side(g.away, g.away_seed, g.away_score, 1)] };
 }
@@ -300,6 +342,32 @@ function cfpBracketHTML(d) {
     ${rcHalvesHTML("cfb", "The College Football Playoff if it started today", [half([1, 4]), half([2, 3])], fin, {})}
     <p class="rc-note">The top four seeds wait out the first round; 5 through 12 play it on the better seed’s campus,
       and the quarterfinals on are in the bowls.${out ? ` First four out: ${out}.` : ""}</p>`;
+}
+
+/* A PLAYOFF UNDER WAY, shared by college football's and the NFL's. Every club still in it, best chance first: its
+   chance to win it all beside its chance to reach each round somebody has yet to reach. `left` is [{team, seed, name,
+   record}], `cols` [chance's key, heading]. */
+function rcReachHTML(sport, left, ch, cols, title, nm) {
+  const open = cols.filter(([k]) => left.some((x) => ((ch[x.team] || {})[k] || 0) < 1));
+  const cell = (p) => `<span class="rc-sv"><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
+  return `<div class="section-title">Our chances
+        <span class="sub">— every team still in it, with every result so far kept.</span></div>
+      <div class="rc-cq"><div class="rc-duo rc-even">${rcTitleHTML(sport, Object.fromEntries(left.map((x) => [x.team, ch[x.team] || {}])), title, nm)}${
+        open.length ? `<div class="rc-card rc-flush rc-race rc-wake${open.length > 2 ? " rc-sn3" : ""}" style="--n:${open.length}">
+        <div class="rc-row rc-sn rc-head"><span>To reach the</span>${open.map(([, label]) => `<span>${label}</span>`).join("")}</div>
+        ${left.map((x) => {
+          const c = ch[x.team] || {};
+          return `<div class="rc-row rc-sn" data-rc-row="${escapeHtml(x.team)}" style="${rcTone(x.team)}"><span class="rc-who">${teamMarkIn(sport, x.team, 26)}<span><b><i class="rc-bk-seed">${x.seed}</i>${
+            escapeHtml(x.name || x.team)}</b><small>${escapeHtml(x.record || "")}</small></span></span>${open.map(([k]) => cell(c[k])).join("")}</div>`;
+        }).join("")}
+      </div>` : ""}</div></div>`;
+}
+/* The field, a tile a club: its seed, its record, how it got in (`bid`), and how it ended (`end(team)`: "" while it has
+   not). `rowed(team)`: the tile is where a press on the bracket goes, when no table above has the club. */
+function rcFieldHTML(sport, seeds, gone, end, rowed) {
+  return `<ol class="rc-tw">${seeds.map((x) => `<li class="rc-tw-t${gone(x.team) ? " rc-gone" : ""}" style="${rcTone(x.team)}"${
+      rowed(x.team) ? ` data-rc-row="${escapeHtml(x.team)}"` : ""}>${teamMarkIn(sport, x.team, 30)}<span><b><i class="rc-bk-seed">${x.seed}</i>${escapeHtml(x.name || x.team)}</b><small>${
+      escapeHtml(x.record || "")} · ${escapeHtml(x.bid || "")}</small>${end(x.team) ? `<small>${escapeHtml(end(x.team))}</small>` : ""}</span></li>`).join("")}</ol>`;
 }
 
 const RC_CFB_CONF = (c) => (c === "FBS Independents" ? "Independent" : c || "");
@@ -415,32 +483,19 @@ function cfpPlayoffHTML(d, locked) {
   // Our chances: the teams still in it, and only the rounds somebody has yet to reach.
   const ch = d.chances || {};
   const left = seeds.filter((x) => !fell[x.team]).sort((x, y) => ((ch[y.team] || {}).title || 0) - ((ch[x.team] || {}).title || 0));
-  const cols = [["quarterfinals", "Quarter&shy;finals"], ["semifinals", "Semi&shy;finals"], ["final", "Title game"]]
-    .filter(([k]) => left.some((x) => ((ch[x.team] || {})[k] || 0) < 1));
-  const cell = (p) => `<span class="rc-sv"><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
+  const cols = [["quarterfinals", "Quarter&shy;finals"], ["semifinals", "Semi&shy;finals"], ["final", "Title game"]];
   const odds = b.champion ? "" : locked ? memberLockHTML("Our chances are for members",
       "Each team’s chance to reach the quarterfinals, the semifinals and the title game and to win it all — and our line on every playoff game still to play.")
-    : `<div class="section-title">Our chances
-        <span class="sub">— every team still in it, with every result so far kept.</span></div>
-      <div class="rc-cq"><div class="rc-duo rc-even">${rcTitleHTML("cfb", Object.fromEntries(left.map((x) => [x.team, ch[x.team] || {}])), "To win it all", nm)}${
-        cols.length ? `<div class="rc-card rc-flush rc-race rc-wake${cols.length > 2 ? " rc-sn3" : ""}" style="--n:${cols.length}">
-        <div class="rc-row rc-sn rc-head"><span>To reach the</span>${cols.map(([, label]) => `<span>${label}</span>`).join("")}</div>
-        ${left.map((x) => {
-          const c = ch[x.team] || {};
-          return `<div class="rc-row rc-sn" data-rc-row="${escapeHtml(x.team)}" style="${rcTone(x.team)}"><span class="rc-who">${teamMarkIn("cfb", x.team, 26)}<span><b><i class="rc-bk-seed">${x.seed}</i>${
-            escapeHtml(x.name || x.team)}</b><small>${escapeHtml(x.record || "")}</small></span></span>${cols.map(([k]) => cell(c[k])).join("")}</div>`;
-        }).join("")}
-      </div>` : ""}</div></div>`;
+    : rcReachHTML("cfb", left, ch, cols, "To win it all", nm);
   return `${b.champion ? `<div class="rc-card rc-champ">${rcCupSVG()}${teamMarkIn("cfb", b.champion, 34)}<b>${escapeHtml(nm(b.champion))} win the national championship</b></div>` : ""}
     <div class="section-title">The College Football Playoff
       <span class="sub">— the committee’s twelve: the first round on campus, the rest in the bowls.</span></div>
     ${rcHalvesHTML("cfb", "The College Football Playoff", [half(0, 3, sf[0], "the 1 and 4 seeds’ side"), half(1, 2, sf[1], "the 2 and 3 seeds’ side")], fin, d)}
     ${odds}
     <div class="section-title">The twelve
-      <span class="sub">— how each got in${Object.keys(fell).length ? ", and who is still playing" : ""}.</span></div>
-    <div class="rc-cq"><ol class="rc-tw">${seeds.map((x) => `<li class="rc-tw-t${fell[x.team] ? " rc-gone" : ""}" style="${rcTone(x.team)}"${
-      locked || fell[x.team] || b.champion ? ` data-rc-row="${escapeHtml(x.team)}"` : ""}>${teamMarkIn("cfb", x.team, 30)}<span><b><i class="rc-bk-seed">${x.seed}</i>${escapeHtml(x.name || x.team)}</b><small>${
-      escapeHtml(x.record || "")} · ${escapeHtml(x.bid || "")}</small>${fell[x.team] ? `<small>Out in ${ROUND[fell[x.team]] || "the playoff"}</small>` : ""}</span></li>`).join("")}</ol></div>
+      <span class="sub">— how each got in${b.champion ? ", and how far it went" : Object.keys(fell).length ? ", and who is still playing" : ""}.</span></div>
+    <div class="rc-cq">${rcFieldHTML("cfb", seeds, (t) => fell[t], (t) => (fell[t] ? `Out in ${ROUND[fell[t]] || "the playoff"}` : t === b.champion ? "Won the title" : ""),
+      (t) => locked || fell[t] || b.champion)}</div>
     ${cfpStandingsHTML(d)}
     ${d.generated_at ? `<p class="rc-note">Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.</p>` : ""}`;
 }
@@ -491,11 +546,20 @@ function rcNflName(t) { return (typeof teamNameIn === "function" && teamNameIn("
 function rcFollows(sport, team) {
   return !!team && typeof isFavTeam === "function" && isFavTeam(team, sport);
 }
+/* The NFL clubs a reader follows, a line each: `say(team)` is what is said after its name, [words, a bar's share], or
+   nothing. */
+function rcNflFollowed(say) {
+  const rows = (typeof settings === "function" ? settings().teams || [] : [])
+    .filter((k) => String(k).startsWith("nfl:")).map((k) => String(k).slice(4)).map((team) => {
+      const [said, share] = say(team) || [];
+      return said ? `<li>${teamMarkIn("nfl", team, 30)}<span><b>${escapeHtml(rcNflName(team))}</b>: ${said}${
+        share != null ? rcBar(share, team) : ""}</span></li>` : "";
+    }).filter(Boolean);
+  return rows.length ? `<div class="rc-card rc-mine"><b>Your teams</b><ul class="rc-mine-list">${rows.join("")}</ul></div>` : "";
+}
 function rcNflMineHTML(d) {
-  const mine = (typeof settings === "function" ? settings().teams || [] : [])
-    .filter((k) => String(k).startsWith("nfl:")).map((k) => String(k).slice(4));
   const t = d.today || {};
-  const rows = mine.map((team) => {
+  return rcNflFollowed((team) => {
     let where = "";
     for (const c of RC_NFL_CONFS) {
       const s = ((t[c] || {}).seeds || []).find((x) => x.team === team);
@@ -507,11 +571,9 @@ function rcNflMineHTML(d) {
     }
     const ch = ((d.chances || {})[team] || {}).playoffs, state = rcStateOf(d, team);
     const odds = state ? `, ${RC_SAID[state]}` : ch != null ? `, ${rcPct(ch)} to make the playoffs` : "";
-    const said = state === "out" ? RC_SAID.out : `${escapeHtml(where || "outside the race today")}${odds}`;
-    return where || odds ? `<li>${teamMarkIn("nfl", team, 30)}<span><b>${escapeHtml(rcNflName(team))}</b>: ${
-      said}${ch != null && state !== "out" ? rcBar(ch, team) : ""}</span></li>` : "";
-  }).filter(Boolean);
-  return rows.length ? `<div class="rc-card rc-mine"><b>Your teams</b><ul class="rc-mine-list">${rows.join("")}</ul></div>` : "";
+    if (!where && !odds) return null;
+    return state === "out" ? [RC_SAID.out] : [`${escapeHtml(where || "outside the race today")}${odds}`, ch];
+  });
 }
 function rcNflSeedSide(s, d) {
   if (!s) return { tbd: "Seed open" };
@@ -603,15 +665,96 @@ function rcNflSeedsHTML(d) {
     ${hunt}`;
 }
 
+/* WHAT CLINCHES THIS WEEK (29 December 2026): for each club the coming week can settle a place for, the results that
+   do it, a plain sentence to a place ("The Broncos take the AFC West with a win, or a Chiefs loss"). The engine proves
+   each one over every way the rest of the season can go (nflrace.clinching), so they are facts and every reader gets
+   them; a club it could not settle is not named. */
+const RC_PRIZE = {
+  top: (r) => `<em class="rc-cl-won">take the ${escapeHtml(r.conference || "")}’s top seed</em>`,
+  division: (r) => `<em class="rc-cl-won">take the ${escapeHtml(r.division || "division")}</em>`,
+  in: () => `<em class="rc-cl-in">are in</em>`,
+  out: () => `<em class="rc-cl-out">are out</em>`,
+};
+/* "a", "a and b", "a, b and c". */
+function rcListed(xs, word) {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${word} ${xs[xs.length - 1]}`;
+}
+/* One way to it, as its pieces: the club's own game, then the others that have to be lost and won. */
+function rcWayBits(w, me) {
+  const club = (t) => `<span class="rc-cl-t">${teamMarkIn("nfl", t, 16)}${escapeHtml(rcNflName(t))}</span>`;
+  const an = (t) => `${/^[AEIOU]/.test(rcNflName(t)) ? "an" : "a"} ${club(t)}`;
+  const the = (rs, word) => rcListed(rs.map((r) => `the ${club(r.team)}`), word);
+  const all = (w.all || []).filter((r) => r.tie !== false), others = all.filter((r) => r.team !== me);
+  const bits = all.filter((r) => r.team === me).map((r) => `a ${r.win ? "win" : "loss"}${
+    r.vs ? ` ${r.win ? "over" : "to"} the ${club(r.opp)}` : ""}`);
+  [false, true].forEach((win) => {
+    const some = others.filter((r) => r.win === win && !r.vs);
+    if (some.length === 1) bits.push(`${an(some[0].team)} ${win ? "win" : "loss"}`);
+    else if (some.length) bits.push(`${win ? "wins" : "losses"} by ${the(some, "and")}`);
+  });
+  others.filter((r) => r.vs).forEach((r) => bits.push(`${an(r.team)} ${r.win ? "win over" : "loss to"} the ${club(r.opp)}`));
+  if ((w.any || []).length) bits.push(`a ${w.any[0].win ? "win" : "loss"} by ${the(w.any, "or")}`);
+  const even = (w.all || []).filter((r) => r.tie === false), level = even.map((r) => ` (if ${club(r.team)} at ${club(r.opp)} is not a tie)`);
+  if (!bits.length) return [`unless ${rcListed(even.map((r) => `the ${club(r.team)} and the ${club(r.opp)} tie`), "or")}`, false, true];
+  return [rcListed(bits, "and") + level.join(""), bits.length < 2 && !level.length];
+}
+function rcNflClinchHTML(d) {
+  const rows = ((d.clinch || {}).rows || []).filter((r) => (r.ways || []).length && RC_PRIZE[r.prize]);
+  if (!rows.length) return "";
+  const of = {};
+  (d.teams || []).forEach((r) => { of[r.team] = r; });
+  const said = (r, first) => {
+    const ways = r.ways.map((w) => rcWayBits(w, r.team));
+    // Single results read as a list; a way of more than one result keeps its own "or".
+    const short = ways.every(([, one]) => one), last = ways.length - 1;
+    return `<p>${first ? `<b>The ${escapeHtml(rcNflName(r.team))}</b>` : "They"} ${RC_PRIZE[r.prize](of[r.team] || {})} ${
+      (ways.find((x) => x[2]) || [`with ${ways.map(([x], i) => (i && (!short || i === last) ? `or ${x}` : x)).join(", ")}`])[0]}.</p>`;
+  };
+  const confs = RC_NFL_CONFS.map((c) => {
+    const mine = rows.filter((r) => (of[r.team] || {}).conference === c), teams = [...new Set(mine.map((r) => r.team))];
+    return teams.length ? `<section class="rc-card rc-flush rc-cl" aria-label="What clinches this week in the ${c}"><div class="rc-conf-h">${c}</div>
+      <ul class="rc-cl-l">${teams.map((t) => `<li style="${rcTone(t)}"><button type="button" class="rc-cl-m" data-rc-go="${escapeHtml(t)}" title="${
+        escapeHtml(rcNflName(t))}">${teamMarkIn("nfl", t, 34)}</button><div>${
+        mine.filter((r) => r.team === t).map((r, i) => said(r, !i)).join("")}</div></li>`).join("")}</ul></section>` : "";
+  }).join("");
+  return `<div class="section-title">What clinches this week
+      <span class="sub">— week ${escapeHtml(String((d.clinch || {}).week || ""))}’s results that settle a place, whatever else happens.</span></div>
+    <div class="rc-cq"><div class="rc-cls">${confs}</div></div>
+    <p class="rc-note">Each is proved over every way the rest of the season can go. Ties are not counted${
+      rows.some((r) => r.more) ? ", and a club with more ways than fit is shown its shortest" : ""}.</p>`;
+}
+
+/* ON A CLUB'S ROW, THE DAY ITS PLACE CAN BE SETTLED (29 December 2026): "Can clinch Sunday", off the same proved ways as
+   the list above, which says how. Its own win comes before anybody else's help, and the most that win can bring; a club
+   that can only fall out says that. The day is the last of that way's games. */
+const RC_WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function rcNflSoonHTML(d, team) {
+  const rank = ["top", "division", "in", "out"];
+  const best = ((d.clinch || {}).rows || []).filter((r) => r.team === team && rank.includes(r.prize)).flatMap((r) => (r.ways || []).map((w) => {
+    const all = w.all || [], one = (w.any || []).map((x) => x.date).sort().slice(0, 1);      // any one of them will do
+    return { prize: r.prize, own: all.some((x) => x.team === team && x.tie !== false), n: all.length + one.length,
+             day: all.map((x) => x.date).concat(one).sort().pop() };
+  })).sort((x, y) => (x.prize === "out") - (y.prize === "out") || y.own - x.own || x.n - y.n || rank.indexOf(x.prize) - rank.indexOf(y.prize))[0];
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((best || {}).day || "");
+  if (!m) return "";
+  const day = RC_WEEKDAY[new Date(+m[1], +m[2] - 1, +m[3]).getDay()], club = (d.teams || []).find((x) => x.team === team) || {};
+  const said = best.prize === "out" ? (best.own && best.n === 1 ? "Out with a loss" : "Could be out")
+    : best.prize === "top" ? "Can take the 1 seed"
+    : best.prize === "division" && ((d.settled || {})[team] || {}).in ? `Can win the ${String(club.division || "division").replace(/^(AFC|NFC)\s+/, "")}`
+    : "Can clinch";
+  return `<small class="rc-soon">${escapeHtml(said)} ${day}</small>`;
+}
+
 /* A CLUB'S CHANCE AT EACH SEED (2026-12-28): seven cells, 1 to 7, each as bright as its chance; seeds 1 to 4 are
    the division winners' and 5 to 7 the wild cards', so one strip says the division, the bye and the place at once.
-   The numbers are printed where a cell has room for them, and read out in full. */
+   The numbers are printed where a cell has room for them, and read out in full; a cell steps up at one half, where its
+   number changes to the dark ink, so the number reads on every shade. */
 function rcSeedsHTML(seeds) {
   const ps = seeds || [];
   if (ps.length !== 7) return `<span class="rc-seeds"></span>`;
   const said = ps.map((p, i) => (p > 0 ? `${i + 1} seed ${rcPct(p)}` : "")).filter(Boolean).join(", ");
   return `<span class="rc-seeds" role="img" aria-label="Chance of each seed: ${said || "none"}">${ps.map((p) =>
-    `<i class="${p >= 0.5 ? "rc-hi" : ""}" style="--p:${p > 0 ? (0.14 + 0.86 * Math.min(1, p)).toFixed(3) : 0}">${
+    `<i class="${p >= 0.5 ? "rc-hi" : ""}" style="--p:${p > 0 ? (p < 0.5 ? 0.12 + 0.74 * p : 0.2 + 0.8 * Math.min(1, p)).toFixed(3) : 0}">${
       p >= 0.005 ? `<b>${p < 1 ? Math.min(99, Math.round(p * 100)) : 100}</b>` : ""}</i>`).join("")}</span>`;
 }
 
@@ -637,7 +780,7 @@ function rcNflTeamsHTML(d, c) {
           <span class="rc-who">${teamMarkIn("nfl", r.team, 26)}<span><b>${escapeHtml(rcNflName(r.team))}</b>
             <small>${escapeHtml(r.record)}${state === "division" ? ` <em class="rc-st rc-st-gold">Won <span class="rc-dv">the </span>${escapeHtml(div(r))}</em>`
               : state ? `<span class="rc-dv"> · ${escapeHtml(div(r))}</span> <em class="rc-st${state === "top" ? " rc-st-gold" : ""}">${RC_STATE[state]}</em>`
-              : ` · ${escapeHtml(div(r))}`}</small></span></span>
+              : ` · ${escapeHtml(div(r))}`}</small>${rcNflSoonHTML(d, r.team)}</span></span>
           ${rcSeedsHTML(x.seeds)}
           <span class="rc-p rc-lead${x.playoffs >= 1 ? " rc-sure" : ""}">${x.playoffs >= 1 ? "In" : rcPct(x.playoffs)}</span></summary>
         <div class="rc-games">
@@ -705,14 +848,14 @@ function rcNflStandingsHTML(d) {
   if (!divs.length) return "";
   const more = "Show division and conference records";
   return `<div class="section-title">The divisions
-      <span class="sub">— in tiebreaker order; the leader of each takes a top-four seed.</span></div>
+      <span class="sub">— ${(d.bracket || {}).set ? "how they finished; the winner of each took a top-four seed." : "in tiebreaker order; the leader of each takes a top-four seed."}</span></div>
     <div class="rc-cq"><div class="rc-divs">${divs.map((k) => `<div class="rc-card rc-flush">
       <div class="rc-conf-h">${escapeHtml(k)}</div>
       <div class="rc-row rc-drow rc-head"><span>Team</span><span>W-L</span><span class="rc-x">Div</span><span class="rc-x">Conf</span><span class="rc-x">Diff</span></div>
       ${st[k].map((r, i) => {
         const diff = (r.pf || 0) - (r.pa || 0), state = rcStateOf(d, r.team);
         return `<div class="rc-row rc-drow${i === 0 ? " rc-first" : ""}${state === "out" ? " rc-gone" : ""}" data-rc-row="${escapeHtml(r.team)}" style="${rcTone(r.team)}"><span class="rc-who"><span class="rc-bk-mark">${
-          teamMarkIn("nfl", r.team, 20)}${rcTick(state)}</span><span>${escapeHtml(rcNflName(r.team))}</span></span>
+          teamMarkIn("nfl", r.team, 20)}${rcTick(state)}</span><span>${escapeHtml(rcNflName(r.team))}${rcNflSoonHTML(d, r.team)}</span></span>
           <span class="rc-p">${escapeHtml(r.record)}</span><span class="rc-p rc-x">${escapeHtml(r.div)}</span>
           <span class="rc-p rc-x">${escapeHtml(r.conf)}</span>
           <span class="rc-p rc-x rc-pd ${diff > 0 ? "pos" : diff < 0 ? "neg" : ""}">${diff > 0 ? "+" : ""}${diff}</span></div>`;
@@ -720,13 +863,106 @@ function rcNflStandingsHTML(d) {
     <button type="button" class="rc-full-b" data-rc-full="${more}" aria-expanded="false">${more}</button></div>`;
 }
 
+/* THE PLAYOFFS THEMSELVES, FROM THE LAST REGULAR GAME ON (engine/nflrace.playoffs, 29 December 2026; the owner: "Make
+   the playoff charts look better ... better graphics"). The same bracket with its results in it: each score big and the
+   loser faded, the winner on into its next game as soon as that is certain, the Super Bowl last and its champion over
+   the page. The divisional round is reseeded, so a side not settled yet says who it can still be and never guesses. The
+   results are every reader's; our line on each game to come and each club's chance to reach each round are members'. */
+const RC_NFL_ROUND = { wild_card: "the Wild Card round", divisional: "the divisional round", championship: "the conference title game", super_bowl: "the Super Bowl" };
+function nflPlayoffHTML(d, locked) {
+  const b = d.bracket || {}, t = d.today || {}, ch = d.chances || {}, sb = b.super_bowl || {}, nm = rcNflName;
+  const confs = RC_NFL_CONFS.map((c) => ({ c, wc: [], divisional: [], championship: {}, ...(b[c] || {}) }));
+  const games = [...confs.flatMap((x) => x.wild_card || []), ...confs.flatMap((x) => x.divisional), ...confs.map((x) => x.championship), sb];
+  const seeds = RC_NFL_CONFS.flatMap((c) => ((t[c] || {}).seeds || []).map((x) => ({ ...x, conf: c, name: nm(x.team),
+    bid: String(x.why || "").replace(/^(AFC|NFC) (\w+) winner$/, "Won the $1 $2") })));
+  // A game's day; until it has one, its round's: "Jan 23 or Jan 24", and three of them as a span.
+  const when = (g) => {
+    const days = g.date ? [] : ((b.nights || {})[g.round] || []).map(rcShortDay);
+    return g.date ? rcDay(g.date) : days.length > 2 ? `${days[0]} to ${days[days.length - 1]}` : days.join(" or ");
+  };
+  // Who an open side can still be: one game's winner, or either of two seeds; more than that is the round's own words.
+  const open = (g, may, words) => {
+    if (may.length !== 2) return words;
+    const from = games.find((x) => !x.done && x.conference === g.conference && x.home_seed && x.away_seed
+      && Math.min(x.home_seed, x.away_seed) === may[0] && Math.max(x.home_seed, x.away_seed) === may[1]);
+    return from ? `Winner of ${may[0]} v ${may[1]}` : `The ${may[0]} or ${may[1]}\u00a0seed`;
+  };
+  const game = (g, words) => rcKoGame("nfl", d, g, [open(g, g.home_may || [], words[0]), open(g, g.away_may || [], words[1])], nm,
+    [g.date ? "" : when(g), g.site].filter(Boolean).join(" · "));
+  const conf = (x) => {
+    const top = ((t[x.c] || {}).seeds || [])[0] || {};
+    const wc = (x.wild_card || []).map((g) => game(g, ["", ""]));
+    return `<section class="rc-bk-conf rc-bk-${x.c === "AFC" ? "l" : "r"}" aria-label="${escapeHtml(`The ${x.c}’s playoffs`)}">
+      <div class="rc-bk-k">${x.c}</div>${rcBkRoundsHTML("nfl", [
+        { title: "Wild Card", groups: [[{ sides: [{ team: top.team, seed: top.seed, name: nm(top.team) }, { tbd: "Bye", meta: "rests this round" }] }, wc[0] || {}],
+          wc.slice(1)] },
+        { title: "Divisional", groups: [[game(x.divisional[0] || {}, ["The 1 seed", "Lowest seed left"]),
+          game(x.divisional[1] || {}, ["Wild Card winner", "Wild Card winner"])]] },
+        { title: "Title game", groups: [[game(x.championship, ["Divisional winner", "Divisional winner"])]] },
+      ], x.c === "NFC")}</section>`;
+  };
+
+  // Where each club stands: out in the round it lost, or in its next game.
+  const fell = {}, next = {};
+  games.forEach((g) => {
+    if (g.done) fell[g.winner === g.home ? g.away : g.home] = g;
+    else [g.home, g.away].forEach((x) => { if (x && !next[x]) next[x] = g; });
+  });
+  const left = seeds.filter((x) => !fell[x.team]).sort((x, y) => ((ch[y.team] || {}).title || 0) - ((ch[x.team] || {}).title || 0));
+  const mine = rcNflFollowed((team) => {
+    const s = seeds.find((x) => x.team === team), was = fell[team], g = next[team];
+    if (!s) {
+      const r = (d.teams || []).find((x) => x.team === team);
+      return r ? [`missed the playoffs at ${escapeHtml(r.record)}`] : null;
+    }
+    if (team === b.champion) return ["won the Super Bowl"];
+    if (was) {
+      const [us, them] = was.home === team ? [was.home_score, was.away_score] : [was.away_score, was.home_score];
+      return [`out in ${RC_NFL_ROUND[was.round]}, ${them}–${us} to the ${escapeHtml(nm(was.winner))}`];
+    }
+    const opp = g && (g.home === team ? g.away : g.home), title = (ch[team] || {}).title;
+    const to = !g ? `the ${s.conf}’s ${s.seed} seed` : opp
+      ? `${g.neutral ? `the ${escapeHtml(nm(opp))} in the Super Bowl` : `${g.home === team ? "home to" : "at"} the ${escapeHtml(nm(opp))} in ${RC_NFL_ROUND[g.round]}`} (${escapeHtml(when(g))})`
+      : `through to ${RC_NFL_ROUND[g.round]} (${escapeHtml(when(g))})`;
+    return [`${to}${title != null ? `, ${rcPct(title)} to win the Super Bowl` : ""}`, title];
+  });
+  const played = games.filter((g) => g.done).length, on = games.find((g) => !g.done);
+  const odds = b.champion ? "" : locked ? memberLockHTML("Our chances are for members",
+      "Each club’s chance to reach the divisional round, its conference title game and the Super Bowl and to win it, and our line on every playoff game still to play.")
+    : rcReachHTML("nfl", left, ch, [["divisional", "Divi&shy;sional"], ["championship", "Conf title"], ["conference", "Super Bowl"]], "To win the Super Bowl", nm);
+  return `${b.champion ? `<div class="rc-card rc-champ">${rcCupSVG()}${teamMarkIn("nfl", b.champion, 34)}<b>The ${escapeHtml(nm(b.champion))} win the Super Bowl</b></div>` : ""}
+    ${on ? `<p class="rc-note rc-lede">${played ? `${played} of ${games.length} playoff games played` : "The bracket is set"} · next, ${RC_NFL_ROUND[on.round]}.</p>` : ""}
+    ${mine}
+    <div class="section-title">The NFL playoffs
+      <span class="sub">— every game at the better seed’s home until the Super Bowl.</span></div>
+    <div class="rc-bk-wrap rc-stage"><div class="rc-bk rc-bk-live rc-bk-ko rc-bk-last">
+      ${conf(confs[0])}
+      ${conf(confs[1])}
+      <section class="rc-bk-c" aria-label="The Super Bowl"><div class="rc-bk-k">Super Bowl</div>${rcBkRoundsHTML("nfl",
+        [{ title: "Neutral site", groups: [[{ ...game(sb, ["AFC champion", "NFC champion"]), cup: true }]] }])}</section>
+    </div>${rcLineKeyHTML(d)}</div>
+    <p class="rc-note">The divisional round is reseeded: the 1 seed meets the lowest seed left, and the other two winners meet.</p>
+    ${odds}
+    <div class="section-title">The fourteen
+      <span class="sub">— how each got in${b.champion ? ", and how far it went" : played ? ", and who is still playing" : ""}.</span></div>
+    <div class="rc-cq rc-tw7">${RC_NFL_CONFS.map((c) => `<section aria-label="${escapeHtml(`The ${c}’s seven`)}"><div class="rc-bk-k">${c}</div>${
+      rcFieldHTML("nfl", seeds.filter((x) => x.conf === c), (x) => fell[x], (x) => (fell[x] ? `Out in ${RC_NFL_ROUND[fell[x].round]}` : x === b.champion ? "Won the Super Bowl" : ""),
+        (x) => locked || fell[x] || b.champion)}</section>`).join("")}</div>
+    ${rcNflStandingsHTML(d)}
+    <p class="rc-note">Ties in the standings are broken by ${escapeHtml(d.tiebreakers || "the league’s own steps")}.
+      ${locked || b.champion ? "" : "Each game left is played at our win chance off the same ratings as the Futures page, with every result so far kept."}
+      ${d.generated_at ? `Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.` : ""}</p>`;
+}
+
 function nflHTML(d) {
   const locked = rcLocked(d);
+  if ((d.bracket || {}).set) return nflPlayoffHTML(d, locked);
   return `<p class="rc-note rc-lede">Week ${escapeHtml(String(d.week || "—"))} next · ${plural(Number(d.games_played || 0).toLocaleString(), "game")} played,
       ${Number(d.games_left || 0).toLocaleString()} left in the regular season.</p>
     ${rcNflMineHTML(d)}
     ${rcNflBoardHTML(d)}
     ${rcNflSeedsHTML(d)}
+    ${rcNflClinchHTML(d)}
     ${locked ? memberLockHTML("Our chances are for members",
       "Every club’s chance to make the playoffs, win its division, take the 1 seed and win the Super Bowl — each game it has left at our price, and the week’s games that swing the field.")
       : `<div class="section-title">The race
@@ -858,7 +1094,7 @@ function rcNhlBracketHTML(d) {
       return `<section class="rc-bk-conf rc-bk-${i ? "r" : "l"}"><div class="rc-bk-k">${escapeHtml(c)}</div>
         <p class="rc-note">Not every division has three clubs with a game played yet.</p></section>`;
     }
-    const div = (x) => (x.division === "Metropolitan" ? "Metro" : x.division);     // the league's own short word: the long one is cut on a tablet
+    const div = (x) => rcDiv(x.division);
     const rounds = [
       { title: "First round", groups: fr.map((x) => x.games.map(([a, b]) => ({ sides: [side(a), side(b)] }))) },
       { title: "Second round", groups: [fr.map((x) => ({ sides: [{ tbd: "1 v WC winner", meta: div(x) },
@@ -949,7 +1185,7 @@ function rcSeasonTeamsHTML(sport, d, c) {
   const nba = sport === "nba";
   const cell = (p, lead) => `<span class="rc-sv${lead ? " rc-sv-lead" : ""}"><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
   const mini = (label, p) => `<span class="rc-mm"><small>${label}</small><b>${rcPct(p)}</b>${rcBar(p)}</span>`;
-  return `<div class="rc-card rc-flush rc-race rc-wake">
+  return `<div class="rc-card rc-flush rc-race${nba ? " rc-race-nba" : ""} rc-wake">
     <div class="rc-conf-h">${escapeHtml(c)}</div>
     <div class="rc-row rc-sr rc-head"><span>Team</span><span>In</span><span>${nba ? "Play-in" : "Div"}</span><span>Conf</span><span>${nba ? "Title" : "Cup"}</span></div>
     ${rows.map((r) => {
@@ -959,7 +1195,7 @@ function rcSeasonTeamsHTML(sport, d, c) {
         <summary class="rc-row rc-sr">
           <span class="rc-who">${teamMarkIn(sport, r.team, 26)}<span><b>${escapeHtml(rcName(sport, r.team))}</b>
             <small>${escapeHtml(r.record)}${state ? ` · <em class="rc-st${state === "in" ? "" : " rc-st-gold"}">${RC_STATE[state]}</em>`
-              : `<span class="rc-dv"> · ${escapeHtml(r.division)}</span>`}</small></span></span>
+              : `<span class="rc-dv"> · ${escapeHtml(rcDiv(r.division))}</span>`}</small></span></span>
           ${cell(x.playoffs, true)}${cell(nba ? x.playin : x.division)}${cell(x.conference)}${cell(x.title)}</summary>
         <div class="rc-games"><div class="rc-minis">${mini("Playoffs", x.playoffs)}${mini("Division", x.division)}${
           mini("Conference", x.conference)}${mini(nba ? "NBA title" : "Stanley Cup", x.title)}</div>
@@ -1025,9 +1261,9 @@ function seasonRaceHTML(sport, d) {
 /* ONE GROUP: the table in the league's own order (the engine applies the
    tiebreakers, so the rows already stand as they would be read out), the
    differential in its own coloured column because it is the tiebreaker
-   most often reached, and for a member each game left listed once — from
-   the home side — with our chance and the margin we expect, since a margin
-   is what moves the differential. */
+   most often reached, and for a member each game left listed once, the side
+   we favour with our chance and the margin we expect, since a margin is
+   what moves the differential. */
 function cupGroupHTML(name, rows, d, locked) {
   const ch = d.chances || {}, rem = d.remaining || {};
   const today = d.today || {};
@@ -1053,11 +1289,11 @@ function cupGroupHTML(name, rows, d, locked) {
       <span class="rc-p rc-pd ${r.pd > 0 ? "pos" : r.pd < 0 ? "neg" : ""}">${r.pd > 0 ? "+" : ""}${r.pd}</span>
       <span class="rc-p">${r.pf}</span>${over ? "" : `<span class="rc-p">${r.left}</span>`}
       ${locked || over ? "" : `<span class="rc-p rc-lead">${rcPct((ch[r.team] || {}).advance)}</span>`}</div>`).join("")}
-    ${!locked && left.length ? `<details class="rc-left"><summary>Group games left, at our price</summary>
+    ${!locked && left.length ? `<details class="rc-left"><summary>Group games left, at our price<i class="rc-caret" aria-hidden="true"></i></summary>
       ${left.sort((x, y) => (x.date < y.date ? -1 : 1)).map((g) => `<span class="rc-game">${escapeHtml(rcDay(g.date))} ·
         ${escapeHtml(teamNameIn("nba", g.opp))} at ${escapeHtml(teamNameIn("nba", g.team))}
-        <b class="${g.p >= 0.5 ? "pos" : "neg"}">${escapeHtml(teamNameIn("nba", g.team))} ${rcPct(g.p)}</b>
-        <small>by ${Math.abs(g.margin).toFixed(1)} ${g.margin >= 0 ? "" : "the other way"}</small></span>`).join("")}</details>` : ""}
+        <b>${escapeHtml(teamNameIn("nba", g.p >= 0.5 ? g.team : g.opp))} ${rcPct(Math.max(g.p, 1 - g.p))}</b>
+        <small>by ${Math.abs(g.margin).toFixed(1)}</small></span>`).join("")}</details>` : ""}
   </div>`;
 }
 
@@ -1111,10 +1347,12 @@ function cupBracketHTML(d) {
   const b = d.bracket || {};
   const confs = b.conferences || {};
   if (!confs.East || !confs.West) return "";
-  const nm = (t) => ((d.names || {})[t]) || t;
-  const champ = b.champion;
-  const where = (g) => (g.site === "home" ? (g.home && g.away ? `at ${nm(g.home)}` : "at the better seed") : `in ${g.site}`);
-  const game = (g, tbd) => rcKoGame("nba", d, g, tbd, nm, g ? where(g) : "");
+  // A club by the name the rest of the page has for it, so it fits its tile on a phone too, and its seed beside it in
+  // every round it reaches (the engine gives a semifinal's once both its clubs are known, and the final's never).
+  const nm = (t) => teamNameIn("nba", t), champ = b.champion;
+  const seed = Object.fromEntries(["East", "West"].flatMap((c) => (confs[c].seeds || []).map((s) => [s.team, s.seed])));
+  const where = (g) => (g.site === "home" ? (g.home && g.away ? `at the ${nm(g.home)}` : "at the better seed") : `in ${g.site}`);
+  const game = (g, tbd) => rcKoGame("nba", d, g && { ...g, home_seed: seed[g.home], away_seed: seed[g.away] }, tbd, nm, g ? where(g) : "");
   // Each conference's side: its two quarterfinals (1 v 4, 2 v 3) feeding its semifinal; the West mirrors the
   // East across the final where there is room (race.css .rc-bk-mirror).
   const half = (c) => `<section class="rc-bk-conf rc-bk-${c === "East" ? "l" : "r"}" aria-label="The ${c}">
@@ -1127,7 +1365,7 @@ function cupBracketHTML(d) {
       <span class="sub">— ${b.set
         ? "the eight, the quarterfinals at the higher seed, each semifinal at the better seed’s arena, the final in Indianapolis."
         : "each conference’s group winners seeded by record, its wild card fourth; the quarterfinals at the higher seed."}</span></div>
-    ${champ ? `<div class="rc-card rc-champ">${rcCupSVG()}${teamMarkIn("nba", champ, 34)}<b>${escapeHtml(nm(champ))} win the NBA Cup</b></div>` : ""}
+    ${champ ? `<div class="rc-card rc-champ">${rcCupSVG()}${teamMarkIn("nba", champ, 34)}<b>${escapeHtml((d.names || {})[champ] || nm(champ))} win the NBA Cup</b></div>` : ""}
     <div class="rc-bk-wrap rc-stage"><div class="rc-bk rc-bk-ko">${half("East")}
       <section class="rc-bk-c" aria-label="The final"><div class="rc-bk-k">The final</div>${rcBkRoundsHTML("nba",
         [{ title: "Championship", groups: [[{ ...game(b.final, ["East champion", "West champion"]), cup: true }]] }])}</section>
@@ -1261,7 +1499,7 @@ function ncTeamsHTML(d) {
               <small><span class="rc-rec">${escapeHtml(r.record)}</span> · ${escapeHtml(r.conf || "")}</small></span></span>
             ${cell(c.field, true)}${cell(c.top4)}${cell(c.f4)}${cell(c.title)}</summary>
           <div class="rc-games">
-            <div class="rc-minis">${mini("Auto bid", c.auto)}${mini("Top four seed", c.top4)}${mini("Sweet 16", c.s16)}${mini("Final Four", c.f4)}</div>
+            <div class="rc-minis">${mini("Auto bid", c.auto)}${mini("Top 4 seed", c.top4)}${mini("Sweet 16", c.s16)}${mini("Final Four", c.f4)}</div>
             ${games.length ? games.map((g) => `<span class="rc-game">${escapeHtml(rcDay(g.date))} ·
               ${g.home || g.neutral ? "vs" : "at"} ${escapeHtml(ncNm(d, g.opp))}
               <b class="${g.p >= 0.5 ? "pos" : "neg"}">${rcPct(g.p)}</b></span>`).join("")
@@ -1278,7 +1516,7 @@ function ncTeamsHTML(d) {
       <div class="rc-duo rc-halves">${[shown.slice(0, Math.ceil(shown.length / 2)), shown.slice(Math.ceil(shown.length / 2))].map((list, i) => (list.length ? `<div class="rc-card rc-flush rc-race rc-wake">
       <div class="rc-row rc-sr rc-head"><span>School</span><span>Field</span><span>Top 4</span><span>Final 4</span><span>Title</span></div>
       ${list.map(one).join("")}</div>` : "")).join("")}</div>
-      ${rest.length ? `<details class="rc-card rc-flush rc-more"><summary>Every other school with a chance (${rest.length})</summary>
+      ${rest.length ? `<details class="rc-card rc-flush rc-more"><summary>Every other school with a chance (${rest.length})<i class="rc-caret" aria-hidden="true"></i></summary>
         ${rest.map(one).join("")}</details>` : ""}</div>`;
 }
 

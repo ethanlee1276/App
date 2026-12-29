@@ -169,21 +169,22 @@ def test_the_build_reads_every_knockout_night_and_runs_past_the_final():
 
 
 # --- on the page ---------------------------------------------------------------------
-def _render(payload):
+def _render(payload, nick="t"):
+    """The Cup page's own HTML; `nick`: how the site names a club, as an expression of its code `t`."""
     import subprocess
     race = (ROOT / "web" / "js" / "race.js").read_text(encoding="utf-8")
     js = f"""
     const state = {{ sport: "nba", view: "race" }};
     const escapeHtml = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     const teamMarkIn = (sp, t) => `<i data-mark="${{t}}"></i>`;
-    const teamNameIn = (sp, t) => t;
+    const teamNameIn = (sp, t) => {nick};
     const plural = (n, w) => `${{n}} ${{w}}${{n === 1 ? "" : "s"}}`;
     const formatGameDate = (s) => s;
     const memberLockHTML = (t, b) => `<div class="card member-lock"><b>${{t}}</b><p>${{b}}</p></div>`;
     {race}
     console.log(JSON.stringify(cupHTML({json.dumps(payload)})));
     """
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -193,7 +194,7 @@ def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
     html = _render(during)
     assert "If group play ended today" in html and html.index("The wild card race") < html.index("If group play ended today")
     assert 'class="rc-bk-odds"' in html and "our chance that it wins that game" in html
-    assert "Winner of 1 v 4" in html and "East champion" in html and "in Indianapolis" in html
+    assert "Winner of 1\u00a0v\u00a04" in html and "East champion" in html and "in Indianapolis" in html
     free = _render(gate.redact(during, "nba_cup.json"))
     assert "If group play ended today" in free and "rc-bk-odds" not in free and "member-lock" in free
     assert "our line on every knockout game" in free
@@ -217,6 +218,32 @@ def test_a_crowned_champion_tops_the_bracket():
     names = out["names"]
     html = _render(gate.redact(out, "nba_cup.json"))
     assert f"{names.get(es[0], es[0])} win the NBA Cup" in html and "rc-bk-won" in html and ">Final</b>" in html
+
+
+def test_the_bracket_names_a_club_as_the_page_does_and_keeps_its_seed_to_the_final():
+    """The Cup's bracket alone wrote a club's name in full, "Detroit Pistons" under tables that say "Pistons", so on a
+    phone every other club in it was three letters; and a club through to the semifinal or the final had no seed beside
+    it, the engine giving a semifinal's only once both its clubs are known and the final's never (29 December 2026)."""
+    import re
+    first = _built()["bracket"]["conferences"]
+    es, ws = ([s["team"] for s in first[c]["seeds"]] for c in ("East", "West"))
+    games = [_ko(es[0], es[3], "2026-12-04", 101, 109), _ko(ws[0], ws[3], "2026-12-04", 110, 100),
+             _ko(ws[1], ws[2], "2026-12-05", 100, 110)]
+    half = _built(games, today="2026-12-05")
+    assert half["bracket"]["conferences"]["East"]["semifinal"]["home_seed"] is None, "one club known: the engine names no seed"
+    games += [_ko(es[1], es[2], "2026-12-05", 115, 100), _ko(es[1], es[3], "2026-12-08", 98, 102), _ko(ws[0], ws[2], "2026-12-09", 111, 100)]
+    last = _built(games, today="2026-12-10")
+    for out, seen in ((half, 8 + 1 + 2), (last, 8 + 4 + 2)):
+        out["names"] = {t: f"The City of {t}" for t in out["names"]}
+        html = _render(out, nick="`${t}s`")
+        tiles = re.findall(r'data-rc-go="([A-Z]+)">.*?rc-bk-seed">(\d*)</span><span class="rc-bk-nm">([^<]+)<', html, re.S)
+        assert len(tiles) == seen, (len(tiles), tiles)
+        right = {t: str(i + 1) for side in (es, ws) for i, t in enumerate(side)}
+        wrong = [tile for tile in tiles if tile[1:] != (right[tile[0]], f"{tile[0]}s")]
+        assert not wrong, ("(club, its seed, its name)", wrong)
+        assert f"at the {es[0]}s" in html and "City of" not in html
+    last["bracket"]["champion"] = es[3]
+    assert f"The City of {es[3]} win the NBA Cup" in _render(last, nick="`${t}s`"), "the champion's name in full, once, on top"
 
 
 def test_once_group_play_is_over_the_page_says_who_won_and_lists_only_the_clubs_still_in_it():

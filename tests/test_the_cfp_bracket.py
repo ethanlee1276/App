@@ -304,7 +304,7 @@ def _render(payload):
     {race}
     console.log(JSON.stringify(cfpHTML({json.dumps(payload)})));
     """
-    out = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -312,7 +312,7 @@ def _render(payload):
 def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
     out = _built()
     html = _render(out)
-    assert "The College Football Playoff" in html and "The twelve" in html and "Winner of 8 v 9" in html
+    assert "The College Football Playoff" in html and "The twelve" in html and "Winner of 8\u00a0v\u00a09" in html
     assert 'class="rc-bk-odds"' in html and "our chance that it wins that game" in html
     assert "Our chances" in html and "If it started today" not in html
     free = _render(gate.redact(out, "cfp_race.json"))
@@ -329,6 +329,9 @@ def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
     done = _render(gate.redact(_built(games, today="2027-01-20"), "cfp_race.json"))
     assert "win the national championship" in done and "Rose Bowl Game" in done and ">Final</b>" in done
     assert "Our chances" not in done, "it is over: nobody has a chance left to print"
+    twelve = _part(done, "The twelve")
+    assert "how each got in, and how far it went." in twelve and "still playing" not in twelve, "nobody is still playing"
+    assert twelve.count("Won the title") == 1 and twelve.count("Out in ") == 11, "each of the twelve says where it ended"
 
 
 def _part(html, title):

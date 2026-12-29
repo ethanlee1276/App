@@ -44,15 +44,20 @@ def key(*parts) -> str:
     return hashlib.sha1(blob.encode("utf-8")).hexdigest()
 
 
-def kept(path, inputs: str) -> dict | None:
-    """The race last written at ``path`` (its full copy, `gate.board_source`)
-    when it was built from exactly ``inputs``; None when it was not, or when
-    there is none or it will not read — then the race is built."""
+def last(path) -> dict:
+    """The race last written at ``path`` (its full copy, `gate.board_source`);
+    {} when there is none or it will not read."""
     try:
         from . import gate
         got = json.loads(Path(gate.board_source(Path(path))).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
-    if isinstance(got, dict) and inputs and got.get("inputs") == inputs and got.get("generated_at"):
-        return got
-    return None
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def kept(path, inputs: str) -> dict | None:
+    """The race last written at ``path`` when it was built from exactly
+    ``inputs``; None when it was not, or when there is none — then the race
+    is built."""
+    got = last(path)
+    return got if inputs and got.get("inputs") == inputs and got.get("generated_at") else None

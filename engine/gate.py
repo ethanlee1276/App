@@ -347,7 +347,8 @@ PAID_KEYS_BY_FILE = {
     # The NFL's playoff race (engine/nflrace, 2026-11-03): the standings and
     # the seeds if it ended today are facts off the results, free; the
     # chances, the games left at our price and the swing games are ours.
-    "nfl_race.json": ("chances", "remaining", "swing"),
+    # …and, in the playoffs, our line on each game still to play (2026-12-29).
+    "nfl_race.json": ("chances", "remaining", "swing", "bracket_lines"),
     # The NCAA tournament race (engine/ncaarace, 2026-11-14): the
     # conference races, the field if the season ended today and the bubble
     # are free, as every race's "if it ended today" is; the chances, each

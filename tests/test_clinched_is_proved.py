@@ -103,6 +103,17 @@ def test_a_tie_game_is_one_of_the_ways():
     assert race.settled(pit, fixed={0: "t"})["out"]
 
 
+def test_a_club_clinched_on_strength_of_victory_reads_so_the_day_it_is():
+    """29 December 2024, a week to play: Seattle at the Rams was still to come and Seattle could draw level, but no result
+    left could close the gap in the records of the clubs the two had beaten, and the league crowned the Rams that night.
+    Read as two ranges of their own, not as one gap, the two strengths overlapped and the Rams still read as racing."""
+    base, left = _table(2024, left=16)
+    race = C.Race(base, left, MEMBERS, R.seed)
+    rams, seahawks = race.settled(IX["LA"]), race.settled(IX["SEA"])
+    assert rams["in"] and rams["division"] and not rams["top"], rams
+    assert seahawks["out"] and seahawks["no_division"], seahawks
+
+
 def test_a_club_that_can_still_miss_is_not_a_hundred_percent():
     d = _today()
     ch, fact = d["chances"], d["settled"]
@@ -133,6 +144,22 @@ def test_nothing_on_the_page_reads_certain_that_is_not_proved():
     for s in d["swing"]:
         for m in s["moves"]:
             assert 0 < m["if_home"] < 1 and 0 < m["if_away"] < 1, (s["away"], s["home"], m)
+
+
+def test_a_seeds_own_chance_reads_a_hundred_only_when_the_club_is_locked_into_it():
+    """The seven small cells of a club's row. Twelve runs of 2025's last weekend have Carolina fourth every time, and it
+    could still finish elsewhere: a share of the runs alone would print 100 in its fourth cell."""
+    rows, locked, never_moved = _rows(2025), 0, 0
+    for r in rows[-16:]:
+        r["home_score"] = r["away_score"] = ""
+    d = R.build(rows, {}, "2026-01-02", season=2025, sims=12, seed_=1)
+    for t, c in d["chances"].items():
+        for seed, p in enumerate(c["seeds"], 1):
+            sure = d["settled"][t].get("seed") == seed
+            assert (p == 1.0) == sure, (t, seed, p, d["settled"][t])
+            locked += sure
+            never_moved += p == C.NEAR
+    assert locked >= 1 and never_moved >= 1, ("both kinds are on that weekend's page", locked, never_moved)
 
 
 def test_the_proof_is_what_every_way_the_last_games_can_go_says():

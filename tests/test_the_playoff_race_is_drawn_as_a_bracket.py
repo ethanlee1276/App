@@ -115,8 +115,8 @@ def test_the_college_bracket_feeds_each_bye_seed_its_own_first_round_game():
     cfp, _ = T._fixtures()
     html = T._render("cfpHTML", cfp)
     by = {s["seed"]: s["team"] for s in cfp["today"]["seeds"]}
-    for side, words in (("l", ("8/9 winner", "5/12 winner", "1 v 8/9 winner", "4 v 5/12 winner")),
-                        ("r", ("7/10 winner", "6/11 winner", "2 v 7/10 winner", "3 v 6/11 winner"))):
+    for side, words in (("l", ("8/9 winner", "5/12 winner", "1\u00a0v\u00a08/9 winner", "4\u00a0v\u00a05/12 winner")),
+                        ("r", ("7/10 winner", "6/11 winner", "2\u00a0v\u00a07/10 winner", "3\u00a0v\u00a06/11 winner"))):
         part = _section(html, f"rc-bk-conf rc-bk-{side}")
         assert _seeds(part) == HALVES[side], (side, _seeds(part))
         assert _marks(part) == [by[n] for n in HALVES[side]]
@@ -138,6 +138,20 @@ def test_the_later_rounds_say_who_meets_whom_never_a_guessed_winner():
         assert "data-mark" not in later, "no team is drawn into a round it has not reached"
 
 
+def test_no_line_ends_between_two_seeds_that_meet():
+    """On a phone the NBA's play-in could read "9 v" over "10 winner", and the Cup's semifinal waited for "Winner of 2 v"
+    over a "3" (29 December 2026): the two seeds and the v between them are one word to the page, in every league."""
+    import importlib
+    season, nfl, cup, cfp = (importlib.import_module(f"test_the_{x}") for x in
+                             ("nba_and_nhl_playoff_races", "nfl_playoff_bracket", "nba_cup_bracket", "cfp_bracket"))
+    drawn = {s: season._render("seasonRaceHTML", s, season._race(s)[0]) for s in ("nba", "nhl")}
+    drawn.update({"college football": T._render("cfpHTML", T._fixtures()[0]), "its playoff": cfp._render(cfp._built()),
+                  "the NBA Cup": cup._render(cup._built()), "the NFL's playoffs": nfl._page(nfl._at(2025, 8, sims=200))})
+    for league, html in drawn.items():
+        open_ = [w for w in re.findall(r'rc-bk-tbd">.*?<b>(.*?)</b>', html) if re.search(r"\w[ \u00a0]v[ \u00a0]\w", w)]
+        assert open_ and not [w for w in open_ if " v" in w or "v " in w], (league, open_)
+
+
 def test_the_cup_s_knockouts_and_the_college_playoff_s_real_bracket_draw_the_same_way():
     """The NBA Cup's eight and college football's twelve, once named, on the same bracket: every league's
     playoff page reads alike (Ethan, 2026-11-17: "all sports match eachother where it can")."""
@@ -147,11 +161,11 @@ def test_the_cup_s_knockouts_and_the_college_playoff_s_real_bracket_draw_the_sam
     east, west = _section(cup, "rc-bk-conf rc-bk-l"), _section(cup, "rc-bk-conf rc-bk-r")
     assert "rc-bk-mirror" in west and "rc-bk-mirror" not in east, "the West faces the East across the final"
     for half in (east, west):
-        assert len(re.findall(r'class="rc-bk-game[ "]', half)) == 3 and "Winner of 1 v 4" in half
+        assert len(re.findall(r'class="rc-bk-game[ "]', half)) == 3 and "Winner of 1\u00a0v\u00a04" in half
     assert "East champion" in _section(cup, 'rc-bk-c"') and "rc-brk" not in cup
     cfp_t = importlib.import_module("test_the_cfp_bracket")
     cfp = cfp_t._render(cfp_t._built())
-    for side, words in (("l", "Winner of 8 v 9"), ("r", "Winner of 7 v 10")):
+    for side, words in (("l", "Winner of 8\u00a0v\u00a09"), ("r", "Winner of 7\u00a0v\u00a010")):
         part = _section(cfp, f"rc-bk-conf rc-bk-{side}")
         assert _seeds(part) == HALVES[side], (side, _seeds(part))
         assert words in part and 'class="rc-bk-odds"' in part and "rc-brk" not in cfp
@@ -333,7 +347,7 @@ GEOMETRY = """() => {
   const cut = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who b, #race-body .rc-bk-live .rc-bk-who b')].filter((b) => b.closest('.rc-bk-who') && seen(b.closest('.rc-bk-who'))
     && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent);
   // A club reads "4 CAR" on both sides, never "CAR4" where the NFC is turned.
-  const turned = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who')].filter((w) => seen(w)).filter((w) => {
+  const turned = [...document.querySelectorAll('#race-body .rc-bk-fit .rc-bk-who, #race-body .rc-bk-last .rc-bk-who')].filter((w) => seen(w)).filter((w) => {
     const n = w.querySelector('.rc-bk-seed'), t = [...w.querySelectorAll('.rc-bk-nm, .rc-bk-ab')].find(seen);
     return n && t && n.getBoundingClientRect().left > t.getBoundingClientRect().left; }).map((w) => w.textContent);
   // The last game's middle, the three parts top to bottom, and any note that runs past its game.
@@ -374,6 +388,12 @@ def _playoff_on():
     return out
 
 
+def _nfl_playoffs_on():
+    """The NFL's own bracket with eight of last season's thirteen playoff games played."""
+    import importlib
+    return importlib.import_module("test_the_nfl_playoff_bracket")._at(2025, 8, sims=1500)
+
+
 def _browser():
     from playwright.sync_api import sync_playwright
     import rendercheck
@@ -388,7 +408,8 @@ def _browser():
                 kw["executable_path"] = "/opt/pw-browsers/chromium"
             browser = pw.chromium.launch(**kw)
             try:
-                for what, name, payload in (("nfl", "nfl_race.json", nfl), ("cfb", "cfp_race.json", cfp),
+                for what, name, payload in (("nfl", "nfl_race.json", nfl), ("nfl on", "nfl_race.json", _nfl_playoffs_on()),
+                                            ("cfb", "cfp_race.json", cfp),
                                             ("cfb on", "cfp_race.json", _playoff_on())):
                     sport = what.split()[0]
                     for width in WIDTHS:
@@ -432,10 +453,20 @@ def test_in_a_browser_each_game_sits_level_with_its_feeders_and_every_round_can_
         assert not g["wide"], f"{sport} at {width}px: the page scrolls sideways"
         assert all(g["swipe"]), f"{sport} at {width}px: a round no one can swipe to"
     for width in WIDTHS:
-        for wc, div, title in got[("nfl", width)]["cols"]:
-            assert len(wc) == 4 and len(div) == 2 and len(title) == 1
-            assert _level(wc[0], div[0], wc[1]) and _level(wc[2], div[1], wc[3]), (width, wc, div)
-            assert _level(div[0], title[0], div[1]), (width, div, title)
+        for what in ("nfl", "nfl on"):
+            for wc, div, title in got[(what, width)]["cols"]:
+                assert len(wc) == 4 and len(div) == 2 and len(title) == 1
+                assert _level(wc[0], div[0], wc[1]) and _level(wc[2], div[1], wc[3]), (what, width, wc, div)
+                assert _level(div[0], title[0], div[1]), (what, width, div, title)
+        # The NFL's playoffs with results in them: the Super Bowl between the two title games where the conferences face
+        # each other, and under both, last, where they do not; no name or note cut, no side turned round.
+        g = got[("nfl on", width)]
+        afc, cup, nfc = g["tall"]
+        if width >= 1000:
+            assert g["dir"] == "rtl" and all(_level(c[2][0], g["fin"]) for c in g["cols"]), (width, g["fin"], g["cols"])
+        else:
+            assert afc[1] <= nfc[0] + 1 and nfc[1] <= cup[0] + 1, (width, g["tall"])
+        assert not g["cut"] and not g["notes"] and not g["turned"], (width, g["cut"], g["notes"], g["turned"])
         # College football's two halves, before selection day and while it is being played: each first-round game
         # level with the bye seed's its winner goes to, no name and no note cut. The last game is level with the
         # middle of the two semifinals beside it, or, on a phone, between the two halves.

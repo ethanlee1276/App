@@ -133,6 +133,10 @@ def as_the_race_says(sport: str, data: dict) -> dict:
     if said:
         data["how"], data["trials"] = RACE_HOW, race.get("sims") or data.get("trials")
         data["teams"].sort(key=lambda t: -(t.get("p_title") or 0))
+    if sport == "nfl" and (race.get("bracket") or {}).get("set"):
+        # In the playoffs the schedule this run reads is played out, and the page said "0 games left to play".
+        from engine.nflrace import bracket_games
+        data["fixtures_remaining"] = sum(not g["done"] for g in bracket_games(race["bracket"]))
     return data
 
 
@@ -143,14 +147,22 @@ def publish(sport: str, data: dict, conn) -> str:
     as the race does (`as_the_race_says`). Returns the race's log line, or
     "" for a league without one. The one writer both this command and the
     refresh loop's daily rebuild use, so neither can skip the paywall or
-    leave the race a day behind its board."""
-    from engine import seasonrace
+    leave the race a day behind its board.
+
+    THE NFL'S RACE TOO (29 December 2026). Its own board writes it on every
+    build, but there is no NFL board to build while no game is on the
+    schedule: between two playoff rounds, and from the Super Bowl on, when
+    the last result and the champion would never have landed. This runs once
+    a day and within the hour of a final; a race nothing has moved is kept."""
+    from engine import nflrace, seasonrace
     said = ""
-    if sport in seasonrace.SPORTS:
-        try:
+    try:
+        if sport in seasonrace.SPORTS:
             said = seasonrace.publish(sport, data, conn, OUT)
-        except Exception as exc:                       # noqa: BLE001
-            said = f"{sport.upper()} playoff race: not built ({type(exc).__name__}: {exc})"
+        elif sport == "nfl":
+            said = nflrace.publish(_dt.date.today(), out_path=str(OUT / "nfl_race.json"))
+    except Exception as exc:                           # noqa: BLE001
+        said = f"{sport.upper()} playoff race: not built ({type(exc).__name__}: {exc})"
     data = as_the_race_says(sport, data)
     gate.publish(data, OUT / f"futures_{sport}.json")
     return said

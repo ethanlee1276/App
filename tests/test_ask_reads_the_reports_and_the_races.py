@@ -13,8 +13,8 @@ named game's report; game_report finds a team's game tonight (its picks and
 parlays with it) or else its newest finished one (the final, the fact check,
 what it said, each pick and leg won or lost); report_record totals the finished
 games; our_record carries the Report book and the game parlays; playoff_race
-reads a race as its page draws it; and every new lookup is dispatched and given
-its chip.
+reads a race as its page draws it, and a playoff under way with its results, who
+is out and what is next; and every new lookup is dispatched and given its chip.
 
     python3 tests/test_ask_reads_the_reports_and_the_races.py
 """
@@ -48,6 +48,8 @@ class _Sibling:
 
 MARKS = _Sibling("test_every_finished_game_marks_its_picks_and_parlays")
 RACES = _Sibling("test_the_race_pages")
+NFL_PLAYOFFS = _Sibling("test_the_nfl_playoff_bracket")
+CFP = _Sibling("test_the_cfp_bracket")
 
 VERDICT = {"key": "verdict", "blocks": [
     {"type": "winner", "team": "DET", "other": "NE", "name": "Lions", "other_name": "Patriots", "chance": 0.71,
@@ -284,6 +286,65 @@ def test_a_club_has_clinched_only_where_the_race_has_proved_it():
             assert "how_to_read" not in out and "decided" not in out["best_chances"][0]
         finally:
             AB._paid = old
+
+
+def test_a_playoff_under_way_brings_its_results_who_is_out_and_what_is_next():
+    # 29 December 2026: with college football's first round played, Ask was handed the twelve seeds, no result, nobody's
+    # chance and no word on who was out.
+    import json
+    s = {x["seed"]: x["team"] for x in CFP._built()["bracket"]["seeds"]}
+    cfb = CFP._built([CFP._post(s[5], s[12], "2026-12-19", 44, 18), CFP._post(s[6], s[11], "2026-12-19", 24, 25),
+                      CFP._post(s[7], s[10], "2026-12-19", 35, 33), CFP._post(s[8], s[9], "2026-12-18", 31, 21)], today="2026-12-20")
+    cfb["bracket_lines"]["qf1"] = {"p_home": 0.7}
+    d = {}
+    old = AB._paid
+    AB._paid = lambda name, data_dir=None: d.get(name, {})
+    try:
+        d["cfp_race.json"] = cfb
+        out = AB.playoff_race("cfb")
+        label = {x["seed"]: x.get("name") or x["team"] for x in cfb["bracket"]["seeds"]}
+        now = out["playoff_so_far"]
+        assert now["results"][0] == f"{label[8]} beat {label[9]} 31-21 in the first round, 2026-12-18", "first to last"
+        assert set(now["results"][1:]) == {f"{label[w]} beat {label[x]} {sc} in the first round, 2026-12-19"
+                                           for w, x, sc in ((5, 12, "44-18"), (11, 6, "25-24"), (7, 10, "35-33"))}, now["results"]
+        assert [(g["game"], g["round"]) for g in now["next"] if label[1] in g["game"]] == [(f"{label[8]} v {label[1]}", "the quarterfinals")]
+        assert [g["home_win_chance"] for g in now["next"] if label[1] in g["game"]] == [0.7] and "champion" not in now
+        still = {label[k] for k in (1, 2, 3, 4, 5, 7, 8, 11)}
+        rows = out["best_chances"]
+        assert {x["team"] for x in rows} == still and [x["title"] for x in rows] == sorted((x["title"] for x in rows), reverse=True)
+        assert all(x["decided"] == ["still in it, next in the quarterfinals"] for x in rows)
+        gone = list(AB._event_race("cfb", s[6], None)["team"].values())[0]
+        assert gone["decided"] == [f"knocked out in the first round by {label[11]}, 25-24"] and gone["title"] == 0, gone
+
+        d["nfl_race.json"] = NFL_PLAYOFFS._at(2025, 8, sims=500)
+        out = AB.playoff_race("nfl", "BUF")
+        assert out["playoff_so_far"]["results"][6] == "DEN beat BUF 33-30 in overtime in the divisional round, 2026-01-17"
+        assert {g["game"] for g in out["playoff_so_far"]["next"]} == {"HOU at NE", "LA at CHI"}
+        assert list(out["team"].values())[0]["decided"] == [
+            "clinched a playoff place", "locked into the 6 seed", "knocked out in the divisional round by DEN, 33-30 in overtime"]
+        assert {x["team"] for x in out["best_chances"]} == {"SEA", "DEN", "NE", "HOU", "CHI", "LA"}
+        assert all("playoffs" not in x and 0 < x["title"] < 1 for x in out["best_chances"]), "what is left to win"
+        assert list(AB.playoff_race("nfl", "DET")["team"].values())[0]["decided"] == ["out of the playoffs"]
+        assert json.loads(AB.fit(out))["playoff_so_far"] == out["playoff_so_far"], "it fits in one answer whole"
+
+        # After two Wild Card games Chicago is sure of a home game, and Los Angeles, a 5 seed, of nothing but its place: the
+        # lowest seed left goes to the 1 seed. Until 29 December 2026 the Rams were in no list at all, as if they had lost.
+        d["nfl_race.json"] = NFL_PLAYOFFS._at(2025, 2, sims=500)
+        out = AB.playoff_race("nfl", "LA")
+        assert {"LA", "CHI"} < {x["team"] for x in out["best_chances"]} and len(out["best_chances"]) == 12, out["best_chances"]
+        assert not {"CAR", "GB"} & {x["team"] for x in out["best_chances"]}, "the two that lost are out"
+        assert list(out["team"].values())[0]["decided"][-1] == "still in it, its next opponent not known yet", out["team"]
+
+        d["nfl_race.json"] = NFL_PLAYOFFS._at(2025, 13, sims=1)
+        out = AB.playoff_race("nfl", "SEA")
+        assert out["playoff_so_far"]["champion"] == "SEA" and out["best_chances"] == [] and out["playoff_so_far"]["next"] == []
+        assert list(out["team"].values())[0]["decided"][-1] == "won the Super Bowl"
+
+        # While the season runs there is no playoff to speak of.
+        d["nfl_race.json"] = RACES._nfl()
+        assert "playoff_so_far" not in AB.playoff_race("nfl")
+    finally:
+        AB._paid = old
 
 
 def test_the_new_lookups_are_dispatched_and_chipped():

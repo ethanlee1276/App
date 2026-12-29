@@ -13,6 +13,8 @@ it. What these hold:
     and its "Built" time untouched, a line in the log saying so;
   * a new score, a game moved, a rating, the next day, or a file that will
     not read, and the race is played out again;
+  * a final our own history has counts before the schedule file, read
+    again twice a day, has its score (29 December 2026);
   * the fingerprint does not care about the order a dict was built in,
     does care about every value, and carries the race module's own code;
   * the college race and the NBA Cup ask the same question of their own
@@ -53,6 +55,15 @@ def _season(extra_score=False):
 
 
 class _Conn:
+    """The history: its finals, as (week, home, away, home score, away score)."""
+
+    def __init__(self, finals=()):
+        self.finals = finals
+
+    def execute(self, sql, args=()):
+        assert "FROM games" in sql and "home_score IS NOT NULL" in sql and args == (2026,), (sql, args)
+        return iter(self.finals)
+
     def close(self):
         pass
 
@@ -66,6 +77,7 @@ class _NFL:
         self.ratings = ratings if ratings is not None else {t: (i % 7) - 3.0 for i, t in enumerate(TEAMS)}
         self.out = Path(tempfile.mkdtemp()) / "web" / "data" / "nfl_race.json"
         self.calls = 0
+        self.finals = []
 
     def publish(self, day=DAY):
         keep = (nflverse.load_schedules, futuresdata.blended_ratings, _db.connect, nflrace.build)
@@ -76,7 +88,7 @@ class _NFL:
             return real_build(rows, ratings, today, season=season, sims=300, seed_=7)
         nflverse.load_schedules = lambda *a, **k: self.rows
         futuresdata.blended_ratings = lambda conn, sport, season: (self.ratings, 0.25, 8)
-        _db.connect = lambda *a, **k: _Conn()
+        _db.connect = lambda *a, **k: _Conn(self.finals)
         nflrace.build = counted
         try:
             return nflrace.publish(day, out_path=str(self.out))
@@ -117,6 +129,26 @@ def test_a_score_a_rating_or_the_next_day_plays_it_again():
     Path(gate.board_source(race.out)).write_text("{ torn", encoding="utf-8")
     race.publish(DAY + dt.timedelta(days=1))
     assert race.calls == 5, "a file that will not read is built again"
+
+
+def test_a_final_in_the_history_counts_before_the_schedule_file_has_it():
+    """The file is read again twice a day; the scoreboard's finals are in the history minutes after each game."""
+    race = _NFL()
+    race.publish()
+    before = race.saved()
+    g = next(r for r in race.rows if r["week"] == "7")
+    race.finals = [("007", g["home_team"], g["away_team"], 13.0, 31.0),
+                   ("001", race.rows[0]["home_team"], race.rows[0]["away_team"], 0.0, 99.0),     # the file has its own score
+                   ("007", g["away_team"], g["home_team"], 50.0, 0.0)]                             # not a game on the schedule
+    race.publish()
+    after = race.saved()
+    assert race.calls == 2 and after["games_left"] == before["games_left"] - 1, (race.calls, after["games_left"])
+    rec = lambda d: {r["team"]: r["record"] for rows in d["standings"].values() for r in rows}           # noqa: E731
+    was, now = rec(before), rec(after)
+    w, l = (int(x) for x in was[g["away_team"]].split("-"))
+    assert now[g["away_team"]] == f"{w + 1}-{l}", (g, was[g["away_team"]], now[g["away_team"]])
+    assert {t for t in was if was[t] != now[t]} == {g["home_team"], g["away_team"]}, "and no other club's record moves"
+    assert "kept" in race.publish() and race.calls == 2, "and it holds again"
 
 
 def test_the_fingerprint_reads_values_not_order_and_carries_the_code():
