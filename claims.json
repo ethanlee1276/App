@@ -166,6 +166,7 @@
     "engine/standings.py",
     "standings_build.py",
     "tests/test_a_game_report_keeps_watch.py",
+    "tests/test_a_list_of_rows_has_no_empty_bands.py",
     "tests/test_a_rankings_number_is_drawn.py",
     "tests/test_a_reports_strongest_picks_make_its_parlays.py",
     "tests/test_a_ruled_out_leg_is_said_on_its_parlay.py",
