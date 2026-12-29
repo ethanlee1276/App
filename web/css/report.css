@@ -351,6 +351,7 @@
 .gr-safer-bar { height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in oklab, var(--text) 10%, transparent); }
 .gr-safer-bar i { display: block; height: 100%; border-radius: inherit; background: color-mix(in oklab, var(--text) 38%, transparent); }
 .gr-safer-both .safe .gr-safer-bar i { background: var(--good); }
+.gr-safer .gr-safer-take { margin-top: 7px; font-size: var(--fs-xs); color: var(--text-dim); }
 /* …and on a finished game, whether it landed, under the parlay's own legs. */
 .gr-safer-end { display: flex; gap: 6px; margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-mute); }
 .gr-safer-end svg { flex: none; margin-top: 2px; }

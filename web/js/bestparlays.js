@@ -333,11 +333,11 @@ function bpWhyHTML(t) {
 function bpSaferHTML(t) {
   const s = t.safer || {}, legs = s.legs || [];
   if (!legs.length) return "";
-  const pays = (w) => `pays ${escapeHtml(String(w || "").replace("-", MINUS))}`; // the engine's words, in this page's minus sign
+  const odds = (w) => escapeHtml(String(w || "").replace("-", MINUS)), pays = (w) => `pays ${odds(w)}`; // the engine's words, in this page's minus sign
   return `<details class="bp-safer">
     <summary>Safer version: ${bpPct(s.joint)} to land, ${pays(s.pays)}</summary>
     <ul>${legs.map((m) => `<li>${escapeHtml(m.pick || "")} <span>${m.gone ? "not listed now" : escapeHtml(bpOdds(m.now || m.odds))}</span></li>`).join("")}</ul>
-    <p>The same players at easier numbers, all at ${escapeHtml(s.book || "one book")}.${t.naive_words
+    <p>The same players at easier numbers, all at ${escapeHtml(s.book || "one book")}.${s.take ? ` Take it at ${odds(s.take)} or better.` : ""}${t.naive_words
       ? ` The parlay above lands ${bpPct(t.joint)} of the time and ${pays(t.naive_words)}, its legs multiplied the same way.` : ""}</p></details>`;
 }
 function bpWhyBind(host) {

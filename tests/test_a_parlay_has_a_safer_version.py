@@ -78,6 +78,8 @@ def test_the_same_men_at_easier_numbers_at_one_book():
     assert v["book"] == "FanDuel" and v["moved"] == 2, v
     assert [(m["line"], m["odds"], m["moved"]) for m in v["legs"]] == [(79.5, -325, True), (3.5, -480, True)], v
     assert v["pays"] == GP._price_words(v["dec"]) == "-172", v
+    # The least price worth taking it at, by the posted ticket's rule (5% over fair), and its legs never multiply to it.
+    assert v["take"] == GP._price_words(1.05 / v["joint"]) == "-131" and v["dec"] < 1.0 / v["joint"], v
     for l, m in zip(legs, v["legs"]):
         # Never more than the book's own price for it less its cut, and likelier than the leg it stands for.
         assert l["p"] < m["p"] <= _implied(m["odds"]) / SL.EASIER_HOLD + 1e-4, (l["p"], m)
@@ -257,7 +259,8 @@ def test_the_card_and_the_copied_report_say_it():
     assert c["safer"]["ours"] == {"joint": t["joint"], "pays": t["naive_words"]}, c["safer"]
     line, = SL.text(c["safer"])
     assert line.startswith(f"Safer version, {t['safer']['joint']:.0%}: {t['safer']['legs'][0]['pick']} -"), line
-    assert line.endswith(f"The legs multiplied pay {c['safer']['pays']} at {t['safer']['book']}"), line
+    assert line.endswith(f"The legs multiplied pay {c['safer']['pays']} at {t['safer']['book']}; take it at {t['safer']['take']} or better"), line
+    assert SL.text({k: v for k, v in c["safer"].items() if k != "take"})[0].endswith(f"at {t['safer']['book']}"), "one kept from before"
     said = gamereport.to_text({"title": "x", "sections": [{"title": "P", "blocks": [{"type": "parlays", "items": [c]}]}]})
     assert line in said, said
     none = GP.card(dict(t, safer={}), 1, "two", "nfl")

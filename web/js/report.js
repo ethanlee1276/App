@@ -692,7 +692,8 @@
     return `<div class="gr-safer"><p class="gr-safer-head"><b>Safer version</b><span>${escapeHtml(s.book || "")}</span></p>
       <ul>${legs.map((m) => `<li${m.moved ? "" : ' class="same"'}><span>${escapeHtml(m.pick || "")}</span>${price(m)}</li>`).join("")}</ul>
       <div class="gr-safer-both">${row("Safer", s.joint, s.pays, "safe")}${
-        ours.joint ? row("As posted", ours.joint, ours.pays, "ours") : ""}</div></div>`;
+        ours.joint ? row("As posted", ours.joint, ours.pays, "ours") : ""}</div>${
+        s.take && !CLOSED ? `<p class="gr-safer-take">Take the safer one at ${escapeHtml(s.take)} or better</p>` : ""}</div>`;
   }
   //: …and once the game is over, whether it landed: each easier number against what the man really did ("" where a leg
   //: has no number yet, or fewer than two of them played). ``bets``: the parlay's own legs; ``rs``: their results.
@@ -1035,7 +1036,7 @@
             if (t.rule_note) out.push(`    ${t.rule_note}`);
             const s = t.safer; // engine/saferlines.text says the same in the box's copy
             if (s && (s.legs || []).length) out.push(`    Safer version, ${Math.round(Number(s.joint || 0) * 100)}%: ${
-              s.legs.map((m) => `${m.pick} ${oddsWords(m.odds)}`).join(" + ")}. The legs multiplied pay ${s.pays} at ${s.book}`);
+              s.legs.map((m) => `${m.pick} ${oddsWords(m.odds)}`).join(" + ")}. The legs multiplied pay ${s.pays} at ${s.book}${s.take ? `; take it at ${s.take} or better` : ""}`);
             backupLines(t).forEach((x) => out.push(`    Backup: ${x}`));
             (t.caveats || []).forEach((x) => out.push(`    Caveat: ${x}`));
           }

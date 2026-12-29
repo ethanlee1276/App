@@ -119,15 +119,20 @@ def _easier(leg: dict, book: str, quotes: list) -> dict | None:
 
 def version(legs: list, index: dict | None, joint=None, independent=None) -> dict | None:
     """The safer version of one parlay: ``{"book", "legs": [{"pick", "line", "odds", "p", "moved"}], "joint", "dec",
-    "pays", "moved"}`` (``pays``: its legs' prices multiplied, in American odds), its legs in the ticket's own order;
-    None where neither FanDuel nor DraftKings makes one.
+    "pays", "take", "moved"}`` (``pays``: its legs' prices multiplied, in American odds; ``take``: the least price worth
+    taking it at, by the posted ticket's own rule), its legs in the ticket's own order; None where neither FanDuel nor
+    DraftKings makes one.
+
+    THE PRICE TO TAKE IT AT. A posted card says "Only at +264 or better" over its legs, and the safer one under it said only
+    what it pays: 46% to land at -102, with no word that 46% wants +128. Each easier number stands at the book's price less
+    its cut or under, so its legs always multiply to less than that: the reader is told, as they are for ours.
 
     ONE BOOK HAS ALL OF IT, so it is one slip: a leg with no easier number there keeps its own, if that book lists it.
     The book that moves most legs is taken, then the one that pays most. ``joint`` and ``independent``: the posted
     ticket's chance and its legs' chances multiplied. Legs that pull against each other keep the same share off; a
     link that helped is not counted again."""
     from . import parlays as P
-    from .gameparlays import MAIN_NAMES, _dec, _price_words, _side_quotes, book_prices, pick_words
+    from .gameparlays import MAIN_NAMES, TAKE_EDGE, _dec, _price_words, _side_quotes, book_prices, pick_words
     legs = [l for l in legs or [] if isinstance(l, dict)]
     if len(legs) < 2 or not index:
         return None
@@ -167,6 +172,7 @@ def version(legs: list, index: dict | None, joint=None, independent=None) -> dic
     except (TypeError, ValueError, ZeroDivisionError):
         pass
     return {"book": name, "joint": round(chance, 4), "dec": round(dec, 4), "pays": _price_words(dec), "moved": moved,
+            "take": _price_words((1.0 + TAKE_EDGE) / chance),
             "legs": [dict(m, pick=pick_words(dict(l, line=m["line"]))) for l, m in zip(legs, made)]}
 
 
@@ -231,4 +237,4 @@ def text(safer: dict | None) -> list:
     from .gameparlays import _odds_words
     legs = " + ".join(f"{m.get('pick')} {_odds_words(m.get('odds'))}" for m in safer["legs"])
     return [f"Safer version, {float(safer.get('joint') or 0):.0%}: {legs}. The legs multiplied pay {safer.get('pays')} "
-            f"at {safer.get('book')}"]
+            f"at {safer.get('book')}" + (f"; take it at {safer['take']} or better" if safer.get("take") else "")]

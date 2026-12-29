@@ -58,7 +58,7 @@ def _fn(src, head, end="\n}\n"):
 
 
 def _safer(**x):
-    return dict({"book": "DraftKings", "joint": 0.462, "dec": 1.98, "pays": "-102", "moved": 1, "legs": [
+    return dict({"book": "DraftKings", "joint": 0.462, "dec": 1.98, "pays": "-102", "take": "+127", "moved": 1, "legs": [
         {"line": 3.5, "odds": -400, "p": 0.78, "moved": True, "pick": "Malik Nabers over 3.5 receptions"},
         {"line": 24.5, "odds": -200, "p": 0.6, "moved": False, "pick": "Jayden Daniels over 24.5 rushing yards"}]}, **x)
 
@@ -84,7 +84,7 @@ def test_the_panel_says_each_number_its_price_and_both_chances():
     (panel,), html = _panels(_game())
     said = " ".join(re.sub(r"<[^>]+>", " ", panel).split())
     assert said == ("Safer version DraftKings Malik Nabers over 3.5 receptions -400 Jayden Daniels over 24.5 rushing yards -200 "
-                    "Safer 46% to land pays -102 As posted 42% to land pays +110"), said
+                    "Safer 46% to land pays -102 As posted 42% to land pays +110 Take the safer one at +127 or better"), said
     assert re.findall(r'<i style="width:(\d+)%">', panel) == ["46", "42"], "each bar is its own chance"
     assert [bool(c) for c in re.findall(r"<li( class=\"same\")?>", panel)] == [False, True], "a leg that kept its number is quiet"
     assert html.index('class="gr-parlay-legs"') < html.index('class="gr-safer"'), "under the parlay's own legs"
@@ -94,7 +94,10 @@ def test_the_panel_says_each_number_its_price_and_both_chances():
     assert "-455" in panel and "-400" not in panel and "not listed now" in panel and "-200" not in panel, panel
     # …and once its game starts, the prices it went up with.
     (panel,), _ = _panels(_game(twos=[_ticket(safer=moved)], kept=True))
-    assert "-400" in panel and "-455" not in panel and "not listed now" not in panel, panel
+    assert "-400" in panel and "-455" not in panel and "not listed now" not in panel and "or better" not in panel, panel
+    # One kept from before it had a price to take: nothing is said of it.
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=_safer(take=None))]))
+    assert "or better" not in panel and "46%" in panel, panel
 
 
 def test_no_safer_version_no_panel_and_no_words_about_one():
@@ -167,7 +170,7 @@ def test_the_parlays_page_keeps_it_to_one_line():
     assert got[1:] == ["", ""], got[1:]
     said = " ".join(re.sub(r"<[^>]+>", " ", got[0]).split())
     assert f"Malik Nabers over 3.5 receptions {MINUS}400" in said and "all at DraftKings" in said, said
-    assert "The parlay above lands 42% of the time and pays +110" in said, said
+    assert "all at DraftKings. Take it at +127 or better. The parlay above lands 42% of the time and pays +110" in said, said
     card = _fn(bp, "function bpCardHTML(row, n, kind, sport) {")
     assert card.index("bpSaferHTML(t)") < card.index("bpWhyHTML(t)") and card.index("class=\"bp-legs\"") < card.index("bpSaferHTML(t)")
 
