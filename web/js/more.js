@@ -2105,17 +2105,25 @@ async function renderInjuries() {
   // itself. The page, the watch box beside the board and the note on each
   // card must agree about who is hurt; three fetches with three lifetimes
   // is how they stop agreeing.
+  // All of it asked for at once (29 December 2026, the speed pass): one after another, each waited for the last.
+  const newsAsk = loadNews(), nextAsk = (state.sport || "nfl") === "nfl" ? loadNextUp() : null;
   const d = await loadInjuryBoard();
+  const news = await newsAsk;
   const sport = state.sport || "nfl";
-  const newsHTML = newsSectionHTML(sport, await loadNews());
+  const newsHTML = newsSectionHTML(sport, news);
   const rows = (((d || {}).sports) || {})[sport] || [];
   // Who holds each injured man's work (NFL: the only league with usage
   // shares measured). Keyed the way the injury rows are, so a row finds
   // its own entry without a second normalisation.
   _nextUp = new Map();
   if (sport === "nfl") {
-    const fx = await loadNextUp();
+    const fx = await (nextAsk || loadNextUp());
     (((fx || {}).waivers || {}).next_up || []).forEach((e) => _nextUp.set(nextUpKey({ player: e.hurt, team: e.team }), e));
+  }
+  // Never answered is not "nobody is hurt": say so, as every board does.
+  if (!d && _wire.get("data/injuries.json") === false) {
+    host.innerHTML = outageHTML("the injury report", "injuries") + newsHTML;
+    return;
   }
   if (!rows.length) {
     // College basketball's board is college football's twin (walk 15, 2026-11-18: an empty board read "rare — or

@@ -4006,10 +4006,13 @@ function weekRecapHTML(w, scope) {
   </section>`;
 }
 async function renderRecord() {
-  /* His bets for the Zeno card below, members only (zenoTickets). */
-  const _zenoTixRec = await zenoTickets();
   const host = document.getElementById("record-body");
   if (!host) return;
+  /* THE THREE FILES TOGETHER (29 December 2026, the speed pass): his bets for the Zeno card below (members only,
+     zenoTickets), the record and the prediction markets' own record were asked for one after another, so the page
+     waited for each trip in turn, and with nothing answering it stood empty for all of their second tries. */
+  const zenoAsk = zenoTickets().catch(() => null);
+  const pmAsk = paidFetch("predmarkets.json").catch(() => null);
   let d = null, pmv = null;
   // FAILED is not EMPTY (audit V-2): a 404 is "no record file yet", and
   // anything else that is not a 2xx is an outage with its own card.
@@ -4033,11 +4036,12 @@ async function renderRecord() {
      /api/board/ is where a subscriber's copy lives. The static file
      stays as the fallback for a signed-out reader and for a static host,
      where it correctly yields nothing. */
-  try {
-    const res = await paidFetch("predmarkets.json");
-    if (res.ok) pmv = ((await res.json()) || {}).validation;
-  } catch (e) {}
   if (!d && got.failed) { host.innerHTML = outageHTML("the record", "record"); return; }
+  try {
+    const res = await pmAsk;
+    if (res && res.ok) pmv = ((await res.json()) || {}).validation;
+  } catch (e) {}
+  const _zenoTixRec = await zenoAsk;
   if (!d || !d.overall || (!d.overall.settled && !d.overall.open)) {
     host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("book", 30)}</div>
       <div class="es-title">No graded picks yet</div>
