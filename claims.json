@@ -195,6 +195,10 @@
     "tests/test_your_ticket_in_the_game_chat.py",
     "web/js/chat.js"
   ],
+  "claude/safer-lines": [
+    "engine/saferlines.py",
+    "tests/test_a_parlay_has_a_safer_version.py"
+  ],
   "claude/site-page-fixes": [
     "deploy/Caddyfile",
     "engine/clvboard.py",
