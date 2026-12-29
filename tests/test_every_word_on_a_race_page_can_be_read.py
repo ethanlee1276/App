@@ -100,6 +100,22 @@ def test_a_gold_word_wears_the_gold_each_theme_has_for_words():
         assert _contrast(_token("brand-2", theme), _over(_token("brand", theme), ground, tint / 100)) >= BAR, theme
 
 
+def test_the_light_is_measured_at_its_warmest_and_a_gold_word_on_the_bare_page_reads_there():
+    # what the browser half paints behind every word is the light of the site's own sheet, 60 px down a 900 px window
+    sheet = (ROOT / "web/css/styles.css").read_text()
+    glows = re.findall(r"--amb-top: radial-gradient\(120% (\d+)% at 50% 0%, color-mix\(in oklab, var\(--amb-1\) (\d+)%, transparent\) 0%, "
+                       r"color-mix\(in oklab, var\(--amb-1\) (\d+)%, transparent\) (\d+)%", sheet)
+    assert len(glows) == 2, glows
+    for theme, (deep, top, then, at) in zip(("dark", "light"), glows):
+        down = 60 / (int(deep) / 100 * 900)
+        there = int(top) - (int(top) - int(then)) * down / (int(at) / 100)
+        assert there <= WARMEST[theme] < there + 1, (theme, round(there, 1))
+    ground = _over(_token("gold", "light"), _token("bg", "light"), WARMEST["light"] / 100)
+    assert _contrast(_token("brand", "light"), ground) < BAR <= _contrast(_token("brand-2", "light"), ground)
+    for rule in (r"\.rc-bub-out > b \{ color: var\(--brand-2\); \}", r"\.rc-bub-cut span \{ color: var\(--brand-2\);"):
+        assert re.search(rule, CSS), rule
+
+
 def test_a_seeds_number_reads_on_every_shade_of_its_cell():
     ps = [i / 200 for i in range(1, 201)]
     js = ('const escapeHtml = String, state = {};\n' + RACE + f"\nconst out = {json.dumps(ps)}"
@@ -121,6 +137,14 @@ def test_a_seeds_number_reads_on_every_shade_of_its_cell():
 
 
 # --- every league's page, in a browser ------------------------------------------------
+#: The site's light behind the page (styles.css .ambient) is warmest at the top of the window, and a word is scrolled
+#: through all of it. So each word is measured on the warmest it can stand on, just under the top bar: 60 px down a glow
+#: 855 px deep is 16% gold on paper and 18% at night. It is the same picture every time, too: the window is made as tall
+#: as the page for it, and how far the light had been stretched by then was a matter of luck (the same two words read
+#: 4.41, 4.67 and 4.91 to 1 in three runs of 29 December 2026).
+LIT = """(share) => { const st = document.createElement('style');
+  st.textContent = `.ambient { background: color-mix(in oklab, var(--amb-1) ${share}%, transparent) !important; }`; document.head.append(st); }"""
+WARMEST = {"light": 16, "dark": 18}
 #: Each word: where it is, its colour with every fade above it, and what it is called.
 WORDS = r"""() => {
   const host = document.querySelector('#race-body'), out = [];
@@ -205,6 +229,7 @@ def _measured():
                             page.wait_for_selector("#race-body > *", timeout=15000)
                             page.wait_for_function("() => typeof rcSeedsHTML === 'function'", timeout=15000)      # js/race.js is in
                             assert page.evaluate("document.documentElement.dataset.theme || 'dark'") == theme
+                            page.evaluate(LIT, WARMEST[theme])
                             on = sport
                         page.evaluate("""async (o) => { const s = settings(); s.teams = o.mine; if (o.half) state.raceNba = o.half;
                             document.querySelectorAll('.a2hs, #tour-overlay').forEach((e) => e.remove());

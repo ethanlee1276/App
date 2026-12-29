@@ -154,11 +154,13 @@ i.rc-bk-seed { font-style: normal; }
 .rc-bub > b { display: block; margin: 0 0 6px; color: var(--good); font-size: var(--fs-sm); }
 .rc-bub ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .rc-bub .rc-rg-t { border-radius: var(--radius-sm); }
-.rc-bub-out > b { color: var(--brand); }
+/* On the bare page, where the light behind it is at its warmest under the top bar: --brand is 4.2 to 1 there on
+   paper, --brand-2 5.3. */
+.rc-bub-out > b { color: var(--brand-2); }
 .rc-bub-far > b { color: var(--text-mute); }
 .rc-bub-cut { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; font-style: normal; }
 .rc-bub-cut::before, .rc-bub-cut::after { content: ""; height: 2px; border-radius: 1px; background: color-mix(in oklab, var(--gold) 55%, transparent); }
-.rc-bub-cut span { color: var(--brand); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.rc-bub-cut span { color: var(--brand-2); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 @container (min-width: 700px) {
   .rc-bubs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
   .rc-bub ol { grid-template-columns: minmax(0, 1fr); }
