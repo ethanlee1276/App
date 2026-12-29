@@ -329,6 +329,9 @@ def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
     done = _render(gate.redact(_built(games, today="2027-01-20"), "cfp_race.json"))
     assert "win the national championship" in done and "Rose Bowl Game" in done and ">Final</b>" in done
     assert "Our chances" not in done, "it is over: nobody has a chance left to print"
+    twelve = _part(done, "The twelve")
+    assert "how each got in, and how far it went." in twelve and "still playing" not in twelve, "nobody is still playing"
+    assert twelve.count("Won the title") == 1 and twelve.count("Out in ") == 11, "each of the twelve says where it ended"
 
 
 def _part(html, title):

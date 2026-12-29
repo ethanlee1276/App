@@ -378,7 +378,9 @@ def test_the_champion_and_your_teams():
     assert "The Seahawks win the Super Bowl" in over and "Our chances" not in over and "playoff games played" not in over
     assert "Seahawks : won the Super Bowl" in over and "Patriots : out in the Super Bowl, 29–13 to the Seahawks" in over
     assert "Lions : missed the playoffs at 9-8" in over
+    assert "how each got in, and how far it went." in over and "still playing" not in over, "nobody is still playing"
     now = at(4, ("SEA", "PHI", "NE"))
+    assert "how each got in, and who is still playing." in now
     assert re.search(r"Seahawks : home to the 49ers in the divisional round \(Jan 17 or Jan 18\), \d+% to win the Super Bowl", now), now[:900]
     assert "Eagles : out in the Wild Card round, 23–19 to the 49ers" in now
     assert re.search(r"Patriots : home to the Chargers in the Wild Card round \(2026-01-11\), \d+% to win the Super Bowl", now), now[:900]

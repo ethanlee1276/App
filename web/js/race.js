@@ -459,8 +459,8 @@ function cfpPlayoffHTML(d, locked) {
     ${rcHalvesHTML("cfb", "The College Football Playoff", [half(0, 3, sf[0], "the 1 and 4 seeds’ side"), half(1, 2, sf[1], "the 2 and 3 seeds’ side")], fin, d)}
     ${odds}
     <div class="section-title">The twelve
-      <span class="sub">— how each got in${Object.keys(fell).length ? ", and who is still playing" : ""}.</span></div>
-    <div class="rc-cq">${rcFieldHTML("cfb", seeds, (t) => fell[t], (t) => (fell[t] ? `Out in ${ROUND[fell[t]] || "the playoff"}` : ""),
+      <span class="sub">— how each got in${b.champion ? ", and how far it went" : Object.keys(fell).length ? ", and who is still playing" : ""}.</span></div>
+    <div class="rc-cq">${rcFieldHTML("cfb", seeds, (t) => fell[t], (t) => (fell[t] ? `Out in ${ROUND[fell[t]] || "the playoff"}` : t === b.champion ? "Won the title" : ""),
       (t) => locked || fell[t] || b.champion)}</div>
     ${cfpStandingsHTML(d)}
     ${d.generated_at ? `<p class="rc-note">Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.</p>` : ""}`;
@@ -908,7 +908,7 @@ function nflPlayoffHTML(d, locked) {
     <p class="rc-note">The divisional round is reseeded: the 1 seed meets the lowest seed left, and the other two winners meet.</p>
     ${odds}
     <div class="section-title">The fourteen
-      <span class="sub">— how each got in${played ? ", and who is still playing" : ""}.</span></div>
+      <span class="sub">— how each got in${b.champion ? ", and how far it went" : played ? ", and who is still playing" : ""}.</span></div>
     <div class="rc-cq rc-tw7">${RC_NFL_CONFS.map((c) => `<section aria-label="${escapeHtml(`The ${c}’s seven`)}"><div class="rc-bk-k">${c}</div>${
       rcFieldHTML("nfl", seeds.filter((x) => x.conf === c), (x) => fell[x], (x) => (fell[x] ? `Out in ${RC_NFL_ROUND[fell[x].round]}` : x === b.champion ? "Won the Super Bowl" : ""),
         (x) => locked || fell[x] || b.champion)}</section>`).join("")}</div>
