@@ -1,0 +1,214 @@
+"""The NBA's parlays take every kind of bet the box scores back (engine/nba/wider, 29 December 2026).
+
+The owner: "It seems like we're only cycling through like the same 3 picks for NBA, so we need to expand more if
+possible." From 14 to 27 December 85% of the NBA's parlay legs were rebounds or assists overs. What these hold, on a
+made-up game with ten men priced on five kinds of bet:
+
+  * off unless QB_NBA_WIDER is on, and then in the NBA alone: with it off a game posts exactly what it posted;
+  * on, the game still posts three and three, of more kinds of bet, and no leg rides more than two of the six;
+  * steals, blocks and rebounds-plus-assists unders ride again where the look backs them, and only there;
+  * no over on points rides, and nothing one play settles;
+  * an over and an under may share a ticket, which then says it needs no special game; two teammates pulling one team's
+    game two ways, and one man twice, still may not;
+  * a ticket holds two legs of one kind only where there is nothing else as good;
+  * what a game posted stays; a night with no look, a game too thin, or a fault in the choosing posts what it would have.
+
+    python3 tests/test_the_nbas_parlays_take_every_kind_the_box_scores_back.py
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
+os.environ.pop("QB_NBA_WIDER", None)
+
+from engine import gameparlays as GP                             # noqa: E402
+from engine.nba import secondlook as S                           # noqa: E402
+from engine.nba import wider as W                                # noqa: E402
+
+GAME = {"home": "BOS", "away": "NYK", "date": "2099-12-19"}
+#: (man, team, market, side, line, price, the look's number: one that backs the bet, or None for one that does not)
+PRICED = [
+    ("Ann Reb", "BOS", "reb", "Over", 5.5, -230, True), ("Bob Reb", "NYK", "reb", "Over", 6.5, -225, True),
+    ("Cal Reb", "BOS", "reb", "Over", 4.5, -220, True), ("Dee Ast", "NYK", "ast", "Over", 3.5, -215, True),
+    ("Eve Ast", "BOS", "ast", "Over", 4.5, -210, True), ("Fay Stl", "NYK", "stl", "Under", 1.5, -200, True),
+    ("Gus Two", "BOS", "reb_ast", "Under", 9.5, -120, True), ("Hal Reb", "NYK", "reb", "Under", 7.5, -125, True),
+    ("Ida Stl", "BOS", "stl", "Under", 1.5, -200, False), ("Jon Pts", "NYK", "pts", "Over", 14.5, -180, True),
+    ("Kim Blk", "BOS", "blk", "Under", 0.5, -180, True),
+]
+
+
+@contextlib.contextmanager
+def _wider(value="on"):
+    was = os.environ.get(W.ENV)
+    os.environ.pop(W.ENV, None) if value is None else os.environ.__setitem__(W.ENV, value)
+    try:
+        yield
+    finally:
+        os.environ.pop(W.ENV, None) if was is None else os.environ.__setitem__(W.ENV, was)
+
+
+def _backs(market, side, line, yes):
+    """A number for the stat that backs this bet at any price here, or one that does not."""
+    a, c = S.SPREAD[market]
+    far = 3. * (a * line ** c) ** .5 + 1.
+    up = (side == "Over") == yes
+    return [line + far] * 2 if up else [max(.05, line - far)] * 2
+
+
+def _board(priced=None, look=True):
+    rows, men = [], {}
+    for who, team, market, side, line, odds, yes in priced or PRICED:
+        opp = "NYK" if team == "BOS" else "BOS"
+        rows.append({"player": who, "team": team, "opponent": opp, "home": "BOS", "away": "NYK", "position": "",
+                     "market": market, "market_label": market, "side": side, "line": line, "odds": odds,
+                     "book": "DraftKings", "model_prob": .72, "implied_prob": .6, "game_date": "2099-12-19", "reasons": ["x"]})
+        men.setdefault(S._name(who), {"team": team, "min": 30.})[market] = _backs(market, side, line, yes)
+    b = {"sport": "nba", "date": "2099-12-19", "games": [dict(GAME)], "most_likely": rows}
+    if look:
+        b[S.KEY] = {"men": men}
+    b["game_parlays"] = GP.build(b, "nba")
+    return b
+
+
+def _picks(b, n=99):
+    return [{k: r[k] for k in ("player", "market", "side", "line")} for r in b["most_likely"][:n]]
+
+
+def _posted(b, picks=None):
+    return GP.from_report(b, "nba", GAME, picks or _picks(b))
+
+
+def _tickets(x):
+    return [[(l["player"], l["market"], str(l["side"]).upper()) for l in t["legs"]] for k in ("threes", "twos") for t in x[k]]
+
+
+def _legs(x):
+    return {l for t in _tickets(x) for l in t}
+
+
+def test_off_unless_the_switch_is_on_and_the_nbas_alone():
+    with _wider(None):
+        assert not W.on("nba")
+        off = _tickets(_posted(_board()))
+        whole, W.choose_wider = W.choose_wider, lambda *a, **k: 1 / 0
+        try:
+            assert _tickets(_posted(_board())) == off, "never asked"
+        finally:
+            W.choose_wider = whole
+        assert not {m for _p, m, s in {l for t in off for l in t} if s == "UNDER"} & {"stl", "blk", "reb_ast"}, off
+    with _wider():
+        assert W.on("NBA") and not any(W.on(s) for s in ("cbb", "wnba", "nhl", "nfl", "", None))
+
+
+def test_a_game_posts_three_and_three_of_more_kinds():
+    with _wider(None):
+        was = _posted(_board())
+    with _wider():
+        x = _posted(_board())
+    assert len(x["threes"]) == 3 and len(x["twos"]) == 3, _tickets(x)
+    kinds = lambda y: {(m, s) for _p, m, s in _legs(y)}                                    # noqa: E731
+    assert len(kinds(x)) >= 5 and len(kinds(x)) > len(kinds(was)), (kinds(was), kinds(x))
+    for leg in _legs(x):
+        assert sum(leg in t for t in _tickets(x)) <= GP.GAME_CAP_USES, leg
+    assert len({tuple(sorted(t)) for t in _tickets(x)}) == 6
+    said = " ".join(c for k in ("threes", "twos") for t in x[k] for c in t["caveats"])
+    assert "is not one of this report's picks" not in said and "under the 60%" not in said, "they are its picks: " + said
+
+
+def test_an_under_the_record_took_off_rides_where_the_look_backs_it():
+    with _wider():
+        got = _legs(_posted(_board()))
+        assert ("Fay Stl", "stl", "UNDER") in got and ("Gus Two", "reb_ast", "UNDER") in got, got
+        assert not {p for p, _m, _s in got} & {"Ida Stl", "Jon Pts", "Kim Blk"}, "no vote, points, one play: " + str(got)
+        look = _board()[S.KEY]
+        leg = lambda *a: dict(zip(("player", "market", "side", "line", "odds"), a))        # noqa: E731
+        assert W.rides("nba", leg("Fay Stl", "stl", "Under", 1.5, -200), look)
+        assert not W.rides("nba", leg("Fay Stl", "stl", "Over", 1.5, -200), look), "the unders alone"
+        assert not W.rides("nba", leg("Fay Stl", "stl", "Under", 1.5, -200), None), "no look, no exception"
+        assert not W.rides("cbb", leg("Fay Stl", "stl", "Under", 1.5, -200), look)
+        assert not W.may_ride(look, leg("Jon Pts", "pts", "Over", 14.5, -180))
+    with _wider(None):
+        assert not W.rides("nba", leg("Fay Stl", "stl", "Under", 1.5, -200), look)
+
+
+def test_an_over_and_an_under_may_share_a_ticket_that_says_so():
+    a = {"player": "Ann Reb", "team": "BOS", "opponent": "NYK", "market": "reb", "side": "OVER", "line": 5.5}
+    b = {"player": "Hal Reb", "team": "NYK", "opponent": "BOS", "market": "reb", "side": "UNDER", "line": 7.5}
+    assert not GP.pair_link("nba", a, b, GAME)[0], "the game parlays' own rule is left as it is"
+    assert W.link("nba", a, b, GAME) == (True, 0.0, "", "")
+    assert not W.link("nba", a, dict(b, team="BOS", opponent="NYK"), GAME)[0], "teammates pulling two ways"
+    assert not W.link("nba", a, dict(a, side="UNDER"), GAME)[0], "one man twice"
+    with _wider():
+        x = _posted(_board())
+    lean = {"stl": 0, "blk": 0}
+    both = [t for k in ("threes", "twos") for t in x[k]
+            if len({str(l["side"]).upper() for l in t["legs"] if l["market"] not in lean}) == 2]
+    assert both, _tickets(x)
+    assert all(t["script"] == W.ANY_GAME and not t["need_points"] for t in both), [t["script"] for t in both]
+    assert all(t["script"] != W.ANY_GAME for k in ("threes", "twos") for t in x[k] if t not in both)
+
+
+def test_a_ticket_takes_two_of_a_kind_only_when_nothing_else_is_as_good():
+    legs = [dict(player=w, team=t, opponent="x", market=m, side=s.upper(), line=n, odds=-200, p=.64)
+            for w, t, m, s, n in (("A", "BOS", "reb", "Over", 5.5), ("B", "NYK", "reb", "Over", 6.5), ("C", "BOS", "reb", "Over", 4.5),
+                                  ("D", "NYK", "ast", "Over", 3.5), ("E", "BOS", "stl", "Under", 1.5), ("F", "NYK", "fg3m", "Over", 1.5),
+                                  ("G", "BOS", "ast", "Under", 6.5), ("H", "NYK", "stl", "Under", 1.5), ("I", "BOS", "blk", "Over", .5))]
+    got = W.tickets("nba", GAME, legs)
+    assert len(got[3]) == 3 and len(got[2]) == 3
+    twins = [c for c in got[3] + got[2] if len({W.kind(l) for l in c}) < len(c)]
+    assert not twins, [[(l["player"], l["market"]) for l in c] for c in twins]
+    only = W.tickets("nba", GAME, [dict(l, team="BOS" if i % 2 else "NYK", market="reb", side="OVER") for i, l in enumerate(legs)])
+    assert only[2] and all(len({W.kind(l) for l in c}) == 1 for c in only[2]), "one kind on the board: still posted"
+
+
+def test_a_posted_parlay_stays_and_takes_its_place():
+    with _wider():
+        b = _board()
+        x = _posted(b)
+        mine = [l for l in GP._board_legs(b, "nba") if l["player"] in ("Cal Reb", "Hal Reb", "Dee Ast")]
+        held = [dict(GP.ticket("nba", [l for l in mine if l["player"] != "Hal Reb"], GAME))]
+        got = W.tickets("nba", GAME, [l for l in GP._board_legs(b, "nba") if W.may_ride(b[S.KEY], l)], held={2: [held[0]["legs"]]})
+        assert [l["player"] for l in got[2][0]] == [l["player"] for l in held[0]["legs"]] and len(got[2]) == 3, "first, and one of three"
+        for l in held[0]["legs"]:
+            assert sum(l["player"] == o["player"] for c in got[3] + got[2] for o in c) <= 2
+    assert len(x["twos"]) == 3
+
+
+def test_what_it_cannot_do_posts_what_was_posted():
+    with _wider(None):
+        no_look, thin = _tickets(_posted(_board(look=False))), _tickets(_posted(_board(PRICED[:2])))
+        whole = _tickets(_posted(_board()))
+    with _wider():
+        assert _tickets(_posted(_board(look=False))) == no_look, "no look made"
+        assert _tickets(_posted(_board(PRICED[:2]))) == thin and thin, "two legs: the game's own"
+        keep, W.tickets = W.tickets, lambda *a, **k: [][0]
+        said = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(said):
+                got = _posted(_board())
+        finally:
+            W.tickets = keep
+    assert len(got["threes"]) >= min(3, sum(len(t) == 3 for t in whole)) and "wider parlays not chosen for NYK@BOS (IndexError" in said.getvalue(), said.getvalue()
+
+
+def test_the_hooks_are_two_marked_lines():
+    src = (ROOT / "engine" / "gameparlays.py").read_text(encoding="utf-8")
+    assert src.count("NBA WIDER HOOK") == 2 and src.count("_nba_wider.") == 3
+    doc = " ".join((W.__doc__ or "").split())
+    for said in ("OFF until the owner says so", "1,634, 35.1% against 33.0%, +75 (+97, then -22)", "SWITCH: QB_NBA_WIDER=on"):
+        assert said in doc, said
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for fn in fns:
+        fn()
+    print(f"{len(fns)} tests passed.")
