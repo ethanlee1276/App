@@ -2578,6 +2578,11 @@ async function renderStandings() {
               : "— counted from our own results.");
   }
   const groups = d.groups || [];
+  if (!groups.length && !d.final && _wire.get(`data/standings_${sport}.json`) === false) {
+    if (sub) sub.textContent = "";
+    host.innerHTML = outageHTML("the standings", `standings_${sport}`);
+    return;
+  }
   /* THE RANKINGS LEAD ON A FOOTBALL PAGE. Ethan asked on 09-02, 09-05
      and 09-08 in the same words: "For nfl and cfb on the rankings page,
      we should have a section ranking the current ranking for teams
@@ -2650,6 +2655,10 @@ async function renderRosters() {
     `${(SPORT_META[sport] || {}).label || lgCode(sport)} rosters `;
   const teams = d.teams || {};
   const abbrs = Object.keys(teams).sort();
+  if (!abbrs.length && _wire.get(`data/rosters_${sport}.json`) === false) {
+    host.innerHTML = outageHTML("the rosters", `rosters_${sport}`);
+    return;
+  }
   if (!abbrs.length) {
     host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("list", 30)}</div>
       <h3>No roster data for ${escapeHtml(lgCode(sport))}</h3>

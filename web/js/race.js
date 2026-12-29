@@ -198,6 +198,11 @@ async function renderRace() {
   wire();
   const d = await rcLoad(file);
   if (state.view !== "race" || state.sport !== sport || (mode && rcNbaMode() !== mode)) return;
+  if (!d && _wire.get(`data/${file}`) === false) {
+    host.innerHTML = modes + outageHTML("the race", file);
+    wire();
+    return;
+  }
   if (!d || (!d.today && !d.groups)) {
     host.innerHTML = `${modes}<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div><h3>The race has not been built yet</h3>
       <p>${sport === "cbb"
