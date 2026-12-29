@@ -36,6 +36,8 @@ Standard library only.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -53,9 +55,19 @@ PLACEHOLDER = "@phone.invalid"
 
 _sent: dict = {}
 
+#: A RIGHT CODE STAYS RIGHT UNTIL IT HAS LED TO AN ACCOUNT (28 December 2026, from the owner's "Phone codes refused" count).
+#: Twilio approves a code once. But a new account can be sent back after that (its username is taken) with the right code
+#: still in the box, and pressing again read "That code isn't right". So the code Twilio approved for a number is taken
+#: again for KEEP_S, until an account answers to that number (`used`, called by engine/accounts). In memory, as a hash.
+#: Twilio allows a code a handful of wrong guesses; so does this: KEEP_TRIES of them and the approved one is spent too.
+KEEP_S = 600
+KEEP_TRIES = 5
+_approved: dict = {}                                 # number -> [the code's hash, good until, wrong guesses since]
+
 
 class SmsUnavailable(RuntimeError):
-    """Twilio is not configured, or would not answer."""
+    """Twilio is not configured, or would not answer. ``status``: its HTTP answer, 0 where there was none."""
+    status = 0
 
 
 #: Twilio's own prefixes: an account is AC…, a Verify service VA…. The two
@@ -147,7 +159,9 @@ def _request(path: str, form: dict, env=None, opener=None) -> dict:
         with (opener or urllib.request.urlopen)(req, timeout=15) as resp:
             return json.loads(resp.read().decode("utf-8", "replace"))
     except urllib.error.HTTPError as exc:
-        raise SmsUnavailable(f"Twilio refused the request (HTTP {exc.code}).") from None
+        err = SmsUnavailable(f"Twilio refused the request (HTTP {exc.code}).")
+        err.status = int(exc.code)
+        raise err from None
     except Exception:                                        # noqa: BLE001
         raise SmsUnavailable("Could not reach Twilio.") from None
 
@@ -158,16 +172,40 @@ def start(phone: str, env=None, opener=None) -> bool:
     return str(out.get("status") or "") == "pending"
 
 
-def check(phone: str, code, env=None, opener=None) -> bool:
-    """True only when Twilio approves this code for this number."""
+def used(phone: str) -> None:
+    """An account answers to this number now: the code that proved it is spent (KEEP_S)."""
+    _approved.pop(str(phone or ""), None)
+
+
+def check(phone: str, code, env=None, opener=None, now: float | None = None) -> bool:
+    """True only when Twilio approves this code for this number, or did within KEEP_S and nothing came of it yet."""
     c = re.sub(r"\D", "", str(code or ""))
     if not 4 <= len(c) <= 10:
         return False
+    t = time.time() if now is None else now
+    for k in [k for k, held in list(_approved.items()) if held[1] <= t]:
+        _approved.pop(k, None)
+    mark = hashlib.sha256(f"{phone}:{c}".encode()).hexdigest()
+    held = _approved.get(phone)
+    if held:
+        if hmac.compare_digest(held[0], mark):
+            return True
+        held[2] += 1
+        if held[2] >= KEEP_TRIES:
+            _approved.pop(phone, None)
     try:
         out = _request("VerificationCheck", {"To": phone, "Code": c}, env, opener)
-    except SmsUnavailable:
+    except SmsUnavailable as exc:
+        # 404 is Twilio's word for a code that ran out or was used. Anything else is no answer at all, and a right code
+        # may have been refused: the owner's desk counts those apart (engine/ownerdesk SEC_LINES), never the number.
+        if exc.status != 404:
+            from . import seclog
+            seclog.event("phone_check", "unavailable", status=exc.status)
         return False
-    return str(out.get("status") or "") == "approved"
+    if str(out.get("status") or "") != "approved":
+        return False
+    _approved[phone] = [mark, t + KEEP_S, 0]
+    return True
 
 
 if __name__ == "__main__":

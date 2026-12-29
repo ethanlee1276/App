@@ -63,6 +63,15 @@
   background: color-mix(in oklab, var(--text) 7%, var(--panel)); border: 0; border-radius: var(--radius-sm); }
 .od-foot { color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
 .od-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* What a refusal was, under its name, and the card's one-line answer (28 December 2026). The words wrap, so the two counts
+   stay in view on a phone. */
+.od-sec th[scope="row"] { white-space: normal; }
+.od-sec-why { display: block; margin-top: 2px; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 400;
+  line-height: var(--lh-snug); max-width: var(--measure-tight); }
+.od-sec-why span { display: block; color: var(--text-dim); }
+.od-sec-say { margin: 0 0 8px; font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.od-sec-say.good b { color: var(--good); }
+.od-sec-say.warn b { color: var(--warn); }
 /* Units by their sign (app.js toneOf). */
 .od-tbl td.pos { color: var(--good); }
 .od-tbl td.neg { color: var(--bad); }

@@ -197,9 +197,11 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
                     "body": (f"{int(sec['resets_held_day']):,} not sent in the last day: somebody is asking for a lot of "
                              "them, or many people are locked out. The desk's sign-ins card has the counts.")})
     if int(sec.get("stripe_bad_day") or 0) >= OD.WEBHOOK_BAD:
+        # Stripe's own messages only (ownerdesk.STRIPE_NETS), and the desk's words for which of the two it is.
+        said = str((sec.get("stripe") or {}).get("say") or "") if isinstance(sec.get("stripe"), dict) else ""
         out.append({"key": "webhook", "title": "Stripe's messages are failing their signature check",
-                    "body": (f"{int(sec['stripe_bad_day']):,} in a day. If the webhook's signing secret changed "
-                             "in Stripe, payments stop reaching the site until STRIPE_WEBHOOK_SECRET matches it.")})
+                    "body": said or (f"{int(sec['stripe_bad_day']):,} in a day. If the webhook's signing secret changed "
+                                     "in Stripe, payments stop reaching the site until STRIPE_WEBHOOK_SECRET matches it.")})
     # The weekly jobs (engine/ownerdesk.weekly): the Lab's numbers and the
     # deep refit, each of which stood still for weeks with nothing to say so.
     wk = h.get("weekly") if isinstance(h.get("weekly"), dict) else {}

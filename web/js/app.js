@@ -16673,18 +16673,20 @@ function zenoOwnerToken() {
 async function zenoTickets(force) {
   if (!force && _zenoTix && Date.now() - _zenoTixAt < 30000) return _zenoTix;
   const ok = (t) => t && Array.isArray(t.open) && Array.isArray(t.recent);
-  let t = null;
+  let t = null, old = false;
   const tok = zenoOwnerToken();
   if (tok) {
     try {
       const r = await fetch("/api/zeno/tickets", { headers: { "X-Owner-Token": tok } });
       if (r.ok) t = await r.json();
+      // An old key, refused at every visit since it changed: forget it, and the page offers the box for the new one.
+      else if (r.status === 403 && /not the owner/.test(await r.text())) { old = true; localStorage.removeItem("qb.zenoOwner"); }
     } catch (e) { t = null; }
   }
   if (!ok(t)) {
     try { const r = await paidFetch("zeno.json"); if (r.ok) t = await r.json(); } catch (e) { t = null; }
   }
-  _zenoTix = ok(t) ? { ...t, owner: !!tok && ok(t) } : { locked: true, open: [], recent: [] };
+  _zenoTix = ok(t) ? { ...t, owner: !!tok && !old } : { locked: true, open: [], recent: [] };
   _zenoTixAt = Date.now();
   return _zenoTix;
 }

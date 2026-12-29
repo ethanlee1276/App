@@ -745,18 +745,29 @@ function odBackupsHTML(b) {
 /* Sign-ins and the security log (engine/seclog), as counts. */
 function odSecurityHTML(s) {
   if (!s || s.error) return odCard("Sign-ins and security", odErr(s));
-  const lines = (s.lines || []).map((x) => `<tr><th scope="row">${escapeHtml(x.k)}</th><td>${odN(x.day)}</td><td>${odN(x.week)}</td></tr>`).join("");
+  // Under each refusal, what it was and how many of each this week, so a mistake turned away never reads as a fault.
+  const what = (x) => {
+    const why = (x.why || []).map((w) => `${escapeHtml(w.w)} (${odN(w.n)})`).join(" · ");
+    return x.note || why ? `<small class="od-sec-why">${x.note ? escapeHtml(x.note) : ""}${why ? `<span>This week: ${why}</span>` : ""}</small>` : "";
+  };
+  const lines = (s.lines || []).map((x) => `<tr><th scope="row">${escapeHtml(x.k)}${what(x)}</th><td>${odN(x.day)}</td><td>${odN(x.week)}</td></tr>`).join("");
   const spray = (s.fails_hour || 0) >= 50;
-  return odCard("Sign-ins and security", `${lines ? `<div class="tbl-scroll"><table class="od-tbl"><thead><tr><th scope="col">What</th>
+  const needs = s.needs || [], st = s.stripe || {};
+  const say = !lines ? "" : needs.length
+    ? `<p class="od-sec-say warn"><b>Needs you:</b> ${escapeHtml(needs.join(", "))}.</p>`
+    : `<p class="od-sec-say good"><b>Nothing here needs you.</b> Each refusal below is the site turning away a mistake or a stranger.</p>`;
+  return odCard("Sign-ins and security", `${say}${lines ? `<div class="tbl-scroll"><table class="od-tbl od-sec"><thead><tr><th scope="col">What</th>
     <th scope="col">24 h</th><th scope="col">7 days</th></tr></thead><tbody>${lines}</tbody></table></div>`
     : `<p class="od-note">Nothing in the security log this week.</p>`}
     <ul class="od-list">${odRow("Failed sign-ins in the last hour", odN(s.fails_hour), spray ? "bad" : "")}${
       odRow("The day’s worst hour", odN(s.fails_worst_hour))}${
       odRow("Most from one network, 24 h", `${odN(s.fails_one_network)} (of ${odN(s.networks_failing)})`)}${
       odRow("The most on one account, 24 h", odN(s.fails_one_account), (s.fails_one_account || 0) >= 20 ? "warn" : "")}${
-      odRow("Stripe messages failing their signature, 24 h", odN(s.stripe_bad_day), (s.stripe_bad_day || 0) >= 3 ? "bad" : "")}</ul>
+      st.ok_week == null ? "" : odRow("Stripe messages taken, 7 days", `${odN(st.ok_week)}${st.ok_last_h == null ? "" : ` · the last ${odAgo(st.ok_last_h * 3600)}`}`,
+        st.needs && !st.ok_week ? "bad" : "")}${
+      odRow("Stripe’s own messages failing their signature, 24 h", odN(s.stripe_bad_day), (s.stripe_bad_day || 0) >= 3 ? "bad" : "")}</ul>
     <p class="od-note">Counts from the security log — never the network or the account behind a line. Fifty failed sign-ins in an
-      hour, or three Stripe messages failing their signature in a day, go under Needs you.</p>`);
+      hour, or three of Stripe’s own messages failing their signature in a day, go under Needs you.</p>`);
 }
 
 /* ROUND TWO (Ethan, 2026-11-05: "Yes keep going"): who stays and what a paying
