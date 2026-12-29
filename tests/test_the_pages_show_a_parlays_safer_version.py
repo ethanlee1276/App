@@ -92,6 +92,15 @@ def test_the_panel_says_each_number_its_price_and_both_chances():
     moved = _safer(); moved["legs"][0]["now"] = -455; moved["legs"][1]["gone"] = True
     (panel,), _ = _panels(_game(twos=[_ticket(safer=moved)]))
     assert "-455" in panel and "-400" not in panel and "not listed now" in panel and "-200" not in panel, panel
+    # …and with one of them down it cannot be placed: it says so, and no payout or price to take is said of it.
+    said = " ".join(re.sub(r"<[^>]+>", " ", panel).split())
+    assert said.endswith("Safer 46% to land As posted 42% to land pays +110 The safer one can’t be placed now: DraftKings no longer lists all of it"), said
+    # A price that moved and is still there: what the two multiply to now.
+    dearer = _safer(pays_now="-113"); dearer["legs"][0]["now"] = -455
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=dearer)]))
+    assert "pays -113" in panel and "pays -102" not in panel and "Take the safer one at +127 or better" in panel, panel
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=dearer)], kept=True))
+    assert "pays -102" in panel and "-113" not in panel, panel
     # …and once its game starts, the prices it went up with.
     (panel,), _ = _panels(_game(twos=[_ticket(safer=moved)], kept=True))
     assert "-400" in panel and "-455" not in panel and "not listed now" not in panel and "or better" not in panel, panel
@@ -171,6 +180,12 @@ def test_the_parlays_page_keeps_it_to_one_line():
     said = " ".join(re.sub(r"<[^>]+>", " ", got[0]).split())
     assert f"Malik Nabers over 3.5 receptions {MINUS}400" in said and "all at DraftKings" in said, said
     assert "all at DraftKings. Take it at +127 or better. The parlay above lands 42% of the time and pays +110" in said, said
+    # Shut, the line already says a number has gone; and what it pays is today's.
+    gone = _safer(pays_now="-113"); gone["legs"][1]["gone"] = True
+    a, b = _node("process.stdout.write(JSON.stringify([bpSaferHTML(%s), bpSaferHTML(%s)]));" % (
+        json.dumps(_ticket(safer=gone)), json.dumps(_ticket(safer=_safer(pays_now="-113")))), before)
+    assert "<summary>Safer version: 46% to land, not all listed now</summary>" in a and "or better" not in a, a
+    assert f"<summary>Safer version: 46% to land, pays {MINUS}113</summary>" in b and "or better" in b, b
     card = _fn(bp, "function bpCardHTML(row, n, kind, sport) {")
     assert card.index("bpSaferHTML(t)") < card.index("bpWhyHTML(t)") and card.index("class=\"bp-legs\"") < card.index("bpSaferHTML(t)")
 

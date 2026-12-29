@@ -683,6 +683,8 @@
   function saferHTML(s) {
     const legs = (s && s.legs) || [], ours = (s && s.ours) || {};
     if (!legs.length) return "";
+    // Before the game: what it pays at the legs' prices now, and nothing where the book took one of them down.
+    const shut = !CLOSED && legs.some((m) => m.gone), pays = shut ? "" : (!CLOSED && s.pays_now) || s.pays;
     const pct = (p) => Math.round(Math.max(0, Math.min(1, Number(p) || 0)) * 100);
     const row = (name, p, pays, cls) => `<p class="${cls}"><span>${name}</span><span class="gr-safer-bar" aria-hidden="true"><i style="width:${
       pct(p)}%"></i></span><span><b>${pct(p)}%</b> to land</span><span>${pays ? `pays ${escapeHtml(pays)}` : ""}</span></p>`;
@@ -691,9 +693,10 @@
       : `<span class="gr-safer-px">${escapeHtml(oddsWords(!CLOSED && m.now ? m.now : m.odds))}</span>`);
     return `<div class="gr-safer"><p class="gr-safer-head"><b>Safer version</b><span>${escapeHtml(s.book || "")}</span></p>
       <ul>${legs.map((m) => `<li${m.moved ? "" : ' class="same"'}><span>${escapeHtml(m.pick || "")}</span>${price(m)}</li>`).join("")}</ul>
-      <div class="gr-safer-both">${row("Safer", s.joint, s.pays, "safe")}${
+      <div class="gr-safer-both">${row("Safer", s.joint, pays, "safe")}${
         ours.joint ? row("As posted", ours.joint, ours.pays, "ours") : ""}</div>${
-        s.take && !CLOSED ? `<p class="gr-safer-take">Take the safer one at ${escapeHtml(s.take)} or better</p>` : ""}</div>`;
+        shut ? `<p class="gr-safer-take">The safer one can’t be placed now: ${escapeHtml(s.book || "its book")} no longer lists all of it</p>`
+        : s.take && !CLOSED ? `<p class="gr-safer-take">Take the safer one at ${escapeHtml(s.take)} or better</p>` : ""}</div>`;
   }
   //: …and once the game is over, whether it landed: each easier number against what the man really did ("" where a leg
   //: has no number yet, or fewer than two of them played). ``bets``: the parlay's own legs; ``rs``: their results.

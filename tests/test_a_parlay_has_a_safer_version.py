@@ -19,6 +19,7 @@ What these hold:
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import json
 import os
 import sys
@@ -240,6 +241,16 @@ def test_a_posted_ticket_keeps_the_version_it_went_up_with():
     assert {m.get("now") for m in legs if not m.get("gone")} <= {-450, -460}, legs
     gone = [m for m in legs if m.get("gone")]
     assert gone and all(m["pick"].startswith("Malik Nabers") and "now" not in m for m in gone), gone
+    # What it pays now, at those prices; nothing where the book has one of them down.
+    for k in SL.KINDS:
+        for t in y[k]:
+            s, dec = t["safer"], 1.0
+            for m in s["legs"]:
+                dec *= GP._dec(m.get("now") or m["odds"])
+            assert s.get("pays_now") == (None if any(m.get("gone") for m in s["legs"]) else GP._price_words(dec)), s
+            assert s.get("pays_now") != s["pays"], s
+    assert any("pays_now" in t["safer"] for k in SL.KINDS for t in y[k])
+    assert not any("pays_now" in t["safer"] for k in SL.KINDS for t in x[k]), "as posted, one price"
     # Posted before there were any: none turns up later, for its record would not hold it.
     old = copy.deepcopy(posted)
     for g in old.values():
@@ -248,6 +259,25 @@ def test_a_posted_ticket_keeps_the_version_it_went_up_with():
                 t["safer"] = {}
     _b3, z = _built(posted=old)
     assert all(t["safer"] == {} for k in SL.KINDS for t in z[k]), [t.get("safer") for t in z["threes"]]
+
+
+def test_a_game_under_way_is_never_priced_at_its_in_game_numbers():
+    """A book's screen an hour in has Nabers' 3.5 catches at -2000: no price of ours, and the posted legs show none either
+    (gameparlays.price_ticket)."""
+    legs = _legs()
+    ix = _index(GIBBS, NABERS)
+    t = {"legs": legs, "joint": 0.442, "independent": 0.442}
+    assert SL.attach({"twos": [t]}, ix) == 1
+    live = _index(_row("Jahmyr Gibbs", "rush_yds", [("FanDuel", 104.5, -114, -114)], [("FanDuel", 79.5, -900, 0)]),
+                  _row("Malik Nabers", "receptions", [("FanDuel", 6.5, -120, -110)], [("FanDuel", 4.5, -700, 0)]))
+    SL.attach({"twos": [t]}, live)
+    assert [(m.get("now"), m.get("gone")) for m in t["safer"]["legs"]] == [(-900, None), (None, True)], t["safer"]
+    began = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+    for l in legs:
+        l["kickoff"], l["game_date"] = began.isoformat(), began.date().isoformat()
+    assert all(GP.leg_under_way(l) for l in legs), "the fixture's game has started"
+    SL.attach({"twos": [t]}, live)
+    assert not any(k in m for m in t["safer"]["legs"] for k in ("now", "gone")) and "pays_now" not in t["safer"], t["safer"]
 
 
 def test_the_card_and_the_copied_report_say_it():

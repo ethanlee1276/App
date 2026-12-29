@@ -178,19 +178,28 @@ def version(legs: list, index: dict | None, joint=None, independent=None) -> dic
 
 def _now(safer: dict, legs: list, index: dict) -> None:
     """Each leg's price at the safer version's book in the latest pull, where it moved since it was posted (``now``),
-    or that the book lists that number no longer (``gone``): the numbers stay as posted, as a posted pick's do."""
+    or that the book lists that number no longer (``gone``), and what they multiply to at those (``pays_now``, where one
+    moved and all are listed): the numbers stay as posted, as a posted pick's do. Nothing once a leg's game is under way:
+    a book's price is an in-game one then (as gameparlays.price_ticket)."""
     from . import parlays as P
-    from .gameparlays import _side_quotes
-    book = P.book_key(safer.get("book"))
-    for m, l in zip(safer.get("legs") or [], legs):
+    from .gameparlays import _dec, _price_words, _side_quotes, leg_under_way
+    book, made, dec = P.book_key(safer.get("book")), safer.get("legs") or [], 1.0
+    safer.pop("pays_now", None)
+    for m in made:
         m.pop("now", None)
         m.pop("gone", None)
+    if any(leg_under_way(l) for l in legs):
+        return
+    for m, l in zip(made, legs):
         got = [o for line, b, o in _side_quotes(l, index) if P.book_key(b) == book
                and abs(line - float(m.get("line"))) < 1e-6]
         if not got:
             m["gone"] = True
         elif max(got) != m.get("odds"):
             m["now"] = int(max(got))
+        dec *= _dec(m.get("now") or m.get("odds")) or 1.0
+    if any("now" in m for m in made) and not any(m.get("gone") for m in made):
+        safer["pays_now"] = _price_words(dec)
 
 
 def attach(x: dict | None, index: dict | None) -> int:
