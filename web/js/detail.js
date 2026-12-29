@@ -1152,8 +1152,12 @@ function scriptWhyItem(r, p) {
   const at = (i) => `${/^a /.test(words[i]) ? "in" : "with"} ${escapeHtml(words[i])}`;
   const near = [half - 1, half], share = often[half - 1] + often[half];
   const close = share > 0 ? Math.round(near.reduce((a, i) => a + often[i] * k.p[i], 0) / share) : null;
-  const said = k.t[hi] || k.t[lo] ? `Best ${at(hi)}: ${k.p[hi]}%. Worst ${at(lo)}: ${k.p[lo]}%.`
-    : `Much the same in every kind of game: never under ${k.p[lo]}%.`;
+  // A bar that seldom happens can stand past both numbers in the same drawing: the words then say which games they mean
+  // (as the report's do, scriptodds.likely_words; without it "worst" was false beside its own bars).
+  const least = Math.min(...k.p), most = Math.max(...k.p), past = least < k.p[lo] || most > k.p[hi];
+  const said = k.t[hi] || k.t[lo]
+    ? `${past ? "Of the games likely here: best" : "Best"} ${at(hi)}: ${k.p[hi]}%. ${past ? "Worst of them" : "Worst"} ${at(lo)}: ${k.p[lo]}%.`
+    : `Much the same in every kind of game${least < k.p[lo] ? " likely here" : ""}: never under ${k.p[lo]}%.`;
   const cls = { 2: "u2", 1: "u1", "-1": "d1", "-2": "d2" }, own = Math.round(100 * p);
   // "DET by 8–14", "Low-scoring"; hockey's "0–4 goals".
   const name = h.groups.flatMap(([t, m]) => Array(Number(m)).fill(t)).map((t, i) => (t === h.fav || t === h.dog ? `${t} by ${h.sub[i]}`

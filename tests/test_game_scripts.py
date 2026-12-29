@@ -184,11 +184,12 @@ def test_a_picks_page_says_where_it_does_best_worst_and_in_a_close_game():
     b = _stamped()
     got = _node(_fn("scriptGameOf") + "\n" + _fn("scriptWhyItem") + "\nconst L = state.data.most_likely;\n"
                 "const flat = { ...L[1], kinds: { p: Array(8).fill(70), t: Array(8).fill(0) } };\n"
-                "console.log(JSON.stringify([scriptWhyItem(L[1], .7), scriptWhyItem(L[3], .58), scriptWhyItem(flat, .7), scriptWhyItem({ ...L[1], kinds: null }, .7),"
+                "const dip = { ...L[1], kinds: { p: [70, 70, 70, 70, 70, 66, 70, 70], t: Array(8).fill(0) } };\n"   # only the rare one is under
+                "console.log(JSON.stringify([scriptWhyItem(L[1], .7), scriptWhyItem(L[3], .58), scriptWhyItem(flat, .7), scriptWhyItem(dip, .7), scriptWhyItem({ ...L[1], kinds: null }, .7),"
                 " scriptWhyItem(L[1], NaN), scriptWhyItem({ ...L[1], kinds: { p: [1, 2], t: [0, 0] } }, .7)]));", b)
     if got is None:
         return
-    (name, nabers), tracy, flat, *none = got
+    (name, nabers), tracy, flat, dip, *none = got
     p, often = b["most_likely"][1]["kinds"]["p"], b["games"][0]["kinds"]["often"]
     seen = [x for x, w in zip(p, often) if w >= K.RARE]
     assert name == "Each kind of game"
@@ -203,8 +204,11 @@ def test_a_picks_page_says_where_it_does_best_worst_and_in_a_close_game():
     rare = [i for i, w in enumerate(often) if w < K.RARE]
     assert rare == [4, 5] and nabers.count(" rare") == 2, often
     worst = b["most_likely"][3]["kinds"]["p"]
-    assert min(worst) == worst[5] and f"Worst with NYG winning by 1 to 7: {worst[3]}%." in tracy[1], tracy[1][:160]
+    assert min(worst) == worst[5] < worst[3], worst
+    # ... so his words say which games they mean: his lowest bar is under the number they call his worst.
+    assert tracy[1].startswith("Of the games likely here: best ") and f"Worst of them with NYG winning by 1 to 7: {worst[3]}%." in tracy[1], tracy[1][:160]
     assert flat[1].startswith("Much the same in every kind of game: never under 70%."), flat[1][:90]
+    assert dip[1].startswith("Much the same in every kind of game likely here: never under 70%."), dip[1][:90]
     assert none == [None, None, None], "nothing measured, nothing said"
 
 
