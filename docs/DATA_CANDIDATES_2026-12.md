@@ -17,3 +17,54 @@ hypothesis with one held-out test. Nothing below has been fetched by this audit.
 
 A source enters a board only through its held-out test, in shadow first, and the source's terms are written in
 docs/DATA_SOURCES.md beside it before the first fetch. Anything paid waits on the owner's yes, with its price.
+
+## 29 December 2026: what we download and never read
+
+Looked for by name in every reader and build. "Measured" is held out: fitted on other seasons, judged on one never seen.
+
+| League | Field, in an answer we already fetch | What it could tell a pick | Who would read it | Verdict |
+|---|---|---|---|---|
+| NBA, college | who every sportsbook took down (`Game.pulled_players`, the odds reader's own mark) | a man who will not play, before a report says so | the report; the board when switched on | **Built 29 December** (engine/hoopsdown): said in the report, the board's use off (`QB_HOOPS_DOWN`) |
+| NBA, college | his shots for his last club (in our own game logs, dropped when he moves) | his points and threes in his first weeks at the new one | engine/nba/shooting | **Built, off** (`QB_HOOPS_NEW_CLUB`): points 1.7% and 1.3% closer, threes 1.5% and 1.2%, every season |
+| NBA | the starters on ESPN's game page before the tip | tonight's five, worth 5.5 to 6.0% of the minutes' error | engine/nba/starters | **A look, off** (`QB_NBA_FIVES=look`): nobody has seen whether the page has them in time |
+| NBA | why a man did not play (`reason`, `notPlayingReason`, `notPlayingDescription`: rest, injury management, illness) | who sits on second nights | engine/nba/whoplays | Measured, flat: log loss .2219, .2576, .2638, .2204 to .2218, .2573, .2635, .2205 (70,128 man-games) |
+| NBA, college | fouls (`foulsPersonal`; ESPN's PF) | a short night that was foul trouble, not a smaller role | engine/nba/minutes | Measured, no: NBA worse in every season (0.05 to 0.21%), college +0.07, +0.03, +0.08, +0.15, -0.14% |
+| NBA, college | the other club's injured (its list is read, and only for its own men) | a softer defence tonight | engine/hoopsdvp | Measured, small: points +0.10% at best and -0.18% at worst, assists in college +0.06 to +0.12%; a man facing a club without 50 minutes of its regulars scores 3% more in the NBA, which the game's total should carry |
+| NBA | fouls drawn, plus/minus, points in the paint, on the break and on second chances, his shots blocked | little beyond the shot places already read | none | Not measured |
+| NBA, NHL | the league's own scratches and referees in the game page (`scratches`, `referees`, `headCoach`) | a man out half an hour before the start | the report | Not measured: when they appear is not known |
+| NHL | shifts, giveaways, takeaways, face-offs, penalty minutes | his role | engine/nhl/secondlook | Measured on 103,003 man-games against a plain read, not the board's: shots 0.09 to 0.12%, blocks 0.17 to 0.23%, hits 0.01 to 0.18%. Too small to build |
+| NFL | `racr`, `pacr`, `receiving_epa`, snaps by unit (`st_pct`) | role and form | engine/role | Not measured; two weeks of the season are left |
+| College football | `secondLevelYards` and its kind in the team stats | how a run game breaks long | engine/cfb/model | Not measured; five playoff games are left |
+| MLB | bat speed, sprint speed, `roofType`, the 40-man | hits and steals | engine/mlb | Off season, and a lockout since the start of December |
+
+ALSO FOUND ON THE WAY, in games already stored: college's rest table was the NBA's and took 4% of a man's minutes after a
+week off he does not lose (`QB_CBB_WEEK_OFF`, off); a first-year college man reads right (within 1% from February);
+expected touchdowns beside a man's own (ffopportunity, below) read NFL touchdowns 0.20 to 1.27% closer in five seasons and
+yards and catches by a third of a percent, which is flat.
+
+## 29 December 2026: what is out there
+
+Searched, not fetched. "Terms not read" means their page could not be opened from the build session, so nothing is built.
+
+| League | Source | What it holds, how fresh | Terms, in a line | The box can reach it |
+|---|---|---|---|---|
+| All | [sportsdataverse-data](https://github.com/sportsdataverse/sportsdataverse-data) | box scores and play-by-play of the NBA, college, hockey and football, a day behind | CC BY 4.0, read: commercial use with credit | Yes, GitHub |
+| NFL | [nflverse-data](https://github.com/nflverse/nflverse-data) | play-by-play, snaps, charting, injuries, daily | Creative Commons, read; FTN's part share-alike | Yes, in use |
+| NFL | [ffopportunity](https://github.com/ffverse/ffopportunity) | expected catches, yards and touchdowns by play, weekly | data CC BY-SA 4.0, read: credit, and what we adapt from it is shared alike | Yes, GitHub |
+| College basketball | [CollegeBasketballData](https://collegebasketballdata.com) | line-ups on the floor, substitutions, plays | [the terms](https://collegefootballdata.com/terms) are the football site's, one company; as reported, every tier has the same commercial rights; 1,000 calls a month free, paid from about $1 | Its football sister is in use; whether our key works there is not known |
+| College basketball | the conferences' availability reports | who is out, the evening before and on the day | public pages, one vendor's data call, as football's | Built, waiting for one look (engine/cbbavail) |
+| NBA | the league's own injury report and referee page | statuses through the day; crews in the morning | [NBA.com's terms](https://www.nba.com/termsofuse), as reported: nothing on the site may be reused for a public or commercial purpose | Do not build |
+| NBA, NHL, NFL, MLB | [BALLDONTLIE](https://www.balldontlie.io) | live box scores, injuries; line-ups on the dearer plan | $9.99 or $39.99 a league a month; terms not read | A client is built (engine/sources/balldontlie); our key is the free plan |
+| NBA, NHL | [SportsDataIO](https://sportsdata.io) | confirmed line-ups and goalies by hand, the freshest found | a commercial licence is by quote; terms not read | Unknown |
+| NBA, NHL | RotoWire's feed | confirmed line-ups 60 to 90 minutes before | sold through partners; terms not read | Unknown |
+| NHL | MoneyPuck, Natural Stat Trick, Daily Faceoff | shot quality, lines, power-play units | terms not found by search | Do not build until read |
+| All | Bluesky's [public reads](https://docs.bsky.app/docs/advanced-guides/rate-limits) | beat writers' posts, by the minute | made for public use, limits "generous"; its terms on commercial use were not found, and no list of writers is proved | Unknown |
+| All | [The Odds API's exchange and pick'em regions](https://the-odds-api.com/sports-odds-data/bookmaker-apis.html) | Kalshi, Polymarket, Novig, ProphetX; PrizePicks' lines | on our plan; each region costs a pull's credits again | In use for the books |
+| Outdoor games | [Open-Meteo](https://open-meteo.com/en/pricing) paid | the hourly weather we read free today | free only for non-commercial use, as reported; the paid plan was $29 a month at launch | In use; the National Weather Service is the free way out (runbook KY) |
+
+## For the box, when the owner wants them
+
+    sudo ./deploy/setenv.sh QB_NBA_FIVES look     # writes one setting: start looking for the NBA's fives
+    python3 -m engine.nbafives                    # reads only: best run 30 minutes before a tip, and again a week later
+    python3 -m engine.hoopsdown                   # reads only: how often men taken down by every book really sat
+    python3 -m engine.seasonstage                 # reads only: where every league's season is today
