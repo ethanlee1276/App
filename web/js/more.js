@@ -1947,6 +1947,14 @@ function transactionsHTML(tx) {
     </div>`).join("")}</div>`;
 }
 
+/* DIFF, DRAWN: a bar under the number, out from its middle, right for a team that is ahead and left for one behind.
+   ``most`` is the widest in the whole table (stdGroupsHTML), so two divisions are on one scale. */
+function stdDiffHTML(diff, most) {
+  if (!(most > 0) || !Number.isFinite(diff)) return "";
+  const w = Math.min(50, 50 * Math.abs(diff) / most).toFixed(1);
+  return `<span class="std-diff" aria-hidden="true"><i style="width:${w}%;${diff < 0 ? "right" : "left"}:50%"></i></span>`;
+}
+
 function standingsRowHTML(t, label) {
   const meta = (typeof teamsForSport === "function"
     ? teamsForSport(state.sport)[t.team] : null) || {};
@@ -1963,7 +1971,7 @@ function standingsRowHTML(t, label) {
       ? `<span class="std-f">${link(name)}</span><span class="std-s">${link(nick)}</span>` : link(name)}</span>
     <span class="std-n std-rec">${escapeHtml(t.record)}</span>
     <span class="std-n">${t.points != null ? t.points : t.pct.toFixed(3).replace(/^0/, "")}</span>
-    <span class="std-n ${cls}">${escapeHtml(diff)}</span>
+    <span class="std-n std-dn ${cls}">${escapeHtml(diff)}${t.bar || ""}</span>
     <span class="std-n std-wide">${t.pf_per_game}/${t.pa_per_game}</span>
     <span class="std-n std-wide">${escapeHtml(t.home)}</span>
     <span class="std-n std-wide">${escapeHtml(t.away)}</span>
@@ -1972,7 +1980,7 @@ function standingsRowHTML(t, label) {
   </div>`;
 }
 
-function standingsGroupHTML(g, scoreLabel) {
+function standingsGroupHTML(g, scoreLabel, most) {
   return `<div class="card std-card">
     <div class="std-group">${escapeHtml(g.label || g.conference)}</div>
     <div class="std-head">
@@ -1985,7 +1993,7 @@ function standingsGroupHTML(g, scoreLabel) {
       <span class="std-n std-wide">HOME</span><span class="std-n std-wide">AWAY</span>
       <span class="std-n">STRK</span><span class="std-n std-wide">L10</span>
     </div>
-    ${g.teams.map((t) => standingsRowHTML(t)).join("")}
+    ${g.teams.map((t) => standingsRowHTML(most > 0 ? { ...t, bar: stdDiffHTML(t.diff, most) } : t)).join("")}
   </div>`;
 }
 
@@ -2253,6 +2261,25 @@ function injTeamBlock(team, rows, sev) {
   </details>`;
 }
 
+/* A RANKING'S NUMBER, DRAWN (29 December 2026, the owner: "we can use better graphics on that page"). A ranking was a
+   column of figures. Each now has its bar from zero, with one mark on it where the average team stands: gold for a team
+   on the better side of that mark, grey past it, and red where the list ranks a fault ("Choke"). */
+function stdBarHTML(v, full, avg, side) {
+  const at = (x) => `${Math.max(0, Math.min(100, 100 * Number(x) / full)).toFixed(1)}%`;
+  if (!(full > 0) || v == null || !Number.isFinite(Number(v))) return "";
+  const past = side === "low" ? v <= avg : v >= avg;
+  return `<span class="std-bar${side === "bad" ? past ? " bad" : " off" : past ? "" : " off"}" data-mv-bar aria-hidden="true"><i style="width:${
+    at(v)}"></i>${avg > 0 ? `<em style="left:${at(avg)}"></em>` : ""}</span>`;
+}
+//: The average team's number over a list's rows: every game counted once, whoever played it.
+function stdAverage(rows) {
+  const n = rows.reduce((a, r) => a + (Number(r.n != null ? r.n : r.games) || 1), 0);
+  return n ? rows.reduce((a, r) => a + Number(r.value) * (Number(r.n != null ? r.n : r.games) || 1), 0) / n : 0;
+}
+function stdKeyHTML(words) {
+  return `<span class="std-key"><i aria-hidden="true"></i>average ${words}</span>`;
+}
+
 function pressureHTML(pr, d) {
   if (!pr || !pr.ranked) return "";
   const cols = PRESSURE_RATES.filter(([k]) => (pr.ranked[k] || []).length);
@@ -2260,21 +2287,29 @@ function pressureHTML(pr, d) {
   const meta = (typeof teamsForSport === "function"
     ? teamsForSport(state.sport) : {}) || {};
   const CAP = 10;
+  // Four lists side by side leave a name about 100 px: a club goes by its nickname there, a college never does.
+  const pro = !["cfb", "cbb"].includes(state.sport);
+  const named = (t) => {
+    const m = meta[t] || {}, name = m.name || m.nick || t;
+    return pro && m.nick && m.nick !== name
+      ? `<span class="pr-f">${escapeHtml(name)}</span><span class="pr-s">${escapeHtml(m.nick)}</span>` : escapeHtml(name);
+  };
   const col = ([key, title, note]) => {
-    const rows = pr.ranked[key];
+    const rows = pr.ranked[key], avg = stdAverage(rows);
     return `
     <div class="rec-bucket">
-      <div class="rb-head">${escapeHtml(title)}
-        <span class="mini" style="opacity:.6"> ${escapeHtml(note)}</span></div>
+      <div class="rb-head std-head-key"><span>${escapeHtml(title)}
+        <span class="mini" style="opacity:.6"> ${escapeHtml(note)}</span></span>
+        ${stdKeyHTML(pressurePct(avg))}</div>
       ${rows.slice(0, _stdPressureAll ? rows.length : CAP).map((r) => `
         <div class="std-row std-unit-row">
           <span class="std-rank">${r.rank}</span>
           <span class="std-mark">${teamMarkIn(state.sport, r.team, 22)}</span>
-          <span class="std-name">${escapeHtml((meta[r.team] || {}).name
-            || (meta[r.team] || {}).nick || r.team)}
+          <span class="std-name">${named(r.team)}
             <span class="k" style="opacity:.6">${r.won != null
               ? `${r.won} of ${r.n}` : `${r.n} game${r.n === 1 ? "" : "s"}`}</span></span>
           <span class="std-n">${pressurePct(r.value)}</span>
+          ${stdBarHTML(r.value, 100, avg, key === "choke" ? "bad" : "")}
         </div>`).join("")}
     </div>`;
   };
@@ -2312,10 +2347,12 @@ function unitRankingsHTML(ur, d) {
   const meta = (typeof teamsForSport === "function"
     ? teamsForSport(state.sport) : {}) || {};
   const CAP = 25;
-  const col = (title, note, rows) => `
+  const full = Math.max(...ur.offense.concat(ur.defense || []).map((r) => Number(r.value) || 0));   // both lists on one scale
+  const col = (title, note, rows, side, avg = stdAverage(rows)) => `
     <div class="rec-bucket">
-      <div class="rb-head">${escapeHtml(title)}
-        <span class="mini" style="opacity:.6"> ${escapeHtml(note)}</span></div>
+      <div class="rb-head std-head-key"><span>${escapeHtml(title)}
+        <span class="mini" style="opacity:.6"> ${escapeHtml(note)}</span></span>
+        ${stdKeyHTML(avg.toFixed(1))}</div>
       ${rows.slice(0, _stdUnitsAll ? rows.length : CAP).map((r) => `
         <div class="std-row std-unit-row">
           <span class="std-rank">${r.rank}</span>
@@ -2324,6 +2361,7 @@ function unitRankingsHTML(ur, d) {
             || (meta[r.team] || {}).nick || r.team)}
             <span class="k" style="opacity:.6">${escapeHtml(r.record)}</span></span>
           <span class="std-n">${Number(r.value).toFixed(1)}</span>
+          ${stdBarHTML(r.value, full, avg, side)}
         </div>`).join("")}
     </div>`;
   const more = ur.offense.length - CAP;
@@ -2334,7 +2372,7 @@ function unitRankingsHTML(ur, d) {
         as the table above</span></div>
     <div class="rec-buckets">
       ${col("Offense", "most points scored", ur.offense)}
-      ${col("Defense", "fewest points allowed", ur.defense)}
+      ${col("Defense", "fewest points allowed", ur.defense, "low")}
     </div>
     ${more > 0 ? `<button class="btn ghost" type="button"
       data-act="stdUnitsToggle">${_stdUnitsAll
@@ -2382,15 +2420,18 @@ function unitRankingsWaitHTML(d) {
   if (teams.length >= 4) {
     const meta = (typeof teamsForSport === "function"
       ? teamsForSport(state.sport) : {}) || {};
+    const full = Math.max(...teams.flatMap((t) => [Number(shapes[t].raw.offense) || 0, Number(shapes[t].raw.defense) || 0]));
     const col = (title, note, key, ascending) => {
       const rows = teams.slice().sort((a, b) => {
         const va = Number(shapes[a].raw[key]), vb = Number(shapes[b].raw[key]);
         return (ascending ? va - vb : vb - va) || a.localeCompare(b);
       });
+      const avg = stdAverage(teams.map((t) => ({ value: shapes[t].raw[key], games: shapes[t].games })));
       return `
       <div class="rec-bucket">
-        <div class="rb-head">${escapeHtml(title)}
-          <span class="mini" style="opacity:.6"> ${escapeHtml(note)}</span></div>
+        <div class="rb-head std-head-key"><span>${escapeHtml(title)}
+          <span class="mini" style="opacity:.6"> ${escapeHtml(note)}</span></span>
+          ${stdKeyHTML(avg.toFixed(1))}</div>
         ${rows.map((t, i) => `
           <div class="std-row std-unit-row">
             <span class="std-rank">${i + 1}</span>
@@ -2399,6 +2440,7 @@ function unitRankingsWaitHTML(d) {
               || (meta[t] || {}).nick || t)}
               <span class="k" style="opacity:.6">${shapes[t].games || 0} gm</span></span>
             <span class="std-n">${Number(shapes[t].raw[key]).toFixed(1)}</span>
+            ${stdBarHTML(shapes[t].raw[key], full, avg, ascending ? "low" : "")}
           </div>`).join("")}
       </div>`;
     };
@@ -2431,6 +2473,7 @@ function unitRankingsWaitHTML(d) {
 function stdGroupsHTML(groups, scoreLabel) {
   if (_stdGroup && !groups.some((g) =>
       (g.label || g.conference || "") === _stdGroup)) _stdGroup = "";
+  const most = Math.max(0, ...groups.flatMap((g) => (g.teams || []).map((t) => Math.abs(t.diff) || 0)));
   return `${groups.length > 2 ? `<div class="std-chips">
       <button class="al-cat${!_stdGroup ? " on" : ""}" type="button"
         data-act="stdSet" data-arg="">All</button>
@@ -2443,7 +2486,7 @@ function stdGroupsHTML(groups, scoreLabel) {
     <div class="ros-teams">
       ${groups.filter((g) => !_stdGroup
           || (g.label || g.conference || "") === _stdGroup)
-        .map((g) => standingsGroupHTML(g, scoreLabel)).join("")}
+        .map((g) => standingsGroupHTML(g, scoreLabel, most)).join("")}
     </div>`;
 }
 

@@ -72,7 +72,7 @@ def test_the_scoring_rankings_render_exactly_as_before_when_present():
     body = _fn("unitRankingsHTML")
     assert "scoring offense and defense, in ${escapeHtml(" in body
     assert 'col("Offense", "most points scored", ur.offense)' in body
-    assert 'col("Defense", "fewest points allowed", ur.defense)' in body
+    assert 'col("Defense", "fewest points allowed", ur.defense, "low")' in body
 
 
 def test_the_page_hands_the_table_over():

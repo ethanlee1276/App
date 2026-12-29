@@ -49,6 +49,9 @@ def _node(js):
       var escapeHtml = (s) => String(s == null ? "" : s);
       var teamMarkIn = () => "";
       var teamsForSport = () => ({{}});
+      {_fn("function stdBarHTML(")}
+      {_fn("function stdAverage(")}
+      {_fn("function stdKeyHTML(")}
       {_fn("function unitRankingsWaitHTML(")}
       console.log(JSON.stringify((() => {{ {js} }})()));
     """

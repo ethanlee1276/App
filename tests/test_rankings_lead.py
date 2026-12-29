@@ -112,7 +112,9 @@ var _stdUnitsAll = false;
 var escapeHtml = (s) => String(s == null ? "" : s);
 var teamMarkIn = () => "";
 var teamsForSport = () => ({});
-eval([grab("function unitRankingsHTML(", "\n}"),
+eval([grab("function stdBarHTML(", "\n}"), grab("function stdAverage(", "\n}"),
+      grab("function stdKeyHTML(", "\n}"),
+      grab("function unitRankingsHTML(", "\n}"),
       grab("function unitRankingsWaitHTML(", "\n}")].join("\n"));
 const names = (html) => [...html.matchAll(/std-name">([^<]+)</g)].map((m) => m[1].trim());
 const rows = (html) => (html.match(/std-unit-row/g) || []).length;

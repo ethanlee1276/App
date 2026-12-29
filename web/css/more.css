@@ -141,6 +141,35 @@
    On a phone the table reads the nickname and drops the streak, which the team's page has. */
 .std-row.std-unit-row { grid-template-columns: 24px 34px minmax(0, 1fr) auto; }
 .std-unit-row .std-name { white-space: normal; }
+/* A number's bar under the name it belongs to, from zero, with a mark where the average team is (more.js stdBarHTML).
+   The bar's own ground is the line between two rows, so a list is no taller for having them. */
+.std-unit-row { row-gap: 2px; padding-top: 6px; padding-bottom: 5px; border-bottom: 0; }
+.std-unit-row:last-child { padding-bottom: 12px; }
+.std-unit-row .k { white-space: nowrap; }
+.std-bar { grid-column: 3 / -1; position: relative; height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--text) 10%, transparent); }
+.std-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--gold); }
+.std-bar.off > i { background: color-mix(in oklab, var(--text) 36%, transparent); }
+.std-bar.bad > i { background: var(--bad); }
+.std-bar > em, .std-key > i { width: 2px; border-radius: 1px; background: var(--text); }
+.std-bar > em { position: absolute; top: -3px; bottom: -3px; margin-left: -1px; outline: 2px solid var(--panel-2); }
+.std-head-key { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.std-key { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; letter-spacing: 0; text-transform: none;
+  font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+.std-key > i { height: 10px; }
+.pr-s { display: none; }
+@media (min-width: 1100px) {
+  .pr-f { display: none; } .pr-s { display: inline; }
+  .pr-buckets .std-key { margin-left: 0; width: 100%; }
+  .pr-buckets .k { display: block; }
+}
+/* The card's own 14 px between its parts stood over every row of the table, so a line of 26 px took 55. */
+.std-card { gap: 0; }
+.std-head > .std-name, .std-head > .std-n { font: inherit; color: inherit; }   /* "TEAM" was larger than its row, "W-L" white */
+.std-card .std-row { min-height: 44px; }
+.std-card .team-link { padding: 8px 0; margin: -8px 0; }
+.std-dn { position: relative; }
+.std-diff { position: absolute; left: 0; right: 0; bottom: -5px; height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--text) 10%, transparent); }
+.std-diff > i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: currentColor; }
 .std-s { display: none; }
 @media (max-width: 480px) {
   .std-head, .std-row { grid-template-columns: 20px 30px minmax(0, 1fr) 54px 44px 46px; }
