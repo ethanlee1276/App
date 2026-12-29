@@ -6702,42 +6702,44 @@ function renderLivePicks() {
   });
   const offBoard = (r) => r.phase === "upcoming" && r.status !== "unmapped"
     && !onBoard.has(`${norm(r.player)}|${norm(r.market)}`);
+  // The number so far ticks when it moves (visuals.js mountLiveTicks), a leg landing with it.
+  const tick = (r) => ` data-tick="${escapeHtml([r.category, r.player, r.market, r.side, r.line])}" data-tick-v="${r.current}"${r.side === "UNDER" ? ' data-tick-mode="invert"' : ""}`;
   const statusBits = (r) => {
     if (r.spoiled)
       return `<span style="color:var(--text-mute);font-weight:700">SPOILER-FREE</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">open the game to see it</span>`;
+        <span class="lv-sub">open the game to see it</span>`;
     if (r.status === "cleared")
       return `<span style="color:var(--good);font-weight:800">${icon('check')} CLEARED</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">${r.current} so far — over ${r.line} is locked</span>`;
+        <span class="lv-sub"${tick(r)}>${r.current} so far — over ${r.line} is locked</span>`;
     if (r.status === "busted")
       return `<span style="color:var(--bad);font-weight:800">${icon('cross')} BUSTED</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">${r.current} already — under ${r.line} can’t cash</span>`;
+        <span class="lv-sub"${tick(r)}>${r.current} already — under ${r.line} can’t cash</span>`;
     /* No chances left: the stat never passed the line, but nothing can
        move it now — the pitcher is out of the game, or the hitter's last
        turn through the order has gone by. Without this the row read
        "tracking · needs 2 more" all night about a bet that was over. */
     if (r.status === "dead")
       return `<span style="color:var(--bad);font-weight:800">${icon('cross')} NO CHANCES LEFT</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">stuck on ${r.current} — ${
+        <span class="lv-sub">stuck on ${r.current} — ${
           r.market === "strikeouts" ? "out of the game" : "won’t bat again"}</span>`;
     if (r.status === "won_pending")
       return `<span style="color:var(--good);font-weight:800">${icon('check')} WON</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">${ml(r) ? "final" : `finished at ${r.current}`} — settles officially overnight</span>`;
+        <span class="lv-sub">${ml(r) ? "final" : `finished at ${r.current}`} — settles officially overnight</span>`;
     if (r.status === "lost_pending")
       return `<span style="color:var(--bad);font-weight:800">${icon('cross')} LOST</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">${ml(r) ? "final" : `finished at ${r.current}`} — settles officially overnight</span>`;
+        <span class="lv-sub">${ml(r) ? "final" : `finished at ${r.current}`} — settles officially overnight</span>`;
     if (r.status === "push_pending")
       return `<span style="font-weight:800">${icon('dash')} PUSH</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">landed exactly on ${r.line}</span>`;
+        <span class="lv-sub">landed exactly on ${r.line}</span>`;
     if (r.status === "final_pending")
       return `<span style="color:var(--text-mute);font-weight:700">FINAL</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">awaiting the overnight settle</span>`;
+        <span class="lv-sub">awaiting the overnight settle</span>`;
     if (r.status === "upcoming")
       return `<span style="color:var(--text-mute);font-weight:700">UPCOMING</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">${escapeHtml(whenLabel(r.game.date, r.game.kickoff) || "today")}</span>`;
+        <span class="lv-sub">${escapeHtml(whenLabel(r.game.date, r.game.kickoff) || "today")}</span>`;
     if (r.status === "unmapped")
       return `<span style="color:var(--warn);font-weight:700">OPEN</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">couldn’t map to a game this cycle — still settles overnight</span>`;
+        <span class="lv-sub">couldn’t map to a game this cycle — still settles overnight</span>`;
     if (r.current != null && r.market === "spread") {
       /* A spread's number is a MARGIN and its line is stored negated
          (see `trackerCurrent`): "up 7 · covering −3.5", or "down 3 ·
@@ -6752,14 +6754,14 @@ function renderLivePicks() {
         : need === 0 ? `on the number — a push as it stands`
         : `needs ${Math.ceil(need)} more to cover ${spreadTxt}`;
       return `<span style="font-weight:800">${stand}</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">${sub}</span>`;
+        <span class="lv-sub">${sub}</span>`;
     }
     if (r.current != null) {
       const needs = r.side === "OVER"
         ? `needs ${Math.max(1, Math.ceil(r.line - r.current))} more`
         : `must stay at or under ${Math.floor(r.line)}`;
-      return `<span style="font-weight:800">${r.current} so far</span>
-        <span style="display:block;color:var(--text-mute);font-size:var(--fs-xs)">${needs}</span>`;
+      return `<span style="font-weight:800"${tick(r)}>${r.current} so far</span>
+        <span class="lv-sub">${needs}</span>`;
     }
     return `<span style="color:var(--text-mute)">in play</span>`;
   };
@@ -6842,9 +6844,9 @@ function renderLivePicks() {
     const color = good ? "var(--good)" : bad ? "var(--bad)" : "var(--brand)";
     return `
       <span style="display:block;position:relative;margin-top:7px;height:5px;border-radius:3px;
-                   background:rgba(255,255,255,.10);max-width:420px">
+                   background:var(--fill-hover);max-width:420px">
         <span style="position:absolute;left:0;top:0;bottom:0;width:${fillPct}%;
-                     border-radius:3px;background:${color};transition:width .4s"></span>
+                     border-radius:3px;background:${color}"></span>
         <span style="position:absolute;left:${tickPct}%;top:-3px;bottom:-3px;width:2px;
                      border-radius:1px;background:var(--text-mute)"></span>
       </span>
@@ -6933,30 +6935,9 @@ function renderLivePicks() {
   const edge = rows.filter((r) => !isLikelyBook(r.category) && r.category !== "longshot");
   const likely = rows.filter((r) => isLikelyBook(r.category));
   const likelyStaked = likely.some((r) => r.category === "likely_live");
-  /* ---- AN OPEN BET IS A DOOR TOO -------------------------------
-            Ethan, 2026-08-23, with the list circled: "I should be able
-            too click on these bets and it pulls up the bar graphs of the
-            stats and shit just like every other player like cmon man."
-
-            He is right, and this is the THIRD list to have this hole —
-            the game bets on 2026-08-13, the riding rows on 2026-08-22,
-            and now the one on the Live tab. Every one of them for the
-            same reason: these rows are journal entries, not board
-            recommendations, so they carry a price and a stake and no game
-            logs, and `propOpenable` looked at the bet, found no history
-            and left the row inert.
-
-            `ridingAttrs` already answers exactly this. It finds the
-            board's own object for that player and market and opens ITS
-            door — matched on player and market rather than side and line,
-            because the line may have moved since the bet was placed —
-            and falls back to the player's page when tonight's board has
-            no prop for them at all, which is the night somebody most
-            wants to look up what they are holding.
-
-            Nothing new was needed. It is used here rather than
-            reimplemented so the next list to grow rows like these has one
-            function to reach for instead of a fourth variation. */
+  /* An open bet is a door too (23 August 2026): these rows are journal entries with no game logs, so `ridingAttrs` finds
+     the board's own object for that player and market (not side and line: it may have moved) and opens its door, or the
+     player's page when tonight's board has no prop for him. */
   const rowHTML = (r) => ((door, placed) => `
         <div class="rec-row mid tall line${r.phase === "upcoming" ? " dim" : ""}${door ? " openable" : ""}"${door}>
           ${r.phase === "live" ? `<span class="live-dot" style="flex-shrink:0"></span>`
@@ -7102,7 +7083,7 @@ function renderLivePicks() {
      settle pass still runs and finds these done. */
   if (typeof enhanceSectionSubs === "function") enhanceSectionSubs(host, true);
   // A followed game's numbers tick to their new value on each draw (visuals.js mountLiveTicks).
-  if ((rlHTML || (sg && sg.html)) && typeof mountLiveTicks === "function") mountLiveTicks(host);
+  if (typeof mountLiveTicks === "function") mountLiveTicks(host);
 }
 
 /* ============================================================
@@ -11412,13 +11393,13 @@ function scanTopRowHTML(x, shine, rank) {
   return `<button type="button" class="sct-row${rank ? " ranked" : ""}"${door.attrs}>
       ${rank ? `<span class="sct-rank${rank <= 3 ? " top" : ""}">${rank}</span>` : ""}
       ${playerAvatar(x.player, x.team, { size: 36, headshot: x.headshot })}
-      <span class="sct-who"><b>${escapeHtml(x.player)}</b>
+      <span class="sct-who"><span class="sct-name"><b>${escapeHtml(x.player)}</b>
+          <span class="ms-read-tag ${x.pick_other_side ? "" : (SCAN_READ_TONE[x.read] || "")}">${escapeHtml(x.label)}${
+        x.pick_other_side ? " · our number disagrees" : ""}</span></span>
         <span class="sct-sub">${escapeHtml(x.team || "")} ${escapeHtml(x.pos || "")} vs ${escapeHtml(x.opp || "")}${
           bits.length ? ` · ${escapeHtml(bits[0])}` : ""}</span>
         ${why.length ? `<span class="sct-why">${escapeHtml(why.slice(0, 2).join(" · "))}</span>` : ""}
         ${scanPickHTML(x, "sct-pick")}${scanTdHTML(x, "sct-pick")}</span>
-      <span class="ms-read-tag ${x.pick_other_side ? "" : (SCAN_READ_TONE[x.read] || "")}">${escapeHtml(x.label)}${
-        x.pick_other_side ? " · our number disagrees" : ""}</span>
     </button>`;
 }
 
@@ -12524,7 +12505,7 @@ function oneBoardHTML() {
         icon(tIcon[t], 16)} ${title} <span>· ${n}</span></button>` : "").join("")}</div>
       <div class="ob-controls">
         <button class="ob-view-btn${view === "best" ? " on" : ""}" type="button" data-ob-view="best">${icon("trophy", 15)} Best of the slate</button>
-        <button class="ob-view-btn${view === "game" ? " on" : ""}" type="button" data-ob-view="game">By game</button>
+        <button class="ob-view-btn${view === "game" ? " on" : ""}" type="button" aria-pressed="${view === "game"}" data-ob-view="game">By game</button>
       </div>
     </div>
     ${filters.length > 2 ? `<div class="ob-filters">${filters.map(([k, label]) => `<button class="ob-filter${k === f ? " on" : ""}"
@@ -12594,7 +12575,7 @@ function bindOneBoard(host, rerender) {
     rerender();
   }));
   host.querySelectorAll("[data-ob-view]").forEach((b) => b.addEventListener("click", () => {
-    state.obView = b.dataset.obView;
+    state.obView = state.obView === b.dataset.obView ? "best" : b.dataset.obView;
     try { localStorage.setItem("qb.obView", state.obView); } catch (e) { /* private window */ }
     rerender();
   }));
@@ -14377,19 +14358,19 @@ function renderTrending() {
   host.innerHTML = cols.map((c) => `
     <div class="trend-col">
       <h3>${c.title}</h3><div class="colsub">${c.sub}</div>
-      ${c.rows.length ? c.rows.map((r, i) => trendRow(r, i, c)).join("") : panelEmpty("No movers on tonight’s board.", "signal")}
+      ${c.rows.length ? c.rows.map((r) => trendRow(r, c)).join("") : panelEmpty("No movers on tonight’s board.", "signal")}
     </div>`).join("");
   revealChildren(host);
 }
 
-function trendRow(r, i, col) {
-  const vals = (r.logs || []).map((l) => l.value);
+function trendRow(r, col) {
+  const vals = (r.recent_values || []).length ? r.recent_values : (r.logs || []).map((l) => l.value);
   return `
     <div class="trow" data-act="openPlayer" data-arg="${escapeAttr(r.player)}">
-      <div class="trank">${i + 1}</div>
+      ${playerAvatar(r.player, r.team, { size: 36, headshot: r.headshot })}
       <div class="who"><div class="nm">${escapeHtml(r.player)}</div>
-        <div class="mk">${escapeHtml(r.team)} · ${escapeHtml(r.market_label)}${col.tag ? ` · ${col.tag(r)}` : ""}</div></div>
-      <div class="mini">${gamelogBars(vals, { w: 78, h: 30, stroke: col.stroke })}</div>
+        <div class="mk">${escapeHtml(r.team)} · ${escapeHtml(r.market_label)}${col.tag ? `<br>${col.tag(r)}` : ""}</div></div>
+      ${vals.length ? `<div class="mini">${gamelogBars(vals, { w: 78, h: 30, line: r.line, side: r.side, stroke: col.stroke })}</div>` : ""}
       ${col.metric(r)}
     </div>`;
 }

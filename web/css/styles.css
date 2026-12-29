@@ -1446,22 +1446,23 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.12); }
    broke it. It is a column LABEL, not a headline, so it takes the sans. */
 .trend-col h3 { font-family: var(--font-sans); font-weight: 700; font-size: var(--fs-lg); display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .trend-col .colsub { color: var(--text-mute); font-size: var(--fs-sm); margin-bottom: 12px; }
-.trow { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 0; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.trow { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-radius: 0; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
 .trow:hover { background: var(--fill-hover); }
 .trow + .trow { border-top: var(--hairline) solid var(--border-soft); }
-.trank { width: 22px; text-align: center; font-weight: 800; color: var(--text-mute); font-size: var(--fs-md); }
 .trow .who { flex: 1; min-width: 0; }
 .trow .who .nm { font-weight: 700; font-size: var(--fs-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* `overflow-wrap: anywhere` because the row's other three columns are
-   fixed (rank 22px, sparkline 78px, value 62px) and `.who` gets what is
+   fixed (face 36px, sparkline 78px, value 50px) and `.who` gets what is
    left — 48px on a 320px phone. A market label with no break opportunity
    ("Total Bases" is fine; a long team-plus-market string is not) then
    spilled 12px across the sparkline beside it. The name above it already
    truncates; this is the line that could not. */
 .trow .who .mk { color: var(--text-mute); font-size: var(--fs-xs);
   overflow-wrap: anywhere; }
+/* Small notes are quiet by their colour: at the .6 written on them they read 2.5:1 in the light look, 3.9:1 in the dark. */
+.mini[style*="opacity"] { opacity: .9 !important; }
 .trow .mini { width: 78px; flex-shrink: 0; }
-.trow .val { font-weight: 800; font-size: var(--fs-lg); min-width: 62px; text-align: right; }
+.trow .val { font-weight: 800; font-size: var(--fs-lg); min-width: 50px; text-align: right; }
 .val.pos { color: var(--good); } .val.neg { color: var(--bad); } .val.cyan { color: var(--cyan); }
 
 /* ---------------- Players page ---------------- */
@@ -2964,7 +2965,7 @@ select.calc-in { width: auto; font-weight: 600; }
   border: var(--hairline) solid transparent; background: var(--fill-subtle);
   color: var(--text-dim); cursor: pointer; }
 .tf-btn:hover { color: var(--text); }
-.tf-btn.on { background: var(--brand); color: var(--ink-on-gold);
+.tf-btn.on { background: var(--brand); color: var(--brand-ink);
   border-color: transparent; font-weight: 800; }
 .tf-note { color: var(--text-mute); font-size: var(--fs-2xs); }
 .tf-card { padding: 12px 14px; }
@@ -4718,7 +4719,7 @@ body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
   --gold: #B87E10;
   /* Amber stays the material-conditions colour — but it can no longer
      alias --brand (violet since the pivot). Its own value, both themes. */
-  --warn: #AC4F09;
+  --warn: #9C4708;
   /* The original light block declares its own --grad-brand (old amber)
      at higher specificity than the base :root — re-pin the violet here
      or TOP GAME and the active league chip go amber in light. */
@@ -4752,7 +4753,7 @@ body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
   --lg-cbb: #2F8A57;
   --lg-nhl: #0088A4;
   --lg-ufc: #B84D4E;
-  --sky: #0077BD;
+  --sky: #00629B;
   --glow-gold: 0 6px 20px rgba(160, 110, 0, .20);
   --glow-good: 0 6px 20px rgba(18, 115, 75, .10);
   --glow-lift: 0 16px 36px rgba(40, 30, 10, .12);
@@ -5366,13 +5367,6 @@ body.has-rail .shell {
 .rv-early b { color: var(--text); }
 .rv-from { margin: 4px 0 12px; font-size: var(--fs-sm); color: var(--text-mute); }
 
-/* The money/paper sentence. Quieter than `.rv-early`, which is a warning
-   with a panel behind it — this is not a caveat, it is the SCOPE of the
-   number above it, and a reader who is not asking should skim past. */
-.rv-split { margin: 14px 0 0; color: var(--text-body);
-  font-size: var(--fs-sm); line-height: var(--lh-snug);
-  max-width: var(--measure-wide); }
-.rv-split b { color: var(--text); font-weight: 700; }
 
 /* v5: THE TWO BOOKS UNDER THE ONE NUMBER (verdictBooksHTML). The tiles
    above are the pooled book; these are each book's own line, diagram
@@ -6121,7 +6115,7 @@ body.has-deck #rail-live { display: none; }
   color: var(--good); font-size: var(--fs-2xs); font-weight: 800;
   letter-spacing: .07em; text-transform: uppercase; }
 .lb-sit { color: var(--text-mute); font-size: var(--fs-xs); }
-.lb-league { margin-left: auto; color: var(--text-faint); font-size: var(--fs-2xs);
+.lb-league { margin-left: auto; color: var(--text-mute); font-size: var(--fs-2xs);
   font-weight: 800; letter-spacing: .06em; }
 /* WATCH: where the game streams (Ethan, 2026-10-07). One door, the
    service's name on it; a second service as a quiet chip. */
@@ -6917,15 +6911,15 @@ body.has-deck #rail-live { display: none; }
   min-height: 44px; border-radius: var(--radius); border: var(--hairline) solid transparent;
   background: var(--panel-3); color: var(--text-mute); font: inherit; font-size: var(--fs-xs); padding: 4px 2px; }
 .rc-day.blank { background: none; }
-.rc-day.off { opacity: .55; }
+.rc-day.off { opacity: .8; }
 button.rc-day { cursor: pointer; color: var(--text); }
 button.rc-day b { font-size: var(--fs-sm); }
 .rc-day.pos.rc-1 { background: color-mix(in srgb, var(--good) 14%, var(--panel-3)); }
 .rc-day.pos.rc-2 { background: color-mix(in srgb, var(--good) 30%, var(--panel-3)); }
-.rc-day.pos.rc-3 { background: color-mix(in srgb, var(--good) 50%, var(--panel-3)); }
+.rc-day.pos.rc-3 { background: color-mix(in srgb, var(--good) 42%, var(--panel-3)); }
 .rc-day.neg.rc-1 { background: color-mix(in srgb, var(--bad) 14%, var(--panel-3)); }
 .rc-day.neg.rc-2 { background: color-mix(in srgb, var(--bad) 30%, var(--panel-3)); }
-.rc-day.neg.rc-3 { background: color-mix(in srgb, var(--bad) 50%, var(--panel-3)); }
+.rc-day.neg.rc-3 { background: color-mix(in srgb, var(--bad) 42%, var(--panel-3)); }
 .rc-day.open { border-color: transparent; background-color: color-mix(in oklab, var(--brand-2) 10%, var(--panel)); }
 .rc-foot { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-mute); }
 .rc-dayhead { margin: 12px 0 6px; font-size: var(--fs-sm); color: var(--text-mute); }
@@ -9569,17 +9563,17 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
 .sct-list { display: grid; align-content: start; padding: 4px 14px 8px; }
 .sct-head { padding: 10px 0 6px; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .07em;
   text-transform: uppercase; color: var(--text); }
-.sct-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+.sct-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
   width: 100%; padding: 10px 0; border: 0; border-top: var(--hairline) solid var(--border-soft);
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.sct-row.ranked { grid-template-columns: auto auto minmax(0, 1fr) auto; }
-/* The rank (app.js scanRanked): a small numeral ahead of the face. */
+.sct-row.ranked { grid-template-columns: auto auto minmax(0, 1fr); }
+.sct-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* The rank (app.js scanRanked). */
 .sct-rank { min-width: 20px; font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 700;
   color: var(--text-mute); text-align: right; font-variant-numeric: tabular-nums; }
 .sct-rank.top { color: var(--brand); }
-.sct-who { display: grid; gap: 2px; min-width: 0; justify-items: start; text-align: left; }
-.sct-sub { font-size: var(--fs-xs); color: var(--text-dim); }
-.sct-why { font-size: var(--fs-xs); color: var(--text-dim); overflow-wrap: anywhere; }
+.sct-who { display: grid; gap: 2px; min-width: 0; justify-items: start; }
+.sct-sub, .sct-why { font-size: var(--fs-xs); color: var(--text-dim); overflow-wrap: anywhere; }
 /* What the Most Likely board did with a read (scanPickHTML). */
 .ms-pick, .sct-pick { display: block; font-size: var(--fs-sm); line-height: var(--lh-tight); color: var(--text-dim); }
 .ms-pick { margin: 8px 0 4px; }
@@ -9629,7 +9623,7 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
   background: var(--panel-2); border: var(--hairline) solid transparent; color: var(--text); font-size: var(--fs-sm);
   text-decoration: none; font-family: inherit; line-height: inherit; }
 button.ob-pill { cursor: pointer; }
-.ob-pill.gold { color: var(--brand); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
+.ob-pill.gold { color: var(--brand-2); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
 .ob-drop { display: block; padding: 0; }
 .ob-drop > summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
 .ob-drop > summary::-webkit-details-marker { display: none; }
@@ -9641,14 +9635,14 @@ button.ob-pill { cursor: pointer; }
   font-size: var(--fs-md); cursor: pointer; }
 .ob-tier-chip span { color: var(--text-mute); font-weight: 600; }
 .ob-tier-chip { color: var(--tier, var(--text)); }
-.ob-tier-chip.on { color: var(--tier, var(--brand)); border-color: transparent;
+.ob-tier-chip.on { color: var(--tier, var(--brand-2)); border-color: transparent;
   background: color-mix(in srgb, var(--tier, var(--brand)) 12%, var(--panel-2)); }
 .ob-showing { margin: -8px 0 12px; color: var(--text-mute); font-size: var(--fs-sm); }
 .ob-showing b { color: var(--text); }
 .ob-controls { display: flex; gap: 8px; }
 .ob-view-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: var(--radius);
   background: var(--panel-2); border: var(--hairline) solid transparent; color: var(--text); font-weight: 700; cursor: pointer; }
-.ob-view-btn.on { color: var(--brand); border-color: transparent; }
+.ob-view-btn.on { color: var(--brand-2); border-color: transparent; }
 .ob-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
 .ob-filter { padding: 8px 16px; border-radius: 999px; background: var(--panel-2); border: var(--hairline) solid transparent;
   color: var(--text); font-weight: 600; cursor: pointer; }
@@ -9664,14 +9658,12 @@ button.ob-pill { cursor: pointer; }
   border-radius: var(--radius-sm); padding: 4px 8px; font-size: var(--fs-md); }
 .ob-cards { display: grid; gap: 8px; }
 .ob-card { display: grid; align-items: center; gap: 10px 16px; padding: 12px 16px; border-radius: var(--radius-lg);
-  grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1.2fr) auto auto auto auto;
-  grid-template-areas: "rank who checks odds ring door view";
   --grad-tier-light: linear-gradient(90deg, color-mix(in oklab, var(--tier, transparent) 11%, transparent), transparent 46%);
   background: var(--grad-tier-light), var(--grad-ob-card);
   border: var(--hairline) solid transparent; cursor: pointer; }
 .ob-card.tier-top { border-color: transparent; }
 .ob-rank { grid-area: rank; align-self: start; justify-self: start; display: inline-flex; align-items: center;
-  justify-content: center; min-width: 24px; font-weight: 800; font-size: var(--fs-sm); line-height: 1; color: var(--brand);
+  justify-content: center; min-width: 24px; font-weight: 800; font-size: var(--fs-sm); line-height: 1; color: var(--brand-2);
   border-radius: 999px; padding: 4px 8px; box-shadow: var(--glow-cutout); }
 .ob-who { grid-area: who; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0;
   color: inherit; text-align: left; cursor: pointer; min-width: 0; font: inherit; }
@@ -9707,7 +9699,7 @@ button.ob-pill { cursor: pointer; }
 .ob-view { grid-area: view; display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px;
   border-radius: var(--radius); background: color-mix(in oklab, var(--brand) 14%, transparent); border: var(--hairline) solid transparent; color: var(--brand);
   font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: var(--fs-xs); cursor: pointer; }
-@media (max-width: 1279px) { .ob-view { display: none; } .ob-card { grid-template-areas: "rank who checks odds ring door view"; } }
+@media (max-width: 1279px) { .ob-view { display: none; } }
 /* The bigger lines under a Most Likely pick (app.js likelyBiggerHTML): a
    full-width fold on the card's last row, closed by default. */
 .ob-bigger { grid-column: 1 / -1; margin: 0; font-size: var(--fs-xs); color: var(--text-mute); }
@@ -9892,7 +9884,9 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
   .ob-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
   .ob-bar::-webkit-scrollbar { display: none; }
   .ob-bar .ob-summary, .ob-bar .ob-controls { flex: none; }
+  .ob-bar .ob-controls { order: -1; }                    /* "By game" stood off the screen */
   .ob-view-btn { flex: none; white-space: nowrap; }
+  .ob-view-btn[data-ob-view="best"] { display: none; }
   .ob-filters { margin-bottom: 4px; }
   .ob-tierword { font-size: var(--fs-2xs); letter-spacing: -.01em; }
 }
@@ -10282,6 +10276,13 @@ html.booting main::before { content: ""; display: block; height: min(70vh, 640px
 /* A live bet's standing, at the right of its row, wraps before it takes the bet's own room (28 December 2026: kept on one
    line it left the bet a column 27 px wide on a phone, one letter to a line). */
 .lv-st { flex: none; max-width: 40%; text-align: right; }
+.lv-sub { display: block; color: var(--text-mute); font-size: var(--fs-xs); }
+/* On a phone it stands under the bet: beside it, it left the bet 150 px of 350. */
+@media (max-width: 560px) {
+  .rec-row.line:has(> .lv-st) { flex-wrap: wrap; }
+  .lv-st { flex: 1 0 100%; max-width: none; padding-left: 58px; text-align: left; }
+  .lv-sub { display: inline; margin-left: 4px; }
+}
 /* THE PAGE HOLDS A SCREEN BEFORE ITS DATA LANDS, at every width (the December audit's sweep): on phones since the
    first-screen work, and from 8 December on tablets and desktops too, where the footer started on screen and was
    pushed down as the board arrived, a layout shift of 0.13 to 0.42 on nearly every page at 768 px and up. */
@@ -10887,12 +10888,17 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
 .tb-ask { border-color: transparent; }
 .sb-item.active { box-shadow: none; background: color-mix(in oklab, var(--brand) 14%, transparent); }
 .ob-view { border-color: transparent; background: color-mix(in oklab, var(--brand) 14%, transparent); letter-spacing: .04em; }
-/* A pick on a wide screen keeps its name on one line: the four checks run
-   under it, and the price, the chance and the doors stand at the right. */
+/* A wide screen: the checks under the name, the price and the chance at the right. */
 @media (min-width: 901px), (min-width: 761px) and (min-height: 501px) {
-  .ob-card { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-    grid-template-areas: "rank who odds ring door view" "rank checks odds ring door view"; }
+  .ob-card { grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "rank who odds ring door" "rank checks odds ring door"; }
   .ob-checkcol { flex-direction: row; flex-wrap: wrap; gap: 2px 12px; }
+}
+/* "View details" goes under the price and the chart door (the same page) aside: the words had 170 px of 740. */
+@media (min-width: 1280px) {
+  .ob-card { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "rank who odds ring" "rank checks view view"; }
+  .ob-door { display: none; }
+  .ob-view { justify-self: end; padding: 6px 12px; }
 }
 
 /* GOLD THAT GLOWS: the primary button is a bar of gold, lit under the

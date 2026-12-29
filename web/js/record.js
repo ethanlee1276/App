@@ -3987,11 +3987,16 @@ function weekRecapHTML(w, scope) {
   // "over 13.5 pts reb" and "under 1.5 stl" on the live NBA record (RECDUP1, 2026-11-17).
   const bet = (x) => `${escapeHtml(x.player || "")} ${escapeHtml(String(x.side || "").toLowerCase())} ${x.line ?? ""} ${
     escapeHtml(marketWord(x.market))} (${american(x.odds)})`;
+  // The hit rate beside what we said and what the prices needed, drawn on one 0 to 100 scale (29 December 2026): the three
+  // stood in one sentence, "hit 57% (we said 62%, the price said 64%)", and how they compare is the point of the card.
+  const three = (b) => `<span class="wk-three">${[["Hit", b.hit, "hit"], ["We said", b.claimed, ""], ["The price said", b.price, ""]]
+    .filter(([, v]) => v != null).map(([k, v, cls]) => `<span>${k}</span><span class="wk-bar" data-mv-bar aria-hidden="true"><i${
+      cls ? ` class="${cls}"` : ""} style="width:${(100 * v).toFixed(1)}%"></i></span><b>${pc(v)}</b>`).join("")}</span>`;
   return `<section class="card wk-recap" aria-label="This week">
     ${head}
     ${books.map((b) => `<div class="wk-book"><b>${escapeHtml(WK_BOOK[b.book] || b.book)}</b>
-      <span class="wk-line">${b.w}-${b.l}${b.p ? `-${b.p}` : ""} · <span class="${b.units >= 0 ? "pos" : "neg"}">${b.units >= 0 ? "+" : trueMinus("-")}${Math.abs(b.units).toFixed(1)}u</span>
-        · hit ${pc(b.hit)} (we said ${pc(b.claimed)}, the price said ${pc(b.price)})</span>
+      <span class="wk-line">${b.w}-${b.l}${b.p ? `-${b.p}` : ""} · <span class="${b.units >= 0 ? "pos" : "neg"}">${b.units >= 0 ? "+" : trueMinus("-")}${Math.abs(b.units).toFixed(1)}u</span></span>
+      ${three(b)}
       ${b.best ? `<span class="wk-pick">Best hit: ${bet(b.best)}</span>` : ""}
       ${b.worst ? `<span class="wk-pick">Toughest miss: ${bet(b.worst)} at ${pc(b.worst.claim)}</span>` : ""}</div>`).join("")}
   </section>`;

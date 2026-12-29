@@ -35,7 +35,8 @@ const sfPct = (x) => `${Math.round(100 * Number(x || 0))}%`;
 const sfOdds = (o) => { const n = Number(o); return Number.isFinite(n) && n ? (n > 0 ? `+${n}` : `−${Math.abs(n)}`) : ""; };
 const sfLabel = (s) => ({ nfl: "NFL", cfb: "CFB", mlb: "MLB", nba: "NBA", cbb: "NCAAB", wnba: "WNBA", nhl: "NHL" })[s]
   || String(s || "").toUpperCase();
-const sfLogo = (s) => ((typeof SPORT_META !== "undefined" && SPORT_META[s]) || {}).logo || "";
+// The league's own mark, as the Pick of the Day page and the game cards draw it (an emoji until 29 December 2026).
+const sfLogo = (s, n = 16) => (typeof leagueMark === "function" ? leagueMark(s, n) : "");
 const sfStarted = (c) => { const t = Date.parse((c || {}).starts_at || ""); return Number.isFinite(t) && t <= Date.now(); };
 const sfTeam = (s, a) => (typeof teamNameIn === "function" ? teamNameIn(s, a) : String(a || ""));
 
@@ -265,6 +266,17 @@ async function sfTopPickHTML() {
   return sports.map((s) => sfPotdCardHTML(s, leagues[s], s === lead)).join("");
 }
 
+/* Its face, as every other pick on the feed has one (29 December 2026): the player's photo, a side's mark, a total's
+   league. The card's own teams first (engine/potd.team_marks): this page loads no college board. */
+function sfPotdFace(pick, s, marks) {
+  const m = String(pick.market || "").toLowerCase(), team = pick.team || pick.player;
+  if (m === "total") return typeof leagueMark === "function" ? leagueMark(s, 56) : "";
+  if (["moneyline", "spread", "team_total"].includes(m) || !pick.player) {
+    return typeof teamMarkIn !== "function" ? "" : marks && marks[team] ? teamMark(team, 56, marks, s) : teamMarkIn(s, team, 56);
+  }
+  return sfFace(pick.player, pick.team, s, pick.headshot, 56);
+}
+
 function sfPotdCardHTML(s, card, isTop) {
   const pick = card.pick;
   const words = typeof potdBetText === "function" ? potdBetText(pick, s, card.marks || null)
@@ -282,7 +294,7 @@ function sfPotdCardHTML(s, card, isTop) {
       escapeHtml(sfLabel(s))}</span><span class="sf-game"><b>${isTop ? "Today’s Top Pick" : "Pick of the Day"}</b><span>${
       isTop ? "The strongest pick in any league today" : `The ${escapeHtml(sfLabel(s))} pick today`}</span></span>${
       p != null && Number.isFinite(p) ? `<span class="sf-chance"><b>${sfPct(p)}</b><span>our chance</span></span>` : ""}</header>
-    <div class="sf-body sf-pick-body"><span class="sf-pick-what"><b>${words}</b>${
+    <div class="sf-body sf-pick-body">${sfPotdFace(pick, s, card.marks)}<span class="sf-pick-what"><b>${words}</b>${
       pick.odds != null ? `<span class="sf-px-line">${escapeHtml([sfOdds(pick.odds), pick.book].filter(Boolean).join(" · "))}</span>` : ""}</span></div>
     <footer class="sf-acts">${state}${bet}<a class="btn ghost sf-open" href="#potd">Every league’s pick</a></footer>
   </article>`;
@@ -307,7 +319,7 @@ function sfChipsHTML(feed) {
   const all = Object.values(counts).reduce((a, b) => a + b, 0);
   const stories = [["all", "All", all], ...leagues.map((s) => [s, sfLabel(s), counts[s]])].map(([k, label, n]) =>
     `<button type="button" class="sf-story${_sf.league === k ? " on" : ""}" data-sf-league="${escapeAttr(k)}" aria-pressed="${_sf.league === k}">
-      <span class="sf-ring">${k === "all" ? icon("star", 18) : sfLogo(k) ? `<span aria-hidden="true">${sfLogo(k)}</span>` : escapeHtml(label)}</span>
+      <span class="sf-ring">${k === "all" ? icon("star", 18) : sfLogo(k) ? `<span aria-hidden="true">${sfLogo(k, 26)}</span>` : escapeHtml(label)}</span>
       <span class="sf-story-t">${escapeHtml(label)}</span><span class="sf-story-n">${n}</span></button>`).join("");
   const kinds = SF_KINDS.map(([k, label]) => `<button type="button" class="sf-k${_sf.kind === k ? " on" : ""}" data-sf-kind="${k}"
       aria-pressed="${_sf.kind === k}">${escapeHtml(label)}</button>`).join("");

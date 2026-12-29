@@ -61,7 +61,7 @@ def test_the_page_prints_it_until_the_pick_is_graded_and_the_picture_wears_the_p
     js = "\n".join(["const escapeHtml = String, escapeAttr = String, american = String, MINUS = '-';",
                     "const document = {createElement: () => ({set innerHTML(v) { this.value = v; }})};",
                     "const pdTeamName = (s, t) => t, pdMark = () => '', potdBetText = () => 'A Skater Over 0.5 Points', betItHTML = () => '';",
-                    "const pdName = () => 'NHL', oddsTxt = String;", _fn(APP, "obImplied"), _fn(JS, "pdBetHTML"), _fn(JS, "pdShareData"),
+                    "const pdName = () => 'NHL', oddsTxt = String;", _fn(APP, "obImplied"), _fn(JS, "pdRingHTML"), _fn(JS, "pdBetHTML"), _fn(JS, "pdShareData"),
                     f"const pick = {json.dumps(pick)};",
                     "const d = pdShareData({pick, date: '2026-12-29'}, 'nhl', {});",
                     "console.log(JSON.stringify([pdBetHTML({pick}, 'nhl'), pdBetHTML({pick, result: {status: 'won'}}, 'nhl'), d.odds, d.facts,",

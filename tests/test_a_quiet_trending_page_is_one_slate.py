@@ -43,7 +43,8 @@ def _node(js):
       const iconMark = (n) => `<i class="im-${{n}}"></i>`;
       const signedPct = (v) => (v >= 0 ? "+" : "") + (v * 100).toFixed(1) + "%";
       const passesFilters = () => true;
-      const gamelogBars = () => "<svg></svg>";
+      const gamelogBars = (v, o) => `<svg data-v="${{v}}" data-line="${{o.line}}" data-side="${{o.side}}"></svg>`;
+      const playerAvatar = (n, t, o) => `[face ${{n}} ${{o.headshot}}]`;
       const revealChildren = () => {{}};
       const host = {{ innerHTML: "" }};
       const document = {{ getElementById: () => host }};
@@ -79,6 +80,21 @@ def test_without_a_mover_anywhere_the_page_is_one_slate():
     assert s.count('class="panel-empty"') == 1, "the column with nothing says so on the baseline"
     assert 'class="empty"' not in s and "padding:24px" not in s, "the centred box is back"
     assert "No movers on tonight’s board." in s
+
+
+def test_a_row_shows_who_it_is_and_his_games_against_the_line():
+    """29 December 2026: the boards stopped carrying `logs`, so the 78 px kept for each row's chart stood empty while the
+    words beside it broke; the last games are in `recent_values`. A bare 1 to 6 stood where every other list has a face."""
+    got = _node("""
+      state.data.recommendations = [{ player: "A", team: "BUF", market_label: "Rebounds", edge: 0.05, headshot: "a.png",
+        recent_values: [3, 1, 4], line: 2.5, side: "OVER" }, { player: "B", team: "BUF", market_label: "Rebounds", edge: 0.04 }];
+      renderTrending(); return host.innerHTML.split('class="trow"').slice(1);""")
+    if got is None:
+        return
+    a, b = got
+    assert '<svg data-v="3,1,4" data-line="2.5" data-side="OVER">' in a, "his games, against the line, on the side of the bet"
+    assert "[face A a.png]" in a and 'class="trank"' not in a, a
+    assert 'class="mini"' not in b, "no games, no empty box"
 
 
 def test_the_slate_is_a_rule_not_a_box():

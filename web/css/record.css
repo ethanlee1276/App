@@ -262,7 +262,7 @@
    because hiding it would make "no bets yet" and "no such board" look
    identical. */
 .rec-scope-n {
-  font-size: var(--fs-2xs); font-weight: 600; opacity: .75;
+  font-size: var(--fs-2xs); font-weight: 600; opacity: .95;
   font-variant-numeric: tabular-nums;
 }
 .rec-scope.active .rec-scope-n { opacity: .9; }
@@ -423,6 +423,12 @@
 .wk-recap .wk-line { font-variant-numeric: tabular-nums; }
 .wk-recap .wk-line .pos { color: var(--good); }
  .wk-recap .wk-line .neg { color: var(--bad); }
+.wk-recap .wk-three { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; max-width: 460px;
+  margin: 4px 0 6px; font-size: var(--fs-xs); color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.wk-recap .wk-three b { color: var(--text); text-align: right; }
+.wk-recap .wk-bar { display: block; height: 6px; border-radius: 999px; background: var(--fill-hover); overflow: hidden; }
+.wk-recap .wk-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-dim); }
+.wk-recap .wk-bar i.hit { background: var(--brand); }
 .wk-recap .wk-pick { color: var(--text-dim); font-size: .9em; overflow-wrap:anywhere; }
 .wk-recap .wk-none { margin: 6px 0 0; color: var(--text-mute); }
 /* The record read offline (app.js renderRecord, sw.js THE RECORD, OFFLINE). */
@@ -560,11 +566,11 @@
 .rec-cal button.rc-day b { font-size: var(--fs-md); font-weight: 800; white-space: nowrap; }
 .rec-cal .rc-mark { font-style: normal; font-size: 10px; line-height: 1; letter-spacing: 0; white-space: nowrap; }
 .rec-cal .rc-day.pos .rc-mark { color: var(--gold); }
-.rec-cal .rc-day.pos[data-big="2"] { background: color-mix(in srgb, var(--gold) 52%, var(--panel-3)); }
+.rec-cal .rc-day.pos[data-big="2"] { background: color-mix(in srgb, var(--gold) 44%, var(--panel-3)); }
 .rec-cal .rc-day.pos[data-big="3"] { background: var(--gold); color: var(--ink-on-gold); }
 .rec-cal .rc-day.pos[data-big="3"] .rc-mark { color: inherit; }
-.rec-cal .rc-day.neg[data-big="2"] { background: color-mix(in srgb, var(--bad) 68%, var(--panel-3)); }
-.rec-cal .rc-day.neg[data-big="3"] { background: color-mix(in srgb, var(--bad) 78%, #000); color: #fff; }
+.rec-cal .rc-day.neg[data-big="2"] { background: color-mix(in srgb, var(--bad) 58%, var(--panel-3)); }
+.rec-cal .rc-day.neg[data-big="3"] { background: color-mix(in srgb, var(--bad) 68%, #000); color: #fff; }
 .rec-cal .rc-day.open { outline: 3px solid var(--text); outline-offset: 1px; }
 .rec-cal .rc-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; font-size: var(--fs-xs); color: var(--text-dim); }
 .rec-cal .rc-key i { font-style: normal; }
@@ -628,3 +634,11 @@
 .rec-lastday b.pos { color: var(--good); }
 .rec-lastday b.neg { color: var(--bad); }
 .rec-cal #rc-day { scroll-margin-top: calc(var(--topbar-h) + 64px); }
+
+/* The money/paper sentence. Quieter than `.rv-early`, which is a warning
+   with a panel behind it — this is not a caveat, it is the SCOPE of the
+   number above it, and a reader who is not asking should skim past. */
+.rv-split { margin: 14px 0 0; color: var(--text-body);
+  font-size: var(--fs-sm); line-height: var(--lh-snug);
+  max-width: var(--measure-wide); }
+.rv-split b { color: var(--text); font-weight: 700; }

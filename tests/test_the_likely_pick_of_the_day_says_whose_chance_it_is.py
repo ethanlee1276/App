@@ -61,6 +61,7 @@ def _page(card, sport="nba"):
     const potdStarted = () => false;
     const MINUS = "\\u2212";
     {POTD[POTD.index("const PD_WITNESS = "):POTD.index(";", POTD.index("const PD_WITNESS = ")) + 1]}
+    {_fn_in(POTD, "pdRingHTML")}
     {_fn_in(POTD, "pdBetHTML")}
     console.log(JSON.stringify(pdBetHTML({json.dumps(card)}, {json.dumps(sport)})));
     """

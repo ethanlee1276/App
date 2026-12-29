@@ -9,6 +9,7 @@
 - on a parlay's leg, the game's name dropped to the far left, under the face (the owner's picture). It lines up under
   the player's name.
 CONTROL: every test here fails on the code before it."""
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -28,6 +29,41 @@ def test_a_bets_standing_wraps_before_the_bet_does():
     assert '<span class="lv-st">${statusBits(r)}</span>' in APP
     rule = re.search(r"\n\.lv-st \{([^}]*)\}", CSS).group(1)
     assert "max-width: 40%" in rule and "nowrap" not in rule, rule
+
+
+def test_on_a_phone_the_standing_goes_under_the_bet():
+    """29 December 2026: the bet had about 150 of 350 px on a 390 px phone and broke over four lines."""
+    block = CSS[CSS.index("\n.lv-sub {"):]
+    block = block[:block.index("\n}\n")]
+    assert "@media (max-width: 560px)" in block and ".rec-row.line:has(> .lv-st) { flex-wrap: wrap; }" in block, block
+    assert "flex: 1 0 100%" in block and "text-align: left" in block and ".lv-sub { display: inline;" in block, block
+
+
+def test_a_bets_number_ticks_when_it_moves():
+    """The count so far, its landing and its miss carry one key and the number, and an under's climb is bad news; every
+    draw of the panel looks for what moved (visuals.js mountLiveTicks)."""
+    i = APP.index("  const tick = (r) => ` data-tick=")
+    fn = APP[i:APP.index("  /* The live win-probability chart on the bet's own row", i)]
+    js = ("const escapeHtml=(s)=>String(s), escapeAttr=(s)=>String(s), icon=()=>'', plural=(n)=>n, whenLabel=()=>'';\nconst ml=()=>false;\n" + fn
+          + "\nconst b={category:'report',player:'A',market:'rec',side:'OVER',line:3.5,phase:'live',game:{}};\nconst g=(x)=>{"
+          "const h=statusBits({...b,...x}); return [(h.match(/data-tick=\"([^\"]*)\"/)||[])[1],(h.match(/data-tick-v=\"([^\"]*)\"/)||[])[1],"
+          "h.includes('invert'),h.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()]};\n"
+          "console.log(JSON.stringify([g({status:'tracking',current:3}),g({status:'cleared',current:4}),"
+          "g({status:'busted',current:4,side:'UNDER'}),g({status:'upcoming'})]));")
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr[-600:]
+    on, won, lost, soon = json.loads(out.stdout)
+    assert on[:3] == ["report,A,rec,OVER,3.5", "3", False] and on[3].startswith("3 so far"), on
+    assert won[:2] == [on[0], "4"] and "CLEARED 4 so far" in won[3], ("one key across the landing", won)
+    assert lost[1:3] == ["4", True] and lost[3].startswith("BUSTED 4 already"), lost
+    assert soon[0] is None, soon
+    assert '\n  if (typeof mountLiveTicks === "function") mountLiveTicks(host);' in _fn("renderLivePicks"), "every panel's rows, not a report's alone"
+
+
+def test_the_bets_bar_has_its_track_in_both_looks():
+    bar = APP[APP.index("  const progressBar = (r) => {"):]
+    bar = bar[:bar.index("\n  };")]
+    assert "background:var(--fill-hover)" in bar and "rgba(255,255,255" not in bar, "white on white in the light look"
 
 
 def test_the_bets_wait_for_the_scoreboard_above_them():

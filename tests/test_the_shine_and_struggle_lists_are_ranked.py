@@ -94,6 +94,16 @@ def test_each_row_carries_its_number_through_the_fold():
     assert ".sct-rank.top { color: var(--brand); }" in CSS and ".sct-row.ranked {" in CSS
 
 
+def test_the_read_sits_beside_the_name_so_the_reasons_get_the_width():
+    """29 December 2026: "Breakout spot" stood in a column of its own on the right, so on a 390 px phone the reasons had
+    125 px and every man took five to seven lines (the section was 1,674 px tall, 1,261 with the read by the name)."""
+    row = _fn("scanTopRowHTML")
+    name = row[row.index('class="sct-name"'):row.index('class="sct-sub"')]
+    assert "ms-read-tag" in name and row.count("ms-read-tag") == 1, "the read is part of the name's line"
+    assert ".sct-row.ranked { grid-template-columns: auto auto minmax(0, 1fr); }" in CSS, "nothing stands right of the words"
+    assert "flex-wrap: wrap" in CSS[CSS.index(".sct-name {"):].split("}")[0], "a long name lets the read drop under it"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

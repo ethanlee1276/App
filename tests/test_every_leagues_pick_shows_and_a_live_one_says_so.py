@@ -112,6 +112,7 @@ def _feed(top, started=(), now_iso="2026-12-16T22:00:00Z"):
     {_line(SIMPLE, "const SF_LEAGUES = ")}
     {_line(SIMPLE, "const SF_POTD_RESULT = ")}
     {_fn_in(SIMPLE, "sfTopPickHTML")}
+    const sfPotdFace = () => "";
     {_fn_in(SIMPLE, "sfPotdCardHTML")}
     sfTopPickHTML().then((html) => {{
       const cards = html.split("<article").slice(1).map((c) => ({{

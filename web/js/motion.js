@@ -26,7 +26,7 @@ const MV_CHOSEN = '.active, .on, [aria-selected="true"], [aria-pressed="true"], 
 //: from left to right. The Record marks its own two (data-mv-line, data-mv-bar): its classes are its sheet's alone
 //: (tests/test_a_rooms_styles_are_its_own.py).
 const MV_FILLS = [[".bp-ring > circle + circle", "ring"], [".gr-ring > circle + circle", "ring"], [".rpk-ring > circle + circle", "ring"],
-                  [".gr-winner-bar > i", "x"], [".gr-heat-often > i", "y"], ["[data-mv-bar] > i", "x"],
+                  [".gr-winner-bar > i", "x"], [".gr-glance-bar > i", "x"], [".gr-heat-often > i", "y"], ["[data-mv-bar] > i", "x"],
                   [".rb-bar > i", "x"], [".mk-prog > i", "x"], [".mk-svbar > i", "x"], [".ffp-mbar > i", "x"], [".cp-bar > i", "x"],
                   ["[data-mv-line] > svg", "line"]];
 const MV_CLEAR = /^(transparent|rgba\([^)]*,\s*0\))$/;          // a colour that paints nothing

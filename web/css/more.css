@@ -629,8 +629,24 @@
   background: var(--bg-2); line-height: 0;
 }
 .ufc-overhead svg { width: 100%; height: auto; display: block; }
-.inj-team-head { display: flex; align-items: baseline; gap: 8px;
-  font-weight: 800; margin: 18px 0 8px; }
+.inj-team-head { position: relative; padding-right: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  font-weight: 800; margin: 14px 0 8px; }
+/* How many men each club is missing, drawn: red for out, amber for questionable, on one scale for the whole league. */
+.it-bar { order: 9; flex: 0 0 100%; display: flex; gap: 2px; height: 5px; }
+.it-bar > i { border-radius: 999px; }
+.it-bar > i.bad { background: var(--bad); }
+.it-bar > i.warn { background: var(--warn); }
+/* A headline takes the row; who wrote it and when goes under it. Beside it, the source left a phone's headline 105 px. */
+.ijn-row { display: grid; gap: 2px; padding: 10px 14px; line-height: var(--lh-snug); }
+.ijn-row + .ijn-row { border-top: var(--hairline) solid var(--border-soft); }
+.ijn-row a { font-weight: 600; text-decoration: none; }
+.ijn-row a:hover { text-decoration: underline; }
+.ijn-src { font-size: var(--fs-xs); color: var(--text-mute); }
+/* A desktop reads both lists in two columns: a name at one edge and its status at the other stood 1,000 px apart. */
+@media (min-width: 1000px) {
+  .inj-teams, .inj-cols { display: grid; grid-template-columns: 1fr 1fr; align-items: start; column-gap: 36px; }
+  .inj-cols > :nth-child(2) { border-top: 0; }
+}
 /* The count sits at the far right, past the tier tags, with the open/shut
    marker outside it. */
 .inj-team-n { color: var(--text-mute); font-weight: 600; margin-left: auto;
@@ -645,7 +661,7 @@
 .inj-team > summary { cursor: pointer; list-style: none; }
 .inj-team > summary::-webkit-details-marker { display: none; }
 .inj-team > summary::after {
-  content: "+"; margin-left: 10px; color: var(--text-mute);
+  content: "+"; position: absolute; top: 2px; right: 0; color: var(--text-mute);
   font-weight: 700; font-size: var(--fs-sm);
 }
 .inj-team[open] > summary::after { content: "\2212"; }

@@ -340,7 +340,7 @@ def test_the_dashboard_carries_the_reads_of_every_game():
     # Its own class prefix: the first draft used `.st-row`/`.st-sub`, the
     # status page's, whose phone rule hid the team/usage line.
     assert 'class="st-' not in top + row[:row.index("\n}\n")]
-    for sel in (".sct-grid {", ".sct-row {", ".sct-sub {"):
+    for sel in (".sct-grid {", ".sct-row {", ".sct-sub, .sct-why {"):
         assert sel in CSS, sel
 
 

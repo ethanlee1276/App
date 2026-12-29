@@ -2089,10 +2089,10 @@ function newsSectionHTML(sport, news) {
       reporting at its source</span></div>
     <div class="card rec-list">
       ${rows.map((r) => `
-        <div class="rb-row" style="gap:10px">
+        <div class="ijn-row">
           <a href="${safeHref(r.link)}" target="_blank"
-             rel="noopener noreferrer" style="flex:1;min-width:0">${escapeHtml(r.title)}</a>
-          <span class="k" style="white-space:nowrap;opacity:.65">${escapeHtml(r.source)}${
+             rel="noopener noreferrer">${escapeHtml(r.title)}</a>
+          <span class="ijn-src">${escapeHtml(r.source)}${
             r.epoch ? ` · ${agoWord(r.epoch)}` : ""}</span>
         </div>`).join("")}
     </div>`;
@@ -2178,6 +2178,13 @@ async function renderInjuries() {
     const n = (tone) => byTeam[t].filter((r) => injTone(r.status) === tone).length;
     severity[t] = { out: n("var(--bad)"), maybe: n("var(--warn)") };
   }
+  // Each team's bar is measured against the club with the most men down, so the longest is the worst off.
+  const most = Math.max(1, ...Object.values(severity).map((v) => v.out + v.maybe));
+  const clubs = Object.entries((typeof teamsForSport === "function" && teamsForSport(sport)) || {});
+  for (const t of Object.keys(severity)) {
+    severity[t].most = most;
+    severity[t].abbr = (clubs.find(([, m]) => m && m.name === t) || [""])[0];
+  }
   const teams = Object.keys(byTeam).sort((a, b) =>
     severity[b].out - severity[a].out
     || severity[b].maybe - severity[a].maybe
@@ -2203,11 +2210,11 @@ async function renderInjuries() {
       <div class="section-title">Fresh this week
         <span class="sub">— designations filed in the last seven days, newest first.
         Hover a row for the team’s own wording.</span></div>
-      <div class="card inj-list">${fresh.map((r) => injRow(r, true)).join("")}</div>` : ""}
+      <div class="card inj-list inj-cols">${fresh.map((r) => injRow(r, true)).join("")}</div>` : ""}
     <div class="section-title">By team
       <span class="sub">— most banged-up first. Every current designation the league
       lists, not just this week’s.</span></div>
-    ${teams.map((t) => injTeamBlock(t, byTeam[t], severity[t])).join("")}
+    <div class="inj-teams">${teams.map((t) => injTeamBlock(t, byTeam[t], severity[t])).join("")}</div>
     <p style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:14px">
       ${sport === "cfb" ? `A row that names a conference’s availability report is that school’s own filing,
       read from the conference’s report as it posts; the rest are ESPN’s. ` : ""}Statuses are the league’s own filings via ESPN’s public feed, refreshed with the
@@ -2251,6 +2258,7 @@ async function renderInjuries() {
    sits black on black in the dark theme. */
 function injTeamBlock(team, rows, sev) {
   const { out, maybe } = sev;
+  const { most, abbr } = sev;
   const tiers = out || maybe
     ? `${out ? `<span class="it-tier bad">${out} out</span>` : ""}${
         maybe ? `<span class="it-tier warn">${maybe} questionable</span>` : ""}`
@@ -2258,9 +2266,11 @@ function injTeamBlock(team, rows, sev) {
   // The row count only where it adds to the tiers: "9 out 9" said it twice
   // (the NHL's page, 2026-11-18); a team with return filings still shows it.
   const n = rows.length !== out + maybe ? `<span class="inj-team-n">${rows.length}</span>` : "";
+  const wide = (x) => `${(100 * x / (most || 1)).toFixed(1)}%`;
   return `<details class="inj-team">
-    <summary class="inj-team-head">${escapeHtml(team)}
-      ${tiers}${n}</summary>
+    <summary class="inj-team-head">${abbr ? teamMarkIn(state.sport || "nfl", abbr, 22) : ""}${escapeHtml(team)}
+      ${tiers}${n}${out || maybe ? `<span class="it-bar" data-mv-bar aria-hidden="true">${out ? `<i class="bad" style="width:${wide(out)}"></i>` : ""}${
+        maybe ? `<i class="warn" style="width:${wide(maybe)}"></i>` : ""}</span>` : ""}</summary>
     <div class="card inj-list">${rows.map((r) => injRow(r, false)).join("")}</div>
   </details>`;
 }
