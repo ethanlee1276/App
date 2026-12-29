@@ -6481,7 +6481,7 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
             off = sum(r[1] - r[2][worst] for r in hurt[worst]) / k
             hint = f"the danger: {cols[worst]['words']}"
             lines.append(f"The danger: {cols[worst]['words']}. {'Both' if k == n == 2 else f'All {k}' if k == n else f'{k} of the {n}'} "
-                         f"picks land less often then, by about {max(1, round(100 * off))} in 100, and it happens about "
+                         f"player picks land less often then, by about {max(1, round(100 * off))} in 100, and it happens about "
                          f"{_pct(cols[worst]['share'])} of the time")
         else:
             lines.append("No one danger: what hurts one pick here leaves most of the others alone")

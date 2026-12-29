@@ -111,7 +111,7 @@ def test_our_lions_card_would_have_said_it_needed_points():
     s = _section("nfl", LIONS, CARD)
     said = s["blocks"][0]["items"]
     assert s["hint"] == "the danger: a low-scoring game", s["hint"]
-    assert said[0] == ("The danger: a low-scoring game. All 4 picks land less often then, by about 10 in 100, and it happens about 22% "
+    assert said[0] == ("The danger: a low-scoring game. All 4 player picks land less often then, by about 10 in 100, and it happens about 22% "
                        "of the time."), said
     assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any kind of game.", said
     assert said[2] == ("Swings the most: Jared Goff over 229.5 passing yards, 81% in a high-scoring game, 50% in a low-scoring game."), said
@@ -129,7 +129,10 @@ def test_our_lions_card_would_have_said_it_needed_points():
     # What the card only reads out (a man past our price limit), and a bet on the game itself, are no pick of ours to weigh.
     item = lambda b, p, words, **x: dict({"pick": words, "chance": p, "player": b["player"], "team": b["team"], "bet": b}, **x)    # noqa: E731
     more = [item(*CARD[3], read_only=True), item(dict(CARD[3][0], game=True), .6, "Lions -7")]
-    assert [r[0] for r in _section("nfl", LIONS, CARD[:3], also=more)["blocks"][1]["rows"]] == [w for _b, _p, w in CARD[:3]]
+    five = _section("nfl", LIONS, CARD[:3], also=more)["blocks"]
+    assert [r[0] for r in five[1]["rows"]] == [w for _b, _p, w in CARD[:3]]
+    # …and the three it weighs are not said to be all the card's: "All 3 picks" stood under five.
+    assert ". All 3 player picks land less often then, " in five[0]["items"][0], five[0]["items"]
     assert _section("nfl", LIONS, [], also=more) is None and _section("nfl", {"home": "DET", "away": "NYG"}, CARD) is None
     # …nor is a value pick under them, a bet of the Edge book's (engine/valuepick).
     from engine import valuepick as V
