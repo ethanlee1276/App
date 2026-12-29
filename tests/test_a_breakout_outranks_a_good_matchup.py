@@ -81,7 +81,7 @@ def test_the_page_default_sort_is_the_number_on_the_card():
     too lowest not randomly placed." The engine still ranks a breakout ahead
     (the tests above); the page's default inside a tier is the hit rate the
     card prints, and the matchup order is one tap away."""
-    assert 'obSort: "prob",' in APP
+    assert 'localStorage.getItem("qb.obSort") || "prob";' in APP, "the page opens on the hit rate"
     i = APP.index("function obSorted(")
     fn = APP[i:APP.index("\n}\n", i) + 2]
     assert 'const k = state.obSort || "prob";' in fn

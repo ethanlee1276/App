@@ -78,7 +78,8 @@ const state = {
   // The one Most Likely board's view (Best of the slate / By game), kept
   // per viewer; the filter resets with the page.
   obView: (() => { try { return localStorage.getItem("qb.obView") || "best"; } catch (e) { return "best"; } })(),
-  obFilter: "all", obTier: "all", obSort: "prob",
+  obSort: (() => { try { return localStorage.getItem("qb.obSort") || "prob"; } catch (e) { return "prob"; } })(),
+  obFilter: "all", obTier: "all",
   // Scoped to ONE GAME PAGE, and reversible there (#gp-showall reveals,
   // #gp-hideall puts it back). It used to be the board's global
   // checkbox; with that gone, a one-way flip would have left every
@@ -12396,16 +12397,23 @@ function obHeroHTML() {
    card never prints — so inside a tier the rings read 61, 59, 55, 43, 76.
    The tier is still the first key everywhere (the sections, and now each
    game's own groups); inside it the hit rate leads and the matchup breaks
-   ties. "Strongest matchup" is one tap away in the menu. */
-const OB_SORTS = [["prob", "Highest hit rate"], ["best", "Strongest matchup"], ["kick", "Kickoff"], ["price", "Best price"]];
+   ties. "Strongest matchup" is one tap away in the menu.
+   ONE OF EACH KIND (the owner, 29 December 2026: "it seems like we're only cycling through like the same 3 picks for NBA").
+   By hit rate the NBA's first ten were rebounds overs, steals unders and assists overs 77 times in 100 (1 to 28 December).
+   "Best of each kind first" deals the likeliest of every kind of bet, then the second of each. The same picks, dealt. */
+const OB_SORTS = [["prob", "Highest hit rate"], ["mix", "Best of each kind first"], ["best", "Strongest matchup"], ["kick", "Kickoff"],
+                  ["price", "Best price"]];
 function obSorted(rows) {
   const k = state.obSort || "prob";
   const t = (r) => Date.parse(r.kickoff || r.game_date || "") || 0;
   const m = (r) => Number(r.matchup_strength) || 0;
-  return rows.slice().sort(k === "kick" ? (a, b) => t(a) - t(b) || b.model_prob - a.model_prob
+  const out = rows.slice().sort(k === "kick" ? (a, b) => t(a) - t(b) || b.model_prob - a.model_prob
     : k === "price" ? (a, b) => Number(b.odds || -9999) - Number(a.odds || -9999)
     : k === "best" ? (a, b) => m(b) - m(a) || b.model_prob - a.model_prob
     : (a, b) => b.model_prob - a.model_prob || m(b) - m(a));
+  if (k !== "mix") return out;
+  const dealt = {}, turn = new Map(out.map((r) => [r, dealt[r.market] = (dealt[r.market] || 0) + 1]));
+  return out.sort((a, b) => turn.get(a) - turn.get(b));
 }
 
 /* Football reads its props as touchdowns, yards and catches; every other
@@ -12572,6 +12580,7 @@ function obSortHTML() {
 function bindOneBoard(host, rerender) {
   host.querySelectorAll("[data-ob-sort]").forEach((sel) => sel.addEventListener("change", () => {
     state.obSort = sel.value;
+    try { localStorage.setItem("qb.obSort", state.obSort); } catch (e) { /* private window */ }
     rerender();
   }));
   host.querySelectorAll("[data-ob-view]").forEach((b) => b.addEventListener("click", () => {

@@ -58,7 +58,7 @@ def test_each_game_groups_by_tier_then_ranks_by_the_ring():
 
 
 def test_the_default_is_the_hit_rate_and_the_label_is_styled():
-    assert 'obSort: "prob",' in APP and 'const k = state.obSort || "prob";' in APP
+    assert 'localStorage.getItem("qb.obSort") || "prob";' in APP and 'const k = state.obSort || "prob";' in APP
     assert ".mp-tier {" in CSS
 
 
