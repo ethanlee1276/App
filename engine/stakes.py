@@ -84,9 +84,10 @@ def raced(season: int, path=None) -> dict:
         return {}
 
 
-def first_men(conn, season: int, clubs, out=()) -> dict:
-    """{club: {a man (engine name key): his position}}: the first man of each position by what he is given
-    (`USE`), the men in ``out`` left aside (whoever steps in is the first man then, as in the study)."""
+def order(conn, season: int, clubs, out=(), least: int = 1) -> dict:
+    """{club: {position: [(what he is given a game, name, name key), ...], most first}} by `USE` over each man's last
+    FORM_GAMES for the club, the men in ``out`` left aside: those with ``least`` games who played one of its last
+    LATELY (a second quarterback plays when he is needed, so with ``least`` 1 any one of this season's counts)."""
     clubs = sorted(set(clubs))
     if not clubs:
         return {}
@@ -101,25 +102,32 @@ def first_men(conn, season: int, clubs, out=()) -> dict:
         if pos not in USE:
             continue
         weeks.setdefault(r[1], set()).add(str(r[3]))
-        m = men.setdefault((r[1], _name(r[0])), {"pos": pos, "weeks": {}})
+        m = men.setdefault((r[1], _name(r[0])), {"pos": pos, "name": r[0], "weeks": {}})
         if r[4] in USE[pos]:
             m["weeks"][str(r[3])] = m["weeks"].get(str(r[3]), 0.0) + float(r[5] or 0)
         else:
             m["weeks"].setdefault(str(r[3]), 0.0)
     gone = {_name(n) for n in out}
-    best: dict = {}
+    rooms: dict = {}
     for (club, who), m in men.items():
         played = sorted(m["weeks"], reverse=True)
-        if who in gone or len(played) < MIN_GAMES or played[0] < sorted(weeks[club], reverse=True)[:LATELY][-1]:
+        lately = played[0] >= sorted(weeks[club], reverse=True)[:LATELY][-1]
+        if who in gone or len(played) < least or not (lately or (least == 1 and m["pos"] == "QB")):
             continue
         last = played[:FORM_GAMES]
-        use = sum(m["weeks"][w] for w in last) / len(last)
-        if use > best.get((club, m["pos"]), (0.0, ""))[0]:
-            best[(club, m["pos"])] = (use, who)
-    found: dict = {}
-    for (club, pos), (_use, who) in best.items():
-        found.setdefault(club, {})[who] = pos
-    return found
+        rooms.setdefault(club, {}).setdefault(m["pos"], []).append((sum(m["weeks"][w] for w in last) / len(last),
+                                                                    m["name"], who))
+    for room in rooms.values():
+        for rows in room.values():
+            rows.sort(key=lambda r: (-r[0], r[2]))
+    return rooms
+
+
+def first_men(conn, season: int, clubs, out=()) -> dict:
+    """{club: {a man (engine name key): his position}}: the first man of each position by what he is given
+    (`USE`), the men in ``out`` left aside (whoever steps in is the first man then, as in the study)."""
+    return {club: {rows[0][2]: pos for pos, rows in room.items() if rows[0][0] > 0}
+            for club, room in order(conn, season, clubs, out, MIN_GAMES).items()}
 
 
 def final_week(conn, season: int, teams: dict, sure: dict, race: dict | None = None, announced=(), out=()) -> dict:

@@ -1,0 +1,134 @@
+"""How likely an NFL club already in the playoffs is to rest its first men, and who plays then (engine/lastgame).
+
+The owner (29 December 2026): "the best decisions for picks and the best data and predictions we could have". What these
+hold: the chance rises with a settled seed and a line shorter than the club's own, and falls while the week off is open;
+the lines alone give back the clubs' strengths; the reader names the first men and the ones behind, never a man ruled
+out; the report says it in plain words; the Fantasy page counts a man for the part of a game he can be expected to
+play, and nobody else for less; the public copy of the board keeps the chance to itself; no other week says anything.
+
+    python3 tests/test_who_plays_in_the_last_game_of_a_team_already_in.py
+"""
+from __future__ import annotations
+
+import os
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
+
+from engine import fantasyweek as FW                              # noqa: E402
+from engine import gate                                           # noqa: E402
+from engine import lastgame as LG                                 # noqa: E402
+
+POWER = {"BUF": 7.0, "NYJ": -6.0, "MIA": 1.0, "NE": -2.0}
+MEN = (("Ace Thrower", "QB", "pass_att", 34), ("Old Backup", "QB", "pass_att", 6), ("Lead Back", "RB", "carries", 18),
+       ("Next Back", "RB", "carries", 7), ("Deep Back", "RB", "carries", 2), ("Top Catcher", "WR", "targets", 9),
+       ("Two Catcher", "WR", "targets", 6), ("Slot Man", "WR", "targets", 5), ("Four Man", "WR", "targets", 3),
+       ("Five Man", "WR", "targets", 1), ("Big End", "TE", "targets", 6), ("Gone Star", "WR", "targets", 12))
+
+
+def _conn():
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE games (sport TEXT, season INT, period TEXT, home TEXT, away TEXT, home_score REAL, "
+                 "away_score REAL, spread REAL)")
+    conn.execute("CREATE TABLE player_game_logs (sport TEXT, season INT, period TEXT, player TEXT, team TEXT, "
+                 "position TEXT, market TEXT, value REAL)")
+    clubs = sorted(POWER)
+    for wk in range(1, 18):
+        for i, home in enumerate(clubs):
+            away = clubs[(i + 1 + wk % 3) % 4]
+            conn.execute("INSERT INTO games VALUES ('nfl',2026,?,?,?,20,17,?)",
+                         (f"{wk:03d}", home, away, -(POWER[home] - POWER[away] + 1.5)))
+        for name, pos, market, n in MEN:
+            conn.execute("INSERT INTO player_game_logs VALUES ('nfl',2026,?,?,'BUF',?,?,?)",
+                         (f"{wk:03d}", name, pos, market, n))
+    conn.execute("INSERT INTO games VALUES ('nfl',2026,'018','BUF','NYJ',NULL,NULL,0.0)")
+    return conn
+
+
+def _picture(announced=(), week=18):
+    keys = {"ace thrower": "QB", "lead back": "RB", "top catcher": "WR", "big end": "TE"}
+    return {"season": 2026, "week": week, "announced": list(announced),
+            "final_week": {"BUF": {"why": "division", "men": keys, "settled": True}}}
+
+
+def _read(spread=-14.5, race=None, **kw):
+    return LG.read(_conn(), _picture(**kw), [{"home": "BUF", "away": "NYJ", "spread": spread, "posted": True}],
+                   {"BUF": race or {}}, None, ["Gone Star"])
+
+
+def test_the_chance_moves_the_way_eleven_seasons_say():
+    assert LG.chance(True, False, 8.0) > 0.75 > LG.chance(True, False, 0.0) > LG.chance(False, True, 0.0)
+    assert LG.chance(False, True, 0.0) < 0.10 and LG.chance(True, False) > 0.6 > 0.1 > LG.chance(False, True)
+    assert LG.chance(False, True, 40.0) == LG.chance(False, True, 14.0), "a freak line is read no further than the study"
+    assert LG.chance(False, True, -3.0, announced=True) == LG.ANNOUNCED
+
+
+def test_the_lines_give_back_each_clubs_strength():
+    power, home = LG.ratings(LG._lines(_conn(), 2026), 18)
+    assert len(power) == 4 and abs((power["BUF"] - power["NYJ"]) - 13.0) < 1.5 and abs(home - 1.5) < 0.5, (power, home)
+    # due about 14.5 at home; a line of 5 is 9 or so short, and from the other side the same with the sign turned
+    short = LG.shortfall((power, home), "BUF", "BUF", "NYJ", -5.0)
+    assert 7.5 < short < 10.5 and abs(short + LG.shortfall((power, home), "NYJ", "BUF", "NYJ", -5.0)) < 1e-9
+    assert LG.ratings(LG._lines(_conn(), 2026), 2) == ({}, 0.0), "two weeks of lines rate nobody"
+
+
+def test_the_first_men_and_the_ones_behind_are_named_and_no_one_ruled_out():
+    row = _read(-5.0, {"seed": 1})["BUF"]
+    assert [m["player"] for m in row["men"]] == ["Ace Thrower", "Lead Back", "Top Catcher", "Big End"]
+    assert [(m["player"], m["role"]) for m in row["next"]] == [
+        ("Old Backup", "QB2"), ("Next Back", "RB2"), ("Deep Back", "RB3"), ("Four Man", "WR4"), ("Five Man", "WR5")]
+    assert row["seed"] == 1 and not row["open"] and row["chance"] > 0.75 and row["gap"] > 7
+    level = _read(-14.5, {})["BUF"]
+    assert level["open"] and level["chance"] < 0.12, level
+    assert LG.read(_conn(), dict(_picture(), final_week={}), [], {}) == {}, "every other week"
+
+
+def test_the_report_says_it_in_plain_words():
+    words = " ".join(LG.say(_read(-5.0, {"seed": 1})["BUF"], "The Bills"))
+    assert "The Bills have won their division" in words and "We expect them to rest" in words
+    assert "number 1 seed" in words and "Old Backup" in words and "threw 20 passes" in words
+    assert "\u2014" not in words and "{" not in words and "None" not in words
+    play = LG.say(_read(-14.5, {})["BUF"], "The Bills")
+    assert len(play) == 1 and "We expect their first-choice players to play" in play[0], play
+    said = LG.say(_read(-14.5, {}, announced=["BUF"])["BUF"], "The Bills")
+    assert "They have said they will rest" in said[0] and "%" not in said[0], said
+
+
+def test_the_report_of_its_game_carries_it():
+    sys.path.insert(0, str(ROOT / "tests"))
+    import test_the_game_report_reads_like_the_research as T
+    board = T._board()
+    assert "do the starters play" not in T._text(T._report(board))
+    board["last_game"] = {"DET": dict(_read(-5.0, {"seed": 1})["BUF"])}
+    text = T._text(T._report(board))
+    assert "Lions: do the starters play?" in text and "The Lions have won their division" in text
+
+
+def test_fantasy_counts_a_first_man_for_the_part_he_will_play():
+    rows = [{"player": n, "team": "BUF", "position": p, "market": m, "projection": v} for n, p, m, v in (
+        ("Ace Thrower", "QB", "pass_yds", 250), ("Four Man", "WR", "rec_yds", 40))]
+    last = _read(-5.0, {"seed": 1})
+    was = {r["player"]: r for r in FW.project_players(rows)}
+    now = {r["player"]: r for r in FW.project_players(rows, last_game=last)}
+    assert was["Ace Thrower"]["expected"] == 10.0 and now["Ace Thrower"]["ppr"] == 10.0
+    assert now["Ace Thrower"]["expected"] < 4.0 and now["Ace Thrower"]["status"] == "May be rested", now["Ace Thrower"]
+    assert now["Four Man"]["expected"] == was["Four Man"]["expected"]
+    calm = {r["player"]: r for r in FW.project_players(rows, last_game=_read(-14.5, {}))}
+    assert calm["Ace Thrower"]["expected"] == 10.0 and not calm["Ace Thrower"]["status"], "a club that plays on"
+
+
+def test_the_public_copy_keeps_the_chance_to_itself():
+    pub = gate.redact({"games": [], "recommendations": [], "last_game": _read(-5.0, {"seed": 1})}, "recommendations.json")
+    assert not pub.get("last_game"), pub.get("last_game")
+
+
+if __name__ == "__main__":
+    fns = [f for n, f in sorted(globals().items()) if n.startswith("test_")]
+    for f in fns:
+        f()
+    print(f"{len(fns)} tests passed.")

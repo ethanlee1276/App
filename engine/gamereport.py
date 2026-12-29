@@ -1848,6 +1848,12 @@ def sec_injuries(c: Ctx) -> dict | None:
                  + (f". {r['opens'][0].upper()}{r['opens'][1:]}" if r.get("opens") else ""),
                  injury_claim(r.get("player"), t, r.get("status"), r.get("position")))
                 for r in mine)]
+    # ITS LAST GAME, AND IT IS ALREADY IN (engine/lastgame): how likely its first men are to sit, and who plays then.
+    from .lastgame import say as _last_say
+    for t in c.teams:
+        last = (c.result.get("last_game") or {}).get(t)
+        if last:
+            blocks += [_h(f"{c.name(t)}: do the starters play?"), _list(_last_say(last, f"The {c.name(t)}"))]
     # ON A RESERVE LIST (the roster's own status, engine/gamescan
     # .reserve_rows): the men the weekly report never lists, with what they
     # took with them — Ethan's reports open on them ("Terry McLaurin, IR —

@@ -1296,6 +1296,23 @@ def main() -> None:
                        likely_previous=_likely_was,
                        before_likely=_scan_first)
     _mem("run_slate", args.memtrace)
+    # THE LAST WEEK (engine/lastgame): how likely each club already in is to rest its first men, and who plays instead,
+    # for its report and the Fantasy page. No pick reads it.
+    try:
+        from engine import lastgame as _lg, stakes as _lgs
+        from engine.db import connect as _lg_connect
+        _lg_conn = _lg_connect()
+        try:
+            result["last_game"] = _lg.read(
+                _lg_conn, result.get("playoff_picture") or {}, _lg.of_games(slate.games), _lgs.raced(args.season),
+                scan_depth_rows, [i.player for g in slate.games for i in g.injuries
+                                  if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")])
+        finally:
+            _lg_conn.close()
+        for _c, _r in sorted(result["last_game"].items()):
+            print(f"  Last game: {_c} rests its first men {_r['chance']:.0%}")
+    except Exception as _exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the last week's rest not read: {_exc}")
     # WHOSE INACTIVES ARE IN (step ACB): an NFL game's picks and parlays post at 75 minutes only once both clubs'
     # lists are on ESPN's board (engine/gameparlays.post_due), and only when this build read the board at all.
     if locals().get("_inactives_read"):
