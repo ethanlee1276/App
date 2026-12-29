@@ -3070,9 +3070,11 @@ def script_blocks(c: Ctx) -> list:
         "C": (f"{fav} by 1 to 7", "the best kind for passing and catching on both sides"
               + (f": {_join([p for p in (fq, dq, ft, dt) if p])} all do a little better than usual"
                  if sum(bool(p) for p in (fq, dq, ft, dt)) > 1 else "")),
+        # (Not every over of theirs: a passer behind by 15 is picked off more often, 55% of the time over his usual against
+        # 43% in all, his side tackles more, and its back's catches stay about the same.)
         "D": (f"{fav} by 15 or more", f"{fb or fav + chr(8217) + 's lead back'}{chr(8217)}s best kind for yards and "
-              f"touchdowns, while every {dog} over does worse"
-              + (f", {dt}{chr(8217)}s catches and yards too" if dt else ", its receivers too")),
+              f"touchdowns, while {dog}{chr(8217)}s passing, rushing and touchdown overs do worse, and so do "
+              + (f"{dt}{chr(8217)}s catches and yards" if dt else "its receivers" + chr(8217))),
     }
     lines = [f"Script {k}, {who[k][0]} ({_pct(share[k])} of the simulated games): {who[k][1]}"
              for k in SCRIPT_KEYS]

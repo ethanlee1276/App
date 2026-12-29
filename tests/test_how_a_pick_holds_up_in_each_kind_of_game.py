@@ -152,6 +152,28 @@ def test_ten_seasons_overturned_the_old_rule_of_thumb():
     assert "at risk on overs" not in Path(GR.__file__).read_text(encoding="utf-8").split("def script_blocks")[1].split('"""')[2].split("\ndef ")[0]
 
 
+def test_script_d_names_the_bets_a_rout_really_hurts():
+    """"Every GB over does worse" was said of a passer's interceptions and of tackles too, and those land more often behind
+    by 15: what the sentence names is what the table says falls."""
+    g = dict(LIONS, sim={"margin_hist": [.2, .17, .21, .2, .12, .1]})
+    reads = {"NYG": [{"player": "Malik Nabers", "pos": "WR", "usage": {"tgt_share": .3}}], "DET": []}
+    c = types.SimpleNamespace(g=g, home="DET", away="NYG", teams=("NYG", "DET"), reads_for=lambda t: reads[t])
+    said = GR.script_blocks(c)[1]["items"][3]
+    assert said.endswith(": DET’s lead back’s best kind for yards and touchdowns, while NYG’s passing, rushing and touchdown "
+                         "overs do worse, and so do Malik Nabers’s catches and yards."), said
+    assert "every" not in said
+    reads["NYG"] = []
+    assert GR.script_blocks(c)[1]["items"][3].endswith("overs do worse, and so do its receivers’.")
+    behind = lambda who, m: K.FOOTBALL_STEPS[(who, m)][0][5]                                                # noqa: E731
+    named = {"QB": "pass_att pass_cmp pass_yds rush_att rush_yds anytime_td", "RB": "rush_att rush_yds anytime_td",
+             "WT": "receptions rec_yds anytime_td"}
+    assert all(behind(who, m) < -.15 for who, ms in named.items() for m in ms.split())
+    assert behind("QB", "pass_td 1+") < -.15 and behind("QB", "pass_td 2+") < -.15
+    # …and what it leaves out is what does not fall.
+    assert behind("QB", "pass_int") > .5 and min(behind("LB", "tackles_ast"), behind("DB", "tackles_ast")) > .1
+    assert abs(behind("RB", "receptions")) < .05
+
+
 def test_an_under_is_the_over_turned_round():
     sh = K.shares("nba", GAMES["nba"])
     bet = {"player": "Jaylen Brown", "team": "BOS", "market": "pts", "line": 24.5, "minutes": 35.0}

@@ -143,7 +143,7 @@ def test_the_report_carries_the_four_scripts_and_who_can_score():
                  "(Jared Goff) and runs less (Jahmyr Gibbs)",
                  "Script C, DET by 1 to 7 (21% of the simulated games): the best kind for passing and catching on both sides",
                  "Script D, DET by 15 or more (20% of the simulated games): Jahmyr Gibbs’s best kind for yards and touchdowns, "
-                 "while every GB over does worse",
+                 "while GB’s passing, rushing and touchdown overs do worse, and so do ",
                  "— Who can score for the Lions —",
                  # 2026-11-15: his share of the red-zone work is said as counts
                  # above these lines (rz_usage_lines), not as our estimate here.
