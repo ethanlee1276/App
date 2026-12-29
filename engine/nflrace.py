@@ -642,7 +642,7 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
             "conference": CL.shown(conf_c[i], sims, never=fact["out"]),
             "title": CL.shown(title[i], sims, never=fact["out"]),
             "seed": round(sum((s + 1) * k for s, k in enumerate(at[i][:BERTHS])) / inn[i], 1) if inn[i] else None,
-            "seeds": [round(k / sims, 3) for k in at[i][:BERTHS]],
+            "seeds": [min(round(k / sims, 3), 1.0 if fact["seed"] == s else CL.NEAR) for s, k in enumerate(at[i][:BERTHS], 1)],
             "proj": [round(exp_w, 1), round(games - exp_w, 1)],
         }
         remaining[t] = sched

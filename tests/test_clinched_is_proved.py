@@ -146,6 +146,22 @@ def test_nothing_on_the_page_reads_certain_that_is_not_proved():
             assert 0 < m["if_home"] < 1 and 0 < m["if_away"] < 1, (s["away"], s["home"], m)
 
 
+def test_a_seeds_own_chance_reads_a_hundred_only_when_the_club_is_locked_into_it():
+    """The seven small cells of a club's row. Twelve runs of 2025's last weekend have Carolina fourth every time, and it
+    could still finish elsewhere: a share of the runs alone would print 100 in its fourth cell."""
+    rows, locked, never_moved = _rows(2025), 0, 0
+    for r in rows[-16:]:
+        r["home_score"] = r["away_score"] = ""
+    d = R.build(rows, {}, "2026-01-02", season=2025, sims=12, seed_=1)
+    for t, c in d["chances"].items():
+        for seed, p in enumerate(c["seeds"], 1):
+            sure = d["settled"][t].get("seed") == seed
+            assert (p == 1.0) == sure, (t, seed, p, d["settled"][t])
+            locked += sure
+            never_moved += p == C.NEAR
+    assert locked >= 1 and never_moved >= 1, ("both kinds are on that weekend's page", locked, never_moved)
+
+
 def test_the_proof_is_what_every_way_the_last_games_can_go_says():
     """Seven games left in 2025: 2,187 ways. Each is seeded with the ratings drawn afresh, since a tie down to points
     can go either way."""
