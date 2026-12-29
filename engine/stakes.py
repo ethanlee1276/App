@@ -180,6 +180,22 @@ def clear(rows, final: dict | None) -> list:
     return [r for r in rows or [] if not (final and isinstance(r, dict) and no_over(final, r))]
 
 
+def reads(scan: dict | None, final: dict | None) -> int:
+    """The matchup scan's half, once the matchup picks are chosen: a first man's read keeps its words and loses the over
+    it would have told a reader to take (``matchup_pick``), with why on the read (``read_no_pick``, which the page and
+    the report print as "No pick"). How many came off."""
+    n = 0
+    for game in (scan or {}).values() if final else ():
+        for x in (game.get("players") or []) if isinstance(game, dict) else ():
+            mp = x.get("matchup_pick") if isinstance(x, dict) else None
+            why = no_over(final, dict(mp, player=mp.get("player") or x.get("player"),
+                                      team=mp.get("team") or x.get("team"))) if isinstance(mp, dict) else ""
+            if why:
+                x["read_no_pick"] = dict(x.pop("matchup_pick"), why=why)
+                n += 1
+    return n
+
+
 def of_board(board: dict) -> dict:
     """The clubs the rule is about on a built board ({} for every other league and every other week)."""
     pic = (board or {}).get("playoff_picture")
