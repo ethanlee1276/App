@@ -9587,13 +9587,13 @@ def receipts(conn, since: str | None = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def receipts_csv_z(conn) -> bytes:
-    """The same rows as `receipts`, as the file people download, zlib-packed and written a row at a time: the site
+def receipts_csv_gz(conn) -> bytes:
+    """The same rows as `receipts`, as the file people download, gzip-packed and written a row at a time: the site
     keeps it between downloads, so the whole list is never in memory at once."""
     import csv
     import io
     import zlib
-    pack, out, buf = zlib.compressobj(6), [], io.StringIO()
+    pack, out, buf = zlib.compressobj(6, zlib.DEFLATED, 31), [], io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(RECEIPT_COLUMNS)
     for i, r in enumerate(conn.execute(

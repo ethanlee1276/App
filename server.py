@@ -1472,10 +1472,30 @@ _MAKING_LOCK = threading.Lock()
 MAKING_WAIT_S = 150.0
 
 
-#: The settled picks' download as last built, zlib-packed, and for how long it stands. Picks settle in passes some ten
+#: The settled picks' download as last built, gzip-packed, and for how long it stands. Picks settle in passes some ten
 #: minutes apart, so a copy this old misses at most the last one.
 _RECEIPTS: dict = {}
 RECEIPTS_KEEP_S = 600.0
+
+
+class _Unpacked:
+    """A gzip-packed answer for a caller that takes no gzip, unpacked as it is written: `_send` counts it and writes it
+    in pieces, so a slow caller never holds the whole of it (47 MB each on 120,000 picks, for as long as they read)."""
+
+    def __init__(self, packed: bytes):
+        self.packed = packed
+
+    def __len__(self) -> int:
+        return int.from_bytes(self.packed[-4:], "little")      # gzip's own last word: the size unpacked
+
+    def __iter__(self):
+        un = zlib.decompressobj(31)
+        for at in range(0, len(self.packed), 16384):
+            todo = self.packed[at:at + 16384]
+            while todo:
+                yield un.decompress(todo, 65536)
+                todo = un.unconsumed_tail
+        yield un.flush()
 
 
 def _made_once(key, make, may_start=lambda: True):
@@ -8297,7 +8317,7 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             from engine import ledger as L
             conn = L.connect()
             try:
-                _RECEIPTS.update(z=L.receipts_csv_z(conn), at=time.time())
+                _RECEIPTS.update(z=L.receipts_csv_gz(conn), at=time.time())
             finally:
                 conn.close()
             return _RECEIPTS["z"]
@@ -8307,7 +8327,6 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
                 packed, mine = self._made(("receipts",), made)
                 if mine is None:
                     return None                             # the refusal has been sent
-            body = zlib.decompress(packed)
         except Exception as exc:                            # noqa: BLE001
             sys.stderr.write(f"  receipts: {type(exc).__name__}: {exc}\n")
             return self._send(503, b"receipts unavailable", ".txt")
@@ -8315,9 +8334,11 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         # this twice a month should not end up with receipts(3).csv and
         # no idea which is which.
         stamp = time.strftime("%Y-%m-%d")
-        self._send(200, body, ".csv", headers=[
+        # Every browser takes gzip, so the kept copy goes out as it is.
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        self._send(200, packed if gz else _Unpacked(packed), ".csv", headers=[
             ("Content-Disposition",
-             f'attachment; filename="qellys-receipts-{stamp}.csv"')])
+             f'attachment; filename="qellys-receipts-{stamp}.csv"')] + ([("Content-Encoding", "gzip")] if gz else []))
 
     def do_HEAD(self):
         """Headers only, for anything the static handler would serve.
@@ -8544,7 +8565,8 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             self.send_header("Last-Modified", formatdate(mtime, usegmt=True))
             self.send_header("Access-Control-Expose-Headers", "Last-Modified")
         self.end_headers()
-        self.wfile.write(body)
+        for part in (body if isinstance(body, _Unpacked) else (body,)):
+            self.wfile.write(part)
 
 
 def _lan_ip():
