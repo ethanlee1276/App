@@ -198,6 +198,7 @@
   ],
   "claude/safer-lines": [
     "closecheck.py",
+    "docs/NEXT.md",
     "engine/availability.py",
     "engine/cbbavail.py",
     "engine/chain.py",
@@ -246,6 +247,7 @@
     "tests/test_college_basketball_reads_the_conferences_reports.py",
     "tests/test_every_league_can_have_its_own_second_look.py",
     "tests/test_every_leagues_spread_says_who_gives_the_points.py",
+    "tests/test_every_row_says_what_priced_it.py",
     "tests/test_every_tap_and_number_agree.py",
     "tests/test_fantasy.py",
     "tests/test_fewer_parlays_where_the_record_says_so.py",
@@ -258,6 +260,7 @@
     "tests/test_new_sgpx_post_from_the_later_games.py",
     "tests/test_no_over_on_the_stars_of_a_team_already_in_in_its_last_game.py",
     "tests/test_one_simulator_on_every_report.py",
+    "tests/test_script_detail.py",
     "tests/test_silent_failures.py",
     "tests/test_slip.py",
     "tests/test_the_best_parlays_are_ranked_on_their_own_page.py",
