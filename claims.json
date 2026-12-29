@@ -355,6 +355,7 @@
     "docs/DEPLOY.md",
     "docs/FANTASY_PLATFORMS.md",
     "docs/RUN_NEXT.md",
+    "docs/WHEN_YOU_ARE_HOME.md",
     "engine/billing.py",
     "engine/cfips.py",
     "engine/clvboard.py",
