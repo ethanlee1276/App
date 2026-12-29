@@ -279,3 +279,33 @@ def card_note(row: dict, player: str) -> str:
             f"{player} may be rested: his team is already in the playoffs, and we put the chance at "
             f"{100 * (row.get('chance') or 0):.0f}%")
     return f"{head}. This read only holds if he plays his usual part"
+
+
+#: How the note on a pick begins (`warn_picks` finds its own again on a pick carried from build to build).
+PICK_NOTE = "This team may rest its starters: "
+
+
+def warn_picks(result: dict) -> int:
+    """Every pick on a first man who may be rested says so (its page's notes), and one that went up before the news and
+    stays up as posted says that instead of "no book is quoting this number". No pick is added, moved or taken off.
+    How many carry it."""
+    last, n = (result or {}).get("last_game") or {}, 0
+    rows = [*(result.get("most_likely") or []), *((result.get("likely_board") or {}).get("rows") or []),
+            *(result.get("recommendations") or []), *(result.get("long_shots") or []),
+            *(result.get("longshot_watch") or [])]
+    for r in {id(r): r for r in rows if isinstance(r, dict) and r.get("player")}.values():
+        kept = [w for w in r.get("warnings") or [] if not str(w).startswith(PICK_NOTE)]
+        if resting(last, r.get("team"), r.get("player")):
+            row = last[str(r["team"]).upper()]
+            under = str(r.get("side") or "").strip().lower() in ("under", "no")
+            kept.insert(0, PICK_NOTE + ("it has said so" if row.get("announced") else
+                                        f"we put the chance at {100 * row['chance']:.0f}%")
+                        + (f". If {r['player']} never comes on, the bet is usually given back" if under else
+                           f". {r['player']} could be taken off early or not play"))
+            if r.get("locked") and not under:
+                r["lock_note"] = ("Since this went up, his team has clinched its place and may rest him. Shown as "
+                                  "posted.")
+            n += 1
+        if kept or r.get("warnings"):
+            r["warnings"] = kept
+    return n

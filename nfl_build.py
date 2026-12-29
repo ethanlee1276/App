@@ -1524,6 +1524,13 @@ def main() -> None:
         _lbw.warn_avoids(result)
     except Exception as _wexc:                                # noqa: BLE001
         print(f"  ⚠️  plays-to-avoid warnings skipped: {_wexc}")
+    try:
+        from engine import lastgame as _lgw
+        _n_rest = _lgw.warn_picks(result)
+        if _n_rest:
+            print(f"  Last week: {_n_rest} row(s) on a first man who may be rested say so")
+    except Exception as _wexc:                                # noqa: BLE001
+        print(f"  ⚠️  the last week's notes on picks skipped: {type(_wexc).__name__}: {_wexc}")
     _lap_t = _lap("pipeline", "game plan + avoid warnings", _lap_t)
     # HOW CURRENT THE WEEK TABLES ARE, on every build's log (engine/freshness):
     # a table behind the last week played is data the page would present

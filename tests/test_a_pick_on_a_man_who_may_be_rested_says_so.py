@@ -1,0 +1,104 @@
+"""In the last week a pick on a starter his team may rest says so, and nothing says it is on a list it was kept off.
+
+29 December 2026, week 18 walked on this season's data. A Most Likely touchdown posted before the team clinched stays
+up as posted (posted picks never change), and its note read "No book is quoting this number right now", which was not
+so; a game's plan called two overs the last-week rule had taken off "Shown on Most Likely".
+
+    python3 tests/test_a_pick_on_a_man_who_may_be_rested_says_so.py
+"""
+from __future__ import annotations
+
+import copy
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("QB_MODELS_DIR", tempfile.mkdtemp())
+
+from engine import gameplan as GP                                 # noqa: E402
+from engine import lastgame as LG                                 # noqa: E402
+
+ROW = {"chance": 0.8, "announced": False, "said": None, "why": "division", "seed": 1, "open": False, "gap": None,
+       "men": [{"player": "Lead Back", "pos": "RB"}], "next": []}
+
+
+def _board(**row):
+    back = {"player": "Lead Back", "team": "BUF", "market": "anytime_td", "side": "yes", "line": None, "odds": -150,
+            "model_prob": 0.6, "warnings": ["Thin history"]}
+    under = {"player": "Lead Back", "team": "BUF", "market": "rush_yds", "side": "UNDER", "line": 70.5, "odds": -110,
+             "recommended": True}
+    other = {"player": "Next Back", "team": "BUF", "market": "rush_yds", "side": "OVER", "line": 20.5, "odds": -110}
+    posted = dict(back, locked=True, lock_why="no longer offered",
+                  lock_note="No book is quoting this number right now. Shown at the price we posted.")
+    return {"last_game": {"BUF": dict(ROW, **row)}, "most_likely": [posted], "recommendations": [under, other],
+            "likely_board": {"rows": [dict(back)]}}
+
+
+def _bet(r):
+    return {k: r.get(k) for k in ("player", "market", "side", "line", "odds", "model_prob", "recommended", "locked")}
+
+
+def test_every_pick_on_him_says_it_once_and_no_bet_changes():
+    b = _board()
+    was = [_bet(r) for r in b["most_likely"] + b["recommendations"] + b["likely_board"]["rows"]]
+    assert LG.warn_picks(b) == 3
+    LG.warn_picks(b)                                             # a pick carried from build to build
+    assert [_bet(r) for r in b["most_likely"] + b["recommendations"] + b["likely_board"]["rows"]] == was
+    td = b["likely_board"]["rows"][0]["warnings"]
+    assert len(td) == 2 and "80%" in td[0] and "taken off early" in td[0] and td[1] == "Thin history", td
+    assert "given back" in b["recommendations"][0]["warnings"][0] and not b["recommendations"][1].get("warnings")
+
+
+def test_a_posted_pick_says_what_changed():
+    b = _board()
+    LG.warn_picks(b)
+    note = b["most_likely"][0]["lock_note"]
+    assert "may rest him" in note and "Shown as posted" in note and "No book" not in note
+
+
+def test_a_team_that_plays_on_marks_nobody_and_takes_its_note_back():
+    b = _board()
+    LG.warn_picks(b)
+    b["last_game"] = {"BUF": dict(ROW, chance=0.1)}
+    assert LG.warn_picks(b) == 0
+    assert b["likely_board"]["rows"][0]["warnings"] == ["Thin history"]
+    empty = {"most_likely": [{"player": "A", "team": "BUF"}]}
+    assert LG.warn_picks(empty) == 0 and "warnings" not in empty["most_likely"][0], "no other week is touched"
+
+
+def _gap_row(**kw):
+    return dict({"player": "Lead Back", "team": "BUF", "opponent": "NYJ", "home": "BUF", "away": "NYJ",
+                 "market": "rec_yds", "market_label": "Receiving Yards", "side": "OVER", "line": 9.5, "odds": -110,
+                 "book": "FanDuel", "raw_prob": 0.80, "fair_prob": 0.50, "hit_prob": 0.62, "projection": 16.0,
+                 "recent_values": [12, 15, 18, 11, 22, 3, 14, 19, 12, 30]}, **kw)
+
+
+def test_the_plan_never_says_a_bet_is_on_a_list_it_was_kept_off():
+    g = {"home": "BUF", "away": "NYJ"}
+    words = lambda r: GP.gaps(g, [r])[0]["why"]                  # noqa: E731
+    why = "BUF is already in the playoffs"
+    assert "Not taken: BUF is already in the playoffs." in words(_gap_row(no_over=why))
+    assert "Shown on Most Likely" not in words(_gap_row(no_over=why))
+    assert "Not taken" not in words(_gap_row()) and "Not taken" not in words(_gap_row(no_over=why, side="UNDER"))
+
+
+def test_the_plan_names_the_rest_under_what_changes_the_read():
+    g = {"home": "BUF", "away": "NYJ"}
+    got = GP.watch_items(g, {}, [], {"BUF": dict(copy.deepcopy(ROW))})
+    assert len(got) == 1 and got[0]["team"] == "BUF" and "may rest Lead Back" in got[0]["text"], got
+    assert GP.watch_items(g, {}, []) == [] == GP.watch_items(g, {}, [], {"BUF": dict(ROW, chance=0.1)})
+
+
+def test_the_build_asks():
+    src = (ROOT / "nfl_build.py").read_text(encoding="utf-8")
+    assert src.index("_lb.harmonize(result)") < src.index("_lgw.warn_picks(result)") < src.index("gate.publish(result, args.out)")
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for f in tests:
+        f()
+    print(f"{len(tests)} tests passed.")

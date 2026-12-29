@@ -376,7 +376,9 @@ def gaps(g: dict, props: list) -> list:
                             f"{float(fair):.0%}. "
                             + (f"{v['label']} — {' '.join(v.get('why') or [])} "
                                if v.get("label") else "")
-                            + ("Shown on Most Likely; the site stakes nothing on it and grades it on paper."
+                            + (f"Not taken: {r['no_over']}. The site stakes nothing on it and grades it on paper."
+                               if r.get("no_over") and side in ("OVER", "YES") else      # the last week (engine/stakes)
+                               "Shown on Most Likely; the site stakes nothing on it and grades it on paper."
                                if v.get("verdict") == "found" else
                                "Kept off the board; the site stakes nothing and grades it on paper so the "
                                "record can say whether it was."))})
@@ -451,10 +453,13 @@ def who_scores(g: dict, field: list, board_rows: list, matchup: dict | None) -> 
 
 # ═══ 6. WHAT CHANGES THE READ ════════════════════════════════════════════
 
-def watch_items(g: dict, scan: dict, props: list) -> list:
-    """The questionable players whose call moves our numbers, and the
-    weather when the forecast is not in."""
-    out = []
+def watch_items(g: dict, scan: dict, props: list, last: dict | None = None) -> list:
+    """The questionable players whose call moves our numbers, the
+    weather when the forecast is not in, and a team that may rest its
+    starters (``last``: engine/lastgame.read)."""
+    from .lastgame import short
+    out = [{"player": "Starters", "team": t, "position": "", "status": "may be rested", "text": f"{x}."}
+           for t in (g.get("away"), g.get("home")) for x in [short((last or {}).get(t) or {"chance": 0.0}, t)] if x]
     maybe = [i for i in scan.get("injuries") or []
              if isinstance(i, dict) and str(i.get("status", "")).upper() in ("QUESTIONABLE", "GTD")]
     for i in maybe:
@@ -504,7 +509,7 @@ def yardage_note(sport: str = "nfl") -> str:
 
 
 def plan_for(g: dict, reads: dict, props: list, board_rows: list, matchup: dict | None,
-             sport: str = "nfl", field: list | None = None) -> dict | None:
+             sport: str = "nfl", field: list | None = None, last: dict | None = None) -> dict | None:
     scan = g.get("scan") if isinstance(g.get("scan"), dict) else None
     if not scan:
         return None
@@ -530,7 +535,7 @@ def plan_for(g: dict, reads: dict, props: list, board_rows: list, matchup: dict 
                {"key": "fits", "title": "Plays that fit", "rows": fit_rows,
                 "note": yardage_note(sport) if any(not r["volume"] for r in fit_rows) else ""},
                {"key": "avoid", "title": "Plays to avoid", "rows": avoid_rows},
-               {"key": "watch", "title": "What changes the read", "rows": watch_items(g, scan, props)},
+               {"key": "watch", "title": "What changes the read", "rows": watch_items(g, scan, props, last)},
                {"key": "gap", "title": "Where we disagree with the market", "rows": gaps(g, props)},
            ]}
     return out
@@ -547,7 +552,8 @@ def build(result: dict, sport: str = "nfl") -> list:
         if not isinstance(g, dict):
             continue
         p = plan_for(g, reads_all.get(_key(g)) or {}, props, board, matchups.get(_key(g)), sport,
-                     field=result.get("td_field") or result.get("longshot_watch") or [])
+                     field=result.get("td_field") or result.get("longshot_watch") or [],
+                     last=result.get("last_game"))
         if p:
             out.append(p)
     return out
