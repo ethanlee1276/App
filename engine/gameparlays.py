@@ -2753,18 +2753,44 @@ def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
     return out
 
 
+#: What the injury report may say of a man who takes another's place on a ticket (`backups`).
+STAND_IN_OK = ("", "ACTIVE", "AVAILABLE", "PROBABLE", "HEALTHY")
+
+
+def stands_beside(sport: str, leg: dict, rest: list[dict], game: dict | None) -> bool:
+    """Whether a leg fits beside each of ``rest`` with nothing said against it: no pair a ticket refuses, and no two that
+    do best with opposite results (off the measured numbers where the league has them, engine/scriptodds.apart_words, as
+    the ticket's own card reads it; else by the game script each needs)."""
+    from . import scriptodds as K
+    sh = K.shares(sport, game) if K.on() and game else None
+    for r in rest:
+        ok, _rho, _why, caveat = pair_link(sport, leg, r, game)
+        if not ok or (K.apart_words(sport, [leg, r], sh) if sh else PULL_APART in str(caveat)):
+            return False
+    return True
+
+
 def backups(sport: str, t: dict, pool: list[dict], game: dict | None) -> list[dict]:
     """For each leg, the likeliest leg off the ticket that fits the other
-    legs in its place: {"for", "leg"}."""
+    legs in its place: {"for", "leg"}.
+
+    ANOTHER MAN, WHO CAN PLAY AND WANTS THE SAME GAME (29 December 2026). A backup is read when a man is ruled out, and
+    the likeliest leg left could be another bet on that very man, one listed as questionable himself, or a back who does
+    best with the other side ahead. The man himself never is; one with neither of the others against him comes first;
+    with none, the likeliest that fits, as before."""
+    from .gameresults import norm
     out = []
     ids = {_leg_id(l) for l in t["legs"]}
+    man = lambda l: norm(str(l.get("player") or ""))                                                 # noqa: E731
+    likeliest = [c for c in sorted(pool, key=lambda l: -float(l["p"])) if _leg_id(c) not in ids]
     for i, leg in enumerate(t["legs"]):
         rest = [l for j, l in enumerate(t["legs"]) if j != i]
         best = None
-        for cand in sorted(pool, key=lambda l: -float(l["p"])):
-            if _leg_id(cand) in ids:
+        for cand in likeliest:
+            if man(cand) == man(leg) or not all(pair_link(sport, cand, r, game)[0] for r in rest):
                 continue
-            if all(pair_link(sport, cand, r, game)[0] for r in rest):
+            best = best or cand
+            if str(cand.get("injury_status") or "").strip().upper() in STAND_IN_OK and stands_beside(sport, cand, rest, game):
                 best = cand
                 break
         if best is not None:
