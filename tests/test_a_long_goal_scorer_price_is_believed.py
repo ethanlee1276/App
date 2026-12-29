@@ -26,7 +26,7 @@ def _rec(player, goals, yes, fair):
             "all_lines": [{"book": "FanDuel", "line": 0.5, "over_odds": yes, "under_odds": None}]}
 
 
-ROWS = [_rec("Long Man", .25, 500, .14), _rec("At The Line", .30, 400, .186), _rec("Short Man", .42, 300, .235),
+ROWS = [_rec("Long Man", .27, 500, .16), _rec("At The Line", .30, 400, .186), _rec("Short Man", .385, 300, .235),
         _rec("Below The Price", .08, 600, .13)]
 
 
@@ -45,13 +45,13 @@ def _board(on):
 
 def test_off_nothing_moves():
     prob, picks = _board(False)
-    assert prob["Long Man"] > .16 and "Long Man" in picks, (prob, picks)
+    assert prob["Long Man"] > .18 and "Long Man" in picks, (prob, picks)
 
 
 def test_on_a_long_price_is_believed_and_a_short_one_is_read_as_before():
     was, _p = _board(False)
     now, picks = _board(True)
-    assert now["Long Man"] == .14 and now["At The Line"] == .186 and not {"Long Man", "At The Line"} & picks, (now, picks)
+    assert now["Long Man"] == .16 and now["At The Line"] == .186 and not {"Long Man", "At The Line"} & picks, (now, picks)
     assert now["Short Man"] == was["Short Man"] and "Short Man" in picks, (now, picks)
     assert now["Below The Price"] == was["Below The Price"] < .13, "a number under the market's is not raised"
 
