@@ -106,17 +106,23 @@ def test_the_schedule_the_script_and_the_simulation_are_sentences():
     assert R.rest_words("DET", "GB", "Rest edge: 14 days to the opponent's 7") == "DET has the rest edge: 14 days to GB's 7"
     assert R.rest_words("DET", "GB", "Something new") == "DET: Something new"
     assert R.script_words("Everyone eats") == "a high-scoring, close game, good for both offenses"
-    assert R.script_words("Favorite runs, dog throws").startswith("a high-scoring game with a clear favorite")
-    assert R.script_lean_words("DET favored in a shootout — everyone eats.") == \
-        "DET favored in a high-scoring game that's good for both offenses."
+    assert R.script_words("Favorite runs") == "a high-scoring game with a clear favorite"
     assert R.confidence_words("high — favorites this size win ~79%") == \
         " (high confidence: favorites this size win about 79% of the time)"
     assert R.confidence_words("moderate") == " (moderate confidence)"
     assert R.confidence_words("coin flip — don't project a script off this") == " (a coin flip, so don't lean on it)"
-    # The game plan keeps its own words: script_sign still reads them.
-    from engine.gameplan import script_sign
-    assert script_sign("favored in a shootout — everyone eats", "rec_yds") == 1
+    # What each side's script does is said plainly where it is made (engine/gamescript, 2026-12-29), so the report
+    # prints the plan's own lines: one a side with a big favorite, one for both in a close game.
+    from engine.gameplan import script_lines
+    for sport, spread, total, n in (("nfl", -9.5, 48.5, 3), ("nfl", -3.0, 52.5, 2), ("nfl", 0.0, 44.0, 2),
+                                    ("cfb", -21.0, 60.5, 3), ("cfb", 3.0, 49.5, 2)):
+        lines = script_lines({"home": "DET", "away": "GB", "spread": spread, "total": total}, sport)[1]
+        assert len(lines) == n, lines
+        for s in lines[1:]:
+            assert s.endswith(".") and s[0].isupper() and "—" not in s and "eats" not in s and "script" not in s, s
     text = R.to_text(_nfl())
+    assert "High total, close spread: the most touchdowns to go around, and both passing games do a little better " \
+        "than usual." in text
     assert "We simulated this game 4,000 times, drive by drive" in text
     assert "Of the simulated games, 45% are decided by 8 points or fewer and 36% by 14 or more." in text
     assert ("Officials: the referee is named late in the week. We tested 7,340 games, and the referee told us "

@@ -61,12 +61,20 @@ from engine.gamescript import for_team                        # noqa: E402
 
 # --- the payload -----------------------------------------------------------
 def test_each_sideline_gets_its_own_role_and_lean():
-    """KC −3 in a 42.5 game: one favourite, one dog, and the archetype
-    read from each bench rather than once for the game."""
+    """KC −7.5 in a 42.5 game: one favourite, one dog, and the archetype
+    read from each bench rather than once for the game. In a close game the
+    two benches read the same (2026-12-29: ten seasons show no difference
+    between them inside 6.5 points), each still with its own role."""
+    home = for_team(-7.5, 42.5, "KC", "DEN", "KC")
+    away = for_team(-7.5, 42.5, "KC", "DEN", "DEN")
+    assert home["role"] == "favorite" and away["role"] == "underdog"
+    assert home["lean"] and away["lean"] and home["lean"] != away["lean"]
+    assert abs(home["team_implied"] - 25.0) < 0.05
+    assert abs(away["team_implied"] - 17.5) < 0.05
     home = for_team(-3.0, 42.5, "KC", "DEN", "KC")
     away = for_team(-3.0, 42.5, "KC", "DEN", "DEN")
     assert home["role"] == "favorite" and away["role"] == "underdog"
-    assert home["lean"] and away["lean"] and home["lean"] != away["lean"]
+    assert home["lean"] and home["lean"] == away["lean"]
     assert abs(home["team_implied"] - 22.8) < 0.05
     assert abs(away["team_implied"] - 19.8) < 0.05
 
@@ -80,6 +88,19 @@ def test_the_build_puts_them_on_the_row():
         "the page would have to re-derive the lean, which is how the two drift"
     for k in ('"home_role"', '"away_role"', '"home_lean"', '"away_lean"'):
         assert k in body, k
+
+
+def test_how_sure_the_number_is_reads_as_a_sentence():
+    """"high — favorites this size win ~79% confidence" ran two things
+    together (29 December 2026): the word "confidence" goes with the grade."""
+    from engine.gamescript import confidence
+    i = APP.index("  const gsSure = (c) =>")
+    src = APP[i:APP.index("\n", i)] + "\nconsole.log(JSON.stringify(" + json.dumps(
+        [confidence(9.5), confidence(3.5), confidence(1.0)]) + ".map(gsSure)));"
+    got = json.loads(subprocess.run(["node", "-"], input=src, capture_output=True, text=True, timeout=60).stdout)
+    assert got == ["high confidence: favorites this size win ~79%", "moderate confidence",
+                   "a coin flip: don't project a script off this"], got
+    assert "escapeHtml(gsSure(s.confidence))" in APP
 
 
 # --- the door --------------------------------------------------------------

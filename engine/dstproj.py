@@ -69,7 +69,10 @@ LEAGUE = {
     "blk_kick": 0.03,            # blocked kicks per team-game
     "implied": 22.0,             # points per team-game, when a line is missing
     "pa_sd": 9.8,                # points scored around the implied total
-    "script_dropbacks": 0.010,   # an underdog throws more: per point of spread
+    # An underdog's quarterback is SACKED more, 0.8% ±0.2 a point of spread; he drops back no more than usual (+0.07%
+    # ±0.05 a point: 5,014 team-games 2015-2026, week 4 on, against each side's own rates). Kept as a turn of the
+    # dropbacks because sacks are all they are used for here, and 0.010 fits the sacks of 2021-2026 best.
+    "script_dropbacks": 0.010,
 }
 #: Shrinkage toward the league: a rate counts this many league dropbacks
 #: (and takeaways this many league games) before the team's own.
@@ -301,7 +304,7 @@ def project(game: dict, defense: str, rates: dict | None = None, league: dict | 
     rates = rates or {}
     D, O = _side(rates, d), _side(rates, opp)
     mu = implied({**game, "home": home}, opp, lg)
-    # The opponent's dropbacks a game, more of them as the underdog.
+    # The opponent's dropbacks a game; as the underdog they end in more sacks (LEAGUE's note on script_dropbacks).
     db_pg = _shrunk(float(O.get("off_db") or 0), float(O.get("off_games") or 0), lg["dropbacks"], PRIOR_GAMES)
     try:
         spread = float(game.get("spread") or 0)

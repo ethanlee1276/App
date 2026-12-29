@@ -39,6 +39,7 @@ sys.path.insert(0, ROOT)
 from engine import gamereport as R                                 # noqa: E402
 from engine import gate                                             # noqa: E402
 from engine import lightboard                                       # noqa: E402
+from engine.gameplan import script_lines                            # noqa: E402
 from _app import app_js, section  # noqa: E402  (app.js and the rooms it loads on first use)
 
 APP = app_js()
@@ -165,6 +166,8 @@ def _board():
         _read("Brock Wright", "DET", "TE", "tough", {"tgt_share": 0.058, "targets_pg": 1.9},
               con=["Only 6% of the targets so far"]),
     ]
+    # The plan's own script and lines (engine/gameplan.script_lines), as a board carries them.
+    script, script_said = script_lines({"home": "DET", "away": "GB", "spread": -3.0, "total": 52.5})
     micro = [{"player": "Jahmyr Gibbs", "team": "DET", "market": "rush_att", "market_label": "Carries",
               "side": "OVER", "line": 17.25, "odds": -137, "prob": 0.4321, "read": "breakout"}]
     return {
@@ -172,9 +175,8 @@ def _board():
         "games": [game],
         "scan_reads": {"GB@DET": {"players": reads, "microscope": micro}},
         "game_plans": [{"away": "GB", "home": "DET",
-                        "script": {"archetype": "Everyone eats", "confidence": "moderate"},
-                        "steps": [{"key": "line", "lines": ["DET by 3 at 52.5: …",
-                                                             "DET favored in a shootout — everyone eats"]},
+                        "script": script,
+                        "steps": [{"key": "line", "lines": script_said},
                                   {"key": "fits", "rows": [{"player": "Jahmyr Gibbs", "market": "rush_att",
                                                             "line": 17.25, "odds": -137}]}]}],
         "most_likely": [{"player": "Jahmyr Gibbs", "market": "rush_att", "line": 17.25, "odds": -137,

@@ -1261,7 +1261,7 @@ def price_props(slate: Slate, config: RuleConfig | None = None,
         # the projection actually did about it for THIS market.
         from .gamescript import for_prop as _script_for_prop
         d["game_script"] = _script_for_prop(game, prop.team, prop.market,
-                                            prop.position)
+                                            prop.position, sport)
         # The environment dimension, football flavor: wind is MAGNITUDE
         # here (no center field to blow out of — speed is what leans on
         # the passing and kicking game) plus the dome flag. Journaled so

@@ -256,6 +256,10 @@ async function renderFantasy() {
         tendencies unless the card says a coach changed.</p>
     </div>`;
 
+  /* "high — favorites this size win ~79%" is a grade and its reason: the word
+     goes with the grade, or the line reads "win ~79% confidence". */
+  const gsSure = (c) => { const [grade, why] = String(c || "").split(" — "); return `${grade === "coin flip" ? "a coin flip" : `${grade} confidence`}${why ? `: ${why}` : ""}`; };
+
   const scriptCards = (d.scripts || []).slice(0, 16).map((s) => `
     <article class="card gs-card">
       <div class="card-head" data-gs-toggle role="button" tabindex="0"
@@ -264,7 +268,7 @@ async function renderFantasy() {
             <span class="gs-at">@</span>
             ${teamMark(s.home, 22, nflMap(), "nfl")}<b>${escapeHtml(s.home)}</b></div>
           <div class="subtitle">Week ${parseInt(s.week, 10) || escapeHtml(s.week)} · total ${s.total} ·
-            ${escapeHtml(s.favorite)} −${Math.abs(s.spread)} · ${escapeHtml(s.confidence)} confidence</div></div>
+            ${escapeHtml(s.favorite)} −${Math.abs(s.spread)} · ${escapeHtml(gsSure(s.confidence))}</div></div>
         <span class="chip">${escapeHtml(s.archetype)}</span>
       </div>
       ${[s.home, s.away].filter((t) => coachChanged[t]).map((t) =>

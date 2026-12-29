@@ -318,3 +318,33 @@ Also reported the same day: adding a wallet address "still not working" — repr
 22 December: run end to end on an emulated phone, the page and the server work when the explorers answer. Second
 explorers, copied links and named refusals are built; what is left to learn is which explorers answer the box
 (`python3 -m engine.cryptowallet --check`, docs/RUN_NEXT.md 01j).
+
+---
+
+## College football: a back's rushing against the spread (29 December 2026) — OPEN, build it before the 2027 season
+
+Measured while the script words were being corrected (engine/gamescript.py). On
+11,591 back-games of 2021-2025, once a back's own form and the defense he meets
+are counted, the spread still says something about his rushing yards in college:
++0.65% ±0.09 for every point his team is favored by, up to ten points. A slope
+fitted on the other four seasons made each of the five seasons better (squared
+error +0.27%). Backs of underdogs of 14 and more came in 12% under what form and
+defense say, those of 6.5 to 14 about 6% under, favorites' of 6.5 and more 5% over.
+Carries say less than half as much (+0.25% ±0.06), rushing and receiving yards
+together +0.38% ±0.06.
+
+The NFL shows nothing of the kind on 6,731 back-games of ten seasons (+0.07%
+±0.13), so nothing is to be built there.
+
+What to do, in this order:
+
+1. A switch, off, in the college number (`engine/matchup.py`, where the
+   retired spread term is, with `sport == "cfb"`), with the slope capped at ten
+   points.
+2. Read it on the board's own numbers of 2026 (our projection with and without
+   it, against what the backs did, and the picks it would have changed).
+3. Show the owner the picks it moves, then ask: it changes which bets post.
+
+Our own 2026 college picks point the same way but are few: rushing overs on backs
+of 6.5 to 14 point underdogs were said to land 65.0% and landed 55.8% (86 picks,
+-6.2 units); of 14 and more, 67.0% and 57.1% (49, -2.1 units).

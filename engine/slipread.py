@@ -403,7 +403,7 @@ def _posted(card: dict | None) -> bool:
 
 
 def script_for(card: dict | None, team: str, market: str, side: str, position: str = "",
-               lines: tuple | None = None) -> dict | None:
+               lines: tuple | None = None, sport: str = "nfl") -> dict | None:
     """The game script from the posted number, seen from his sideline, and
     which way it pushes THIS side: +1 backs it, -1 fights it, 0 says
     nothing (engine/gameplan.script_sign on engine/gamescript's lean).
@@ -414,7 +414,7 @@ def script_for(card: dict | None, team: str, market: str, side: str, position: s
         return None
     from .gamescript import for_team
     from .gameplan import script_sign
-    d = for_team(spread, total, (card or {}).get("home"), (card or {}).get("away"), team)
+    d = for_team(spread, total, (card or {}).get("home"), (card or {}).get("away"), team, sport)
     if not d:
         return None
     # The lean is about the BACKS' carries and the passing game; a
@@ -434,8 +434,7 @@ def script_for(card: dict | None, team: str, market: str, side: str, position: s
             "text": (f"{d['archetype']}. {team} {d['role']}"
                      + (f" by {abs(float(d['team_spread'])):g}" if d.get("role") != "pick'em" else "")
                      + f", implied {d['team_implied']:g} points — {d['lean']}"),
-            "note": ("that lean is about the backs' carries and the passing game; nothing measured says it moves "
-                     "a quarterback's own runs" if qb_runs else "")}
+            "note": "nothing measured says it moves a quarterback's own runs" if qb_runs else ""}
 
 
 # ---- football --------------------------------------------------------------------
@@ -846,8 +845,8 @@ def football(conn, board: dict | None, league: str, leg: dict, who: dict, asof=N
                consensus_books=None, sharp_fair=None, sharp_anchored=False, sharp_quoted=False,
                all_lines=[], alt_lines=[], alt_sharp_lines=[], stake_units=0.0, recommended=False)
     from .gamescript import for_prop
-    row["game_script"] = for_prop(game, team, market, pos) if _posted(card) else None
-    row["script_fit"] = script_for(card, team, market, side, pos)
+    row["game_script"] = for_prop(game, team, market, pos, league) if _posted(card) else None
+    row["script_fit"] = script_for(card, team, market, side, pos, sport=league)
     # What the defence gives this position in a market the model has no
     # rating for (a quarterback's carries read his run defence against
     # quarterbacks), SHOWN and kept out of the number — defensevs' rule.

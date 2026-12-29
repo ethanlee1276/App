@@ -2944,23 +2944,12 @@ SIM_BUCKETS = (("home", 15, None), ("home", 8, 14), ("home", 1, 7),
 
 #: The game plan's script names (engine/gamescript.ARCHETYPES) in a
 #: reader's words — the names stay in gamescript, where the fantasy page
-#: shows them and gameplan.script_sign reads its leans.
+#: shows them. What each side's script does to its players needs no second
+#: wording here since 2026-12-29: gamescript says it plainly itself.
 SCRIPT_WORDS = {"everyone eats": "a high-scoring, close game, good for both offenses",
-                "favorite runs, dog throws": "a high-scoring game with a clear favorite: the favorite "
-                                             "runs the ball, the underdog throws",
+                "favorite runs": "a high-scoring game with a clear favorite",
                 "floor, no ceiling": "a low-scoring game with a clear favorite",
                 "nobody's good": "a low-scoring, close game"}
-
-#: What one side's script says (gamescript.for_team's lean), plainly.
-SCRIPT_LEANS = {"favored in a shootout — everyone eats": "favored in a high-scoring game that's good "
-                                                         "for both offenses",
-                "leads late and runs the clock — run volume up, pass volume a little down":
-                    "expected to lead late and run out the clock: more runs, a few fewer passes",
-                "expected to trail and throw — pass volume up, the run shelved":
-                    "expected to trail and throw: more passes, fewer runs",
-                "close game, both offenses stay in it": "in a close game where both offenses stay in it",
-                "no favorite — the number says nothing about who leads":
-                    "in a game with no favorite, so the line doesn't say who leads"}
 
 
 def script_words(name) -> str:
@@ -2968,16 +2957,6 @@ def script_words(name) -> str:
     a name with no plain version is said as it is, lower-cased."""
     n = str(name or "").strip()
     return SCRIPT_WORDS.get(n.lower(), n[:1].lower() + n[1:])
-
-
-def script_lean_words(line: str) -> str:
-    """A game-plan line with its script lean said plainly: "DET favored in
-    a shootout — everyone eats." → "DET favored in a high-scoring game
-    that's good for both offenses."."""
-    out = str(line or "")
-    for old, new in SCRIPT_LEANS.items():
-        out = out.replace(old, new)
-    return out
 
 
 def confidence_words(conf) -> str:
@@ -3079,16 +3058,16 @@ def script_blocks(c: Ctx) -> list:
     return [_h("Four scripts"), _list(lines)]
 
 
-def script_claim(sc: dict) -> dict | None:
+def script_claim(sc: dict, sport: str = "nfl") -> dict | None:
     """What a finished game checks the lines' script by (engine/reportfacts):
     the two halves of its name, high- or low-scoring and close or a clear
-    favorite, at engine/gamescript's own cuts."""
-    from .gamescript import ARCHETYPES, BIG_SPREAD, HIGH_TOTAL
+    favorite, at engine/gamescript's own cuts (a high total is the league's)."""
+    from .gamescript import ARCHETYPES, BIG_SPREAD, high_total
     name = str((sc or {}).get("archetype") or "").strip().lower()
     key = next((k for k, (n, _r) in ARCHETYPES.items() if n.lower() == name), None)
     if not key:
         return None
-    return {"kind": "script", "scoring": key[0], "shape": key[1], "cut": HIGH_TOTAL, "big": BIG_SPREAD,
+    return {"kind": "script", "scoring": key[0], "shape": key[1], "cut": high_total(sport), "big": BIG_SPREAD,
             "fav": str(sc.get("favorite") or "")}
 
 
@@ -3099,11 +3078,11 @@ def sec_scripts(c: Ctx) -> dict | None:
     if sc.get("archetype"):
         para = _p(f"How the lines say this game is likeliest to go: {script_words(sc['archetype'])}"
                   + confidence_words(sc.get("confidence")))
-        claim = script_claim(sc)
+        claim = script_claim(sc, c.sport)
         if para and claim:
             para["claim"] = claim
         blocks.append(para)
-    plan_lines = [script_lean_words(str(x)) for x in step.get("lines") or [] if x][1:]
+    plan_lines = [str(x) for x in step.get("lines") or [] if x][1:]
     if plan_lines:
         blocks.append(_list(plan_lines))
     sim = c.g.get("sim") or {}

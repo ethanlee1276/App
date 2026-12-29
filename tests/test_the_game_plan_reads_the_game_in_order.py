@@ -21,6 +21,7 @@ sys.path.insert(0, ROOT)
 
 from engine import gameplan as P                                   # noqa: E402
 from engine import gate                                             # noqa: E402
+from engine.gamescript import for_team                              # noqa: E402
 from _app import app_js  # noqa: E402  (app.js and the rooms it loads on first use)
 
 APP = app_js()
@@ -68,7 +69,7 @@ def _rec(player, team, opp, market, side, line, hp, raw, fair, odds=-110, **kw):
 
 RECS = [
     _rec("Khalil Shakir", "BUF", "LAC", "receptions", "OVER", 3.5, 0.59, 0.61, 0.60, odds=-159,
-         game_script={"lean": "leads late and runs the clock"}),
+         game_script=for_team(-7.0, 50.0, "BUF", "LAC", "BUF")),
     _rec("Dalton Kincaid", "BUF", "LAC", "receptions", "UNDER", 4.5, 0.55, 0.56, 0.51, trend_delta=1.7,
          position="TE"),
     _rec("Quentin Johnston", "LAC", "BUF", "receptions", "UNDER", 3.5, 0.58, 0.59, 0.55),
@@ -121,10 +122,12 @@ def _step(p, key):
 def test_the_steps_come_in_a_bettors_order():
     p = _plan()
     assert [s["key"] for s in p["steps"]] == ["line", "out", "matchup", "who", "fits", "avoid", "watch", "gap"]
-    assert p["script"]["archetype"] == "Favorite runs, dog throws"
+    assert p["script"]["archetype"] == "Favorite runs"
     line = _step(p, "line")["lines"]
     assert line[0].startswith("BUF by 7 at 50: the lines expect BUF to score about 28.5, LAC about 21.5")
-    assert "BUF leads late and runs the clock" in line[1] and "LAC expected to trail and throw" in line[1]
+    # One line a side since 2026-12-29: the two in one sentence ran to forty words.
+    assert line[1].startswith("BUF is usually ahead late: its backs run for about 6% more than usual"), line
+    assert line[2].startswith("LAC is usually behind late: ") and line[2].endswith("and it doesn't throw more."), line
     out = [r["player"] for r in _step(p, "out")["rows"]]
     assert out == ["Charlie Kolar", "Keon Coleman"], "the ruled-out first, the questionable after"
     m = " ".join(_step(p, "matchup")["lines"])
@@ -143,12 +146,10 @@ def test_plays_that_fit_are_the_reads_plays_volume_first_and_say_their_seat():
     shakir = fits[0]
     assert shakir["on_board"] and shakir["tier"] == "top" and shakir["tier_label"] == "Top pick"
     assert shakir["volume"] and "A volume market — a bet on the player's role, not on a big play." in shakir["why"]
-    # A favourite that runs the clock pushes PASS volume down: against a
-    # receiver's catches over, and said so (2026-10-06 — it was listed as
-    # a reason FOR the over until Ethan's "make sure everything here is
-    # adding up").
-    assert "Against it — the script: leads late and runs the clock." in shakir["why"]
-    assert not any(w.startswith("Script:") for w in shakir["why"])
+    # A big favourite's passing stays about the same, so its script is no
+    # reason for a receiver's catches and none against them (2026-10-06 it
+    # was listed FOR the over, then until 2026-12-29 as against it).
+    assert not any("cript:" in w for w in shakir["why"]), shakir["why"]
     assert not fits[2]["on_board"] and not fits[2]["volume"]
     assert "Yardage — a bet on the role AND a big play" in fits[2]["why"][-1]
     note = _step(_plan(), "fits")["note"]

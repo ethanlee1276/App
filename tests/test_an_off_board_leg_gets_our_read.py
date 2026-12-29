@@ -180,7 +180,8 @@ def test_the_grader_prices_the_read_says_the_facts_and_asks_the_four_checks():
     assert facts["Projection"].startswith("We project ") and "against 5.5" in facts["Projection"]
     assert "Cleared 5.5 in" in facts["Recent games"] and facts["This season"].endswith("over 5 games")
     assert "shown, not in our number" in facts["Defense"]
-    assert "nothing measured says it moves a quarterback's own runs" in facts["Game script"]
+    assert facts["Game script"].endswith(" — nothing measured says it moves a quarterback's own runs"), \
+        "said whole: a fact is cut at 260 letters, and the words ahead of it ran past that"
     assert facts["Checks"].startswith("Passes ") and "Would be" in facts
     assert "The books" not in facts, "the proxy line is no market"
 
@@ -278,12 +279,23 @@ def test_the_game_script_is_read_for_this_side():
     card = _nfl_board()["games"][0]
     run_over = SR.script_for(card, "BUF", "rush_yds", "over", "RB")
     run_under = SR.script_for(card, "BUF", "rush_yds", "under", "RB")
+    catch_over = SR.script_for(card, "MIA", "receptions", "over", "WR")
     pass_over = SR.script_for(card, "MIA", "pass_att", "over", "QB")
     qb_runs = SR.script_for(card, "BUF", "rush_att", "over", "QB")
-    assert run_over["fits"] == 1 and run_under["fits"] == -1, "the favourite runs the clock"
-    assert pass_over["fits"] == 1, "the dog trails and throws"
+    assert run_over["fits"] == 1 and run_under["fits"] == -1, "the favourite's backs run for more than usual"
+    assert catch_over["fits"] == -1, "a big underdog's receivers get less (it was read as more until 2026-12-29)"
+    assert pass_over["fits"] == 0, "and it doesn't throw more, so nothing is said about its attempts"
     assert qb_runs["fits"] == 0 and "quarterback's own runs" in qb_runs["note"]
     assert "BUF favorite by 7.5, implied 28.5 points" in run_over["text"]
+    # Every script the grader can print fits the 260 letters a fact is cut at, with the longest ending it is given.
+    for sport in ("nfl", "cfb"):
+        for spread in (-28.5, -10.5, -3.5, 0.0, 3.5, 24.5):
+            for total in (37.5, 51.5, 66.5):
+                for team, pos in (("BUF", "QB"), ("MIA", "QB"), ("MIA", "WR")):
+                    f = SR.script_for(dict(card, spread=spread, total=total), team, "rush_att", "over", pos, sport=sport)
+                    assert len(f["text"] + " — " + (f["note"] or "it says nothing about this side either way")) <= 260, f
+    college = SR.script_for(card, "BUF", "rush_yds", "over", "RB", sport="cfb")
+    assert "about 6% more" in run_over["text"] and "about 9% more" in college["text"], "a college slip reads college's"
     assert SR.script_for(dict(card, home_ml=0, away_ml=0), "BUF", "rush_yds", "over", "RB") is None, \
         "a total no book posted is no script"
 

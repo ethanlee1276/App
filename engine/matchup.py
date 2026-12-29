@@ -16,8 +16,9 @@ from .statmath import clamp
 
 
 # Game-script tilt from the spread, per point rather than a cliff: a
-# 7-point underdog projected to trail and throw (+2.8% pass volume) and
-# to shelve the run (-4.2%), a touchdown favourite the other way.
+# 7-point underdog was projected to trail and throw (+2.8% pass volume) and
+# to shelve the run (-4.2%), a touchdown favourite the other way. Neither is
+# applied any more; what a big spread really does is engine/gamescript's note.
 #: Game script from the spread, per point.
 #:
 #: The RUSH side failed its measurement first (the note in
@@ -220,8 +221,7 @@ def evaluate_matchup(prop: Prop, defense: DefenseProfile, game: Game,
         elif factor <= 0.94:
             reasons.append(f"Tough defensive matchup — opponent {note} ({factor - 1:+.0%} vs avg)")
 
-    # Game script from the spread. A team favored by a lot leans on the run
-    # late (helps RB rush), while a big underdog throws more (helps pass game).
+    # Game script from the spread: measured, and applied to nothing (below).
     is_home = prop.team == game.home
     team_spread = game.spread if is_home else -game.spread   # negative = favored
 
@@ -243,6 +243,16 @@ def evaluate_matchup(prop: Prop, defense: DefenseProfile, game: Game,
         # rushing, +0.83% — is a flat ×0.95, and a flat level beats it
         # (college production runs 7-9% under season-to-date form in
         # every market): that is a calibration question, not the total.
+        #
+        # LEFT OPEN 2026-12-29: A COLLEGE BACK'S RUSHING IS NOT THE NFL'S.
+        # On 11,591 back-games of 2021-2025, his form and the defence
+        # counted, the spread still adds +0.65% ±0.09 a point up to ten
+        # points, and a slope fitted on the other seasons made every one
+        # of the five better (squared error +0.27%): backs of underdogs of
+        # 14 and more came in 12% under, favourites' of 6.5 and more 5%
+        # over. Carries say half as much (+0.25% ±0.06). To be built behind
+        # a switch and read on the board's own numbers before a college
+        # season uses it (docs/NEXT.md).
         return MatchupEffect(multiplier=mult, reasons=reasons, card=card)
 
     if prop.market == RUSH_YDS:
@@ -256,6 +266,16 @@ def evaluate_matchup(prop: Prop, defense: DefenseProfile, game: Game,
         # doubles back is not an effect size, and this one pointed the
         # opposite way to the rule anyway — the big UNDERDOGS ran for
         # most.
+        #
+        # MEASURED AGAIN 2026-12-29, the series above being an average of
+        # ratios, which a back's thin weeks pull anywhere. On 6,731
+        # back-games of 2015-2026, sums over sums: against his form alone
+        # a big favourite's back gains +6% and a big underdog's −5%; with
+        # the defence he meets counted as well, what the spread still adds
+        # is +0.07% ±0.13 a point, and a slope fitted on the other seasons
+        # makes a season worse (−0.03% of squared error, better in 4 of
+        # 12). A side the books favour by a touchdown meets a defence that
+        # has been run on: the defence step already says it.
         #
         # SCRIPT_COEF_RUSH is kept so the measurement has something to
         # name, and so re-enabling it is a one-line change if a season

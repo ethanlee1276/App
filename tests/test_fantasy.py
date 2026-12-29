@@ -105,7 +105,7 @@ def test_game_scripts_archetypes_and_confidence():
     # 52 total, KC -7.5: implied 29.75 / 22.25, high-total big-spread read.
     assert kc["home_implied"] == 29.8 and kc["away_implied"] == 22.2
     assert kc["favorite"] == "KC"
-    assert kc["archetype"] == "Favorite runs, dog throws"
+    assert kc["archetype"] == "Favorite runs"
     assert "79%" in kc["confidence"]
     ne = next(s for s in scripts if s["home"] == "NE")
     assert ne["archetype"] == "Nobody's good"

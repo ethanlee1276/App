@@ -8,7 +8,7 @@ through … this is the way we need to be thinking on the site."
 The steps it goes through, every game, in the same order:
 
   1. THE LINE AND THE SCRIPT. Spread, total, implied points; who is
-     expected to lead and run, who is expected to trail and throw.
+     expected to lead, and what that does to each side's players.
   2. WHO IS OUT, AND WHERE THE WORK GOES. Each absence as targets or
      carries that go to other players, and the men it lifts.
   3. THE MATCHUP. The units that decide it, the soft spot in coverage,
@@ -114,12 +114,13 @@ def _juice_ok(odds) -> bool:
 
 # ═══ 1. THE LINE AND THE SCRIPT ═══════════════════════════════════════════
 
-def script_lines(g: dict) -> tuple[dict, list]:
+def script_lines(g: dict, sport: str = "nfl") -> tuple[dict, list]:
     """The game script from the posted number, and the sentences it gives
-    the plan: who leads and runs, who trails and throws."""
-    from .gamescript import describe, for_team
+    the plan: what a big spread does to each side's players, one line a
+    side; a close game does the same to both, so it is said once."""
+    from .gamescript import BIG_SPREAD, describe, for_team
     home, away = g.get("home"), g.get("away")
-    d = describe(g.get("spread"), g.get("total"), home, away)
+    d = describe(g.get("spread"), g.get("total"), home, away, sport)
     if not d:
         return {}, ["No posted line yet — the script is unread until there is one."]
     fav = d.get("favorite")
@@ -130,12 +131,12 @@ def script_lines(g: dict) -> tuple[dict, list]:
         lines.append(f"{fav} by {size:g} at {float(d['total']):g}: the lines expect {fav} to score about "
                      f"{d['home_implied'] if fav == home else d['away_implied']:g}, {dog} about "
                      f"{d['away_implied'] if fav == home else d['home_implied']:g} ({d['confidence']}).")
-        ft, dt = for_team(g["spread"], g["total"], home, away, fav), for_team(g["spread"], g["total"], home, away, dog)
-        if ft and dt:
-            lines.append(f"{fav} {ft['lean']}; {dog} {dt['lean']}.")
+        if size >= BIG_SPREAD:
+            lines += [f"{t} is {for_team(g['spread'], g['total'], home, away, t, sport)['lean']}." for t in (fav, dog)]
+        else:
+            lines.append(d["read"])
     else:
-        lines.append(f"Pick'em at {float(d['total']):g}: the number says nothing about who leads — "
-                     f"both offenses stay in it, volume props over script props.")
+        lines += [f"Pick'em at {float(d['total']):g}: the lines don't say who leads.", d["read"]]
     return d, lines
 
 
@@ -202,22 +203,27 @@ def _in_game(r: dict, g: dict) -> bool:
 
 
 #: Which way the game script pushes a market: +1 toward the over, -1 toward
-#: the under, 0 says nothing. Keyed on `gamescript.for_team`'s own lean.
+#: the under, 0 says nothing. Keyed on `gamescript.for_team`'s own lean, and
+#: on what that module measured (29 December 2026): a big favorite's backs up
+#: and its passing level; a big underdog's backs down, the yards and catches
+#: of its passing game down too, its attempts level. It said the opposite for
+#: the underdog's passing game until then, and called the favorite's down.
 _PASS_SIDE = ("pass_yds", "pass_att", "pass_cmp", "pass_td", "rec_yds", "receptions")
-_RUN_SIDE = ("rush_yds", "rush_att")
+_GAIN_SIDE = ("pass_yds", "rec_yds", "receptions")
+_RUN_SIDE = ("rush_yds", "rush_att", "rush_rec_yds")
 
 
 def script_sign(lean: str, market: str) -> int:
-    """+1 when the script pushes this market's volume up, -1 down, 0 when it
-    says nothing about it (a close game, a pick'em)."""
+    """+1 when the script lifts this market, -1 when it lowers it, 0 when it
+    says nothing about it (a low-scoring close game, a pick'em)."""
     lean = str(lean or "")
     m = str(market or "")
-    if "everyone eats" in lean:
-        return 1
-    if "runs the clock" in lean:
-        return 1 if m in _RUN_SIDE else -1 if m in _PASS_SIDE else 0
-    if "trail and throw" in lean:
-        return 1 if m in _PASS_SIDE else -1 if m in _RUN_SIDE else 0
+    if "usually ahead late" in lean:
+        return 1 if m in _RUN_SIDE else 0
+    if "usually behind late" in lean:
+        return -1 if m in _RUN_SIDE + _GAIN_SIDE else 0
+    if "high-scoring, close game" in lean:
+        return 1 if m in _PASS_SIDE or m == "anytime_td" else 0
     return 0
 
 
@@ -230,8 +236,10 @@ def _fit_reason(r: dict) -> list:
     rushing yards listed "Script: favored in a shootout — everyone eats",
     a reason for the over. The script now sits under the play only where
     it backs the side; where it pushes the other way it is said as
-    "Against it"; a script that says nothing (a close game) is left off an
-    under, where it would read as a reason. The yardage line is worded for
+    "Against it"; a script that says nothing of this market (a low-scoring
+    close game, a big favorite's passing) is left off: any line in this list
+    reads as a reason. Until 2026-12-29 it was left off unders alone, and an
+    over listed whatever the script said. The yardage line is worded for
     the side: an under is beaten by one long play, not helped by it."""
     side = str(r.get("side") or "").lower()
     over = side in ("over", "yes")
@@ -240,7 +248,7 @@ def _fit_reason(r: dict) -> list:
     if isinstance(gs, dict) and gs.get("lean"):
         sign = script_sign(gs["lean"], r.get("market"))
         backs = sign if over else -sign
-        if backs > 0 or (sign == 0 and over):
+        if backs > 0:
             why.append(f"Script: {gs['lean']}.")
         elif backs < 0:
             why.append(f"Against it — the script: {gs['lean']}.")
@@ -513,7 +521,7 @@ def plan_for(g: dict, reads: dict, props: list, board_rows: list, matchup: dict 
     scan = g.get("scan") if isinstance(g.get("scan"), dict) else None
     if not scan:
         return None
-    script, s_lines = script_lines(g)
+    script, s_lines = script_lines(g, sport)
     players = (reads or {}).get("players") or []
     avoid_rows = avoids(g, players, props)
     # ONE PLAY, ONE STEP. The box, 2026-09-27: "Dalton Kincaid OVER 56.5

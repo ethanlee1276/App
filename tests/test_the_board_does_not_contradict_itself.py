@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from engine import contradictions as C                          # noqa: E402
 from engine import nhlcheck                                     # noqa: E402
+from engine.gamescript import for_team                          # noqa: E402
 
 NOW = dt.datetime(2026, 10, 11, 12, 0, tzinfo=dt.timezone.utc)
 LATER = "2026-10-11T17:00:00Z"
@@ -23,6 +24,10 @@ LATER = "2026-10-11T17:00:00Z"
 def _edge(player, market, side, line, p, proj=None, **kw):
     return dict(player=player, market=market, side=side, line=line, hit_prob=p, projection=proj,
                 recommended=True, kickoff=LATER, **kw)
+
+
+#: What the game script says of each side of a game with a big favorite (engine/gamescript's own words).
+AHEAD, BEHIND = (for_team(-9.0, 48.5, "DAL", "NYG", t)["lean"] + "." for t in ("DAL", "NYG"))
 
 
 def _clean():
@@ -34,8 +39,8 @@ def _clean():
                                        model_prob=0.62, case_lines=["Soft matchup for backs"])]},
         "game_plans": [{"steps": [
             {"key": "fits", "rows": [dict(player="A. Back", market="rush_yds", side="OVER", line=60.5,
-                                          model_prob=0.62, why=["Script: favored in a shootout — everyone eats.",
-                                                                "Against it — the script: leads late."])]},
+                                          model_prob=0.62, why=["Script: " + AHEAD,
+                                                                "Against it — the script: " + BEHIND])]},
             {"key": "avoid", "rows": [dict(player="B. Wide", market="rec_yds", side="OVER", why="Chasing")]}]}],
         "scan_reads": {"NYG@DAL": {"players": [dict(player="A. Back", read="good", label="Could shine",
                                                     lean=["rush_yds", "rush_att", "anytime_td"])]}},
@@ -96,9 +101,9 @@ def test_a_plus_money_edge_under_even_is_a_value_bet_not_a_contradiction():
 def test_a_reason_that_argues_the_other_way_is_caught():
     d = _clean()
     d["likely_board"]["rows"][0]["case_lines"].append("DAL gives up the 2nd-fewest rushing yards")
-    d["game_plans"][0]["steps"][0]["rows"][0]["why"].append("Script: expected to trail and throw.")
+    d["game_plans"][0]["steps"][0]["rows"][0]["why"].append("Script: " + BEHIND)
     got = [f["text"] for f in C.scan(d, now=NOW) if f["kind"] == "REASON AGAINST"]
-    assert any("2nd-fewest" in t for t in got) and any("trail and throw" in t for t in got)
+    assert any("2nd-fewest" in t for t in got) and any("usually behind late" in t for t in got)
 
 
 def test_a_started_game_still_on_the_board_is_caught():
@@ -127,10 +132,11 @@ def test_the_basketball_boards_are_read_the_same_way():
 
 
 def test_the_text_reader_only_reads_what_it_knows():
-    assert C.text_sign("Against it — the script: leads late and runs the clock.", "receptions") == 0
+    assert C.text_sign("Against it — the script: " + BEHIND, "receptions") == 0
     assert C.text_sign("He has a nice haircut", "receptions") == 0
-    assert C.text_sign("Script: leads late and runs the clock — run volume up", "rush_yds") == 1
-    assert C.text_sign("Script: leads late and runs the clock — run volume up", "receptions") == -1
+    assert C.text_sign("Script: " + AHEAD, "rush_yds") == 1
+    assert C.text_sign("Script: " + AHEAD, "receptions") == 0, "a big favorite's passing stays about the same"
+    assert C.text_sign("Script: " + BEHIND, "receptions") == C.text_sign("Script: " + BEHIND, "rush_yds") == -1
     assert C.text_sign("Only 31% of the games went over", "rec_yds") == -1
 
 
