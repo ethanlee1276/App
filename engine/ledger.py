@@ -702,14 +702,29 @@ def models_digest(folder: str | Path | None = None) -> str:
     """Eight hex characters naming the model files as they stand: every
     file directly under data/models (gitignored, so the commit alone does
     not say which fit priced a row). Re-hashed only when a file's size or
-    mtime moves, so asking per connection costs a directory listing."""
+    mtime moves, so asking per connection costs a directory listing.
+
+    A FILE BEING SAVED IS NOT A MODEL YET (2026-12-29). The fitters write
+    "<name>.tmp" and rename it, and one renamed between the listing and the
+    look at its size raised FileNotFoundError out of `connect`, so whatever
+    was opening the journal at that moment failed. The half-written copy is
+    left out, and so is a file that goes while this is looking."""
     import hashlib as _hl
     folder = Path(folder) if folder is not None else ROOT_DIR / "data" / "models"
     try:
-        files = sorted(f for f in folder.iterdir() if f.is_file())
+        named = sorted(f for f in folder.iterdir() if f.suffix != ".tmp")
     except OSError:
-        files = []
-    key = (str(folder),) + tuple((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files)
+        named = []
+    files, stats = [], []
+    for f in named:
+        try:
+            if f.is_file():
+                st = f.stat()
+                stats.append((f.name, st.st_size, st.st_mtime_ns))
+                files.append(f)
+        except OSError:
+            continue
+    key = (str(folder),) + tuple(stats)
     if key not in _MODEL_DIGEST:
         h = _hl.sha256()
         for f in files:

@@ -50,6 +50,34 @@ def test_the_models_digest_moves_when_a_model_file_does():
     assert L.models_digest(Path(tempfile.mkdtemp())) == L.models_digest(Path(tempfile.mkdtemp()))
 
 
+def test_a_model_being_saved_neither_breaks_the_digest_nor_joins_it():
+    """2026-12-29: a fitter's "<name>.tmp" was renamed between the listing
+    and the look at its size, and opening the journal failed with it."""
+    from engine import ledger as L
+    d = Path(tempfile.mkdtemp())
+    (d / "calibration.json").write_text('{"t": 1.0}')
+    whole = L.models_digest(d)
+    (d / "h9class.json.tmp").write_text('{"half": ')
+    assert L.models_digest(d) == whole, "a half-written copy is not a model file"
+    (d / "gone.json").write_text("{}")
+    real, seen = Path.stat, []
+
+    def stat(self, **kw):
+        # The file is there for the listing and gone when its size is asked for.
+        if self.name == "gone.json":
+            seen.append(1)
+            if len(seen) > 1:
+                raise FileNotFoundError(self)
+        return real(self, **kw)
+    Path.stat = stat
+    is_file, Path.is_file = Path.is_file, lambda self, **kw: bool(self.stat(**kw))
+    try:
+        assert L.models_digest(d) == whole, "a file that went while we looked is left out"
+    finally:
+        Path.stat, Path.is_file = real, is_file
+    assert len(seen) > 1, "the test never reached the second look"
+
+
 def test_any_insert_is_stamped_and_an_explicit_stamp_is_kept():
     from engine import ledger as L
     conn = _conn()
