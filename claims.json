@@ -504,6 +504,7 @@
     "tests/test_the_status_page_says_it_in_plain_words.py",
     "tests/test_the_venue_heads_the_proof_pages.py",
     "tests/test_the_week_is_summed_up_on_the_record_page.py",
+    "tests/test_tonight_all.py",
     "tests/test_trust.py",
     "tests/test_typography.py",
     "tests/test_weather_draws_when_its_board_arrives.py",
