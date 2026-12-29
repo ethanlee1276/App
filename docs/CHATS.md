@@ -54,6 +54,56 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 21:35 UTC · The main chat · every page opens sooner, and nothing on it jumps
+
+The owner asked for an audit of the site's speed ("every page loads fast, everything's snappy and good, and nothing is slow or
+laggy or glitchy"). One agent measured the pages on a phone slowed to a quarter of its pace on a slow 4G line and fixed what it
+found; a second one, which had built none of it, measured eight of the pages again and broke the new code 44 ways to see whether a
+test would notice (8 did not; each has its test now). 27 commits. **No pick, price or parlay changes,** and no page says anything
+it did not say before. The numbers are one or two runs each on a test computer, so read them as "about".
+
+**Every page**
+- A visit starts with about 150 KB less to download: the short copy of the record had grown to hold parts only the Record reads,
+  and the Record reads the whole file itself.
+- A page asks for its own code first instead of last. The largest thing on screen, before and after: crypto 9 seconds to 5, your
+  account 8 to 5, injuries 8.7 to 5.1, Zeno's page 10 to 6.5, the playoff race 6.1 to 3.4, Fantasy 9 to 11 before and 5.6 now. A
+  game's words 7.0 to 5.0.
+- From another page, Edge's first picture comes in 0.4 seconds where it took 0.9, and Live's in 0.1 where it took 2.5. From
+  Fantasy, crypto or your account the next page opens straight away, not by way of Home. (The owner's desk had counted that Home
+  as a visit nobody made.)
+- When the connection drops, "Retry" asks again for the page you are on. On eight pages (the Record, the Lab, the playoff race,
+  crypto, UFC and Fantasy among them) it went grey and did nothing. And one dropped answer no longer leaves the standings, the
+  rosters or the record empty for the rest of the visit: it is asked for again after 20 seconds.
+
+**What used to jump and does not now**
+- Live: the games stand first and the bets no longer land above them and push them down the screen.
+- Report Picks, Edge, Parlays, Over / Under and the Pick of the Day hold the place of what arrives late.
+- "Open the game and its report" glides to the report and stays there.
+
+**Heavy pages**
+- Report Picks writes a folded game's parlays when it is opened (a nine-game Sunday: 14,739 pieces of page to 3,964). The Record
+  writes a kind of parlay's card when its row is tapped (about 30,500 to 5,900).
+- "Show all" on Fantasy's week answers in 0.6 seconds where it took 2.0, and says "421 players", not "playerss".
+- A player's fantasy panel: the ranks of his position are counted once, not again for every player. It took 5.3 seconds live.
+- The sign-up page's numbers: the newest graded pick is found in 4 ms, not 60.
+- The Record and the injury report ask for their files together, and say so when the server does not answer. The injury report used
+  to say nobody was hurt.
+
+**In the light look** the small gold words on a parlay card, a slip and Report Picks can be read ("Strong" was 2.8 to 1 against its
+own tint, and 4.5 is the bar).
+
+**A test counts what every page downloads, draws, reads again and moves,** and fails when one gets clearly heavier.
+
+**Would the safer parlays have made money?** `python3 -m engine.saferpast nfl` looks up what FanDuel and DraftKings charged for the
+easier numbers at the minute each of our parlays went up, and sets the safer version beside the parlay it stands under. The safer
+ones landed 51 times in 100 where ours landed 36, but their prices in that replay were worked out, not real. It spends odds credits
+(about 1,750 of the month's 100,000 for the NFL), so it is run by hand: it says the number and asks first.
+
+- Not in the owner's hands yet: 27 more files are on the list that is sent without its comments (445 KB to 331 KB together, 40 KB
+  of it on a game's page). It starts when the web server's settings are next installed (docs/RUN_NEXT.md step 01k).
+- **For the owner to run:** the list in docs/WHEN_YOU_ARE_HOME.md is up to date ("Your list, 29 December 2026"). New on it: step
+  01o, the look-up above. Step 01k is still the one that helps most.
+
 ### 2026-12-29, 19:25 UTC · The main chat · what our parlays leave off, and why; the whole site's look, its ways around and its safety; the college playoff's right nights
 
 The owner's word of this morning: "audit the whole site for the visuals, the graphics, animations ... the organization of the site
