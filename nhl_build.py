@@ -1024,6 +1024,7 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     # keeps his number and his picks are held (likely.admissible).
     injuries = nhl_injuries() if injuries is None else injuries
     ruled_out = {n for n, i in injuries.items() if str(i.get("status") or "").strip().lower() in OUT_STATUSES}
+    _nets = {n for n, p in players.items() if p.get("position") == "G"}
     players = {n: p for n, p in players.items() if n not in ruled_out}
     _pt = _clock.lap("board", "injuries", _pt)
     # REST AND TRAVEL FOR EACH GAME'S REPORT (8 December 2026): basketball's schedule spots (engine/nba/schedspots)
@@ -1085,6 +1086,26 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     ctx = scalpy_context(games, players, league, teams, date, xs=xs, starters=starters)
     assets = player_assets(conn, SPORT)
     _pt = _clock.lap("board", "context + assets", _pt)
+    # THE SECOND LOOK (engine/nhl/secondlook, 29 December 2026): each man's numbers tonight from the box scores alone,
+    # for the reports' parlays (gameparlays.legs_for) and Most Likely to ask. Off by its switches; it never sees a price,
+    # moves no number and never costs a build.
+    from engine.nhl import secondlook as _second
+    from engine.nhl import stakes as _stakes
+    from engine.seasons import season_of as _season_of
+    _stand = {}
+    try:                                                    # where each club stands in its last ten games (engine/nhl/stakes)
+        _stand = _stakes.standing(conn, _season_of(SPORT, date), date)
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  what each club is playing for was not read: {exc}")
+    from engine.sources.oddsapi import normalize_name as _nn
+    out[_second.KEY] = _look = _second.build(
+        conn, date, games, roster={_nn(n): t for n, t in rosters.items()}, hurt={_nn(n) for n in ruled_out},
+        goalies={t: c.get("starter") for t, c in ctx.items() if c.get("starter_sure")}, stands=_stand)
+    out["second_look"] = {"men": len(_look.get("men") or {}), "read": _look.get("read") or [],
+                          **{k: _look[k] for k in ("off", "error") if _look.get(k)}}
+    if not _look.get("off"):
+        print(f"  Second look: {len(_look['men'])} men read from the box scores")
+        _pt = _clock.lap("board", "second look", _pt)
     goal_proj: dict = {}
     recs, census = price_slate(slate, games, players, league, teams, assets, date, ctx=ctx, xs=xs,
                                goal_out=goal_proj, att_fit=att_fit)
@@ -1145,7 +1166,8 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     inj_by_team: dict = {}
     for n, i in injuries.items():
         inj_by_team.setdefault(i.get("team") or "", []).append({"player": n, "status": i["status"],
-                                                                "injury": i.get("injury") or ""})
+                                                                "injury": i.get("injury") or "",
+                                                                **({"goalie": True} if n in _nets else {})})
     bets = []
     for g in slate.games:
         bets.extend(game_bets(g, teams, ctx, league))
@@ -1158,6 +1180,8 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
         if t:
             for team in (gd["away"], gd["home"]):
                 t["sides"][team]["injuries"] = inj_by_team.get(team, [])
+                if _stand.get(team):
+                    t["sides"][team]["stand"] = _stand[team]
             t["pulled"] = sorted(n for n in pulled_names if (players.get(n) or {}).get("team") in (gd["home"], gd["away"]))
             gd["nhl_tape"] = t
     # TEAM SHAPES, AS THE NFL'S GAME PAGE DRAWS THEM (2026-11-24; Ethan: "We want all the live pages to match each
@@ -1263,6 +1287,7 @@ def attach_most_likely(out: dict, out_path: str, date: str) -> None:
     every other league makes, so the same bars apply."""
     from engine import boards as _boards, potd as _potd_keys
     from engine.likely import build as likely_build, previous_board
+    from engine.nhl import secondlook as _look
     census, kinds, turn = {}, {}, {}
     out[_potd_keys.POOL_KEY] = cut = []
     recs = out.get("recommendations") or []
@@ -1281,7 +1306,8 @@ def attach_most_likely(out: dict, out_path: str, date: str) -> None:
                                       census=census, census_by_kind=kinds, cut=cut,
                                       previous=previous_board(out_path, date), turnover=turn,
                                       leans=leans_from_reads(out.get("scan_reads") or {}),
-                                      lean_report=lean_report, past_cap=past_cap)
+                                      lean_report=lean_report, past_cap=past_cap,
+                                      spares=_look.spares(out.get(_look.KEY)))
     out["likely_past_cap"] = past_cap
     if out.get("scan_reads"):
         stamp_picks(out["scan_reads"], lean_report, board=out["most_likely"])

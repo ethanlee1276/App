@@ -117,6 +117,20 @@ def pp_leaders(pp_team: dict | None, dressed: set | None = None) -> list:
     return [[n, k] for n, k in rows[:PP_LEADERS]]
 
 
+def pp_first(pp_team: dict | None, dressed: set | None = None) -> list:
+    """The five likeliest on a team's first power play tonight, of the men who dress: by their power-play points and a
+    fifth of their tries in its newest games (engine/nhl/xg.power_play's own order). [] with fewer than five.
+
+    HOW OFTEN IT IS RIGHT (29 December 2026), against the league's shift charts, the five who then had the most
+    power-play ice: 77% of the men over 6,009 club-nights (76, 77, 77 and 80% by season from 2023-24), so about four of
+    the five. The last three games' ice time itself names 83%, but that is a chart a game more to fetch."""
+    from .xg import PP_UNIT
+    rows = [(float(p.get("pp_points") or 0) + float(p.get("pp_iff") or 0) / 5., n)
+            for n, p in ((pp_team or {}).get("players") or {}).items() if dressed is None or n in dressed]
+    got = [n for score, n in sorted(rows, key=lambda r: (-r[0], r[1])) if score > 0][:PP_UNIT]
+    return got if len(got) == PP_UNIT else []
+
+
 def tape(home: str, away: str, teams: dict, ctx: dict, pp: dict | None = None,
          dressed: set | None = None) -> dict:
     """The game's tale of the tape: each side's goals and shots for and
@@ -151,7 +165,8 @@ def tape(home: str, away: str, teams: dict, ctx: dict, pp: dict | None = None,
             "xg": round(c["xg"], 2) if c.get("xg") is not None else None,
             "season_weight": prof.get("season_weight"), "gp_season": prof.get("gp_season"),
             **({"ppg": round(mine["ppg"], 2), "pkga": round(mine["pkga"], 2), "pp_games": mine["games"],
-                "pp_leaders": pp_leaders((pp or {}).get(t), dressed)} if mine else {}),
+                "pp_leaders": pp_leaders((pp or {}).get(t), dressed),
+                "pp_first": pp_first((pp or {}).get(t), dressed)} if mine else {}),
         }
     # THE LEAGUE'S OWN GAME (7 December 2026): each team's goals and shots for a game, averaged over every team, so
     # the report can set tonight's total and shot volume against the league's average game (leaguereport.nhl_script)

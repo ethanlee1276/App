@@ -479,6 +479,35 @@ def _goalie(c: Ctx, t: str) -> dict:
     return _sides(c).get(t) or {}
 
 
+def _named(s: dict) -> bool:
+    """His club has confirmed him. A goalie who is only the scoreboard's probable, or our own guess from who started
+    lately, is not: a man with six to nine of his club's last ten starts takes 59 to 73% of its rested nights (6,738
+    of them, 2022-23 to 27 December 2026)."""
+    return bool(s.get("starter_sure")) and s.get("starter_source") not in ("probable", "recent starts")
+
+
+def _in_net(s: dict) -> tuple:
+    """(who is likeliest in net, how sure that is, the same said short). On the night after he started, his club's other
+    goalie: he took 81% of those nights (1,110) and the man who had started 10%, and the report named the second."""
+    who, other, rate = s.get("starter"), s.get("likely_backup"), _f(s.get("likely_backup_rate"))
+    if _named(s):
+        return who, "confirmed", "confirmed"
+    if other and rate:
+        often = f"about {round(rate * 10)} in 10"
+        # The scoreboard may still name the man who started: said, so the two do not read as a mistake of ours.
+        said = f"the scoreboard still lists {who}, who" if s.get("starter_source") == "probable" else who
+        return (other, f"likely, not confirmed yet: {said} started last night, and the other goalie takes {often} of the "
+                       "nights after", f"likely, not confirmed: {who} started last night")
+    if s.get("starter_source") == "probable":
+        return who, "listed as the probable starter, not confirmed yet", "probable, not confirmed yet"
+    return who, "expected, not confirmed yet", "expected, not confirmed yet"
+
+
+def _nhl_stand(side: dict) -> str:
+    from .nhl.stakes import words
+    return words(side.get("stand"))
+
+
 def nhl_facts(c: Ctx) -> dict | None:
     items = _facts_head(c, "Puck drop")
     sp = _spots(c)
@@ -497,6 +526,10 @@ def nhl_facts(c: Ctx) -> dict | None:
             marks[bits[0]] = REST_TONE["b2b_home"]
         if bits:
             items.append(f"{c.name(t)}: {'; '.join(bits)}")
+        # WHAT IT IS STILL PLAYING FOR (29 December 2026): in the season's last ten games, engine/nhl/stakes.
+        stand = _nhl_stand(s)
+        if stand:
+            items.append(f"{c.name(t)}: {stand}")
         gp, wt = s.get("gp_season"), _f(s.get("season_weight"))
         if gp is not None and wt is not None and wt < 0.95:
             items.append(f"{t} has played {int(gp)} game{'s' if gp != 1 else ''} this season, so last "
@@ -655,9 +688,12 @@ def nhl_goalies(c: Ctx) -> dict | None:
         if not s.get("starter"):
             items.append(f"{t}: no starter named yet")
             continue
-        # ONE WORD FOR IT (step AHY): the short version said "expected, not confirmed yet" for the goalie this
-        # called "probable, not confirmed".
-        bits = ["confirmed" if s.get("starter_sure") else "expected, not confirmed yet"]
+        # ONE WORD FOR IT (step AHY), and CONFIRMED ONLY WHERE HIS CLUB HAS SAID SO (`_in_net`, 29 December 2026).
+        who, sure, _short = _in_net(s)
+        if who != s["starter"]:
+            items.append(f"{who} for {t} — {sure}")
+            continue
+        bits = [sure]
         if _f(s.get("starter_sv")) is not None:
             bits.append(f".{round(float(s['starter_sv']) * 1000):03d} save rate")
         if _f(s.get("starter_gsax")) is not None:
@@ -777,7 +813,7 @@ def nhl_lines(c: Ctx) -> dict | None:
     how settled each is, and who they are built without. A shooter's line is
     his ice time and his linemates; a top-six man out moves somebody up."""
     lines = (c.result.get("lines") or {})
-    blocks = []
+    blocks, unit = [], False
     for t in c.teams:
         tl = lines.get(t) or {}
         items = []
@@ -791,7 +827,11 @@ def nhl_lines(c: Ctx) -> dict | None:
                          + (f" (together for {_pct(tog)} of their ice lately)" if tog else ""))
         out = [str(i.get("player")) for i in (_goalie(c, t).get("injuries") or [])
                if isinstance(i, dict) and i.get("player")
-               and str(i.get("status") or "").strip().lower() in NHL_OUT]
+               and str(i.get("status") or "").strip().lower() in NHL_OUT and not i.get("goalie")]
+        first = [str(x) for x in _goalie(c, t).get("pp_first") or []]
+        if first and items:
+            items.append(f"First power play: {_join(first)}")
+            unit = True
         if out and items:
             items.append(f"Built without {_join(out)} (out): whoever takes their "
                          f"shifts gets more ice time")
@@ -802,7 +842,9 @@ def nhl_lines(c: Ctx) -> dict | None:
     n = max((int((lines.get(t) or {}).get("games") or 0) for t in c.teams), default=0)
     blocks.append({"type": "note", "text": _sentence(
         f"From the shift charts of each team's last {n} games" if n else "From the shift charts of each team's "
-        "newest games") + " The newest games count most; the morning skate can still change them."})
+        "newest games") + " The newest games count most; the morning skate can still change them."
+        + (" The first power play is read off who scores and shoots on it lately: about four of the five are right on a "
+           "night." if unit else "")})
     return _section("lines", "The lines", blocks)
 
 
@@ -872,11 +914,11 @@ def nhl_injuries(c: Ctx) -> dict | None:
 
 def nhl_before(c: Ctx) -> dict | None:
     lines = []
-    unsure = [t for t in c.teams if _goalie(c, t).get("starter") and not _goalie(c, t).get("starter_sure")]
+    unsure = [t for t in c.teams if _goalie(c, t).get("starter") and not _named(_goalie(c, t))]
     if unsure:
         lines.append("Starting goalies are confirmed after the morning skate; not yet for "
                      + _join(unsure) + " — a backup in net moves the line and every shooter's read")
-    if any(_goalie(c, t).get("b2b") for t in c.teams):
+    if any(_goalie(c, t).get("b2b") and not _goalie(c, t).get("starter_source") for t in c.teams):
         lines.append("On a back-to-back the second night's goalie is often the backup")
     lines.append("Line combinations change at the morning skate; a skater moved off the top six or "
                  "the first power-play unit loses ice time")
@@ -891,8 +933,8 @@ def nhl_short(c: Ctx, built: dict) -> dict | None:
     for t in c.teams:
         s = _goalie(c, t)
         if s.get("starter"):
-            gl.append(f"{s['starter']} for {team_np(c, t)}"
-                      + (" (confirmed)" if s.get("starter_sure") else " (expected, not confirmed yet)"))
+            who, _sure, short = _in_net(s)
+            gl.append(f"{who} for {team_np(c, t)} ({short})")
     if gl:
         items.append(_sentence("In net: " + " against ".join(gl)))
     xg = [(t, _f(_goalie(c, t).get("xg"))) for t in c.teams]
@@ -901,7 +943,7 @@ def nhl_short(c: Ctx, built: dict) -> dict | None:
         items.append(_sentence(f"Our game model expects about {va:.1f} goals from {team_np(c, ta)} and "
                                f"{vb:.1f} from {team_np(c, tb)}"))
     for t in c.teams:
-        if _goalie(c, t).get("b2b"):
+        if _goalie(c, t).get("b2b") and not _goalie(c, t).get("starter_source"):
             items.append(_sentence(f"{cap(team_np(c, t))} {team_be(c, t)} on the second night of a "
                                    "back-to-back, when the starting goalie often sits for the backup"))
     items += _shine_short(c, _reads(c, not_pos={"G"}))
@@ -933,7 +975,7 @@ def nhl_more(g: dict, result: dict) -> dict:
         return {}
     out: dict = {"starter_word": "starting goalie",
                  "starters": {t: s.get("starter") for t, s in sides.items() if s.get("starter")},
-                 "confirmed": {t: bool(s.get("starter_sure")) for t, s in sides.items() if s.get("starter")},
+                 "confirmed": {t: _named(s) for t, s in sides.items() if s.get("starter")},
                  "injuries": {}, "who": {}}
     for t, s in sides.items():
         for i in s.get("injuries") or []:
