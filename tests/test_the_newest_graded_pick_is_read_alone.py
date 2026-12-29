@@ -95,6 +95,11 @@ def test_no_ask_reads_the_whole_table_or_sorts_it():
                  "stake_dollars,status,category,pnl_units) VALUES ('cbb',?,?,'Late','points','OVER',5.5,-110,"
                  "'DraftKings',0.6,1.0,10.0,'won','main',0.9)", (day, day))
     assert L.newest_settled(conn)["player"] == "Late" == L.settled_page(conn)["rows"][0]["player"]
+    # An older game journalled last, in another league: the date decides, then the row.
+    conn.execute("INSERT INTO bets (sport,date,game_day,player,market,side,line,odds,book,hit_prob,stake_units,"
+                 "stake_dollars,status,category,pnl_units) VALUES ('mlb',?,?,'Older','hits','OVER',0.5,-110,"
+                 "'DraftKings',0.6,1.0,10.0,'won','main',0.9)", (L.RECORD_EPOCH, L.RECORD_EPOCH))
+    assert L.newest_settled(conn)["player"] == "Late" == L.settled_page(conn)["rows"][0]["player"]
 
 
 def test_the_first_look_opens_the_short_record_once_and_never_the_whole_one():
@@ -121,6 +126,8 @@ def test_the_first_look_opens_the_short_record_once_and_never_the_whole_one():
     assert got["reports"]["picks"] == {"w": 5, "l": 4, "units": 0.0}
     assert opened.count("record_head.json") == 1, opened
     assert "record.json" not in opened, opened
+    (web / "data" / "record_head.json").unlink()                       # an old export: the whole record still answers
+    assert firstlook.free_pick(web, dt.date(2026, 12, 29))["record"] == {"w": 9, "l": 0, "p": 0, "units": 9.0}
 
 
 if __name__ == "__main__":

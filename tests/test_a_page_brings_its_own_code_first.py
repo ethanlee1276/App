@@ -47,6 +47,8 @@ def test_the_lists_name_real_pages_and_the_files_that_draw_them():
     for page, name in {**free, **room}.items():
         assert f'id="view-{page}"' in HTML or page == "player", page
         assert (name, name) in opened, (page, name, "not a file app.js opens a page with")
+        own = re.search(r'roomCall\(\w+, "render%s", "js/(\w+)\.js"' % page, APP, re.I)      # renderRace draws "race", ...
+        assert not own or own.group(1) == name, (page, name, "the page is drawn by js/%s.js" % (own and own.group(1)))
         assert (WEB / "js" / f"{name}.js").is_file() and (WEB / "css" / f"{name}.css").is_file(), name
 
 
