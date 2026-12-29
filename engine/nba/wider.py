@@ -86,7 +86,8 @@ PRICE = .5
 #: The likeliest legs a game's tickets are made from (gameparlays.MAX_POOL's job), a man's parlays in a game, and how
 #: many of the game's tickets one leg rides before the last step (gameparlays.GAME_CAP_USES).
 POOL, MEN = 14, 3
-#: The step for a place nothing else fills: a leg on as many of the six as it takes, never the same ticket twice.
+#: The step for a place nothing else fills: a leg on as many of the six as it takes, never the same ticket twice (it was
+#: posted twice, or three times, in 5 of 281 games since 16 November: two legs in common is a two-leg ticket whole).
 EMPTY = ((4, 1), (6, 1), (6, 2))
 
 
@@ -180,6 +181,7 @@ def tickets(sport: str, game: dict, legs: list, books=None, held: dict | None = 
         # A leg on two of the game's six, and two tickets of a size one leg in common at most; then more in common; then,
         # for a place still empty, a leg on three (gameparlays.GAME_CAP_USES, LAST_USES).
         for most, common in steps or ((G.GAME_CAP_USES, 1), (G.GAME_CAP_USES, size - 1), (G.LAST_USES, size - 1)):
+            common = min(common, size - 1)
             while len(out[size]) < 3:
                 best = None
                 for br, base, c, ids, ks in cands:
@@ -234,8 +236,13 @@ def choose_wider(board: dict, sport: str, game: dict, made3: dict, made2: dict |
         for n, (made, key) in spots.items():
             if not made:
                 continue
-            seats, was = G.places(key, sport), list(made.get(key) or [])
-            stands = [t for t in was if any(G.ident(t) == G.ident({"legs": h}) for h in held[n])]
+            # The game's own tickets, and apart from them the ones that ride a leg past the cap: those come last of all,
+            # unless they are posted already.
+            seats, was, late = G.places(key, sport), [], []
+            stood = {G.ident({"legs": h}) for h in held[n]}
+            for t in made.get(key) or []:
+                (late if G.ident(t) in (made.get("past_cap") or ()) and G.ident(t) not in stood else was).append(t)
+            stands = [t for t in was if G.ident(t) in stood]
             # THE TWO-LEG TICKETS ARE CHOSEN AROUND THE THREE-LEG ONES THAT STAND, not the ones first thought of: a place
             # the game's own ticket took back counts too, or one leg rode five of the six (found on review, 29 December).
             beside = {3: held[3], 2: held[2]} if n == 3 else {3: [t["legs"] for t in made3.get("threes") or []], 2: held[2]}
@@ -256,7 +263,10 @@ def choose_wider(board: dict, sport: str, game: dict, made3: dict, made2: dict |
                 if t:
                     new.append(t)
                     mine.append(t)
-            if not new or len(mine) < min(len(was), seats):
+            for t in late:
+                if len(mine) < seats and G._fits_beside(mine, t, G.LAST_USES):
+                    mine.append(t)
+            if not new or len(mine) < min(len(was) + len(late), seats):
                 continue
             made[key] = mine
             fills = [t.get("fill") for t in mine]

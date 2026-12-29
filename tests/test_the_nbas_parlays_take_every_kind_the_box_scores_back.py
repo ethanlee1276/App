@@ -11,7 +11,8 @@ made-up game with ten men priced on five kinds of bet:
   * an over and an under may share a ticket, which then says it needs no special game; two teammates pulling one team's
     game two ways, and one man twice, still may not;
   * a ticket holds two legs of one kind only where there is nothing else as good;
-  * a thin game still ends with three and three, its two-leg parlays chosen around the three-leg ones that stand;
+  * a thin game still ends with three and three, its two-leg parlays chosen around the three-leg ones that stand, the
+    first time it posts too, and never the same parlay twice;
   * what a game posted stays; a night with no look, a game too thin, or a fault in the choosing posts what it would have.
 
     python3 tests/test_the_nbas_parlays_take_every_kind_the_box_scores_back.py
@@ -210,19 +211,80 @@ def _men(*rows):
             for w, t, m, s, n, o in rows]
 
 
+#: A real night's shape (found on review, 29 December): four men, seven bets the look backs.
+THIN = [("Gia Stl", "BOS", "stl", "Under", 1.5, -250, True), ("Tam Reb", "NYK", "reb", "Over", 4.5, -240, True),
+        ("Tam Reb", "NYK", "reb", "Over", 5.5, -130, True), ("Rae All", "NYK", "stl", "Over", 0.5, -205, True),
+        ("Rae All", "NYK", "ast", "Over", 1.5, -235, True), ("Rae All", "NYK", "reb_ast", "Under", 5.5, -128, True),
+        ("Vee Stl", "NYK", "stl", "Under", 1.5, -220, True)]
+
+
 def test_a_thin_game_still_ends_with_three_and_three():
-    """A real night's shape (found on review, 29 December): four men, seven bets the look backs. Its three-leg parlays took
-    the legs its two-leg ones were made of, and the game posted one two-leg parlay where it had posted three."""
-    rows = [("Gia Stl", "BOS", "stl", "Under", 1.5, -250, True), ("Tam Reb", "NYK", "reb", "Over", 4.5, -240, True),
-            ("Tam Reb", "NYK", "reb", "Over", 5.5, -130, True), ("Rae All", "NYK", "stl", "Over", 0.5, -205, True),
-            ("Rae All", "NYK", "ast", "Over", 1.5, -235, True), ("Rae All", "NYK", "reb_ast", "Under", 5.5, -128, True),
-            ("Vee Stl", "NYK", "stl", "Under", 1.5, -220, True)]
+    """Its three-leg parlays took the legs its two-leg ones were made of, and the game posted one two-leg parlay where it
+    had posted three."""
     with _wider("off"):
-        off = _posted(_board(rows))
+        off = _posted(_board(THIN))
     with _wider():
-        x = _posted(_board(rows))
+        x = _posted(_board(THIN))
     assert len(x["threes"]) == 3 and len(x["twos"]) == 3, (_tickets(off), _tickets(x))
     assert len({tuple(sorted(t)) for t in _tickets(x)}) == 6, "never one parlay twice"
+
+
+def test_the_first_time_it_posts_a_thin_game_keeps_all_six():
+    """The kept file has a record of every game that waited, its lists empty: the lock read it as a game that had posted
+    and threw out every parlay past the cap (gameparlays.hold_posted, 29 December)."""
+    with _wider():
+        b = _board(THIN)
+        b[GP.POSTED_KEY] = {"NYK@BOS|2099-12-19": {"threes": [], "twos": [], "scorers": [], GP.POSTED_TICKETS: {
+            "threes": [], "twos": [], "scorers": []}}}
+        x = _posted(b)
+        six = _tickets(x)
+        assert max(sum(leg in t for t in six) for leg in _legs(x)) > GP.GAME_CAP_USES, "the fixture has a leg past the cap"
+        GP.as_posted(b, "nba", x)
+        assert _tickets(x) == six and len(six) == 6, (six, _tickets(x))
+        GP.report_only(b)
+    assert _tickets(GP.for_game(b, "BOS", "NYK")) == six, "nor when the lock is asked again after the reports"
+
+
+def test_the_same_parlay_is_never_on_a_report_twice():
+    """Three bets the look backs, two of them one man's: two pairs, and no third to be had. The step for an empty place
+    took one of the two again (5 of 281 games since 16 November)."""
+    rows = [("Gia Stl", "BOS", "stl", "Under", 1.5, -250, True), ("Rae All", "NYK", "ast", "Over", 1.5, -235, True),
+            ("Rae All", "NYK", "stl", "Over", 0.5, -205, True)]
+    with _wider():
+        x = _posted(_board(rows))
+    twos = [tuple(sorted(t)) for t in _tickets(x) if len(t) == 2]
+    assert len(twos) == 2 and len(set(twos)) == 2, twos
+
+
+def test_a_parlay_past_the_cap_comes_after_every_other():
+    """The game's own ticket that rides a leg past the cap (`past_cap`) takes a place only where the bets the look backs
+    leave one: a game that was complete before that step is chosen as it was."""
+    def chosen(b, legs, twos=(), posted=None):
+        made3, made2 = {"threes": []}, {"twos": list(twos), "past_cap": {GP.ident(t) for t in twos}}
+        W.choose_wider(b, "nba", GAME, made3, made2, legs, posted)
+        return made3["threes"], made2["twos"]
+    ids = lambda ts: [GP.ident(t) for t in ts]                                             # noqa: E731
+
+    def another(legs, but):
+        pairs = (GP.ticket("nba", [x, y], GAME) for i, x in enumerate(legs) for y in legs[i + 1:])
+        return next(t for t in pairs if t and GP.ident(t) not in ids(but))
+    with _wider():
+        b = _board()
+        legs = GP._board_legs(b, "nba")
+        whole = chosen(b, legs)
+        late = another(legs, whole[1])
+        assert len(whole[1]) == 3 and [ids(t) for t in chosen(b, legs, [late])] == [ids(t) for t in whole], "a full game takes none"
+        # …and one that is posted already keeps its place among the first.
+        assert chosen(b, legs, [late], {GP.POSTED_TICKETS: {"twos": [late]}})[1][0] is late
+        # Three bets, two of them one man's: two pairs, and the third place is the late one's.
+        b = _board(THIN)
+        legs = GP._board_legs(b, "nba")
+        few = [l for l in legs if l["player"] == "Gia Stl" or (l["player"], l["market"]) in (("Rae All", "ast"), ("Rae All", "stl"))]
+        two = chosen(b, few)[1]
+        late = another(legs, two)
+        assert (len(few), len(two)) == (3, 2)
+        got = chosen(b, few, [late])[1]
+        assert len(got) == 3 and got[2] is late, [t["legs"] for t in got]
 
 
 def test_the_two_leg_parlays_are_chosen_around_the_three_leg_ones_that_stand():

@@ -257,6 +257,12 @@ GAME_CAP_USES = 2
 GAME_CAP_ENV = "QB_GAME_LEG_CAP"
 #: The lists the cap counts across, in the order they are chosen.
 GAME_CAP_LISTS = ("threes", "twos")
+#: PAST THE CAP, ONLY FOR A PLACE NOTHING ELSE FILLS (29 December 2026; "there should always be 3"). A game's three
+#: three-leg tickets take nine rides, and with five or six legs to its name the cap's last step (three of the six) can
+#: leave no room for its third two-leg one: 10 of 281 NBA games since 16 November, chosen without engine/nba/wider. So
+#: after every other step a leg rides four of the six, then five, then as many as it takes: the fewest that fill the
+#: place. The report says above its parlays which leg is on the most of them and what its miss costs.
+PAST_CAP = (1, 2, 3)
 
 
 def game_cap_on(sport) -> bool:
@@ -2570,10 +2576,11 @@ def side_bar() -> tuple:
 
 def choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
            shared: tuple = (MAX_SHARED, None), keep=None, prior: dict | None = None,
-           cover: set | None = None, most: int = MAX_USES) -> list[dict]:
+           cover: set | None = None, most: int = MAX_USES, over: int = 0) -> list[dict]:
     """``n`` of ``tickets`` (`_choose`), and with ``keep`` the tickets the game
     posted last build first, in their order (`ident`). ``most``: how many of
-    them a leg may ride (LAST_USES on a short game's last step).
+    them a leg may ride (LAST_USES on a short game's last step). ``over``: how
+    many more than that of all the game's tickets, where they are capped (PAST_CAP).
 
     A POSTED TICKET STAYS UNTIL A LEG BREAKS (ZQ, 2026-11-20). Ethan, on rows
     reading "Parlays 0 of 28" and "1 of 42": "why do we have 30 parlays being
@@ -2589,9 +2596,9 @@ def choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
     SIDE_EDGE). Never fewer tickets than a fresh choice makes, nor more that
     pull against the others (APART_NOTE: the tickets are built to win
     together first)."""
-    got = _choose(tickets, n, rank, researched, shared, prior=prior, cover=cover, most=most)
+    got = _choose(tickets, n, rank, researched, shared, prior=prior, cover=cover, most=most, over=over)
     if keep:
-        mine = _choose(tickets, n, rank, researched, shared, keep, prior=prior, cover=cover, most=most)
+        mine = _choose(tickets, n, rank, researched, shared, keep, prior=prior, cover=cover, most=most, over=over)
         apart = lambda ts: sum(APART_NOTE in (t.get("caveats") or []) for t in ts)   # noqa: E731
         if len(mine) >= len(got) and apart(mine) <= apart(got):
             return mine
@@ -2619,7 +2626,7 @@ def ident(t: dict) -> tuple:
 
 def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
             shared: tuple = (MAX_SHARED, None), keep=(), prior: dict | None = None,
-            cover: set | None = None, most: int = MAX_USES) -> list[dict]:
+            cover: set | None = None, most: int = MAX_USES, over: int = 0) -> list[dict]:
     """The likeliest first (or by ``rank``, a sort key — the scorer pairs'
     research, `_by_research`); each next one shares at most MAX_SHARED legs
     with every ticket already chosen, and no leg rides on more than
@@ -2688,8 +2695,9 @@ def _choose(tickets: list[dict], n: int, rank=None, researched: bool = False,
                 return False
             if any(uses.get(i, 0) >= most for i in ids):
                 return False
-            # …nor more than GAME_CAP_USES of the game's tickets in every list (step ABG; one more where ``most`` is).
-            if prior is not None and any(capped.get(_cap_key(l), 0) >= GAME_CAP_USES + most - MAX_USES
+            # …nor more than GAME_CAP_USES of the game's tickets in every list (step ABG; one more where ``most`` is, and
+            # ``over`` more for a place nothing else fills).
+            if prior is not None and any(capped.get(_cap_key(l), 0) >= GAME_CAP_USES + most - MAX_USES + over
                                          for l in t["legs"]):
                 return False
             return not (together and pulls_apart(t, out))
@@ -4000,6 +4008,7 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
     wider = pool + more[:max(0, MAX_POOL - len(pool))]
     filled = board_filled = props_filled = 0
     fill_fit = fill_clear = None
+    past: set = set()                                                        # the tickets only PAST_CAP made room for
     if len(chosen) < n_min:
         outside = lambda t: sum(_leg_id(l) not in own for l in t["legs"])            # noqa: E731
         every = [t for t in (ticket(sport, list(c), game, memo) for c in itertools.combinations(wider, size))
@@ -4049,16 +4058,21 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
         late: set = set()
         if len(got) < n_min and always_three_on():
             # ALWAYS THREE (LAST_USES): the game's props under the fill's floor, then a leg on a third of its tickets,
-            # then a longer ticket; each step only for the places the one before it left.
+            # then a longer ticket, then past the league's cap on a leg (PAST_CAP); each step only for the places the one
+            # before it left.
             had, seen = {ident(t) for t in got}, {_leg_id(l) for l in wider}
             deep = (wider + sorted((l for l in last or [] if _leg_id(l) not in seen),
                                    key=lambda l: -float(l["p"])))[:LAST_POOL]
             every = [t for t in (ticket(sport, list(c), game, memo) for c in itertools.combinations(deep, size))
                      if t and placeable(t)]
-            for most, low in ((MAX_USES, long_floor), (LAST_USES, long_floor), (LAST_USES, LAST_FLOOR[size])):
+            steps = [(MAX_USES, long_floor, 0), (LAST_USES, long_floor, 0), (LAST_USES, LAST_FLOOR[size], 0)]
+            if prior_uses is not None:
+                steps += [(LAST_USES, low, over) for over in PAST_CAP for low in (long_floor, LAST_FLOOR[size])]
+            for most, low, over in steps:
                 wide = choose([t for t in every if float(t["joint"]) >= low], n_min, rank=rank, keep=held(got),
-                              shared=shared, prior=prior_uses, most=most)
+                              shared=shared, prior=prior_uses, most=most, over=over)
                 if len(wide) > len(got):
+                    past |= ({ident(t) for t in wide} - {ident(t) for t in got}) if over else set()
                     got = wide
                 if len(got) >= n_min:
                     break
@@ -4082,10 +4096,13 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
                     said += _third_ride(t, chosen, spec["kind"])
                 if ident(t) in mixed:
                     said = [_mlb_mixed.said(t)] + said
-                if said:
+                if said or ident(t) in late:
                     t["caveats"] = list(t.get("caveats") or []) + said
-                    t["filled"] = True
-                    filled += 1
+                    # A last-step ticket of the report's own picks has no leg from beyond them, and is not said to
+                    # (the Parlays page's chip and its tier read ``filled``; 29 December 2026).
+                    if outside(t) or ident(t) not in late:
+                        t["filled"] = True
+                        filled += 1
                     # How it was made up (FILL_KINDS), journaled with it, so the
                     # record says how each kind of filled ticket does apart.
                     if outside(t) > FILL_OUTSIDE_MAX:
@@ -4116,7 +4133,9 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
             # The report's own picks among the legs a ticket could take (a ticket takes two at least).
             "wider_own": sum(1 for l in wider if _leg_id(l) in own),
             # Chosen around the game's other tickets, a leg on GAME_CAP_USES of them all (step ABG).
-            "game_capped": prior_uses is not None}
+            "game_capped": prior_uses is not None,
+            # The tickets (`ident`) with a leg past that cap, for a place nothing else filled (PAST_CAP).
+            "past_cap": past}
 
 
 #: HOW A FILLED TICKET WAS MADE UP (ZR, 2026-11-20), journaled with it
@@ -4299,9 +4318,11 @@ def _fill_caveats(t: dict, own: set, size: int = 3, sport: str = "") -> list[str
 def _uses_words(made: dict) -> str:
     """What else stops a game short when more of its trios (pairs) reach the
     longer ticket's floor than it made: a leg rides on MAX_USES tickets at
-    most (`choose`)."""
+    most (`choose`), LAST_USES where the last step to three is on, which goes
+    past a league's cap on a leg too (PAST_CAP)."""
     n = len(made.get(_size_spec(int(made.get("size") or 3), str(made.get("sport") or ""))["key"]) or [])
-    where = f"{GAME_CAP_USES} of the game's parlays" if made.get("game_capped") else f"{MAX_USES} tickets"
+    where = (f"{LAST_USES} tickets" if always_three_on() else f"{GAME_CAP_USES} of the game's parlays"
+             if made.get("game_capped") else f"{MAX_USES} tickets")
     return f", with no leg on more than {where}" if n and int(made.get("fill_clear") or 0) > n else ""
 
 
@@ -4857,7 +4878,13 @@ def hold_posted(x: dict, mine: dict, sport: str = "") -> int:
     if not lock_on() or not isinstance(x, dict) or not isinstance(mine, dict):
         return 0
     full = mine.get(POSTED_TICKETS)
-    if not isinstance(full, dict):
+    # A GAME WITH NOTHING POSTED YET HAS NOTHING TO HOLD (29 December 2026). The kept file has a record of every game
+    # that waited, its lists empty, and on a game's first posting this read them as lists it "never posted": every ticket
+    # past the cap was thrown out again, though the chooser had taken it for a place nothing else filled. 83 of the 261
+    # NBA games since 16 November that make three three-leg parlays posted short of a two-leg one that way, 29 of a
+    # three-leg one; that evening's first three games had three, two and one two-leg ones. Where the owner said "there
+    # should always be 3".
+    if not isinstance(full, dict) or not already_posted(mine):
         return 0
     held = 0
     try:
@@ -4866,22 +4893,32 @@ def hold_posted(x: dict, mine: dict, sport: str = "") -> int:
         posted_of = lambda k: [t for t in full.get(k) or [] if isinstance(t, dict) and len(t.get("legs") or []) >= 2]  # noqa: E731
         counts = game_uses(*(posted_of(k) for k in GAME_CAP_LISTS)) if capped else {}
 
-        def admit(kind: str, t: dict, most: int = MAX_USES) -> bool:
-            # Under the cap (step ABG): every leg on fewer than GAME_CAP_USES of the game's tickets so far.
+        def admit(kind: str, t: dict, most: int = MAX_USES, over: int = 0) -> bool:
+            # Under the cap (step ABG): every leg on fewer than GAME_CAP_USES of the game's tickets so far (``most``,
+            # ``over``: as `choose` takes them).
             if not capped or kind not in GAME_CAP_LISTS:
                 return True
             keys = {_cap_key(l) for l in t.get("legs") or [] if isinstance(l, dict)}
-            if any(counts.get(k, 0) >= GAME_CAP_USES + most - MAX_USES for k in keys):
+            if any(counts.get(k, 0) >= GAME_CAP_USES + most - MAX_USES + over for k in keys):
                 return False
             for k in keys:
                 counts[k] = counts.get(k, 0) + 1
             return True
+        # A place still empty takes a ticket whose leg rides one more of them (ALWAYS THREE, LAST_USES), then one past
+        # the cap (PAST_CAP).
+        steps = (((MAX_USES, 0), (LAST_USES, 0)) + tuple((LAST_USES, o) for o in PAST_CAP if capped)) \
+            if always_three_on() else ((MAX_USES, 0),)
         for kind in LOCK_KINDS:
             was = posted_of(kind)
             if not was:
                 if capped and kind in GAME_CAP_LISTS and x.get(kind):
-                    # A list the game never posted, built fresh beside the posted ones: under the cap too.
-                    x[kind] = [t for t in x.get(kind) or [] if isinstance(t, dict) and admit(kind, t)]
+                    # A list the game never posted, built fresh beside the posted ones: under the cap too, in the same steps.
+                    fresh, take = [t for t in x.get(kind) or [] if isinstance(t, dict)], set()
+                    for most, over in steps:
+                        for i, t in enumerate(fresh):
+                            if i not in take and len(take) < places(kind, sport) and admit(kind, t, most, over):
+                                take.add(i)
+                    x[kind] = [t for i, t in enumerate(fresh) if i in take]
                 continue
             out = [_copy.deepcopy(t) for t in was]
             ids = {ident(t) for t in out}
@@ -4889,14 +4926,13 @@ def hold_posted(x: dict, mine: dict, sport: str = "") -> int:
             full_up = lambda three: (sum(is_td3(o) for o in out) >= TD3_PER_GAME if three else      # noqa: E731
                                      sum(kind != "scorers" or not is_td3(o) for o in out)
                                      >= (places(kind, sport) or len(was)))
-            # A place still empty takes a ticket whose leg rides one more of them (ALWAYS THREE, LAST_USES).
-            for most in (MAX_USES, LAST_USES) if always_three_on() else (MAX_USES,):
+            for most, over in steps:
                 for t in x.get(kind) or []:
                     if full_up(kind == "scorers" and is_td3(t)):
                         continue
                     if isinstance(t, dict) and ident(t) not in ids and _fits_beside(
                             out if kind != "scorers" else [o for o in out if is_td3(o) == is_td3(t)], t, most) \
-                            and admit(kind, t, most):
+                            and admit(kind, t, most, over):
                         out.append(t)
                         ids.add(ident(t))
             x[kind] = sorted(out, key=is_td3) if kind == "scorers" else out
