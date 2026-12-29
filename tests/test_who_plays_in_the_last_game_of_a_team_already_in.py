@@ -100,6 +100,7 @@ def test_the_report_says_it_in_plain_words():
     words = " ".join(LG.say(_read(-5.0, {"seed": 1})["BUF"], "The Bills"))
     assert "The Bills have won their division" in words and "We expect them to rest" in words
     assert "number 1 seed" in words and "Old Backup" in words and "threw 20 passes" in words
+    assert "Big End would leave early or not play" in words and " out " not in words, "the report prints that word in red"
     assert "\u2014" not in words and "{" not in words and "None" not in words
     play = LG.say(_read(-14.5, {"in": True})["BUF"], "The Bills")
     assert len(play) == 1 and "We expect their first-choice players to play" in play[0], play
