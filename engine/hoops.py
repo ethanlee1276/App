@@ -531,5 +531,20 @@ CBB = replace(
 LEAGUES = {"nba": NBA, "wnba": WNBA, "cbb": CBB}
 
 
+#: COLLEGE'S OWN WEEK OFF (29 December 2026). Its rest table is the NBA's, never measured on college: a man whose club has
+#: not played for seven days or more loses 4% of his minutes. On five college seasons (381,902 player-games, 44,399 of
+#: them after such a week; the site's own minutes base) he really runs 0.995 of them. Without the cut, his minutes that
+#: night read closer in every season (+1.21, +0.85, +0.89, +1.84, +0.38% of the squared miss) and his points in four
+#: whole ones (+0.43, +0.37, +0.55, +0.39%) and worse in this one's first two months (-0.28%). In January to March, the
+#: weeks ahead (17,765 player-games): minutes +1.77, +2.08, +1.77, +2.39%, points +0.88, +0.52, +0.81, +0.50%.
+#: THE RECORD SO FAR LEANS THE OTHER WAY, on few: this season's settled college picks on such men, overs hit 41.8% of 55
+#: (54.4 needed), unders 73.8% of 61 (54.8), and this lifts them. So it is off: ``QB_CBB_WEEK_OFF=on``.
+CBB_WEEK_OFF_ENV, CBB_WEEK_OFF = "QB_CBB_WEEK_OFF", 1.0
+
+
 def for_league(key: str) -> LeagueTuning:
-    return LEAGUES.get((key or "nba").lower(), NBA)
+    import os
+    tune = LEAGUES.get((key or "nba").lower(), NBA)
+    if tune is CBB and os.environ.get(CBB_WEEK_OFF_ENV, "off").strip().lower() in ("on", "1", "true", "yes"):
+        return replace(CBB, rest_mult={**CBB.rest_mult, "2plus": CBB_WEEK_OFF})
+    return tune
