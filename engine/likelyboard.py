@@ -231,6 +231,12 @@ def held_reason(r: dict, checks: dict) -> str | None:
             and float(prob) < DROP_FLOOR and checks.get("matchup") is not True):
         return (f"held back: the books' price gives it {float(prob):.0%} — under "
                 f"{DROP_FLOOR:.0%} — and no matchup read backs it")
+    # …AND SO IS A NUMBER ANY OTHER STEP BROUGHT UNDER EVEN (29 December 2026; an adopted reading, engine/ideagate,
+    # leaves neither note). The owner's rule asks nothing about what lowered it, and neither does the board's own
+    # check (engine/boardtruth UNDER EVEN), which counted one on the college basketball board on 28 December.
+    if (lane_of(r) != "td" and prob is not None and float(prob) < DROP_FLOOR
+            and checks.get("matchup") is not True):
+        return f"held back: our chance is {float(prob):.0%} — under {DROP_FLOOR:.0%}, and no matchup read backs it"
     if checks.get("matchup") is not False or not proven:
         return None
     return f"held back: {proven}, and our matchup read leans the other way"
