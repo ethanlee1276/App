@@ -168,6 +168,36 @@ def test_the_first_rows_and_the_rest_behind_a_button():
     assert "const markets = recShowFirst(marketRows, 8, [\"row\", \"rows\"]);" in REC
 
 
+def test_a_kinds_card_is_written_when_its_row_is_tapped():
+    """29 December 2026: the closed cards on All were 15,000 of the page's 20,600 elements."""
+    i = REC.index("const _recKindOpen = {};")
+    j = REC.index("\n});\n", REC.index("/* A tap on a kind opens its card")) + 5
+    r = subprocess.run(["node", "-"], input="""
+let BUILT = [], TAP; const document = { addEventListener: (ev, fn) => { TAP = fn; } }, window = { scrollBy() {} };
+const gpBlockHTML = (b, k, sp) => { BUILT.push(`${sp}:${k}`); return `<p>${b.wins} of ${b.graded}</p>`; };
+const escapeHtml = String, plural = (n, w) => `${n} ${w}`, gpDay = String, gpUnits1 = String, gpShare = (a, b) => `${a} of ${b}`,
+  toneOf = () => "", gpKindWord = (k) => k, gpAtBookSum = () => "";
+""" + REC[i:j] + """
+const rows = [["nfl", "three", { wins: 1, graded: 3 }], ["nfl", "scorers", { wins: 2, graded: 9 }]];
+const html = gpKindsHTML("all", [["NFL", null, rows]]), out = { closed: BUILT.length, empty: html.split('hidden></div>').length - 1 };
+const cards = rows.map(([sp, k]) => ({ dataset: { gpCard: `${sp}:${k}` }, hidden: true, innerHTML: "", get firstChild() { return this.innerHTML || null; } }));
+const row = (key) => ({ dataset: { gpKind: key }, on: "false", getAttribute() { return this.on; }, setAttribute(n, v) { this.on = v; },
+  classList: { toggle() {} }, getBoundingClientRect: () => ({ top: 0 }), closest: () => box });
+const btns = rows.map(([sp, k]) => row(`${sp}:${k}`));
+const box = { dataset: { gpList: "all" }, querySelectorAll: (q) => (q.includes("card") ? cards : btns) };
+const tap = (n) => { TAP({ target: { closest: (q) => (q.includes("gp-kind") ? btns[n] : null) } }); return cards.map((c) => [c.hidden, c.innerHTML]); };
+out.one = tap(0); out.two = tap(1); out.back = tap(0); out.shut = tap(0); out.built = BUILT.slice();
+out.redrawn = (tap(1), gpKindsHTML("all", [["NFL", null, rows]]).includes("<p>2 of 9</p>"));
+console.log(JSON.stringify(out));""", capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-900:]
+    got = json.loads(r.stdout)
+    assert got["closed"] == 0 and got["empty"] == 2, (got, "every closed card was written with the page")
+    assert got["one"] == [[False, "<p>1 of 3</p>"], [True, ""]] and got["two"] == [[True, "<p>1 of 3</p>"], [False, "<p>2 of 9</p>"]], got
+    assert got["back"][0] == [False, "<p>1 of 3</p>"] and all(h for h, _ in got["shut"]), got
+    assert got["built"] == ["nfl:three", "nfl:scorers"], (got, "a card is written once")
+    assert got["redrawn"], "the one left open is there when the page is drawn again"
+
+
 def test_a_kind_opens_under_its_row_one_at_a_time():
     row = _fn(REC, "gpKindRowHTML")
     assert 'class="gp-kind${on ? " on" : ""}" data-gp-kind="${key}" aria-expanded="${on}"' in row

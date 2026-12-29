@@ -1479,6 +1479,9 @@ function gpUnits1(u) {
    its family's total, or on All under its league's, and a tap on a row opens that kind's card under it, one at a
    time. The page keeps which is open (`_recKindOpen`) until it is closed. */
 const _recKindOpen = {};
+// A kind's card is written as its row is tapped (29 December 2026): the twelve closed ones on All were 15,000 of the
+// page's 20,600 elements. `_gpLater` keeps what each will say; where there is no page (the tests), it is said at once.
+const _gpLater = new Map();
 function gpKindRowHTML(id, sp, k, b) {
   const key = `${sp}:${k}`, on = _recKindOpen[id] === key;
   const legs = b.legs || {};
@@ -1486,6 +1489,8 @@ function gpKindRowHTML(id, sp, k, b) {
   const name = gpKindWord(k, sp);
   const sub = [b.since ? `since ${gpDay(b.since)}` : "", b.open ? `${b.open} open` : ""].filter(Boolean).join(" · ");
   const said = b.graded ? `${b.wins || 0} of ${b.graded} tickets hit, ${gpUnits1(b.net_units)}` : "none graded yet";
+  const later = !on && typeof document !== "undefined";
+  if (later) _gpLater.set(`${id}|${key}`, () => gpBlockHTML(b, k, sp, { inList: true }));
   return `<button type="button" class="gp-kind${on ? " on" : ""}" data-gp-kind="${key}" aria-expanded="${on}"
       aria-label="${escapeHtml(`${name}: ${said}`)}">
       <span class="gp-k-name"><b>${escapeHtml(name)}</b>${sub ? `<i>${escapeHtml(sub)}</i>` : ""}</span>
@@ -1493,7 +1498,7 @@ function gpKindRowHTML(id, sp, k, b) {
       <span class="gp-k-u ${b.graded ? toneOf(b.net_units) : ""}">${b.graded ? gpUnits1(b.net_units) : "—"}</span>
       <span class="gp-k-n">${gpShare(L.won || 0, L.graded || 0)}</span>
     </button>
-    <div class="gp-kind-card" data-gp-card="${key}"${on ? "" : " hidden"}>${gpBlockHTML(b, k, sp, { inList: true })}</div>`;
+    <div class="gp-kind-card" data-gp-card="${key}"${on ? "" : " hidden"}>${later ? "" : gpBlockHTML(b, k, sp, { inList: true })}</div>`;
 }
 // groups: [[head, sum ({n, w, u} or null), [[sport, kind, block], ...]], ...]
 function gpKindsHTML(id, groups) {
@@ -1532,7 +1537,11 @@ if (typeof document !== "undefined") document.addEventListener("click", (e) => {
     x.classList.toggle("on", on);
     x.setAttribute("aria-expanded", String(on));
   });
-  box.querySelectorAll("[data-gp-card]").forEach((c) => { c.hidden = was || c.dataset.gpCard !== key; });
+  box.querySelectorAll("[data-gp-card]").forEach((c) => {
+    const say = c.dataset.gpCard === key && !c.firstChild && _gpLater.get(`${box.dataset.gpList}|${key}`);
+    if (say) c.innerHTML = say();
+    c.hidden = was || c.dataset.gpCard !== key;
+  });
   const dy = b.getBoundingClientRect().top - y0;
   if (Math.abs(dy) > 1) window.scrollBy(0, dy);
 });
