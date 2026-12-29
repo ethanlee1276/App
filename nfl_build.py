@@ -1986,7 +1986,7 @@ def main() -> None:
             # defaults to "mlb", and run_slate's payload carries no
             # sport key to correct it.
             ls_logged = ledger.log_longshots(
-                lconn, {"sport": "nfl", "date": result.get("date", ""),
+                lconn, {"sport": "nfl", "date": result.get("date", ""), "games": result.get("games") or [],
                         "long_shots": result.get("long_shots") or []})
             if ls_logged:
                 print(f"Long shots: {ls_logged} first-touchdown pick(s) journaled.")
@@ -2006,7 +2006,7 @@ def main() -> None:
             # that in a few weeks the ledger rather than an AUC says
             # which board to trust.
             ml_logged = ledger.log_most_likely(
-                lconn, {"sport": "nfl", "date": result.get("date", ""),
+                lconn, {"sport": "nfl", "date": result.get("date", ""), "games": result.get("games") or [],
                         "most_likely": result.get("most_likely") or []})
             # AND THE PICK OF THE DAY, to its own book. Refuses a row the
             # selector flagged below its bar, refuses a second pick on a day
@@ -2022,7 +2022,7 @@ def main() -> None:
             # in a few weeks the record says how a matchup-built scorer
             # does (engine/tdscenarios; Ethan, 2026-09-26).
             sc_logged = ledger.log_most_likely(
-                lconn, {"sport": "nfl", "date": result.get("date", ""),
+                lconn, {"sport": "nfl", "date": result.get("date", ""), "games": result.get("games") or [],
                         "most_likely": result.get("td_scenarios") or []},
                 category="td_scenario", grade_label="Scenario")
             if sc_logged:
@@ -2090,7 +2090,7 @@ def main() -> None:
             # (2026-09-10). The function now refuses a payload that does
             # not name its league rather than guessing one.
             st_logged = ledger.log_stale_flags(
-                lconn, {"sport": "nfl", "date": result.get("date", ""),
+                lconn, {"sport": "nfl", "date": result.get("date", ""), "games": result.get("games") or [],
                         "market_scan": result.get("market_scan") or {}})
             # The settle and the record's export get their own mark: they
             # read every odds snapshot the open bets ask about, and this is

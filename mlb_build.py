@@ -1067,14 +1067,14 @@ def main() -> None:
             # line in nfl_build filed every football flag as baseball;
             # `log_stale_flags` now refuses a payload with no sport.
             st_logged = ledger.log_stale_flags(
-                lconn, {"sport": "mlb", "date": result.get("date", ""),
+                lconn, {"sport": "mlb", "date": result.get("date", ""), "games": result.get("games") or [],
                         "market_scan": result.get("market_scan") or {}})
             # The likelihood board's paper book, same as NFL/CFB — the
             # board shipped for baseball on 2026-08-31 and a most-likely
             # pick that never journals is a claim the ledger can never
             # grade. Flat stake, zero dollars, never the headline record.
             ml_logged = ledger.log_most_likely(
-                lconn, {"sport": "mlb", "date": args.date,
+                lconn, {"sport": "mlb", "date": args.date, "games": result.get("games") or [],
                         "most_likely": result.get("most_likely") or []})
             # The matchup picks on paper, as the NFL's (matchup_prop).
             from engine.matchpicks import journal_rows as _mp_rows

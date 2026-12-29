@@ -3040,7 +3040,7 @@ def main() -> None:
         from engine import ledger
         lconn = ledger.connect()
         n = ledger.log_recommendations(lconn, {
-            "sport": "cfb", "date": args.date,
+            "sport": "cfb", "date": args.date, "games": out.get("games") or [],
             # NO LONGER A LITERAL EMPTY LIST. `journal_skip_reason`
             # still refuses everything without a real book price, so on
             # a cycle that did not buy player odds this journals exactly
@@ -3053,7 +3053,7 @@ def main() -> None:
         # grades it. They settle against the `anytime_td` rows the box
         # ingest now derives (engine/sources/cfbdata.parse_summary).
         ls_n = ledger.log_longshots(
-            lconn, {"sport": "cfb", "date": args.date,
+            lconn, {"sport": "cfb", "date": args.date, "games": out.get("games") or [],
                     "long_shots": out.get("long_shots") or []})
         # The props this board priced and did not post, on paper (ledger.log_prop_near_misses, step AJN).
         _nm_n = ledger.log_prop_near_misses(
@@ -3066,12 +3066,13 @@ def main() -> None:
         # scores against the NFL's 0.721, so it needs the settled record
         # at least as much.
         ml_n = ledger.log_most_likely(
-            lconn, {"sport": "cfb", "date": args.date,
+            lconn, {"sport": "cfb", "date": args.date, "games": out.get("games") or [],
                     "most_likely": out.get("most_likely") or []})
         # The scenarios and the matchup picks, each in its own paper bucket,
         # as the NFL's (nfl_build).
         _sc_n = ledger.log_most_likely(
-            lconn, {"sport": "cfb", "date": args.date, "most_likely": out.get("td_scenarios") or []},
+            lconn, {"sport": "cfb", "date": args.date, "games": out.get("games") or [],
+                    "most_likely": out.get("td_scenarios") or []},
             category="td_scenario", grade_label="Scenario")
         if _sc_n:
             print(f"Touchdown scenarios: {_sc_n} row(s) journaled on paper.")
@@ -3118,7 +3119,7 @@ def main() -> None:
         # college game logs as the props. This is the sample
         # the ledger's per-sport verdict reads for college.
         st_n = ledger.log_stale_flags(
-            lconn, {"sport": "cfb", "date": args.date,
+            lconn, {"sport": "cfb", "date": args.date, "games": out.get("games") or [],
                     "market_scan": out.get("market_scan") or {}})
         _clock.mark("journal writes")
         settled = ledger.settle_and_export(lconn, conn, sport="cfb",

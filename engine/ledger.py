@@ -3145,12 +3145,12 @@ def log_prop_near_misses(conn, result: dict, flat_stake: float = 0.1, limit: int
         cur = _insert_bet(conn,
             "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, "
             "line, book, odds, projection, hit_prob, edge, confidence, grade, "
-            "stake_units, stake_dollars, move_delta, move_steam, status, category) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', 'loose')",
+            "stake_units, stake_dollars, move_delta, move_steam, lead_min, status, category) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', 'loose')",
             (game_day_for(r, date), now, sport, date, r["player"], r["market"],
              str(r.get("side") or "OVER").upper(), line, r.get("book", ""), odds, r.get("projection"),
              round(p, 4), round(ev, 4), None, NEAR_GRADE, flat_stake, 0.0,
-             r.get("move_delta"), r.get("move_steam")),
+             r.get("move_delta"), r.get("move_steam"), _lead_min(r, kick)),
             one_side=True)
         _stamp_team(conn, cur, r)
         n += cur.rowcount
@@ -3544,12 +3544,13 @@ def log_stale_flags(conn, result: dict, flat_stake: float = 0.1) -> int:
     # consequences of its own promotion. The settled rows that earned
     # the promotion stay exactly where they are, as the evidence.
     promoted = stale_promoted(conn, sport)
+    kick = _kickoff_map(result)
     category = "main" if promoted else "stale"
     stake = STALE_PROMOTED_STAKE if promoted else flat_stake
     grade = STALE_PROMOTED_GRADE if promoted else "Stale"
     n = 0
     for r in rows:
-        if r.get("live") or r.get("started"):
+        if in_play_reason(r, kick):
             continue
         market = r.get("market") or ""
         if market not in STALE_SETTLEABLE or not r.get("player"):
@@ -3562,8 +3563,8 @@ def log_stale_flags(conn, result: dict, flat_stake: float = 0.1) -> int:
         cur = _insert_bet(conn,
             "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, "
             "line, book, odds, projection, hit_prob, edge, confidence, grade, "
-            "stake_units, stake_dollars, status, category) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?)",
+            "stake_units, stake_dollars, lead_min, status, category) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'open', ?)",
             # Slate-level date first: it's the key settling maps to the
             # history DB (NFL journals '2025-W05', not the game's ISO day).
             # …and the calendar day beside it — see `log_most_likely`.
@@ -3581,7 +3582,7 @@ def log_stale_flags(conn, result: dict, flat_stake: float = 0.1) -> int:
              # hit_prob = the field's consensus implied — what the flag
              # claims the true price is; edge = the gap being sampled.
              r.get("consensus"), (r.get("gap_pts") or 0) / 100.0,
-             None, grade, stake, 0.0, category),
+             None, grade, stake, 0.0, _lead_min(r, kick), category),
             one_side=True)
         _stamp_team(conn, cur, r)
         n += cur.rowcount

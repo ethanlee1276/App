@@ -2654,13 +2654,14 @@ def main() -> None:
                     pass
                 # The Most Likely list rides along, for the shared-side bench (engine/stakeplan SHARED_BENCH).
                 n = ledger.log_recommendations(
-                    lconn, {"sport": args.league, "date": args.date,
+                    lconn, {"sport": args.league, "date": args.date, "games": out.get("games") or [],
                             "recommendations": recs, "most_likely": out.get("most_likely") or []})
             st = ledger.log_stale_flags(
-                lconn, {"sport": args.league, "date": args.date,
+                lconn, {"sport": args.league, "date": args.date, "games": out.get("games") or [],
                         "market_scan": out.get("market_scan") or {}})
             # The props this board priced and did not post, on paper (ledger.log_prop_near_misses, step AJN).
             _nm_n = ledger.log_prop_near_misses(lconn, {"sport": args.league, "date": args.date,
+                                                        "games": out.get("games") or [],
                                                         "recommendations": near_rows})
             if _nm_n:
                 print(f"  Looser-gates book: {_nm_n} near-miss prop(s) journaled on paper.")
@@ -2677,7 +2678,7 @@ def main() -> None:
             # on 2026-08-31, and its markets settle from the same
             # player_game_logs the ingest already writes.
             ml = ledger.log_most_likely(
-                lconn, {"sport": args.league, "date": args.date,
+                lconn, {"sport": args.league, "date": args.date, "games": out.get("games") or [],
                         "most_likely": out.get("most_likely") or []})
             # The matchup picks on paper, as the NFL's and MLB's (matchup_prop).
             from engine.matchpicks import journal_rows as _mp_rows
