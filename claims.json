@@ -399,6 +399,7 @@
     "tests/test_an_account_number_is_never_given_out_twice.py",
     "tests/test_an_account_to_use_the_site.py",
     "tests/test_an_empty_page_has_a_picture.py",
+    "tests/test_ask_knows_zeno_and_the_site.py",
     "tests/test_auto_update.py",
     "tests/test_backup_remote.py",
     "tests/test_basketball_posts_two_leg_parlays_and_reads_are_not_bets.py",
