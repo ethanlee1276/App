@@ -58,6 +58,7 @@ def _run_section(rep, scope, recent=None):
     const plural = (n, one) => `${{n}} ${{one}}${{n === 1 ? "" : "s"}}`;
     const marketWord = (m) => String(m || "");
     {_fn("recLg")}
+    {_fn("recRowDay")}
     {_fn("recPotdBet")}
     {_fn("recPotdSection")}
     console.log(JSON.stringify(recPotdSection(

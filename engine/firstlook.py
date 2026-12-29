@@ -99,7 +99,8 @@ def last_graded(conn) -> dict | None:
         row = L.newest_settled(conn)                     # the Record's first row alone (step AGZ)
     except sqlite3.Error:
         return None
-    return {k: row.get(k) for k in LAST_FIELDS} if row else None
+    # The day it was played, for a pick filed under a week too: the page printed "NFL · 2026-W16".
+    return {**{k: row.get(k) for k in LAST_FIELDS}, "date": row.get("day") or row.get("date")} if row else None
 
 
 def free_pick(web: Path = WEB, today: _dt.date | None = None) -> dict | None:

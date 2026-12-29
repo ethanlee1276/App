@@ -90,6 +90,8 @@ def _node(js):
       const _recMixed = new WeakMap();
       {_fn("recBookOf")}
       {_fn("recMixed")}
+      {_fn("recDay")}
+      {_fn("recRowDay")}
       {_fn("recSettledRow")}
       console.log(JSON.stringify((() => {{ {js} }})()));
     """
