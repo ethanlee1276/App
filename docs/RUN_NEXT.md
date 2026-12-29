@@ -982,6 +982,34 @@ Or the race check through the catch-up:
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
 
+## 01n. From the evening after the 29 December update: basketball's two new readers (all read-only but one line)
+
+Two things basketball's builds can now see and nobody has measured on the box yet.
+
+**Players every sportsbook has taken down.** A regular whose bets all disappear before a game is often about to be ruled
+out. The reports say so now, and the box keeps who it was. After a week or so this says how often such a player really sat:
+
+```bash
+cd /srv/qellys && nice -n 19 python3 -m engine.hoopsdown
+```
+
+**The NBA's starting fives before the tip.** Knowing them was worth 5.5 to 6.0% of the miss on minutes in our own test.
+Whether ESPN's page names them early enough is the open question. The first line below WRITES one setting: from then on an
+NBA build asks that page once for each game that tips within 75 minutes and keeps what it named. No pick reads it. The
+second only reads, best about 30 minutes before a tip and again a week later. `sudo ./deploy/setenv.sh QB_NBA_FIVES off`
+stops it.
+
+```bash
+cd /srv/qellys && sudo ./deploy/setenv.sh QB_NBA_FIVES look
+cd /srv/qellys && nice -n 19 python3 -m engine.nbafives
+```
+
+Where every league's season stands today, and the next dates that change who plays (read-only):
+
+```bash
+cd /srv/qellys && nice -n 19 python3 -m engine.seasonstage
+```
+
 ## 01m. The night after the 29 December security push: did the backup keep everything (read-only)
 
 The odds history had outgrown the free disk (11.8 GB, 9.4 GB free), so its nightly copy was skipped. From this push the
