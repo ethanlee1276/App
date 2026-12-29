@@ -22,11 +22,11 @@
 const MV_MS = 260, MV_GROW_MS = 300, MV_FILL_MS = 620, MV_LINE_MS = 900, MV_OPEN_MS = 2500, MV_WAIT_FRAMES = 30;
 const MV_EASE = "cubic-bezier(.3, .75, .2, 1)";
 const MV_CHOSEN = '.active, .on, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"]';
-//: What fills, and how: "x" grows from its left edge, "ring" is a stroke of its own share of 100, "line" is drawn
+//: What fills, and how: "x" grows from its left edge, "y" stands up from its foot, "ring" is a stroke of its own share of 100, "line" is drawn
 //: from left to right. The Record marks its own two (data-mv-line, data-mv-bar): its classes are its sheet's alone
 //: (tests/test_a_rooms_styles_are_its_own.py).
 const MV_FILLS = [[".bp-ring > circle + circle", "ring"], [".gr-ring > circle + circle", "ring"], [".rpk-ring > circle + circle", "ring"],
-                  [".gr-winner-bar > i", "x"], ["[data-mv-bar] > i", "x"],
+                  [".gr-winner-bar > i", "x"], [".gr-heat-often > i", "y"], ["[data-mv-bar] > i", "x"],
                   [".rb-bar > i", "x"], [".mk-prog > i", "x"], [".mk-svbar > i", "x"], [".ffp-mbar > i", "x"], [".cp-bar > i", "x"],
                   ["[data-mv-line] > svg", "line"]];
 const MV_CLEAR = /^(transparent|rgba\([^)]*,\s*0\))$/;          // a colour that paints nothing
@@ -224,6 +224,7 @@ function mvFill() {
       if (began == null) _mvSeen.set(key, now);
       const run = el.animate(how === "ring" ? [{ strokeDasharray: "0 100" }, { strokeDasharray: getComputedStyle(el).strokeDasharray }]
         : how === "line" ? [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }]
+        : how === "y" ? [{ transform: "scaleY(0)", transformOrigin: "50% 100%" }, { transform: "none", transformOrigin: "50% 100%" }]
         : [{ transform: "scaleX(0)", transformOrigin: "0 50%" }, { transform: "none", transformOrigin: "0 50%" }],
         { duration: how === "line" ? MV_LINE_MS : MV_FILL_MS, easing: how === "line" ? "ease-out" : MV_EASE });
       if (began != null) run.currentTime = now - began;            // drawn again half way: it carries on

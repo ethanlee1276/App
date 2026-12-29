@@ -3004,15 +3004,6 @@ def confidence_words(conf) -> str:
 #: multiple scripts"), each a share of the simulator's games: A the favorite
 #: by 8–14, B the underdog wins, C the favorite by 1–7, D the favorite by 15+.
 SCRIPT_KEYS = ("A", "B", "C", "D")
-_RUSH = ("rush_yds", "rush_att")
-_AIR = ("pass_yds", "pass_att", "pass_cmp", "receptions", "rec_yds", "rush_rec_yds")
-#: Which scripts an over holds in, by who he plays for and what he does: a
-#: favorite's back runs out a lead (A, C, D); an underdog's runs only while
-#: it is close or ahead (B, C); a favorite throws when it trails or it is
-#: close, and its starters sit in a blowout (A, B, C); an underdog throws
-#: from behind and in garbage time (A, C, D). An under holds where the over
-#: does not.
-SCRIPT_FIT = {("fav", "run"): "ACD", ("dog", "run"): "BC", ("fav", "air"): "ABC", ("dog", "air"): "ACD"}
 
 
 def script_shares(c: Ctx) -> tuple | None:
@@ -3032,25 +3023,16 @@ def script_shares(c: Ctx) -> tuple | None:
                       "D": by[(f, 15)]}
 
 
-def script_fit(market, side, team, fav) -> str:
-    """The scripts (of "ABCD") a pick holds in, or "" when the method's
-    scripts say nothing about its market."""
-    m = str(market or "")
-    kind = "run" if m in _RUSH else "air" if m in _AIR else ""
-    if not kind:
-        return ""
-    over = SCRIPT_FIT[("fav" if team == fav else "dog", kind)]
-    s = str(side or "").lower()
-    if s in ("over", "yes"):
-        return over
-    if s == "under":
-        return "".join(k for k in SCRIPT_KEYS if k not in over)
-    return ""
-
-
 def script_blocks(c: Ctx) -> list:
-    """The four scripts with their shares and who each one feeds, then the
-    game's picks by how many scripts they hold in."""
+    """The four scripts with their shares and who each one feeds.
+
+    WHO GAINS, MEASURED (29 December 2026, engine/scriptodds: every man's own games of 2015 to 2026 against what he usually
+    did). What stood here was a rule of thumb, and half of it was backwards. A favorite's back is not "at risk on overs"
+    in a blowout: his rushing yards beat his usual in 61% of games won by 15 or more, 45% in all (2,777). The side behind
+    gets no garbage-time catches: its receivers' yards beat their usual in 31% of games lost by 15 or more, 40% in all
+    (5,327). And nobody throws more in a rout: an attempts over lands in 26% of them, 61% of losses by a score. The list
+    of picks that "hold up in the most scripts" went with it: it was built on the same rule, and it named the report's
+    picks before they had posted. How each pick holds up is a section of its own now, for every league (`sec_kinds`)."""
     got = script_shares(c)
     if not got:
         return []
@@ -3062,53 +3044,39 @@ def script_blocks(c: Ctx) -> list:
                  and (_usage(r).get("carry_share") or 0) > 0]
         return max(backs, key=lambda r: _usage(r).get("carry_share") or 0).get("player") if backs else ""
 
-    def targets(t, n=2):
-        rec = sorted((r for r in mine[t] if (_usage(r).get("tgt_share") or 0) > 0),
-                     key=lambda r: -(_usage(r).get("tgt_share") or 0))
-        return [r.get("player") for r in rec[:n]]
+    def target(t):
+        rec = [r for r in mine[t] if (_usage(r).get("tgt_share") or 0) > 0]
+        return max(rec, key=lambda r: _usage(r).get("tgt_share") or 0).get("player") if rec else ""
 
     def qb(t):
         q = [r for r in mine[t] if str(r.get("pos") or "").upper() == "QB"]
         return q[0].get("player") if q else ""
-    fb, ft, fq = lead_back(fav), targets(fav), qb(fav)
-    db, dt, dq = lead_back(dog), targets(dog), qb(dog)
+    fb, ft, fq = lead_back(fav), target(fav), qb(fav)
+    db, dt, dq = lead_back(dog), target(dog), qb(dog)
+
+    def trail(back, passer, team):
+        """The side behind: its passer throws more, its back runs less."""
+        return (f"{team} throws more" + (f" ({passer})" if passer else "")
+                + " and runs less" + (f" ({back})" if back else ""))
     # EACH SCRIPT SAYS ITS OWN MARGIN (step AHY, 26 November 2026). Script C read "a close game (21% of the
     # simulated games)" two lines under "45% are decided by 8 points or fewer": it counts only the favorite's
     # close wins, B every underdog win (it read "GB leads"), D only the favorite's blowouts. Said as the table
     # above says them and as the finished game's check does (reportfacts.SCRIPT_SAID), short enough that the
     # page still sets the lead-in in bold (report.js `named`, 60 characters).
     who = {
-        "A": (f"{fav} by 8 to 14", _join([x for x in (
-            f"{fb}'s carries" if fb else "", f"{ft[0]}'s short targets" if ft else "") if x]
-            or [f"{fav}'s run game"]) + (f" carry the volume, and {dq} throws late" if dq else " carry the volume")),
-        "B": (f"{dog} wins", _join([x for x in (
-            f"{dq}'s attempts" if dq else "", (_join([f"{p}'s" for p in dt]) + " targets") if dt else "") if x]
-            or [f"{dog}'s passing game"]) + " go up" + (f", and {fav} has to throw ({fq})" if fq else "")),
-        "C": (f"{fav} by 1 to 7", "steady volume for " + _join(
-            [p for p in (ft[:1] + dt[:1] + [fb, db]) if p] or ["both offenses"])),
-        "D": (f"{fav} by 15 or more", f"{fav}'s starters can sit in the fourth"
-              + (f", so {_join([p for p in (fb, ft[0] if ft else '') if p])} are at risk on overs"
-                 if fb or ft else "")
-              + (f", and {dog}'s garbage-time targets go to {dt[0]}" if dt else "")),
+        "A": (f"{fav} by 8 to 14", f"{fb or fav + chr(8217) + 's lead back'} gets the most carries of all, and "
+              + trail(db, dq, dog)),
+        "B": (f"{dog} wins", f"{db or dog + chr(8217) + 's lead back'} gets more carries, and " + trail(fb, fq, fav)),
+        "C": (f"{fav} by 1 to 7", "the best kind for passing and catching on both sides"
+              + (f": {_join([p for p in (fq, dq, ft, dt) if p])} all do a little better than usual"
+                 if sum(bool(p) for p in (fq, dq, ft, dt)) > 1 else "")),
+        "D": (f"{fav} by 15 or more", f"{fb or fav + chr(8217) + 's lead back'}{chr(8217)}s best kind for yards and "
+              f"touchdowns, while every {dog} over does worse"
+              + (f", {dt}{chr(8217)}s catches and yards too" if dt else ", its receivers too")),
     }
     lines = [f"Script {k}, {who[k][0]} ({_pct(share[k])} of the simulated games): {who[k][1]}"
              for k in SCRIPT_KEYS]
-    blocks = [_h("Four scripts"), _list(lines)]
-    picks = []
-    for r in c.reads:
-        pk = r.get("pick") or (r.get("matchup_pick") if not (r.get("matchup_pick") or {}).get("held_note") else None)
-        if not isinstance(pk, dict) or not pk:
-            continue
-        fit = script_fit(pk.get("market"), pk.get("side"), r.get("team"), fav)
-        if not fit:
-            continue
-        w = sum(share[k] for k in fit)
-        picks.append((len(fit), w, f"{r.get('player')}: {_pick_words(pk)} — holds in {_join(list(fit))} "
-                                   f"({_pct(w)} of the simulated games)"))
-    if picks:
-        picks.sort(key=lambda x: (-x[0], -x[1]))
-        blocks += [_h("Which picks hold up in the most scripts"), _list(p[2] for p in picks)]
-    return blocks
+    return [_h("Four scripts"), _list(lines)]
 
 
 def script_claim(sc: dict) -> dict | None:
@@ -3158,7 +3126,7 @@ def sec_scripts(c: Ctx) -> dict | None:
         bits.append(f"{_pct(sim['blowout'])} by 14 or more")
     if bits:
         blocks.append(_p(f"Of the simulated games, {_join(bits)}"))
-    # ETHAN'S FOUR SCRIPTS AND THE PICKS THAT SURVIVE THEM (`script_blocks`).
+    # ETHAN'S FOUR SCRIPTS (`script_blocks`).
     blocks += script_blocks(c)
     return _section("scripts", "How the game could go", blocks)
 
@@ -6448,6 +6416,127 @@ def _parlays_from_picks(c: Ctx, built: dict) -> None:
 #: "Injuries and availability · 2 listed, 1 out"), read off the section's own
 #: blocks: every league's report says them (`finish`), and a hint cannot
 #: disagree with the section under it. The page hides it once the fold is open.
+#: What the tables were measured on, said under the grid.
+KIND_FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 of this season's own picks",
+             "cfb": "Measured on ten seasons of NFL games: college football's own are not measured yet",
+             "nba": "Measured on five NBA seasons, then checked on 12,442 of this season's own picks",
+             "cbb": "Measured on the 1,398 college games played so far this season",
+             "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks"}
+
+
+def sec_kinds(c: Ctx, sections: list) -> dict | None:
+    """HOW EACH PICK HOLDS UP (29 December 2026, engine/scriptodds; the owner's own research on NYG at DET, whose legs
+    each said what kills them: "use this example as a way to learn and build and grow and do better for our game
+    reports"). Each of the report's picks as posted, then each of its parlays: how often it lands if the favorite wins
+    big, by a little or not at all, and in a low-scoring and a high-scoring game, and which of those the whole card hangs
+    on. Every league with a table. None before its picks have posted, so it names none early."""
+    from . import scriptodds as K
+    if not K.on():
+        return None
+    sh = K.shares(c.sport, c.g)
+    card = next((s for s in sections if s.get("key") == "card"), None)
+    if not sh or not card:
+        return None
+    roles, cols, rows = K.minutes_of(c.result), K.columns(c.sport, sh), []
+    for b in card.get("blocks") or []:
+        if not isinstance(b, dict) or b.get("type") != "picks":
+            continue
+        for it in b.get("items") or []:
+            bet = it.get("bet") if isinstance(it, dict) else None
+            if not isinstance(bet, dict) or bet.get("game") or it.get("read_only") or _f(it.get("chance")) is None:
+                continue
+            got = K.pick(c.sport, K.with_role(bet, roles), it["chance"], sh)
+            if got:
+                rows.append((str(it.get("pick") or ""), float(it["chance"]), K.cells(got)))
+    if not rows:
+        return None
+    n, usual = len(rows), [i for i, x in enumerate(cols) if x["share"] >= K.RARE] or list(range(len(cols)))
+
+    def ends(cells: list) -> tuple:
+        """The kinds of game it does worst and best in, by their columns."""
+        return min(usual, key=lambda i: cells[i]), max(usual, key=lambda i: cells[i])
+
+    def then(i: int) -> str:
+        """"in a low-scoring game", "with DET winning by 15 or more"."""
+        w = cols[i]["words"]
+        return f"in {w}" if w.startswith("a ") else f"with {w}"
+
+    def swing(cells: list) -> str:
+        lo, hi = ends(cells)
+        return f"{_pct(cells[hi])} {then(hi)}, {_pct(cells[lo])} {then(lo)}"
+    # WHAT THEY SHARE FIRST: the one kind of game that takes something off most of the card. Our three picks on NYG at
+    # DET all wanted points, on four tickets of five, and the report never said so (17-10, all of them lost).
+    lines, hint = [], "no one danger"
+    if n > 1:
+        hurt = {i: [r for r in rows if K.falls(r[2][i], r[1])] for i in usual}
+        # The kind that hurts the most of them; between two that hurt as many, the one that costs more over a season.
+        worst = max(usual, key=lambda i: (len(hurt[i]), cols[i]["share"] * sum(r[1] - r[2][i] for r in hurt[i])))
+        k = len(hurt[worst])
+        if k > 1 and k * 2 > n:
+            off = sum(r[1] - r[2][worst] for r in hurt[worst]) / k
+            hint = f"the danger: {cols[worst]['words']}"
+            lines.append(f"The danger: {cols[worst]['words']}. {'Both' if k == n == 2 else f'All {k}' if k == n else f'{k} of the {n}'} "
+                         f"picks land less often then, by about {max(1, round(100 * off))} in 100, and it happens about "
+                         f"{_pct(cols[worst]['share'])} of the time")
+        else:
+            lines.append("No one danger: what hurts one pick here leaves most of the others alone")
+        calm = min(rows, key=lambda r: r[1] - min(r[2][i] for i in usual))
+        lines.append(f"Holds up best: {calm[0]}, never under {_pct(min(calm[2][i] for i in usual))} in any of them")
+        wild = max(rows, key=lambda r: max(r[2][i] for i in usual) - min(r[2][i] for i in usual))
+        if wild is not calm:
+            lines.append(f"Swings the most: {wild[0]}, {swing(wild[2])}")
+    else:
+        lines.append(f"{rows[0][0]}: {swing(rows[0][2])}")
+        hint = f"worst {then(ends(rows[0][2])[0])}" if K.falls(min(rows[0][2][i] for i in usual), rows[0][1]) else ""
+    m, total = len(sh["margin"]), _f(c.g.get("total"))
+    cut = K.TOTAL_CUT.get(c.sport)
+    heat = {"groups": [[sh["fav"], m // 2], [sh["dog"], m // 2], [cols[m]["group"], len(cols) - m]],
+            "sub": [x["short"] for x in cols], "often": [round(x["share"], 3) for x in cols],
+            "fav": sh["fav"], "dog": sh["dog"],
+            # Where the kinds part, so a finished game's page can mark the one it was (js/report.js heatWas).
+            "cuts": list(K.MARGIN_CUTS[c.sport]),
+            "low": K.GOALS_LOW if cut is None else total - cut if total is not None else None,
+            "high": K.GOALS_HIGH if cut is None else total + cut if total is not None else None}
+    heads = [f"{x['group']} {x['short']}" if i < m or cut is None else f"{x['short']}-scoring" for i, x in enumerate(cols)]
+
+    def grid(title: str, first: str, rs: list, **more) -> dict:
+        """A table with ``heat``: the page draws it as a coloured grid (js/report.js heatHTML), and the copied text says
+        ``said``, a line a row, in place of ten columns."""
+        return {"type": "table", "sport": c.sport, "title": title, "head": [first, "Our chance"] + heads,
+                "rows": [[name, _pct(p)] + [_pct(v) for v in cells] for name, p, cells in rs],
+                "heat": dict(heat, tone=[[K.tone(v, p) for v in cells] for _name, p, cells in rs],
+                             said=[f"{name}, {_pct(p)}: {swing(cells)}" for name, p, cells in rs]), **more}
+    note = ". ".join(x for x in (
+        "How often each lands in each kind of game, and under each heading how often that game happens here",
+        f"Low-scoring is {cut} points or more under the total, high-scoring {cut} or more over" if cut else "",
+        KIND_FROM.get(c.sport)) if x) + "."
+    blocks = [_list(lines), grid("", "Pick", rows, note=note)]
+    parlays = [(str(t.get("title") or ""), float(t.get("joint") or 0), t["kinds"])
+               for s in sections if s.get("key") == "parlays" for b in s.get("blocks") or []
+               if isinstance(b, dict) and b.get("type") == "parlays"
+               for t in b.get("items") or [] if isinstance(t, dict) and len(t.get("kinds") or []) == len(cols)]
+    if parlays:
+        blocks.append(grid("Each parlay, the same way", "Parlay", parlays, fold=True))
+    return dict(_section("kinds", "How each pick holds up", blocks), **({"hint": hint} if hint else {}))
+
+
+def with_kinds(c: Ctx, sections: list) -> list:
+    """The report's sections with `sec_kinds` after who we think wins (or the card), finished as the others are. Never
+    raises: a report it cannot read stands without one."""
+    try:
+        got = sec_kinds(c, sections)
+        if not got:
+            return sections
+        got = plain_all([got])
+        color_names(c, got)
+        at = max((i for i, s in enumerate(sections) if s.get("key") in ("card", "verdict")), default=-1) + 1
+        return sections[:at] + got + sections[at:]
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️ how its picks hold up not written for {getattr(c, 'away', '')}@{getattr(c, 'home', '')} "
+              f"({type(exc).__name__}: {exc})")
+        return sections
+
+
 def section_hint(c: Ctx, s: dict) -> str:
     key, blocks = s.get("key"), [b for b in s.get("blocks") or [] if isinstance(b, dict)]
     if key == "verdict":
@@ -6637,6 +6726,8 @@ def finish(c: Ctx, sections_fns, short_fn) -> dict:
     # ITS PICKS POST WITH ITS PARLAYS, THEN NEVER CHANGE (`picks_timeline`, step ABQ): before the post time
     # nothing in the report is a pick; after it, the picks it posted stand as posted.
     sections = picks_timeline(c, sections)
+    # …and how each of them holds up in each kind of game, once they have posted (`sec_kinds`).
+    sections = with_kinds(c, sections)
     # EVERY BET THE REPORT SHOWS (engine/reportbets), matched to the board
     # row it came from, for the board's Report Picks list and the record's
     # report book; lifted off the report by the attach step.
@@ -7117,6 +7208,11 @@ def to_text(report: dict) -> str:
                 out.append(f"— {b['text']} —")
             elif t == "list":
                 out += [f"  • {i}" for i in b["items"]]
+            elif t == "table" and b.get("heat"):
+                # How each pick holds up (`sec_kinds`): a line a row, not ten columns.
+                out += ([f"  [{b['title']}]"] if b.get("title") else []) + [f"  • {x}" for x in b["heat"].get("said") or []]
+                if b.get("note"):
+                    out.append(f"  ({b['note']})")
             elif t == "table":
                 out.append(f"  [{b.get('title') or ''}]")
                 widths = [max(len(str(r[i])) for r in [b["head"]] + b["rows"]) for i in range(len(b["head"]))]

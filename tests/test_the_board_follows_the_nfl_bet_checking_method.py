@@ -136,23 +136,23 @@ def test_the_report_carries_the_four_scripts_and_who_can_score():
     import test_the_game_report_reads_like_the_research as T
     text = R.to_text(T._report())
     for want in ("— Four scripts —",
-                 "Script A, DET by 8 to 14 (17% of the simulated games): Jahmyr Gibbs's carries",
-                 "Script B, GB wins (42% of the simulated games): Christian Watson's and Matthew Golden's targets go up",
-                 "Script C, DET by 1 to 7 (21% of the simulated games)",
-                 "Script D, DET by 15 or more (20% of the simulated games): DET's starters can sit in the fourth",
+                 # Who gains in each, as ten seasons say it (engine/scriptodds; 29 December): the rule of thumb had a
+                 # favorite's back "at risk" in the blowouts that are his best games, and catches for the side behind.
+                 "Script A, DET by 8 to 14 (17% of the simulated games): Jahmyr Gibbs gets the most carries of all, and GB throws",
+                 "Script B, GB wins (42% of the simulated games): GB’s lead back gets more carries, and DET throws more "
+                 "(Jared Goff) and runs less (Jahmyr Gibbs)",
+                 "Script C, DET by 1 to 7 (21% of the simulated games): the best kind for passing and catching on both sides",
+                 "Script D, DET by 15 or more (20% of the simulated games): Jahmyr Gibbs’s best kind for yards and touchdowns, "
+                 "while every GB over does worse",
                  "— Who can score for the Lions —",
                  # 2026-11-15: his share of the red-zone work is said as counts
                  # above these lines (rz_usage_lines), not as our estimate here.
                  "Jahmyr Gibbs (RB): 43% to score, at +333; GB allows the "
                  "second-most touchdowns to running backs (1.7 a game); the touchdown matchup backs it"):
         assert want in text, want
-    # Which scripts a pick holds in (rule 6: "Prefer props that can hit under
-    # multiple scripts").
-    assert R.script_fit("rush_yds", "OVER", "DET", "DET") == "ACD"
-    assert R.script_fit("rush_yds", "OVER", "GB", "DET") == "BC"
-    assert R.script_fit("receptions", "OVER", "GB", "DET") == "ACD"
-    assert R.script_fit("receptions", "UNDER", "GB", "DET") == "B"
-    assert R.script_fit("anytime_td", "YES", "GB", "DET") == ""
+    # Which picks hold in most of them (rule 6: "Prefer props that can hit under multiple scripts") is a section of its
+    # own, measured, once the picks have posted (tests/test_how_a_pick_holds_up_in_each_kind_of_game.py).
+    assert "Which picks hold up in the most scripts" not in text and "at risk on overs" not in text
 
 
 def test_a_game_with_no_qualifying_play_says_so_and_names_the_closest():

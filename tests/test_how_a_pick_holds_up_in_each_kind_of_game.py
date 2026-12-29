@@ -1,0 +1,493 @@
+"""How every pick and parlay on a report holds up in each kind of game: a blowout either way, a close one, a low-scoring one,
+a high-scoring one (29 December 2026; engine/scriptodds, gamereport.sec_kinds, js/report.js heatHTML).
+
+The owner sent the research they bet the Giants at Lions game with: six of its seven legs came in, and every player-prop
+parlay of ours in that game lost. Each leg of theirs said what kills it. All of ours wanted points (the line said 50.5 and 27
+were scored), and nothing on the report said the whole card hung on one thing. What these hold:
+
+  * the chances are the pick's own, taken apart: over all the kinds of game they average back to it, in every league, for an
+    over and an under, on either side; every bet our parlays carry has its numbers, and a parlay's average back to its own;
+  * our card that night would have said it: a low-scoring game takes something off all four;
+  * what ten seasons overturned: a back's best night is his side's rout, and a side that is routed throws for less, not more;
+  * the section stands after who we think wins, only once the picks have posted, and a report it cannot read stands without;
+  * a parlay's card, its row in the grid and Ask say one number; one already posted keeps the words it posted with;
+  * nothing about which parlays post moves, and one word turns it all off (QB_KINDS_OF_GAME=off);
+  * the page: a cell is coloured by how far it moves for a bet of its size, and a finished game's own columns are outlined;
+  * in a browser (QB_BROWSER_TESTS=1): no cell cut, over another or too faint to read, from a 320 px phone to a computer.
+
+    python3 tests/test_how_a_pick_holds_up_in_each_kind_of_game.py
+"""
+from __future__ import annotations
+
+import copy
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import types
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
+
+from engine import gameparlays as GP                                # noqa: E402
+from engine import gamereport as GR                                 # noqa: E402
+from engine import scriptodds as K                                  # noqa: E402
+
+REPORT, PARLAYS = ROOT / "web" / "js" / "report.js", ROOT / "web" / "js" / "bestparlays.js"
+LIONS = {"home": "DET", "away": "NYG", "date": "2026-12-28", "spread": -7.0, "total": 50.5}
+GAMES = {"nfl": LIONS, "cfb": {"home": "ORE", "away": "OSU", "spread": 4.5, "total": 52.5},
+         "nba": {"home": "BOS", "away": "MIA", "spread": -6.5, "total": 228.5},
+         "cbb": {"home": "DUKE", "away": "UNC", "spread": -9.5, "total": 151.5},
+         "nhl": {"home": "NJD", "away": "NYR", "home_ml": -150, "away_ml": 130, "total": 6.0}}
+#: A role in the tables, as a leg says it.
+ROLE = {"WT": {"pos": "WR"}, "DB": {"pos": "CB"}, "starter": {"minutes": 34.0}, "role": {"minutes": 19.0},
+        "F": {"pos": "LW"}, "D": {"pos": "D"}, "G": {"pos": "G"}}
+
+
+def _bet(player, team, market, line, pos="", side="OVER"):
+    return {"player": player, "team": team, "market": market, "side": side, "line": line, "position": pos}
+
+
+#: The report's own legs that night, and what each was given.
+CARD = [(_bet("Malik Nabers", "NYG", "receptions", 4.5, "WR"), .69, "Malik Nabers over 4.5 receptions"),
+        (_bet("J.J. McCarthy", "NYG", "pass_yds", 189.5, "QB"), .68, "J.J. McCarthy over 189.5 passing yards"),
+        (_bet("Jahmyr Gibbs", "DET", "rush_rec_yds", 129.5, "RB"), .66, "Jahmyr Gibbs over 129.5 rushing + receiving yards"),
+        (_bet("Jared Goff", "DET", "pass_yds", 229.5, "QB"), .66, "Jared Goff over 229.5 passing yards")]
+
+
+def _section(sport, game, picks, tickets=(), board=None, also=()):
+    """`sec_kinds` on a card of these picks (and any rows in ``also``, as they are) and these parlays."""
+    c = types.SimpleNamespace(sport=sport, g=game, result=dict(board or {}, games=[game]), away=game["away"], home=game["home"])
+    items = [{"pick": words, "chance": p, "player": b["player"], "team": b["team"], "bet": b} for b, p, words in picks] + list(also)
+    return GR.sec_kinds(c, [{"key": "card", "blocks": [{"type": "picks", "items": items}]},
+                            {"key": "parlays", "blocks": [{"type": "parlays", "items": list(tickets)}]}])
+
+
+def _ticket(ix, joint):
+    return {"legs": [dict(CARD[i][0], p=CARD[i][1]) for i in ix], "joint": joint}
+
+
+def test_a_pick_averages_back_to_its_own_chance_in_every_league():
+    n = 0
+    for sport, g in GAMES.items():
+        sh = K.shares(sport, g)
+        for axis in ("margin", "total"):
+            assert abs(sum(sh[axis]) - 1.0) < 1e-9 and min(sh[axis]) > 0, (sport, sh)
+        for who, market in K.STEPS[sport]:
+            m, _, over = market.partition(" ")
+            for side in ("OVER", "UNDER"):
+                for team in (sh["fav"], sh["dog"]):
+                    for p in (.12, .5, .66, .9):
+                        bet = dict({"market": m, "side": side, "team": team, "line": 1.5 if over == "2+" else .5}, **ROLE.get(who, {"pos": who}))
+                        got = K.pick(sport, bet, p, sh)
+                        for axis in ("margin", "total"):
+                            assert abs(sum(a * w for a, w in zip(got[axis], sh[axis])) - p) < 1e-6, (sport, who, market, side, p, got)
+                        n += 1
+    assert n > 1000, n
+
+
+def test_every_bet_our_parlays_carry_has_its_numbers():
+    ride = {"nfl": "receptions anytime_td pass_yds rush_rec_yds pass_td pass_int rec_yds rush_yds rush_att pass_cmp pass_att kick_pts",
+            "cfb": "anytime_td receptions rush_yds pass_yds pass_int rec_yds rush_att", "cbb": "reb pts ast fg3m",
+            "nba": "reb ast stl blk fg3m reb_ast pts pra pts_ast pts_reb", "nhl": "anytime_goal sog assists points goals saves blocks"}
+    for sport, markets in ride.items():
+        sh = K.shares(sport, GAMES[sport])
+        for m in markets.split():
+            assert K.pick(sport, {"market": m, "side": "YES" if "anytime" in m else "OVER", "line": .5, "team": sh["dog"]}, .6, sh), (sport, m)
+    sh = K.shares("nfl", LIONS)
+    # Nothing is made up for a bet with no table, a man on neither side, or a game nobody has a line on.
+    assert K.pick("nfl", _bet("A", "DET", "first_td", .5), .2, sh) is None and K.pick("nfl", _bet("A", "GB", "rec_yds", 50.5), .6, sh) is None
+    assert K.shares("nfl", {"home": "DET", "away": "NYG", "total": 50.5}) is None and K.shares("mlb", dict(LIONS)) is None
+    assert K.shares("nhl", {"home": "NJD", "away": "NYR", "spread": -1.5, "total": 6.0}) is None, "a puck line says who gives goals, never a margin"
+
+
+def test_our_lions_card_would_have_said_it_needed_points():
+    s = _section("nfl", LIONS, CARD)
+    said = s["blocks"][0]["items"]
+    assert s["hint"] == "the danger: a low-scoring game", s["hint"]
+    assert said[0] == ("The danger: a low-scoring game. All 4 picks land less often then, by about 10 in 100, and it happens about 22% "
+                       "of the time."), said
+    assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any of them.", said
+    assert said[2] == ("Swings the most: Jared Goff over 229.5 passing yards, 81% in a high-scoring game, 50% in a low-scoring game."), said
+    grid = s["blocks"][1]
+    low, high = grid["head"].index("Low-scoring"), grid["head"].index("High-scoring")
+    for r in grid["rows"]:
+        assert int(r[low][:-1]) < int(r[1][:-1]) < int(r[high][:-1]), r
+    # The five parlays we made of them: the one with both quarterbacks lands one time in four in a game like the one played.
+    x = {"home": "DET", "away": "NYG", "twos": [_ticket((1, 3), .449)], "threes": [_ticket((0, 1, 3), .31)]}
+    assert K.attach(x, "nfl", {"games": [LIONS]}) == 2
+    assert x["twos"][0]["kinds"]["hurts"] == "What hurts it most: a low-scoring game (25% then). Its best game: a high-scoring one (65%)", x
+    assert x["threes"][0]["kinds"]["hurts"] == "What hurts it most: a low-scoring game (16% then). Its best game: a high-scoring one (48%)", x
+    # What the card only reads out (a man past our price limit), and a bet on the game itself, are no pick of ours to weigh.
+    item = lambda b, p, words, **x: dict({"pick": words, "chance": p, "player": b["player"], "team": b["team"], "bet": b}, **x)    # noqa: E731
+    more = [item(*CARD[3], read_only=True), item(dict(CARD[3][0], game=True), .6, "Lions -7")]
+    assert [r[0] for r in _section("nfl", LIONS, CARD[:3], also=more)["blocks"][1]["rows"]] == [w for _b, _p, w in CARD[:3]]
+    assert _section("nfl", LIONS, [], also=more) is None and _section("nfl", {"home": "DET", "away": "NYG"}, CARD) is None
+    # A back whose side wins big beside a catcher's under: what hurts one leaves the other alone, and it says so.
+    apart = [(_bet("Jahmyr Gibbs", "DET", "rush_yds", 79.5, "RB"), .64, "Jahmyr Gibbs over 79.5 rushing yards"),
+             (_bet("Malik Nabers", "NYG", "receptions", 6.5, "WR", "UNDER"), .62, "Malik Nabers under 6.5 receptions")]
+    s = _section("nfl", LIONS, apart)
+    assert s["hint"] == "no one danger" and s["blocks"][0]["items"][0].startswith("No one danger: what hurts one pick here leaves"), s
+
+
+def test_ten_seasons_overturned_the_old_rule_of_thumb():
+    sh = K.shares("nfl", LIONS)
+    top = lambda b, axis="margin": max(range(6), key=lambda i: K.pick("nfl", b, .6, sh)[axis][i])         # noqa: E731
+    worst = lambda b: min(range(6), key=lambda i: K.pick("nfl", b, .6, sh)["margin"][i])                   # noqa: E731
+    assert top(_bet("Jahmyr Gibbs", "DET", "rush_yds", 79.5, "RB")) == 0, "a back's best night for yards is his side's rout"
+    assert top(_bet("Jahmyr Gibbs", "DET", "anytime_td", .5, "RB", "YES")) == 0 and worst(_bet("Jahmyr Gibbs", "DET", "rush_yds", 79.5, "RB")) == 5
+    assert worst(_bet("Malik Nabers", "NYG", "rec_yds", 69.5, "WR")) == 0, "no garbage-time yards for the side that is routed"
+    # …and the four scripts of a football report say it that way (tests/test_the_board_follows_the_nfl_bet_checking_method.py).
+    assert "at risk on overs" not in Path(GR.__file__).read_text(encoding="utf-8").split("def script_blocks")[1].split('"""')[2].split("\ndef ")[0]
+
+
+def test_an_under_is_the_over_turned_round():
+    sh = K.shares("nba", GAMES["nba"])
+    bet = {"player": "Jaylen Brown", "team": "BOS", "market": "pts", "line": 24.5, "minutes": 35.0}
+    over, under = (K.pick("nba", dict(bet, side=s), p, sh) for s, p in (("OVER", .6), ("UNDER", .4)))
+    for axis in ("margin", "total"):
+        assert all(abs(a + b - 1.0) < 1e-6 for a, b in zip(over[axis], under[axis])), (over, under)
+    # A scorer's worst night is his own side being routed, whichever side is favored.
+    for team, col in (("BOS", 5), ("MIA", 0)):
+        got = K.pick("nba", dict(bet, side="OVER", team=team), .6, sh)["margin"]
+        assert got.index(min(got)) == col, (team, got)
+
+
+def test_a_parlay_is_its_legs_in_one_game():
+    sh, t = K.shares("nfl", LIONS), _ticket((0, 1, 3), .31)
+    got = K.ticket("nfl", t["legs"], t["joint"], sh)
+    for axis in ("margin", "total"):
+        assert abs(sum(a * w for a, w in zip(got[axis], sh[axis])) - .31) < 1e-6, got
+    # Three that want the same thing swing far more than any one of them.
+    ratio = lambda x: x["total"][2] / x["total"][0]                                                        # noqa: E731
+    assert ratio(got) > 1.6 * max(ratio(K.pick("nfl", l, l["p"], sh)) for l in t["legs"]), got
+    assert K.ticket("nfl", t["legs"] + [dict(_bet("A", "DET", "first_td", .5), p=.2)], .06, sh) is None, "a leg with no table: nothing said"
+    assert K.ticket("nfl", [], .3, sh) is None and K.ticket("nfl", t["legs"], None, sh) is None
+
+
+def test_basketball_reads_how_long_he_plays():
+    sh = K.shares("nba", GAMES["nba"])
+    board = {"games": [GAMES["nba"]], "scan_reads": {"MIA@BOS": {"players": [
+        {"player": "Jaylen Brown", "team": "BOS", "usage": {"mpg": 35.0}}, {"player": "Sam Hauser", "team": "BOS", "usage": {"mpg": 17.0}}]}}}
+    roles = K.minutes_of(board)
+    leg = lambda who: K.with_role({"player": who, "team": "BOS", "market": "pts", "side": "OVER", "line": 9.5}, roles)  # noqa: E731
+    assert [leg(w)["minutes"] for w in ("Jaylen Brown", "Sam Hauser", "Nobody Read")] == [35.0, 17.0, None]
+    starter, bench, unknown = (K.pick("nba", leg(w), .6, sh)["margin"] for w in ("Jaylen Brown", "Sam Hauser", "Nobody Read"))
+    assert starter[5] < bench[5] - .05, "a rout sits the starters, not the bench"
+    assert starter[5] < unknown[5] < bench[5], (starter, unknown, bench)
+
+
+def test_who_wins_big_is_our_simulations_and_the_favorite_leads():
+    away = dict(LIONS, spread=3.0, sim={"margin_hist": [.10, .12, .20, .22, .16, .20]})
+    sh = K.shares("nfl", away)
+    assert (sh["fav"], sh["dog"]) == ("NYG", "DET") and sh["margin"] == [.20, .16, .22, .20, .12, .10], sh
+    cols = K.columns("nfl", sh)
+    assert [c["words"] for c in cols][:3] == ["NYG winning by 15 or more", "NYG winning by 8 to 14", "NYG winning by 1 to 7"], cols
+    # Hockey: goals, off its own line, and one-goal games said as they are.
+    low = [K.shares("nhl", dict(GAMES["nhl"], total=t))["total"][0] for t in (5.0, 6.0, 7.0)]
+    assert low[0] > low[1] > low[2] and .2 < low[1] < .3, low
+    cols = K.columns("nhl", K.shares("nhl", GAMES["nhl"]))
+    assert [c["words"] for c in cols] == ["NJD winning by 3 or more", "NJD winning by 1 or 2", "NYR winning by 1 or 2",
+                                          "NYR winning by 3 or more", "a game of 4 goals or fewer", "a game of 8 goals or more"], cols
+
+
+def test_how_far_it_moves_is_read_for_a_bet_of_its_size():
+    assert K.falls(.62, .66) and not K.falls(.645, .66)
+    # A touchdown parlay at 5% that falls to 3% has lost two fifths of itself, and says so; 5% to 4.5% has not.
+    assert K.falls(.03, .05) and not K.falls(.045, .05)
+    assert [K.tone(p, .60) for p in (.40, .55, .59, .60, .64, .70)] == [-2, -1, 0, 0, 1, 2]
+    assert [K.tone(p, .05) for p in (.01, .03, .05, .08, .12)] == [-2, -1, 0, 1, 2]
+    cols = K.columns("nfl", K.shares("nfl", LIONS))
+    assert K.hurts_words([.59, .60, .60, .61, .60, .60, .59, .61], .60, cols) == "Holds up in every kind of game: never under 59%"
+    # A kind of game that hardly happens here is not what we warn of.
+    sh = K.shares("nfl", dict(LIONS, spread=-13.5))
+    cols = K.columns("nfl", sh)
+    assert cols[5]["share"] < K.RARE and "NYG winning by 15" not in K.hurts_words([.7, .65, .6, .5, .4, .1, .55, .62], .62, cols)
+
+
+# --- the whole report ------------------------------------------------------------------------------
+
+def _td(player, team, pos, p, odds):
+    return {"player": player, "team": team, "opponent": "GB" if team == "DET" else "DET", "home": "DET", "away": "GB", "position": pos,
+            "market": "anytime_td", "side": "YES", "line": .5, "odds": odds, "book": "FanDuel", "hit_prob": p, "prob": p, "model_prob": p,
+            "has_market": True, "recommended": False, "game_date": "2099-10-25", "kickoff": "2099-10-25T13:00:00-04:00",
+            "reasons": ["Leads his side near the goal line"]}
+
+
+def _night(post="off", **env):
+    """(report, the game's parlays, board): Packers at Lions, five picks and their parlays, by the site's own builders."""
+    T = __import__("test_the_parlays_are_made_of_the_reports_picks")
+    was = {k: os.environ.get(k) for k in ("QB_PARLAY_POST_LATE", "QB_REPORT_PICKS_POST", *env)}
+    os.environ.update({"QB_PARLAY_POST_LATE": "off", "QB_REPORT_PICKS_POST": post}, **env)
+    try:
+        r, _ = T._nfl_result()
+        r["touchdowns"] = [_td("Jahmyr Gibbs", "DET", "RB", .58, -150), _td("Josh Jacobs", "GB", "RB", .55, -130),
+                           _td("Amon-Ra St. Brown", "DET", "WR", .44, 125), _td("Christian Watson", "GB", "WR", .40, 150)]
+        r["game_parlays"] = GP.build(r, "nfl")
+        rep = GR.build(T.NFL_GAME, r, sport="nfl", names={"GB": "Packers", "DET": "Lions"})
+        return rep, GP.for_game(r, "DET", "GB"), r
+    finally:
+        for k, v in was.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
+NIGHT: dict = {}
+
+
+def _once():
+    if not NIGHT:
+        NIGHT["rep"], NIGHT["x"], NIGHT["board"] = _night()
+    return NIGHT["rep"], NIGHT["x"], NIGHT["board"]
+
+
+def _kinds(rep):
+    return next((s for s in rep["sections"] if s["key"] == "kinds"), None)
+
+
+def test_it_stands_after_who_we_think_wins_and_only_once_the_picks_have_posted():
+    rep, x, _ = _once()
+    keys = [s["key"] for s in rep["sections"]]
+    assert keys.index("kinds") == keys.index("verdict") + 1 and keys.count("kinds") == 1, keys
+    card = next(s for s in rep["sections"] if s["key"] == "card")
+    picks = [it["pick"] for b in card["blocks"] if b["type"] == "picks" for it in b["items"] if not it.get("read_only")]
+    s = _kinds(rep)
+    assert picks and [r[0] for r in s["blocks"][1]["rows"]] == picks, "the report's picks, in its order"
+    n = sum(len(x.get(k) or []) for k in K.KINDS)
+    assert n >= 5 and len(s["blocks"][2]["rows"]) == n and s["blocks"][2]["fold"] is True, "every parlay, one tap under"
+    # Hours before kickoff the card says when its picks post, and nothing else on the report names one early.
+    early, _, _ = _night(post="on")
+    assert next(s for s in early["sections"] if s["key"] == "card")["blocks"][0].get("post_at"), "the fixture's game is far off"
+    assert _kinds(early) is None and "holds up" not in GR.to_text(early).lower()
+
+
+def test_a_card_its_row_in_the_grid_and_ask_say_one_number():
+    from engine import askbot as A
+    rep, x, _ = _once()
+    by = {}
+    for r in _kinds(rep)["blocks"][2]["rows"]:
+        by.setdefault(r[1], []).append(r[2:])
+    n = 0
+    for k in K.KINDS:
+        for t in x.get(k) or []:
+            words = t["kinds"]["hurts"]
+            lo, hi = re.findall(r"\((\d+%)", words)
+            assert any(lo in cells and hi in cells for cells in by[f"{100 * t['joint']:.0f}%"]), (words, by)
+            assert GP.card(t, 1, "two", "nfl")["script"] == words, "the report's card says it in place of the old line"
+            assert A._game_ticket(t, "nfl", k, {"away": "GB", "home": "DET"})["the_game_it_needs"] == words
+            n += 1
+    assert n >= 5
+    # A parlay whose kinds were not read keeps the older line, off the game its legs lean on.
+    old = {"legs": [], "script": "a close game", "script_chance": .412, "kinds": {}}
+    assert K.needs_words(old) == "What it needs: a close game — about 41% likely by the lines" and K.needs_words({"kinds": {}}) == ""
+
+
+def test_the_copied_report_says_a_line_a_pick_not_ten_columns():
+    rep, _x, _ = _once()
+    text = GR.to_text(rep)
+    at = text.upper().index("HOW EACH PICK HOLDS UP")
+    part = text[at:].split("\n\n")[0:3]
+    said = _kinds(rep)["blocks"][1]["heat"]["said"]
+    assert all(x in text[at:] for x in said) and re.match(r".+, \d+%: \d+% (in|with) .+, \d+% (in|with) .+$", said[0]), said
+    assert "Low-scoring\t" not in text and "DET by 15+" not in text, part
+
+
+def test_nothing_that_posts_moves_and_one_word_turns_it_off():
+    _rep, on, _ = _once()
+    rep, off, _ = _night(QB_KINDS_OF_GAME="off")
+    legs = lambda x: {k: [([(l["player"], l["market"], l["side"], l["line"], l["p"]) for l in t["legs"]], t["joint"],                # noqa: E731
+                           t.get("script"), t.get("take_words")) for t in x.get(k) or []] for k in K.KINDS}
+    assert legs(on) == legs(off) and sum(map(len, legs(on).values())) >= 5
+    assert _kinds(rep) is None and not any("kinds" in t for k in K.KINDS for t in off.get(k) or [])
+    assert all("What hurts it most" not in str(b) for s in rep["sections"] for b in s["blocks"])
+
+
+def test_a_parlay_already_posted_keeps_the_words_it_posted_with():
+    PC, EG = __import__("test_a_posted_parlay_never_changes"), __import__("test_each_game_gets_its_parlays")
+    _b, x = PC._build(EG.board())
+    first = [t["kinds"] for k in ("threes", "twos") for t in x.get(k) or []]
+    assert first and all(k.get("hurts") for k in first), first
+    posted = PC._posted(x)
+    later = EG.board()
+    for g in later["games"]:
+        g["spread"], g["total"] = (-1 * g["spread"] if g.get("spread") else 9.5), (g.get("total") or 44.0) - 9
+    _b2, y = PC._build(later, posted=posted)
+    assert [t["kinds"] for k in ("threes", "twos") for t in y.get(k) or []] == first, "the line moved; what it said has not"
+
+
+def test_a_report_it_cannot_read_stands_without_one():
+    rep, x, board = _once()
+    was, out = K.columns, io.StringIO()
+    K.columns = lambda *a: 1 / 0
+    try:
+        with redirect_stdout(out):
+            broken, _x, _ = _night()
+            t = _ticket((0, 1), .4)
+            K.attach({"home": "DET", "away": "NYG", "twos": [t]}, "nfl", {"games": [LIONS]})
+    finally:
+        K.columns = was
+    assert _kinds(broken) is None and t["kinds"] == {}, "no words rather than wrong ones"
+    assert [s["key"] for s in broken["sections"]] == [s["key"] for s in rep["sections"] if s["key"] != "kinds"]
+    assert "how its picks hold up not written for GB@DET" in out.getvalue() and "kinds of game not read" in out.getvalue()
+
+
+# --- the page ---------------------------------------------------------------------------------------
+
+BEFORE = """
+const window = {}, esc = (s) => String(s == null ? "" : s), escapeHtml = esc, escapeAttr = esc, slugify = esc;
+const teamName = (t) => ({ DET: "Lions", GB: "Packers", NYG: "Giants", NJD: "Devils", NYR: "Rangers" }[t] || t), teamMarkIn = (s, t) => `[${s} ${t}]`;
+const playerAvatar = () => "", betMark = () => "", american = (o) => String(o), chanceRing = () => "", icon = (n) => `[${n}]`;
+const team = (t) => ({ id: t, primary: "#224466" }), teamsForSport = () => ({}), teamMark = () => "";
+"""
+
+
+def _node(js):
+    # (On its standard input: the page's script and a report are longer together than one argument may be.)
+    out = subprocess.run([shutil.which("node") or "/opt/node22/bin/node", "-"], input=BEFORE + js, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-900:]
+    return json.loads(out.stdout)
+
+
+def _draw(section, results=None):
+    rep = {"title": "T", "sport": "nfl", "sections": [section]}
+    return _node(REPORT.read_text(encoding="utf-8") + "\nconst R = %s; if (R) { R.grade = () => ({}); R.ticket = () => ({}); R.words = () => ''; }"
+                 "process.stdout.write(JSON.stringify([window.QBReport.html(%s, { sport: 'nfl', parlays: null, results: R }), window.QBReport.toText(%s, '')]));"
+                 % (json.dumps(results), json.dumps(rep, default=str), json.dumps(rep, default=str)))
+
+
+CELL = re.compile(r'<span class="gr-heat-c ([^"]*)" role="cell">([^<]*)</span>')
+
+
+def test_the_grid_colours_each_cell_by_how_far_it_moves():
+    s = _section("nfl", LIONS, CARD)
+    html, text = _draw(s)
+    grid = s["blocks"][1]
+    cls = {2: "u2", 1: "u1", 0: "", -1: "d1", -2: "d2"}
+    want = [(cls[t], c) for row, tone in zip(grid["rows"], grid["heat"]["tone"]) for c, t in zip(row[2:], tone)]
+    got = [(a.strip(), b) for a, b in CELL.findall(html)]
+    assert got == want and len({a for a, _ in got}) == 5, (got, want)
+    assert re.findall(r'role="columnheader" aria-colspan="(\d)"[^>]*>([^<]*)<', html) == [
+        ("3", "[nfl DET]DET wins by"), ("3", "[nfl NYG]NYG wins by"), ("2", "Scoring")], html[:1500]
+    bars = [int(x) for x in re.findall(r'<i style="height:(\d+)%"></i>', html)]
+    often = grid["heat"]["often"]
+    assert len(bars) == 8 and max(bars) == 100 and bars.index(100) == often.index(max(often)), (bars, often)
+    assert "gr-heat-was" not in html and " was" not in " ".join(a for a, _ in got), "nothing has happened yet"
+    # The copied text: a line a pick, the engine's own words.
+    assert all(x in text for x in grid["heat"]["said"]) and "82%\t" not in text and "15+" not in text.replace("15 or more", ""), text
+
+
+def test_a_finished_game_outlines_the_kind_it_was():
+    s = _section("nfl", LIONS, CARD[:1])
+
+    def was(home, away):
+        html = _draw(s, {"sport": "nfl", "home": "DET", "away": "NYG", "date": "2026-12-28", "final": {"home": home, "away": away}})[0]
+        words = re.search(r'<p class="gr-heat-was">([^<]*)</p>', html)
+        return [i for i, (a, _) in enumerate(CELL.findall(html)) if "was" in a.split()], words.group(1) if words else ""
+    # 28 December: Lions 17, Giants 10, 50.5 expected.
+    assert was(17, 10) == ([2, 6], "What it turned out to be: Lions by 7 and low-scoring, 27 in all. The outlined columns are that kind of game.")
+    assert was(14, 45) == ([5], "What it turned out to be: Giants by 31. The outlined columns are that kind of game.")
+    assert was(41, 30) == ([1, 7], "What it turned out to be: Lions by 11 and high-scoring, 71 in all. The outlined columns are that kind of game.")
+    assert was(24, 24) == ([], ""), "a tie at the usual total was none of them"
+    assert was(20, 20)[0] == [6] and was(None, None) == ([], "")
+    # Hockey counts goals.
+    nhl = [({"player": "Jesper Bratt", "team": "NJD", "market": "points", "side": "OVER", "line": .5, "position": "LW"}, .62, "Bratt over .5")]
+    html = _draw(_section("nhl", GAMES["nhl"], nhl), {"sport": "nhl", "home": "NJD", "away": "NYR", "final": {"home": 1, "away": 3}})[0]
+    assert [i for i, (a, _) in enumerate(CELL.findall(html)) if "was" in a.split()] == [2, 4] and "Rangers by 2" in html, html[-600:]
+
+
+def test_a_parlays_card_says_it_once_on_every_page():
+    t = {"legs": [dict(CARD[i][0], p=CARD[i][1], why=["He is thrown to."]) for i in (1, 3)], "joint": .449, "independent": .449,
+         "script": "a close game", "script_chance": .41, "naive_words": "+110", "naive_dec": 2.1, "take_words": "+150", "fair_words": "+138",
+         "caveats": ["Both need yards."]}
+    K.attach({"home": "DET", "away": "NYG", "twos": [t]}, "nfl", {"games": [LIONS]})
+    hurts, old = t["kinds"]["hurts"], dict(t, kinds={})
+    page = REPORT.read_text(encoding="utf-8")
+    card = lambda x: _node(page + "process.stdout.write(JSON.stringify(window.QBReport.gameTickets(%s, 'nfl', {})));" % json.dumps(      # noqa: E731
+        {"away": "NYG", "home": "DET", "twos": [x], "threes": [], "scorers": []}))
+    new, was = card(t), card(old)
+    assert new.count(hurts) == 1 and "What it needs" not in new, new
+    assert was.count("What it needs: a close game — about 41% likely by the lines") == 1 and "What hurts it most" not in was, was
+    src = PARLAYS.read_text(encoding="utf-8")
+    at, to = src.index("function bpTogetherWords(t)"), src.index("//: The same players at easier numbers")
+    why = lambda x: _node("const MINUS = '−', _bpWhyOpen = new Set(), bpPct = (v) => `${Math.round(100 * v)}%`, bpLegGames = () => ['g'],"          # noqa: E731
+                          " bpLegWords = (l) => l.player;" + src[at:to] + "process.stdout.write(JSON.stringify(bpWhyHTML(%s)));" % json.dumps(x))
+    new, was = why(t), why(old)
+    risks = new[new.index("What could go wrong"):]
+    assert risks.index(hurts) < risks.index("Both need yards.") and new.count(hurts) == 1 and "The game it needs" not in new, new
+    assert "The game it needs: a close game, about 41% likely by the lines." in was and "What hurts it most" not in was, was
+
+
+def test_in_a_browser_no_cell_is_cut_faint_or_over_another():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import rendercheck
+    look = __import__("test_the_pages_show_a_parlays_safer_version").LOOK.replace("'.gr-safer, .bp-safer'", "'.gr-heat-wrap'")
+    assert ".gr-heat-wrap" in look
+    rep, x, _ = _once()
+    rep = json.loads(json.dumps(rep, default=str))
+    srv, port = rendercheck._serve()
+    base = f"http://127.0.0.1:{port}/"
+
+    def route(q):
+        if not q.request.url.startswith(base):
+            return q.abort()
+        if "/api/billing/status" in q.request.url:
+            return q.fulfill(status=200, content_type="application/json", body='{"paywall": false, "account_wall": false, "entitled": true}')
+        return q.continue_()
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
+            try:
+                # A small phone, a phone, the owner's phone opened upright and on its side, a computer.
+                for (w, h), theme in (((320, 700), "dark"), ((390, 844), "light"), ((669, 825), "dark"), ((951, 543), "light"), ((1280, 900), "dark")):
+                    touch = w < 1000
+                    page = browser.new_context(viewport={"width": w, "height": h}, service_workers="block", is_mobile=touch, has_touch=touch,
+                                               device_scale_factor=2 if touch else 1).new_page()
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.route("**/*", route)
+                    page.add_init_script(f"try {{ localStorage.setItem('ge-theme', '{theme}'); localStorage.setItem('qb_intro_v1', '1'); "
+                                         "localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
+                    page.goto(f"{base}index.html?sport=nfl#edge", wait_until="load")
+                    page.evaluate("loadReport().then(() => null)")
+                    page.evaluate("document.fonts.ready.then(() => null)")
+                    got = page.evaluate("""([rep, x]) => {
+                      const R = { sport: 'nfl', home: 'DET', away: 'GB', final: { home: 13, away: 17 }, date: '2099-10-25', grade: () => ({}), ticket: () => ({}), words: () => '' };
+                      const v = document.querySelector('main .view.active') || document.querySelector('main');
+                      v.innerHTML = '<div id="zz">' + QBReport.html(rep, { sport: 'nfl', parlays: x, results: R }) + '</div>';
+                      v.querySelectorAll('#gr-kinds details').forEach((d) => { d.open = true; });
+                      const root = v.querySelector('#gr-kinds');
+                      return { cells: root.querySelectorAll('.gr-heat-c').length, outlined: root.querySelectorAll('.gr-heat-c.was').length,
+                        tight: [...root.querySelectorAll('.gr-heat-c, .gr-heat-s, .gr-heat-g, .gr-heat-name')].filter((e) => e.scrollWidth > e.clientWidth + 1)
+                          .map((e) => e.innerText.trim()), wide: document.documentElement.scrollWidth - innerWidth }; }""", [rep, x])
+                    page.wait_for_timeout(400)
+                    got.update(page.locator("#gr-kinds").evaluate(look))
+                    rows = len(_kinds(rep)["blocks"][1]["rows"]) + len(_kinds(rep)["blocks"][2]["rows"])
+                    assert got["cells"] == 8 * rows and got["outlined"] == rows * 2 and got["words"] > 9 * rows, (w, theme, got)
+                    assert not (got["cut"] or got["over"] or got["faint"] or got["tight"]) and got["wide"] <= 0, (w, theme, got)
+                    if os.environ.get("QB_SHOT"):
+                        page.locator("#gr-kinds").screenshot(path=f"{os.environ['QB_SHOT']}{w}_{theme}.png")
+                    assert not errors, errors
+                    page.close()
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+
+
+if __name__ == "__main__":
+    fns = [f for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
+    for fn in fns:
+        fn()
+        print(f"  ok  {fn.__name__}")
+    print(f"{len(fns)} tests passed.")

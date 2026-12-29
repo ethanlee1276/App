@@ -2304,9 +2304,13 @@ def _game_ticket(t: dict, league: str, pool: str, g: dict) -> dict:
     legs, the chance all of them hit, the fair price and the price to take."""
     out = _ticket(t, league, pool)
     out["game"] = g.get("game") or f"{g.get('away') or ''} @ {g.get('home') or ''}".strip(" @")
-    for k, name in (("fair_words", "fair_price"), ("take_words", "take_it_at"), ("script", "needs")):
+    for k, name in (("fair_words", "fair_price"), ("take_words", "take_it_at")):
         if t.get(k):
             out[name] = t[k]
+    # The kind of game that hurts it most and its best one, as its card says (engine/scriptodds.needs_words).
+    from .scriptodds import needs_words
+    if needs_words(t):
+        out["the_game_it_needs"] = needs_words(t)
     # What its card says under it (gameparlays._fill_caveats and the rest): a leg that is not the
     # report's own pick is named there, as is a longer ticket.
     said = [str(c) for c in t.get("caveats") or [] if c]

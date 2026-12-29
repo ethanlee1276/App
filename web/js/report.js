@@ -440,7 +440,8 @@
      to their titles. */
   // How the report did, on a finished game (engine/reportgrade), reads first.
   // …and if the starter plays or sits (step ABS): the biggest open question about the game, never folded away.
-  const OPEN_SECTIONS = ["graded", "card", "swing", "short"];
+  // …and what each kind of game does to our picks (engine/gamereport.sec_kinds): what to look for before betting them.
+  const OPEN_SECTIONS = ["graded", "card", "swing", "kinds", "short"];
 
   /* A rank as a bar's length: 1st the longest, last the shortest. */
   function rankWidth(rank, n) {
@@ -630,6 +631,49 @@
       ${b.land_text ? `<p class="gr-note">${escapeHtml(b.land_text)}</p>` : ""}</div>`;
   }
 
+  /* HOW EACH PICK HOLDS UP (29 December 2026; engine/gamereport.sec_kinds, engine/scriptodds). A row a pick, a column a kind
+     of game: the favorite's rout on the left to the underdog's on the right, then a low-scoring and a high-scoring game.
+     Over each column stands how often that game happens here, and each cell is greener or redder the further it lands
+     from the pick's own chance; the number is always printed. On a phone the pick's name stands over its own cells. */
+  function heatHTML(b) {
+    const h = b.heat, rows = b.rows || [], n = (h.sub || []).length, was = heatWas(h);
+    if (!n || !rows.length) return "";
+    const most = Math.max(...(h.often || []).map(Number), 0.01), on = (i) => (was.at.includes(i) ? " was" : "");
+    const side = (t) => t === h.fav || t === h.dog;
+    const mark = (t) => (side(t) && typeof teamMarkIn === "function" ? teamMarkIn(b.sport, t, 16) : "");
+    const cls = { 2: "u2", 1: "u1", "-1": "d1", "-2": "d2" };
+    return `<div class="gr-heat-wrap">${b.title ? `<div class="gr-table-title">${escapeHtml(b.title)}</div>` : ""}
+      <div class="gr-heat" role="table" style="--hn:${n}">
+        <div class="gr-heat-row" role="row"><span class="gr-heat-corner" role="columnheader">${escapeHtml((b.head || [])[0] || "")}</span>${
+          (h.groups || []).map(([g, k]) => `<span class="gr-heat-g" role="columnheader" aria-colspan="${Number(k)}" style="grid-column:span ${Number(k)}">${
+            mark(g)}${escapeHtml(g)}${side(g) ? " wins by" : ""}</span>`).join("")}</div>
+        <div class="gr-heat-row" role="row"><span class="gr-heat-corner" role="columnheader">Our chance</span>${h.sub.map((s, i) => `<span class="gr-heat-s${on(i)}" role="columnheader">
+            <span class="gr-heat-often"><i style="height:${Math.max(6, Math.round((100 * Number(h.often[i] || 0)) / most))}%"></i></span>
+            <small>${Math.round(100 * Number(h.often[i] || 0))}%</small><b>${escapeHtml(s)}</b></span>`).join("")}</div>
+        ${rows.map((r, j) => `<div class="gr-heat-row" role="row"><span class="gr-heat-name" role="rowheader"><span>${
+          named(String(r[0]), b.names, null, false, false)}</span> <b>${escapeHtml(String(r[1]))}</b></span>${
+          r.slice(2).map((c, i) => `<span class="gr-heat-c ${cls[((h.tone || [])[j] || [])[i]] || ""}${on(i)}" role="cell">${escapeHtml(String(c))}</span>`).join("")}</div>`).join("")}
+      </div>${was.words ? `<p class="gr-heat-was">${escapeHtml(was.words)}</p>` : ""}${b.note ? `<p class="gr-note">${escapeHtml(b.note)}</p>` : ""}</div>`;
+  }
+  //: Which kinds a finished game turned out to be: the columns to mark and the words under the grid.
+  function heatWas(h) {
+    const f = RESULTS && RESULTS.final, none = { at: [], words: "" };
+    if (!f || f.home == null || f.away == null || !(h.cuts || []).length) return none;
+    const home = RESULTS.home, a = Number(f.away), x = Number(f.home), k = h.cuts.length;
+    if (![home, RESULTS.away].includes(h.fav) || !Number.isFinite(a + x)) return none;
+    const m = h.fav === home ? x - a : a - x, at = [], said = [];
+    if (m !== 0) {
+      const i = h.cuts.findIndex((c) => Math.abs(m) >= c);
+      if (i >= 0) {
+        at.push(m > 0 ? i : 2 * k - 1 - i);
+        said.push(`${teamName(m > 0 ? h.fav : h.dog)} by ${Math.abs(m)}`);
+      }
+    }
+    if (h.low != null && a + x <= Number(h.low)) { at.push(2 * k); said.push(`low-scoring, ${a + x} in all`); }
+    else if (h.high != null && a + x >= Number(h.high)) { at.push(2 * k + 1); said.push(`high-scoring, ${a + x} in all`); }
+    return at.length ? { at, words: `What it turned out to be: ${said.join(" and ")}. The outlined columns are that kind of game.` } : none;
+  }
+
   /* THE SAFER VERSION OF A PARLAY (29 December 2026; engine/saferlines). The owner's research for the Giants at Lions game
      asked for less of the same men than our report did: six of its seven legs came in, and every player-prop parlay of
      ours lost. So under each two- and three-leg parlay stand the same men at easier numbers, all at one book, with how
@@ -710,9 +754,10 @@
     }
     if (b.type === "table" && b.fold) {
       // EVERY NUMBER, ONE TAP UNDER THE CHART that draws its ranks.
-      return `<details class="gr-fold-tbl"><summary>Every number: ${escapeHtml(b.title || "the table")}</summary>${
-        block(Object.assign({}, b, { fold: false }))}</details>`;
+      return `<details class="gr-fold-tbl"><summary>${b.heat ? "" : "Every number: "}${escapeHtml(b.title || "the table")}</summary>${
+        block(Object.assign({}, b, { fold: false, title: b.heat ? "" : b.title }))}</details>`;
     }
+    if (b.type === "table" && b.heat) return heatHTML(b);
     if (b.type === "table") {
       const head = b.head || [];
       return `<div class="gr-table-wrap">${b.title ? `<div class="gr-table-title">${escapeHtml(b.title)}</div>` : ""}
@@ -950,7 +995,11 @@
         else if (b.type === "h") out.push("", b.text);
         else if (b.type === "headlines") (b.items || []).forEach((n) => out.push(`• ${n.source ? `${n.source}: ` : ""}${n.headline}${n.href ? ` (${n.href})` : ""}`));
         else if (b.type === "list") (b.items || []).forEach((t) => out.push(`• ${t}`));
-        else if (b.type === "table") {
+        else if (b.type === "table" && b.heat) { // a line a pick, not ten columns (gamereport.to_text says the same)
+          if (b.title) out.push(b.title);
+          (b.heat.said || []).forEach((t) => out.push(`• ${t}`));
+          if (b.note) out.push(`(${b.note})`);
+        } else if (b.type === "table") {
           if (b.title) out.push(b.title);
           [b.head || [], ...(b.rows || [])].forEach((row) => out.push(row.join("  ·  ")));
           if (b.note) out.push(`(${b.note})`);
@@ -1429,8 +1478,9 @@
     if (t.naive_words && !(t.caveats || []).some((c) => /own prices multiplied pay/.test(String(c)))) {
       price += ` · the legs’ own prices multiplied pay ${t.naive_words}, and a book’s same-game price pays less`;
     }
-    const script = t.script ? `What it needs: ${t.script}${t.script_chance != null
-      ? ` — about ${pct(t.script_chance)} likely by the lines` : ""}` : "";
+    // The kind of game that hurts it most and its best one, measured (engine/scriptodds.needs_words); else the older line.
+    const script = (t.kinds || {}).hurts || (t.script ? `What it needs: ${t.script}${t.script_chance != null
+      ? ` — about ${pct(t.script_chance)} likely by the lines` : ""}` : "");
     /* The touchdown rule on a pair (engine/gameparlays.card: each scorer 40%
        or better), the same words the report prints. */
     const low = !["three", "two"].includes(kind) && ["nfl", "cfb"].includes(sport)

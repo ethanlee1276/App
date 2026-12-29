@@ -3569,10 +3569,12 @@ def now_words(leg: dict, odds_words=None) -> dict:
     return {}
 
 
-def label_tickets(x: dict, sport: str, index: dict | None = None, carried: dict | None = None) -> dict:
+def label_tickets(x: dict, sport: str, index: dict | None = None, carried: dict | None = None,
+                  board: dict | None = None) -> dict:
     """A game's player-prop tickets, each with its class (`ticket_class`) and the one book that prices
     it, or the leg no book lists now (`one_book`; ``carried``: `carried_picks`), and each leg at the book's
-    price now (`price_legs`). Never raises: a ticket it cannot label is left as it was built."""
+    price now (`price_legs`). ``board``: the board they are on, whose lines and reads say what each kind of game does
+    to them (engine/scriptodds). Never raises: a ticket it cannot label is left as it was built."""
     price_legs(x, index, carried)
     for key in CLASS_LISTS:
         for t in (x or {}).get(key) or []:
@@ -3595,8 +3597,11 @@ def label_tickets(x: dict, sport: str, index: dict | None = None, carried: dict 
             else:
                 t.pop("mains", None)
     # …and the same men at easier numbers, beside it (engine/saferlines, 29 December 2026): shown, never posted.
-    from . import saferlines
+    from . import saferlines, scriptodds
     saferlines.attach(x, index)
+    # …and what a blowout, a close game, a low-scoring and a high-scoring one each do to it: shown, never chosen by.
+    if board is not None:
+        scriptodds.attach(x, sport, board)
     return x
 
 
@@ -3808,7 +3813,7 @@ def card(t: dict, n, kind: str, sport: str = "") -> dict:
     # Said once: a ticket no book is likely to pay enough for says so among its caveats, with both prices (`ticket`).
     if t.get("naive_words") and not any("own prices multiplied pay" in str(c) for c in t.get("caveats") or []):
         price += f" · the legs' own prices multiplied pay {t['naive_words']}, and a book's same-game price pays less"
-    from . import saferlines
+    from . import saferlines, scriptodds
     from .gameresults import bet_of
     legs = [{"pick": pick_words(l), "player": l.get("player"), "team": l.get("team"),
              # The leg itself, graded on a finished game's page (engine/gameresults).
@@ -3823,11 +3828,9 @@ def card(t: dict, n, kind: str, sport: str = "") -> dict:
              **({"research": int(l["research"]), "research_of": int(l.get("research_of") or RESEARCH_MAX)}
                 if l.get("research") is not None else {})}
             for l in t.get("legs") or []]
-    script = ""
-    if t.get("script"):
-        script = f"What it needs: {t['script']}"
-        if t.get("script_chance") is not None:
-            script += f" — about {float(t['script_chance']):.0%} likely by the lines"
+    # The kind of game that hurts it most, and its best one (engine/scriptodds), measured; the older line, off the rule
+    # of thumb its legs were chosen with, only where that was not.
+    script = scriptodds.needs_words(t)
     backs = [f"If {b['for']} is out or that number moves: {pick_words(b['leg'])} "
              f"({_odds_words(b['leg'].get('odds'))}, {float(b['leg'].get('p') or 0):.0%})"
              for b in t.get("backups") or []]
@@ -3843,7 +3846,9 @@ def card(t: dict, n, kind: str, sport: str = "") -> dict:
            # …and FanDuel's and DraftKings' word on it, in the card's corner (`main_books`).
            **({"mains": t["mains"]} if t.get("mains") else {}),
            # …and its safer version: the same men at easier numbers (engine/saferlines).
-           **saferlines.words(t)}
+           **saferlines.words(t),
+           # …and its chance in each kind of game, for the report's grid (gamereport.sec_kinds).
+           **({"kinds": list(t["kinds"]["p"])} if (t.get("kinds") or {}).get("p") else {})}
     # THE TOUCHDOWN RULE ON A PAIR (decision 1 under RUN_NEXT 00f, Ethan's
     # NFL Bet checking method: an anytime touchdown at 45%, or 40% with a
     # red-zone role). The floor stays where it is; a pair whose two scorers
@@ -4578,7 +4583,7 @@ def build(board: dict, sport: str, now=None) -> dict:
     # Each player-prop ticket's class, and the one book that prices it (`label_tickets`).
     for e in out_games:
         if not e.get("kept"):
-            label_tickets(e, sp, index, carried)
+            label_tickets(e, sp, index, carried, board)
     return {"sport": sp, "date": board.get("date") or "", "games": out_games,
             "take_edge": TAKE_EDGE, "leg_floor": LEG_FLOOR, "three_floor": THREE_FLOOR,
             # How many of each a game of this league posts (`places`), for the pages' words.
@@ -5489,7 +5494,7 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
             # (Said once: under the three-leg note where there is one.)
             x["twos_note"] = _report_note(n_pool, len(want), made2) + ("" if x.get("threes_note") else _unbacked_note(fates))
     # Each ticket's class, and the one book that prices it (`label_tickets`).
-    label_tickets(x, sp, quote_index(board), carried_picks(board))
+    label_tickets(x, sp, quote_index(board), carried_picks(board), board)
     return x
 
 
@@ -5554,7 +5559,7 @@ def report_only(board: dict) -> int:
         # THE LOCK (step ABB): what the game posted stays exactly as posted; this build only fills a gap.
         if hold_posted(x, mine, sport=str(gp.get("sport") or "").lower()):
             x["legs_from"] = LEGS_FROM_REPORT
-            label_tickets(x, str(gp.get("sport") or "").lower(), quote_index(board), carried_picks(board))
+            label_tickets(x, str(gp.get("sport") or "").lower(), quote_index(board), carried_picks(board), board)
         x["posted_kept"], x["posted_replaced"] = _turnover(x, mine)
     board.pop(POSTED_KEY, None)
     gp["from_reports"] = True
@@ -5611,7 +5616,7 @@ def as_posted(board: dict, sport: str, x: dict, now=None) -> None:
             pairs = board.get(SCORER_PAIRS_KEY) if isinstance(board.get(SCORER_PAIRS_KEY), dict) else {}
             _rechoose_scorers(x, mine, pairs.get(game_label(x)), sp in RESEARCH_SPORTS, sp)
             if hold_posted(x, mine, sport=sp):
-                label_tickets(x, sp, quote_index(board), carried_picks(board))
+                label_tickets(x, sp, quote_index(board), carried_picks(board), board)
         hold_until_post(x, sp, now, ready=inactives_ready(board, x, sp), stash=board.setdefault(HELD_KEY, {}))
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️ a game's parlays not set as posted before its report ({type(exc).__name__}: {exc})")

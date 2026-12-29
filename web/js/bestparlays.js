@@ -310,7 +310,7 @@ function bpTogetherWords(t) {
       : joint > alone ? `They help each other: ${all} hit ${a} of the time by our numbers, up from ${b} if they had nothing to do with each other.`
       : `They get in each other’s way a little: ${all} hit ${a} of the time by our numbers, down from ${b} if they had nothing to do with each other.`);
   }
-  if (t.script) out.push(`The game it needs: ${t.script}${t.script_chance != null ? `, about ${bpPct(t.script_chance)} likely by the lines` : ""}.`);
+  if (t.script && !(t.kinds || {}).hurts) out.push(`The game it needs: ${t.script}${t.script_chance != null ? `, about ${bpPct(t.script_chance)} likely by the lines` : ""}.`);
   if (t.class_why) out.push(String(t.class_why));
   return out;
 }
@@ -318,7 +318,9 @@ function bpWhyHTML(t) {
   const list = (xs) => `<ul>${xs.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
   const legs = (t.legs || []).map((l) => `<h4>${bpLegWords(l)} <span>${bpPct(l.p)}</span></h4>${
     (l.why || []).length ? list(l.why.map(String)) : `<p>Our numbers alone picked this one: no written reason came with it.</p>`}`).join("");
-  const together = bpTogetherWords(t), risks = (t.caveats || []).map(String).filter(Boolean);
+  // The kind of game that hurts it most, and its best one (engine/scriptodds), measured: the first thing that could go wrong.
+  const hurts = (t.kinds || {}).hurts;
+  const together = bpTogetherWords(t), risks = (hurts ? [`${hurts}.`] : []).concat((t.caveats || []).map(String)).filter(Boolean);
   const key = (t.legs || []).map((l) => [l.player, l.market, l.side, l.line, l.sgpx_game || ""].join("|")).join("+");
   return `<details class="bp-more-why" data-bp-why="${escapeAttr(key)}"${_bpWhyOpen.has(key) ? " open" : ""}>
     <summary>Why this parlay</summary>
