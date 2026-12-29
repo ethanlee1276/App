@@ -114,7 +114,8 @@ def test_our_lions_card_would_have_said_it_needed_points():
     assert said[0] == ("The danger: a low-scoring game. All 4 player picks land less often then, by about 10 in 100, and it happens about 22% "
                        "of the time."), said
     assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any kind of game.", said
-    assert said[2] == ("Swings the most: Jared Goff over 229.5 passing yards, 81% in a high-scoring game, 50% in a low-scoring game."), said
+    assert said[2] == ("Swings the most: J.J. McCarthy over 189.5 passing yards, 82% in a high-scoring game, 51% with DET winning by 15 or "
+                       "more."), said
     grid = s["blocks"][1]
     # The check ran on every bet we priced, a quarter of the NBA's never posted: it is not said to be "our own picks".
     assert "then checked on 7,183 bets we priced this season." in grid["note"] and "picks" not in " ".join(GR.KIND_FROM.values()), grid["note"]
@@ -233,7 +234,7 @@ def test_where_the_kinds_part_and_how_often_each_comes():
     """Five careless changes that no test noticed: the cuts moved by a point, hockey's goals left as a plain Poisson, a
     passer's 2 touchdowns read as his 1, the other meeting of the two clubs, and half a card said to be most of it."""
     from statistics import NormalDist
-    sh, line = K.shares("nfl", LIONS), NormalDist(7.0, K.MARGIN_SD["nfl"])
+    sh, line = K.shares("nba", {"home": "BOS", "away": "NYK", "spread": -7.0, "total": 220.5}), NormalDist(7.0, K.MARGIN_SD["nba"])
     wins = [1 - line.cdf(14.5), line.cdf(14.5) - line.cdf(7.5), line.cdf(7.5) - line.cdf(0.0)]
     assert all(abs(a - b) < 1e-9 for a, b in zip(sh["margin"], wins)), ("a win by 14 is no win by 15", sh, wins)
     # 3,410 games since October 2024: 23.4 in 100 had 4 goals or fewer and 24.9 had 8 or more; a plain Poisson says 25.9 and 28.4.
@@ -248,6 +249,30 @@ def test_where_the_kinds_part_and_how_often_each_comes():
     assert half["hint"] == "no one danger" and half["blocks"][0]["items"][0].startswith("No one danger"), half["blocks"][0]["items"]
     most = _section("nfl", LIONS, [CARD[1], CARD[3], tackles[0]])["blocks"][0]["items"]
     assert most[0].startswith("The danger: a low-scoring game. 2 of the 3 player picks land less often then"), most
+
+
+def test_as_many_football_games_are_close_as_really_are():
+    from statistics import NormalDist
+    # (the favorite by, games, how many of a hundred ended 1 to 7 apart): the NFL's closing lines and scores, 2015 to 2026.
+    was = ((1.0, 210, 49.0), (2.2, 536, 53.7), (3.0, 475, 54.1), (4.2, 811, 53.1), (6.5, 488, 46.5), (8.1, 344, 43.9), (11.2, 286, 36.4),
+           (15.4, 105, 24.8))
+    off = 0.0
+    for by, n, close in was:
+        sh = K.shares("nfl", {"home": "DET", "away": "NYG", "spread": -by, "total": 45.5})
+        assert abs(sum(sh["margin"]) - 1) < 1e-9 and sh["fav"] == "DET", sh
+        assert abs(sum(sh["margin"][:3]) - NormalDist(by, K.MARGIN_SD["nfl"]).cdf(1e9) + NormalDist(by, K.MARGIN_SD["nfl"]).cdf(0)) < 1e-9, \
+            "how often each side wins is the line's own"
+        off += n * abs(100 * (sh["margin"][2] + sh["margin"][3]) - close)
+    assert off / sum(n for _b, n, _c in was) < 3.0, "the plain curve was 10 in 100 short"
+    away = K.shares("cfb", {"home": "DET", "away": "NYG", "spread": 7.0, "total": 55.5})
+    home = K.shares("cfb", {"home": "NYG", "away": "DET", "spread": -7.0, "total": 55.5})
+    assert away["fav"] == home["fav"] == "NYG" and all(abs(a - b) < 1e-9 for a, b in zip(away["margin"], home["margin"])), "the same from either side"
+    # College football's 1,093 games of 2025 and 2026 from week 6 on, the favorite by 8.5 on average: 37.7 in 100.
+    sh = K.shares("cfb", {"home": "DET", "away": "NYG", "spread": -8.5, "total": 53.5})["margin"]
+    assert abs(100 * (sh[2] + sh[3]) - 37.7) < 5.0, ("the plain curve said 31", sh)
+    # A game our own simulation has played keeps its margins.
+    sim = [.2, .17, .21, .2, .12, .1]
+    assert K.shares("nfl", dict(LIONS, sim={"margin_hist": sim}))["margin"] == [x / sum(sim) for x in sim]
 
 
 def test_how_far_it_moves_is_read_for_a_bet_of_its_size():
