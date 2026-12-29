@@ -108,7 +108,7 @@ def test_the_pick_card_says_when_it_is_showing_an_earlier_lock():
 def test_the_note_is_escaped_like_every_other_string_on_this_card():
     body = _render()
     i = body.index("relockNote")
-    assert "escapeHtml(relockNote)" in body[i:i + 600], body[i:i + 300]
+    assert "escapeHtml(relockNote)" in body[i:i + 700], body[i:i + 300]
 
 
 # --- every league asks the lock ----------------------------------------------

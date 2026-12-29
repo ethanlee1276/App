@@ -186,7 +186,7 @@ function pdBetHTML(card, sport) {
   return `<div class="pd-bet"><span class="pick-id">${pdMark(pick, sport, marks)}</span>
       <span class="pd-bet-t"><b>${potdBetText(pick, sport, marks)}</b>
         <small>${[price, pays, vs].filter(Boolean).join(" · ")}</small></span></div>
-    ${why}<div class="pd-acts">${inPlay}${
+    ${why}${pick.posted_note && !card.result ? `<p class="pd-fair">${escapeHtml(pick.posted_note)}</p>` : ""}<div class="pd-acts">${inPlay}${
       card.result || started ? "" : betItHTML(pick, "btn primary potd-betit")}
       <button type="button" class="btn ghost pd-share" data-pd-share="${escapeAttr(sport)}">Share card</button></div>`;
 }
@@ -225,7 +225,10 @@ function pdShareData(card, sport, rec) {
   const likely = pick.source === "likely" || (card || {}).source === "likely";
   if (likely && pick.model_prob != null) facts.push(["Our chance", `${Math.round(pick.model_prob * 100)}%`]);
   else if (pick.fair_prob != null && pick.evidence !== "model") facts.push(["Fair", `${Math.round(pick.fair_prob * 100)}%`]);
-  if (pick.price_implied != null) facts.push(["Implied", `${Math.round(pick.price_implied * 100)}%`]);
+  // The picture says "journaled at this price": the price it was posted at, not the one it has moved to since.
+  const odds = pick.posted_odds != null ? pick.posted_odds : pick.odds, book = pick.posted_odds != null ? pick.posted_book : pick.book;
+  const asks = pick.posted_odds != null ? obImplied(odds) : pick.price_implied;
+  if (asks != null) facts.push(["Implied", `${Math.round(asks * 100)}%`]);
   const res = card.result;
   if (res && ["won", "lost", "push"].includes(res.status)) {
     const u = Number(res.units || 0);
@@ -238,7 +241,7 @@ function pdShareData(card, sport, rec) {
   }
   return {
     title: who || bet, sub: [pdName(sport), "Pick of the Day", when].filter(Boolean).join(" · "),
-    pick: what, odds: `${oddsTxt(pick.odds)}${pick.book ? ` · ${pick.book}` : ""}`,
+    pick: what, odds: `${oddsTxt(odds)}${book ? ` · ${book}` : ""}`,
     facts, headshot: isTeam ? "" : String(pick.headshot || ""),
     initials: isTeam ? String(team).slice(0, 3).toUpperCase() : "",
   };

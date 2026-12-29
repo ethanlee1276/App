@@ -1244,12 +1244,32 @@ def relock(payload: dict, most_likely, locked_key, journal_pick=None) -> dict:
             out["pick"] = {k: v for k, v in out["pick"].items() if k not in ("source", "tier_label")}
         else:
             out["pick"] = {**out["pick"], "source": LIKELY_SOURCE}
+    if isinstance(out.get("pick"), dict):
+        out["pick"] = _posted(out["pick"], journal_pick)
     out["verdict"] = verdict(out)
     # The board's best bet is for a day this sport names no pick
     # (`board_best`); a card re-pointed at today's lock has one.
     if has_pick(out) or out.get("relocked"):
         out.pop("board_best", None)
         out.pop("board_staked", None)
+    return out
+
+
+def _posted(pick: dict, journal_pick) -> dict:
+    """A locked card with the price it was POSTED at, and a line saying so where the price has moved since.
+
+    29 December 2026: the hockey pick of the day stood on the page at -225, past the rule's own -200 limit, and nothing
+    said the record holds the morning's price. The card carries today's price on purpose (`_repoint`); the claim is the
+    morning's. ``posted_odds`` is what the shared picture prints, which says it was journaled at that price."""
+    was, now = (journal_pick or {}).get("odds"), pick.get("odds")
+    if not pick.get("locked") or pick.get("off_board") or was is None or now is None:
+        return pick
+    out = {**pick, "posted_odds": int(was), "posted_book": str((journal_pick or {}).get("book") or "")}
+    if int(was) != int(now):
+        said = lambda o: f"{int(o):+d}".replace("-", "\u2212")                                     # noqa: E731
+        out["posted_note"] = (f"Posted today at {said(was)}{' at ' + out['posted_book'] if out['posted_book'] else ''}, and the "
+                              f"record counts that price. It is {said(now)} now, a "
+                              f"{'better' if payout(now) > payout(was) else 'worse'} price.")
     return out
 
 

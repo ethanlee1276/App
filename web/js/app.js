@@ -4592,7 +4592,7 @@ async function renderPickOfTheDay() {
   // card: styles.css places it (top right, or beside the heading on a phone).
   const tile = isTeam || !pick.headshot ? "" : playerTileHTML(pick, 140);
   const carriedNote = got.carried ? escapeHtml(potdCarriedWords(got)) : "";
-  const relockNote = got.relocked
+  const relockNote = pick.posted_note || got.relocked
     || (pick.off_board
         ? "shown from the journal at the price it was locked at"
         : (pick.locked ? "locked earlier today — the board still agrees" : ""));
