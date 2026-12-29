@@ -587,6 +587,48 @@
       ${b.land_text ? `<p class="gr-note">${escapeHtml(b.land_text)}</p>` : ""}</div>`;
   }
 
+  /* THE SAFER VERSION OF A PARLAY (29 December 2026; engine/saferlines). The owner's research for the Giants at Lions game
+     asked for less of the same men than our report did: six of its seven legs came in, and every player-prop parlay of
+     ours lost. So under each two- and three-leg parlay stand the same men at easier numbers, all at one book, with how
+     often that lands and what it pays drawn beside ours. Shown, never posted: the record keeps it apart. SAFER_NOTE is
+     engine/saferlines.NOTE, said once under a game's parlays. */
+  const SAFER_NOTE = "A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays since mid-November it would have landed 51 times in 100 where ours landed 36, for about the same money, because it pays less. We track it apart from our record. What each pays is its legs multiplied: your book’s own price for the parlay is usually a little lower.";
+  function saferHTML(s) {
+    const legs = (s && s.legs) || [], ours = (s && s.ours) || {};
+    if (!legs.length) return "";
+    const pct = (p) => Math.round(Math.max(0, Math.min(1, Number(p) || 0)) * 100);
+    const row = (name, p, pays, cls) => `<p class="${cls}"><span>${name}</span><span class="gr-safer-bar" aria-hidden="true"><i style="width:${
+      pct(p)}%"></i></span><span><b>${pct(p)}%</b> to land</span><span>${pays ? `pays ${escapeHtml(pays)}` : ""}</span></p>`;
+    // Before the game each leg at the book's price now, as the parlay's own legs are; a number it lists no longer says so.
+    const price = (m) => (!CLOSED && m.gone ? `<span class="gr-safer-px gone">not listed now</span>`
+      : `<span class="gr-safer-px">${escapeHtml(oddsWords(!CLOSED && m.now ? m.now : m.odds))}</span>`);
+    return `<div class="gr-safer"><p class="gr-safer-head"><b>Safer version</b><span>${escapeHtml(s.book || "")}</span></p>
+      <ul>${legs.map((m) => `<li${m.moved ? "" : ' class="same"'}><span>${escapeHtml(m.pick || "")}</span>${price(m)}</li>`).join("")}</ul>
+      <div class="gr-safer-both">${row("Safer", s.joint, s.pays, "safe")}${
+        ours.joint ? row("As posted", ours.joint, ours.pays, "ours") : ""}</div></div>`;
+  }
+  //: …and once the game is over, whether it landed: each easier number against what the man really did ("" where a leg
+  //: has no number yet, or fewer than two of them played). ``bets``: the parlay's own legs; ``rs``: their results.
+  function saferEnd(s, bets, rs) {
+    const legs = (s && s.legs) || [];
+    if (!legs.length || legs.length !== bets.length) return "";
+    const live = [];
+    for (let i = 0; i < legs.length; i++) {
+      const r = rs[i] || {}, did = r.actual == null || r.actual === "" ? NaN : Number(r.actual);
+      if (!Number.isFinite(did)) {
+        if (r.status === "void") continue;
+        return "";
+      }
+      const over = ["OVER", "YES"].includes(String((bets[i] || {}).side || "").toUpperCase());
+      live.push({ hit: over ? did > Number(legs[i].line) : did < Number(legs[i].line), pick: legs[i].pick || "", did });
+    }
+    if (live.length < 2) return "";
+    const missed = live.filter((l) => !l.hit);
+    return `<p class="gr-safer-end ${missed.length ? "lost" : "won"}">${icon(missed.length ? "cross" : "check", 13)}<span><b>The safer version ${
+      missed.length ? "missed" : "landed"}</b>${missed.length ? `: ${escapeHtml(missed.map((l) => `${l.pick} (${l.did})`).join(", "))}`
+      : s.pays ? ` at ${escapeHtml(s.pays)}: ${escapeHtml(live.map((l) => l.pick).join(", "))}` : ""}</span></p>`;
+  }
+
   function block(b) {
     if (!b || !b.type) return "";
     if (b.type === "matchbars") return matchbars(b);
@@ -779,7 +821,7 @@
         if (!x) return "";
         const why = (t.legs || []).filter((l) => (l.why || []).length)
           .map((l) => `<div class="gr-parlay-sub">${escapeHtml(l.pick || "")}</div><ul class="gr-why">${items(l.why)}</ul>`).join("");
-        const more = `<details class="st-tix-more"><summary>How we built it</summary>${odds(t)}${t.cls
+        const more = `${saferEnd(t.safer, bets, x.legs || [])}<details class="st-tix-more"><summary>How we built it</summary>${odds(t)}${t.cls
           ? `<p class="gr-parlay-classwhy"><span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>${
             t.cls_why ? ` ${escapeHtml(t.cls_why)}` : ""}</p>` : ""}${why}${
           t.script ? `<p class="gr-parlay-script">${escapeHtml(t.script)}</p>` : ""}${
@@ -826,6 +868,7 @@
             l.bet ? resTag(l.bet) : ""}</span>
           ${legNewsHTML(news[i], "gr-leg-news")}${!CLOSED && l.now_gone ? `<p class="gr-parlay-gone">${escapeHtml(l.now_gone)}</p>` : ""}
           ${(l.why || []).length ? `<ul class="gr-why">${items(l.why)}</ul>` : ""}</li>`).join("")}</ol>
+        ${saferHTML(t.safer)}
         ${t.script ? `<p class="gr-parlay-script">${escapeHtml(t.script)}</p>` : ""}
         ${t.rule_note ? `<p class="gr-parlay-rule${t.td_rule ? " ok" : ""}">${escapeHtml(t.rule_note)}</p>` : ""}
         ${(t.links || []).length ? `<ul class="gr-list gr-parlay-links">${items(t.links)}</ul>` : ""}
@@ -893,6 +936,9 @@
             }
             if (t.script) out.push(`    ${t.script}`);
             if (t.rule_note) out.push(`    ${t.rule_note}`);
+            const s = t.safer; // engine/saferlines.text says the same in the box's copy
+            if (s && (s.legs || []).length) out.push(`    Safer version, ${Math.round(Number(s.joint || 0) * 100)}%: ${
+              s.legs.map((m) => `${m.pick} ${oddsWords(m.odds)}`).join(" + ")}. The legs multiplied pay ${s.pays} at ${s.book}`);
             backupLines(t).forEach((x) => out.push(`    Backup: ${x}`));
             (t.caveats || []).forEach((x) => out.push(`    Caveat: ${x}`));
           }
@@ -1352,6 +1398,8 @@
       title: name, price_line: price, script, links: t.links || [], caveats: t.caveats || [], ...rule, ...klass,
       // The least price the card says to take it at: the record grades a ticket at it (a settled ticket's units).
       take_dec: t.take_dec || null,
+      // …and its safer version beside it (engine/saferlines.words).
+      safer: t.safer && (t.safer.legs || []).length ? { ...t.safer, ours: { joint: t.joint, pays: t.naive_words } } : null,
       one_book: (t.one_book || {}).words || "", one_book_gone: !!(t.one_book || {}).gone, mains: t.mains || null,
       legs: (t.legs || []).map((l) => ({ pick: pickWords(l), player: l.player, team: l.team, headshot: l.headshot,
         price: [oddsWords(l.odds), l.book || ""].filter(Boolean).join(" "), ...nowWords(l), chance: l.p, why: l.why || [],
@@ -1399,11 +1447,13 @@
           + (g.twos_note ? `<p class="gr-note">${escapeHtml(g.twos_note)}</p>` : "")
         : g.twos_paper ? `<p class="gr-note">Two-leg parlays: on paper for now, built and graded but not posted.</p>`
         : g.twos_note ? `<p class="gr-note">No two-leg parlay: ${escapeHtml(g.twos_note)}</p>` : "";
+      const easier = [...(g.threes || []), ...(g.twos || [])].some((t) => t.safer && (t.safer.legs || []).length);
       // The three-leg tickets first, then the two-leg ones, then the scorer pairs.
       return `${(g.threes || []).length ? block({ type: "parlays", items: g.threes.map((t, i, all) => card(t, no(all, t), "three", sport)) })
           + (g.threes_note ? `<p class="gr-note">${escapeHtml(g.threes_note)}</p>` : "")
         : g.threes_paper ? `<p class="gr-note">Three-leg parlays: on paper for now, built and graded but not posted.</p>`
-        : `<p class="gr-note">${escapeHtml(postNote(g) || "No three-leg ticket without a conflict in this game.")}</p>`}${twos}
+        : `<p class="gr-note">${escapeHtml(postNote(g) || "No three-leg ticket without a conflict in this game.")}</p>`}${twos}${
+          easier ? `<p class="gr-note">${escapeHtml(SAFER_NOTE)}</p>` : ""}
         ${(g.scorers || []).length ? (!CLOSED && g.td_outlook ? block(Object.assign({ sport }, g.td_outlook, { type: "tdline" })) : "")
           + block({ type: "parlays", items: g.scorers.map((t, i, all) => card(t, no(all, t), "scorers", sport)) }) : ""}${
           g.scorers_note ? `<p class="gr-note">${escapeHtml(g.scorers_note)}</p>` : ""}`;

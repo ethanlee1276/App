@@ -109,15 +109,19 @@
 .bp-line b { color: var(--text); }
 .bp-book.has { color: var(--good); }
 .bp-why { color: var(--text-dim); }
-/* Why this parlay, on a tap (28 December 2026). */
+/* Why this parlay, on a tap (28 December 2026), and its safer version (29 December; js/bestparlays.js bpWhyHTML, bpSaferHTML). */
 .bp-card:has(.bp-more-why) { cursor: pointer; }
-.bp-more-why { margin: 10px 0 2px; cursor: auto; font-size: var(--fs-sm); color: var(--text-dim); }
-.bp-more-why summary { padding: 8px 0; font-weight: 700; color: var(--gold); cursor: pointer; }
+.bp-more-why, .bp-safer { margin: 10px 0 2px; cursor: auto; font-size: var(--fs-sm); color: var(--text-dim); }
+.bp-safer + .bp-more-why { margin-top: 0; }
+.bp-more-why summary, .bp-safer summary { padding: 8px 0; font-weight: 700; color: var(--brand-2); cursor: pointer; }
 .bp-more-why h3 { margin: 12px 0 4px; font-size: var(--fs-md); color: var(--text); }
 .bp-more-why h4 { margin: 10px 0 2px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-dim); }
 .bp-more-why h4 b, .bp-more-why h4 span { color: var(--text); font-weight: 700; }
 .bp-more-why ul { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; }
-.bp-more-why p { margin: 4px 0; }
+.bp-more-why p, .bp-safer p { margin: 4px 0; }
+.bp-safer ul { margin: 2px 0 6px; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--text); }
+.bp-safer li { display: flex; justify-content: space-between; gap: 12px; }
+.bp-safer li span { flex: none; color: var(--text-mute); font-variant-numeric: tabular-nums; }
 /* A started ticket's legs, live (28 December 2026): the number so far on its line, green once in, red once missed. */
 .bp-live { grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--text-dim); }
 .bp-live:empty, .bp-stands:empty { display: none; }

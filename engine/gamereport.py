@@ -5657,6 +5657,7 @@ def sec_parlays(c: Ctx) -> dict | None:
     books post no scorer), each with its price to take it, the script it needs,
     its backups and caveats — and the record's word on same-game parlays."""
     from .gameparlays import card, numbered, scorer_split
+    from .saferlines import NOTE as SAFER_NOTE
     gp = _game_parlays(c)
     # A word over several; one alone is named by its own card (28 December: the same words twice, one under the other).
     over = lambda items, word: [_h(f"{word}s")] if len(items) > 1 else []    # noqa: E731
@@ -5694,6 +5695,9 @@ def sec_parlays(c: Ctx) -> dict | None:
             blocks.append(_p(gp["twos_note"]))
     elif gp.get("twos_note"):
         blocks.append(_p(f"No two-leg parlay: {gp['twos_note']}"))
+    # Under both: what a safer version is, and how the two have compared (engine/saferlines), once.
+    if any(x.get("safer") for x in threes + twos):
+        blocks.append({"type": "note", "text": SAFER_NOTE})
     duos, trios = scorer_split(gp.get("scorers"))
     # WHAT THE GAME'S TOTAL SAYS (29 December, gameparlays.td_outlook), above its touchdown parlays.
     outlook = gp.get("td_outlook")

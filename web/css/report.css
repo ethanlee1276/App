@@ -283,6 +283,30 @@
 .gr-parlay-p { font-size: .82em; font-weight: 600; color: var(--good); font-variant-numeric: tabular-nums; }
 .gr-parlay-r { font-size: .78em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
 .gr-person-pick { margin: 6px 0 0; font-size: .88em; font-weight: 600; }
+/* The safer version of a parlay (js/report.js saferHTML): the same men at easier numbers, then how often each lands and
+   what it pays, one bar over the other. A tint of its own, so it never reads as more legs of the parlay above it. */
+.gr-safer { margin: 10px 0 4px; padding: 9px 11px; border-radius: 8px; background: color-mix(in srgb, var(--good) 9%, transparent); }
+.gr-safer p { margin: 0; }
+.gr-safer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: var(--fs-xs); color: var(--text-mute); }
+.gr-safer-head b { font-size: var(--fs-sm); color: var(--text); }
+.gr-safer ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.gr-safer li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.gr-safer li.same { color: var(--text-mute); }
+.gr-safer-px { flex: none; font-size: var(--fs-xs); color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.gr-safer-px.gone { color: var(--warn); }
+.gr-safer-both { display: grid; grid-template-columns: max-content minmax(20px, 1fr) max-content max-content; gap: 4px 10px;
+  align-items: center; margin-top: 8px; font-size: var(--fs-xs); color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.gr-safer-both > p { display: contents; }
+.gr-safer-both b { color: var(--text); }
+.gr-safer-both .safe b { color: var(--good); }
+.gr-safer-bar { height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in oklab, var(--text) 10%, transparent); }
+.gr-safer-bar i { display: block; height: 100%; border-radius: inherit; background: color-mix(in oklab, var(--text) 38%, transparent); }
+.gr-safer-both .safe .gr-safer-bar i { background: var(--good); }
+/* …and on a finished game, whether it landed, under the parlay's own legs. */
+.gr-safer-end { display: flex; gap: 6px; margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-mute); }
+.gr-safer-end svg { flex: none; margin-top: 2px; }
+.gr-safer-end.won svg, .gr-safer-end.won b { color: var(--good); }
+.gr-safer-end.lost svg, .gr-safer-end.lost b { color: var(--bad); }
 .gr-parlay-script { margin: 8px 0 2px; font-size: .9em; }
 .gr-parlay-sub { margin: 8px 0 2px; font-size: .78em; text-transform: uppercase; letter-spacing: .04em;
   color: var(--text-mute); }

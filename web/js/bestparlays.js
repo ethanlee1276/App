@@ -276,6 +276,7 @@ function bpCardHTML(row, n, kind, sport) {
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
+    ${bpSaferHTML(t)}
     ${bpWhyHTML(t)}
     ${against.length ? `<p class="bp-why">${e.tier === "strong" ? "One check against it" : "Against it"}: ${escapeHtml(against.join("; "))}.</p>` : ""}
     <div class="bp-acts">${outs.length ? "" : `<span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
@@ -318,6 +319,18 @@ function bpWhyHTML(t) {
     ${together.length ? `<h3>Why they go together</h3>${list(together)}` : ""}
     ${risks.length ? `<h3>What could go wrong</h3>${list(risks)}` : ""}</details>`;
 }
+//: The same players at easier numbers, all at one book (29 December; engine/saferlines, js/report.js saferHTML), one line until
+//: a tap opens it (app.js foldKeys keeps it open): the list ranks what we posted, and this is not posted.
+function bpSaferHTML(t) {
+  const s = t.safer || {}, legs = s.legs || [];
+  if (!legs.length) return "";
+  const pays = (w) => `pays ${escapeHtml(String(w || "").replace("-", MINUS))}`; // the engine's words, in this page's minus sign
+  return `<details class="bp-safer">
+    <summary>Safer version: ${bpPct(s.joint)} to land, ${pays(s.pays)}</summary>
+    <ul>${legs.map((m) => `<li>${escapeHtml(m.pick || "")} <span>${m.gone ? "not listed now" : escapeHtml(bpOdds(m.now || m.odds))}</span></li>`).join("")}</ul>
+    <p>The same players at easier numbers, all at ${escapeHtml(s.book || "one book")}.${t.naive_words
+      ? ` The parlay above lands ${bpPct(t.joint)} of the time and ${pays(t.naive_words)}, its legs multiplied the same way.` : ""}</p></details>`;
+}
 function bpWhyBind(host) {
   host.querySelectorAll("[data-bp-why]").forEach((el) => {
     const card = el.closest(".bp-card"), key = el.dataset.bpWhy;
@@ -325,7 +338,7 @@ function bpWhyBind(host) {
     // A card already redrawn away says nothing: its late "toggle" would write over what the new one knows.
     el.addEventListener("toggle", () => { if (el.isConnected) keep(); });
     card.addEventListener("click", (e) => {
-      if (e.target.closest("button, a, summary, input, select, .bp-more-why, .bp-bet, .betit")) return;
+      if (e.target.closest("button, a, summary, input, select, details, .bp-bet, .betit")) return;
       if (String(window.getSelection ? window.getSelection() : "")) return;      // words being copied
       el.open = !el.open;
       keep();                                    // at the tap: "toggle" comes later, and a redraw can land before it

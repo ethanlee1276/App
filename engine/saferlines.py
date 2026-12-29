@@ -45,6 +45,14 @@ EASIER_HOLD = 1.03
 KINDS = ("threes", "twos")
 
 
+#: Said once under a game's parlays (gamereport.sec_parlays; js/report.js SAFER_NOTE is the same words). The replay is the
+#: one at the top of this file: 1,103 two-leg and 1,115 three-leg parlays that get one, 16 November to 28 December.
+NOTE = ("A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays "
+        "since mid-November it would have landed 51 times in 100 where ours landed 36, for about the same money, because "
+        "it pays less. We track it apart from our record. What each pays is its legs multiplied: your book’s own price "
+        "for the parlay is usually a little lower.")
+
+
 def on() -> bool:
     return os.environ.get(SWITCH, "on").strip().lower() not in ("off", "0", "no", "false")
 
