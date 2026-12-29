@@ -660,8 +660,9 @@ TOOLS = [
           "(the NFL's seeds and the clubs just outside, college football's twelve, the NBA's seeds and "
           "play-in with its Cup's groups, the NHL's division places and wild cards, the NCAA tournament's "
           "seeds), every club's chances (the playoffs, a bye, the play-in, the division, the title...), and "
-          "the games left that swing the race most. For playoff pictures, seeds, brackets, who is in, a "
-          "team's playoff or title chances.",
+          "the games left that swing the race most; once a playoff is under way, its results, who is out "
+          "and what is next. For playoff pictures, seeds, brackets, who is in or out, a team's playoff or "
+          "title chances.",
           {"sport": {"type": "string", "enum": sorted(set(RACE_FILES) | set(SEASON_RACE_FILES))},
            "team": {"type": "string", "description": "Optional: one club's chances."}}, "sport"),
     _tool("prediction_markets",
@@ -3105,6 +3106,55 @@ def _decided(d: dict, chances: dict):
     return said
 
 
+#: The rounds of a playoff under way, first to last, in words (the race pages' brackets), what its winner has won, and the
+#: chances that are facts by then.
+ROUND_WORDS = {"wild_card": "the Wild Card round", "first_round": "the first round", "divisional": "the divisional round",
+               "quarterfinals": "the quarterfinals", "championship": "the conference title game", "semifinals": "the semifinals",
+               "super_bowl": "the Super Bowl", "final": "the final"}
+RACE_WON = {"nfl": "the Super Bowl", "cfb": "the national championship", "nba": "the NBA Cup"}
+RACE_SETTLED = ("playoffs", "division", "bye", "seed", "advance", "group", "wildcard")
+
+
+def _bracket_games(x) -> list:
+    """Every game of a race page's bracket, wherever its league keeps them."""
+    if isinstance(x, dict):
+        if x.get("round") in ROUND_WORDS and "home" in x and "away" in x:
+            return [x]
+        x = list(x.values())
+    return [g for v in x for g in _bracket_games(v)] if isinstance(x, list) else []
+
+
+def _bracket_now(league: str, d: dict, name) -> tuple:
+    """A playoff under way (29 December 2026: with college football's first round played, Ask was handed the twelve seeds,
+    no result, nobody's chance and no word on who was out): ({its results, what is next, the champion}, {club: [how it
+    stands]}). Two empty ones until the bracket is set, and for the NCAA tournament, whose page keeps its games its own way."""
+    br = d.get("bracket") if isinstance(d.get("bracket"), dict) else {}
+    games = sorted(_bracket_games(br), key=lambda g: (list(ROUND_WORDS).index(g["round"]), str(g.get("date") or "9")))
+    if not br.get("set") or not games:
+        return {}, {}
+    lines = d.get("bracket_lines") if isinstance(d.get("bracket_lines"), dict) else {}
+    results, ahead, stands = [], [], {}
+    for g in games:
+        home, away, rnd = g.get("home"), g.get("away"), ROUND_WORDS[g["round"]]
+        if not g.get("done"):
+            for c in (home, away):
+                if c:
+                    stands.setdefault(c, [f"still in it, next in {rnd}"])
+            if home and away:
+                neutral = g.get("neutral") or g["round"] in ("super_bowl", "final")
+                ahead.append({"game": f"{name(away)} {'v' if neutral else 'at'} {name(home)}", "round": rnd, "date": g.get("date") or None,
+                              **({"home_win_chance": lines[g["id"]].get("p_home")} if isinstance(lines.get(g.get("id")), dict) else {})})
+            continue
+        won, lost = g["winner"], away if g["winner"] == home else home
+        score = f"{max(g['home_score'], g['away_score'])}-{min(g['home_score'], g['away_score'])}" + (" in overtime" if g.get("overtime") else "")
+        results.append(f"{name(won)} beat {name(lost)} {score} in {rnd}" + (f", {g['date']}" if g.get("date") else ""))
+        stands[lost] = [f"knocked out in {rnd} by {name(won)}, {score}"]
+    champion = br.get("champion")
+    if champion:
+        stands[champion] = [f"won {RACE_WON.get(league, 'it all')}"]
+    return {"results": results, "next": ahead, **({"champion": name(champion)} if champion else {})}, stands
+
+
 def _race_today(sport: str, d: dict, name) -> dict:
     """Who is in if it ended (or started) today, as the race page draws it."""
     t = d.get("today") or {}
@@ -3193,8 +3243,9 @@ def _season_race(league: str, team: str, data_dir) -> dict:
 
 def playoff_race(sport: str = "", team: str = "", data_dir=None, prefer: str = "") -> dict:
     """A league's race as its page draws it: who is in if it ended today, those just outside, every
-    club's chances from our simulation, and the games left that swing it most. The NBA's answer is
-    its playoff race with its Cup beside it."""
+    club's chances from our simulation, and the games left that swing it most; once the playoff is
+    under way, its results, who is out and what is next. The NBA's answer is its playoff race with
+    its Cup beside it."""
     known = set(RACE_FILES) | set(SEASON_RACE_FILES)
     league = sport if sport in known else (prefer if prefer in known else "")
     if not league:
@@ -3224,7 +3275,18 @@ def _event_race(league: str, team: str, data_dir) -> dict:
                       if isinstance(v, (int, float)) and k not in ("seed",)}
     out: dict = {"race": RACE_WORDS[league], "as_of": d.get("generated_at") or d.get("date"),
                  "simulations": d.get("sims"), "today": _race_today(league, d, name)}
-    said = _decided(d, chances)
+    now, stands = _bracket_now(league, d, name)
+    proved = _decided(d, chances)
+
+    def said(code: str) -> dict:
+        """What is certain about a club: what the race proved, and in a playoff under way where it stands."""
+        got = proved(code)
+        if not now:
+            return got
+        words = got.get("decided") if isinstance(got.get("decided"), list) else []
+        return {"decided": words + stands.get(code, []) or ["did not get in"]}
+    if now:
+        out["playoff_so_far"] = now
     if said(""):
         out["how_to_read"] = DECIDED_NOTE
     want = _codes_for(team, league) if team else set()
@@ -3233,8 +3295,13 @@ def _event_race(league: str, team: str, data_dir) -> dict:
         if not mine:
             return {**out, "found": False, "note": f"{team} is not in {RACE_WORDS[league]} race"}
         out["team"] = {name(c): {**pct(ch), **said(c)} for c, ch in mine.items()}
-    lead = RACE_LEAD[league]
-    top = sorted(chances.items(), key=lambda kv: -float((kv[1] or {}).get(lead) or 0))[:RACE_TEAMS]
+    lead, rows = RACE_LEAD[league], chances
+    if now:
+        # Under way, what is left to win is the title, and only a club still in it has a chance of it.
+        lead = "title" if league in ("nfl", "cfb") else lead
+        rows = {} if now.get("champion") else {c: {k: v for k, v in ch.items() if k not in RACE_SETTLED}
+                                               for c, ch in chances.items() if str((stands.get(c) or [""])[0]).startswith("still in it")}
+    top = sorted(rows.items(), key=lambda kv: -float((kv[1] or {}).get(lead) or 0))[:len(rows) if now else RACE_TEAMS]
     out["best_chances"] = [{"team": name(c), **pct(ch), **said(c)} for c, ch in top if (ch or {}).get(lead)]
     swing = [x for x in d.get("swing") or [] if isinstance(x, dict)][:RACE_SWING]
     if swing:
