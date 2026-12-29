@@ -233,6 +233,7 @@
     "lossaudit.py",
     "marketcensus.py",
     "tests/test_a_backs_easier_carries_are_bought_and_never_picked.py",
+    "tests/test_a_backup_can_play_and_wants_the_same_game.py",
     "tests/test_a_baseball_finals_box_is_read_after_the_last_out.py",
     "tests/test_a_baseball_report_knows_where_the_season_is.py",
     "tests/test_a_basketball_picks_reason_fits_the_bet.py",
