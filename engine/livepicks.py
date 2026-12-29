@@ -234,8 +234,12 @@ def _live_prob(bet, market, side, line, current, game, live, progress,
 
     if market == "outs" and current is not None and pitching:
         # A starter's outs (29 December 2026): no chance is worked out while he is in the game, and none is needed once
-        # he is out of it. He gets no more, so the bet is decided.
+        # he is out of it. He gets no more, so the bet is decided. With no outs yet, a man the box score does not list
+        # as pitching may be the one who has not taken the mound (the bottom of the first), so nothing is said; a
+        # number landed on exactly is a push, the grading's to call.
         still_in = name in pitching
+        if not still_in and (current <= 0 or current == line):
+            return None
         if out is not None:
             out["still_in"] = bool(still_in)
         return None if still_in else (1.0 if ((current > line) == (side != "UNDER")) else 0.0)

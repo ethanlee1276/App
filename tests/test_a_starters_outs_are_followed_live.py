@@ -54,6 +54,23 @@ def test_a_starter_still_pitching_has_no_chance_and_one_who_left_is_decided():
     assert _rows(17.5, "OVER", ids=(1, 2))["live_prob"] == 0.0
 
 
+def test_a_man_who_has_not_taken_the_mound_is_not_out_of_the_game():
+    """The bottom of the first is to come: the box score lists the other side's pitcher alone."""
+    game = {"home": "LAD", "away": "SF", "game_number": 1,
+            "live": {"state": "live", "period": "Top 1st", "home_score": 0, "away_score": 0,
+                     "situation": {"inning": 1, "half": "Top", "outs": 1}}}
+    box = {"teams": {"home": {"pitchers": [1], "players": {
+        "ID1": {"person": {"fullName": "Home Arm"}, "stats": {"pitching": {"strikeOuts": 1, "inningsPitched": "0.1"}}}}},
+        "away": {"pitchers": [], "players": {
+            "ID9": {"person": {"fullName": "Ace Arm"}, "stats": {"pitching": {"strikeOuts": 0, "inningsPitched": "0.0"}}}}}}}
+    for side in ("OVER", "UNDER"):
+        bet = {"player": "Ace Arm", "market": "outs", "side": side, "line": 17.5, "odds": -110, "stake_units": 0.5}
+        rec = {"player": "Ace Arm", "market": "outs", "market_label": "Outs Recorded", "team": "SF", "opponent": "LAD", "game_number": 0}
+        r = assemble_live_picks([bet], [rec], [game], parse_live_stats(box), pitching=current_pitchers(box))[0]
+        assert (r["status"], r["live_prob"]) == ("tracking", None), r
+    assert _rows(17.0, "OVER", ids=(1, 2))["live_prob"] is None, "a push is not a loss"
+
+
 def test_a_final_says_won_or_lost_at_once():
     assert _rows(17.5, "UNDER", "final", (1, 2))["status"] == "won_pending"
     assert _rows(17.5, "OVER", "final", (1, 2))["status"] == "lost_pending"
