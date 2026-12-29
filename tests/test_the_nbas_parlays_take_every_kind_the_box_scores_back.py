@@ -11,6 +11,7 @@ made-up game with ten men priced on five kinds of bet:
   * an over and an under may share a ticket, which then says it needs no special game; two teammates pulling one team's
     game two ways, and one man twice, still may not;
   * a ticket holds two legs of one kind only where there is nothing else as good;
+  * a thin game still ends with three and three, its two-leg parlays chosen around the three-leg ones that stand;
   * what a game posted stays; a night with no look, a game too thin, or a fault in the choosing posts what it would have.
 
     python3 tests/test_the_nbas_parlays_take_every_kind_the_box_scores_back.py
@@ -197,6 +198,84 @@ def test_what_it_cannot_do_posts_what_was_posted():
         finally:
             W.tickets = keep
     assert len(got["threes"]) >= min(3, sum(len(t) == 3 for t in whole)) and "wider parlays not chosen for NYK@BOS (IndexError" in said.getvalue(), said.getvalue()
+
+
+def _men(*rows):
+    """Bare legs: (man, team, market, side, line, price)."""
+    return [dict(player=w, team=t, opponent="NYK" if t == "BOS" else "BOS", market=m, side=s, line=n, odds=o, p=GP._dec(o) ** -1 / 1.045)
+            for w, t, m, s, n, o in rows]
+
+
+def test_a_thin_game_still_ends_with_three_and_three():
+    """A real night's shape (found on review, 29 December): four men, seven bets the look backs. Its three-leg parlays took
+    the legs its two-leg ones were made of, and the game posted one two-leg parlay where it had posted three."""
+    rows = [("Gia Stl", "BOS", "stl", "Under", 1.5, -250, True), ("Tam Reb", "NYK", "reb", "Over", 4.5, -240, True),
+            ("Tam Reb", "NYK", "reb", "Over", 5.5, -130, True), ("Rae All", "NYK", "stl", "Over", 0.5, -205, True),
+            ("Rae All", "NYK", "ast", "Over", 1.5, -235, True), ("Rae All", "NYK", "reb_ast", "Under", 5.5, -128, True),
+            ("Vee Stl", "NYK", "stl", "Under", 1.5, -220, True)]
+    with _wider(None):
+        off = _posted(_board(rows))
+    with _wider():
+        x = _posted(_board(rows))
+    assert len(x["threes"]) == 3 and len(x["twos"]) == 3, (_tickets(off), _tickets(x))
+    assert len({tuple(sorted(t)) for t in _tickets(x)}) == 6, "never one parlay twice"
+
+
+def test_the_two_leg_parlays_are_chosen_around_the_three_leg_ones_that_stand():
+    legs = _men(*[(f"M{i}", "BOS" if i % 2 else "NYK", m, s, n, -150 - 5 * i) for i, (m, s, n) in enumerate(
+        [("reb", "OVER", 5.5), ("ast", "OVER", 3.5), ("stl", "UNDER", 1.5), ("fg3m", "UNDER", 2.5), ("reb", "UNDER", 7.5),
+         ("ast", "UNDER", 6.5), ("reb_ast", "UNDER", 9.5), ("blk", "OVER", .5)])])
+    asked, was = [], W.tickets
+    stand = [{"legs": legs[a:a + 3]} for a in (0, 3, 5)]
+    made3, made2 = {"threes": list(stand)}, {"twos": []}
+
+    def spy(*a, **k):
+        asked.append((a[5], a[4]))
+        return {3: [], 2: []} if a[5] == (3,) else was(*a, **k)
+    W.tickets, look = spy, W.may_ride
+    W.may_ride = lambda *_a: True
+    try:
+        W.choose_wider({}, "nba", GAME, made3, made2, legs)
+    finally:
+        W.tickets, W.may_ride = was, look
+    assert made3["threes"] == stand, "none better: the game's own stand"
+    beside = next(h for n, h in asked if n == (2,))
+    assert beside[3] == [t["legs"] for t in stand], "chosen around the ones that stand"
+    uses = lambda l: sum(l["player"] == o["player"] for t in made3["threes"] + made2["twos"] for o in t["legs"])   # noqa: E731
+    assert len(made2["twos"]) == 3 and max(map(uses, legs)) <= GP.GAME_CAP_USES, [uses(l) for l in legs]
+
+
+def test_a_posted_parlay_is_still_there_after_the_choosing():
+    with _wider():
+        b = _board()
+        mine = [l for l in GP._board_legs(b, "nba") if l["player"] in ("Cal Reb", "Dee Ast")]
+        posted = GP.ticket("nba", mine, GAME)
+        made3, made2 = {"threes": []}, {"twos": [posted]}
+        W.choose_wider(b, "nba", GAME, made3, made2, GP._board_legs(b, "nba"), {GP.POSTED_TICKETS: {"twos": [posted]}})
+    assert made2["twos"][0] is posted and len(made2["twos"]) == 3 and len(made3["threes"]) == 3
+
+
+def test_what_costs_a_parlay_its_place():
+    """The mix, one cost at a time: equal legs, so the cost alone decides."""
+    six = _men(("A", "BOS", "reb", "OVER", 5.5, -200), ("B", "NYK", "reb", "OVER", 5.5, -200), ("C", "BOS", "ast", "OVER", 3.5, -200),
+               ("D", "NYK", "ast", "OVER", 3.5, -200), ("E", "BOS", "fg3m", "UNDER", 2.5, -200), ("F", "NYK", "stl", "UNDER", 1.5, -200))
+    got = W.tickets("nba", GAME, six, sizes=(2,))[2]
+    assert all(len({l["team"] for l in c}) == 2 for c in got), "both clubs, where it costs nothing"
+    assert len({l["player"] for c in got for l in c}) == 6, "a man again only when the others are used"
+    many = six + _men(("G", "BOS", "reb", "OVER", 6.5, -205), ("H", "NYK", "reb", "OVER", 6.5, -205), ("I", "BOS", "reb", "OVER", 7.5, -205))
+    kinds = [W.kind(l) for c in W.tickets("nba", GAME, many, sizes=(2,))[2] for l in c]
+    assert max(kinds.count(k) for k in kinds) <= 2 and len(set(kinds)) >= 4, kinds
+    pair = {"A", "C"}
+    first = W.tickets("nba", GAME, six, books=lambda t: 0 if {l["player"] for l in t["legs"]} == pair else 1, sizes=(2,))[2][0]
+    assert {l["player"] for l in first} == pair, "what one book prices whole comes first"
+    long = [dict(l, p=.3) for l in six]
+    assert W.tickets("nba", GAME, long, sizes=(2,)) == {3: [], 2: []}, "nothing under the game parlays' own lowest chance"
+    old, look = W.backed, dict(player="A", market="reb", side="OVER")
+    W.backed = lambda *_a: True
+    try:
+        assert W.may_ride({}, look) and not W.may_ride({}, dict(look, _unlisted=True)), "no book lists it: no new parlay takes it"
+    finally:
+        W.backed = old
 
 
 def test_the_hooks_are_two_marked_lines():

@@ -33,6 +33,16 @@ or take 3.3, up in both halves); the kinds let back in are level. So this is var
 not a new edge. With the look's votes shuffled among the same day's bets on the same market and side, 40 times, it made
 -37 on average and +57 at best.
 
+READ AGAIN BY A SECOND READER the same day, with his own walk of the box scores, his own list of priced bets and this
+site's own build, switch off and on:
+  * at any book: off 1,360 at 33.9% against 31.5%, +84; on 1,642 at 34.0% against 31.9%, +79 (+55, then +24). Level: the
+    +56 above was one draw of the same luck. Two-leg tickets +80, three-leg ones -1;
+  * at FanDuel's and DraftKings' prices alone, as the site bets now: off 1,012, +28; on 1,362, +107 (+83, then +23);
+  * where the look is not told who sits out that night: off +28, on -11;
+  * every ticket each pool could make, averaged a game, so nothing hangs on which were chosen: 10.0 points a ticket better
+    than off (give or take 4.7), all of it the points overs left off (9.3, give or take 3.8);
+  * votes shuffled 27 times: -63 on average, +53 at best.
+
 NEVER FEWER PARLAYS. Where this leaves a place empty, the game's own next ticket takes it, and a night with no look, or
 a game it cannot fill at all, posts what it would have posted.
 
@@ -73,6 +83,8 @@ PRICE = .5
 #: The likeliest legs a game's tickets are made from (gameparlays.MAX_POOL's job), a man's parlays in a game, and how
 #: many of the game's tickets one leg rides before the last step (gameparlays.GAME_CAP_USES).
 POOL, MEN = 14, 3
+#: The step for a place nothing else fills: a leg on as many of the six as it takes, never the same ticket twice.
+EMPTY = ((4, 1), (6, 1), (6, 2))
 
 
 def on(sport: str) -> bool:
@@ -123,9 +135,12 @@ def _need(leg: dict) -> float:
     return -o / (100. - o) if o < 0 else 100. / (100. + o)
 
 
-def tickets(sport: str, game: dict, legs: list, books=None, held: dict | None = None) -> dict:
-    """{3: [legs, ...], 2: [legs, ...]}: up to three of each, best first. ``held``: the game's posted tickets, {3: ...,
-    2: ...}, which take their places first and count against what the rest may repeat."""
+def tickets(sport: str, game: dict, legs: list, books=None, held: dict | None = None, sizes=(3, 2), steps=None) -> dict:
+    """{3: [legs, ...], 2: [legs, ...]}: up to three of each, best first. ``held``: the game's tickets already standing,
+    {3: ..., 2: ...}, which take their places first and count against what the rest may repeat. ``sizes``: the ones to
+    choose. ``steps``: how many tickets a leg may ride and how many legs two tickets of a size may share, tightest first.
+    A leg is its man, market and side: his next line up is the same bet (gameparlays._cap_key), so no two tickets differ
+    by a line alone."""
     from .. import gameparlays as G
     pool = sorted(legs, key=lambda l: (-_need(l), str(l.get("player") or "")))[:POOL]
     worth = {id(l): PRICE * log(_need(l)) for l in pool}
@@ -139,12 +154,12 @@ def tickets(sport: str, game: dict, legs: list, books=None, held: dict | None = 
     def took(size, c):
         out[size].append(list(c))
         for l in c:
-            for d, k in ((uses, G._leg_id(l)), (men, l.get("player")), (kinds, kind(l))):
+            for d, k in ((uses, G._cap_key(l)), (men, l.get("player")), (kinds, kind(l))):
                 d[k] = d.get(k, 0) + 1
     for size in (3, 2):
         for t in (held or {}).get(size) or []:
             took(size, t)
-    for size in (3, 2):
+    for size in sizes:
         low = G._size_spec(size, sport)["long"]
         cands = []
         for c in itertools.combinations(pool, size):
@@ -158,17 +173,17 @@ def tickets(sport: str, game: dict, legs: list, books=None, held: dict | None = 
             ks = [kind(l) for l in c]
             base = (sum(worth[id(l)] for l in c) - TWIN * (size - len(set(ks)))
                     - (CLUB if len({l.get("team") for l in c}) == 1 else 0.))
-            cands.append((rank({"legs": list(c)}), base, c, {G._leg_id(l) for l in c}, ks))
+            cands.append((rank({"legs": list(c)}), base, c, {G._cap_key(l) for l in c}, ks))
         # A leg on two of the game's six, and two tickets of a size one leg in common at most; then more in common; then,
         # for a place still empty, a leg on three (gameparlays.GAME_CAP_USES, LAST_USES).
-        for most, common in ((G.GAME_CAP_USES, 1), (G.GAME_CAP_USES, size - 1), (G.LAST_USES, size - 1)):
+        for most, common in steps or ((G.GAME_CAP_USES, 1), (G.GAME_CAP_USES, size - 1), (G.LAST_USES, size - 1)):
             while len(out[size]) < 3:
                 best = None
                 for br, base, c, ids, ks in cands:
                     if any(uses.get(i, 0) >= most for i in ids) or any(men.get(l.get("player"), 0) >= MEN + most - 2 for l in c):
                         continue
-                    if any(len(ids & {G._leg_id(l) for l in o}) > common for o in out[size]) or (
-                            size == 2 and most < G.LAST_USES and any(ids <= {G._leg_id(l) for l in o} for o in out[3])):
+                    if any(len(ids & {G._cap_key(l) for l in o}) > common for o in out[size]) or (
+                            size == 2 and most < G.LAST_USES and any(ids <= {G._cap_key(l) for l in o} for o in out[3])):
                         continue
                     s = (-br, base - SAME * sum(kinds.get(k, 0) for k in ks)
                          - MAN * sum(men.get(l.get("player"), 0) for l in c))
@@ -212,20 +227,33 @@ def choose_wider(board: dict, sport: str, game: dict, made3: dict, made2: dict |
         full = (posted or {}).get(G.POSTED_TICKETS) or {}
         spots = {3: (made3, "threes"), 2: (made2, "twos")}
         held = {n: [t["legs"] for t in full.get(k) or [] if len(t.get("legs") or []) == n] for n, (_m, k) in spots.items()}
-        got, placed = tickets(sport, game, pool, books, held), 0
+        placed = 0
         for n, (made, key) in spots.items():
             if not made:
                 continue
-            was = list(made.get(key) or [])
+            seats, was = G.places(key, sport), list(made.get(key) or [])
             stands = [t for t in was if any(G.ident(t) == G.ident({"legs": h}) for h in held[n])]
-            new = [t for t in (_ticket(sport, game, c, pool) for c in got[n][len(held[n]):]) if t]
-            mine = (stands + new)[:G.places(key, sport)]
+            # THE TWO-LEG TICKETS ARE CHOSEN AROUND THE THREE-LEG ONES THAT STAND, not the ones first thought of: a place
+            # the game's own ticket took back counts too, or one leg rode five of the six (found on review, 29 December).
+            beside = {3: held[3], 2: held[2]} if n == 3 else {3: [t["legs"] for t in made3.get("threes") or []], 2: held[2]}
+            got = tickets(sport, game, pool, books, beside, (n,))[n][len(held[n]):]
+            new = [t for t in (_ticket(sport, game, c, pool) for c in got) if t]
+            mine = (stands + new)[:seats]
             for most in (G.MAX_USES, G.LAST_USES):
                 for t in was:
-                    if len(mine) < min(len(was), G.places(key, sport)) and G.ident(t) not in {G.ident(o) for o in mine} \
+                    if len(mine) < min(len(was), seats) and G.ident(t) not in {G.ident(o) for o in mine} \
                             and G._fits_beside(mine, t, most):
                         mine.append(t)
-            if not new or len(mine) < min(len(was), G.places(key, sport)):
+            # ALWAYS THREE: a thin game still short takes its own legs once more, whatever they ride already (EMPTY). With
+            # the unders back a game's three-leg tickets can use up what its two-leg ones were made of: 2 games of about
+            # 270 since 16 November posted fewer two-leg tickets with the switch on than off.
+            for c in tickets(sport, game, pool, books, {**beside, n: [t["legs"] for t in mine]}, (n,), EMPTY)[n][len(mine):] \
+                    if len(mine) < seats and G.always_three_on() else ():
+                t = _ticket(sport, game, c, pool)
+                if t:
+                    new.append(t)
+                    mine.append(t)
+            if not new or len(mine) < min(len(was), seats):
                 continue
             made[key] = mine
             fills = [t.get("fill") for t in mine]
