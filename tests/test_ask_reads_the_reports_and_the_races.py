@@ -327,6 +327,14 @@ def test_a_playoff_under_way_brings_its_results_who_is_out_and_what_is_next():
         assert list(AB.playoff_race("nfl", "DET")["team"].values())[0]["decided"] == ["out of the playoffs"]
         assert json.loads(AB.fit(out))["playoff_so_far"] == out["playoff_so_far"], "it fits in one answer whole"
 
+        # After two Wild Card games Chicago is sure of a home game, and Los Angeles, a 5 seed, of nothing but its place: the
+        # lowest seed left goes to the 1 seed. Until 29 December 2026 the Rams were in no list at all, as if they had lost.
+        d["nfl_race.json"] = NFL_PLAYOFFS._at(2025, 2, sims=500)
+        out = AB.playoff_race("nfl", "LA")
+        assert {"LA", "CHI"} < {x["team"] for x in out["best_chances"]} and len(out["best_chances"]) == 12, out["best_chances"]
+        assert not {"CAR", "GB"} & {x["team"] for x in out["best_chances"]}, "the two that lost are out"
+        assert list(out["team"].values())[0]["decided"][-1] == "still in it, its next opponent not known yet", out["team"]
+
         d["nfl_race.json"] = NFL_PLAYOFFS._at(2025, 13, sims=1)
         out = AB.playoff_race("nfl", "SEA")
         assert out["playoff_so_far"]["champion"] == "SEA" and out["best_chances"] == [] and out["playoff_so_far"]["next"] == []

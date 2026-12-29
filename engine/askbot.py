@@ -3149,6 +3149,9 @@ def _bracket_now(league: str, d: dict, name) -> tuple:
         score = f"{max(g['home_score'], g['away_score'])}-{min(g['home_score'], g['away_score'])}" + (" in overtime" if g.get("overtime") else "")
         results.append(f"{name(won)} beat {name(lost)} {score} in {rnd}" + (f", {g['date']}" if g.get("date") else ""))
         stands[lost] = [f"knocked out in {rnd} by {name(won)}, {score}"]
+    for g in games:                                          # won, and its next opponent waits on the other results (the NFL reseeds)
+        if g.get("done"):
+            stands.setdefault(g["winner"], ["still in it, its next opponent not known yet"])
     champion = br.get("champion")
     if champion:
         stands[champion] = [f"won {RACE_WON.get(league, 'it all')}"]
