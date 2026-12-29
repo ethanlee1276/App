@@ -1629,6 +1629,15 @@ def main() -> None:
             print(f"  Second look: {len(_look.get('men') or {})} men read from the box scores"
                   + (f" (⚠️ {_look['error']})" if _look.get("error") else ""))
             _clock.lap("history + rosters + injuries", "second look", _ht)
+        # …AND COLLEGE'S (engine/cbbsecondlook, 29 December 2026): off until its replay says it helps (QB_CBB_LOOK).
+        elif args.league == "cbb":
+            from engine import cbbsecondlook as _second
+            if _second.on():
+                out[_second.KEY] = _look = _second.build(conn, args.date, games, injuries, OUT_STATUSES)
+                out["availability"]["second_look"] = {
+                    "men": len(_look.get("men") or {}), **({"error": _look["error"]} if _look.get("error") else {})}
+                print(f"  Second look: {len(_look.get('men') or {})} men read from the box scores"
+                      + (f" (⚠️ {_look['error']})" if _look.get("error") else ""))
         # An unreadable feed prints as a warning (⚠️), so the journal hears
         # about it once (launch._keep_build_log) instead of never.
         print((f"Rosters: {len(roster)} player(s) placed by the clubs' current rosters"
