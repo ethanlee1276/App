@@ -811,7 +811,7 @@ def nhl_lines(c: Ctx) -> dict | None:
     how settled each is, and who they are built without. A shooter's line is
     his ice time and his linemates; a top-six man out moves somebody up."""
     lines = (c.result.get("lines") or {})
-    blocks = []
+    blocks, unit = [], False
     for t in c.teams:
         tl = lines.get(t) or {}
         items = []
@@ -825,7 +825,11 @@ def nhl_lines(c: Ctx) -> dict | None:
                          + (f" (together for {_pct(tog)} of their ice lately)" if tog else ""))
         out = [str(i.get("player")) for i in (_goalie(c, t).get("injuries") or [])
                if isinstance(i, dict) and i.get("player")
-               and str(i.get("status") or "").strip().lower() in NHL_OUT]
+               and str(i.get("status") or "").strip().lower() in NHL_OUT and not i.get("goalie")]
+        first = [str(x) for x in _goalie(c, t).get("pp_first") or []]
+        if first and items:
+            items.append(f"First power play: {_join(first)}")
+            unit = True
         if out and items:
             items.append(f"Built without {_join(out)} (out): whoever takes their "
                          f"shifts gets more ice time")
@@ -836,7 +840,9 @@ def nhl_lines(c: Ctx) -> dict | None:
     n = max((int((lines.get(t) or {}).get("games") or 0) for t in c.teams), default=0)
     blocks.append({"type": "note", "text": _sentence(
         f"From the shift charts of each team's last {n} games" if n else "From the shift charts of each team's "
-        "newest games") + " The newest games count most; the morning skate can still change them."})
+        "newest games") + " The newest games count most; the morning skate can still change them."
+        + (" The first power play is read off who scores and shoots on it lately: about four of the five are right on a "
+           "night." if unit else "")})
     return _section("lines", "The lines", blocks)
 
 

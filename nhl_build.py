@@ -1024,6 +1024,7 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     # keeps his number and his picks are held (likely.admissible).
     injuries = nhl_injuries() if injuries is None else injuries
     ruled_out = {n for n, i in injuries.items() if str(i.get("status") or "").strip().lower() in OUT_STATUSES}
+    _nets = {n for n, p in players.items() if p.get("position") == "G"}
     players = {n: p for n, p in players.items() if n not in ruled_out}
     _pt = _clock.lap("board", "injuries", _pt)
     # REST AND TRAVEL FOR EACH GAME'S REPORT (8 December 2026): basketball's schedule spots (engine/nba/schedspots)
@@ -1165,7 +1166,8 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     inj_by_team: dict = {}
     for n, i in injuries.items():
         inj_by_team.setdefault(i.get("team") or "", []).append({"player": n, "status": i["status"],
-                                                                "injury": i.get("injury") or ""})
+                                                                "injury": i.get("injury") or "",
+                                                                **({"goalie": True} if n in _nets else {})})
     bets = []
     for g in slate.games:
         bets.extend(game_bets(g, teams, ctx, league))
