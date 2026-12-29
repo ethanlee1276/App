@@ -2003,6 +2003,12 @@ function keysHold(keep, first) {
     if (back && from) from.focus({ preventScroll: true });
   };
 }
+/* A SHEET GOES WHEN ITS PAGE DOES (29 December 2026): Back with Bet it, a player's card, his fantasy card, his log or his
+   charts open drew the page before UNDER the sheet, held still. tests/test_back_takes_an_open_sheet_with_it.py. */
+function sheetsDown() {
+  betItClose(); closePeek(); closeFfDossier();
+  document.querySelectorAll("#gl-overlay.open .gl-x, #cc-overlay.open .cc-x").forEach((x) => x.click());
+}
 /* The button sits on cards that are themselves doors to the pick: a tap
    on it must not also open the card. Capture on window, so it runs
    before any card's own listener. A tap on a tile lets the new tab open
@@ -23371,6 +23377,7 @@ var _hashWas = typeof location === "undefined" ? "" : location.hash;
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("popstate", () => { _backNavAt = Date.now(); _routerNavAt = Date.now();
     const at = _backNavAt, moved = location.hash !== _hashWas;
+    if (moved && typeof sheetsDown === "function") sheetsDown();   // first: the page is left at its own height, not a locked one's
     _hashWas = location.hash;
     if (moved) setTimeout(() => { if (_hashSeenAt < at) window.dispatchEvent(new HashChangeEvent("hashchange")); }, 60);
   });
