@@ -227,6 +227,11 @@ def test_no_new_whole_body_swallower_arrives_unnoticed():
         # set as posted before its report (<error>)" into the build's log, which no
         # quiet build does.
         "as_posted",
+        # THE NBA'S PARLAYS FROM EVERY KIND THE BOX SCORES BACK (engine/nba/wider.choose_wider,
+        # 29 December 2026): 0 is also a night with no second look or a game too thin, so a
+        # failure prints "the NBA's wider parlays not chosen for <game> (<error>): posted as
+        # without them", which no quiet build does; the game's own parlays stand either way.
+        "choose_wider",
         # A REPORT'S PICKS ON THEIR POST TIME (engine/gamereport.picks_timeline, step ABQ,
         # 2026-11-22), caught by this sweep the hour it was written: on a fault the sections
         # stand as this build made them (the picks as before the step, never a blank report),

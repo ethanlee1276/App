@@ -110,6 +110,8 @@ import itertools
 import os
 import re
 
+from .nba import wider as _nba_wider
+
 #: The leagues this runs for: every board with player props.
 SPORTS = ("nfl", "cfb", "nba", "cbb", "wnba", "nhl", "mlb")
 #: THREE THREE-LEG PLAYER-PROP PARLAYS AND THREE TWO-LEG SCORER PARLAYS A GAME
@@ -1380,7 +1382,8 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
             if weather_leg(sport, leg, wx):
                 continue
             # KEPT OFF PARLAYS BY THEIR RULES (`off_parlays`, v3.1).
-            if off_parlays(sport, leg, reads, lead, scrambles):
+            if off_parlays(sport, leg, reads, lead, scrambles) \
+                    and not (look and _nba_wider.rides(sport, leg, look)):       # NBA WIDER HOOK 1 of 2 (engine/nba/wider)
                 continue
             # …NOR ONE OUR OWN BOARD ARGUES WITH (`argued_leg`, 28 December 2026).
             if argued and argued_leg(leg, argued):
@@ -1837,7 +1840,8 @@ def why_lines(leg: dict, row: dict | None, read: dict | None, n: int = WHY_N) ->
         said += [x for x in reasons if x.startswith("Team implied")]
     else:
         if read:
-            said += [str(x) for x in ((read.get("pro") if up else read.get("con")) or [])]
+            from .nba.legwords import own                    # a basketball bet's reasons are about its own stat
+            said += [str(x) for x in own(leg.get("market"), read.get("pro") if up else read.get("con"))]
         said += reasons
     out, seen = [], set()
     for x in said:
@@ -5343,6 +5347,8 @@ def from_report(board: dict, sport: str, game: dict, picks: list, now=None, deep
                        prior_uses=_cap_prior(board, game, sp, made["threes"])) if sp in TWO_SPORTS else None
     if wide:
         likeliest_first(sp, game, made, made2, legs + extra + last, picked, kept, books)
+    if _nba_wider.on(sp):                                                         # NBA WIDER HOOK 2 of 2 (engine/nba/wider)
+        _nba_wider.choose_wider(board, sp, game, made, made2, mine, kept, books)
     chosen, n_threes, n_pool = made["threes"], made["threes_fit"], made["pool"]
     mark_deep(chosen, deep)
     x["threes"] = chosen
