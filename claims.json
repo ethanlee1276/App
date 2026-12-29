@@ -197,7 +197,10 @@
   ],
   "claude/safer-lines": [
     "engine/saferlines.py",
-    "tests/test_a_parlay_has_a_safer_version.py"
+    "engine/scriptodds.py",
+    "tests/test_a_parlay_has_a_safer_version.py",
+    "tests/test_how_a_pick_holds_up_in_each_kind_of_game.py",
+    "tests/test_the_pages_show_a_parlays_safer_version.py"
   ],
   "claude/site-page-fixes": [
     "deploy/Caddyfile",
