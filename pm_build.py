@@ -370,7 +370,7 @@ def main() -> None:
     # big trades are a few per hour, and the tape accumulates them.
     tape = pm.recent_tape(conn)
     _lap("recent tape")
-    history = pm.wallet_history(conn, wallets=[t["wallet"] for t in tape])
+    history = pm.wallet_history(conn, wallets=pm.feed_wallets(tape))
     _lap("wallet history")
     # The names looked up as the page asks for them, and the tape's two
     # totals kept running between builds (engine/predmarket.WalletNames,
@@ -464,7 +464,10 @@ def main() -> None:
     except _OverBudget:
         top_traders, traders_note = last["top_traders"], last.get("traders_note", "")
     except (DataUnavailable, ValueError) as exc:
-        ranked = sorted(history.items(), key=lambda kv: -kv[1]["usd"])[:10]
+        # Every wallet of the day is ranked here, so here every wallet's history is read (`history` holds the few the
+        # feed scores).
+        everyone = pm.wallet_history(conn, wallets=[t["wallet"] for t in tape])
+        ranked = sorted(everyone.items(), key=lambda kv: -kv[1]["usd"])[:10]
         top_traders = pm.build_top_traders(
             [{"wallet": w, "name": names.get(w, ""), "pnl": 0.0}
              for w, _ in ranked], {})
