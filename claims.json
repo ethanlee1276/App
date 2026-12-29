@@ -335,6 +335,7 @@
     "tests/test_the_record_works_out_each_picks_close_once.py",
     "tests/test_the_report_says_it_in_a_members_words.py",
     "tests/test_the_report_says_what_it_left_off_and_why.py",
+    "tests/test_the_report_says_which_scorers_it_left_off.py",
     "tests/test_the_reports_read_in_plain_words.py",
     "tests/test_touchdown_parlays_follow_the_game_total.py",
     "tests/test_where_the_season_is_in_one_place.py",
