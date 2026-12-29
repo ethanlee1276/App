@@ -274,6 +274,22 @@ def test_from_selection_sunday_the_college_page_is_the_bracket():
     assert "our line School" not in _render("ncaaHTML", gate.redact(d, "ncaa_race.json"))
 
 
+def test_a_list_that_opens_ends_in_the_arrow_that_says_so():
+    """Every fold on a race page but a club's own row in a table: the college conferences had the arrow; "Every other
+    school with a chance (31)" and the Cup's "Group games left, at our price" read as plain words (29 December 2026)."""
+    cfp, cup = _fixtures()
+    seen = set()
+    for fn, payload in (("cfpHTML", cfp), ("cupHTML", cup), ("ncaaHTML", _ncaa()), ("nflHTML", _nfl())):
+        for names, said in re.findall(r'<details class="([^"]+)"[^>]*>\s*<summary[^>]*>(.*?)</summary>', _render(fn, payload), re.S):
+            if names.split()[0] != "rc-team":
+                assert '<i class="rc-caret" aria-hidden="true"></i>' in said, (fn, said)
+                seen.add(names.split()[-1])
+    assert seen == {"rc-conf", "rc-more", "rc-left"}, seen
+    css = (WEB / "css" / "race.css").read_text()
+    turned = next(line for line in css.splitlines() if "rotate(180deg)" in line)
+    assert all(f".{name}[open]" in turned for name in seen), ("and it turns when the list is open", turned)
+
+
 def test_before_group_play_no_one_leads_the_cup():
     """At 0-0 the order is our rating's; the night before group play the
     page tagged a leader in every group and a wild-card holder anyway."""

@@ -64,14 +64,17 @@
 .rc-conf-w { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; letter-spacing: 0; text-transform: none; grid-column: 2; }
 .rc-conf-w b { overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 .rc-conf-w small { flex: none; color: var(--text-mute); font-size: var(--fs-xs); font-weight: 600; }
-.rc-caret { grid-column: 3; width: 12px; height: 12px; background: var(--text-mute); clip-path: polygon(0 33%, 13% 20%, 50% 57%, 87% 20%, 100% 33%, 50% 83%); }
-.rc-conf[open] .rc-caret { transform: rotate(180deg); }
+.rc-caret { flex: none; grid-column: 3; width: 12px; height: 12px; background: var(--text-mute); clip-path: polygon(0 33%, 13% 20%, 50% 57%, 87% 20%, 100% 33%, 50% 83%); }
+.rc-conf[open] .rc-caret, .rc-more[open] > summary .rc-caret, .rc-left[open] > summary .rc-caret { transform: rotate(180deg); }
+/* A list that opens is a row to press, with the arrow at its end (29 December 2026: two of them read as plain words). */
+.rc-more > summary, .rc-left > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .rc-duo.rc-folds { gap: 8px 12px; align-items: start; }
 .rc-conf-h { padding: 10px 14px 8px; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   color: var(--text); background: var(--panel-2); }
 .rc-row.rc-crow { grid-auto-columns: 54px; }
 .rc-tie { margin-top: 12px; }
-.rc-left { padding: 8px 14px 12px; }
+.rc-left { padding: 0 14px; }
+.rc-left[open] { padding-bottom: 12px; }
 .rc-left > summary { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700; }
 .rc-left .rc-game { margin: 6px 6px 0 0; }
 .rc-tb { margin: 8px 0 0; padding-left: 20px; color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-snug); }
@@ -782,6 +785,7 @@ i.rc-bk-seed { font-style: normal; }
   .rc-stage .rc-bk-pair::after, .rc-bk-live .rc-bk-c::before { animation: rcDown var(--dur-base) var(--ease-out) 380ms backwards; }
   .rc-stage .rc-cup-art { animation: rcLand var(--dur-slow) var(--ease-out) 300ms backwards; }
   .rc-bar > i { transition: transform var(--dur-slow) var(--ease-out); }
+  .rc-caret { transition: transform var(--dur-base) var(--ease-out); }
   .rc-asleep .rc-bar > i { transform: scaleX(0); }
   .rc-seeds > i::before { transition: opacity var(--dur-slow) var(--ease-out); }
   .rc-asleep .rc-seeds > i::before { opacity: 0; }

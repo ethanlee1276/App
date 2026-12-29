@@ -1288,7 +1288,7 @@ function cupGroupHTML(name, rows, d, locked) {
       <span class="rc-p rc-pd ${r.pd > 0 ? "pos" : r.pd < 0 ? "neg" : ""}">${r.pd > 0 ? "+" : ""}${r.pd}</span>
       <span class="rc-p">${r.pf}</span>${over ? "" : `<span class="rc-p">${r.left}</span>`}
       ${locked || over ? "" : `<span class="rc-p rc-lead">${rcPct((ch[r.team] || {}).advance)}</span>`}</div>`).join("")}
-    ${!locked && left.length ? `<details class="rc-left"><summary>Group games left, at our price</summary>
+    ${!locked && left.length ? `<details class="rc-left"><summary>Group games left, at our price<i class="rc-caret" aria-hidden="true"></i></summary>
       ${left.sort((x, y) => (x.date < y.date ? -1 : 1)).map((g) => `<span class="rc-game">${escapeHtml(rcDay(g.date))} ·
         ${escapeHtml(teamNameIn("nba", g.opp))} at ${escapeHtml(teamNameIn("nba", g.team))}
         <b class="${g.p >= 0.5 ? "pos" : "neg"}">${escapeHtml(teamNameIn("nba", g.team))} ${rcPct(g.p)}</b>
@@ -1513,7 +1513,7 @@ function ncTeamsHTML(d) {
       <div class="rc-duo rc-halves">${[shown.slice(0, Math.ceil(shown.length / 2)), shown.slice(Math.ceil(shown.length / 2))].map((list, i) => (list.length ? `<div class="rc-card rc-flush rc-race rc-wake">
       <div class="rc-row rc-sr rc-head"><span>School</span><span>Field</span><span>Top 4</span><span>Final 4</span><span>Title</span></div>
       ${list.map(one).join("")}</div>` : "")).join("")}</div>
-      ${rest.length ? `<details class="rc-card rc-flush rc-more"><summary>Every other school with a chance (${rest.length})</summary>
+      ${rest.length ? `<details class="rc-card rc-flush rc-more"><summary>Every other school with a chance (${rest.length})<i class="rc-caret" aria-hidden="true"></i></summary>
         ${rest.map(one).join("")}</details>` : ""}</div>`;
 }
 
