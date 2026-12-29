@@ -214,7 +214,14 @@ def schedule_roof(row: dict) -> str:
     France read "dome" because the Saints' Superdome is one."""
     roof = _s(row, "roof")
     if _s(row, "location").lower() == "neutral":
-        from ..nflwx import venue_roof
+        from ..nflwx import abroad, host_of, venue_roof
+        if not abroad(_s(row, "gameday")):
+            # The Super Bowl's building, not the listed home team's: "outdoors" would hang a wind on a game in a dome.
+            from ..stadiums import STADIUMS
+            fixed = getattr(STADIUMS.get(host_of(_s(row, "stadium"))), "roof", "")
+            if fixed == "retractable":                          # all 8 under one since 2009 were with it shut
+                return "open" if roof == "open" else "closed"
+            return fixed or roof
         return venue_roof(_s(row, "stadium")) or roof
     return roof
 

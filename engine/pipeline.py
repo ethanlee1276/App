@@ -1047,7 +1047,7 @@ def _game_bets(games, config: RuleConfig) -> list[dict]:
             wp_home = nfl_win_prob(g.home_rating, g.away_rating, neutral=_neutral)
             ctx = [f"Power rating: {g.home} {g.home_rating:+.1f} vs {g.away} "
                    f"{g.away_rating:+.1f} net pts/game "
-                   + ("(neutral site abroad — no home field)" if _neutral else "(incl. home field)")]
+                   + ("(neutral site, no home field)" if _neutral else "(incl. home field)")]
             sharp_rec = None
             if g.sharp_home_ml and g.sharp_away_ml:
                 sharp_rec = price_moneyline_sharp(
@@ -1128,7 +1128,7 @@ def _game_bets(games, config: RuleConfig) -> list[dict]:
                 margin = game_margin("nfl", g.home_rating, g.away_rating,
                                      neutral=bool(getattr(g, "neutral_site", False)))
                 sctx = [f"Projected margin {margin:+.1f} pts (home)"
-                        + (" — neutral site abroad, no home field" if getattr(g, "neutral_site", False) else "")]
+                        + (" (neutral site, no home field)" if getattr(g, "neutral_site", False) else "")]
                 sharp_sp = None
                 if (g.sharp_spread and g.sharp_spread == g.spread
                         and g.sharp_spread_home_odds and g.sharp_spread_away_odds):
@@ -1745,8 +1745,17 @@ def venue_to_dict(g) -> dict:
     neutral site abroad (engine/nflwx.venue_coords knows the international
     venues) — the real one, named from the schedule, with what the trip
     means. Mexico City's altitude is a fact about the ball, so it is said."""
-    from .nflwx import venue_coords
+    from .nflwx import abroad, host_of, venue_coords
     venue = str(getattr(g, "venue", "") or "")
+    if getattr(g, "neutral_site", False) and venue and not abroad(getattr(g, "date", "")):
+        # THE SUPER BOWL'S OWN STADIUM, not the listed home team's: a San Francisco "home" game at SoFi read
+        # "Levi's Stadium, outdoors" with Levi's seats and year.
+        host = host_of(venue)
+        if host:
+            return dict(stadium_to_dict(host), name=venue)
+        return {"team": g.home, "name": venue, "roof": str(getattr(g, "roof", "") or ""),
+                "surface": str(getattr(g, "surface", "") or ""), "altitude_ft": 0, "capacity": None, "opened": None,
+                "plays": "A neutral site: neither team is at home."}
     if not (getattr(g, "neutral_site", False) and venue and venue_coords(venue)):
         return stadium_to_dict(g.home)
     high = any(w in venue.lower() for w in ("azteca", "banorte"))

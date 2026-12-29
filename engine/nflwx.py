@@ -167,6 +167,24 @@ def venue_roof(name: str) -> str | None:
     return "outdoors" if any(word in key for word in OPEN_AIR_ABROAD) else None
 
 
+def abroad(day) -> bool:
+    """Is a neutral-site game on this day (YYYY-MM-DD) played outside the country? In the season it always has been
+    (Rio, London, Munich ...). In January and February it is the Super Bowl, or a playoff game moved for a fire or a
+    storm, at one of the league's own stadiums: 19 of 19 since the 2009 season, none abroad. A day not known is read as the
+    season's."""
+    return str(day or "")[5:7] not in ("01", "02")
+
+
+def host_of(name: str) -> str:
+    """The club whose stadium the schedule names ("SoFi Stadium" -> LA), "" for a building that is not the league's."""
+    from .stadiums import STADIUMS
+    key = _venue_key(name)
+    if not key:
+        return ""
+    return next((t for t, s in STADIUMS.items() if _venue_key(s.name) == key), "") or (
+        "NO" if "superdome" in key else "")
+
+
 def attach(games, forecast=None) -> int:
     """Stamp a real forecast on every game we can honestly answer for.
 
@@ -193,8 +211,10 @@ def attach(games, forecast=None) -> int:
                                 measured=True)
             stamped += 1
             continue
-        coords = (venue_coords(getattr(g, "venue", "")) if getattr(g, "neutral_site", False)
-                  else coords_for(getattr(g, "home", "")))
+        # THE SUPER BOWL IS AT A STADIUM WE KNOW (`host_of`): an open one gets its forecast like any other game.
+        coords = ((venue_coords(getattr(g, "venue", "")) or (
+                       None if abroad(getattr(g, "date", "")) else coords_for(host_of(getattr(g, "venue", "")))))
+                  if getattr(g, "neutral_site", False) else coords_for(getattr(g, "home", "")))
         if not coords:
             continue
         when = getattr(g, "kickoff", "") or ""

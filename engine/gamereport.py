@@ -526,7 +526,9 @@ class Ctx:
         if self.sched is None:
             return None
         try:
-            return self.sched.game(home=self.home, away=self.away, day=self.g.get("date"))
+            day = self.g.get("date")
+            return (self.sched.game(home=self.home, away=self.away, day=day)
+                    or self.sched.playoff_game(self.home, self.away, day))
         except Exception:                                    # noqa: BLE001
             return None
 
@@ -1070,6 +1072,10 @@ def sec_facts(c: Ctx) -> dict | None:
         return f"No. {int(rank)} {c.name(t)}" if isinstance(rank, (int, float)) and 0 < rank <= 25 else c.name(t)
     items.append(f"{ranked(c.away, 'away')}{f' ({ra})' if ra else ''} at {ranked(c.home, 'home')}"
                  f"{f' ({rh})' if rh else ''}" + (" — a neutral site" if neutral else ""))
+    if (c.sched_row or {}).get("round"):
+        from .spots import ROUNDS
+        items.append({"SB": "The Super Bowl: the winner is the champion"}.get(
+            c.sched_row["round"], f"Playoffs, {ROUNDS[c.sched_row['round']]}: the loser's season is over"))
     st = g.get("stadium") or {}
     venue = st.get("name") or g.get("venue") or ""
     if venue and c.sport == "cfb":

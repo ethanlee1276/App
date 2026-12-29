@@ -109,9 +109,14 @@ def surface_kind(s) -> str | None:
     return "grass" if "grass" in s else "turf"
 
 
-def parse_row(r: dict) -> dict | None:
-    """One regular-season schedule row, cut to what the spots read."""
-    if str(r.get("game_type") or "REG").upper() != "REG":
+#: The schedule's playoff rounds, as it codes them, in a reader's words.
+ROUNDS = {"WC": "wild card round", "DIV": "divisional round", "CON": "conference championship", "SB": "Super Bowl"}
+
+
+def parse_row(r: dict, playoffs: bool = False) -> dict | None:
+    """One regular-season schedule row, cut to what the spots read (``playoffs``: one of those, the same cut)."""
+    kind = str(r.get("game_type") or "REG").upper()
+    if (kind not in ROUNDS) if playoffs else (kind != "REG"):
         return None
     season, week = _int(r.get("season")), _int(r.get("week"))
     home, away = str(r.get("home_team") or "").upper(), str(r.get("away_team") or "").upper()
@@ -124,13 +129,16 @@ def parse_row(r: dict) -> dict | None:
             "coach": {home: str(r.get("home_coach") or "").strip(), away: str(r.get("away_coach") or "").strip()},
             "score": {home: _float(r.get("home_score")), away: _float(r.get("away_score"))},
             "div": str(r.get("div_game") or "") in ("1", "1.0", "TRUE", "true"),
-            "surface": surface_kind(r.get("surface")), "stadium_id": str(r.get("stadium_id") or "")}
+            "surface": surface_kind(r.get("surface")), "stadium_id": str(r.get("stadium_id") or ""),
+            **({"round": kind} if playoffs else {})}
 
 
 class Schedule:
     """The regular season, indexed the ways the spots look a game up."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, playoffs=()):
+        #: The playoff games, apart: what the spots count and measure is the regular season (`playoff_game`).
+        self.playoffs = [x for x in playoffs if x]
         self.rows = sorted((x for x in rows if x), key=lambda x: (x["season"], x["week"]))
         self.by_key = {(x["season"], x["week"], x["home"]): x for x in self.rows}
         self.by_team: dict = {}
@@ -155,6 +163,13 @@ class Schedule:
                 return x
         return None
 
+    def playoff_game(self, home, away, day) -> dict | None:
+        """The playoff game of these two teams on this day. A game report reads it: from the wild card round on, a
+        report had no coaches, no rest and no travel, because the schedule kept the regular season alone (found on
+        29 December 2026, building a wild card board before there is one)."""
+        want = {str(home or "").upper(), str(away or "").upper()}
+        return next((x for x in self.playoffs if x["day"] == str(day or "")[:10] and {x["home"], x["away"]} == want), None)
+
     def before(self, team: str, g: dict, season_only: bool = True) -> list:
         """His team's games before this one (this season only, by default)."""
         return [x for x in self.by_team.get(team, [])
@@ -177,10 +192,11 @@ def load_schedule(path=None) -> Schedule:
     if _SCHED.get("stamp") != stamp:
         try:
             with open(p, newline="", encoding="utf-8") as fh:
-                rows = [parse_row(r) for r in csv.DictReader(fh)]
+                raw = list(csv.DictReader(fh))
+            rows, after = [parse_row(r) for r in raw], [parse_row(r, playoffs=True) for r in raw]
         except (OSError, ValueError):
-            rows = []
-        _SCHED["stamp"], _SCHED["sched"] = stamp, Schedule(rows)
+            rows, after = [], []
+        _SCHED["stamp"], _SCHED["sched"] = stamp, Schedule(rows, after)
     return _SCHED["sched"]
 
 
@@ -296,8 +312,10 @@ def game_spots(sched: Schedule, g: dict | None, team, staff: dict | None = None)
     rest = g["rest"].get(team)
     if rest and rest >= EXTRA_REST_DAYS and sched.before(team, g):
         out["extra_rest"] = f"{rest} days since the team's last game"
+    from .nflwx import abroad
     if g["neutral"]:
-        out["long_trip"] = "a neutral site abroad"
+        if abroad(g.get("day")):                             # not the Super Bowl (engine/nflwx.abroad)
+            out["long_trip"] = "a neutral site abroad"
     elif road:
         mine, theirs = TEAM_UTC_OFFSET_FROM_ET.get(team), TEAM_UTC_OFFSET_FROM_ET.get(g["home"])
         if mine is not None and theirs is not None and abs(mine - theirs) >= TRIP_ZONES:

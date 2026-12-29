@@ -5,7 +5,7 @@ unusually specific note: *"Kickoff/rest data exists in schedules; not yet
 a modifier."* The data really was already there — nflverse ships
 ``home_rest`` / ``away_rest`` precomputed (so byes, holiday games and the
 opener are handled), the ET kickoff time on every row, and a neutral-site
-flag that in the NFL means an international trip. Nothing read any of it.
+flag that in the NFL means an international trip (all but the Super Bowl). Nothing read any of it.
 
 Three circumstances, all knowable before kickoff:
 
@@ -240,7 +240,8 @@ def state_for(game, team: str) -> dict:
                 f"team's home clock. Historically a spot the market "
                 f"underprices in one direction or the other — journaled "
                 f"here so our own record can say which")
-    if out["neutral_site"]:
+    from .nflwx import abroad
+    if out["neutral_site"] and abroad(getattr(game, "date", "")):           # the Super Bowl is no trip abroad
         out["notes"].append(
             "Neutral site: an international trip, with a long flight, a "
             "time-zone change and a disrupted week")
