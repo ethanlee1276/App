@@ -422,6 +422,8 @@
     "tests/test_lineup_swaps.py",
     "tests/test_load_shedding.py",
     "tests/test_mlbs_staked_most_likely_bets_reach_the_live_tab.py",
+    "tests/test_most_likely_can_deal_one_of_each_kind.py",
+    "tests/test_one_most_likely_board.py",
     "tests/test_organization.py",
     "tests/test_passkeys.py",
     "tests/test_phone_boot.py",
