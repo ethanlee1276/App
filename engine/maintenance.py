@@ -906,6 +906,9 @@ PRUNABLE_CACHE_PREFIXES = (
     "mma_scoreboard_", "mma_live_", "mma_ev_", "mma_comp_", "mma_cptr_",
     "pm_evt_", "pm_mkt_", "pm_wtrades_", "pm_pnl_", "pm_leaderboard_",
     "nws_pt_", "nws_fc_", "sol_holders_", "sleeper_trend_",
+    # A synced ESPN fantasy league (engine/sources/espnfantasy): one file a
+    # league anybody named, minutes old when read, keyless refetch.
+    "espn_ffl_",
     # The boards' National Weather Service forecast (engine/sources/nws,
     # 2026-11-06): a stadium's grid (a week) and its hourly forecast
     # (hours), keyless refetch; and wxsource.py's side-by-side Open-Meteo

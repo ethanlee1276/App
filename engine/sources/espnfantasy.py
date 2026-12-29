@@ -35,6 +35,7 @@ Standard library only, through the shared cache-first fetcher.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from .fetch import CACHE_DIR, DEFAULT_AGENT, DataUnavailable, fetch_text
 
@@ -95,6 +96,24 @@ def _url(season: int, league: str, host: str = BASE) -> str:
     return host.format(season=int(season), league=str(league)) + "?" + views
 
 
+#: League files kept before the oldest go. A visitor names the league, each
+#: is a file of a megabyte or so, and none was ever removed (29 December 2026).
+CACHE_CAP = 100
+
+
+def _room_for(name: str, cache_dir=None, cap: int = CACHE_CAP) -> str:
+    """`name`, after making room for it when it is a league not kept yet."""
+    d = Path(cache_dir) if cache_dir else CACHE_DIR
+    try:
+        if not (d / name).exists():
+            files = sorted(d.glob("espn_ffl_*.json"), key=lambda f: f.stat().st_mtime)
+            for f in files[:max(0, len(files) - cap + 1)]:
+                f.unlink(missing_ok=True)
+    except OSError:
+        pass                                    # another reader took one first
+    return name
+
+
 def fetch_league(season: int, league_id: str, ttl: int = TTL) -> dict:
     """The raw league payload, cached to disk before anything reads it.
 
@@ -102,7 +121,7 @@ def fetch_league(season: int, league_id: str, ttl: int = TTL) -> dict:
     the setting to change, because "unauthorized" on its own sends the
     reader looking for a password field this app does not have.
     """
-    name = f"espn_ffl_{season}_{league_id}.json"
+    name = _room_for(f"espn_ffl_{season}_{league_id}.json")
     last = None
     for host in (BASE, FALLBACK):
         try:
