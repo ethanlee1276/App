@@ -32,6 +32,19 @@ const MV_CLEAR = /^(transparent|rgba\([^)]*,\s*0\))$/;          // a colour that
 const mvStill = () => document.visibilityState !== "visible"
   || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+/* ---- a link to another of our pages stays on the page ---- */
+/* A visitor from a post arrives with the post's mark in the address (?utm_source=...), and index.html says every link
+   starts from "/": "#record" was then another document to the browser, so the first tap loaded the whole site again and
+   the mark was gone, and with it which post brought them (app.js anSource). Only while the address has a query, and only
+   a plain tap nobody else has answered. */
+if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !location.search) return;
+  const a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+  if (!a || a.target || a.hasAttribute("download")) return;
+  e.preventDefault();
+  location.hash = a.getAttribute("href");
+});
+
 /* ---- the marker ---- */
 //: The strip a tap landed in: a row of like buttons with exactly one chosen, else null (a set of separate
 //: on-off chips is not a strip, and neither is a lone button).
