@@ -92,14 +92,6 @@
     ".gitignore",
     "tests/test_gitignore.py"
   ],
-  "claude/league-desk": [
-    "engine/fantasy_lineup.py",
-    "engine/fantasy_trade.py",
-    "engine/logcache.py",
-    "tests/test_fantasy_trade.py",
-    "tests/test_the_fantasy_means_are_kept.py",
-    "tests/test_the_trade_search_is_exact_and_quick.py"
-  ],
   "claude/owner-desk-people": [
     "docs/ACCOUNTS.md",
     "engine/owneraccounts.py",
