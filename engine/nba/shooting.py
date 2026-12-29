@@ -84,6 +84,8 @@ MEASURED = {"nba": {"fg3m": "1.68%", "pts": "0.99%"}, "cbb": {"fg3m": "1.2%", "p
 #: any club already (engine/nba/rates).
 #: On this season's settled picks for such men, those it moved toward by over 3% hit 52.5% of 101 in the NBA and 57.1%
 #: of 35 in college (54.6 and 52.9 needed), those it moved against 42.2% of 64 and 44.4% of 45 (54.0 and 52.2 needed).
+#: Those picks prove nothing: counted by man the two sides differ by 0.7 (NBA) and 1.0 (college) standard errors, and moves
+#: dealt out at random do as well 16 and 25 times in 100. The box scores are the evidence.
 #: OFF until the owner says so (``QB_HOOPS_NEW_CLUB=on``): it can change which picks post.
 NEW_CLUB_ENV, NEW_CLUB_W, NEW_CLUB_GAMES = "QB_HOOPS_NEW_CLUB", 0.1, 20
 

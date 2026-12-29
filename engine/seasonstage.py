@@ -12,8 +12,8 @@ THE DATES are the leagues' own as their announcements were reported, looked up o
 has the links); the ones with only one or two outlets behind them say "about". WHAT A DATE DOES TO WHO PLAYS is said only
 where it was measured:
 
-  * AN NBA MAN WHO CHANGES CLUBS IN SEASON (282 of them who had run 20 minutes or more, 2022-23 to 27 December 2026)
-    plays .82 of his old minutes in his first game there, .87 in the second, .89 in the third and .90 to .93 to the
+  * AN NBA MAN WHO CHANGES CLUBS IN SEASON (120 moves of 105 men who had run 20 minutes or more, 2022-23 to 27 December
+    2026) plays .82 of his old minutes in his first game there (.77 to .89 by season, give or take .03 in all), .87 in the second, .89 in the third and .90 to .93 to the
     twentieth;
   * THE FIRST NBA GAME AFTER THE ALL-STAR BREAK: .964 of the usual minutes for a man who runs 24 or more (657 games in
     four seasons, each below 1); the site's minutes already take 4% off after a week without a game;

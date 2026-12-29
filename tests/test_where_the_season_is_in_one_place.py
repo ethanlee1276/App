@@ -88,6 +88,8 @@ def test_the_reports_speak_on_the_days_that_matter():
                names={"DUKE": "Blue Devils", "UNC": "Tar Heels"}, meta={})
     said = L.nba_who(c)
     assert len(said) == 1 and "Blue Devils" in said[0] and "second day" in said[0], said
+    spots[0]["teams"] = {"home": {}, "away": {"days_since": 1}}          # the other field that holds it
+    assert "Tar Heels" in L.nba_who(c)[0], "his club's last game was yesterday"
 
 
 if __name__ == "__main__":

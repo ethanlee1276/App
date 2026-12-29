@@ -537,6 +537,9 @@ LEAGUES = {"nba": NBA, "wnba": WNBA, "cbb": CBB}
 #: night read closer in every season (+1.21, +0.85, +0.89, +1.84, +0.38% of the squared miss) and his points in four
 #: whole ones (+0.43, +0.37, +0.55, +0.39%) and worse in this one's first two months (-0.28%). In January to March, the
 #: weeks ahead (17,765 player-games): minutes +1.77, +2.08, +1.77, +2.39%, points +0.88, +0.52, +0.81, +0.50%.
+#: THE POINTS GAIN HOLDS ONLY WHEN THE WHOLE LEVEL IS FITTED AGAIN, as those figures did. Taken straight, minutes times his
+#: own rate, points that night read worse without the cut in every season (-0.53, -0.60, -0.33, -0.56, -1.14%): such a
+#: read runs 2.4% over what college men score on any night, and here the cut happens to hide it (1.011 with it, .975 without).
 #: THE RECORD SO FAR LEANS THE OTHER WAY, on few: this season's settled college picks on such men, overs hit 41.8% of 55
 #: (54.4 needed), unders 73.8% of 61 (54.8), and this lifts them. So it is off: ``QB_CBB_WEEK_OFF=on``.
 CBB_WEEK_OFF_ENV, CBB_WEEK_OFF = "QB_CBB_WEEK_OFF", 1.0
