@@ -19,6 +19,7 @@ What holds it:
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -55,11 +56,16 @@ def test_the_deck_is_a_block_of_the_home_drawn_before_the_grouping():
     assert "if (el && !el.closest(\"#home-deck\")) panel.appendChild(el);" in _fn("subtabbedDOM")
 
 
+#: Today and tonight, by the page's own clock (a test browser runs on UTC). The board was dated the day this was written, and
+#: from the next day on the page rightly said "this board's games are from Tue, Dec 8" in a strip above the home: 0.030 of the
+#: 0.05 allowed below was that strip arriving, and on 29 December a busy machine's 0.054 failed the whole run.
+TODAY = dt.datetime.now(dt.timezone.utc).date()
 GAMES = [("VGK", "MTL"), ("BOS", "TOR"), ("NYR", "PIT"), ("COL", "DAL"), ("EDM", "CGY"), ("LAK", "SEA")]
 BOARD = {
-    "sport": "nhl", "generated_from": "live", "date": "2026-12-08", "probation": True,
+    "sport": "nhl", "generated_from": "live", "date": TODAY.isoformat(), "probation": True,
     "probation_reasons": ["The NHL's tuning has not been fitted to its own results yet."],
-    "games": [{"home": h, "away": a, "date": "2026-12-08", "kickoff": f"2026-12-09T0{i}:00:00Z", "live": None,
+    "games": [{"home": h, "away": a, "date": TODAY.isoformat(), "live": None,
+               "kickoff": f"{TODAY + dt.timedelta(days=1)}T0{i}:00:00Z",
                "spread": 1.5, "total": 6.5, "home_ml": -110, "away_ml": -110} for i, (a, h) in enumerate(GAMES)],
     "recommendations": [], "most_likely": [], "player_stats": {}, "report_bets": [], "game_parlays": {"games": []},
 }
