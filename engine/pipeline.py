@@ -1566,7 +1566,9 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
     # are tiebreaker-free by construction (engine/restwatch.py).
     from . import restwatch
     restwatch.decorate(results, pic)
-    out["playoff_picture"] = {**pic, "second_backs": _second} if _second else pic
+    if _second:
+        pic = {**(pic or {}), "second_backs": _second}
+    out["playoff_picture"] = pic
     _t = _clock.lap("run_slate", "playoff picture", _t)
     # Schedule fatigue: short weeks, byes and the body clock. §7's open
     # item — the data was always in the schedule feed and nothing read
