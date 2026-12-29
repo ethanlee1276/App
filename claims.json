@@ -173,6 +173,10 @@
     "engine/tdbacktest.py",
     "engine/tdscale.py",
     "engine/touchdowns.py",
+    "tests/test_devig.py",
+    "tests/test_each_game_gets_its_parlays.py",
+    "tests/test_every_league_posts_three_two_leg_parlays.py",
+    "tests/test_longshot_book_takes_action.py",
     "tests/test_touchdown_chances_follow_the_game_total.py",
     "tests/test_touchdown_parlays_follow_the_game_total.py"
   ],
