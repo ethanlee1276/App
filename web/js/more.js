@@ -4690,8 +4690,8 @@ function problemsCardHTML(hb) {
     const named = who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}` : who[0] || "site";
     return `<div class="st-row st-problem"><span class="st-k">${escapeHtml(word)}</span>
       <span class="st-v ${cls}">${escapeHtml(g.say.split("{who}").join(named))}</span>${
-        g.mends ? `<span class="st-mends">${escapeHtml(g.mends)}</span>` : ""}
-      <details class="st-look"><summary>Where to look</summary>${g.of.map((p) => `<p>${escapeHtml(p.what)}${
+        g.mends ? `<span class="fix-mends">${escapeHtml(g.mends)}</span>` : ""}
+      <details class="fix-look"><summary>Where to look</summary>${g.of.map((p) => `<p>${escapeHtml(p.what)}${
         p.look ? `<br>look at ${escapeHtml(p.look)}` : ""}</p>`).join("")}</details></div>`;
   }).join("");
   const bad = groups.filter((g) => g.level === "bad").length;

@@ -1247,6 +1247,6 @@ html.club-page:not([data-theme="light"]) .tm-head.tm-band { background: none; pa
 
 /* A problem on the Status page (more.js problemsCardHTML): the sentence, whether it mends itself, and the check's own
    words folded under it. */
-.st-mends { color: var(--text-dim); font-size: var(--fs-sm); }
-.st-look > summary { cursor: pointer; color: var(--text-mute); font-size: var(--fs-sm); padding: 6px 0; }
-.st-look p { margin: 0 0 8px; color: var(--text-mute); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.fix-mends { color: var(--text-dim); font-size: var(--fs-sm); }
+.fix-look > summary { cursor: pointer; color: var(--text-mute); font-size: var(--fs-sm); padding: 6px 0; }
+.fix-look p { margin: 0 0 8px; color: var(--text-mute); font-size: var(--fs-sm); overflow-wrap: anywhere; }
