@@ -98,6 +98,16 @@ def test_a_small_note_is_not_faded_past_reading():
     css = (CSS / "styles.css").read_text(encoding="utf-8")
     assert '.mini[style*="opacity"] { opacity: .9 !important; }' in css
     assert re.search(r"\n\.lb-league \{[^}]*color: var\(--text-mute\)", css), "the league's name on a live card read 2.3 to 1"
+    # The Live tab's own (the checker, the same day): a bet still to start was faded to .75, so its price and its start read
+    # 3.1 to 1; "graded on the Record page" 3.7.
+    look = css[css.index("\n  --brand-ink: #FFFFFF;") - 3000:]
+    ink = re.search(r"\n  --text-mute: (#[0-9A-Fa-f]{6});", look).group(1)
+    app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    fades = re.findall(r"\n\.(?:rec-row\.dim|lv-done-note) \{[^}]*opacity: ([\d.]+)", css) + re.findall(r'<span style="opacity:([\d.]+)">', app)
+    assert len(fades) >= 4, fades
+    for k in map(float, fades):
+        seen = "#" + "".join(f"{round(int(ink[i:i + 2], 16) * k + int('#FAF9F7'[i:i + 2], 16) * (1 - k)):02x}" for i in (1, 3, 5))
+        assert _ratio(seen, "#FAF9F7") >= 4.5, (k, round(_ratio(seen, "#FAF9F7"), 2))
 
 
 if __name__ == "__main__":

@@ -57,7 +57,7 @@ def test_the_row_is_the_pages_own_and_tokened():
     assert "border-bottom: var(--hairline) solid var(--border-soft)" in rule and "font-size: var(--fs-sm)" in rule
     for v in (".rec-row.mid { align-items: center; }", ".rec-row.tall { padding: 10px 14px; }",
               ".rec-row.tight { gap: 8px; padding: 4px 0; border-bottom: 0; border-top: var(--hairline) solid var(--border-soft); }",
-              ".rec-row.flush { padding-left: 0; padding-right: 0; }", ".rec-row.dim { opacity: .75; }",
+              ".rec-row.flush { padding-left: 0; padding-right: 0; }", ".rec-row.dim { opacity: .95; }",
               ".rec-row.mute { color: var(--text-mute); font-size: var(--fs-xs); }",
               ".rec-block { padding: 12px 14px; border-top: var(--hairline) solid var(--border-soft); }",
               ".rec-block.chart { padding: 14px 14px 4px; }", ".rec-cards { display: flex; gap: 18px; flex-wrap: wrap; }"):
