@@ -81,7 +81,8 @@
     "fantasy_build.py",
     "mlb_build.py",
     "nba_build.py",
-    "nfl_build.py"
+    "nfl_build.py",
+    "tests/test_a_short_game_still_posts_three_of_each.py"
   ],
   "claude/box-speed": [
     "engine/angles.py",
