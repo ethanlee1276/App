@@ -182,6 +182,11 @@ picks post is built and off, except the NBA's wider parlays and the NFL's last-w
   through the air because his team is a big underdog. In college it is 9% more and 13% less. The old sentence said the underdog
   throws, so its receivers gain; that part was wrong and is gone. A college game is called high-scoring from 56 points, not 47.
 
+- **Checked and left alone: the NFL's big favorites.** A second reading of the grid found that players on a favorite of 9.5 or
+  more points seemed to do something else when their team lost by 1 to 7. Over ten seasons (44,480 player-games) that happened to
+  36 such teams; their backs beat the usual number 48% of the time where other losing teams' did 42 to 47, their receivers 47%
+  where others' did 52 to 54. That is inside what 36 games can say, so the grid keeps one set of numbers for every spread.
+
 **The safer version is not a better bet yet.** On parlays already graded it lands about 48 to 52 in 100 where ours landed 34 to 36.
 The books' prices for the easier numbers were not kept, so they had to be worked out, and at those prices both kinds lost:
 
@@ -250,9 +255,11 @@ box-score check; choosing the Pick of the Day by price instead of by chance (292
 
 ### Left to do after this
 
-1. Read the safer version's real prices in mid-January.
+1. Read the safer version's real prices in mid-January. The Record's three- and two-leg cards say how they did beside the same
+   parlays as posted (`parlayledger.safer_record`).
 2. The three Most Likely switches and hockey's long shots: ask the owner one at a time.
-3. `gameparlays.script_need` still says a receiver wants his side behind. It chooses between parlays, so changing it needs a switch
-   and a replay.
+3. `gameparlays.script_need` still says a receiver wants his side behind, and it chooses between parlays. The switch is built and off
+   (`QB_CATCH_ANY_SCRIPT`): over 162 football games since 16 November 36 would have had other parlays, +38.5u against +9.5u at the
+   legs' own prices, better in 95 of 100 reshuffles, part of it luck. It waits for the owner's word.
 4. A bowl quarterback can be called the confirmed starter because he started the last game, in the same report that says he may sit.
 5. The hockey matchup card still shows last night's goalie while the report names the other man.
