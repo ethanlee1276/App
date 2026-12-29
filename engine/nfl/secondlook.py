@@ -257,7 +257,7 @@ class Look:
         if p is None:
             return None
         gone, o = self.absent(team, week, out), {}
-        for market, parts in MARKETS.items():
+        for market in MARKETS:
             if not self.reads(p, market):
                 continue
             fitted = exp(_clip(sum(a * b for a, b in zip(B[market], self.inputs(p, market, team, opp, home, week, gone))),
