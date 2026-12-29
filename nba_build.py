@@ -2464,6 +2464,20 @@ def main() -> None:
                         sport=args.league, day=args.date, maybe=_maybe))
             except Exception as _grx2:                      # noqa: BLE001
                 print(f"  ⚠️  the reports' research facts skipped: {_grx2}")
+            # WHO PLAYS TONIGHT (engine/nba/whoplays, 29 December 2026): each regular's chance to sit before anybody is
+            # named, who returns and for how long, and what a club still plays for in its last ten games. Words for the
+            # report alone; no number and no pick moves.
+            if args.league == "nba":
+                try:
+                    from engine.nba import whoplays as _who
+                    _whos = _who.report(conn, args.date, out.get("games") or [], listed, {
+                        t: [(n, m, return_read(hist[n], _days.get(t) or [], args.date)[0] or 0) for n, m in v]
+                        for t, v in _back.items()})
+                    for _wk, _wv in _whos.items():
+                        _gr_meta.setdefault(_wk, {})["who"] = _wv
+                    print(f"Who may sit or returns: said of {sum(len(v) for v in _whos.values())} club(s)")
+                except Exception as _grx3:                  # noqa: BLE001
+                    print(f"  ⚠️  the reports' who-plays facts skipped: {_grx3}")
             _st = _clock.lap("scan + team profiles", "report research", _st)
             for _gd in out.get("games") or []:
                 _tp = _ns["tapes"].get(f"{_gd['away']}@{_gd['home']}")

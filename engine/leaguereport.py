@@ -1400,6 +1400,13 @@ def nba_stepup_sentence(c: Ctx) -> str:
     return " ".join(parts)
 
 
+def nba_who(c: Ctx) -> list:
+    """What tonight means for who plays (engine/nba/whoplays): the regulars who may sit, who comes back and for how
+    long, and what a club still plays for in its last games."""
+    from .nba.whoplays import lines
+    return [x for t in c.teams for x in lines(team_np(c, t), team_be(c, t), (c.meta.get("who") or {}).get(t) or {})]
+
+
 def nba_short(c: Ctx, built: dict) -> dict | None:
     """The short version, in sentences (see mlb_short)."""
     items = _short_common(c)
@@ -1407,6 +1414,7 @@ def nba_short(c: Ctx, built: dict) -> dict | None:
         s = _spot(c, t)
         if s.get("rest") in ("b2b_home", "3in4", "4in6_road"):
             items.append(_sentence(f"{cap(team_np(c, t))} {team_be(c, t)} {REST_SHORT[s['rest']]}"))
+    items += nba_who(c)
     outs = [{"player": i["player"], "team": i["team"], "status": "OUT", "position": ""}
             for i in c.meta.get("injuries") or [] if isinstance(i, dict) and i.get("team") in c.teams
             and str(i.get("status") or "").lower() == "out"]

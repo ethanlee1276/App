@@ -516,7 +516,13 @@ def build(conn, date: str, games: list, injuries: dict | None = None, injuries_r
         look, read = walked(conn, date)
         hurt = {n for n, i in (injuries or {}).items()
                 if str((i or {}).get("status") or "").strip().lower() in out_statuses} if injuries_read else None
-        return {"men": tonight(look, date, games, hurt, roster), "read": read, "news": hurt is not None}
+        men = tonight(look, date, games, hurt, roster)
+        from . import whoplays
+        if whoplays.on():
+            for who, sit in whoplays.chances(conn, date, games).items():
+                if who in men:
+                    men[who]["sit"] = sit
+        return {"men": men, "read": read, "news": hurt is not None}
     except Exception as exc:                                 # noqa: BLE001
         return {"men": {}, "error": f"{type(exc).__name__}: {exc}"[:160]}
 
@@ -541,5 +547,8 @@ def votes(table: dict | None, bet: dict) -> int | None:
 
 
 def refuses(table: dict | None, bet: dict) -> bool:
-    """A bet neither number backs (`votes` 0). False with the look off, and where it has nothing to say."""
-    return bool(table) and on() and votes(table, bet) == 0
+    """A bet neither number backs (`votes` 0), or an over on a man who may well sit where that switch is on
+    (engine/nba/whoplays). False with the look off, and where it has nothing to say."""
+    from . import whoplays
+    return bool(table) and on() and (votes(table, bet) == 0 or whoplays.refuses(
+        (table.get("men") or {}).get(_name(bet.get("player"))), bet))

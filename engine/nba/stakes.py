@@ -28,7 +28,7 @@ error of the minutes 51.68 before, 48.60 with the club's state and the games lef
 FLAT, so not read: more than three left for a regular, the clubs eleven to twenty games from the end, and the last
 three days before the All-Star break (.98 of his minutes).
 
-The state feeds the minutes in engine/nba/latenews (switched off with it).
+The state feeds the minutes in engine/nba/latenews (switched off with it); the words are engine/nba/whoplays.lines.
 """
 from __future__ import annotations
 
