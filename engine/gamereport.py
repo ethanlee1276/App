@@ -6483,7 +6483,8 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
         else:
             lines.append("No one danger: what hurts one pick here leaves most of the others alone")
         calm = min(rows, key=lambda r: r[1] - min(r[2][i] for i in usual))
-        lines.append(f"Holds up best: {calm[0]}, never under {_pct(min(calm[2][i] for i in usual))} in any of them")
+        least = min(calm[2][i] for i in usual)
+        lines.append(f"Holds up best: {calm[0]}, never under {_pct(least)} in any kind of game{K.likely_words(calm[2], least)}")
         wild = max(rows, key=lambda r: max(r[2][i] for i in usual) - min(r[2][i] for i in usual))
         if wild is not calm:
             lines.append(f"Swings the most: {wild[0]}, {swing(wild[2])}")

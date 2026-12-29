@@ -402,6 +402,12 @@ def low_and_high(chances: list, cols: list) -> tuple:
     return min(seen, key=lambda x: x[0]), max(seen, key=lambda x: x[0])
 
 
+def likely_words(chances: list, lo: float) -> str:
+    """What "never under ``lo``" has to add where a RARE kind of game is lower still: its cell stands in the same row, and
+    without this the words were false beside it for one report in ten in the NFL and one in three in college basketball."""
+    return " that is likely here" if _pc(min(chances)) != _pc(lo) else ""
+
+
 def _pc(p: float) -> str:
     """Rounded as the report's grid rounds it (gamereport._pct), so a card and its row in the grid say one number."""
     return f"{100.0 * p:.0f}%"
@@ -412,7 +418,7 @@ def hurts_words(chances: list, base: float, cols: list) -> str:
     whatever happens."""
     (lo, a), (hi, b) = low_and_high(chances, cols)
     if not falls(lo, base):
-        return f"Holds up in every kind of game: never under {_pc(lo)}"
+        return f"Holds up in every kind of game{likely_words(chances, lo)}: never under {_pc(lo)}"
     best = b["words"].replace(" game", " one") if a["words"].endswith("-scoring game") and b["words"].endswith("-scoring game") \
         else b["words"]
     return f"What hurts it most: {a['words']} ({_pc(lo)} then). Its best game: {best} ({_pc(hi)})"

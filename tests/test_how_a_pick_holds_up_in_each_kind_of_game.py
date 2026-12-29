@@ -113,7 +113,7 @@ def test_our_lions_card_would_have_said_it_needed_points():
     assert s["hint"] == "the danger: a low-scoring game", s["hint"]
     assert said[0] == ("The danger: a low-scoring game. All 4 picks land less often then, by about 10 in 100, and it happens about 22% "
                        "of the time."), said
-    assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any of them.", said
+    assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any kind of game.", said
     assert said[2] == ("Swings the most: Jared Goff over 229.5 passing yards, 81% in a high-scoring game, 50% in a low-scoring game."), said
     grid = s["blocks"][1]
     low, high = grid["head"].index("Low-scoring"), grid["head"].index("High-scoring")
@@ -214,6 +214,39 @@ def test_how_far_it_moves_is_read_for_a_bet_of_its_size():
     sh = K.shares("nfl", dict(LIONS, spread=-13.5))
     cols = K.columns("nfl", sh)
     assert cols[5]["share"] < K.RARE and "NYG winning by 15" not in K.hurts_words([.7, .65, .6, .5, .4, .1, .55, .62], .62, cols)
+
+
+def test_never_under_is_only_said_of_the_games_it_is_true_of():
+    """The words skip a kind of game that hardly happens here (K.RARE); its cell stands in the grid all the same, so with a
+    big favorite "never under 64% in any of them" stood beside a 58%."""
+    heavy = {"nfl": {"spread": -13.5}, "cfb": {"spread": 24.5}, "nba": {"spread": -12.5}, "cbb": {"spread": -17.5},
+             "nhl": {"home_ml": -320, "away_ml": 260}}
+    said = {"all": 0, "likely": 0, "a pick": 0, "a likely pick": 0}
+    for sport, line in heavy.items():
+        g = dict(GAMES[sport], **line)
+        sh = K.shares(sport, g)
+        cols, bets = K.columns(sport, sh), []
+        for who, market in K.STEPS[sport]:
+            m, _, over = market.partition(" ")
+            for i, (team, side) in enumerate(((sh["fav"], "OVER"), (sh["dog"], "UNDER"), (sh["dog"], "OVER"))):
+                bets.append((dict({"player": "A", "market": m, "side": side, "team": team, "line": 1.5 if over == "2+" else .5},
+                                  **ROLE.get(who, {"pos": who})), .6 + .02 * i, f"{len(bets)}. {who} {market} {side} {team}"))
+        for one, two in zip(bets, bets[1:]):
+            s = _section(sport, g, [one, two])
+            words, = [x for x in s["blocks"][0]["items"] if x.startswith("Holds up best")]
+            name, low = re.match(r"Holds up best: (.+), never under (\d+)% in any kind of game", words).groups()
+            cells = [int(c[:-1]) for r in s["blocks"][1]["rows"] if r[0] == name for c in r[2:]]
+            likely = words.endswith("in any kind of game that is likely here.")
+            assert likely == (min(cells) < int(low)) and int(low) in cells, (sport, words, cells)
+            said["likely" if likely else "all"] += 1
+        for bet, p, _w in bets:
+            cells = K.cells(K.pick(sport, bet, p, sh))
+            words = K.hurts_words(cells, p, cols)
+            if words.startswith("Holds up in every kind of game"):
+                low, likely = int(re.search(r"never under (\d+)%", words).group(1)), "that is likely here" in words
+                assert likely == (int(f"{100 * min(cells):.0f}") < low), (sport, words, cells)
+                said["a likely pick" if likely else "a pick"] += 1
+    assert all(v >= 5 for v in said.values()), said
 
 
 # --- the whole report ------------------------------------------------------------------------------
