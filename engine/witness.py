@@ -280,14 +280,24 @@ def upgrade_receipt(digest: bytes, timestamp: bytes, http=_http) -> bytes | None
 
 # ─── the store ─────────────────────────────────────────────────────────────
 
+def ensure_tables(conn) -> None:
+    """The store's one table, and the column a store from before 29 December 2026 has not got. Another writer can add
+    it between the look and the ALTER: that is the column being there, and any other refusal is heard."""
+    from .db import column_exists_or_raise
+    conn.executescript(SCHEMA)
+    if "asked" not in {r[1] for r in conn.execute("PRAGMA table_info(anchors)")}:
+        try:
+            conn.execute("ALTER TABLE anchors ADD COLUMN asked INTEGER DEFAULT 0")
+        except sqlite3.OperationalError as exc:
+            column_exists_or_raise(exc)
+        conn.commit()
+
+
 def connect(path: Path | str = STORE) -> sqlite3.Connection:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
-    conn.executescript(SCHEMA)
-    if "asked" not in {r[1] for r in conn.execute("PRAGMA table_info(anchors)")}:      # a store from before 29 December 2026
-        conn.execute("ALTER TABLE anchors ADD COLUMN asked INTEGER DEFAULT 0")
-        conn.commit()
+    ensure_tables(conn)
     return conn
 
 
