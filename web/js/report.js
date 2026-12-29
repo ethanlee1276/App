@@ -95,13 +95,15 @@
     });
     return out;
   }
-  function sgpxBlocks(blocks) {
+  function sgpxBlocks(blocks, posted) {
     const was = RESULTS, shut = CLOSED;
     RESULTS = null;
     CLOSED = false;
+    POSTED = posted || null;                   // {sport, since}: each leg names its own game
     try { return openSgpx(blocks).map(block).join(""); } finally {
       RESULTS = was;
       CLOSED = shut;
+      POSTED = null;
     }
   }
   /* A PAGE LEFT OPEN OVER A START (24 December 2026): ``draw`` runs again as the next of ``times`` (epoch ms) comes, so
@@ -140,26 +142,27 @@
     }
     return out;
   }
+  async function redraw(view, draw) {
+    if (state.view !== view) return;
+    const place = placeHold(), was = state.quiet;
+    // What is on the screen, the first card from its top down before one that began above it.
+    const seen = window.scrollY > 0 ? [...cardsAt(view)].filter(([, top]) => top < window.innerHeight)
+      .sort(([, a], [, b]) => (a < 0) - (b < 0) || (a < 0 ? b - a : a - b)) : [];
+    state.quiet = true;
+    try { draw(); } finally { state.quiet = was; }
+    // The Bet it buttons and the report's own cards are filled in just after: the place is kept once they are.
+    await loadReport();
+    await null;
+    placeKeep(place);
+    const now = seen.length && state.view === view ? cardsAt(view) : null;
+    const kept = now && seen.find(([key]) => now.has(key));
+    if (kept) window.scrollBy({ top: now.get(kept[0]) - kept[1], behavior: "instant" });
+  }
   function startWatch(view, times, draw) {
     clearTimeout(_starts[view]);
     const at = Math.min(...times.filter((t) => t > Date.now()));
     if (!Number.isFinite(at)) return;
-    const again = async () => {
-      if (state.view !== view) return;
-      const place = placeHold(), was = state.quiet;
-      // What is on the screen, the first card from its top down before one that began above it.
-      const seen = window.scrollY > 0 ? [...cardsAt(view)].filter(([, top]) => top < window.innerHeight)
-        .sort(([, a], [, b]) => (a < 0) - (b < 0) || (a < 0 ? b - a : a - b)) : [];
-      state.quiet = true;
-      try { draw(); } finally { state.quiet = was; }
-      // The Bet it buttons and the report's own cards are filled in just after: the place is kept once they are.
-      await loadReport();
-      await null;
-      placeKeep(place);
-      const now = seen.length && state.view === view ? cardsAt(view) : null;
-      const kept = now && seen.find(([key]) => now.has(key));
-      if (kept) window.scrollBy({ top: now.get(kept[0]) - kept[1], behavior: "instant" });
-    };
+    const again = () => redraw(view, draw);
     // A wait past what a timer holds (24 days) would fire at once.
     _starts[view] = setTimeout(async () => {
       if (state.view !== view) return;
@@ -661,7 +664,7 @@
             // The price against our number (engine/pricegrade; the NBA's and hockey's picks).
             ? ` <span class="gr-pick-grade ${escapeAttr(v.price_grade.grade)}">${escapeHtml(v.price_grade.label || "")}</span>`
             : ""}${v.bet ? resTag(v.bet) : ""}</div>
-        ${pickWas(v, b.group)}
+        ${pickWas(v, b.group)}${legNewsHTML(newsOn(Object.assign({ team: (v.bet || {}).team }, v)), "gr-leg-news")}
         ${v.read_only ? `<p class="gr-pick-readwhy">${escapeHtml(v.read_only)}</p>` : ""}
         ${v.numbers ? `<p class="gr-pick-num">${escapeHtml(v.numbers)}</p>` : ""}
         ${v.price_grade && v.price_grade.words ? `<p class="gr-pick-gradewhy">${escapeHtml(v.price_grade.words)}</p>` : ""}
@@ -778,17 +781,22 @@
         ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}${
           l.early ? ` · ${escapeHtml(typeof l.early === "string" ? l.early : "picked before its inactives")}` : ""}</span>`
         : "");
-      return `<div class="gr-parlays">${(b.items || []).map((t) => (!cross && settled(t)) || `<div class="gr-parlay">
+      return `<div class="gr-parlays">${(b.items || []).map(goodSpares).map((t) => {
+        const done = !cross && settled(t);
+        if (done) return done;
+        const news = (t.legs || []).map((l) => newsOn(l, t)), outs = news.filter((n) => n && n.out);
+        return `<div class="gr-parlay">
         <div class="gr-parlay-head"><span class="gr-parlay-title"><b>${escapeHtml(t.title || "")}</b>${t.cls
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
-          cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone && !(cross && sgpxGoing(t))
+          cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone && !(cross && sgpxGoing(t)) && !outs.length
           ? parlayBet(t.bet_legs, `${t.title || "Parlay"} · ${(t.legs || []).map((l) => l.pick).filter(Boolean).join(" + ")}`, t.mains) : ""}</div>
+        ${outs.length && !(cross && sgpxGoing(t)) ? `<p class="gr-parlay-out">${escapeHtml(outWords(outs))}</p>` : ""}
         ${odds(t, takeSays(t))}${takeBox(takeSays(t))}
         ${cross && !CLOSED && sgpxGoing(t) ? `<p class="gr-parlay-book gone">A game in it has started, so it is too late to bet this one as posted. Follow it on the Live tab.</p>` : ""}
         ${t.cls_why ? `<p class="gr-parlay-classwhy">${escapeHtml(t.cls_why)}</p>` : ""}
         ${t.one_book && !CLOSED ? `<p class="gr-parlay-book${t.one_book_gone ? " gone" : ""}">${escapeHtml(t.one_book)}</p>` : ""}
         ${!CLOSED && mainsWays(t.mains).length ? `<p class="gr-parlay-way">${escapeHtml(mainsWays(t.mains).join(". "))}.</p>` : ""}
-        <ol class="gr-parlay-legs">${(t.legs || []).map((l) => `<li${l.player
+        <ol class="gr-parlay-legs">${(t.legs || []).map((l, i) => `<li${l.player
           ? ` data-open="player:${escapeAttr(slugify(l.player))}"` : ' class="bare"'}>
           <span class="gr-parlay-pick"><span class="gr-parlay-who">${face(l)}<b>${named(l.pick || "", b.names)}</b></span>${gameTag(l)}${l.price
             ? ` <span class="gr-parlay-px">${escapeHtml(!CLOSED && l.now ? l.now : l.price)}</span>${!CLOSED && l.now && l.now !== l.price
@@ -796,14 +804,15 @@
             ? ` <span class="gr-parlay-p">${Math.round(Number(l.chance) * 100)}%</span>` : ""}${l.research != null
             ? ` <span class="gr-parlay-r" title="Our research score: the team’s expected points, the defense faced, the usage and red-zone work, the matchup read and the game script">research score ${escapeHtml(String(l.research))} of ${escapeHtml(String(l.research_of || 13))}</span>` : ""}${
             l.bet ? resTag(l.bet) : ""}</span>
-          ${!CLOSED && l.now_gone ? `<p class="gr-parlay-gone">${escapeHtml(l.now_gone)}</p>` : ""}
+          ${legNewsHTML(news[i], "gr-leg-news")}${!CLOSED && l.now_gone ? `<p class="gr-parlay-gone">${escapeHtml(l.now_gone)}</p>` : ""}
           ${(l.why || []).length ? `<ul class="gr-why">${items(l.why)}</ul>` : ""}</li>`).join("")}</ol>
         ${t.script ? `<p class="gr-parlay-script">${escapeHtml(t.script)}</p>` : ""}
         ${t.rule_note ? `<p class="gr-parlay-rule${t.td_rule ? " ok" : ""}">${escapeHtml(t.rule_note)}</p>` : ""}
         ${(t.links || []).length ? `<ul class="gr-list gr-parlay-links">${items(t.links)}</ul>` : ""}
         ${(t.backups || []).length ? `<div class="gr-parlay-sub">Backups</div><ul class="gr-list">${items(backupLines(t))}</ul>` : ""}
         ${caveats(t).length ? `<div class="gr-parlay-sub">Caveats</div><ul class="gr-list">${items(caveats(t))}</ul>` : ""}
-      </div>`).join("")}</div>`;
+        </div>`;
+      }).join("")}</div>`;
     }
     return "";
   }
@@ -983,6 +992,87 @@
     if (now === "active") return was ? `cleared to play (was ${was})` : "cleared to play";
     return `${was ? `${was} to ${now}` : `newly listed ${now}`}${u.injury ? ` (${String(u.injury).toLowerCase()})` : ""}`;
   }
+  /* THE WATCH'S FILE, one read for every page that uses it, again at most every two minutes: ``newsRead`` says whether it
+     moved. ``gameNews`` is a game's own entry in it. */
+  const NEWS_MS = 120000;
+  const _news = { doc: null, at: 0, ask: null, timer: {}, turn: {} };
+  function newsRead() {
+    if (_news.ask) return _news.ask;
+    if (Date.now() - _news.at < NEWS_MS) return Promise.resolve(false);
+    _news.ask = fetch("data/report_watch.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((doc) => {
+      const moved = !!doc && String(doc.generated_at || "") !== String((_news.doc || {}).generated_at || "");
+      if (doc) _news.doc = doc;
+      return moved;
+    }).catch(() => false).finally(() => { _news.at = Date.now(); _news.ask = null; });
+    return _news.ask;
+  }
+  function gameNews(sport, game) {
+    const lg = ((_news.doc || {}).leagues || {})[sport], entry = lg && (lg.games || {})[game];
+    return entry ? Object.assign({ checked_at: lg.checked_at }, entry) : null;
+  }
+  /* NEWS ON A POSTED LEG (29 December 2026). A posted ticket never changes, so once a man on it was ruled out the site went
+     on offering the bet: 108 of the 6,693 tickets graded since 16 November had a leg that never counted, 38 of the 150
+     three-leg football touchdown SGPX among them. Every page that draws one now says under his leg what the watch has seen
+     since it posted, and when. A ticket with a man out says not to bet it as written, has no Bet it, and goes under the
+     others; it never leaves, and the Record grades it as it posted. A man ruled out in the quarter of an hour before was
+     missed by the build that posted him, and counts too. College clubs name few injuries: no news is said to be nothing. */
+  const NEWS_LATE_MS = 15 * 60000;
+  const NEWS_OUT = /^(out|ir|pup|nfi)\b|reserve|suspen|unable to perform/i;
+  const newsTone = (u) => (u.word === "out" || u.word === "doubtful" ? "down" : u.word === "in" || u.word === "probable" ? "up"
+    : u.word === "questionable" || u.word === "game-time decision" ? "warn"
+    : /out|reserve|ir\b|doubtful|suspend/i.test(u.to || "") ? "down"
+    : /active/i.test(u.to || "") ? "up" : "warn");
+  function legNews(sport, game, l, since) {
+    const t0 = Date.parse(since || ""), who = slugify((l || {}).player || "");
+    if (!who || !Number.isFinite(t0)) return null;
+    const last = ((gameNews(sport, game) || {}).updates || [])
+      .filter((u) => slugify(u.player || "") === who && (!l.team || !u.team || u.team === l.team))
+      .map((u) => ({ u, at: Date.parse(u.at || "") || 0 })).sort((a, b) => b.at - a.at)[0];
+    if (!last) return null;
+    const { u, at } = last, to = String(u.to || "").toLowerCase();
+    const out = u.word ? u.word === "out" : NEWS_OUT.test(to);
+    if (at <= t0 - (out ? NEWS_LATE_MS : 0)) return null;
+    const hurt = u.injury ? ` (${String(u.injury).toLowerCase()})` : "";
+    const said = u.word === "out" ? `Expected to miss the game${hurt}` : u.word === "in" ? "Expected to play"
+      : u.word ? `Now ${u.word}${hurt}` : to === "active" ? "Cleared to play"
+      : to === "out" ? `Ruled out${hurt}` : /reserve|^ir\b/.test(to) ? `On injured reserve${hurt}` : `Now ${to}${hurt}`;
+    return { out, tone: newsTone(u), player: u.player, words: `${said} · seen ${tzTime(new Date(at))}` };
+  }
+  const legNewsHTML = (n, cls) => (n ? `<span class="${cls} ${n.tone}">${escapeHtml(n.words)}</span>` : "");
+  //: What a ticket with ``outs`` (its men ruled out) says for itself.
+  const outWords = (outs) => (outs.length ? `Don’t bet this one as written: ${outs.map((n) => n.player).join(" and ")} ${
+    outs.length === 1 ? "is" : "are"} out, so ${outs.length === 1 ? "that leg" : "those legs"} won’t count. If you already have it, your book should drop the leg and lower the price.` : "");
+  /* A page of posted tickets reads the watch as it draws and every two minutes while it is open. ``drawn`` is the news it
+     has just drawn as one string and ``said()`` the news now: it is drawn again only when they differ, once the reader is
+     still. */
+  function newsWatch(view, drawn, said, draw) {
+    const turn = _news.turn[view] = (_news.turn[view] || 0) + 1;
+    clearTimeout(_news.timer[view]);
+    const look = async () => {
+      if (!document.hidden) await newsRead();
+      if (state.view !== view || turn !== _news.turn[view]) return;
+      const now = said();
+      if (now !== drawn) { drawn = now; whenStill(`news-${view}`, () => redraw(view, draw)); }
+      _news.timer[view] = setTimeout(look, NEWS_MS + 500);
+    };
+    look();
+  }
+  //: The posted tickets being drawn: their league, their game ("AWAY@HOME", an SGPX leg names its own) and when they went up.
+  let POSTED = null;
+  //: The page's own state; a report drawn outside the page (the tests, the box's copy) has none.
+  const board = () => (typeof state === "undefined" ? {} : state);
+  //: When the SGPX with ``game`` in it went up, from the board in hand.
+  const sgpxSince = (game) => ((((board().data || {}).sgpx || {}).slots || [])
+    .find((e) => e && e.posted_at && (e.games || []).includes(game)) || {}).posted_at || "";
+  const newsOn = (l, t) => (CLOSED || !POSTED ? null
+    : legNews(POSTED.sport, l.game || POSTED.game, l, (t || {}).posted_at || POSTED.since));
+  //: Is this backup's own man out, whenever it was seen? ``line`` is the ticket's ("If … moves: Cam Skattebo over 11.5 …").
+  const spareOut = (line) => !CLOSED && !!POSTED && ((gameNews(POSTED.sport, POSTED.game) || {}).updates || []).some((u) => {
+    const who = slugify(u.player || "");
+    return !!who && slugify(String(line).split(" moves: ").pop()).startsWith(`${who}-`)
+      && !!(legNews(POSTED.sport, POSTED.game, { player: u.player }, "1970-01-01") || {}).out;
+  });
+  const goodSpares = (t) => ((t.backups || []).some(spareOut) ? Object.assign({}, t, { backups: t.backups.filter((x) => !spareOut(x)) }) : t);
   /* WHAT A MOVE TOUCHES (2026-11-17). A player ruled out at noon may be in
      the report's own bets: its picks, a read's pick, a parlay's leg. The card
      names each beside the move, with the parlay's backup leg for that player
@@ -1009,7 +1099,7 @@
     })));
     return out;
   }
-  function watchCardHTML(w, since, stakes) {
+  function watchCardHTML(w, since, stakes, posted) {
     const t0 = Date.parse(since || "") || 0;
     const fresh = (x) => (Date.parse(x.at || "") || 0) > t0;
     const ups = (w.updates || []).filter(fresh).slice(0, 5);
@@ -1020,19 +1110,16 @@
       return `<p class="gr-watch-quiet">${icon("check", 13)} No new injury moves or headlines since this report was written${
         when ? ` · ${when}` : ""}</p>`;
     }
-    const tone = (u) => u.word === "out" || u.word === "doubtful" ? "down" : u.word === "in" || u.word === "probable" ? "up"
-      : u.word === "questionable" || u.word === "game-time decision" ? "warn"
-      : /out|reserve|ir\b|doubtful|suspend/i.test(u.to || "") ? "down"
-      : /active/i.test(u.to || "") ? "up" : "warn";
     return `<div class="card gr-watch" role="status">
       <div class="gr-watch-h"><b>Since this report was written</b>${when ? `<span>${escapeHtml(when)}</span>` : ""}</div>
       ${ups.length ? `<ul class="gr-watch-ups">${ups.map((u) => {
-        const bets = tone(u) === "up" ? [] : ((stakes && stakes.get(slugify(u.player || ""))) || []);
-        return `<li class="${tone(u)}"><span class="gr-name" data-open="player:${
+        const bets = newsTone(u) === "up" ? [] : ((stakes && stakes.get(slugify(u.player || ""))) || []);
+        return `<li class="${newsTone(u)}"><span class="gr-name" data-open="player:${
           escapeAttr(slugify(u.player || ""))}">${escapeHtml(u.player || "")}</span> <span class="gr-watch-team">${
           escapeHtml(u.team || "")}</span> ${escapeHtml(moveWords(u))}${bets.length
-          ? `<span class="gr-watch-stake">In this report: ${bets.map(escapeHtml).join("; ")}. Wait for the next update
-            before betting ${bets.length > 1 ? "these" : "it"}.</span>` : ""}</li>`;
+          ? `<span class="gr-watch-stake">In this report: ${bets.map(escapeHtml).join("; ")}. ${posted
+            ? `What we posted never changes, so don’t bet ${bets.length > 1 ? "these" : "it"} as written.`
+            : `Wait for the next update before betting ${bets.length > 1 ? "these" : "it"}.`}</span>` : ""}</li>`;
       }).join("")}</ul>` : ""}
       ${news.length ? newsListHTML(news) : ""}
     </div>`;
@@ -1076,9 +1163,11 @@
     }
     const secs = (r.sections || []).map((s) => (s && s.key === "sgpx" && !CLOSED ? Object.assign({}, s, { blocks: openSgpx(s.blocks) }) : s))
       .filter((s) => s && (s.blocks || []).length);
+    const sport = (extras && extras.sport) || board().sport;
     const body = secs.map((s) => {
       let blocks = s.blocks || [];
       let extra = "";
+      POSTED = fight ? null : { sport, game: r.game, since: s.posted_at || (s.key === "sgpx" ? sgpxSince(r.game) : "") };
       // The simulation card draws the same simulated games the report's
       // table lists, as a gauge and a histogram; with it here the table
       // steps aside.
@@ -1111,6 +1200,7 @@
         }<span class="row-fold-chev" aria-hidden="true"></span></summary><div class="gr-fold-body">${
         inner}</div></details>`;
     }).join("");
+    POSTED = null;
     const url = (extras && extras.url) || "";
     shown.set(r.game, { r, url });
     const folded = secs.length >= 3;
@@ -1119,7 +1209,8 @@
         solo ? "" : `<button type="button" class="btn ghost" data-gr-share="${escapeAttr(r.game)}">Share this game</button>`}${
         folded ? `<button type="button" class="btn ghost" data-gr-all="1">Open every section</button>` : ""}</div>`;
     // The watch's newest, over the report, until the game is under way.
-    const watch = extras && extras.watch && !CLOSED && !solo ? watchCardHTML(extras.watch, r.watch_at, stakesOf(r)) : "";
+    const watch = extras && extras.watch && !CLOSED && !solo ? watchCardHTML(extras.watch, r.watch_at, stakesOf(r),
+      (r.sections || []).some((s) => s && s.posted_at)) : "";
     // Bad weather first, in red (detail.js wxAlertHTML, step AIO).
     const wx = !solo && extras && extras.wxAlert ? extras.wxAlert : "";
     // How its kinds of read have done this season, the report's first line (engine/reportrecord.top_line).
@@ -1271,6 +1362,7 @@
     RESULTS = (opts && typeof opts.results === "function" && opts.results(g)) || null;
     CLOSED = !!((g && g.kept) || RESULTS);
     if (begun(g)) CLOSED = true;
+    POSTED = g ? { sport, game: `${g.away}@${g.home}`, since: g.posted_at } : null;
     try {
       // Every game posts one three-leg ticket, one two-leg one and one scorer pair (engine/parlayplan,
       // 28 December 2026; three of each from 19 November until then, and a ticket posted then is still drawn;
@@ -1294,7 +1386,7 @@
         ${(g.scorers || []).length ? block({ type: "parlays", items: g.scorers.map((t, i, all) =>
           card(t, no(all, t), "scorers", sport)) }) : ""}${
           g.scorers_note ? `<p class="gr-note">${escapeHtml(g.scorers_note)}</p>` : ""}`;
-    } finally { RESULTS = was; CLOSED = shut; }
+    } finally { RESULTS = was; CLOSED = shut; POSTED = null; }
   }
   /* OUR REPORT PARLAYS, LIVE (engine/reportlive, GET /api/report_live; 20 November 2026). The Live tab followed
      the Edge and Most Likely picks and the slips a reader saved; the tickets every game report builds were
@@ -1546,4 +1638,6 @@
     parlayBet };
   // …and an SGPX set as Report Picks draws it, only what a book still takes; ``startWatch``: a page's own clock.
   Object.assign(window.QBReport, { sgpxBlocks, startWatch });
+  // …and the news on a posted leg, for the pages with cards of their own (Parlays, Simple, Report Picks).
+  Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch });
 })();

@@ -244,7 +244,7 @@ def test_sgpx_ranks_its_two_leg_and_three_leg_tickets_each_on_its_own():
         return PAGE[i:PAGE.index(end, i) + len(end)]
     lib = "\n".join([piece("const BP_SGPX_KINDS = ", "};"), piece("const BP_SGPX_WORD = ", "};"),
                      piece("function bpGame(d, key, x) {", "\n}"), piece("const bpStarted = ", "\n};"),
-                     piece("const bpGoing = ", ";"), "const bpLost = () => 0;", piece("const bpLegGames = ", ";"), piece("function bpOver(d, t) {", "\n}"),
+                     piece("const bpGoing = ", ";"), "const bpLost = () => 0, bpNews = () => [], bpOuts = () => [];", piece("const bpLegGames = ", ";"), piece("function bpOver(d, t) {", "\n}"),
                      piece("function bpSgpxWord(e, k) {", "\n}"), piece("function bpSgpxRows(d, size) {", "\n}")])
     leg = lambda p: {"player": "X", "p": p}                                         # noqa: E731
     t = lambda joint, n, book=None: {"joint": joint, "legs": [leg(0.7)] * n,        # noqa: E731

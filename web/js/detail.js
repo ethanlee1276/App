@@ -1987,30 +1987,14 @@ if (typeof window !== "undefined" && !window._rpkFactsBound) {
    2026-11-17; Ethan: "make sure the game reports keep a constant watch and
    update on nfl news and injuries"). The watcher writes a free file every
    five minutes; the game page, redrawn each minute with the board, reads it
-   again at most every two, and redraws once more when it has moved. Its
-   game's entry is the report's "Since this report was written" card
-   (js/report.js watchCardHTML). */
-const _rwatch = { at: 0, doc: null, busy: false, sig: "" };
-const RWATCH_MS = 120000;
+   again at most every two (js/report.js newsRead, the Parlays page's read
+   too), and redraws once more when it has moved. Its game's entry is the
+   report's "Since this report was written" card (watchCardHTML). */
 function reportWatchFor(g, sport) {
-  if (Date.now() - _rwatch.at > RWATCH_MS && !_rwatch.busy) {
-    _rwatch.busy = true;
-    const id = state.gameId;
-    fetch("data/report_watch.json", { cache: "no-cache" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((doc) => {
-        const sig = doc ? String(doc.generated_at || "") : _rwatch.sig;
-        const moved = !!doc && sig !== _rwatch.sig;
-        if (doc) { _rwatch.doc = doc; _rwatch.sig = sig; }
-        _rwatch.at = Date.now();
-        if (moved && state.view === "game" && state.gameId === id) renderGamePage();
-      })
-      .catch(() => { _rwatch.at = Date.now(); })
-      .finally(() => { _rwatch.busy = false; });
-  }
-  const lg = (((_rwatch.doc || {}).leagues) || {})[sport];
-  const entry = lg && (lg.games || {})[`${g.away}@${g.home}`];
-  return entry ? Object.assign({ checked_at: lg.checked_at }, entry) : null;
+  const R = window.QBReport, id = state.gameId;
+  if (!R || !R.newsRead) return null;                 // the report waits for that file too, and is drawn again with it
+  R.newsRead().then((moved) => { if (moved && state.view === "game" && state.gameId === id) renderGamePage(); });
+  return R.gameNews(sport, `${g.away}@${g.home}`);
 }
 /* A weather number the page can print: present and a real number (null reads as 0 to Number, and is none). */
 function wxNum(v) { return v != null && v !== "" && Number.isFinite(Number(v)); }

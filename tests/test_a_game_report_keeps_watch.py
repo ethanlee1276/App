@@ -209,11 +209,13 @@ def test_the_report_says_the_watch_in_words():
 
 def test_the_page_draws_the_watch_and_reads_it_again():
     assert 'if (b.type === "headlines") return newsListHTML(b.items || []);' in REPORT_JS
-    assert "function watchCardHTML(w, since, stakes)" in REPORT_JS and "Since this report was written" in REPORT_JS
-    assert "watchCardHTML(extras.watch, r.watch_at, stakesOf(r))" in REPORT_JS
+    assert "function watchCardHTML(w, since, stakes, posted)" in REPORT_JS and "Since this report was written" in REPORT_JS
+    assert "watchCardHTML(extras.watch, r.watch_at, stakesOf(r)," in REPORT_JS
     assert 'target="_blank" rel="noopener noreferrer"' in REPORT_JS
-    assert "function reportWatchFor(g, sport)" in DETAIL_JS and 'fetch("data/report_watch.json", { cache: "no-cache" })' in DETAIL_JS
-    assert "const RWATCH_MS = 120000;" in DETAIL_JS
+    # One read of the file for every page that uses it (29 December 2026), again at most every two minutes.
+    assert "function reportWatchFor(g, sport)" in DETAIL_JS and "R.newsRead()" in DETAIL_JS and "report_watch.json" not in DETAIL_JS
+    assert REPORT_JS.count('fetch("data/report_watch.json", { cache: "no-cache" })') == 1
+    assert "const NEWS_MS = 120000;" in REPORT_JS
     for rule in (".gr-watch {", ".gr-watch-ups li.down", ".gr-news {", ".gr-news-flag {"):
         assert rule in CSS, rule
     assert '"watch_at": (_watch_doc() or {}).get("generated_at") or ""' in (ROOT / "engine" / "gamereport.py").read_text()

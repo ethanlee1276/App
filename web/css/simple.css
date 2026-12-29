@@ -76,6 +76,11 @@
 .sf-pick-what .sf-px-line { color: var(--text-dim); font-size: var(--fs-sm); font-weight: 700; }
 .sf-line { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-sm); }
 .sf-line:empty { display: none; }
+/* What the injury report has said of a leg's man since it posted (js/report.js legNews); a ticket with one out. */
+.sf-leg-what .sf-leg-news { color: var(--warn); font-size: var(--fs-xs); font-weight: 600; }
+.sf-leg-what .sf-leg-news.down, .sf-out { color: var(--bad); }
+.sf-leg-what .sf-leg-news.up { color: var(--good); }
+.sf-out { margin: 6px 0 0; font-size: var(--fs-sm); font-weight: 600; }
 .sf-why { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-sm); }
 .sf-why summary { cursor: pointer; color: var(--text-dim); font-weight: 700; }
 /* 18 px tall: a finger reaches 44 (28 December 2026). */

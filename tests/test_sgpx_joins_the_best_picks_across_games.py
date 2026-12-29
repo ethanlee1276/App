@@ -248,7 +248,8 @@ def test_a_report_and_report_picks_show_them():
     assert 'class="rpk-top-row" data-rpk-tab="sgpx"' in js
     # the likeliest of each kind a window that can still be bet (24 December 2026: a ticket leaves at its first start)
     assert "const open = (e[k] || []).map((t, i) => ({ e, k, t, n: i + 1 })).filter((r) => rpSgpxOpen(r.t));" in js
-    assert "if (open[0]) rows.push(open[0]);" in js
+    # …the first of them with nobody ruled out since it went up (29 December 2026).
+    assert "const best = open.find((r) => !rpSgpxOut(e, r.t));" in js and "if (best) rows.push(best);" in js
     assert 'data-rpk-tab="sgpx">All ${all} SGPX tickets ›</button>' in js
     # …and on Best Parlays, the same switch's ranked page, its own tab (one book whole first, then our chance).
     bp = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")

@@ -120,8 +120,10 @@ function rpGameHTML(d, key, bets, tix, open) {
   const rows = bets.map((r) => {
     // The price grade where the league has one (engine/pricegrade): Green, Yellow or Red.
     const grade = r && r.price_grade && !r.read_only && r.price_grade.label ? r.price_grade : null;
+    const R = typeof window === "undefined" ? null : window.QBReport, news = phase === "next" && r && R && R.legNews ? R.legNews(state.sport, key, r, (tix || {}).posted_at) : null;
     let row = deckPickRow(r, { door: likelyOpen(r),
       note: [r && r.read_only ? RP_READ : "", grade ? grade.label : "", rpSourceNote(r)].filter(Boolean).join(" · ") });
+    if (news) row = row.replace("</div>", `${R.legNewsHTML(news, "gr-leg-news")}</div>`);
     // …in its own colour, with the grade said whole on a long press or a hover.
     if (grade) {
       row = row.replace(escapeHtml(grade.label), `<span class="rpk-grade ${escapeAttr(grade.grade || "")}" title="${
@@ -165,14 +167,16 @@ function rpGameHTML(d, key, bets, tix, open) {
    written). Fewer than two games to choose from is no ranking, and draws nothing. */
 const RP_TOP_MAX = 3;
 function rpTopTickets(d, byGame, keys) {
-  const best = [];
+  const best = [], R = typeof window === "undefined" ? null : window.QBReport;
   keys.forEach((k) => {
     const g = rpGame(d, k);
     const x = (byGame.get(k) || {}).tix;
+    // …nor one with a man ruled out since it posted (js/report.js legNews).
+    const out = (t) => !!(R && R.legNews) && (t.legs || []).some((l) => (R.legNews(state.sport, k, l, x.posted_at) || {}).out);
     if (!g || !x || rpPhase(g) !== "next") return;
     const pick = [...(x.twos || []).map((t) => ["two", t]), ...(x.threes || []).map((t) => ["three", t])]
       .filter(([, t]) => t && (t.legs || []).length && Number(t.joint) > 0 && t.playable !== false
-        && !(t.one_book || {}).gone)
+        && !(t.one_book || {}).gone && !out(t))
       .sort((a, b) => Number(b[1].joint) - Number(a[1].joint))[0];
     if (pick) best.push({ key: k, kind: pick[0], t: pick[1] });
   });
@@ -209,6 +213,9 @@ function rpSgpxTitle(e, kind, n) {
 }
 //: A ticket a book still takes: none of its games has started (engine/sgpx ``starts_at``, ``begun``; 24 December 2026).
 const rpSgpxOpen = (t) => !!t && !t.begun && !(Date.parse(t.starts_at) <= Date.now());
+//: …nor any man on it ruled out since (js/report.js legNews).
+const rpSgpxOut = (e, t) => { const R = window.QBReport; return !!(R && R.legNews) && (t.legs || []).some((l) =>
+  (R.legNews(state.sport, l.sgpx_game, l, t.posted_at || e.posted_at) || {}).out); };
 //: …and one the tab still lists: a game of it is still to start (``leaves_at``, ``over``; 27 December 2026).
 const rpSgpxHere = (t) => !!t && !t.over && !(Date.parse(t.leaves_at || t.starts_at) <= Date.now());
 function rpSgpxTodayHTML(d) {
@@ -218,7 +225,8 @@ function rpSgpxTodayHTML(d) {
   ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at).forEach((e) => ["props", "props2", "tds", "tds2"].forEach((k) => {
     const open = (e[k] || []).map((t, i) => ({ e, k, t, n: i + 1 })).filter((r) => rpSgpxOpen(r.t));
     all += (e[k] || []).filter(rpSgpxHere).length;
-    if (open[0]) rows.push(open[0]);
+    const best = open.find((r) => !rpSgpxOut(e, r.t));
+    if (best) rows.push(best);
   }));
   if (!all) return "";
   return `<section class="rpk-top rpk-sgpx-today" aria-label="SGPX parlays today">
@@ -875,6 +883,17 @@ function rpOnShow(host, id, fill) {
    league with game parlays since 8 December 2026). */
 const RP_SGPX_SPORTS = ["nfl", "cfb", "nba", "cbb", "wnba", "nhl", "mlb"];
 
+//: The news on the day's posted men as one string: the page is drawn again when it changes (js/report.js newsWatch).
+function rpNewsKey(byGame, sgpx) {
+  const R = window.QBReport, said = new Set();
+  if (!R || !R.legNews) return "";
+  const put = (game, l, since) => { const n = R.legNews(state.sport, game, l, since); if (n) said.add(`${n.player} ${n.words}`); };
+  const legs = (x, kinds) => kinds.flatMap((k) => (x[k] || []).flatMap((t) => (t.legs || []).map((l) => [l, t])));
+  byGame.forEach((x, game) => (x.bets || []).map((b) => [b]).concat(legs(x.tix || {}, ["twos", "threes", "scorers"]))
+    .forEach(([l]) => put(game, l, (x.tix || {}).posted_at)));
+  sgpx.forEach((e) => legs(e, ["props", "props2", "tds", "tds2"]).forEach(([l, t]) => put(l.sgpx_game, l, t.posted_at || e.posted_at)));
+  return [...said].sort().join();
+}
 async function renderReportPicks() {
   const host = document.getElementById("reportpicks-body");
   if (!host) return;
@@ -922,6 +941,7 @@ async function renderReportPicks() {
   const sgpxPosted = ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at);
   const sgpxSlots = ((d.sgpx || {}).slots || []).filter((e) => e && (e.blocks || []).length
     && (!e.posted_at || e.next_note || ["props", "props2", "tds", "tds2"].some((k) => (e[k] || []).some(rpSgpxHere))));
+  const news = rpNewsKey(byGame, sgpxPosted);
   const sgpxLocked = locked && RP_SGPX_SPORTS.includes(state.sport);
   const sgpx = locked
     ? memberLockHTML("SGPX parlays are for members", "Our strongest picks from different games, combined, each with "
@@ -964,12 +984,13 @@ async function renderReportPicks() {
     // Each kickoff window's SGPX tickets, block by block as the report draws them.
     host.querySelectorAll("[data-rpk-sgpx]").forEach((el) => {
       const e = sgpxSlots[Number(el.dataset.rpkSgpx)];
-      if (e && R.sgpxBlocks) el.innerHTML = R.sgpxBlocks(e.blocks);
+      if (e && R.sgpxBlocks) el.innerHTML = R.sgpxBlocks(e.blocks, { sport: state.sport, since: e.posted_at });
     });
     // Drawn again as the next game on the page starts (js/report.js startWatch).
     if (!locked && R.startWatch) R.startWatch("reportpicks", (d.games || []).filter((g) => byGame.has(`${g.away}@${g.home}`)).map(gameStartMs)
       .concat(sgpxPosted.flatMap((e) => ["props", "props2", "tds", "tds2"].flatMap((k) => (e[k] || []).flatMap((t) => [Date.parse(t.starts_at), Date.parse(t.leaves_at)])))),
     renderReportPicks);
+    if (R.newsWatch) R.newsWatch("reportpicks", news, () => rpNewsKey(byGame, sgpxPosted), renderReportPicks);
     host.querySelectorAll("[data-rpk-tix]").forEach((el) => {
       const x = byGame.get(el.dataset.rpkTix);
       if (!x || !x.tix) return;

@@ -138,7 +138,22 @@ function bpNextWhen(t) {
   return tzTime(new Date(t));
 }
 
-/* The ranked tickets of one kind still to play, each with its ticket and game: [{e, t, g}]. */
+/* NEWS ON ITS MEN (js/report.js legNews; 29 December 2026): what the injury report has said since the ticket went up, under
+   the leg it is about. One with a man ruled out has no Bet it and goes under the others. A leg whose game is under way is
+   the live read's. */
+function bpNews(d, t, game, since) {
+  const R = window.QBReport;
+  return (t.legs || []).map((l) => {
+    const key = l.sgpx_game || game;
+    return R && R.legNews && !bpStarted(bpGame(d, key)) ? R.legNews(state.sport, key, l, since) : null;
+  });
+}
+const bpOuts = (news) => (news || []).filter((n) => n && n.out);
+const bpNewsHTML = (n) => (n ? window.QBReport.legNewsHTML(n, "bp-leg-news") : "");
+const bpOutHTML = (outs) => `<p class="bp-out">${escapeHtml(window.QBReport.outWords(outs))}</p>`;
+const bpNewsKey = (d) => [...["twos", "threes", "scorers"].flatMap((k) => bpRows(d, k)), ...bpSgpxRows(d, "twos"), ...bpSgpxRows(d, "threes")]
+  .flatMap((r) => r.news.filter(Boolean).map((n) => `${n.player} ${n.words}`)).sort().join();
+/* The ranked tickets of one kind still to play, each with its ticket, its game and the news on its men: [{e, t, g, news}]. */
 function bpRows(d, kind) {
   const ranked = (((d || {}).game_parlays || {}).ranked || {})[kind] || [];
   const out = [];
@@ -147,9 +162,10 @@ function bpRows(d, kind) {
     const t = x && (x[kind] || [])[e.i];
     const g = bpGame(d, e.game, x);
     if (!t || (t.legs || []).length < 2 || bpStarted(g)) return;
-    out.push({ e, t, g, x });
+    const news = bpNews(d, t, e.game, x.posted_at);
+    out.push({ e, t, g, x, news, out: bpOuts(news).length ? 1 : 0 });
   });
-  return out;
+  return out.sort((a, b) => a.out - b.out);
 }
 
 /* FANDUEL AND DRAFTKINGS ON EVERY TICKET (8 December 2026; Ethan: "put in the corner of that bet if that's something
@@ -230,7 +246,7 @@ const bpCrests = (codes, sport) => {
 };
 const bpDial = (p) => `<div class="bp-p"><span class="bp-dial">${bpRing(p)}<b>${bpPct(p)}</b></span><span>our chance</span></div>`;
 function bpCardHTML(row, n, kind, sport) {
-  const { e, t, g, x } = row;
+  const { e, t, g, x, news } = row, outs = bpOuts(news);
   const [away, home] = e.game.split("@");
   const when = g ? whenLabel(g.date, g.kickoff) : "";
   const cls = kind !== "scorers" && t.class && BP_CLASS[t.class] ? t.class : "";
@@ -247,13 +263,13 @@ function bpCardHTML(row, n, kind, sport) {
         <span>${escapeHtml([size, when].filter(Boolean).join(" · "))}</span></div>
       ${bpDial(t.joint)}
     </div>
-    ${bpPostedHTML((x || {}).posted_at)}
+    ${bpPostedHTML((x || {}).posted_at)}${outs.length ? bpOutHTML(outs) : ""}
     <div class="bp-chips"><span class="bp-tier tier-${escapeAttr(e.tier)}">${escapeHtml(BP_TIER_WORD[e.tier] || "")}</span>${
       cls ? `<span class="bp-class ${escapeAttr(cls)}" title="${escapeAttr(t.class_why || "")}">${escapeHtml(BP_CLASS[cls])}</span>` : ""}${
       research != null ? `<span class="bp-research">Research ${research}</span>` : ""}${
       t.filled || t.stand_ins ? `<span class="bp-fill">A leg from beyond the report’s picks</span>` : ""}${bpMainsHTML(t)}</div>
-    <ol class="bp-legs">${(t.legs || []).map((l) => `<li>${bpFaceHTML(l, sport)}
-      <span class="bp-leg-what">${bpLegWords(l)}${bpLegGoneHTML(l)}</span>
+    <ol class="bp-legs">${(t.legs || []).map((l, i) => `<li>${bpFaceHTML(l, sport)}
+      <span class="bp-leg-what">${bpLegWords(l)}${bpNewsHTML(news[i])}${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
     <p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
@@ -262,8 +278,8 @@ function bpCardHTML(row, n, kind, sport) {
     ${bpWayHTML(t)}
     ${bpWhyHTML(t)}
     ${against.length ? `<p class="bp-why">${e.tier === "strong" ? "One check against it" : "Against it"}: ${escapeHtml(against.join("; "))}.</p>` : ""}
-    <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
-      what: `${size} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span>${
+    <div class="bp-acts">${outs.length ? "" : `<span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
+      what: `${size} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span>`}${
       g ? `<button type="button" class="btn ghost bp-open" data-gid="${escapeAttr(gameId(g))}">Open the game and its report</button>` : ""}</div>
   </article>`;
 }
@@ -424,13 +440,16 @@ function bpSgpxRows(d, size) {
   const rows = [];
   (((d || {}).sgpx || {}).slots || []).filter((e) => e && e.posted_at).forEach((e) => (BP_SGPX_KINDS[size] || []).forEach((k) =>
     (e[k] || []).forEach((t, i) => {
-      if ((t.legs || []).length >= 2 && !bpOver(d, t)) rows.push({ e, k, t, n: i + 1, going: bpGoing(t) ? 1 : 0, lost: bpLost(t) });
+      if ((t.legs || []).length < 2 || bpOver(d, t)) return;
+      const news = bpNews(d, t, "", t.posted_at || e.posted_at);
+      rows.push({ e, k, t, n: i + 1, going: bpGoing(t) ? 1 : 0, lost: bpLost(t), news, out: bpOuts(news).length ? 1 : 0 });
     })));
   const whole = (r) => ((r.t.one_book || {}).book ? 0 : 1);
-  return rows.sort((a, b) => a.lost - b.lost || a.going - b.going || whole(a) - whole(b) || Number(b.t.joint) - Number(a.t.joint));
+  return rows.sort((a, b) => a.lost - b.lost || a.going - b.going || a.out - b.out || whole(a) - whole(b)
+    || Number(b.t.joint) - Number(a.t.joint));
 }
 function bpSgpxCardHTML(row, n) {
-  const { e, k, t } = row;
+  const { e, k, t, news } = row;
   const title = `SGPX ${e.day ? "day " : ""}${bpSgpxWord(e, k)} ${row.n}`;
   // A day ticket says what it is (Ethan, 8 December: "I'm just confused on what they are"): its legs span the day's
   // start windows and it posts with the first, so a later game's legs are picked before that game posts its own.
@@ -439,7 +458,7 @@ function bpSgpxCardHTML(row, n) {
     : e.day ? `Across ${e.label}’s ${sw.replace(" ", "-")} windows · posted with the first`
     : `${sw[0].toUpperCase()}${sw.slice(1)} ${e.label}`;
   const ob = t.one_book || {};
-  const going = !!row.going;
+  const going = !!row.going, outs = going ? [] : bpOuts(news);
   const at = going ? (t.legs || []).map((l) => _bpLegs.push(l) - 1) : [];
   return `<article class="bp-card">
     <div class="bp-head">
@@ -447,12 +466,12 @@ function bpSgpxCardHTML(row, n) {
       <div class="bp-game"><b>${escapeHtml(title)}</b><span>${escapeHtml(where)}</span></div>
       ${bpDial(t.joint)}
     </div>
-    ${bpPostedHTML(t.posted_at || e.posted_at)}
+    ${bpPostedHTML(t.posted_at || e.posted_at)}${outs.length ? bpOutHTML(outs) : ""}
     ${!going && bpMainsHTML(t) ? `<div class="bp-chips">${bpMainsHTML(t)}</div>` : ""}
     <ol class="bp-legs">${(t.legs || []).map((l, i) => `<li>${bpFaceHTML(l, state.sport)}
       <span class="bp-leg-what">${bpLegWords(l)}<span class="bp-leg-game">${escapeHtml(
         String(l.sgpx_game || "").replace("@", " at "))}${l.sgpx_early
-          ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpLegGoneHTML(l)}</span>
+          ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpNewsHTML(news[i])}${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span>${going ? `<span class="bp-live" data-bp-live="${at[i]}"></span>` : ""}</li>`).join("")}</ol>
     ${going ? `<p class="bp-stands" data-bp-stands="${at.join(",")}"></p>${bpGoingHTML(state.data, t)}${bpWhyHTML(t)}</article>` : `<p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
@@ -461,8 +480,8 @@ function bpSgpxCardHTML(row, n) {
     ${bpWayHTML(t)}
     ${(t.caveats || []).length ? `<p class="bp-why">${escapeHtml(String(t.caveats[0]))}.</p>` : ""}
     ${bpWhyHTML(t)}
-    <div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
-      what: `${title} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span></div>
+    ${outs.length ? "" : `<div class="bp-acts"><span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
+      what: `${title} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span></div>`}
   </article>`}`;
 }
 
@@ -479,7 +498,8 @@ function bpAllRows(d, size) {
   bpRows(d, size).forEach((r) => add(size, r));
   bpRows(d, "scorers").forEach((r) => { if (((r.t.legs || []).length === 2) === (size === "twos")) add("scorers", r); });
   bpSgpxRows(d, size).forEach((r) => add("sgpx", r));
-  return rows.sort((a, b) => (a.r.lost || 0) - (b.r.lost || 0) || (a.r.going || 0) - (b.r.going || 0) || a.whole - b.whole || b.joint - a.joint);
+  return rows.sort((a, b) => (a.r.lost || 0) - (b.r.lost || 0) || (a.r.going || 0) - (b.r.going || 0) || a.r.out - b.r.out
+    || a.whole - b.whole || b.joint - a.joint);
 }
 
 /* GAME BY GAME (14 December 2026; the owner: "It feels like the game parlays are kind of in a bunch of different spots
@@ -502,7 +522,7 @@ function bpGameRows(d) {
     by.get(key).rows.push({ kind, order, r });
   }));
   return [...by.values()]
-    .map((x) => Object.assign(x, { rows: x.rows.sort((a, b) => a.order - b.order || (Number(b.r.t.joint) || 0) - (Number(a.r.t.joint) || 0)) }))
+    .map((x) => Object.assign(x, { rows: x.rows.sort((a, b) => a.r.out - b.r.out || a.order - b.order || (Number(b.r.t.joint) || 0) - (Number(a.r.t.joint) || 0)) }))
     .sort((a, b) => bpStartOf(a.g) - bpStartOf(b.g) || a.game.localeCompare(b.game));
 }
 /* HOW THE LIST IS MADE IS A FOLD (28 December 2026): on a phone of 844 px the six-line paragraph put the first
@@ -553,12 +573,15 @@ function bpSectionHTML(rows, kind, sport, section) {
 
 /* THE PAGE KEEPS ITS OWN CLOCK: drawn again when the next game on it starts, so its tickets go then and not at the
    next build or the next visit (js/report.js startWatch). */
-function bpWatch(d, sgpx) {
+function bpWatch(d, sgpx, news) {
   if (typeof loadReport !== "function") return;
   const mine = new Set(((d.game_parlays || {}).games || []).map((x) => `${x.away}@${x.home}`));
   const at = (d.games || []).filter((g) => mine.has(`${g.away}@${g.home}`)).map(gameStartMs)
     .concat(sgpx.flatMap((r) => [Date.parse(r.t.starts_at), Date.parse(r.t.leaves_at)]));
-  loadReport().then((R) => { if (R && R.startWatch) R.startWatch("bestparlays", at, renderBestParlays); }).catch(() => {});
+  loadReport().then((R) => {
+    if (R && R.startWatch) R.startWatch("bestparlays", at, renderBestParlays);
+    if (R && R.newsWatch) R.newsWatch("bestparlays", news, () => bpNewsKey(state.data), renderBestParlays);
+  }).catch(() => {});
 }
 
 async function renderBestParlays() {
@@ -566,7 +589,7 @@ async function renderBestParlays() {
   if (!host) return;
   const d = state.data;
   if (!d) return;
-  const sport = state.sport;
+  const sport = state.sport, news = bpNewsKey(d);
   const sub = document.getElementById("bestparlays-sub");
   _bpBet = [];
   _bpLegs = [];
@@ -625,7 +648,7 @@ async function renderBestParlays() {
   const sg2 = bpSgpxRows(d, "twos"), sg3 = bpSgpxRows(d, "threes");
   const sgSize = _bpSgpxSize === "threes" || !sg2.length ? (sg3.length ? "threes" : "twos") : "twos";
   const sg = sgSize === "twos" ? sg2 : sg3;
-  bpWatch(d, sg2.concat(sg3));
+  bpWatch(d, sg2.concat(sg3), news);
   const sgChips = [["twos", "Two-leg", sg2.length], ["threes", "Three-leg", sg3.length]].filter(([, , n]) => n)
     .map(([k, label, n]) => `<button type="button" class="bp-size${k === sgSize ? " on" : ""}" data-bp-sgpx-size="${k}" aria-pressed="${
       k === sgSize}">${escapeHtml(label)} <span>${n}</span></button>`).join("");

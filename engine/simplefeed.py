@@ -182,6 +182,8 @@ def parlays(board: dict, sport: str, now=None) -> list:
                 card["book_words"] = ob["words"]
             if t.get("mains"):
                 card["mains"] = t["mains"]
+            if x.get("posted_at"):                  # the page says what the injury report has said of its men since
+                card["posted_at"] = x["posted_at"]
             card["id"] = f"{sport}:{kind}:{card['game']}:{(g or x).get('date') or ''}:{i}"
             rows.append(card)
         streams[kind] = rows
@@ -257,6 +259,7 @@ def sgpx(board: dict, sport: str, now=None) -> list:
                     card["book_words"] = ob["words"]
                 if t.get("mains"):
                     card["mains"] = t["mains"]
+                card["posted_at"] = t.get("posted_at") or e["posted_at"]
                 card["id"] = f"{sport}:sgpx:{e.get('key') or ''}:{k}:{i}"
                 whole = bool(ob.get("book")) and takes_main(ob["book"])
                 ranked.append(((0 if whole else 1, -joint), card))

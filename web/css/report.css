@@ -258,6 +258,10 @@
 /* A posted leg at the book's price now: the price it posted at beside it; a number the books moved off, under it. */
 .gr-parlay-was { font-size: .78em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
 .gr-parlay-gone { margin: 2px 0 0; font-size: .84em; color: var(--warn); }
+.gr-leg-news { display: block; margin: 2px 0 0; font-size: .84em; font-weight: 600; color: var(--warn); }
+.gr-leg-news.down, .gr-parlay-out { color: var(--bad); }
+.gr-leg-news.up { color: var(--good); }
+.gr-parlay-out { margin: 6px 0 0; font-size: var(--fs-sm); font-weight: 600; }
 /* An SGPX leg's game (engine/sgpx): each leg of a ticket across games says which game it is from. */
 .gr-parlay-game { font-size: .8em; color: var(--text-mute); white-space: nowrap; }
 .gr-parlay-p { font-size: .82em; font-weight: 600; color: var(--good); font-variant-numeric: tabular-nums; }

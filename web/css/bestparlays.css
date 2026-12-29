@@ -100,6 +100,11 @@
    leg (js/bestparlays.js bpLegPriceHTML, bpLegGoneHTML; engine/gameparlays.price_legs). */
 .bp-leg-was { margin-left: 6px; color: var(--text-mute); font-size: var(--fs-xs); }
 .bp-leg-gone { display: block; color: var(--warn); font-size: var(--fs-sm); }
+/* What the injury report has said of a leg's man since it posted (js/report.js legNews); a ticket with one out. */
+.bp-leg-news { display: block; color: var(--warn); font-size: var(--fs-sm); font-weight: 600; }
+.bp-leg-news.down { color: var(--bad); }
+.bp-leg-news.up { color: var(--good); }
+.bp-out { margin: 8px 0 0; color: var(--bad); font-size: var(--fs-sm); font-weight: 600; }
 .bp-line, .bp-book, .bp-why { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-mute); }
 .bp-line b { color: var(--text); }
 .bp-book.has { color: var(--good); }

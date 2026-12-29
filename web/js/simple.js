@@ -76,7 +76,7 @@ function sfGamePath(c) {
 /* What a reader can see of the feed, card by card: which cards, in which order, at which price and chance. */
 function sfSig(order, feed, locked) {
   return JSON.stringify([_sf.league, _sf.kind, locked, locked ? feed.locked : 0,
-    order.map((x) => [x.c.id, x.best ? 1 : 0, x.c.odds, x.c.p, x.c.joint, x.c.take_words])]);
+    order.map((x) => [x.c.id, x.best ? 1 : 0, x.c.odds, x.c.p, x.c.joint, x.c.take_words, sfNewsWords(x.c)])]);
 }
 
 /* THE ORDER OF THE FEED: each league's best SGPX ticket, then each league's best parlay, then each league's best
@@ -89,6 +89,7 @@ function sfOrder(feed, league, kind) {
   const add = (c) => { if (c && c.sport && !sfStarted(c)) (by[c.sport] = by[c.sport] || { sgpx: [], parlays: [], picks: [] })[lane(c)].push(c); };
   ((feed || {}).parlays || []).forEach(add);
   ((feed || {}).picks || []).forEach(add);
+  Object.values(by).forEach((x) => ["sgpx", "parlays"].forEach((k) => x[k].sort((a, b) => !!sfOuts(a).length - !!sfOuts(b).length)));
   const leagues = SF_LEAGUES.filter((s) => by[s] && (league === "all" || league === s));
   const take = (k) => kind === "all" || kind === k || (kind === "parlays" && k === "sgpx");
   const out = [];
@@ -137,8 +138,20 @@ function sfFace(name, team, sport, headshot, size) {
   return playerAvatar(name, team, { size, map, headshot });
 }
 
+/* NEWS ON ITS MEN (js/report.js legNews; 29 December 2026): what the injury report has said since the parlay went up, under
+   the leg it is about. One with a man ruled out has no Bet it and is its league's last. */
+function sfNews(c) {
+  const R = window.QBReport;
+  return R && R.legNews && c.kind === "parlay" ? (c.legs || []).map((l) => R.legNews(c.sport, l.game || c.game, l, c.posted_at)) : [];
+}
+const sfOuts = (c) => sfNews(c).filter((n) => n && n.out);
+const sfNewsWords = (c) => sfNews(c).filter(Boolean).map((n) => `${n.player} ${n.words}`).join();
+const sfNewsKey = () => ((_sf.data || {}).parlays || []).filter((c) => !sfStarted(c)).map(sfNewsWords).filter(Boolean).sort().join();
+const sfNewsHTML = (n) => (n ? window.QBReport.legNewsHTML(n, "sf-leg-news") : "");
+const sfOutHTML = (outs) => (outs.length ? `<p class="sf-out">${escapeHtml(window.QBReport.outWords(outs))}</p>` : "");
+
 function sfParlayHTML(c, best) {
-  const legs = c.legs || [];
+  const legs = c.legs || [], news = sfNews(c), outs = sfOuts(c);
   const n = _sf.bets.push({ legs, mains: c.mains || null,
     what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
   const href = sfGamePath(c);
@@ -148,18 +161,18 @@ function sfParlayHTML(c, best) {
     ${sfHeadHTML(c, c.joint, "all legs hit")}
     <div class="sf-title">${best ? `<span class="sf-best">${icon("trophy", 12)} Best ${escapeHtml(sfLabel(c.sport))} parlay</span>` : ""}
       <span class="sf-kind">${escapeHtml(c.title || "Parlay")}</span>
-      <span class="sf-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span>${sfMainsHTML(c.mains)}</div>
+      <span class="sf-tier tier-${escapeAttr(c.tier)}">${escapeHtml(c.tier_label || "")}</span>${sfMainsHTML(c.mains)}</div>${sfOutHTML(outs)}
     <div class="sf-body">
-      <ol class="sf-legs">${legs.map((l) => `<li>
+      <ol class="sf-legs">${legs.map((l, i) => `<li>
         ${sfFace(l.player, l.team, c.sport, l.headshot, 36)}
-        <span class="sf-leg-what"><b>${escapeHtml(l.player || "")}</b><span>${escapeHtml(sfWhat(l))}</span></span>
+        <span class="sf-leg-what"><b>${escapeHtml(l.player || "")}</b><span>${escapeHtml(sfWhat(l))}</span>${sfNewsHTML(news[i])}</span>
         <span class="sf-leg-num">${l.odds != null ? `<span class="sf-px">${escapeHtml(sfOdds(l.odds))}</span>` : ""}${
           l.p != null ? `<span class="sf-lp">${sfPct(l.p)}</span>` : ""}</span></li>`).join("")}</ol>
     </div>
     <p class="sf-line">${c.take_words ? `Only at <b>${escapeHtml(c.take_words)}</b> or better: pass if your book pays less` : ""}${
       book ? `${c.take_words ? " · " : ""}${escapeHtml(book)}` : ""}</p>
     ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
-    <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span>${
+    <footer class="sf-acts">${outs.length ? "" : `<span class="sf-bet" data-sf-bet="${n}"></span>`}${
       href ? `<a class="btn ghost sf-open" href="#${escapeAttr(href)}">Full game report</a>` : ""}</footer>
   </article>`;
 }
@@ -167,7 +180,7 @@ function sfParlayHTML(c, best) {
 /* AN SGPX TICKET ON THE FEED (engine/simplefeed.sgpx): the parlay card's shape, its legs from different games, each
    leg saying its game; no single game report to open. */
 function sfSgpxHTML(c, best) {
-  const legs = c.legs || [];
+  const legs = c.legs || [], news = sfNews(c), outs = sfOuts(c);
   const n = _sf.bets.push({ legs, mains: c.mains || null,
     what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
   const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("");
@@ -176,19 +189,19 @@ function sfSgpxHTML(c, best) {
   return `<article class="sf-card sf-parlay sf-sgpx" data-sf-id="${escapeAttr(c.id || "")}">
     ${sfHeadHTML(c, c.joint, "all legs hit")}
     <div class="sf-title">${best ? `<span class="sf-best">${icon("trophy", 12)} Best ${escapeHtml(sfLabel(c.sport))} SGPX</span>` : ""}
-      <span class="sf-kind">${escapeHtml(c.title || "SGPX parlay")}</span>${sfMainsHTML(c.mains)}</div>
+      <span class="sf-kind">${escapeHtml(c.title || "SGPX parlay")}</span>${sfMainsHTML(c.mains)}</div>${sfOutHTML(outs)}
     <div class="sf-body">
-      <ol class="sf-legs">${legs.map((l) => `<li>
+      <ol class="sf-legs">${legs.map((l, i) => `<li>
         ${sfFace(l.player, l.team, c.sport, l.headshot, 36)}
         <span class="sf-leg-what"><b>${escapeHtml(l.player || "")}</b><span>${escapeHtml(sfWhat(l))}</span>${
-          game(l.game) ? `<span class="sf-leg-game">${escapeHtml(game(l.game))}</span>` : ""}</span>
+          game(l.game) ? `<span class="sf-leg-game">${escapeHtml(game(l.game))}</span>` : ""}${sfNewsHTML(news[i])}</span>
         <span class="sf-leg-num">${l.odds != null ? `<span class="sf-px">${escapeHtml(sfOdds(l.odds))}</span>` : ""}${
           l.p != null ? `<span class="sf-lp">${sfPct(l.p)}</span>` : ""}</span></li>`).join("")}</ol>
     </div>
     <p class="sf-line">${c.take_words ? `Only at <b>${escapeHtml(c.take_words)}</b> or better: pass if your book pays less` : ""}${
       book ? `${c.take_words ? " · " : ""}${escapeHtml(book)}` : ""}</p>
     ${why ? `<details class="sf-why"><summary>Why these legs</summary><ul>${why}</ul></details>` : ""}
-    <footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span></footer>
+    ${outs.length ? "" : `<footer class="sf-acts"><span class="sf-bet" data-sf-bet="${n}"></span></footer>`}
   </article>`;
 }
 
@@ -421,8 +434,17 @@ async function renderSimple(opts = {}) {
   </div>`;
   sfFillBets(host);
   sfWatchEnd(host);
+  sfNewsWatch();
   sfArm();
   sfDrawn();
+}
+
+/* The injury report's news on the parlays drawn, looked at again every two minutes (js/report.js newsWatch). */
+function sfNewsWatch() {
+  if (!((_sf.data || {}).parlays || []).length || typeof loadReport !== "function") return;
+  const drawn = sfNewsKey();
+  loadReport().then((R) => { if (R && R.newsWatch) R.newsWatch("simple", drawn, sfNewsKey, () => renderSimple({ background: true, keep: true })); })
+    .catch(() => {});
 }
 
 /* The feed is on screen: the league's board, held behind it at start (app.js boardAfterFeed), may load now. */
@@ -440,9 +462,10 @@ function sfNextWords(feed) {
 }
 
 /* A card that stays under a reader's thumb past its start offers no bet any more (24 December 2026; the owner: "those
-   parlays are still showing as able too bet"): its button goes, the card where it is. */
+   parlays are still showing as able too bet"), nor does one with a man ruled out: its button goes, the card where it is. */
 function sfNoBets(host) {
-  const gone = new Set(_sf.order.filter((x) => sfStarted(x.c)).map((x) => String(x.c.id || "")));
+  const gone = new Map(_sf.order.map((x) => [String(x.c.id || ""), sfStarted(x.c) ? "Its game has started: no longer up to bet"
+    : sfOuts(x.c).length ? `${sfOuts(x.c)[0].player} is out: don’t bet this one as written` : ""]).filter(([, why]) => why));
   host.querySelectorAll("[data-sf-id]").forEach((el) => {
     if (!gone.has(el.dataset.sfId) || el.dataset.sfOff) return;
     el.dataset.sfOff = "1";
@@ -451,7 +474,7 @@ function sfNoBets(host) {
     // The row keeps its height: what the reader is looking at does not move.
     acts.style.minHeight = `${acts.offsetHeight}px`;
     [...acts.children].forEach((b) => { if (!b.classList.contains("sf-open")) b.remove(); });
-    acts.insertAdjacentHTML("afterbegin", `<span class="sf-line">Its game has started: no longer up to bet</span>`);
+    acts.insertAdjacentHTML("afterbegin", `<span class="sf-line">${escapeHtml(gone.get(el.dataset.sfId))}</span>`);
   });
 }
 

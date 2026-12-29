@@ -102,7 +102,7 @@ def test_the_page_leads_with_them():
     feed = SF.build({"nba": _board()}, NOW)
     feed["picks"] = [{"sport": "nba", "kind": "pick", "player": "P", "tier": "top", "id": "p1"}]
     feed["parlays"].append({"sport": "nba", "kind": "parlay", "type": "twos", "tier": "top", "id": "r1", "legs": []})
-    code = ("const SF_LEAGUES = ['nba']; const sfStarted = () => false;\n" + o
+    code = ("const SF_LEAGUES = ['nba']; const sfStarted = () => false, sfOuts = () => [];\n" + o
             + f"\nconst feed = {json.dumps(feed)};"
             "\nconsole.log(JSON.stringify([sfOrder(feed, 'all', 'all').map((x) => x.c.id),"
             " sfOrder(feed, 'all', 'parlays').map((x) => x.c.id), sfOrder(feed, 'all', 'sgpx').map((x) => x.c.id)]));")
