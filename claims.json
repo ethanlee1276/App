@@ -124,6 +124,12 @@
     "web/js/washfade.js",
     "web/sw.js"
   ],
+  "claude/touchdown-total": [
+    "engine/tdbacktest.py",
+    "engine/tdscale.py",
+    "engine/touchdowns.py",
+    "tests/test_touchdown_chances_follow_the_game_total.py"
+  ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
     "docs/EMAIL.md",
