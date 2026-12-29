@@ -508,7 +508,7 @@ def test_the_record_page_draws_it_first_and_scopes_the_tap():
     assert "/api/record/day?date=${encodeURIComponent(date)}&sport=${encodeURIComponent(sport)}" in day
     assert '&book=${["likely", "report"].includes(book) ? book : "edge"}' in day, "a tap asks for the book its calendar draws"
     assert "if (_recCalDay !== date) return;" in day, "a slower fetch never overwrites a later tap"
-    assert "rows = (recent || []).filter((b) => b.date === date);" in day, "a static host still shows what it holds"
+    assert "rows = (recent || []).filter((b) => recRowDay(b) === date);" in day, "a static host still shows what it holds"
     assert "${recCalDayBodyHTML(rows, book, tickets)}" in day, "the day's tickets beside its picks (report book)"
     body = _fn("recCalDayBodyHTML")
     assert ": recSettledRow(x))" in body, "the same row the receipts draw"

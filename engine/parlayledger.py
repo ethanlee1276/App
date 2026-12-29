@@ -834,7 +834,7 @@ def report_twoleg(conn, recent: int = 12, sources: dict | None = None, where: st
         block["by_sport"] = {k: tally([r for r in graded if r["sport"] == k])
                              for k in sorted({r["sport"] for r in graded})}
         news = []
-        for r in sorted(graded, key=lambda r: (r["date"], r["id"]), reverse=True)[:recent]:
+        for r in sorted(graded, key=lambda r: (ticket_day(r), r["id"]), reverse=True)[:recent]:
             legs = conn.execute("SELECT player, market, side, line, odds, status FROM parlay_legs "
                                 "WHERE parlay_id=? ORDER BY leg_no", (r["id"],)).fetchall()
             news.append({"sport": r["sport"], "date": r["date"], "kind": r["parlay_type"],
@@ -935,6 +935,11 @@ def ticket_day(t) -> str:
     if len(d) == 10 and d[4] == "-" and d[7] == "-":
         return d
     return str(t["ts"] or "")[:10]
+
+
+#: `ticket_day` as SQL's ORDER BY, newest first: a week's label sorts after every date (ledger.newest_first).
+NEWEST_TICKET = ("CASE WHEN date GLOB '????-??-??' THEN date ELSE SUBSTR(COALESCE(ts, ''), 1, 10) END DESC, "
+                 "id DESC")
 
 
 def _ticket_tally(rows: list) -> dict:
@@ -2531,7 +2536,7 @@ def _recent(conn, limit: int = 15) -> list[dict]:
     out = []
     for p in conn.execute(
             "SELECT * FROM parlays WHERE status IN ('won','lost','void') "
-            "ORDER BY date DESC, id DESC LIMIT ?", (limit,)).fetchall():
+            f"ORDER BY {NEWEST_TICKET} LIMIT ?", (limit,)).fetchall():
         legs = conn.execute(
             "SELECT player, market, side, line, odds, status, clv "
             "FROM parlay_legs WHERE parlay_id=? ORDER BY leg_no",
@@ -2655,7 +2660,7 @@ def awaiting_quote(conn, limit: int = 40) -> list[dict]:
         "SELECT id, sport, date, parlay_type, n_legs, grade, qualified, "
         "naive_product_dec, status, COALESCE(source,'edge') source "
         "FROM parlays WHERE quoted_dec IS NULL "
-        "ORDER BY date DESC, id DESC LIMIT ?", (limit,)).fetchall()
+        f"ORDER BY {NEWEST_TICKET} LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
 
 

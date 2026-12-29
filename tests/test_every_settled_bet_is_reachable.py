@@ -205,6 +205,7 @@ def _node(js):
       {_fn("recBetKind")}
       {_fn("recBetsQuery")}
       {_fn("recBetsURL")}
+      {_fn("recRowDay")}
       {_fn("recBetsLocal")}
       {_fn("recBetsBarHTML")}
       {_fn("recBetsListHTML")}

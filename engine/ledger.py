@@ -1110,6 +1110,25 @@ def day_expr(table: str = "") -> str:
     return f"COALESCE(NULLIF({p}game_day, ''), {p}date)"
 
 
+def newest_first(table: str = "") -> str:
+    """SQL's ORDER BY for "newest first": the day the game was played, not the label the row is filed under.
+
+    THE NFL FILES BY WEEK, AND A WEEK SORTS AFTER EVERY DATE ("2026-W16" > "2026-12-28"). Ordered by `date`, the
+    Record's lists across leagues held NFL rows and nothing else from September on: on 29 December 2026 all sixty of
+    "Settled bets, newest first", all forty of the report picks' and all forty of Over/Under's were week 16's, and the
+    basketball and hockey graded the night before were on none of them. A row that never had a game day has only its
+    label to go by, and stands after every dated one."""
+    p = f"{table}." if table else ""
+    return (f"CASE WHEN {p}game_day > '' THEN {p}game_day WHEN {p}date GLOB '????-??-??*' THEN {p}date ELSE '' END DESC, "
+            f"{p}date DESC, {p}id DESC")
+
+
+def _newest_key(r) -> tuple:
+    """`newest_first` over rows already read (each with its ``day``, ``date`` and ``id``), for `max` and `sorted`."""
+    day = str(r["day"] or "")
+    return (day if _ISO_DAY.match(day) else "", str(r["date"] or ""), int(r["id"]))
+
+
 def set_paper_mode(conn, on: bool) -> None:
     """Stop (or resume) putting money on the picks.
 
@@ -2239,6 +2258,10 @@ POTD_RECENT_LIMIT = 40
 #: (`two_leg.game`) beside it.
 REPORT_CATEGORY = "report"
 REPORT_RECENT_LIMIT = 40
+
+#: THE ROWS A LEAGUE'S OWN VIEW OF THOSE LISTS DRAWS (js/record.js rpPicksHTML and recPotdSection cut the pooled list to
+#: the league chosen and show ten). A busy week in one league filled all forty, and the others' views were empty.
+LEAGUE_ROWS = 10
 #: THE GAME REPORTS' OWN PICKS (8 December 2026; Ethan: "make sure all the game reports records and roi and all
 #: that shit is wrapped into the main record"). A virtual book `books_sql` reads: the report book's rows no book
 #: of the headline (POOLED_BOOKS) holds a staked row for — a matchup read's pick, a breakout's, a fade's, the
@@ -9640,6 +9663,7 @@ def _settled_row(r, *keep: str) -> dict:
     d["clv"] = round(c, 3) if c is not None else None
     d["process"] = process_grade(r)
     d["cause"] = d.pop("loss_cause")
+    d.pop("id", None)
     for k in GRADE_COLUMNS:
         if k not in keep:
             d.pop(k, None)
@@ -9651,8 +9675,13 @@ def recent_settled(conn, limit: int = 30,
                    sport: str | None = None,
                    since: str | None = None,
                    exclude_sports: tuple[str, ...] | None = None,
-                   only_ids: str | None = None) -> list[dict]:
+                   only_ids: str | None = None, each: int = 0) -> list[dict]:
     """The last settled picks, newest first — the site's receipts.
+
+    Newest by the day the game was played (`newest_first`), and a row filed
+    under a week carries that ``day`` beside its ``date``. ``each``: every
+    league's newest that many are always on the list, over ``limit`` if it
+    takes that, for a list a page also cuts to one league.
 
     Each row carries its side-aware CLV and process grade so the page can
     show "won but got lucky" / "lost but beat the close" honestly.
@@ -9665,7 +9694,7 @@ def recent_settled(conn, limit: int = 30,
     """
     cats = (category,) if isinstance(category, str) else tuple(category)
     _books, _bargs = books_sql(cats)
-    q = ("SELECT date, sport, player, market, side, line, odds, grade, status, "
+    q = (f"SELECT id, {day_expr()} AS day, date, sport, player, market, side, line, odds, grade, status, "
          "pnl_units, hit_prob, closing_line, stake_units, loss_cause, "
          f"why_tag, why_note, {', '.join(GRADE_COLUMNS)} FROM bets "
          "WHERE status IN ('won','lost','push') "
@@ -9689,9 +9718,18 @@ def recent_settled(conn, limit: int = 30,
         q += f" AND LOWER(sport) NOT IN ({','.join('?' * len(ex))})"
         args += list(ex)
     q += _only_ids_sql(only_ids)
-    rows = conn.execute(q + " ORDER BY date DESC, id DESC LIMIT ?",
-                        (*args, limit)).fetchall()
-    return [_settled_row(r) for r in rows]
+    last = f" ORDER BY {newest_first()} LIMIT ?"
+    rows = conn.execute(q + last, (*args, limit)).fetchall()
+    if each and not sport and len(rows) >= limit:            # a list cut short may have cut a whole league off
+        on = {r["id"] for r in rows}
+        for (sp,) in conn.execute("SELECT DISTINCT sport " + q[q.index("FROM bets"):], args).fetchall():
+            rows += [r for r in conn.execute(q + " AND sport=?" + last, (*args, sp, each)).fetchall() if r["id"] not in on]
+        rows.sort(key=_newest_key, reverse=True)
+    out = [_settled_row(r) for r in rows]
+    for d in out:
+        if d["day"] == d["date"]:                            # its date says it: only a week's rows need both
+            del d["day"]
+    return out
 
 
 #: One page of the Record's settled-bet list (settled_page).
@@ -9735,9 +9773,10 @@ def newest_settled(conn, sport: str | None = None) -> dict | None:
     of every settled bet, fifty rows each graded for its process): 564 ms of the server's time on the live site,
     again each time the record changed."""
     where, args = _settled_where(sport)
-    ask = ("SELECT id, date, sport, player, market, side, line, odds, book, grade, status, pnl_units, hit_prob "
-           "FROM bets " + where)
-    last = " ORDER BY date DESC, id DESC LIMIT 1"
+    ask = (f"SELECT id, {day_expr()} AS day, date, sport, player, market, side, line, odds, book, grade, status, "
+           "pnl_units, hit_prob FROM bets " + where)
+    # One league's rows are all filed one way, so its last label holds its newest; the day settles it inside a week.
+    last = f" ORDER BY date DESC, {day_expr()} DESC, id DESC LIMIT 1"
     # A LEAGUE AT A TIME (29 December 2026, the speed pass). `bets_pick_key` starts with the league and its date, so
     # one league's newest is a step from the end of its rows; over every league at once SQLite reads the whole table
     # and sorts it. The live site still said 746 ms for this one row; on a made ledger of 102,006 bets, 60 to 4 ms.
@@ -9748,7 +9787,8 @@ def newest_settled(conn, sport: str | None = None) -> dict | None:
         while at is not None:
             rows.append(conn.execute(ask + " AND sport=?" + last, (*args, at)).fetchone())
             at = conn.execute("SELECT MIN(sport) FROM bets WHERE sport > ?", (at,)).fetchone()[0]
-    row = max((r for r in rows if r is not None), key=lambda r: (r["date"], r["id"]), default=None)
+    # …and across leagues by the day it was played: a week's label is after every date (`newest_first`).
+    row = max((r for r in rows if r is not None), key=_newest_key, default=None)
     return {k: row[k] for k in row.keys() if k != "id"} if row else None
 
 
@@ -9780,11 +9820,13 @@ def settled_page(conn, sport: str | None = None, kind: str | None = None,
     where, args = _settled_where(sport, kind, result, since)
     total = conn.execute("SELECT COUNT(*) FROM bets " + where, args).fetchone()[0]
     offset = max(0, int(offset or 0))
+    # The page's fifty are picked by number first, so the sort carries three fields a row and not twenty-five: on 33,270
+    # settled picks of a made ledger 36 ms instead of 52, and 27 in the old order.
     rows = conn.execute(
         f"SELECT date, {day_expr()} AS day, sport, player, market, side, line, "
         "odds, book, grade, status, pnl_units, hit_prob, closing_line, "
-        f"stake_units, loss_cause, {', '.join(GRADE_COLUMNS)} FROM bets " + where
-        + " ORDER BY date DESC, id DESC LIMIT ? OFFSET ?",
+        f"stake_units, loss_cause, {', '.join(GRADE_COLUMNS)} FROM bets WHERE id IN (SELECT id FROM bets " + where
+        + f" ORDER BY {newest_first()} LIMIT ? OFFSET ?) ORDER BY {newest_first()}",
         (*args, SETTLED_PAGE_SIZE, offset)).fetchall()
     return {"rows": [_settled_row(r, "closing_odds") for r in rows], "total": total, "offset": offset,
             "limit": SETTLED_PAGE_SIZE}
@@ -13524,7 +13566,7 @@ def export_json(conn, path) -> None:
              for sp in TRACKED_SPORTS if not is_benched(sp))
             if rep.get("settled") or rep.get("open")},
         "report_recent": recent_settled(conn, REPORT_RECENT_LIMIT, category=REPORT_CATEGORY,
-                                        since=since),
+                                        since=since, each=LEAGUE_ROWS),
         # THE OVER/UNDER PAGE'S BOOK (engine/overunder.CATEGORY), pooled and per sport, with its receipts.
         "overunder": performance(conn, category=OVERUNDER_CATEGORY, since=since),
         "overunder_by_sport": {
@@ -13532,7 +13574,8 @@ def export_json(conn, path) -> None:
             ((sp, performance(conn, sp, OVERUNDER_CATEGORY, since=since))
              for sp in TRACKED_SPORTS if not is_benched(sp))
             if rep.get("settled") or rep.get("open")},
-        "overunder_recent": recent_settled(conn, REPORT_RECENT_LIMIT, category=OVERUNDER_CATEGORY, since=since),
+        "overunder_recent": recent_settled(conn, REPORT_RECENT_LIMIT, category=OVERUNDER_CATEGORY, since=since,
+                                           each=LEAGUE_ROWS),
         # THE PICKS A TEAMMATE'S ABSENCE MOVED (engine/stepup.bet_record, step AEC), by league and book.
         "stepup_record": _stepup_record(conn, since),
         # THE GAME REPORTS' PARLAYS, LEAGUE BY LEAGUE: tickets, legs, markets and
@@ -13553,7 +13596,7 @@ def export_json(conn, path) -> None:
         # The receipts under it: every settled pick, newest first, so the
         # section can show the run rather than only its total.
         "potd_recent": recent_settled(conn, POTD_RECENT_LIMIT,
-                                      category=POTD_CATEGORY, since=since),
+                                      category=POTD_CATEGORY, since=since, each=LEAGUE_ROWS),
         # HOW OFTEN IT NAMES ONE — the slates of the last four weeks and
         # how many carried a pick (`potd_days`). Through yesterday.
         "potd_days": _potd_days_or_empty(conn),

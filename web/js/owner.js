@@ -1587,11 +1587,12 @@ function skPotdData(card, sport) {
 function skWins(rec) {
   const rows = [...((rec || {}).recent || []), ...((rec || {}).potd_recent || [])]
     .filter((r) => r && r.status === "won" && r.player);
-  const dated = rows.filter((r) => /^\d{4}-\d{2}-\d{2}/.test(String(r.date || "")));
+  const day = (r) => String(r.day || r.date || "");        // an NFL row's own day, beside the week it is filed under
+  const dated = rows.filter((r) => /^\d{4}-\d{2}-\d{2}/.test(day(r)));
   const pool = dated.length ? dated : rows;
-  const last = pool.map((r) => String(r.date || "")).sort().pop();
+  const last = pool.map(day).sort().pop();
   const seen = new Set();
-  return pool.filter((r) => String(r.date || "") === last)
+  return pool.filter((r) => day(r) === last)
     .filter((r) => { const k = `${r.sport}|${r.player}|${r.market}|${r.side}|${r.line}`; return !seen.has(k) && seen.add(k); })
     .sort((a, b) => (Number(b.pnl_units) || 0) - (Number(a.pnl_units) || 0)).slice(0, 8);
 }
@@ -1601,7 +1602,7 @@ function skWinData(r) {
   const side = String(r.side || "").toLowerCase();
   const pick = team ? "" : `${side === "over" ? "Over" : side === "under" ? "Under" : ""} ${r.line ?? ""} ${marketWord(r.market)}`;
   const graded = r.grade === "Pick of the Day" ? SK_SERIES.potd : "";
-  return { series: "wins", eyebrow: [skLeague(r.sport), graded, skDay(r.date)].filter(Boolean).join(" · "),
+  return { series: "wins", eyebrow: [skLeague(r.sport), graded, skDay(r.day || r.date)].filter(Boolean).join(" · "),
            title: team ? skPlain(potdBetText({ ...r, market_label: marketWord(r.market) }, r.sport, null)) : String(r.player),
            pick: pick.replace(/\s+/g, " ").trim(), price: skOdds(r.odds), won: skU(r.pnl_units) };
 }

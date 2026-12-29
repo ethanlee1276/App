@@ -749,7 +749,7 @@ function recBetsLocal(recent, q) {
   return (recent || []).filter((b) => b
     && (!q.kind || recBetKind(b.market) === q.kind)
     && (!q.result || b.status === q.result)
-    && (!q.since || String(b.day || b.date || "") >= q.since));
+    && (!q.since || recRowDay(b) >= q.since));
 }
 
 function recBetsBarHTML(q) {
@@ -941,7 +941,7 @@ async function recCalDayOpen(date, curve, recent, book) {
   } catch (e) { rows = null; }
   if (_recCalDay !== date) return;                         // another day was tapped
   if (!rows) {
-    rows = (recent || []).filter((b) => b.date === date);
+    rows = (recent || []).filter((b) => recRowDay(b) === date);
     note = `<p class="rail-quiet">The day’s full list could not be fetched — these are the rows this page already holds.</p>`;
   }
   host.innerHTML = `${head}${note}${recCalDayBodyHTML(rows, book, tickets)}`;
@@ -1654,6 +1654,11 @@ function recDay(s) {
   const t = String(s || "");
   return (typeof formatGameDate === "function" && formatGameDate(t)) || t.replace(/^\d{4}-W0?(\d+)$/, "NFL week $1");
 }
+/* A SETTLED ROW'S DAY (29 December 2026). The NFL's picks are filed by week ("2026-W16") and carry their game's `day`
+   beside it (engine/ledger.recent_settled); every other league's date is the day. */
+function recRowDay(b) {
+  return String((b && (b.day || b.date)) || "");
+}
 function recLg(sp) {
   return typeof lgCode === "function" ? lgCode(sp) : String(sp || "").toUpperCase();
 }
@@ -1682,7 +1687,7 @@ function rpPicksHTML(rep, scope, recent) {
   }).join("");
   const bySource = rpSourcesHTML(rep);
   const rows = (recent || []).filter((r) => !scope || r.sport === scope).slice(0, 10).map((r) => `<div class="rec-row flush tight">
-      <span class="rr-date">${escapeHtml(String(r.date || "").slice(5))}</span>
+      <span class="rr-date">${escapeHtml(recRowDay(r).slice(5))}</span>
       <span class="rr-what">${scope ? "" : `<b>${escapeHtml(typeof lgCode === "function" ? lgCode(r.sport) : String(r.sport || "").toUpperCase())}</b> `}${
         escapeHtml(rpPickWords(r))} <span class="rr-mute">· ${american(r.odds)}</span></span>
       <span class="${r.status === "won" ? "rr-pos" : r.status === "lost" ? "rr-neg" : "rr-mute"}">${
@@ -2163,7 +2168,7 @@ function recLongshotSection(ls) {
     const pnl = b.pnl_units || 0;
     return `<div class="rl-row ${push ? "push" : won ? "won" : "lost"}">
       <span class="rl-icon">${push ? icon('dash') : won ? icon('check') : icon('cross')}</span>
-      <span class="rl-date">${escapeHtml(b.date || "")}</span>
+      <span class="rl-date">${escapeHtml(recDay(recRowDay(b)))}</span>
       <span class="rl-main"><strong>${escapeHtml(b.player)}</strong>
         <span class="rl-bet">${escapeHtml(marketWord(b.market || "home_runs"))}</span></span>
       <span class="rl-proc">${b.hit_prob != null ? `model ${(b.hit_prob * 100).toFixed(0)}%` : ""}</span>
@@ -3297,7 +3302,7 @@ function recUfcSection(u) {
     const pnl = b.pnl_units || 0;
     return `<div class="rl-row ${won ? "won" : "lost"}">
       <span class="rl-icon">${won ? icon('check') : icon('cross')}</span>
-      <span class="rl-date">${escapeHtml(b.date || "")}</span>
+      <span class="rl-date">${escapeHtml(recDay(recRowDay(b)))}</span>
       <span class="rl-main"><strong>${escapeHtml(b.player)}</strong>
         <span class="rl-bet">moneyline</span></span>
       <span class="rl-proc">${b.hit_prob != null ? `model ${(b.hit_prob * 100).toFixed(0)}%` : ""}</span>
@@ -3340,7 +3345,7 @@ function recLooseSection(lo) {
     const pnl = b.pnl_units || 0;
     return `<div class="rl-row ${push ? "push" : won ? "won" : "lost"}">
       <span class="rl-icon">${push ? icon('dash') : won ? icon('check') : icon('cross')}</span>
-      <span class="rl-date">${escapeHtml(b.date || "")}</span>
+      <span class="rl-date">${escapeHtml(recDay(recRowDay(b)))}</span>
       <span class="rl-main"><strong>${escapeHtml(b.player)}</strong>
         <span class="rl-bet">${escapeHtml(b.side || "")} ${b.line ?? ""} ${escapeHtml(marketWord(b.market))}</span></span>
       <span class="rl-proc">${b.hit_prob != null ? `model ${(b.hit_prob * 100).toFixed(0)}%` : ""}</span>
@@ -3961,7 +3966,7 @@ function recPotdSection(rep, scope, recent, sit) {
         before the number means much.</div>` : ""}
       ${rows.length ? `<div style="margin-top:8px">
         ${rows.map((r) => `<div class="rec-row flush tight">
-          <span style="width:64px;flex-shrink:0;color:var(--text-mute)">${escapeHtml(String(r.date || "").slice(5))}</span>
+          <span style="width:64px;flex-shrink:0;color:var(--text-mute)">${escapeHtml(recRowDay(r).slice(5))}</span>
           <span style="flex:1;min-width:0">${escapeHtml(r.player || "")}
             <span style="color:var(--text-mute)">${escapeHtml(recPotdBet(r))} · ${american(r.odds)}</span></span>
           <span style="font-weight:700;color:${
@@ -4390,7 +4395,7 @@ async function renderRecord() {
     ? recordRibbonsHTML(dAll, { ...winO, label: `${pc.likely ? "Most Likely · every pick once"
         : (src.overall || {}).rule ? "Our record"
         : String((src.overall || {}).label || "Edge picks").split(" · ")[0]} · last ${winDays} days` },
-        pc.likely ? [] : (src.recent || []).filter((r) => String((r || {}).date || "") >= from), { parts: true, table: true })
+        pc.likely ? [] : (src.recent || []).filter((r) => recRowDay(r) >= from), { parts: true, table: true })
     : recordRibbonsHTML(dAll, o, src.recent, { parts: true, table: true });
   const winBar = recordWindowHTML(avail, rk, recRangesClosed(pc.curve));
   const winNote = !from ? "" : winO
@@ -4885,7 +4890,7 @@ function recSettledRow(b, i, all) {
         // wrapped onto a row of its own.
         return `<div class="rl-row ${push ? "push" : won ? "won" : "lost"}">
           <span class="rl-icon">${push ? icon('dash') : won ? icon('check') : icon('cross')}</span>
-          <span class="rl-date">${escapeHtml(b.date || "")}</span>
+          <span class="rl-date">${escapeHtml(recDay(recRowDay(b)))}</span>
           <span class="rl-main"><strong>${escapeHtml(b.player)}</strong>
             <span class="rl-bet">${escapeHtml(b.side || "")} ${lineTxt}${escapeHtml(marketWord(b.market))}${
               recMixed(all) ? ` · ${escapeHtml(recBookOf(b))}` : ""}${
@@ -4914,7 +4919,7 @@ function recFormSection(fm) {
     const pnl = b.pnl_units || 0;
     return `<div class="rl-row ${won ? "won" : "lost"}">
       <span class="rl-icon">${won ? icon('check') : icon('cross')}</span>
-      <span class="rl-date">${escapeHtml(b.date || "")}</span>
+      <span class="rl-date">${escapeHtml(recDay(recRowDay(b)))}</span>
       <span class="rl-main"><strong>${escapeHtml(teamName(b.player))}</strong>
         <span class="rl-bet">hot-team moneyline</span></span>
       <span class="rl-proc">form gap ${b.edge != null ? Number(b.edge).toFixed(2) : ""}</span>
@@ -4965,7 +4970,7 @@ function recStaleSection(st) {
     const pnl = b.pnl_units || 0;
     return `<div class="rl-row ${push ? "push" : won ? "won" : "lost"}">
       <span class="rl-icon">${push ? icon('dash') : won ? icon('check') : icon('cross')}</span>
-      <span class="rl-date">${escapeHtml(b.date || "")}</span>
+      <span class="rl-date">${escapeHtml(recDay(recRowDay(b)))}</span>
       <span class="rl-main"><strong>${escapeHtml(b.player)}</strong>
         <span class="rl-bet">${escapeHtml(b.side || "")} ${b.line ?? ""} ${escapeHtml(marketWord(b.market))}</span></span>
       <span class="rl-proc">${b.hit_prob != null ? `field said ${(b.hit_prob * 100).toFixed(0)}%` : ""}</span>
