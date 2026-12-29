@@ -417,6 +417,20 @@ def _int(v) -> int:
     return n if -2 ** 63 <= n < 2 ** 63 else 0
 
 
+def _said(raw: bytes):
+    """A body's JSON, in words every store can hold. A phone that cuts a caption in the middle of an emoji sends half
+    of one, which no database or password check takes: it raised there, and the caller was dropped (29 December 2026).
+    The half is left out and the rest stands."""
+    got = json.loads(raw)
+    if b"\\ud" in raw or b"\\uD" in raw:                      # an emoji, or half of one: ordinary bodies skip this
+        words = json.dumps(got, ensure_ascii=False)
+        try:
+            words.encode("utf-8")
+        except UnicodeEncodeError:
+            return json.loads(words.encode("utf-8", "ignore"))
+    return got
+
+
 def _karma_note(fn):
     """Run one karma step (engine/karma) beside an action: what it paid,
     for the page's toast, or None. Karma never fails the action it rides
@@ -2355,7 +2369,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True     # body goes unread
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2376,7 +2390,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2390,7 +2404,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                            # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2406,7 +2420,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                            # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2435,7 +2449,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"body too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = _said(self.rfile.read(length) or b"{}")
                 assert isinstance(body, dict)
             except Exception:                            # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}',
@@ -2480,7 +2494,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"that picture is too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length))
+                body = _said(self.rfile.read(length))
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2494,7 +2508,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"too many slips"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length))
+                body = _said(self.rfile.read(length))
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2508,7 +2522,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, b'{"error":"question too large"}', ".json")
             try:
-                body = json.loads(self.rfile.read(length))
+                body = _said(self.rfile.read(length))
                 assert isinstance(body, dict)
             except Exception:                                # noqa: BLE001
                 return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -2554,7 +2568,7 @@ class Handler(BaseHTTPRequestHandler):
         if length <= 0 or length > MAX_PROFILE_BYTES:
             return self._send(413, b'{"error":"profile payload too large"}', ".json")
         try:
-            body = json.loads(self.rfile.read(length))
+            body = _said(self.rfile.read(length))
             assert isinstance(body, dict)
         except Exception:
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3509,7 +3523,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             from engine import bugscan
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
             bugscan.record_client(got, ua=self.headers.get("User-Agent") or "",
                                   commit=bugscan.running_commit())
         except Exception:                                    # noqa: BLE001
@@ -3536,7 +3550,7 @@ class Handler(BaseHTTPRequestHandler):
         if self._rate_limited(RATE_PUSH_PER_MIN, "push"):
             return
         try:
-            body = json.loads(raw or b"{}")
+            body = _said(raw or b"{}")
             assert isinstance(body, dict)
         except Exception:                                    # noqa: BLE001
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3678,7 +3692,7 @@ class Handler(BaseHTTPRequestHandler):
         if not AN.enabled():
             return self._send(204, b"", ".json")
         try:
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
         except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict) or got.get("e") not in AN.CLIENT_EVENTS:
@@ -3726,7 +3740,7 @@ class Handler(BaseHTTPRequestHandler):
         if self._rate_limited(RATE_EVENT_PER_MIN, "activity"):
             return                                      # the limiter has answered 429
         try:
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
         except (ValueError, RecursionError):
             got = None
         if isinstance(got, dict):
@@ -3755,7 +3769,7 @@ class Handler(BaseHTTPRequestHandler):
         if self._rate_limited(RATE_EVENT_PER_MIN, "here"):
             return                                      # the limiter has answered 429
         try:
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
         except (ValueError, RecursionError):
             got = None
         if isinstance(got, dict):
@@ -3863,7 +3877,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
         except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict):
@@ -3888,7 +3902,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
         except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict):
@@ -3913,7 +3927,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._site_door(conn):
                 return
             try:
-                got = json.loads(body or b"{}")
+                got = _said(body or b"{}")
             except ValueError:
                 got = None
             if not isinstance(got, dict):
@@ -3943,7 +3957,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
         except (ValueError, RecursionError):
             got = None
         lconn = L.connect()
@@ -3972,7 +3986,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
         try:
-            got = json.loads(body or b"{}")
+            got = _said(body or b"{}")
         except (ValueError, RecursionError):
             got = None
         lconn = L.connect()
@@ -4030,7 +4044,7 @@ class Handler(BaseHTTPRequestHandler):
             if ctype != "application/json":
                 return self._send(415, b'{"error":"send JSON"}', ".json")
             try:
-                got = json.loads(body or b"{}")
+                got = _said(body or b"{}")
             except ValueError:
                 got = None
             if not isinstance(got, dict):
@@ -6825,7 +6839,7 @@ class Handler(BaseHTTPRequestHandler):
             if not who:
                 return self._send(401, b'{"error":"sign in first"}', ".json")
             try:
-                body = json.loads(raw.decode() or "{}")
+                body = _said(raw or b"{}")
             except Exception:                                # noqa: BLE001
                 body = {}
             try:
@@ -6867,7 +6881,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(401,
                     b'{"error":"Sign in first, then redeem your code."}', ".json")
             try:
-                body = json.loads(raw.decode() or "{}")
+                body = _said(raw or b"{}")
             except Exception:                                # noqa: BLE001
                 body = {}
             code = str(body.get("code") or "")
@@ -6922,7 +6936,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "checkout":
                     try:
-                        body = json.loads(raw.decode() or "{}")
+                        body = _said(raw or b"{}")
                     except Exception:                        # noqa: BLE001
                         body = {}
                     # NOT DEFAULTED. `price_for` refuses an unknown plan,
@@ -6995,7 +7009,7 @@ class Handler(BaseHTTPRequestHandler):
                                                 f"{base}/#account")
                     else:
                         try:
-                            body = json.loads(raw.decode() or "{}")
+                            body = _said(raw or b"{}")
                         except Exception:                    # noqa: BLE001
                             body = {}
                         GF.confirm(conn, who["id"], str(body.get("s") or "")[:200])
@@ -7296,7 +7310,7 @@ class Handler(BaseHTTPRequestHandler):
         body = {}
         if 0 < length <= 4096:
             try:
-                body = json.loads(self.rfile.read(length)) or {}
+                body = _said(self.rfile.read(length)) or {}
             except Exception:                                # noqa: BLE001
                 body = {}
         elif length > 4096:

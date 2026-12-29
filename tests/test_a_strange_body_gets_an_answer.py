@@ -58,6 +58,21 @@ def test_every_social_door_answers_a_field_of_the_wrong_kind():
             assert len(d.said) == 1 and d.said[0] < 500, (path, odd, d.said)
 
 
+def test_half_an_emoji_is_left_out_and_the_rest_stands():
+    whole, half = "nice \U0001F525 pick", "nice \ud83d"
+    import json
+    assert S._said(json.dumps({"t": whole}).encode()) == {"t": whole}
+    assert S._said(json.dumps({"t": half, "n": [1, half]}).encode()) == {"t": "nice ", "n": [1, "nice "]}
+    assert S._said(b'{"t":"a \\\\ud83d b"}') == {"t": "a \\ud83d b"}                # typed out, it is only text
+    # And the doors take it: a wrong password is a wrong password.
+    raw = json.dumps({"email": "one@example.com", "password": "wrong horse \ud83d"}).encode()
+    d = Door(raw)
+    d.path, d.close_connection = "/api/account/login", False
+    d.headers.update({"X-Forwarded-Proto": "https"})
+    d.do_POST()
+    assert d.said == [403], d.said                   # its own words for "that is not the password"
+
+
 def test_a_body_nested_thousands_deep_is_a_bad_body():
     from engine import activity as ACT, analytics as AN, whoson as W
     was = AN.enabled, ACT.enabled, W.policy_ready, S.json
