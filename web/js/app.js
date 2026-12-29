@@ -18792,11 +18792,15 @@ function acctChipPaint() {
 
 async function acctWho(force) {
   if (_acctUser && !force) return _acctUser;
-  try {
-    const r = await fetch("/api/account/me", { credentials: "same-origin" });
-    _acctUser = r.ok ? await r.json() : { signed_in: false };
-  } catch (e) { _acctUser = { signed_in: false }; }
-  return _acctUser;
+  // Busy or no answer is not "signed out" (29 December 2026): asked once more, and never kept.
+  for (let i = 0; i < 2; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, 1500));
+    try {
+      const r = await fetch("/api/account/me", { credentials: "same-origin" });
+      if (r.ok || r.status < 429) return (_acctUser = r.ok ? await r.json() : { signed_in: false });
+    } catch (e) {}
+  }
+  return _acctUser || { signed_in: false };
 }
 
 /* SIGNED IN ON THE PAGE, NOT BY A LOAD (Ethan, 2026-11-02, signed in as the
@@ -31485,12 +31489,7 @@ function buzzOnSettle(rows) {
     // local one can say "signed in" for an account the server has since
     // deleted — and offering "Sign in" to somebody already signed in is a
     // smaller error than the reverse.
-    (async () => {
-      try {
-        await acctWho();
-        acctChipPaint();
-      } catch (e) { /* the glyph on its own is the honest fallback */ }
-    })();
+    acctWho().then(() => acctChipPaint()).catch(() => {});   // the glyph on its own is the honest fallback
   }
   // THE MORE-BELOW FADE. The rail's content ran 186px past its box with
   // an overlay scrollbar showing nothing, so the last visible line was
