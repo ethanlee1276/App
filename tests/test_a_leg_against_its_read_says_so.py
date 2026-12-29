@@ -10,7 +10,9 @@ Ethan's screenshots of the same game asked us to fix ("how we show the data"). W
   * a leg whose player's read leans its market the other way carries ``read_against`` (gameparlays.read_against);
   * its ticket says so with our number: our projection where the leg carries one, else our chance;
   * a read that agrees, leans another market, or is mixed (it leans nowhere) says nothing;
-  * a name keeps its particle: "St. Brown", "Van Noy" (gamereport._last_name).
+  * a name keeps its particle: "St. Brown", "Van Noy" (gamereport._last_name);
+  * an SGPX ticket says it too (29 December 2026): it takes its legs off the games' own tickets, whose legs do not
+    carry the mark, so until then the one ticket said it and the other kept quiet. Which tickets post does not move.
 
 Offline. Run directly: `python3 tests/test_a_leg_against_its_read_says_so.py`
 """
@@ -113,6 +115,57 @@ def test_a_report_pick_against_its_read_says_so_first_on_its_card():
     assert not any("goes against" in w for w in agrees), agrees
     td = R.card_why(c, dict(pick, market="anytime_td", side="Under", line=0.5), {})
     assert not any("goes against" in w for w in td), "a touchdown rides its own research"
+
+
+def _posted_sgpx(reads):
+    """The SGPX windows a made-up Sunday posts with these player reads on its board: the slate of the SGPX tests,
+    whose games' own tickets are up (their legs as the board keeps them, gameparlays.LEG_KEYS)."""
+    import datetime as dt
+    from engine import sgpx as S
+    SG = __import__("test_sgpx_joins_the_best_picks_across_games")        # its slate (a sibling test file)
+    board = dict(SG._result(), scan_reads={"TB@DET": {"players": reads}})
+    was = SG._stub_pairs()
+    try:
+        S.attach(board, "nfl", SG._public(tempfile.mkdtemp()),
+                 now=dt.datetime(2030, 11, 24, 16, 50, tzinfo=dt.timezone.utc))
+    finally:
+        GP.ticket = was
+    return [(e["key"], k, t) for e in board["sgpx"]["slots"] for k in S.KINDS for t in e.get(k) or []]
+
+
+def _read(player, read, label, lean, **kw):
+    return dict({"player": player, "team": "DET", "opp": "TB", "pos": "WR", "read": read, "label": label,
+                 "lean": lean, "pro": [], "con": [], "notes": []}, **kw)
+
+
+def test_an_sgpx_ticket_says_it_as_the_games_own_ticket_does():
+    got = _posted_sgpx([_read("Amon-Ra St. Brown", "tough", "Tough matchup", ["receptions", "rec_yds", "anytime_td"]),
+                        _read("Jahmyr Gibbs", "good", "Good matchup", ["rush_yds", "anytime_td"])])
+    want = ("Amon-Ra St. Brown over 0.5 receptions goes against our report's tough matchup for St. Brown: our numbers "
+            "make the over the likelier side even so (78%)")
+    on = [t for _s, _k, t in got
+          if any(l["player"] == "Amon-Ra St. Brown" and l["market"] == "receptions" for l in t["legs"])]
+    assert len(on) >= 2, "the window's and the day's"
+    assert all([c for c in t["caveats"] if "goes against" in c] == [want] for t in on), [t["caveats"] for t in on]
+    rest = [t for _s, _k, t in got if t not in on]
+    assert rest and not any("goes against" in c for t in rest for c in t["caveats"]), \
+        "a leg its read agrees with, a touchdown (no read leans one) and a man with no read say nothing"
+    # It is a sentence and no more: the same tickets post, in the same order, at the same prices.
+    bare = lambda rows: [(s, k, {f: v for f, v in t.items() if f != "caveats"},             # noqa: E731
+                          [c for c in t["caveats"] if "goes against" not in c]) for s, k, t in rows]
+    assert bare(got) == bare(_posted_sgpx([]))
+    # A read the report settled as mixed leans nowhere, so there is nothing to say.
+    mixed = _read("Amon-Ra St. Brown", "neutral", "Neutral", ["receptions"], mixed="x", mixed_was="tough")
+    assert _posted_sgpx([mixed]) == _posted_sgpx([])
+
+
+def test_an_sgpx_ticket_says_our_number_where_the_leg_has_it():
+    from engine import sgpx as S
+    leg = _leg(projection=6.4, sgpx_game="CHI@DET")
+    assert S._against(leg, _leans()) == GP.read_against_words(
+        dict(leg, read_against=GP.read_against(leg, _leans()))).replace("this report's", "our report's")
+    assert S._against(leg, _leans()).endswith("our number is 6.4 receptions, under the line even so")
+    assert S._against(dict(leg, side="Over"), _leans()) == "" == S._against(leg, {}), "it agrees; no reads to go by"
 
 
 def test_a_name_keeps_its_particle():
