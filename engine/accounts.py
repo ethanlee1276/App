@@ -408,6 +408,11 @@ def _init(conn: sqlite3.Connection) -> None:
         payload TEXT NOT NULL,
         PRIMARY KEY (user_id, section)
       );
+      -- The highest account number a deleted account has had (_NEXT_ID).
+      CREATE TABLE IF NOT EXISTS account_numbers (
+        only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+        last     INTEGER NOT NULL
+      );
     """)
     _migrate(conn)
     conn.commit()
@@ -450,6 +455,14 @@ def _migrate(conn) -> None:
 
 
 # --- accounts ----------------------------------------------------------------
+#: The number a new account gets: one past every account there is and every
+#: one there has been. SQLite's own rule is one past the highest row left, so
+#: deleting the newest account handed its number to the next person to join,
+#: and what other systems still hold by number (a checkout left open at the
+#: payment processor, the owner's log of actions) would have named them.
+_NEXT_ID = "1 + MAX(COALESCE((SELECT MAX(id) FROM users), 0), COALESCE((SELECT last FROM account_numbers), 0))"
+
+
 def create_user(conn, email, password, confirmed=False) -> tuple[int, dict]:
     """``(status, body)``. 409 when the address is already registered.
 
@@ -470,8 +483,8 @@ def create_user(conn, email, password, confirmed=False) -> tuple[int, dict]:
                               "the Terms and Privacy Policy."}
     try:
         cur = conn.execute(
-            "INSERT INTO users (email, verifier, created_at, age_confirmed, "
-            "terms_accepted_at) VALUES (?,?,?,1,?)",
+            "INSERT INTO users (id, email, verifier, created_at, age_confirmed, "
+            f"terms_accepted_at) SELECT {_NEXT_ID},?,?,?,1,?",
             (e, hash_password(password), time.time(), time.time()))
         conn.commit()
     except sqlite3.IntegrityError:
@@ -508,8 +521,8 @@ def create_phone_user(conn, phone: str, confirmed=False) -> tuple[int, dict]:
     import secrets as _s
     try:
         cur = conn.execute(
-            "INSERT INTO users (email, verifier, created_at, age_confirmed, terms_accepted_at, phone) "
-            "VALUES (?,?,?,1,?,?)",
+            "INSERT INTO users (id, email, verifier, created_at, age_confirmed, terms_accepted_at, phone) "
+            f"SELECT {_NEXT_ID},?,?,?,1,?,?",
             (SV.placeholder_email(phone), hash_password(_s.token_urlsafe(32)), time.time(), time.time(), phone))
         conn.commit()
     except sqlite3.IntegrityError:
@@ -1060,6 +1073,9 @@ def delete_user(conn, user_id: int) -> None:
                   # When we emailed them about a change to our documents
                   # (engine/policynotice).
                   "policy_notices",
+                  # The three welcome emails, and the link that stops them
+                  # (engine/welcome): cascade-only until now.
+                  "welcome_emails",
                   # What they said yes and no to (engine/consent).
                   "consent_log",
                   # Free access the site's owner gave (engine/owneraccounts).
@@ -1089,6 +1105,9 @@ def delete_user(conn, user_id: int) -> None:
                      (int(user_id), int(user_id)))
     if "push_subs" in have:
         conn.execute("UPDATE push_subs SET user_id=NULL WHERE user_id=?", (int(user_id),))
+    # Its number is never given out again (_NEXT_ID).
+    conn.execute("INSERT INTO account_numbers (only_row, last) SELECT 1, id FROM users WHERE id=? "
+                 "ON CONFLICT(only_row) DO UPDATE SET last=MAX(last, excluded.last)", (int(user_id),))
     conn.execute("DELETE FROM users WHERE id=?", (int(user_id),))
     conn.commit()
 
