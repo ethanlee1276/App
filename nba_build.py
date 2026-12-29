@@ -2491,7 +2491,7 @@ def main() -> None:
                     from engine.nba import whoplays as _who
                     _whos = _who.report(conn, args.date, out.get("games") or [], listed, {
                         t: [(n, m, return_read(hist[n], _days.get(t) or [], args.date)[0] or 0) for n, m in v]
-                        for t, v in _back.items()})
+                        for t, v in _back.items()}, now_at=roster)
                     for _wk, _wv in _whos.items():
                         _gr_meta.setdefault(_wk, {})["who"] = _wv
                     print(f"Who may sit or returns: said of {sum(len(v) for v in _whos.values())} club(s)")

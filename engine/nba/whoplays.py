@@ -38,6 +38,11 @@ W = (-.744, 1.67, .518, .735, .196, .349, .124, 1.484, 2.192, .898)
 HALF, REGULAR = .5 ** (1 / 8.), 20.
 #: From here the report names him; from here (with the switch on) an over on him is turned away.
 SAY, BAR = .15, .10
+#: A first game back after ten games out or more: .77 of what he ran over his last ten (192 men who ran 24 minutes, .73 to
+#: .80 in each of five seasons; after five to nine it is .85 of 301, the .84 of engine/hoops).
+LONG = .77
+#: The injury report's words for a man who may yet sit.
+DOUBTS = ("questionable", "game-time decision", "gtd", "day-to-day", "day to day")
 
 
 def on() -> bool:
@@ -149,17 +154,29 @@ def walked(conn, day: str) -> Who:
 
 
 def standing(conn, who: Who, day: str) -> dict:
-    """`stakes.standing` before ``day``, or {} until some club has its last ten games left."""
+    """`stakes.standing` before ``day``, or {} until some club has its last ten games left. Counted here, off the same
+    games as the standings page: that page counts every stored final, tonight's own and the Cup's among them."""
     if max((len(d) for d in who.clubs.values()), default=0) < stakes.GAMES - stakes.LAST:
         return {}
     from .. import divisions, standings
     from ..seasons import season_of
-    table = standings.compute(conn, "nba", season=season_of("nba", str(day)[:10]), today=str(day)[:10])
-    return stakes.standing(list(standings.team_rows(table)), lambda t: divisions.group_of("nba", t)[0])
+    rows: dict = {}
+    for r, _past in standings._regular(conn, "nba", season_of("nba", str(day)[:10])):
+        date, hs, as_ = str(r["period"])[:10], float(r["home_score"]), float(r["away_score"])
+        if date >= str(day)[:10] or date == stakes.cup_final() or hs == as_:
+            continue
+        for t, won in ((r["home"], hs > as_), (r["away"], as_ > hs)):
+            t = divisions.canonical("nba", t)
+            if divisions.group_of("nba", t)[0]:
+                s = rows.setdefault(t, {"team": t, "wins": 0, "games": 0})
+                s["games"] += 1
+                s["wins"] += won
+    return stakes.standing(list(rows.values()), lambda t: divisions.group_of("nba", t)[0])
 
 
-def _tonight(conn, day: str, games: list):
-    """(club, game, its standing, `Who.club`, who) for each club of ``games``."""
+def _tonight(conn, day: str, games: list, now_at: dict | None = None):
+    """(club, game, its standing, `Who.club`, who) for each club of ``games``. ``now_at`` is each man's club by the
+    current rosters ({`secondlook._name`: club}): one traded since its last game is not its man any more."""
     from .. import divisions
     who = walked(conn, day)
     where, date = standing(conn, who, day), dt.date.fromisoformat(str(day)[:10])
@@ -168,12 +185,13 @@ def _tonight(conn, day: str, games: list):
             club = divisions.canonical("nba", t) if t else ""
             if club:
                 s = where.get(club) or {}
-                yield t, g, s, who.club(club, date, t == g.get("home"), s.get("state", ""), s.get("left", 99)), who
+                men = who.club(club, date, t == g.get("home"), s.get("state", ""), s.get("left", 99))
+                yield t, g, s, [r for r in men if divisions.canonical("nba", (now_at or {}).get(r[1]) or club) == club], who
 
 
-def chances(conn, day: str, games: list) -> dict:
+def chances(conn, day: str, games: list, now_at: dict | None = None) -> dict:
     """{a man (`secondlook._name`): his chance to sit}, with nobody named yet: what `refuses` was measured on."""
-    return {i: round(p, 3) for _t, _g, _s, men, _w in _tonight(conn, day, games) for _m, i, _x, p in men}
+    return {i: round(p, 3) for _t, _g, _s, men, _w in _tonight(conn, day, games, now_at) for _m, i, _x, p in men}
 
 
 def refuses(row: dict | None, bet: dict) -> bool:
@@ -181,19 +199,22 @@ def refuses(row: dict | None, bet: dict) -> bool:
     return on() and float((row or {}).get("sit") or 0.) >= BAR and str(bet.get("side") or "").upper() == "OVER"
 
 
-def report(conn, day: str, games: list, listed: dict | None = None, back: dict | None = None, at=None) -> dict:
+def report(conn, day: str, games: list, listed: dict | None = None, back: dict | None = None, at=None,
+           now_at: dict | None = None) -> dict:
     """{"AWAY@HOME": {club: what tonight means for who plays}} for the game reports (engine/leaguereport.nba_who):
 
       ``may``   the regulars who may sit (`SAY` or more with the news so far taken off, `now`), at most two, none whom
                 the injury report names: {"player", "chance", "second", "sat", "of", "away", "back", "missed", "last"}
       ``back``  who returns tonight: ``back`` is {club: [(player, usual minutes, games missed)]}, with the share of his
-                usual minutes a first game back gives (engine/nba/minutes.back_multiplier)
+                usual minutes a first game back gives (engine/nba/minutes.back_multiplier; `LONG` after ten games out)
+                and whether the injury report still doubts him ("maybe")
       ``state``, ``left``   what the club still plays for, in its last ten games
     """
     from .minutes import back_multiplier
     from .secondlook import _name
-    named, out = {_name(n) for n in listed or {}}, {}
-    for t, g, s, men, who in _tonight(conn, day, games):
+    listed = listed or {}
+    named, out = {_name(n) for n in listed}, {}
+    for t, g, s, men, who in _tonight(conn, day, games, now_at):
         may = []
         for m, i, x, p in men:
             p = now(p, g.get("kickoff"), at)
@@ -205,7 +226,9 @@ def report(conn, day: str, games: list, listed: dict | None = None, back: dict |
                             "back": m.back if m.back <= 3 else 0, "missed": m.spell if m.back <= 3 else 0,
                             "last": int(m.last) if x[7] else 0})
         got = {"may": sorted(may, key=lambda r: -r["chance"])[:2],
-               "back": [{"player": n, "missed": int(k), "share": round(back_multiplier(k), 3), "usual": float(u)}
+               "back": [{"player": n, "missed": int(k), "usual": float(u),
+                        "share": round(min(back_multiplier(k), LONG) if int(k) >= 10 else back_multiplier(k), 3),
+                        "maybe": str((listed.get(n) or {}).get("status") or "").strip().lower() in DOUBTS}
                         for n, u, k in (back or {}).get(t) or []][:2]}
         if s.get("state") and 0 < s.get("left", 0) <= stakes.LAST:
             got.update(state=s["state"], left=s["left"])
@@ -224,7 +247,7 @@ STANDS = {"locked": ("cannot move from the seed they hold", "cannot move from th
           "top6": ("are sure of a top-six seed", "is sure of a top-six seed"),
           "out": ("cannot reach the play-in any more",) * 2,
           "playin": ("are sure of the play-in and can get no higher", "is sure of the play-in and can get no higher"),
-          "climb": ("can still climb into the top six",) * 2}
+          "climb": ("still have a top-six seed to play for", "still has a top-six seed to play for")}
 
 
 def lines(club: str, are: str, got: dict) -> list:
@@ -234,7 +257,7 @@ def lines(club: str, are: str, got: dict) -> list:
         what = STANDS[state][are == "is"]
         what += " in the last game of the season" if left == 1 else f" with {left} games left"
         if left > 3:
-            then = "teams like that give their bench about 16% more minutes than usual"
+            then = "bench men on teams like that run about a quarter more minutes than usual"
         elif state == "climb":
             then = ("teams like that still play their regulars, and sat only "
                     f"{round(100 * SAT[state])}% of them this late")
@@ -260,7 +283,7 @@ def lines(club: str, are: str, got: dict) -> list:
     for m in (got or {}).get("back") or []:
         less = round(100 * (1. - m["share"]))
         if m["missed"] >= 2 and less > 0:
-            out.append(f"{m['player']} is set to return for {club} after missing {m['missed']} games. A first game "
+            out.append(f"{m['player']} {'may' if m.get('maybe') else 'is set to'} return for {club} after missing {m['missed']} games. A first game "
                        f"back is usually about {less}% short of a man's minutes, near "
                        f"{round(m['usual'] * m['share'])} for him.")
     return out

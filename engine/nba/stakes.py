@@ -38,6 +38,12 @@ DIRECT, PLAYIN = 6, 10
 LAST = 10
 
 
+def cup_final() -> str:
+    """The night of the NBA Cup's final (engine/nbacup): the one stored game that is not among the 82 of its two clubs."""
+    from ..nbacup import KNOCKOUTS
+    return KNOCKOUTS["final"]
+
+
 def standing(rows: list, group) -> dict:
     """``{club: {"state", "left", "best", "worst"}}`` before tonight. ``rows`` is the league's table ([{"team", "wins",
     "games"}], `standings.team_rows`), ``group(club)`` its conference."""

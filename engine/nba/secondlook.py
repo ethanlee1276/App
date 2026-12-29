@@ -519,7 +519,7 @@ def build(conn, date: str, games: list, injuries: dict | None = None, injuries_r
         men = tonight(look, date, games, hurt, roster)
         from . import whoplays
         if whoplays.on():
-            for who, sit in whoplays.chances(conn, date, games).items():
+            for who, sit in whoplays.chances(conn, date, games, roster).items():
                 if who in men:
                     men[who]["sit"] = sit
         return {"men": men, "read": read, "news": hurt is not None}

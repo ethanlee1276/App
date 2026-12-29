@@ -103,8 +103,9 @@ class Fresh(secondlook.Look):
                     s[0] += over
                     s[1] += 1
             u = ts[1] if t == ts[0] else ts[0]
-            self.gone_by[t] = self.gone_by.get(t, 0) + 1
-            self.won[t] = self.won.get(t, 0) + (g["teams"][t]["score"] > g["teams"][u]["score"])
+            if str(date) != stakes.cup_final():
+                self.gone_by[t] = self.gone_by.get(t, 0) + 1
+                self.won[t] = self.won.get(t, 0) + (g["teams"][t]["score"] > g["teams"][u]["score"])
         self._where = None
         super()._add_game(date, g)
 
