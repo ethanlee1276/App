@@ -23,9 +23,7 @@ from engine import lastgame as LG                                 # noqa: E402
 from engine import restnews as RN                                 # noqa: E402
 
 REST = ("Passer One to sit in Week 18 as Chiefs rest starters", "Eagles resting starters against Giants",
-        "With Chiefs locked into seed, Passer One will sit in Week 18", "Packers will rest starters Sunday",
-        "Chiefs to rest Passer One, End Two vs. Chargers", "Passer One to rest Sunday",
-        "Broncos resting several starters in Week 18", "Coach: Texans to rest their starters")
+        "Packers will rest starters Sunday", "Broncos resting several starters in Week 18", "Coach: Texans to rest their starters")
 PLAYS = ("Coach: Lions won't rest starters Week 18", "Rams' starters to play regardless of seeding, coach says",
          "Bills will play starters against Jets", "Lions have no plans to rest starters")
 NOTHING = ("Chiefs make decision on resting players for Week 18 showdown vs. Broncos", "Will Bills rest starters?",
@@ -34,7 +32,19 @@ NOTHING = ("Chiefs make decision on resting players for Week 18 showdown vs. Bro
            "Passer One returns to practice after rest day", "Jets CB suspended for rest of the season",
            "Jaguars expected to sit out free agency", "Broncos starters played well Sunday",
            "NFL playoff picture: Bears clinch, rest of NFC North in doubt",
-           "Coach mum on whether Texans will rest starters")
+           "Coach mum on whether Texans will rest starters",
+           # the word's other uses, which the first version of the reader took for a rest or for a denial of one
+           "Chiefs put doubts to rest with rout of Jets", "Chiefs to rest their case for the top seed",
+           "Chiefs earn chance to rest starters with first-round bye", "Chiefs won't rest until they win it all",
+           "Chiefs never rest: how they won again", "Chiefs don't sit well with loss",
+           "Chiefs starters play full game in loss", "Chiefs to sit alone atop AFC with win")
+#: What a headline says of one man: his own rest is his club's news, another man's or an injured man's is not.
+HIS = ("With Chiefs locked into seed, Passer One will sit in Week 18", "Chiefs to rest Passer One, End Two vs. Chargers",
+       "Passer One to rest Sunday", "Chiefs to rest Alone, Two in finale", "Source: Chiefs QB Alone to sit")
+NOT_HIS = ("Chiefs LB Third Corner to sit vs. Jets", "Chiefs' Passer One to sit out Week 18 with ankle injury",
+           "Chiefs' Passer One (foot) to sit Sunday", "Chiefs CB suspended, will sit Week 18", "Chiefs K to be benched",
+           "Passer One puts trade talk to rest as Chiefs roll", "Chiefs receiver to sit first quarter for missing meeting",
+           "Chiefs won't rest Passer One", "Chiefs to rest Third Corner, Tackle Four vs. Jets")
 NOW = 1_800_000_000.0
 
 
@@ -46,6 +56,15 @@ def test_a_rest_a_denial_and_every_other_use_of_the_word():
     for want, titles in (("rest", REST), ("plays", PLAYS), ("", NOTHING)):
         for t in titles:
             assert RN.word(t) == want, (t, RN.word(t), want)
+
+
+def test_one_mans_rest_counts_only_for_a_healthy_first_man():
+    clubs = {"KC": ["Passer One", "End Two", "Runner Alone"]}
+    for t in HIS:
+        assert RN.said([_h(t)], clubs, NOW).get("KC", {}).get("word") == "rest", t
+        assert RN.said([_h(t)], {"KC": []}, NOW) == {}, ("nobody healthy to rest", t)
+    for t in NOT_HIS:
+        assert RN.said([_h(t)], clubs, NOW) == {}, t
 
 
 def test_the_news_goes_to_the_club_it_is_about():
