@@ -8,7 +8,8 @@ again; another season's row does not; and a read that failed is not kept.
 
   * the report's angles (engine/angles.nfl_tables): 17.8 and 13.3 seconds;
   * the round numbers a player is chasing and the bonuses on file (engine/incentives.milestones and report): 9.9 and 5.4;
-  * each man's share of the work game by game, where a new role shows (engine/rolechange.ideas_section): 8.2 and 3.2.
+  * each man's share of the work game by game, where a new role shows (engine/rolechange.ideas_section): 8.2 and 3.2;
+  * who changed clubs and who took a job over, whose older games are left out (engine/reset.build): 24.7 and 6.3.
 
     python3 tests/test_the_football_builds_season_reads_are_kept.py
 """
@@ -96,9 +97,9 @@ class _Site:
             os.environ["QB_FEEDSTATE_DIR"] = self.old
         self.tmp.cleanup()
 
-    def add(self, season=SEASON, week=13, player="KC WR3 Smith", market="rec_yds", value=171.0):
+    def add(self, season=SEASON, week=13, player="KC WR3 Smith", market="rec_yds", value=171.0, team="KC"):
         db.upsert_player_logs(self.conn, [{"sport": "nfl", "season": season, "period": f"{week:03d}", "game_id":
-                                           f"{season}-{week}-KC", "player": player, "team": "KC", "opponent": "LV",
+                                           f"{season}-{week}-{team}", "player": player, "team": team, "opponent": "LV",
                                            "position": "WR", "home": 1, "market": market, "value": value}])
         self.conn.commit()
 
@@ -248,6 +249,40 @@ def test_the_shares_a_new_role_shows_in_are_read_once():
         site.add(season=SEASON + 1, week=1, market="targets", value=8)
         first, n = site.build("rolechange", ask)
         assert n == 2 and set(first["players"]) <= {"KC WR3 Smith"}, first
+
+
+def test_who_moved_and_who_took_a_job_over_are_read_once():
+    with _Site() as site:
+        ask = lambda m: m.build(site.conn, SEASON, [])                                   # noqa: E731
+        found = site.build("reset", ask)[0]
+        assert found["moves"] == {"BUF WR4 Smith": (7, "BUF", "MIA")}, found["moves"]
+        assert found["roles"]["NE RB2 Smith"] == (7, 0.1, 0.567), found["roles"]
+        site.add(player="Somebody Else", season=SEASON)                 # so that the first read below is a first read
+        _held(site, "reset", ask, most=2, touch=lambda: site.add(player="DEN TE5 Smith", team="LAC"))
+        moved = site.build("reset", ask)[0]
+        assert moved["moves"]["DEN TE5 Smith"] == (13, "DEN", "LAC") and len(moved["moves"]) == 2
+        # A new season starts with nobody moved, and last season's answer is its own.
+        assert site.build("reset", lambda m: m.build(site.conn, SEASON + 1, []))[0]["moves"] == {}
+        assert repr(site.build("reset", ask)) == repr((moved, 0))
+
+
+def test_names_the_reset_read_is_given_are_part_of_what_it_is_kept_on():
+    """Another list of names is another answer, in whatever order it comes and however it is handed over."""
+    with _Site() as site:
+        from engine import reset
+        asked = []
+
+        def who(conn, season, sport="nfl", shared=()):
+            asked.append(sorted(shared))
+            return sorted(shared)
+        kept = reset._kept(who)
+        assert kept.__name__ == "who"
+        for _ in range(2):
+            assert kept(site.conn, SEASON) == [] and kept(site.conn, SEASON, "nfl", {"B", "A"}) == ["A", "B"]
+            assert kept(site.conn, SEASON, "nfl", shared=("A", "B")) == ["A", "B"]
+            assert kept(site.conn, SEASON, "nfl", {"C"}) == ["C"]
+        assert len(asked) == 8, "each list of names in turn: a file holds the last one asked for"
+        assert kept(site.conn, SEASON, "nfl", {"C"}) == ["C"] and len(asked) == 8
 
 
 if __name__ == "__main__":

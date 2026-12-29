@@ -292,3 +292,23 @@ def decorate(recommendations: list[dict], report: dict) -> int:
             r["sample_reset"] = e
             n += 1
     return n
+
+
+# --- the two reads of the season's logs, kept between builds ---------------------------------
+def _kept(read):
+    """``read(conn, season, sport, …)``, kept until a row of that season or this file changes (engine/logcache).
+
+    29 December 2026: who changed clubs and who took a job over were worked out from the whole season's logs on every
+    NFL build, 24.7 and 6.3 seconds of it on the box in the two health files of 28 December, and move only when a game
+    is ingested. Whatever else ``read`` is given is a list of names, and is part of what the answer is kept on."""
+    def asked(conn, season, sport="nfl", *more, **named):
+        from . import logcache
+        return logcache.memo(conn, f"reset_{read.__name__}", sport, (int(season),),
+                             lambda: read(conn, season, sport, *more, **named), code=__file__,
+                             extra=[[sorted(map(str, x)) for x in more],
+                                    {k: sorted(map(str, x)) for k, x in named.items()}])
+    asked.__name__, asked.__doc__ = read.__name__, read.__doc__
+    return asked
+
+
+player_moves, role_shifts = _kept(player_moves), _kept(role_shifts)
