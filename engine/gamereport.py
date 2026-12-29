@@ -6052,7 +6052,7 @@ def verdict_evidence(c: Ctx) -> dict:
     if LR is not None and c.sport == "nhl":
         gs = {t: LR._goalie(c, t) for t in c.teams}
         ga = {t: _f(gs[t].get("starter_gsax")) for t in c.teams}
-        if all(gs[t].get("starter") and ga[t] is not None for t in c.teams) and \
+        if all(gs[t].get("starter") and not gs[t].get("likely_backup") and ga[t] is not None for t in c.teams) and \
                 abs(ga[c.away] - ga[c.home]) >= VERDICT_GSAX_GAP:
             best = max(c.teams, key=lambda t: ga[t])
             other = c.opp[best]
@@ -6272,7 +6272,7 @@ def sec_verdict(c: Ctx) -> dict | None:
     past = "our simulation's number" if src == "sim" else "the price"
     if len(ev[dog]) > len(ev[fav]):
         blocks.append(_p(f"More of this report points to {team_np(c, dog)} than to {team_np(c, fav)} "
-                         f"({len(ev[dog])} reasons to {len(ev[fav])}): the case for an upset, against {past}"))
+                         f"({_count(len(ev[dog]), 'reason')} to {len(ev[fav])}): the case for an upset, against {past}"))
     elif not why and not case:
         blocks.append(_p(f"Nothing in the matchup, the records or the injury report tilts this one past {past}"))
     note = (VERDICT_NOTE_SIM if src == "sim" else VERDICT_NOTE_RATED if "ratings" in blocks[0]
