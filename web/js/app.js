@@ -14921,9 +14921,14 @@ function searchLeague() { return state.searchLeague || state.sport; }
    times as the page came up (the boot, the board, the account), and each draw asked the server for the same
    search, the same logs: three answers at once from a one-core server, landing 1.4, 2.1 and 2.2 s in, where
    only the last draw goes on. A second ask while the first is out shares it. */
+/* …for half a minute (29 December 2026): `fetch` has no timeout, and with the live scoreboards shared one connection that
+   hung (a lift, wifi to mobile) held the Live tab still for as long as it did, leaving it and coming back included. */
 function oneAsk(key, make) {
-  const a = oneAsk.m || (oneAsk.m = new Map());
-  return a.get(key) || a.set(key, make().finally(() => a.delete(key))).get(key);
+  const a = oneAsk.m || (oneAsk.m = new Map()), had = a.get(key);
+  if (had && Date.now() - had.at < 30000) return had.ask;
+  const now = { at: Date.now() };
+  a.set(key, now);
+  return (now.ask = make().finally(() => { if (a.get(key) === now) a.delete(key); }));
 }
 async function leagueSearch(q) {
   const lg = searchLeague(), key = `${lg}|${q}`;

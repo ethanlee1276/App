@@ -132,6 +132,20 @@ console.log(JSON.stringify([out, host.h.includes("a3yg9yn")]));"""], capture_out
     assert json.loads(r.stdout) == [[0, 0, 1, 1, 1, 2], True], r.stdout
 
 
+def test_a_connection_that_hangs_does_not_hold_the_tab():
+    """29 December 2026, the check before the release: one read shared by every caller is one hung connection shared by
+    every caller. After half a minute the next caller asks afresh, and the old answer landing late breaks nothing."""
+    got = _run("", """
+(async () => { let clock = 1000, n = 0; Date.now = () => clock; const lets = [];
+  const ask = () => oneAsk("live", () => { n++; return new Promise((r) => lets.push(r)); });
+  const first = ask(), out = []; clock += 29000; out.push(ask() === first, n);
+  clock += 2000; const next = ask(); out.push(next !== first, n);
+  lets[0]("old"); await first; out.push(ask() === next, n);      // the late one does not clear the new one's place
+  lets[1]("new"); out.push(await next); ask(); out.push(n);      // and an answered one is asked again
+  console.log(JSON.stringify(out)); process.exit(0); })();""")
+    assert got == [True, 1, True, 2, True, 2, "new", 3], got
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:
