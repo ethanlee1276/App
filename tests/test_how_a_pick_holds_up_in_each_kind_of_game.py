@@ -269,7 +269,7 @@ def test_never_under_is_only_said_of_the_games_it_is_true_of():
     big favorite "never under 64% in any of them" stood beside a 58%."""
     heavy = {"nfl": {"spread": -13.5}, "cfb": {"spread": 24.5}, "nba": {"spread": -12.5}, "cbb": {"spread": -17.5},
              "nhl": {"home_ml": -320, "away_ml": 260}}
-    said = {"all": 0, "likely": 0, "a pick": 0, "a likely pick": 0}
+    said, hurt = {"all": 0, "likely": 0, "a pick": 0, "a likely pick": 0}, {"plain": 0, "worst": 0, "top": 0}
     for sport, line in heavy.items():
         g = dict(GAMES[sport], **line)
         sh = K.shares(sport, g)
@@ -294,7 +294,15 @@ def test_never_under_is_only_said_of_the_games_it_is_true_of():
                 low, likely = int(re.search(r"never under (\d+)%", words).group(1)), "that is likely here" in words
                 assert likely == (int(f"{100 * min(cells):.0f}") < low), (sport, words, cells)
                 said["a likely pick" if likely else "a pick"] += 1
-    assert all(v >= 5 for v in said.values()), said
+            else:
+                # …and "What hurts it most" is the lowest number of its own row, or says it is of the games likely here.
+                worst, low, top, high = re.match(r"What hurts it most( of the games likely here)?: .+ \((\d+)% then\)\. "
+                                                 r"Its best game( likely here)?: .+ \((\d+)%\)$", words).groups()
+                ends = [int(f"{100 * end(cells):.0f}") for end in (min, max)]
+                assert (bool(worst), bool(top)) == (ends[0] < int(low), ends[1] > int(high)), (sport, words, cells)
+                hurt["worst" if worst else "plain"] += 1
+                hurt["top"] += bool(top)
+    assert all(v >= 5 for v in said.values()) and all(v >= 5 for v in hurt.values()), (said, hurt)
 
 
 # --- the whole report ------------------------------------------------------------------------------

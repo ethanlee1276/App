@@ -423,13 +423,16 @@ def _pc(p: float) -> str:
 
 def hurts_words(chances: list, base: float, cols: list) -> str:
     """"What hurts it most: a low-scoring game (24% then). Its best game: a high-scoring one (46%)", or that it holds up
-    whatever happens."""
+    whatever happens. Where a RARE kind of game is lower still, or higher, it says "of the games likely here": that cell
+    stands in the parlay's own row (23% of 576 made-up college basketball parlays, 15% of the NFL's)."""
     (lo, a), (hi, b) = low_and_high(chances, cols)
     if not falls(lo, base):
         return f"Holds up in every kind of game{likely_words(chances, lo)}: never under {_pc(lo)}"
     best = b["words"].replace(" game", " one") if a["words"].endswith("-scoring game") and b["words"].endswith("-scoring game") \
         else b["words"]
-    return f"What hurts it most: {a['words']} ({_pc(lo)} then). Its best game: {best} ({_pc(hi)})"
+    worst = " of the games likely here" if _pc(min(chances)) != _pc(lo) else ""
+    top = " likely here" if _pc(max(chances)) != _pc(hi) else ""
+    return f"What hurts it most{worst}: {a['words']} ({_pc(lo)} then). Its best game{top}: {best} ({_pc(hi)})"
 
 
 # --- on the board's tickets -----------------------------------------------------------------------
