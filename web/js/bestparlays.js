@@ -246,7 +246,7 @@ const bpCrests = (codes, sport) => {
 };
 const bpDial = (p) => `<div class="bp-p"><span class="bp-dial">${bpRing(p)}<b>${bpPct(p)}</b></span><span>our chance</span></div>`;
 function bpCardHTML(row, n, kind, sport) {
-  const { e, t, g, x, news } = row, outs = bpOuts(news);
+  const { e, t, g, x, news = [] } = row, outs = bpOuts(news);
   const [away, home] = e.game.split("@");
   const when = g ? whenLabel(g.date, g.kickoff) : "";
   const cls = kind !== "scorers" && t.class && BP_CLASS[t.class] ? t.class : "";
@@ -449,7 +449,7 @@ function bpSgpxRows(d, size) {
     || Number(b.t.joint) - Number(a.t.joint));
 }
 function bpSgpxCardHTML(row, n) {
-  const { e, k, t, news } = row;
+  const { e, k, t, news = [] } = row;
   const title = `SGPX ${e.day ? "day " : ""}${bpSgpxWord(e, k)} ${row.n}`;
   // A day ticket says what it is (Ethan, 8 December: "I'm just confused on what they are"): its legs span the day's
   // start windows and it posts with the first, so a later game's legs are picked before that game posts its own.
