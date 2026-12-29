@@ -44,11 +44,16 @@ Each has its own switch; `off` puts the old rule back. Posted tickets never chan
 | Hockey's Most Likely list needs a fair price (0.99 of even) | `QB_LIKELY_VALUE_FLOOR` | kept 2,198 +44.4u, refused 3,106 −93.1u |
 | An NBA leg needs the box scores behind it at its price | `QB_NBA_SECOND_LOOK` | see 3 above |
 | NFL last week: no overs on the first men of a team already in | `QB_FINAL_WEEK` | see below |
+| Hockey: one goal-scorer pair a game, not three (from 30 December) | `QB_ONE_GOAL_PAIR` | since 16 November the first on the card 282, +3.7u; the second and third 543, 51 won (9.4% where 13.0% was needed), −169.3u, down in each of three fortnights |
 
 **Changed the same evening (29 December, 00:50 UTC).** The owner wants three of each on every report: "there should always be
 3 2leg td parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports". So
 `QB_ONE_PAIR`, `QB_FEWER_PARLAYS` and `QB_NO_BOWL_TD` are off again, in every league; the other rows stay on. The numbers
 below are for every rule on, so they no longer describe what posts.
+
+**And hockey's goal scorers (29 December, 23:45 UTC).** That message named touchdown parlays; hockey's goal-scorer pairs were
+asked about apart: "Want me to post just one goal-scorer parlay per hockey game from now on?" The owner: "Yes too all". So a
+hockey game posts its likeliest pair and no second or third. Football keeps its three.
 
 A game still short of three takes one last step (`QB_ALWAYS_THREE`): its other props at 50% or better, then a leg on a third of
 its parlays, then a longer ticket. On Sunday 27 December 7 of the NFL's 15 games had posted fewer than three three-leg parlays.
@@ -227,7 +232,6 @@ same money, 5.8 a game where 3.7 were posted. Not "makes more". The first graded
 | `QB_REST_NEWS` | a headline alone counts as the coach saying he rests | nothing to replay |
 | `QB_LEAGUE_LINKS` | each league learns how its legs land together | +5.6u on 3,457 parlays, error 17. No |
 | `QB_SGPX_LATE_CAP` | nine SGPX of a kind a day at most | 32 parlays, 8 won, -13.1u, all from two days |
-| `QB_ONE_GOAL_PAIR` | one goal-scorer pair a hockey game, not three | since 16 November the first pair on the card 282, +3.7u; the second and third 543, 51 won (9.4% where 13.0% was needed), -169.3u, down in each of three fortnights |
 | `QB_CATCH_ANY_SCRIPT` | a catch no longer needs his side behind when a football game's parlays are chosen | 36 of 162 games change: 114 parlays that won 34 (-30.3u) go for 115 that won 43 (-1.3u). +29.0u, its error 18 |
 
 ### Found on the way

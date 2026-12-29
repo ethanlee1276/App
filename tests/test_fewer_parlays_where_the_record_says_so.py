@@ -102,7 +102,7 @@ def _hockey(**env):
 
 def test_one_goal_scorer_pair_a_hockey_game_and_football_keeps_its_three():
     """Hockey's second and third pairs lost 169 units on 543 from 16 November to 28 December, its first was level. "Three
-    of each" was said of touchdown parlays, so this one is hockey's alone, and off until the owner says so."""
+    of each" was said of touchdown parlays, so this one is hockey's alone (on since the owner's yes of 29 December)."""
     three, one = _hockey(), _hockey(QB_ONE_GOAL_PAIR="on")
     assert len(three["scorers"]) == 3 and len(one["scorers"]) == 1, (len(three["scorers"]), len(one["scorers"]))
     assert GP.ident(one["scorers"][0]) == GP.ident(three["scorers"][0]), "the pair it would have led with"
@@ -233,14 +233,20 @@ class _Owner:
 def test_the_owners_word_of_28_december_three_of_each_from_the_likeliest_legs():
     """Asked each rule by number: "Yes to everything if it makes shit better". Then, that evening, on a report with one
     of each: "there should always be 3 2leg td parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg
-    player prop parlays in the game reports". So no rule posts fewer; the ones that choose the legs stay on."""
+    player prop parlays in the game reports". So no rule posts fewer; the ones that choose the legs stay on.
+
+    AND ONE GOAL-SCORER PAIR IN HOCKEY since 29 December: shown that a game's second and third lost 169 units on 543,
+    and asked whether to post just one from now on, "Yes too all"."""
     with _Owner():
         assert set(PP.RULES) == {"one_pair", "fewer", "no_day_td", "no_bowl_td", "likeliest", "no_argued",
                                  # asked of the owner on 29 December, each off until the answer:
-                                 "league_links", "late_cap", "catch_any", "one_goal_pair"}
-        assert {k for k in PP.RULES if PP.on(k)} == {"no_day_td", "likeliest", "no_argued"}, PP.in_force()
+                                 "league_links", "late_cap", "catch_any",
+                                 # asked the same day, and yes:
+                                 "one_goal_pair"}
+        assert {k for k in PP.RULES if PP.on(k)} == {"no_day_td", "likeliest", "no_argued", "one_goal_pair"}, PP.in_force()
         for sport in GP.SPORTS:
-            assert [GP.places(k, sport) for k in GP.LOCK_KINDS] == [3, 3, 3], sport
+            want = {"threes": 3, "twos": 3, "scorers": 1 if sport == "nhl" else 3}
+            assert {k: GP.places(k, sport) for k in GP.LOCK_KINDS} == want, sport
         assert GP.TD3_PER_GAME == 3
         assert not PP.scorers_off("cfb", "2026-12-29"), "a bowl's report has its touchdown parlays"
 

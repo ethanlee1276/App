@@ -5660,8 +5660,8 @@ def sec_parlays(c: Ctx) -> dict | None:
     a few hours after it went to one of each: "there should always be 3 2leg td
     parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg
     player prop parlays"). Three three-leg tickets, three two-leg tickets and
-    three scorer pairs a game (engine/parlayplan; no pairs in basketball, whose
-    books post no scorer), each with its price to take it, the script it needs,
+    three scorer pairs a game (engine/parlayplan; one in hockey since 30
+    December, none in basketball, whose books post no scorer), each with its price to take it, the script it needs,
     its backups and caveats — and the record's word on same-game parlays."""
     from .gameparlays import card, numbered, scorer_split
     from .saferlines import NOTE as SAFER_NOTE

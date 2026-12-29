@@ -96,13 +96,13 @@ RULES = {
     #: Their legs land as often either way (61.5% and 62.1%), so some of that is luck: off until the owner says so.
     "catch_any": ("QB_CATCH_ANY_SCRIPT", False, "a catch is not taken to need his side behind"),
     #: ONE GOAL-SCORER PAIR A HOCKEY GAME (29 December 2026). "Three of each" was said of touchdown parlays, and football
-    #: keeps its three whatever this says; hockey's goal scorers were not asked about. Every hockey pair settled from 16
-    #: November to 28 December 2026, 282 games: the first on the card, nearly always the likeliest, won 44 (15.6% where
-    #: the legs' prices needed 15.3%), +3.7 units; the second and third, 543 of them, won 51 (9.4% of 13.0%), -169.3
-    #: units, and lost in each fortnight (-73.7, -24.3, -71.2). At the price each card says to take, +86.4 and -49.5.
-    #: Twenty-two other ways of choosing the second and third did no better, so what is left is how many: off until the
-    #: owner says so.
-    "one_goal_pair": ("QB_ONE_GOAL_PAIR", False, "one goal-scorer pair a hockey game"),
+    #: keeps its three whatever this says. Every hockey pair settled from 16 November to 28 December 2026, 282 games: the
+    #: first on the card, nearly always the likeliest, won 44 (15.6% where the legs' prices needed 15.3%), +3.7 units; the
+    #: second and third, 543 of them, won 51 (9.4% of 13.0%), -169.3 units, and lost in each fortnight (-73.7, -24.3,
+    #: -71.2). At the price each card says to take, +86.4 and -49.5. Twenty-two other ways of choosing the second and
+    #: third did no better, so what was left is how many. Shown that and asked "Want me to post just one goal-scorer
+    #: parlay per hockey game from now on?", the owner, the same evening: "Yes too all".
+    "one_goal_pair": ("QB_ONE_GOAL_PAIR", YES, "one goal-scorer pair a hockey game"),
 }
 
 
