@@ -234,6 +234,9 @@ def test_it_is_worked_out_again_only_when_a_result_comes_in():
     from engine.sources import nflverse
 
     class Conn:
+        def execute(self, *_a):
+            return []
+
         def close(self):
             pass
 

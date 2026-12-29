@@ -127,6 +127,26 @@ def schedule(rows: list, season: int) -> tuple:
     return played, left
 
 
+def landed(rows: list, conn, season: int) -> list:
+    """The schedule with the finals our own history already holds written in where it still has none (29 December 2026).
+
+    The schedule file is read again twice a day (sources.fetch.DEFAULT_TTL), so a Sunday's results reached this page as
+    much as half a day late, while the scoreboard's finals are in the history minutes after each game
+    (livescores.ingest_finals). The file's own score is the one that counts as soon as it has one."""
+    late = {(int(w), h, a): (hs, as_) for w, h, a, hs, as_ in conn.execute(
+        "SELECT period, home, away, home_score, away_score FROM games WHERE sport='nfl' AND season=? "
+        "AND home_score IS NOT NULL AND away_score IS NOT NULL", (int(season),)) if str(w).isdigit()}
+    out = []
+    for r in rows:
+        if (str(r.get("season", "")).strip() == str(season) and _num(r.get("home_score")) is None
+                and _num(r.get("week")) is not None):
+            got = late.get((int(_num(r["week"])), str(r.get("home_team", "")), str(r.get("away_team", ""))))
+            if got:
+                r = {**r, "home_score": got[0], "away_score": got[1]}
+        out.append(r)
+    return out
+
+
 class _Table:
     """One season's records — played so far, or one run of the rest of it —
     and the head-to-head the tiebreakers read."""
@@ -674,17 +694,17 @@ def publish(day: _dt.date, out_path: str = "web/data/nfl_race.json") -> str:
     from .seasons import season_of
     from .sources.nflverse import load_schedules
     season = season_of("nfl", day.isoformat())
-    rows = load_schedules()
-    played, left = schedule(rows, season)
+    conn = connect()
+    try:
+        rows = landed(load_schedules(), conn, season)
+        played, left = schedule(rows, season)
+        ratings, prior_share, _n = blended_ratings(conn, "nfl", season) if played and left else ({}, 0.0, 0)
+    finally:
+        conn.close()
     if not left:
         return "NFL playoff race: no regular-season games left, not built"
     if not played:
         return "NFL playoff race: no games played yet, not built"
-    conn = connect()
-    try:
-        ratings, prior_share, _n = blended_ratings(conn, "nfl", season)
-    finally:
-        conn.close()
     # PLAYED OUT AGAIN ONLY WHEN SOMETHING IT READS HAS MOVED (engine/
     # racecache): a score, a game left, a rating, the day, or this code.
     from . import racecache
