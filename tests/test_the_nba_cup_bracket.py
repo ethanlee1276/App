@@ -194,7 +194,7 @@ def test_the_page_draws_the_bracket_with_our_line_for_a_member_only():
     html = _render(during)
     assert "If group play ended today" in html and html.index("The wild card race") < html.index("If group play ended today")
     assert 'class="rc-bk-odds"' in html and "our chance that it wins that game" in html
-    assert "Winner of 1 v 4" in html and "East champion" in html and "in Indianapolis" in html
+    assert "Winner of 1\u00a0v\u00a04" in html and "East champion" in html and "in Indianapolis" in html
     free = _render(gate.redact(during, "nba_cup.json"))
     assert "If group play ended today" in free and "rc-bk-odds" not in free and "member-lock" in free
     assert "our line on every knockout game" in free

@@ -251,7 +251,7 @@ async function renderRace() {
 function rcBkSide(sport, s) {
   const meta = s && s.meta ? `<small>${escapeHtml(s.meta)}${s.why ? `<span class="rc-bk-why"> · ${escapeHtml(s.why)}</span>` : ""}</small>` : "";
   if (!s || !s.team) {
-    const tbd = escapeHtml((s && s.tbd) || "To be decided");
+    const tbd = escapeHtml((s && s.tbd) || "To be decided").replace(/ v /g, "\u00a0v\u00a0");   // no line ends inside "2 v 3"
     return `<div class="rc-bk-side rc-bk-tbd"><i class="rc-bk-dot" aria-hidden="true"></i><span class="rc-bk-who"><b>${
       s && s.ab ? `<span class="rc-bk-nm">${tbd}</span><span class="rc-bk-ab" aria-hidden="true">${escapeHtml(s.ab)}</span>` : tbd}</b>${meta}</span></div>`;
   }
@@ -884,7 +884,7 @@ function nflPlayoffHTML(d, locked) {
     if (may.length !== 2) return words;
     const from = games.find((x) => !x.done && x.conference === g.conference && x.home_seed && x.away_seed
       && Math.min(x.home_seed, x.away_seed) === may[0] && Math.max(x.home_seed, x.away_seed) === may[1]);
-    return from ? `Winner of ${may[0]}\u00a0v\u00a0${may[1]}` : `The ${may[0]} or ${may[1]}\u00a0seed`;
+    return from ? `Winner of ${may[0]} v ${may[1]}` : `The ${may[0]} or ${may[1]}\u00a0seed`;
   };
   const game = (g, words) => rcKoGame("nfl", d, g, [open(g, g.home_may || [], words[0]), open(g, g.away_may || [], words[1])], nm,
     [g.date ? "" : when(g), g.site].filter(Boolean).join(" · "));
