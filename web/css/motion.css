@@ -1,0 +1,4 @@
+/* THE MARKER (js/motion.js): the chosen tab's fill on its way from the last choice, beneath the words. */
+.mv-row { isolation: isolate; }
+.mv-held { position: relative; }
+.mv-mark { position: absolute; z-index: -1; pointer-events: none; transform-origin: 0 0; }
