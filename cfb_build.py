@@ -688,7 +688,10 @@ def attach_player_quotes(games: list[dict], priced: dict, cache_only: bool,
             _who = set(oddsapi.parse_event_players(payload, _cfg["markets"]).values())
             if _cfg.get("scorers"):
                 _who |= set(oddsapi.parse_event_players(payload, _cfg["scorers"]).values())
-            games[i]["priced_men"] = sorted(_who)            # who a bowl's reads go by (engine/cfb/bowls)
+            # …and with the men only a ladder or the first-touchdown list names: who a bowl's reads go by (cfb/bowls).
+            games[i]["priced_men"] = sorted(_who.union(*(
+                oddsapi.parse_event_players(payload, m).values()
+                for m in (_cfg.get("alternates"), oddsapi.FIRST_TD_ODDS_TO_MARKET) if m)))
             _gone = _priced.see(event_id, sorted(_who), age)
             if _gone:
                 games[i]["pulled_players"] = sorted(set(games[i].get("pulled_players") or []) | set(_gone))
@@ -2440,9 +2443,9 @@ def main() -> None:
                 # WHO SITS OUT A BOWL (engine/cfb/bowls): the season's leaders no sportsbook has a price on. Said in the
                 # report; no number moves.
                 from engine.cfb import bowls as _bowls
-                out["bowl_reads"] = _bowls.reads(games, _su_players, _su_days,
-                                                 [g.get("priced_men") or [] for g in games], _cfb_inj)
-                for _bt, _br in out["bowl_reads"].items():
+                out[_bowls.KEY] = _bowls.reads(games, _su_players, _su_days,
+                                               [g.get("priced_men") or [] for g in games], _cfb_inj)
+                for _bt, _br in out[_bowls.KEY].items():
                     if _br["unpriced"]:
                         print(f"  Bowl: {_bt} has no price on " + ", ".join(r["player"] for r in _br["unpriced"]))
         except Exception as _lux:                            # noqa: BLE001

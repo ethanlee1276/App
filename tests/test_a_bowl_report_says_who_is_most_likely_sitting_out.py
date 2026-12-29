@@ -52,9 +52,9 @@ def test_a_leader_no_book_has_a_price_on_is_named():
     r = B.read(BOWL, _team(), DAYS, ["Sam Passer", "Al Runner", "Camron Lacy", "Ty End", "Bo Runner"])
     assert [x["player"] for x in r["unpriced"]] == ["Reed Harris"], r
     said = B.say(r)
-    assert said == ["Most likely not playing: Reed Harris (second receiver). No sportsbook has a price on him, with prices "
-                    "up on 5 of the team's players. In this season's bowls 28 of 31 healthy leaders left off like that "
-                    "did not play"], said
+    assert said == ["Most likely not playing: Reed Harris (second receiver). No sportsbook we read has a price on him so far, "
+                    "with prices up on 5 of the team's players. In this season's bowls 28 of 31 leaders left off like "
+                    "that did not play"], said
     assert B.short(r, "Arizona State").startswith("Arizona State most likely plays this bowl without Reed Harris")
 
 
@@ -65,12 +65,12 @@ def test_a_man_the_school_already_lists_out_is_not_said_twice():
 
 def test_before_the_prices_are_up_nobody_is_named():
     r = B.read(BOWL, _team(), DAYS, ["Sam Passer"])
-    assert r["unpriced"] == [] and "have not posted" in B.say(r)[0] and B.short(r, "x") == "", (r, B.say(r))
+    assert r["unpriced"] == [] and "too few prices" in B.say(r)[0] and B.short(r, "x") == "", (r, B.say(r))
 
 
 def test_a_playoff_game_says_the_starters_play_and_names_nobody():
     r = B.read(PLAYOFF, _team(), DAYS, ["Sam Passer", "Al Runner", "Bo Runner"])
-    assert "healthy starters play" in B.say(r)[0] and B.short(r, "x") == "", r
+    assert "so the starters play" in B.say(r)[0] and B.short(r, "x") == "", r
 
 
 def test_the_report_carries_it():
@@ -79,20 +79,64 @@ def test_the_report_carries_it():
     reads = B.reads([BOWL], {"ASU": _team(), "WASH": _team()}, {"ASU": DAYS, "WASH": DAYS},
                     [["Sam Passer", "Al Runner", "Bo Runner", "Camron Lacy"]])
     names = {"ASU": "Arizona State", "WASH": "Washington"}
-    c = G.Ctx(g, {"bowl_reads": reads, "games": [g]}, names=names, sport="cfb")
+    c = G.Ctx(g, {B.KEY: reads, "games": [g]}, names=names, sport="cfb")
     text = str(G.sec_injuries(c))
     assert text.count("Most likely not playing: Reed Harris") == 2, text
     assert "who plays in this bowl" in text
     assert "most likely plays this bowl without" in str(G.sec_short(c, {})), G.sec_short(c, {})
     reads = B.reads([PLAYOFF], {"ASU": _team(), "WASH": _team()}, {"ASU": DAYS, "WASH": DAYS}, [["Sam Passer"]])
-    text = str(G.sec_injuries(G.Ctx(g, {"bowl_reads": reads, "games": [g]}, names=names, sport="cfb")))
-    assert text.count("A playoff game, so healthy starters play") == 1, text
+    text = str(G.sec_injuries(G.Ctx(g, {B.KEY: reads, "games": [g]}, names=names, sport="cfb")))
+    assert text.count("A playoff game, so the starters play") == 1, text
 
 
 def test_the_build_makes_the_read_from_the_names_the_pull_priced():
     src = open(os.path.join(ROOT, "cfb_build.py"), encoding="utf-8").read()
-    assert 'games[i]["priced_men"] = sorted(_who)' in src
-    assert 'out["bowl_reads"] = _bowls.reads(games, _su_players, _su_days,' in src
+    assert 'games[i]["priced_men"] = sorted(_who.union(' in src
+    assert 'out[_bowls.KEY] = _bowls.reads(games, _su_players, _su_days,' in src
+
+
+def test_a_man_with_only_a_ladder_or_a_first_touchdown_price_is_priced():
+    """The pull itself, on one saved payload: he is on the board's list, so "no sportsbook has a price on him" is true."""
+    import datetime as dt
+    import cfb_build as C
+    from engine.sources import oddsapi
+    soon = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=5)).strftime("%Y-%m-%dT%H:%MZ")
+
+    def market(key, man, name="Over"):
+        return {"key": key, "outcomes": [{"name": name, "description": man, "point": 40.5, "price": -110}]}
+    payload = {"id": "e1", "bookmakers": [{"key": "fanduel", "title": "FanDuel", "markets": [
+        market("player_rush_yds", "Al Runner"), market("player_reception_yds_alternate", "Reed Harris"),
+        market("player_1st_td", "Ty End", "Yes")]}]}
+    games = [{**BOWL, "game_id": "1", "kickoff": soon}]
+    was = oddsapi.fetch_event_odds, oddsapi.event_cache_age
+    try:
+        oddsapi.fetch_event_odds, oddsapi.event_cache_age = (lambda *a, **k: (payload, {})), (lambda *a, **k: 60.0)
+        C.attach_player_quotes(games, {"1": {"event_id": "e1"}}, True, cap=0)
+    finally:
+        oddsapi.fetch_event_odds, oddsapi.event_cache_age = was
+    assert games[0]["priced_men"] == ["Al Runner", "Reed Harris", "Ty End"], games
+
+
+def test_the_reads_never_leave_with_a_board():
+    """They are the member's report's: a free reader's copy of the board must not carry who sits (engine/gate)."""
+    from pathlib import Path
+    from engine import gate
+    d = Path(tempfile.mkdtemp())
+    (d / "web").mkdir()
+    was, gate.FULL_DIR = gate.FULL_DIR, d / "full"
+    try:
+        for path in gate.publish({"date": "2026-12-30", "games": [], B.KEY: {"ASU": {"unpriced": ["Reed Harris"]}}},
+                                 d / "web" / "cfb.json"):
+            assert "Reed Harris" not in Path(path).read_text(), path
+    finally:
+        gate.FULL_DIR = was
+
+
+def test_a_team_with_no_leader_to_speak_of_says_nothing():
+    r = B.read(BOWL, _team(), DAYS[:5], ["Sam Passer", "Al Runner", "Bo Runner", "Ty End"])
+    assert r["kind"] == "bowl" and B.say(r) == [], "five games in, nobody is a season's leader: no line, and no heading"
+    everyone = B.read(BOWL, _team(), DAYS, list(_team()))
+    assert "every one of the season's leaders not already listed out" in B.say(everyone)[0], B.say(everyone)
 
 
 if __name__ == "__main__":

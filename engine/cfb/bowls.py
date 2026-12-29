@@ -17,10 +17,13 @@ at least three of its last four games, share with no line in the box score:
     third                19.3% of 326      14.9% of 67
     all of them          22.7%              7.1%
 
-Between 19 and 28% in each of the six seasons, and 0 to 9% in the playoff, which is what an ordinary week loses.
+Between 19 and 28% in each of the six seasons, and 0 to 10% in the playoff. An ordinary week from a team's ninth game on
+is in between: 2,183 of 18,093 such men (12.1%) had no line in it, a knock from the week before most of all. So a bowl
+loses about one in nine more than a week of the season, and a playoff game fewer.
 
-HOW TO KNOW. The sportsbooks take a man down, or never put him up. In this season's bowls, on teams with at least three
-men priced: of 31 healthy leaders no book had a price on, 28 did not play; of 151 with a price, 12 did not.
+HOW TO KNOW. The sportsbooks take a man down, or never put him up. In this season's bowls, on teams with prices up (four
+men or more on every one of them): of 31 such leaders no book had a price on, 28 did not play; of 151 with a price, 12 did
+not. A price at any time of the game's day counted, so a morning's read names men a book may still put up: "so far".
 
 WHAT IT DOES. It says so in the report, and moves nothing. The men behind them are NOT raised: the books have raised
 them already, and too far. This season's bowl overs on a man behind a missing leader at his position hit 6 of 20 (57.7%
@@ -32,12 +35,14 @@ from __future__ import annotations
 
 #: A season worth reading, and a man who was playing at the end of it (the study's own bars).
 MIN_TEAM_GAMES, MIN_GAMES, LAST, OF_LAST = 8, 5, 4, 3
-#: A team's prices are up once this many of its men have one (the study's bar).
-MIN_PRICED = 3
+#: A team's prices are up once this many of its men have one: the fewest on any team the 28 of 31 came from.
+MIN_PRICED = 4
 #: What the study counted, said in the report.
 UNPRICED = (28, 31)
 PRICED = (139, 151)
-PLAY = {"bowl": 77, "playoff": 93}
+PLAY = {"bowl": 77, "playoff": 93, "week": 88}
+#: Where the build leaves the reads for the report: a working key, never published (engine/gate drops an underscore key).
+KEY = "_bowl_reads"
 #: What each leader is called.
 WORDS = {"QB": ("quarterback",), "RB": ("leading rusher", "second back"),
          "REC": ("leading receiver", "second receiver", "third receiver")}
@@ -131,24 +136,24 @@ def say(r: dict) -> list:
     if not r:
         return []
     if r["kind"] == "playoff":
-        return [f"A playoff game, so healthy starters play: {PLAY['playoff']} in 100 have over six seasons, about the "
-                f"same as any week, and {PLAY['bowl']} in 100 in the other bowls"]
+        return [f"A playoff game, so the starters play: {PLAY['playoff']} in 100 have over six seasons, against "
+                f"{PLAY['week']} in 100 in an ordinary week and {PLAY['bowl']} in the other bowls"]
     if r["priced_men"] < MIN_PRICED:
-        return [f"Not a playoff game, and healthy starters sit these out: {100 - PLAY['bowl']} in 100 have over six "
-                "seasons. The sportsbooks have not posted this team's players yet, and who they leave off is the best "
-                "sign of who sits"]
+        return [f"Not a playoff game, and some starters sit these out: {100 - PLAY['bowl']} in 100 have over six seasons, "
+                f"against {100 - PLAY['week']} in an ordinary week. We have too few prices on this team's players so far, "
+                "and who the sportsbooks leave off is the best sign of who sits"]
     if not r["unpriced"]:
-        return [f"The sportsbooks have a price on every one of its season's leaders. In this season's bowls "
-                f"{PRICED[0]} of {PRICED[1]} men like that played"]
+        return [f"The sportsbooks have a price on every one of the season's leaders not already listed out. In this "
+                f"season's bowls {PRICED[0]} of {PRICED[1]} men like that played"] if r["playing"] else []
     one = len(r["unpriced"]) == 1
-    return [f"Most likely not playing: {_names(r['unpriced'])}. No sportsbook has a price on "
-            f"{'him' if one else 'them'}, with prices up on {r['priced_men']} of the team's players. In this season's "
-            f"bowls {UNPRICED[0]} of {UNPRICED[1]} healthy leaders left off like that did not play"]
+    return [f"Most likely not playing: {_names(r['unpriced'])}. No sportsbook we read has a price on "
+            f"{'him' if one else 'them'} so far, with prices up on {r['priced_men']} of the team's players. In this "
+            f"season's bowls {UNPRICED[0]} of {UNPRICED[1]} leaders left off like that did not play"]
 
 
 def short(r: dict, team: str) -> str:
     """One line for the top of the report, where a leader is most likely not playing; "" otherwise."""
     if not r or r.get("kind") != "bowl" or not r.get("unpriced"):
         return ""
-    return f"{team} most likely plays this bowl without {_names(r['unpriced'][:3])}: no sportsbook has a price on " \
-           f"{'him' if len(r['unpriced']) == 1 else 'them'}"
+    return f"{team} most likely plays this bowl without {_names(r['unpriced'][:3])}: no sportsbook we read has a price on " \
+           f"{'him' if len(r['unpriced']) == 1 else 'them'} so far"

@@ -1841,15 +1841,15 @@ def newest_word(c: Ctx, team, player, designations: bool = True) -> str:
 def _bowl_blocks(c: Ctx) -> list:
     """A COLLEGE BOWL OR PLAYOFF GAME (engine/cfb/bowls): which of the season's leaders no sportsbook has a price on. A
     playoff game's line is the same for both teams, so it is said once."""
-    bowl, out = c.result.get("bowl_reads") or {}, []
-    if not bowl:
-        return out
-    from .cfb.bowls import say
+    if c.sport != "cfb":
+        return []
+    from .cfb.bowls import KEY as at, say
+    bowl, out = c.result.get(at) or {}, []
     for t in c.teams:
         r = bowl.get(t) or {}
         if r.get("kind") == "playoff":
             return [_h("Who plays"), _list(say(r))]
-        if r:
+        if say(r):
             out += [_h(f"{c.name(t)}: who plays in this bowl"), _list(say(r))]
     return out
 
@@ -4554,10 +4554,10 @@ def sec_short(c: Ctx, built: dict) -> dict | None:
     items += [_sentence(x) for t in c.teams for x in [_rest_short(
         (c.result.get("last_game") or {}).get(t) or {"chance": 0.0}, f"The {c.name(t)}")] if x]
     # …AND SO IS A BOWL ONE OF ITS LEADERS IS MOST LIKELY NOT PLAYING (engine/cfb/bowls).
-    if c.result.get("bowl_reads"):
-        from .cfb.bowls import short as _bowl_short
+    if c.sport == "cfb":
+        from .cfb.bowls import KEY as _bowl_key, short as _bowl_short
         items += [_sentence(x) for t in c.teams
-                  for x in [_bowl_short(c.result["bowl_reads"].get(t), c.name(t))] if x]
+                  for x in [_bowl_short((c.result.get(_bowl_key) or {}).get(t), c.name(t))] if x]
     edges = _edges(c)
     crossed = []
     if edges:
