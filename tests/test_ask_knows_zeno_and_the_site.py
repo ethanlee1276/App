@@ -103,6 +103,25 @@ def test_the_guide_quotes_the_pages_own_plans():
     assert "The model's picks are not on Pikkit" in A.SITE_GUIDE, "the Pikkit claim is Zeno's alone"
 
 
+def test_it_knows_every_page_in_the_menu_and_the_parts_of_a_report():
+    """29 December 2026: the guide had never heard of the Parlays page, Sim Games, Crypto, Toolbox, Social or Status, nor of
+    the parts a report had gained, so "where are the parlays" was answered with Report Picks and "what is the safer version"
+    with nothing. Each name is the one the menu's own button and the report's own heading print."""
+    menu = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    words = lambda h: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<svg.*?</svg>|<span.*?</span>", "", h, flags=re.S)))   # noqa: E731
+    pages = [words(m).replace("&amp;", "&").replace("\u2019", "'").strip()
+             for m in re.findall(r'<button[^>]*class="[^"]*sb-item[^"]*"[^>]*>(.*?)</button>', menu, re.S)]
+    assert len(pages) > 25 and "Parlays" in pages, pages
+    assert [p for p in pages if p not in A.SITE_GUIDE] == []
+    engine = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
+    parts = [re.search(rf'_section\("{k}", "([^"]+)"', engine).group(1) for k in ("kinds", "left")]
+    parts.append(re.search(r'class="gr-safer-head"><b>([^<]+)</b>', (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")).group(1))
+    for part in parts:
+        assert part in A.SITE_GUIDE, part
+    said = A.SITE_GUIDE[A.SITE_GUIDE.index(parts[2]):A.SITE_GUIDE.index("After the game the page checks")]
+    assert "not one of our bets" in said and "none of them is a pick" in said, "neither is offered as one of ours"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)]
     for f in fns:
