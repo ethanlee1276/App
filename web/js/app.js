@@ -11416,13 +11416,13 @@ function scanTopRowHTML(x, shine, rank) {
   return `<button type="button" class="sct-row${rank ? " ranked" : ""}"${door.attrs}>
       ${rank ? `<span class="sct-rank${rank <= 3 ? " top" : ""}">${rank}</span>` : ""}
       ${playerAvatar(x.player, x.team, { size: 36, headshot: x.headshot })}
-      <span class="sct-who"><b>${escapeHtml(x.player)}</b>
+      <span class="sct-who"><span class="sct-name"><b>${escapeHtml(x.player)}</b>
+          <span class="ms-read-tag ${x.pick_other_side ? "" : (SCAN_READ_TONE[x.read] || "")}">${escapeHtml(x.label)}${
+        x.pick_other_side ? " · our number disagrees" : ""}</span></span>
         <span class="sct-sub">${escapeHtml(x.team || "")} ${escapeHtml(x.pos || "")} vs ${escapeHtml(x.opp || "")}${
           bits.length ? ` · ${escapeHtml(bits[0])}` : ""}</span>
         ${why.length ? `<span class="sct-why">${escapeHtml(why.slice(0, 2).join(" · "))}</span>` : ""}
         ${scanPickHTML(x, "sct-pick")}${scanTdHTML(x, "sct-pick")}</span>
-      <span class="ms-read-tag ${x.pick_other_side ? "" : (SCAN_READ_TONE[x.read] || "")}">${escapeHtml(x.label)}${
-        x.pick_other_side ? " · our number disagrees" : ""}</span>
     </button>`;
 }
 
