@@ -380,7 +380,8 @@ def test_the_harder_sentences_read_as_english():
         row("DAL", "division", ([r("DAL", True)], []), ([r("PHI", False)], [])),
         row("MIN", "out", ([r("MIN", False)], []), ([], [r("GB", True), r("SEA", True)]),
             ([r("TB", True), r("NO", True, "ATL", vs=True)], []), more=2),
-        row("IND", "out", ([r("IND", False, "HOU", vs=True)], []))]}}
+        row("IND", "out", ([r("IND", False, "HOU", vs=True)], [])),
+        row("KC", "in", ([lv], []))]}}
     js_only = {**d, "today": {}, "standings": {}, "settled": {}, "chances": {}, "remaining": {}, "swing": []}
     html = _page(js_only)
     said = _said(html)
@@ -389,6 +390,9 @@ def test_the_harder_sentences_read_as_english():
     assert ("The Vikings are out with a loss, or a win by the Packers or the Seahawks, or a Buccaneers win and a Saints win "
             "over the Falcons.") in said, said
     assert "The Colts are out with a loss to the Texans." in said, said
+    # January 2022, one game left and Pittsburgh in whoever wins it: the page read "are in with  (if … is not a tie)."
+    assert "The Chiefs are in unless the Chargers and the Raiders tie." in said, said
+    assert not [x for x in said if re.search(r"with\s*(\(|\.|$)", x)], said
     assert "a club with more ways than fit is shown its shortest" in html
 
 

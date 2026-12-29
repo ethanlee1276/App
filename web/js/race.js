@@ -694,7 +694,8 @@ function rcWayBits(w, me) {
   });
   others.filter((r) => r.vs).forEach((r) => bits.push(`${an(r.team)} ${r.win ? "win over" : "loss to"} the ${club(r.opp)}`));
   if ((w.any || []).length) bits.push(`a ${w.any[0].win ? "win" : "loss"} by ${the(w.any, "or")}`);
-  const level = (w.all || []).filter((r) => r.tie === false).map((r) => ` (if ${club(r.team)} at ${club(r.opp)} is not a tie)`);
+  const even = (w.all || []).filter((r) => r.tie === false), level = even.map((r) => ` (if ${club(r.team)} at ${club(r.opp)} is not a tie)`);
+  if (!bits.length) return [`unless ${rcListed(even.map((r) => `the ${club(r.team)} and the ${club(r.opp)} tie`), "or")}`, false, true];
   return [rcListed(bits, "and") + level.join(""), bits.length < 2 && !level.length];
 }
 function rcNflClinchHTML(d) {
@@ -706,8 +707,8 @@ function rcNflClinchHTML(d) {
     const ways = r.ways.map((w) => rcWayBits(w, r.team));
     // Single results read as a list; a way of more than one result keeps its own "or".
     const short = ways.every(([, one]) => one), last = ways.length - 1;
-    return `<p>${first ? `<b>The ${escapeHtml(rcNflName(r.team))}</b>` : "They"} ${RC_PRIZE[r.prize](of[r.team] || {})} with ${
-      ways.map(([x], i) => (i && (!short || i === last) ? `or ${x}` : x)).join(", ")}.</p>`;
+    return `<p>${first ? `<b>The ${escapeHtml(rcNflName(r.team))}</b>` : "They"} ${RC_PRIZE[r.prize](of[r.team] || {})} ${
+      (ways.find((x) => x[2]) || [`with ${ways.map(([x], i) => (i && (!short || i === last) ? `or ${x}` : x)).join(", ")}`])[0]}.</p>`;
   };
   const confs = RC_NFL_CONFS.map((c) => {
     const mine = rows.filter((r) => (of[r.team] || {}).conference === c), teams = [...new Set(mine.map((r) => r.team))];
