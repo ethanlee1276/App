@@ -250,7 +250,16 @@ def test_the_race_runs_into_january_and_on_quiet_days():
     src = (ROOT / "engine" / "cfprace.py").read_text(encoding="utf-8")
     assert "season = season_of(day)" in src and "_dt.date(season + 1, *PLAYOFF_END)" in src
     assert "games = load_season(season, day) + load_postseason(season, day)" in src
-    assert cfprace.PLAYOFF_END == (1, 25)
+    # THE NIGHTS ARE THIS SEASON'S (29 December 2026): the page is still built the days after the title game, and every
+    # night it asks the scoreboard for falls between selection day and then.
+    nights = cfprace.PLAYOFF_NIGHTS
+    assert nights["quarterfinals"] == ("2026-12-30", "2027-01-01") and nights["final"] == ("2027-01-25",)
+    assert nights["semifinals"] == ("2027-01-14", "2027-01-15")
+    assert dt.date(2027, *cfprace.PLAYOFF_END) >= dt.date.fromisoformat(nights["final"][-1]) + dt.timedelta(days=2)
+    from engine.oddsplan import season_phase
+    assert all(season_phase("cfb", dt.date.fromisoformat(n)) == "bowls" for ns in nights.values() for n in ns)
+    from engine.seasons import window
+    assert window("cfb", 2026)[1] > nights["final"][-1], "the title game's box score is stored and its bets graded"
     build = (ROOT / "cfb_build.py").read_text(encoding="utf-8")
     quiet = build[build.index('out.update(status="no games today",'):]
     quiet = quiet[:quiet.index("            return")]
@@ -275,14 +284,14 @@ def test_the_scoreboard_is_read_for_the_playoff_nights_still_to_come_from_select
         assert asked == [], "before selection day: nothing after it"
         cfprace.load_postseason(2026, dt.date(2026, 12, 6))
         soon = cfprace.SCHEDULE_TTL
-        nights = ["2026-12-18", "2026-12-19", "2026-12-31", "2027-01-01", "2027-01-08", "2027-01-09", "2027-01-19"]
+        nights = ["2026-12-18", "2026-12-19", "2026-12-30", "2027-01-01", "2027-01-14", "2027-01-15", "2027-01-25"]
         assert asked == [(n, n, soon) for n in nights], asked
         asked.clear()
         cfprace.load_postseason(2026, dt.date(2026, 12, 20))
         assert asked == [("2026-12-07", "2026-12-16", 24 * 3600), ("2026-12-17", "2026-12-20", 30 * 60)] + \
             [(n, n, soon) for n in nights[2:]], asked
         asked.clear()
-        cfprace.load_postseason(2026, dt.date(2027, 1, 20))
+        cfprace.load_postseason(2026, dt.date(2027, 1, 26))
         assert all(t != soon for _a, _b, t in asked), "the title game played, no night left to come"
     finally:
         cfbdata.load_range = real

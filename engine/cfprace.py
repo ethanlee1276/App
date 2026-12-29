@@ -99,13 +99,16 @@ SWING_FLOOR = 0.03
 SWING_MIN_SIMS = 150
 #: The playoff's nights, 2026-27: the first round on the campuses of seeds
 #: 5-8, the quarterfinals in the New Year's bowls, the semifinals, and the
-#: title game.
+#: title game. As the playoff's own office set them on 3 February 2026 (the Fiesta Bowl the night of 30 December, three on
+#: New Year's Day; the Orange and Sugar Bowls; Las Vegas). This table had last year's shape until 29 December 2026, so the
+#: bracket had no game for the Fiesta Bowl the day before it and named wrong nights for the rest.
 PLAYOFF_NIGHTS = {"first_round": ("2026-12-18", "2026-12-19"),
-                  "quarterfinals": ("2026-12-31", "2027-01-01"),
-                  "semifinals": ("2027-01-08", "2027-01-09"),
-                  "final": ("2027-01-19",)}
-#: The race page is built until this day of the year after its season.
-PLAYOFF_END = (1, 25)
+                  "quarterfinals": ("2026-12-30", "2027-01-01"),
+                  "semifinals": ("2027-01-14", "2027-01-15"),
+                  "final": ("2027-01-25",)}
+#: The race page is built until this day of the year after its season: some days past the title game, so its result and
+#: the champion reach the page.
+PLAYOFF_END = (1, 31)
 #: How long a playoff night still to come is cached: its games' nights and
 #: bowls change rarely, and only once the round before is played.
 SCHEDULE_TTL = 6 * 3600
