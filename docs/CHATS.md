@@ -54,6 +54,17 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 00:50 UTC · The main chat · three of each parlay in every game report again
+- **Why:** the owner, on the Lions' report, which had posted one of each: "there should always be 3 2leg td parlays and 3
+  3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports like we talked about".
+- **What a user sees:** three two-leg and three three-leg player prop parlays on every game's report and, in football and
+  hockey, three touchdown or goal-scorer pairs, college bowls included. A game that had already posted one of each keeps it
+  and is filled to three at its next build. A game with too few good legs can still post fewer, and its report says why.
+- **Not changed:** the NFL's three-leg touchdown parlays still post where the over/under is 44.5 or more, as the owner asked
+  on the 27th. The rules that choose which legs a parlay rides, the hockey price rule, the last-week rule and no all-day
+  touchdown SGPX stay on. Each rule still has its own switch (docs/GAME_REPORTS_2026-12-28.md).
+- **For the owner to run:** nothing.
+
 ### 2026-12-29, 00:35 UTC · The main chat · the Status page's red lines
 
 The owner sent the Status page: "Needs fixing: The nfl board's self-check: 7 of 646 claims fail (CROSSED 7)."

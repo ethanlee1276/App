@@ -45,6 +45,11 @@ Each has its own switch; `off` puts the old rule back. Posted tickets never chan
 | An NBA leg needs the box scores behind it at its price | `QB_NBA_SECOND_LOOK` | see 3 above |
 | NFL last week: no overs on the first men of a team already in | `QB_FINAL_WEEK` | see below |
 
+**Changed the same evening (29 December, 00:50 UTC).** The owner wants three of each on every report: "there should always be
+3 2leg td parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports". So
+`QB_ONE_PAIR`, `QB_FEWER_PARLAYS` and `QB_NO_BOWL_TD` are off again, in every league; the other rows stay on. The numbers
+below are for every rule on, so they no longer describe what posts.
+
 **All of it together, on the tickets already graded, chosen by the site's own code:**
 
 | | tickets | a day | won / needed | units | after a same-game cut |
