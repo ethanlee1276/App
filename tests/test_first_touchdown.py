@@ -354,6 +354,26 @@ def test_the_board_joins_quotes_to_our_usage_and_prices_every_player():
     assert all(r["priced"] for r in b["rows"]) and b["ours"] == [], "a priced game shows its prices"
 
 
+def test_no_long_shot_on_a_man_whose_team_rests_him_in_the_last_week():
+    """The last week's rule (engine/stakes, 28 December 2026) cleared every board but this one, which nfl_build makes
+    after them: a first man of a club whose place is settled is no first-touchdown pick, and the next man is."""
+    c = _hist()
+    for p_, team, car, tgt, td in (("Jahmyr Gibbs", "DET", 15, 4, 1), ("Amon-Ra St. Brown", "DET", 0, 10, 1),
+                                   ("Justin Jefferson", "MIN", 0, 11, 1), ("Aaron Jones", "MIN", 16, 3, 0)):
+        _log(c, 2026, "007", p_, team, carries=car, targets=tgt, rush_td=td if car else 0, rec_td=0 if car else td)
+    quotes = {n.lower(): {"player": n, "home": "DET", "away": "MIN", "quotes": [{"book": "FanDuel", "yes_odds": o}]}
+              for n, o in (("Amon-Ra St. Brown", 1200), ("Aaron Jones", 1600))}
+    games = [{"home": "DET", "away": "MIN", "spread": -2.5, "date": "2026-11-01", "kickoff": "13:00"}]
+    got = [r["player"] for r in F.board(quotes, games, sport="nfl", conn=c)["picks"]]
+    assert got == ["Aaron Jones"], got
+    final = {"MIN": {"why": "division", "men": {"aaron jones": "RB"}, "settled": True}}
+    b = F.board(quotes, games, sport="nfl", conn=c, final=final)
+    assert "Aaron Jones" not in [r["player"] for r in b["picks"]] and len(b["rows"]) == 2, b["picks"]
+    open_ = {"MIN": dict(final["MIN"], settled=False)}
+    assert [r["player"] for r in F.board(quotes, games, sport="nfl", conn=c, final=open_)["picks"]] == got
+    assert "final=_lgs_stakes.of_board(result)" in (ROOT / "nfl_build.py").read_text(encoding="utf-8")
+
+
 def test_a_game_with_no_price_shows_our_first_scorers_and_the_price_that_would_make_a_pick():
     """Ethan, 2026-10-31: "still not seeing first touchdown bets". A game whose
     prices are not on file still shows who scores first by our numbers, each

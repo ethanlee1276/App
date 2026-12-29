@@ -1348,9 +1348,9 @@ def main() -> None:
     # Likely's touchdown shelf; it is no longer the Long Shots board.
     _ftt = _now()
     try:
-        from engine import firsttd as _ftd
+        from engine import firsttd as _ftd, stakes as _lgs_stakes
         _ft = _ftd.board(first_td_quotes, result.get("games") or [], sport="nfl",
-                         date=result.get("date", ""))
+                         date=result.get("date", ""), final=_lgs_stakes.of_board(result))
         result["first_td"] = _ft
         result["long_shots"] = _ft["picks"]
         _ftt = _lap("first touchdown board", "board", _ftt)
