@@ -91,7 +91,7 @@ def test_the_first_men_and_the_ones_behind_are_named_and_no_one_ruled_out():
     assert [(m["player"], m["role"]) for m in row["next"]] == [
         ("Old Backup", "QB2"), ("Next Back", "RB2"), ("Deep Back", "RB3"), ("Four Man", "WR4"), ("Five Man", "WR5")]
     assert row["seed"] == 1 and not row["open"] and row["chance"] > 0.75 and row["gap"] > 7
-    level = _read(-14.5, {})["BUF"]
+    level = _read(-14.5, {"in": True})["BUF"]
     assert level["open"] and level["chance"] < 0.12, level
     assert LG.read(_conn(), dict(_picture(), final_week={}), [], {}) == {}, "every other week"
 
@@ -101,10 +101,33 @@ def test_the_report_says_it_in_plain_words():
     assert "The Bills have won their division" in words and "We expect them to rest" in words
     assert "number 1 seed" in words and "Old Backup" in words and "threw 20 passes" in words
     assert "\u2014" not in words and "{" not in words and "None" not in words
-    play = LG.say(_read(-14.5, {})["BUF"], "The Bills")
+    play = LG.say(_read(-14.5, {"in": True})["BUF"], "The Bills")
     assert len(play) == 1 and "We expect their first-choice players to play" in play[0], play
-    said = LG.say(_read(-14.5, {}, announced=["BUF"])["BUF"], "The Bills")
+    said = LG.say(_read(-14.5, {"in": True}, announced=["BUF"])["BUF"], "The Bills")
     assert "They have said they will rest" in said[0] and "%" not in said[0], said
+
+
+def test_each_reason_stands_on_its_own_side():
+    """The check of 29 December 2026: "We expect them to rest ..., because they can still win the week off" and "We expect
+    them to play ..., because the betting line rates them 4 points below" each gave the other side's reason."""
+    def head(chance, **kw):
+        return LG.say({"why": "berth", "men": [{"player": "A"}], "next": [], "seed": None, "open": False, "known": True,
+                       "gap": None, "chance": chance, **kw}, "The Bills")[0]
+    assert "11%, because their place in the order can still move" in head(0.11)
+    low = head(0.18, open=True, gap=4.0)
+    assert "18%, because they can still win the week off in the first round, though the betting line rates them 4 points below" in low
+    high = head(0.64, gap=9.0)
+    assert "64%, because the betting line rates them 9 points below" in high and "though their place in the order can" in high
+    assert "because their place is settled as the number 3 seed" in head(0.57, seed=3, gap=4.0)
+    tight = head(0.08, seed=3, gap=-6.0)
+    assert "because the betting line rates them 6 points above" in tight and "though their place is settled" in tight
+    assert head(0.26, known=False).endswith("26%")
+
+
+def test_nothing_proved_is_nothing_claimed():
+    row = _read(-14.5, None)["BUF"]
+    words = LG.say(row, "The Bills")[0]
+    assert not row["open"] and "win the week off" not in words and "place in the order" not in words, words
 
 
 def test_the_report_of_its_game_carries_it():
@@ -164,7 +187,7 @@ def test_fantasy_counts_a_first_man_for_the_part_he_will_play():
     assert was["Ace Thrower"]["expected"] == 10.0 and now["Ace Thrower"]["ppr"] == 10.0
     assert now["Ace Thrower"]["expected"] < 4.0 and now["Ace Thrower"]["status"] == "May be rested", now["Ace Thrower"]
     assert now["Four Man"]["expected"] == was["Four Man"]["expected"]
-    calm = {r["player"]: r for r in FW.project_players(rows, last_game=_read(-14.5, {}))}
+    calm = {r["player"]: r for r in FW.project_players(rows, last_game=_read(-14.5, {"in": True}))}
     assert calm["Ace Thrower"]["expected"] == 10.0 and not calm["Ace Thrower"]["status"], "a club that plays on"
 
 

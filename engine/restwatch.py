@@ -162,7 +162,9 @@ def picture(hconn, season: int | None = None,
                   else "clinched a playoff place" if t in sure
                   else "eliminated" if eliminated else "in the hunt")
         if week > LAST_WEEK:              # the playoffs: who won its division in December is no news about this game
-            status = ("eliminated" if t in st["beaten"] or not (t in sure or t in st["bracket"]) else "in the playoffs")
+            # (proved, or said nothing: until the bracket is on the schedule a club that got in on a tie is in neither)
+            status = ("eliminated" if t in st["beaten"] or (eliminated and t not in st["bracket"])
+                      else "in the playoffs" if t in sure or t in st["bracket"] else "in the hunt")
         risk = ""
         if t in sure and s["remaining"] == 1 and week <= LAST_WEEK:
             risk = "rest risk"

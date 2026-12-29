@@ -161,7 +161,8 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
     for club, f in final.items():
         proved = (race or {}).get(club) or {}
         seed = proved.get("seed")
-        still = not seed and not proved.get("top") and not proved.get("no_top")
+        # (with nothing proved, the playoff page not built, nobody is told what the club can still win)
+        still = bool(proved) and not seed and not proved.get("top") and not proved.get("no_top")
         gap = next((shortfall(rated, club, g["home"], g["away"], g["spread"]) for g in games or []
                     if club in (g.get("home"), g.get("away")) and g.get("posted") and g.get("spread") is not None), None)
         told = heard.get(club) or {}
@@ -180,7 +181,7 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
                        for n, (name, _k) in enumerate(rest, first) if f"{pos}{n}" in AFTER]
         slot = ("QB", "RB", "WR", "TE")
         got[club] = {"chance": round(p, 3), "announced": announced, "said": told or None,
-                     "why": f["why"], "seed": seed, "open": still, "gap": None if gap is None else round(gap, 1),
+                     "why": f["why"], "seed": seed, "open": still, "known": bool(proved), "gap": None if gap is None else round(gap, 1),
                      "men": sorted(men, key=lambda m: slot.index(m["pos"])),
                      "next": sorted(behind, key=lambda m: slot.index(m["role"][:2]))}
     return got
@@ -225,12 +226,22 @@ def _and(names: list) -> str:
 def say(row: dict, name: str) -> list:
     """The report's sentences on one club (``row`` of `read`, ``name`` as the report calls it, "The Bills"): how likely
     its first men are to sit and why, who they are, and who gets the ball if they do."""
-    why = [f"their place is settled as the number {row['seed']} seed" if row.get("seed") else
-           "they can still win the week off in the first round" if row.get("open") else
-           "their place in the order can still move"]
+    # What speaks for a rest and what against it, each on its own side of the "because".
+    rest, play = [], []
+    if row.get("seed"):
+        rest.append(f"their place is settled as the number {row['seed']} seed")
+    elif row.get("open"):
+        play.append("they can still win the week off in the first round")
+    elif row.get("known", True):
+        play.append("their place in the order can still move")
     gap = row.get("gap")
     if gap is not None and gap >= 3.0:
-        why.append(f"the betting line rates them {gap:.0f} points below what their earlier games say")
+        rest.append(f"the betting line rates them {gap:.0f} points below what their earlier games say")
+    elif gap is not None and row.get("seed"):
+        play.append("the betting line rates them about as high as their earlier games say" if gap > -3.0 else
+                    f"the betting line rates them {-gap:.0f} points above what their earlier games say")
+    up, down = (rest, play) if row["chance"] >= LOW else (play, rest)
+    why = (f", because {_and(up)}" if up else "") + (f", though {_and(down)}" if down else "")
     head = f"{name} {IN[row['why']]}, and this is their last game of the regular season. "
     told = row.get("said") or {}
     by = f" ({told['source'] + ': ' if told.get('source') else ''}{chr(8220)}{told['title']}{chr(8221)})" if told else ""
@@ -242,7 +253,7 @@ def say(row: dict, name: str) -> list:
         word = ("We expect them to rest their first-choice players" if row["chance"] >= HIGH else
                 "They may rest their first-choice players" if row["chance"] >= LOW else
                 "We expect their first-choice players to play")
-        head += f"{word}: we put the chance of a rest at {100 * row['chance']:.0f}%, because {_and(why)}"
+        head += f"{word}: we put the chance of a rest at {100 * row['chance']:.0f}%{why}"
     out = [head]
     men = [m["player"] for m in row.get("men") or []]
     if row["chance"] < LOW or not men:

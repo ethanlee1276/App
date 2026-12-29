@@ -159,6 +159,20 @@ def test_the_playoffs_are_no_part_of_a_record_or_of_who_is_in():
     assert not any(s["risk"] for s in pic["teams"].values()) and pic["final_week"] == {}
 
 
+def test_nobody_is_called_out_before_the_bracket_is_on_the_schedule():
+    """The last game of week 18 is in, the wild card games are not on the schedule yet: a club that got in on a tie is
+    proved in by no count of points, and was called out."""
+    h = _full(17)
+    # a week 18 nobody here played in, so the week moves on with every record as it stood
+    upsert_games(h, [_game(18, "KC", "NYJ", 24, 10)])
+    st = RW.standings(h, 2026)
+    assert st["week"] == 19 and st["bracket"] == set()
+    pic = RW.picture(h, 2026, _rest([]), race_path="/nowhere")["teams"]
+    assert pic["KC"]["status"] == "in the playoffs"
+    tied = [t for t, s in pic.items() if s["wins"] in (8, 9) and t != "KC"]
+    assert len(tied) > 14 and not any(pic[t]["status"] == "eliminated" for t in tied), {t: pic[t]["status"] for t in tied}
+
+
 # --- the decoration: gate vs warn -------------------------------------------
 def test_an_announced_rest_gates_and_a_computed_risk_only_warns():
     p = _rest([{"team": "KC", "week": 15, "note": "coach confirmed"}])
