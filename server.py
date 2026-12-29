@@ -404,11 +404,12 @@ _PROFILE_LOCK = threading.Lock()
 
 
 def _int(v) -> int:
-    """A body's id field as an int, 0 when it is not one."""
+    """A body's id field as an int, 0 when it is not one the database can hold."""
     try:
-        return int(v or 0)
-    except (TypeError, ValueError):
+        n = int(v or 0)
+    except (TypeError, ValueError, OverflowError):
         return 0
+    return n if -2 ** 63 <= n < 2 ** 63 else 0
 
 
 def _karma_note(fn):
@@ -3670,7 +3671,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(204, b"", ".json")
         try:
             got = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict) or got.get("e") not in AN.CLIENT_EVENTS:
             got = None
@@ -3718,7 +3719,7 @@ class Handler(BaseHTTPRequestHandler):
             return                                      # the limiter has answered 429
         try:
             got = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             got = None
         if isinstance(got, dict):
             A = _acct()
@@ -3747,7 +3748,7 @@ class Handler(BaseHTTPRequestHandler):
             return                                      # the limiter has answered 429
         try:
             got = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             got = None
         if isinstance(got, dict):
             if got.get("leave"):
@@ -3855,7 +3856,7 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
         try:
             got = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict):
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3880,7 +3881,7 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
         try:
             got = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             got = None
         if not isinstance(got, dict):
             return self._send(400, b'{"error":"body must be a JSON object"}', ".json")
@@ -3935,7 +3936,7 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
         try:
             got = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             got = None
         lconn = L.connect()
         try:
@@ -3964,7 +3965,7 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
         try:
             got = json.loads(body or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             got = None
         lconn = L.connect()
         try:
@@ -5602,7 +5603,7 @@ class Handler(BaseHTTPRequestHandler):
                 # crafted client lands nowhere, because share_pick has no
                 # parameter to receive it.
                 code, out = SOC.share_pick(
-                    conn, who["id"], int(body.get("to") or 0),
+                    conn, who["id"], _int(body.get("to")),
                     str(body.get("sport") or ""), str(body.get("date") or ""),
                     str(body.get("player") or ""),
                     str(body.get("market") or ""),
@@ -5618,7 +5619,7 @@ class Handler(BaseHTTPRequestHandler):
                         for l in (body.get("legs") or [])
                         if isinstance(l, dict)]
                 code, out = SOC.share_parlay(
-                    conn, who["id"], int(body.get("to") or 0),
+                    conn, who["id"], _int(body.get("to")),
                     str(body.get("sport") or ""), str(body.get("date") or ""),
                     legs, str(body.get("note") or ""))
                 return self._send(code, json.dumps(out).encode(), ".json")
@@ -5631,15 +5632,15 @@ class Handler(BaseHTTPRequestHandler):
                                   ".json")
             if path == "request":
                 code, out = SOC.request_send(conn, who["id"],
-                                             int(body.get("to") or 0))
+                                             _int(body.get("to")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "answer-request":
                 code, out = SOC.request_answer(
-                    conn, who["id"], int(body.get("id") or 0),
+                    conn, who["id"], _int(body.get("id")),
                     bool(body.get("accept")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "remove":
-                SOC.friend_remove(conn, who["id"], int(body.get("friend") or 0))
+                SOC.friend_remove(conn, who["id"], _int(body.get("friend")))
                 return self._send(200, b'{"removed":true}', ".json")
             if path == "revoke-invite":
                 SOC.invite_revoke(conn, who["id"])
@@ -5649,12 +5650,12 @@ class Handler(BaseHTTPRequestHandler):
                 # Body text only — dm_send has no parameter through
                 # which a pick field could ride along with the words.
                 code, out = SOC.dm_send(conn, who["id"],
-                                        int(body.get("to") or 0),
+                                        _int(body.get("to")),
                                         str(body.get("body") or ""))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "thread":
                 code, out = SOC.thread(conn, who["id"],
-                                       int(body.get("friend") or 0))
+                                       _int(body.get("friend")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "delete-message":
                 # Hides ONE item from this viewer's threads. Never the
@@ -5662,24 +5663,24 @@ class Handler(BaseHTTPRequestHandler):
                 # why that would be a reach into somebody else's account.
                 code, out = SOC.delete_item(conn, who["id"],
                                             str(body.get("kind") or ""),
-                                            int(body.get("id") or 0))
+                                            _int(body.get("id")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "delete-thread":
                 code, out = SOC.delete_thread(conn, who["id"],
-                                              int(body.get("friend") or 0))
+                                              _int(body.get("friend")))
                 return self._send(code, json.dumps(out).encode(), ".json")
             if path == "nickname":
                 # Your private label for a friend — empty clears it. It
                 # is stored against YOUR id only and never shown to the
                 # friend it names.
                 code, out = SOC.nickname_set(conn, who["id"],
-                                             int(body.get("friend") or 0),
+                                             _int(body.get("friend")),
                                              str(body.get("name") or ""))
                 return self._send(code, json.dumps(out).encode(), ".json")
             # "seen", scoped to one conversation when a friend is named.
             friend = body.get("friend")
             SOC.mark_seen(conn, who["id"],
-                          int(friend) if friend else None)
+                          _int(friend) if friend else None)
             return self._send(200, b'{"seen":true}', ".json")
         finally:
             conn.close()
