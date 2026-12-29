@@ -160,6 +160,27 @@ def test_a_drawing_sweeps_what_it_drew_and_never_every_page():
     assert got == [["box"], ["page"], ["page"], ["dock"], ["sheet"], ["page"], []], got
 
 
+def test_leaving_a_page_of_its_own_opens_the_next_one_only():
+    """29 December 2026. From Fantasy or Crypto to a league's page, Home was opened on the way: drawn, laid out, and
+    counted on the owner's desk as a visit nobody made."""
+    got = _node("""
+      const document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] }, window = {};
+      const STANDALONE_MODES = ["fantasy"], state = { view: "fantasy", sport: "nfl", data: {} }, OPENED = [], SAID = [];
+      const markMoreMenu = () => {}, setSelected = () => {}, renderDataSource = () => SAID.push("source");
+      const slateDateLabel = () => "";
+      const switchView = (v) => { OPENED.push(v); state.view = v; };
+      """ + _fn("exitStandaloneMode") + """
+      exitStandaloneMode(true); switchView("bestparlays");
+      const on = OPENED.splice(0); state.view = "fantasy"; exitStandaloneMode();
+      console.log(JSON.stringify({ on, back: OPENED, said: SAID.length }));
+    """)
+    if got is None:
+        print("  SKIP node not installed"); return
+    assert got == {"on": ["bestparlays"], "back": ["recommended"], "said": 2}, got
+    assert "exitStandaloneMode(true);\n    switchView(h);\n  });" in APP, "a tab, a link and the way back"
+    assert "exitStandaloneMode(true);\n      switchView(b.dataset.view, true);" in APP, "the page buttons too"
+
+
 def test_the_freshness_chip_is_written_only_when_it_changes():
     body = _fn("updateAgo")
     assert "if (chip !== el._chipHTML) { el._chipHTML = chip; el.innerHTML = chip; }" in body

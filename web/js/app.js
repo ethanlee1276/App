@@ -17002,7 +17002,9 @@ function enterStandaloneMode(name) {
   switchView(name);
 }
 
-function exitStandaloneMode() {
+// `next`: the caller opens another page in the same breath, so Home is not opened on the way (29 December 2026: from
+// Fantasy or Crypto to Parlays it was drawn, laid out and counted as a visit, half a second of a slow phone's tap).
+function exitStandaloneMode(next) {
   const nav = document.getElementById("nav");
   if (nav) nav.style.display = "";
   const rec = document.getElementById("standing-record");
@@ -17016,7 +17018,7 @@ function exitStandaloneMode() {
   markMoreMenu();
   window.ACTIVE_SPORT = state.sport;
   if (STANDALONE_MODES.includes(state.view)) {
-    switchView("recommended");
+    if (!next) switchView("recommended");
     // Restore the sports slate's own data-source badge and date label.
     if (state.data) {
       renderDataSource(state.data);
@@ -26574,7 +26576,7 @@ function bind() {
       // The sidebar keeps page items on screen during standalone pages
       // (memes, My Bets, ...); the old header hid them there. Leaving
       // standalone properly restores the sport chrome first.
-      if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
+      if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode(true);
       switchView(b.dataset.view, true);
     }));
 
@@ -26592,7 +26594,7 @@ function bind() {
     if (ownerRoute(h)) return;
     if (SPORT_CODES.includes(h)) {
       if (h !== state.sport) { state.sport = h; applySport(); load(); }
-      exitStandaloneMode();
+      exitStandaloneMode(true);
       switchView("recommended");
       return;
     }
@@ -26655,7 +26657,7 @@ function bind() {
       return;
     }
     if (STANDALONE_MODES.includes(h)) { enterStandaloneMode(h); return; }
-    exitStandaloneMode();
+    exitStandaloneMode(true);
     switchView(h);
   });
 
@@ -30782,7 +30784,7 @@ function buzzOnSettle(rows) {
   // works on my laptop but not my phone", which is the shape of the bug
   // that produced this button in the first place.
   const goSearch = () => {
-    if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
+    if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode(true);
     switchView("players", true);
   };
   const navSearch = document.getElementById("nav-search");
@@ -30835,7 +30837,7 @@ function buzzOnSettle(rows) {
 
   const bell = document.getElementById("nav-bell");
   if (bell) bell.addEventListener("click", () => {
-    if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
+    if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode(true);
     switchView("injuries", true);
   });
   // The envelope: the friends inbox, with the unseen count on it. The
@@ -30843,7 +30845,7 @@ function buzzOnSettle(rows) {
   // refreshed on a slow clock — a message inbox, not a ticker.
   const msgBtn = document.getElementById("nav-msg");
   if (msgBtn) msgBtn.addEventListener("click", () => {
-    if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
+    if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode(true);
     switchView("messages", true);
   });
   (async () => {
@@ -30871,7 +30873,7 @@ function buzzOnSettle(rows) {
     if (a && a.name) acctBtn.innerHTML =
       `<span class="nav-acct-init">${escapeHtml(a.name.slice(0, 2).toUpperCase())}</span>`;
     acctBtn.addEventListener("click", () => {
-      if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
+      if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode(true);
       switchView("account", true);
     });
     // WORDS WHEN SIGNED OUT. The glyph alone reads as "settings", and the
