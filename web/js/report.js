@@ -1416,7 +1416,49 @@
     const wx = !solo && extras && extras.wxAlert ? extras.wxAlert : "";
     // How its kinds of read have done this season, the report's first line (engine/reportrecord.top_line).
     const top = r.track_top ? `<p class="gr-track gr-track-top">${escapeHtml(r.track_top)}</p>` : "";
-    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${tools}${watch}<div class="card gr-card">${top}${colourKey(body)}${body}</div></div>`;
+    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${tools}${watch}<div class="card gr-card">${forecastHTML(r, sport, fight)}${top}${colourKey(body)}${body}</div></div>`;
+  }
+
+  /* THE GAME AT A GLANCE (29 December 2026). The report opened on a wall of words and its answer, who wins and by what
+     score, was a fold's small print. Now its first thing is a scoreboard: the visitors on the left and the home side on
+     the right, as every score here is laid, each with the points the spread and total put it at, and under them each
+     one's chance to win as one bar shared between them. Every number is the "Who we think wins" section's own
+     (engine/gamereport.sec_verdict): nothing is worked out here that its words do not say. A league whose spread is one
+     fixed number (hockey, baseball) has no points a side, so its chances are the big numbers and the total is said. */
+  function sidePoints(x) {
+    // As the words write it (gamereport._num): one place, a tie to the even one, no ".0".
+    const t = x * 10, down = Math.floor(t), half = Math.abs(t - down - 0.5) < 1e-9;
+    return String((half ? down + (down % 2) : Math.round(t)) / 10);
+  }
+  function forecastHTML(r, sport, fight) {
+    const sec = !fight && (r.sections || []).find((s) => s && s.key === "verdict");
+    const b = sec && (sec.blocks || []).find((x) => x && x.type === "winner" && x.team && x.chance != null);
+    if (!b || !r.away || !r.home || ![r.away, r.home].includes(b.team)) return "";
+    // The section's own sentence first ("a 69% chance"): the chance beside it is cut to three places, and .685 alone
+    // cannot say whether it was 68 or 69.
+    const words = (sec.blocks || []).map((x) => ((x && x.items) || [])[0]).join(" "), said = /to win, an? (\d+)% chance/.exec(words);
+    const fav = said ? Number(said[1]) : Math.round(Math.max(0, Math.min(1, Number(b.chance) || 0)) * 100);
+    const e = b.expect || {}, sp = Number(e.spread), tot = Number(e.total);
+    const points = !e.fixed && e.spread != null && e.total != null && Number.isFinite(sp + tot);
+    const unit = { nfl: "points", cfb: "points", nba: "points", cbb: "points", wnba: "points", nhl: "goals", mlb: "runs" }[sport] || "";
+    const side = (t, home) => {
+      const p = t === b.team ? fav : 100 - fav, pts = points ? sidePoints((tot + (home ? -sp : sp)) / 2) : "";
+      return { t, p, pts, name: t === b.team ? b.name || teamName(t) : b.other_name || teamName(t) };
+    };
+    const a = side(r.away, false), h = side(r.home, true);
+    const club = (x, cls) => `<div class="gr-glance-club ${cls}">${typeof teamMarkIn === "function" ? teamMarkIn(sport, x.t, 40) : ""}
+      <span class="gr-glance-name">${escapeHtml(x.name)}</span></div>`;
+    const big = (x) => `<b class="gr-glance-n${x.t === b.team ? " fav" : ""}">${points ? x.pts : `${x.p}%`}</b>`;
+    const label = `${a.name} ${points ? `${a.pts} points, ` : ""}${a.p}% to win; ${h.name} ${points ? `${h.pts} points, ` : ""}${h.p}% to win`;
+    return `<div class="gr-glance" role="img" aria-label="${escapeAttr(`${CLOSED ? "What we expected" : "What we expect"}: ${label}`)}">
+      <p class="gr-glance-k">${CLOSED ? "What we expected" : "What we expect"}</p>
+      <div class="gr-glance-row">${club(a, "away")}${big(a)}<span class="gr-glance-dash" aria-hidden="true"></span>${big(h)}${club(h, "home")}</div>
+      <div class="gr-glance-bar"><i class="${a.t === b.team ? "fav" : ""}" style="width:${a.p}%"></i><i class="${
+        h.t === b.team ? "fav" : ""}" style="width:${h.p}%"></i></div>
+      <div class="gr-glance-legend"><span>${points ? `${a.p}% to win` : ""}</span><span>${escapeHtml(b.word || "")}${
+        !points && Number.isFinite(tot) && e.total != null && unit ? `${b.word ? " · " : ""}${tot} ${unit} in all` : ""}</span><span>${
+        points ? `${h.p}% to win` : ""}</span></div>
+      ${points ? `<p class="gr-glance-why">The score is what the point spread and the total add up to.</p>` : ""}</div>`;
   }
 
   /* EACH GAME'S PARLAYS, AS THE REPORT'S OWN CARDS (gameTickets, drawn on the

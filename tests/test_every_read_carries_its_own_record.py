@@ -144,7 +144,7 @@ def test_a_report_opens_on_how_its_kinds_of_read_have_done():
         mod.rows = real
     js = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
     assert 'const top = r.track_top ? `<p class="gr-track gr-track-top">${escapeHtml(r.track_top)}</p>` : "";' in js
-    assert '<div class="card gr-card">${top}${colourKey(body)}${body}</div>' in js
+    assert '<div class="card gr-card">${forecastHTML(r, sport, fight)}${top}${colourKey(body)}${body}</div>' in js
 
 
 def test_the_record_page_draws_how_our_reports_did_for_the_league_in_scope():
