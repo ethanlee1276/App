@@ -677,6 +677,52 @@ def test_connecting_and_disconnecting_are_restricted_to_this_machine():
     assert "127.0.0.1" in guard and "::1" in guard
 
 
+def test_a_connected_accounts_leagues_are_its_owners_to_read():
+    import json
+    import server as S
+    from engine import siteowners as SO
+    from engine.sources import yahoofantasy as yf
+
+    class Door(S.Handler):
+        def __init__(self, ip="203.0.113.5", who=None):
+            self.said, self.path, self.client_address, self.headers, self._who = [], "/", (ip, 1), {}, who
+
+        def _send(self, code, body, *a, **k):
+            self.said.append((code, json.loads(body)))
+
+        def _account(self, conn):
+            return self._who
+
+        def _league_desk_yahoo(self, key, query):
+            self.said.append((200, {"desk": key}))
+
+    class Accounts:
+        @staticmethod
+        def connect():
+            class C:
+                def close(self):
+                    pass
+            return C()
+    was = (yf.connected, yf.my_leagues, SO.is_owner, S._acct)
+    on = [True]
+    yf.connected, yf.my_leagues = (lambda *a: on[0]), (lambda *a: [{"name": "L"}])
+    SO.is_owner, S._acct = (lambda conn, uid: uid == 7), (lambda: Accounts)
+    ask = {"platform": ["yahoo"], "league": ["461.l.1234567"]}
+    try:
+        for who, ip, want in ((None, "203.0.113.5", 403), ({"id": 9}, "203.0.113.5", 403),
+                              ({"id": 7}, "203.0.113.5", 200), (None, "127.0.0.1", 200)):
+            d = Door(ip, who)
+            d._yahoo("leagues", {})
+            d._league_desk(ask)
+            assert [c for c, _ in d.said] == [want, want], (who, ip, d.said)
+        # With no account connected there is nothing to guard, and the page keeps its own words for it.
+        on[0], d = False, Door()
+        d._yahoo("leagues", {})
+        assert d.said[0][0] == 200
+    finally:
+        yf.connected, yf.my_leagues, SO.is_owner, S._acct = was
+
+
 def test_an_approval_code_is_validated_before_it_is_sent_anywhere():
     src = open(os.path.join(ROOT, "server.py"), encoding="utf-8").read()
     body = src[src.index("def _yahoo_post("):]

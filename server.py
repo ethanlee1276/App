@@ -392,9 +392,9 @@ _INSECURE_LOGIN = (
 MAX_PROFILE_BYTES = 1_000_000        # thousands of bets fit; junk bounces
 #: Connecting or disconnecting Yahoo is the one action on this server that
 #: changes what a third party may see, so it is restricted to the machine
-#: running it. Reading stays LAN-wide like the rest of the site.
+#: running it. Reading its leagues is the owner's (`_yahoo_refused`).
 _YAHOO_LOCAL = ("Connect Yahoo from the computer running this server. "
-                "Reading works from anywhere on your network, but granting "
+                "The leagues are read there or signed in as the owner; granting "
                 "or revoking access to a Yahoo account should not be "
                 "possible from another device on the same wifi.")
 MAX_TOMBSTONES = 500
@@ -3035,6 +3035,8 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[0-9]{1,6}\.l\.[0-9]{1,12}", league_id):
                 return self._send(
                     400, b'{"error":"bad yahoo league key"}', ".json")
+            if self._yahoo_refused():
+                return None
             return self._league_desk_yahoo(league_id, query)
         if not re.fullmatch(r"\d{1,25}", league_id):
             return self._send(400, b'{"error":"bad league id"}', ".json")
@@ -7216,6 +7218,24 @@ class Handler(BaseHTTPRequestHandler):
         host = self._client_ip()
         return host in ("127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost")
 
+    def _yahoo_refused(self) -> bool:
+        """True after refusing: a connected Yahoo account is its owner's, so its leagues are read by one of the
+        site's owners signed in, or from this machine. Nothing to guard until one is connected."""
+        from engine.sources import yahoofantasy as yf
+        if not yf.connected() or self._local_only():
+            return False
+        from engine import siteowners as SO
+        conn = _acct().connect()
+        try:
+            who = self._account(conn)
+            if who and SO.is_owner(conn, who["id"]):
+                return False
+        finally:
+            conn.close()
+        self._send(403, b'{"error":"These Yahoo leagues belong to the site\'s owner. Sign in as the owner to read them."}',
+                   ".json")
+        return True
+
     def _yahoo(self, path: str, query: dict):
         from engine.sources import yahoofantasy as yf
         from engine.sources.fetch import DataUnavailable
@@ -7241,6 +7261,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(
                 {"url": yf.authorize_url(cid)}).encode(), ".json")
         if path == "leagues":
+            if self._yahoo_refused():
+                return None
             try:
                 return self._send(200, json.dumps(
                     {"leagues": yf.my_leagues()}).encode(), ".json")
