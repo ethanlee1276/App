@@ -114,32 +114,46 @@ def need_words(side: str, line, cur) -> str:
     return "Past the number" if cur > last else f"Can give up {_num(last - cur)} more"
 
 
+#: A leg's results once it has one: a leg not among them is still to be decided. "void" is a man who did not play.
+DECIDED = ("won", "lost", "push", "void")
+
+
 def standing(legs: list, over: bool = False) -> dict:
     """Where a ticket stands from its legs' results: lost at the first leg that missed, won when every leg that
     counted is in, else alive with how many are in and how many are still to be decided. With ``over`` (every game of
     it has ended) a leg nothing has decided is waiting on the official box, and the words say so: "Alive" and "one
-    leg to go" are for a ticket still being played, and ``over`` rides on it for the page's own count."""
+    leg to go" are for a ticket still being played, and ``over`` rides on it for the page's own count.
+
+    A LEG WHOSE MAN DID NOT PLAY COMES OFF (29 December 2026; sliplive SAT_OUT_LEAGUES), and so does one that pushed:
+    the ticket stands on the rest, and with fewer than two of them it is void, whatever the one left does. That is how
+    the record grades it (parlayledger._grade_ticket); a book makes the one left a single bet, and the words say so."""
     res = [l.get("result") for l in legs]
-    lost, won = res.count("lost"), res.count("won")
-    left = sum(1 for r in res if r not in ("won", "lost", "push"))
-    state = "lost" if lost else "alive" if left else "won" if won else "push"
+    lost, won, push, sat = (res.count(r) for r in ("lost", "won", "push", "void"))
+    left = sum(1 for r in res if r not in DECIDED)
+    count = won + lost + left
+    state = ("push" if push == len(legs) else "void" if count < 2 and push + sat else "lost" if lost
+             else "alive" if left else "won")
     out = {"state": state, "won": won, "left": left, "of": len(legs)}
-    if state == "lost":
+    if state == "void":
+        out["words"] = ("Void: one leg left is no parlay, and a book settles it as a single bet" if count
+                        else "Void: no leg left" if push else "Void: nobody on it played")
+    elif state == "lost":
         miss = next(l for l in legs if l.get("result") == "lost")
         out["words"] = f"Lost: {miss.get('player') or 'a leg'} missed"
     elif state == "won":
+        rest = "pushed or did not play" if push and sat else "did not play" if sat else "pushed"
         out["words"] = f"Won: {'both' if len(legs) == 2 else 'all ' + str(len(legs))} legs hit" if won == len(legs) \
-            else f"Won: {won} of {len(legs)} legs hit, the other pushed"
+            else f"Won: {won} of {len(legs)} legs hit, the other{'s' if push + sat > 1 else ''} {rest}"
     elif state == "push":
         out["words"] = "Every leg landed on its number: a push"
     elif over:
         out["over"] = True
-        out["words"] = f"Over: {won} of {len(legs)} legs in, waiting on the official result"
+        out["words"] = f"Over: {won} of {len(legs) - sat} legs in, waiting on the official result"
     elif left == 1 and len(legs) > 1:
-        last = next(l for l in legs if l.get("result") not in ("won", "lost", "push"))
+        last = next(l for l in legs if l.get("result") not in DECIDED)
         out["words"] = f"One leg to go: {last.get('player') or 'the last one'}"
     else:
-        out["words"] = f"Alive: {won} of {len(legs)} legs in" if won else "Alive: no leg in yet"
+        out["words"] = f"Alive: {won} of {len(legs) - sat} legs in" if won else "Alive: no leg in yet"
     return out
 
 
@@ -170,9 +184,11 @@ def _leg(sport: str, g: dict, raw: dict, said: dict, fast_dir, now) -> dict:
     market = raw.get("market")
     side = str(raw.get("side") or "").lower()
     # THE TEAM TOO (7 December 2026): a moneyline's or a spread's side is its club against the scoreboard's home
-    # (sliplive._game_result); asked without it, every game leg was read as the road team's.
+    # (sliplive._game_result); asked without it, every game leg was read as the road team's. The row's player says the
+    # name is our own spelling of him, so a man in nobody's line of a finished game sat out (sliplive SAT_OUT_LEAGUES).
     st = live_state({"league": sport, "player": raw.get("player"), "team": raw.get("team"), "market": market,
-                     "side": side, "line": raw.get("line"), "row": {"home": g.get("home"), "away": g.get("away")}},
+                     "side": side, "line": raw.get("line"),
+                     "row": {"home": g.get("home"), "away": g.get("away"), "player": raw.get("player")}},
                     fast_dir, now) or {}
     line = 0.5 if market in SCORER_MARKETS else raw.get("line")
     out = {"player": raw.get("player") or "", "team": raw.get("team") or "", "pick": said.get("pick") or "",
@@ -193,9 +209,9 @@ def _leg(sport: str, g: dict, raw: dict, said: dict, fast_dir, now) -> dict:
             out["need"] = words
     if st.get("result"):
         out["result"] = st["result"]
-    elif st.get("note"):
+    if st.get("note"):
         out["note"] = st["note"]
-    elif st.get("state") in UPCOMING and st.get("start"):
+    if st.get("state") in UPCOMING and st.get("start"):
         # Not started: when its game is (the page says it in the reader's own time).
         out["start"] = st["start"]
     return out
@@ -231,6 +247,8 @@ def _pick(sport: str, g: dict, b: dict, fast_dir, now) -> dict:
         words = re.sub(r"(?<![\w.])-(?=\d)", "\u2212", words)
     raw = dict(b, player=None if game_bet else b.get("player"))
     out = _leg(sport, g, raw, {"pick": words}, fast_dir, now)
+    if out.get("result") == "void":
+        out["note"] = "did not play: the bet is void"        # a pick on its own: no ticket to take a leg off
     if game_bet:
         out["player"] = ""
         out["game_bet"] = True

@@ -108,8 +108,8 @@ BY_HAND = {"id": "9000", "book": "Caesars", "desc": "Rams -3", "stake": 10, "odd
 
 
 # ---- the rules -------------------------------------------------------------------
-def _card(status, won=0, push=0, legs=()):
-    return {"now": {"status": status, "won": won, "push": push}, "legs": list(legs)}
+def _card(status, won=0, push=0, legs=(), **more):
+    return {"now": dict({"status": status, "won": won, "push": push}, **more), "legs": list(legs)}
 
 
 def _leg(result, odds):
@@ -128,6 +128,12 @@ CASES = [
      {"odds": 170}),
     ("won, the ticket's price unknown", _card("won", won=1, push=1, legs=[_leg("push", -140), _leg("won", -180)]),
      {"odds": None}),
+    # A man who did not play (engine/sliplive SAT_OUT_LEAGUES, 29 December 2026): his leg comes off as a pushed one does.
+    ("won, a man sat out", _card("won", won=1, void=1, legs=[_leg("void", -140), _leg("won", -180)]), {"odds": 170}),
+    ("won, one pushed and one sat out", _card("won", won=1, push=1, void=1, legs=[
+        _leg("void", 100), _leg("push", 100), _leg("won", 100)]), {"odds": 700}),
+    ("nobody on it played", _card("won", void=2, legs=[_leg("void", -140), _leg("void", -180)]), {"odds": 170}),
+    ("won, his price unknown", _card("won", won=1, void=1, legs=[_leg("void", None), _leg("won", -180)]), {"odds": 170}),
     ("open", _card("open"), {"odds": 170}),
     ("not started", {"now": None, "legs": []}, {"odds": 170}),
     ("already settled", _card("won", won=2), {"odds": 170, "result": "loss"}),
@@ -142,8 +148,11 @@ def test_each_way_a_ticket_settles_is_the_pages_own():
     assert got["won, a leg pushed"] == {"result": "win", "paid_odds": -174}, \
         "+170 without a -140 leg: 2.7 / 1.714 = 1.575, -174"
     assert got["won, a plus-money leg pushed"] == {"result": "win", "paid_odds": 100}, "7.0 / 3.5 = 2.0, +100"
-    for name in ("won, the pushed leg's price unknown", "won, the ticket's price unknown", "open",
-                 "not started", "already settled"):
+    assert got["won, a man sat out"] == {"result": "win", "paid_odds": -174}, "off the ticket as a pushed leg is"
+    assert got["won, one pushed and one sat out"] == {"result": "win", "paid_odds": 100}, "8.0 / 2.0 / 2.0 = 2.0, +100"
+    assert got["nobody on it played"] == {"result": "push"}
+    for name in ("won, the pushed leg's price unknown", "won, the ticket's price unknown", "won, his price unknown",
+                 "open", "not started", "already settled"):
         assert got[name] is None, (name, got[name])
 
 
