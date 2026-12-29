@@ -1151,6 +1151,23 @@ def one_quarterback_each(specs: list[PlayerSpec], team_of) -> list[PlayerSpec]:
     return [sp for i, sp in enumerate(specs) if sp.position != "QB" or i in keep]
 
 
+def one_spec_each(specs: list[PlayerSpec], team_of) -> list[PlayerSpec]:
+    """One prop of a kind for each man: the one ranked at the club he is with now, else his first.
+
+    Each club's busiest men are found on its own rows, and every spec is then filed under the man's club of today. One
+    who moved in the season is among the busiest of both, so his every bet was built twice: a week 18 board made of
+    this season's data (29 December 2026) held 18 such rows, of Kirk Cousins, Keenan Allen, Josh Downs and Jacoby
+    Brissett, the same numbers twice, and a game's plan named one bet two times over."""
+    best: dict = {}
+    for i, sp in enumerate(specs):
+        k = (sp.player, getattr(sp, "pid", "") or "", sp.market)
+        here = bool(sp.team) and sp.team == team_of(sp.player, getattr(sp, "pid", "") or "")
+        if k not in best or (here and not best[k][1]):
+            best[k] = (i, here)
+    keep = {i for i, _here in best.values()}
+    return [sp for i, sp in enumerate(specs) if i in keep]
+
+
 def _merge_specs(primary: list[PlayerSpec],
                  extra: list[PlayerSpec], shared=()) -> list[PlayerSpec]:
     """``primary`` wins on any (player, market) it already covers.
@@ -1407,7 +1424,7 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
         before = [_s(r, "headshot_url", "headshot") for r in rows_of(prior_of, player, pid)]
         return next((u for u in (*mine, (men.get(pid) or {}).get("headshot") or "", *before) if u), "")
 
-    specs = one_quarterback_each(specs, team_of)
+    specs = one_spec_each(one_quarterback_each(specs, team_of), team_of)
     _t = _clock.lap("slate", "roster teams + faces", _t)
 
     carried_report: dict = {}
