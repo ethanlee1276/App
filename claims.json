@@ -332,6 +332,7 @@
     "tests/test_the_parlays_are_built_to_win.py",
     "tests/test_the_playoffs_are_read_as_playoffs.py",
     "tests/test_the_playoffs_second_back.py",
+    "tests/test_the_record_says_how_the_safer_versions_did.py",
     "tests/test_the_record_works_out_each_picks_close_once.py",
     "tests/test_the_report_says_it_in_a_members_words.py",
     "tests/test_the_report_says_what_it_left_off_and_why.py",
