@@ -96,11 +96,12 @@ def _run(page, seconds):
         page.wait_for_timeout(15)
 
 
-def _until(page, js, tries=120):
+def _until(page, js, tries=120, step=100):
+    """Until ``js`` is true, the page's clock on by ``step`` ms at each look."""
     for _ in range(tries):
         if page.evaluate(js):
             return
-        page.clock.run_for(100)
+        page.clock.run_for(step)
         page.wait_for_timeout(40)
     raise AssertionError(f"never: {js}")
 

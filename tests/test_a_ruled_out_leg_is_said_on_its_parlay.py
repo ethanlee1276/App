@@ -222,7 +222,9 @@ def test_the_parlays_page_left_open_says_it_and_puts_them_last():
             assert sum(c["his"] for c in cards) >= 2 and all(c["bet"] and not c["out"] and not c["news"] for c in cards), (k, cards)
         assert not all(c["his"] for c in before["all"][-2:]), "the order says nothing yet"
         said["ups"] = [out]
-        B._run(page, 130)                                             # the watch is read again two minutes on
+        B._run(page, 130)                                             # the watch is read again two minutes on…
+        # …and drawn when it lands: the page's clock runs 60 times as fast as the box, so on a busy one that is minutes on.
+        B._until(page, "!!document.querySelector('#bestparlays-body .bp-out')", 300, 1000)
         for k, s in lists.items():
             cards = page.evaluate(f"({CARDS})({json.dumps('#bestparlays-body ' + s)})")
             his = [c for c in cards if c["his"]]
@@ -233,6 +235,7 @@ def test_the_parlays_page_left_open_says_it_and_puts_them_last():
         # Cleared again: it is a bet once more.
         said["ups"] = [dict(out, to="Active", at=_iso(now + dt.timedelta(seconds=140))), out]
         B._run(page, 130)
+        B._until(page, "/Cleared to play/.test(document.getElementById('bestparlays-body').textContent)", 300, 1000)
         cards = page.evaluate(f"({CARDS})({json.dumps('#bestparlays-body ' + lists['all'])})")
         assert all(c["bet"] and not c["out"] for c in cards), cards
         assert any(c["news"] == ["Cleared to play · seen 12:17 AM"] for c in cards), cards
@@ -275,6 +278,7 @@ def test_report_picks_and_the_games_own_page_say_it_too():
             assert all(b and not o for _his, b, o in before["mine"]), before
             said["ups"] = [out]
             B._run(page, 190)
+            B._until(page, f"({js})().mine.some(([his, , o]) => his && o)", 300, 1000)
             after = page.evaluate(js)
             assert len(after["mine"]) == len(before["mine"]), (hash_, before, after)
             assert all(b is (not his) and o is his for his, b, o in after["mine"]), (hash_, after)
@@ -319,6 +323,7 @@ def test_the_simple_view_takes_the_button_off_where_the_reader_is():
         assert before["y"] > 1000 and set(before["bets"]) == set(before["ids"]) and {"c2", "c3"} <= set(before["ids"]), before
         said["ups"] = [_up("Man 2 1", "BOS", "Out", 31), _up("Man 3 0", "BOS", "Out", 31), _up("Man 4 0", "NYK", "Out", 31)]
         B._run(page, 130)
+        B._until(page, "/Man 2 1 is out/.test(document.getElementById('view-simple').textContent)", 300, 1000)
         after = page.evaluate(seen)
         assert after["ids"] == before["ids"] and after["y"] == before["y"], ("nothing moves under the reader", before, after)
         assert set(after["bets"]) == set(before["ids"]) - {"c2", "c3"}, after
@@ -327,6 +332,7 @@ def test_the_simple_view_takes_the_button_off_where_the_reader_is():
         page.evaluate("document.querySelector('.sf-new').click()")
         B._run(page, 3)
         page.evaluate("for (let i = 0; i < 6; i++) sfMore(document.getElementById('view-simple'))")
+        B._until(page, "document.querySelectorAll('#view-simple .sf-card:not(.sf-top)').length === 16")
         last = page.evaluate(seen)
         assert set(last["said"]) == {"c2", "c3"} and set(last["ids"][-2:]) == {"c2", "c3"}, last
     B._play(checks, now=now, url="index.html?mode=simple", routes={"simple_feed.json": lambda: feed, "report_watch.json": watch})
