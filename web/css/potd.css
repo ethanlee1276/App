@@ -16,6 +16,9 @@
 .pd-bet-t { flex: 1; min-width: 0; }
 .pd-bet-t b { display: block; color: var(--text); font-size: var(--fs-lg); line-height: var(--lh-snug); overflow-wrap: anywhere; }
 .pd-bet-t small { display: block; margin-top: 2px; color: var(--text-mute); font-size: var(--fs-sm); }
+.pd-ringcol { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pd-ringcol small { font-size: var(--fs-2xs); color: var(--text-mute); white-space: nowrap; }
+.pd-need { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
 .pd-fair, .pd-why, .pd-best, .pd-rec { margin: 0; font-size: var(--fs-sm); color: var(--text-mute); line-height: var(--lh-snug); }
 .pd-fair b, .pd-best b { color: var(--text); }
 /* The best bet's face or logo, inline before its words (pdBestMark). */

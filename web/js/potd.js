@@ -143,10 +143,10 @@ function pdTeamMark(sport, abbr, size, marks) {
 // The pick's face: a player's photo, a side's logo, a total's league mark.
 function pdMark(pick, sport, marks) {
   const m = String(pick.market || "").toLowerCase();
-  if (m === "total") return leagueMark(sport, 30);
+  if (m === "total") return leagueMark(sport, 44);
   if (["moneyline", "spread", "team_total"].includes(m) || (!pick.player && pick.team))
-    return pdTeamMark(sport, pick.team || pick.player, 30, marks);
-  return playerAvatar(pick.player, pick.team, { size: 30, headshot: pick.headshot });
+    return pdTeamMark(sport, pick.team || pick.player, 44, marks);
+  return playerAvatar(pick.player, pick.team, { size: 44, headshot: pick.headshot });
 }
 
 // The board's best bet's face, beside its words: his photo, the side's logo,
@@ -160,6 +160,19 @@ function pdBestMark(bb, sport) {
     mark = abbr ? pdTeamMark(sport, abbr, 18, bb.marks) : "";
   } else mark = playerAvatar(bb.player, bb.team, { size: 18, headshot: bb.headshot });
   return mark ? `<span class="pd-best-mark">${mark}</span>` : "";
+}
+
+/* OUR CHANCE, DRAWN, WITH THE CHANCE THE PRICE NEEDS MARKED ON IT (29 December 2026). The card said "63% our chance ·
+   this price implies 66%" in a line of small print; Most Likely, where the pick comes from, draws the same two numbers as
+   a ring with a mark on it (js/app.js obRingHTML, js/likelytop.js). The same ring here, for a pick whose number is ours. */
+function pdRingHTML(pick, card) {
+  const p = Number(pick.model_prob), need = pick.price_implied == null ? NaN : Number(pick.price_implied);
+  if (typeof obRingHTML !== "function" || (pick.source !== "likely" && (card || {}).source !== "likely")
+    || pick.model_prob == null || !(p > 0 && p < 1)) return "";
+  const mark = need > 0 && need < 1
+    ? `<line class="pd-need" x1="41" y1="24" x2="47" y2="24" transform="rotate(${(360 * need).toFixed(1)} 24 24)"/>` : "";
+  return `<span class="pd-ringcol" aria-hidden="true">${obRingHTML({ model_prob: p, tier: pick.tier }).replace("</svg>", `${mark}</svg>`)}${
+    mark ? `<small>needs ${Math.round(need * 100)}%</small>` : ""}</span>`;
 }
 
 function pdBetHTML(card, sport) {
@@ -185,7 +198,7 @@ function pdBetHTML(card, sport) {
   const inPlay = started && !card.result && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, null, sport) : "";
   return `<div class="pd-bet"><span class="pick-id">${pdMark(pick, sport, marks)}</span>
       <span class="pd-bet-t"><b>${potdBetText(pick, sport, marks)}</b>
-        <small>${[price, pays, vs].filter(Boolean).join(" · ")}</small></span></div>
+        <small>${[price, pays, vs].filter(Boolean).join(" · ")}</small></span>${pdRingHTML(pick, card)}</div>
     ${why}${pick.posted_note && !card.result ? `<p class="pd-fair">${escapeHtml(pick.posted_note + (started ? "" : pick.posted_now))}</p>` : ""}<div class="pd-acts">${inPlay}${
       card.result || started ? "" : betItHTML(pick, "btn primary potd-betit")}
       <button type="button" class="btn ghost pd-share" data-pd-share="${escapeAttr(sport)}">Share card</button></div>`;
