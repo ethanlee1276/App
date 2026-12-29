@@ -76,6 +76,21 @@ def test_who_is_the_second_back():
     assert PB.second_backs(_slate(playoff=False)) == {}
 
 
+def test_with_the_first_back_out_the_second_is_the_first():
+    """29 December 2026: in a made-up Wild Card week Seattle's lead back was hurt, his stand-in had run 24 times the week
+    before, and the report called the stand-in the second back, who "gets less"."""
+    from engine.models import Injury
+    def named(status, who="Lead Back", team="SEA", third=False):
+        s = _slate()
+        if third:
+            s.props.append(_prop("Third Back", "SEA", "rush_att", 4))
+        s.games[0].injuries = [Injury(team=team, player=who, position="RB", role="", status=status)]
+        return PB.second_backs(s)
+    assert named("Out") == {} == named("IR") == named("Doubtful")
+    assert named("Out", third=True) == {"SEA": "Third Back"}
+    assert named("Questionable") == {"SEA": "Second Back"} == named("Out", who="Lone Back", team="DET")
+
+
 def test_off_nothing_moves_and_on_he_alone():
     season = _with("on", lambda: _numbers(_slate(playoff=False)))
     assert _with(None, lambda: _numbers(_slate())) == season, "off by default, and the season never reads it"
@@ -88,7 +103,7 @@ def test_off_nothing_moves_and_on_he_alone():
 def test_the_line_says_whether_the_numbers_take_it():
     say = lambda: PB.say({"SEA": "Second Back"}, ["SEA", "DET"], lambda t: "Seahawks")      # noqa: E731
     off, on = _with(None, say), _with("on", say)
-    assert "Second Back (Seahawks)" in off and off.endswith("do not take it off") and on.endswith("Our numbers take it off")
+    assert "Second Back (Seahawks)" in off and off.endswith("do not count that") and on.endswith("Our numbers count that")
     assert PB.say({}, ["SEA", "DET"], str) == "" == PB.say(None, ["SEA"], str)
 
 
