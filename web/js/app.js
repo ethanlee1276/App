@@ -12528,7 +12528,7 @@ function oneBoardHTML() {
         icon(tIcon[t], 16)} ${title} <span>· ${n}</span></button>` : "").join("")}</div>
       <div class="ob-controls">
         <button class="ob-view-btn${view === "best" ? " on" : ""}" type="button" data-ob-view="best">${icon("trophy", 15)} Best of the slate</button>
-        <button class="ob-view-btn${view === "game" ? " on" : ""}" type="button" data-ob-view="game">By game</button>
+        <button class="ob-view-btn${view === "game" ? " on" : ""}" type="button" aria-pressed="${view === "game"}" data-ob-view="game">By game</button>
       </div>
     </div>
     ${filters.length > 2 ? `<div class="ob-filters">${filters.map(([k, label]) => `<button class="ob-filter${k === f ? " on" : ""}"
@@ -12598,7 +12598,7 @@ function bindOneBoard(host, rerender) {
     rerender();
   }));
   host.querySelectorAll("[data-ob-view]").forEach((b) => b.addEventListener("click", () => {
-    state.obView = b.dataset.obView;
+    state.obView = state.obView === b.dataset.obView ? "best" : b.dataset.obView;
     try { localStorage.setItem("qb.obView", state.obView); } catch (e) { /* private window */ }
     rerender();
   }));

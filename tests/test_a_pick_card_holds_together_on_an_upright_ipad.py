@@ -18,8 +18,29 @@ def test_an_upright_ipad_wears_the_wide_screens_card():
     where a 1,000 px screen's card was 209. The wide card's two rows start at an iPad's width now; a phone on its side
     (under 501 px tall) keeps the phone's."""
     wide = re.search(r"@media \(min-width: 901px\), \(min-width: 761px\) and \(min-height: 501px\) \{\s*\.ob-card \{([^}]*)\}", NC).group(1)
-    assert '"rank who odds ring door view" "rank checks odds ring door view"' in wide
+    assert '"rank who odds ring door" "rank checks odds ring door"' in wide
     assert "odds odds ring door" not in NC, "the price on a third row"
+
+
+def test_a_desktops_card_gives_its_words_the_width():
+    """29 December 2026: at 1,280 px a card is 740 px wide and "View details" and the chart door, which open the same page,
+    stood beside the price and the ring: "Over 59.5 Rush + Rec Yards" had about 170 px and wrapped. One door now, under the
+    price; five picks are 1,392 px where they were 1,905."""
+    m = re.search(r"@media \(min-width: 1280px\) \{\s*\.ob-card \{([^}]*)\}(.*?)\n\}", NC, re.S)
+    assert '"rank who odds ring" "rank checks view view"' in m.group(1)
+    assert ".ob-door { display: none; }" in m.group(2)
+    assert NC.index(m.group(0)) > NC.index('"rank who odds ring door"'), "it comes after the narrower card's rule"
+    assert "@media (max-width: 1279px) { .ob-view { display: none; } }" in NC, "and the narrower card keeps the chart door"
+
+
+def test_a_phone_can_switch_to_by_game():
+    """The view's two buttons stood after the four tiers in a row that scrolls sideways, off a phone's screen. "By game" is
+    the row's first button there, and a second tap goes back."""
+    phone = NC[NC.index(".ob-bar .ob-summary, .ob-bar .ob-controls { flex: none; }"):][:400]
+    assert ".ob-bar .ob-controls { order: -1; }" in phone and '.ob-view-btn[data-ob-view="best"] { display: none; }' in phone
+    js = (Path(__file__).resolve().parents[1] / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'state.obView = state.obView === b.dataset.obView ? "best" : b.dataset.obView;' in js
+    assert 'aria-pressed="${view === "game"}" data-ob-view="game">By game' in js
 
 
 def test_the_ring_centres_its_two_lines_and_a_tag_fits_its_words():
