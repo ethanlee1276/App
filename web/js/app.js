@@ -18288,8 +18288,12 @@ const ROOM_WAIT_MS = 150;
 /* THE PAGE'S OWN LINE (js/prodline.js, 9 December 2026; the December audit's section 11): a product page leads with
    its record in the Record's language, loaded the first time one opens. */
 function prodLine() {
-  if (["likely", "edge", "reportpicks", "props", "bestparlays", "potd", "longshots", "ufc"].includes(state.view))
-    loadRoom("js/prodline.js").then((ok) => ok && window.prodLineFill && prodLineFill(state.view));
+  if (!["likely", "edge", "reportpicks", "props", "bestparlays", "potd", "longshots", "ufc"].includes(state.view)) return;
+  // Its place is held from the page's first draw (29 December 2026): it came with the record, seconds after the picks,
+  // and pushed them down by its height on seven pages (81 px of layout shift 0.115 on Report Picks).
+  const v = document.getElementById(`view-${state.view}`), head = v && v.querySelector(":scope > .picks-head, :scope > .section-title");
+  if (head && !v.querySelector(":scope > .prodline")) head.insertAdjacentHTML("afterend", '<p class="board-legend prodline"></p>');
+  loadRoom("js/prodline.js").then((ok) => ok && window.prodLineFill && prodLineFill(state.view));
 }
 function roomCall(stub, name, js, css, args) {
   const cold = !(window._qbRooms && window._qbRooms.has(js));

@@ -9925,6 +9925,9 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
 /* The league record arrives after the picks. Leave room for its verdict on narrow screens. */
 @media (max-width: 599px) {
   .likely-record { min-height: 4lh; }
+  .prodline:empty { min-height: 3lh; }
+  /* The Edge page's four tiles, before the board draws them (287px on a phone, measured 29 December 2026). */
+  #stats:empty { min-height: 287px; }
 }
 .board-legend b { color: var(--text); }
 .board-legend a { color: var(--brand); font-weight: 700; white-space: nowrap; }

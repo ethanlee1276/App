@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""WHAT COMES LATE HAS ITS PLACE HELD (29 December 2026).
+
+Seven product pages lead with a line from the record (js/prodline.js), which lands seconds after the picks on a slow
+phone and pushed them down as it did: layout shift 0.12 on Report Picks, 0.06 on Parlays, 0.05 on the Pick of the Day,
+0.03 on Over / Under. Report Picks moved 0.10 more when the last slate's rings came, and the Edge page 0.18 when its
+four tiles did. Each now has its place from the page's first draw. Measured after, same phone and line: 0.06, 0.01, 0,
+0.01, and the Edge page 0.22 to 0.04.
+"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+APP = (ROOT / "web" / "js" / "app.js").read_text()
+RP = (ROOT / "web" / "js" / "reportpicks.js").read_text()
+CSS = (ROOT / "web" / "css" / "styles.css").read_text()
+
+
+def _cut(src, start):
+    i = src.index(start)
+    return src[i:src.index("\n}\n", i) + 3]
+
+
+def _node(js):
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    return json.loads(r.stdout)
+
+
+def test_the_records_line_has_its_place_before_the_record_is_asked_for():
+    got = _node("""
+const put = []; let line = null;
+const head = { insertAdjacentHTML: (where, html) => { put.push([where, html]); line = {}; } };
+const document = { getElementById: (id) => ({ querySelector: (q) => (q.includes("prodline") ? line : head) }) };
+const asked = [], loadRoom = (js) => { asked.push([js, put.length]); return Promise.resolve(false); };
+const window = {}, state = { view: "reportpicks" };
+""" + _cut(APP, "function prodLine() {") + """
+prodLine(); prodLine();            // a view switch and a redraw
+state.view = "record"; prodLine();
+console.log(JSON.stringify({ put, asked }));""")
+    assert got["put"] == [["afterend", '<p class="board-legend prodline"></p>']], (got, "one place, under the head, once")
+    assert got["asked"] == [["js/prodline.js", 1], ["js/prodline.js", 1]], (got, "held first, and the Record page has none")
+    phone = CSS[CSS.index("  .likely-record { min-height: 4lh; }"):][:400]
+    assert ".prodline:empty { min-height: 3lh; }" in phone and "#stats:empty { min-height: 287px; }" in phone, phone
+
+
+def _slate(seen, answer, width):
+    return _node("""
+const slot = { style: { minHeight: "" }, isConnected: true, innerHTML: "", querySelector: () => null }, log = [];
+const host = { querySelector: () => slot }, state = { sport: "nfl" }, innerWidth = WIDTH;
+const rpSlateSeen = (s, ls) => (ls === undefined ? SEEN : ls), rpSlateHTML = (ls) => (ls ? "RINGS" : "");
+let land; const rpRecord = () => new Promise((r) => { land = r; });
+""".replace("WIDTH", str(width)).replace("SEEN", json.dumps(seen)) + _cut(RP, "async function rpSlateFill(host, sport) {") + """
+(async () => { const p = rpSlateFill(host, "nfl"); log.push([slot.style.minHeight, slot.innerHTML]);
+  land(ANSWER); await p; log.push([slot.style.minHeight, slot.innerHTML]); console.log(JSON.stringify(log)); })();
+""".replace("ANSWER", json.dumps(answer)))
+
+
+def test_the_last_slates_rings_have_their_place_until_the_answer():
+    assert _slate(None, {"last_slate": {"games": 3}}, 390) == [["172px", ""], ["", "RINGS"]]
+    assert _slate(None, None, 390) == [["172px", ""], ["", ""]], "no answer leaves no hole"
+    assert _slate({"games": 3}, None, 390) == [["", "RINGS"], ["", "RINGS"]], "a device that has one draws it, as before"
+    assert _slate(None, None, 1280)[0] == ["", ""], "a wide screen's rings stand in one row: nothing is guessed there"
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for t in tests:
+        t()
+        print("ok", t.__name__)
+    print(f"{len(tests)} tests passed.")

@@ -575,7 +575,11 @@ async function rpSlateFill(host, sport) {
     });
   };
   draw(rpSlateSeen(sport));
+  // A device that has not seen one holds its place (172 px in the NFL with every kind of parlay, on a phone): the day's
+  // picks were drawn and then moved down by it.
+  if (!drawn && innerWidth < 600) slot.style.minHeight = "172px";
   const b = await rpRecord(sport);
+  slot.style.minHeight = "";
   if (!slot.isConnected || state.sport !== sport || !b) return;
   draw(rpSlateSeen(sport, b.last_slate || null));
 }
