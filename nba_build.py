@@ -1966,6 +1966,15 @@ def main() -> None:
             print(f"⚠️  rates read skipped: {exc}")
             _rate_long = {}
         _ct = _clock.lap("context reads", "rates", _ct)
+        # COLLEGE: TONIGHT'S MARGIN AGAINST HIS CLUB'S USUAL (engine/nba/clubmargin), off until the owner says so.
+        from engine.nba import clubmargin as _cm
+        _margins: dict = {}
+        if args.league in _cm.LEAGUES and _cm.on():
+            try:
+                _margins = _cm.club_margins(conn, args.league, args.date)
+                print(f"Club margins read: {max(0, len(_margins) - 1)} clubs this season")
+            except Exception as exc:                        # noqa: BLE001
+                print(f"⚠️  club margins skipped: {exc}")
         # THE ROTATION'S NEWS (engine/nba/minutes; measured 2026-11-04): who
         # missed what, from the logs above. A man the books price tonight
         # who missed his club's last two or more is a returning regular
@@ -2073,6 +2082,9 @@ def main() -> None:
                 _anames = [n for n in _anames if n != prop.player]
                 _um, _un = (_assist_factor(args.league, prop.market, _as, _anames, mix=_mix)
                             if _anames else (1.0, None))
+            _gm, _gn = ((1.0, "") if not _margins else _cm.factor(
+                args.league, prop.market,
+                _cm.against_usual(h["team"], spread if h["team"] in spread_by_team else None, fav, _margins), _mix))
             _inj = listed.get(prop.player) or {}
             _status = str(_inj.get("status") or "").strip()
             _vac_min = vacancy_for(prop.player, h["team"], gone, hist, listed, _vac_k, tune, _vac_cache)
@@ -2091,6 +2103,7 @@ def main() -> None:
                 "home_mult": _hm, "home_note": _hn or "",
                 "arena_mult": _am, "arena_note": _an or "",
                 "usage_mult": _um, "usage_note": _un or "",
+                "margin_mult": _gm, "margin_note": _gn,
                 # A year of growth: which games are last season's, and the league's measured lift (step AKA).
                 "older_games": h.get("older"), "growth": growth_for(args.league),
                 "vacancy_minutes": _vac_min,

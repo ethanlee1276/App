@@ -76,6 +76,9 @@ STEP_LABELS = {
     "blowout": "Blowout minutes left off",
     # The NBA's points and assists in a man's first ten games of a season (engine/nba/context.early_factor, step ALG).
     "early": "Early season",
+    # College's assists and rebounds on a night the spread makes harder or easier than the club's usual game
+    # (engine/nba/clubmargin).
+    "margin": "Harder or easier game than usual",
 }
 
 #: Where the multiplying starts.
