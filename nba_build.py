@@ -462,6 +462,21 @@ def hoops_injuries(league: str, fetch=None) -> dict:
     return out
 
 
+def college_reports(injuries: dict, games: list, day: str) -> dict:
+    """``injuries`` with the conferences' own reports for tonight's games over them (engine/cbbavail), only while
+    QB_CBB_AVAIL is on. Never raises: what went wrong is printed and ESPN's list stands."""
+    try:
+        from engine import cbbavail
+        if cbbavail.mode() != "on":
+            return injuries
+        injuries, n = cbbavail.overlay(injuries, games, day)
+        print(f"  College availability reports: {n['schools']} school(s) filed for tonight, {n['listed']} man/men "
+              f"listed ({n['out']} out), {n['cleared']} cleared")
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  college availability reports skipped: {type(exc).__name__}: {exc}")
+    return injuries
+
+
 #: How recently an absent man must have played for his absence to be news:
 #: within his club's last few games. One out since February is already in
 #: every teammate's recent games, and saying "out tonight" on their cards
@@ -1545,6 +1560,10 @@ def main() -> None:
                                  else current_teams(args.league))
         _ht = _clock.lap("history + rosters + injuries", "rosters", _ht)
         injuries = hoops_injuries(args.league)
+        # COLLEGE'S OWN WORDS ON WHO PLAYS (engine/cbbavail): the conferences' reports for tonight's games over
+        # ESPN's list, which names nobody. Off until QB_CBB_AVAIL=on; a report that cannot be read costs nothing.
+        if args.league == "cbb":
+            injuries = college_reports(injuries, games, args.date)
         _ht = _clock.lap("history + rosters + injuries", "injuries", _ht)
         moved: set = set()
         hist = player_history(conn, teams, sport=args.league,
@@ -1966,6 +1985,15 @@ def main() -> None:
             print(f"⚠️  rates read skipped: {exc}")
             _rate_long = {}
         _ct = _clock.lap("context reads", "rates", _ct)
+        # COLLEGE: TONIGHT'S MARGIN AGAINST HIS CLUB'S USUAL (engine/nba/clubmargin), off until the owner says so.
+        from engine.nba import clubmargin as _cm
+        _margins: dict = {}
+        if args.league in _cm.LEAGUES and _cm.on():
+            try:
+                _margins = _cm.club_margins(conn, args.league, args.date)
+                print(f"Club margins read: {max(0, len(_margins) - 1)} clubs this season")
+            except Exception as exc:                        # noqa: BLE001
+                print(f"⚠️  club margins skipped: {exc}")
         # THE ROTATION'S NEWS (engine/nba/minutes; measured 2026-11-04): who
         # missed what, from the logs above. A man the books price tonight
         # who missed his club's last two or more is a returning regular
@@ -2073,6 +2101,9 @@ def main() -> None:
                 _anames = [n for n in _anames if n != prop.player]
                 _um, _un = (_assist_factor(args.league, prop.market, _as, _anames, mix=_mix)
                             if _anames else (1.0, None))
+            _gm, _gn = ((1.0, "") if not _margins else _cm.factor(
+                args.league, prop.market,
+                _cm.against_usual(h["team"], spread if h["team"] in spread_by_team else None, fav, _margins), _mix))
             _inj = listed.get(prop.player) or {}
             _status = str(_inj.get("status") or "").strip()
             _vac_min = vacancy_for(prop.player, h["team"], gone, hist, listed, _vac_k, tune, _vac_cache)
@@ -2091,6 +2122,7 @@ def main() -> None:
                 "home_mult": _hm, "home_note": _hn or "",
                 "arena_mult": _am, "arena_note": _an or "",
                 "usage_mult": _um, "usage_note": _un or "",
+                "margin_mult": _gm, "margin_note": _gn,
                 # A year of growth: which games are last season's, and the league's measured lift (step AKA).
                 "older_games": h.get("older"), "growth": growth_for(args.league),
                 "vacancy_minutes": _vac_min,
@@ -2451,6 +2483,20 @@ def main() -> None:
                         sport=args.league, day=args.date, maybe=_maybe))
             except Exception as _grx2:                      # noqa: BLE001
                 print(f"  ⚠️  the reports' research facts skipped: {_grx2}")
+            # WHO PLAYS TONIGHT (engine/nba/whoplays, 29 December 2026): each regular's chance to sit before anybody is
+            # named, who returns and for how long, and what a club still plays for in its last ten games. Words for the
+            # report alone; no number and no pick moves.
+            if args.league == "nba":
+                try:
+                    from engine.nba import whoplays as _who
+                    _whos = _who.report(conn, args.date, out.get("games") or [], listed, {
+                        t: [(n, m, return_read(hist[n], _days.get(t) or [], args.date)[0] or 0) for n, m in v]
+                        for t, v in _back.items()}, now_at=roster)
+                    for _wk, _wv in _whos.items():
+                        _gr_meta.setdefault(_wk, {})["who"] = _wv
+                    print(f"Who may sit or returns: said of {sum(len(v) for v in _whos.values())} club(s)")
+                except Exception as _grx3:                  # noqa: BLE001
+                    print(f"  ⚠️  the reports' who-plays facts skipped: {_grx3}")
             _st = _clock.lap("scan + team profiles", "report research", _st)
             for _gd in out.get("games") or []:
                 _tp = _ns["tapes"].get(f"{_gd['away']}@{_gd['home']}")

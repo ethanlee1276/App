@@ -106,6 +106,13 @@ def main(argv=None) -> int:
                 print(f"  College availability reports: {_n} row(s) from the schools' own filings")
     except Exception as exc:                                 # noqa: BLE001
         notes.append(f"cfb: the schools' availability reports not read ({exc})")
+    # COLLEGE BASKETBALL'S (engine/cbbavail): ESPN's list names nobody; off until QB_CBB_AVAIL=on.
+    try:
+        from engine import cbbavail as _bb
+        if _bb.mode() == "on":
+            sports["cbb"] = _bb.page_rows(sports.get("cbb") or [])
+    except Exception as exc:                                 # noqa: BLE001
+        notes.append(f"cbb: the schools' availability reports not read ({exc})")
     board = {
         "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
         "status": "live" if sports else "unavailable",

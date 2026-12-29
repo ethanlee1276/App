@@ -210,6 +210,9 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     # A SITTING REGULAR'S POINTS (engine/nba/context.usage_factor, step AJY):
     # the per-minute share his ruled-out teammates leave. 1.0 with nobody out.
     usage_m = float(prop.get("usage_mult") or 1.0)
+    # TONIGHT'S MARGIN AGAINST HIS CLUB'S USUAL (engine/nba/clubmargin): college assists and rebounds. 1.0 elsewhere,
+    # and everywhere while its switch is off.
+    margin_m = float(prop.get("margin_mult") or 1.0)
     # SHOOTING, LUCK TAKEN OUT (engine/nba/shooting, 2026-11-04): points and
     # threes rebuilt from his shot volume at his long-run percentages, not
     # his last twenty games' makes. Measured on two full seasons of the
@@ -240,7 +243,7 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
     early_m, early_note = (early_factor(tune.key, stat, prop.get("season_games")) if base_list is mbase
                            else (1.0, None))
     proj = round(rate * proj_min * pmult * env_m * lay_m * dvp_m * shoot_m * rates_m * home_m * arena_m * usage_m
-                 * blow_m * early_m, 2)
+                 * blow_m * early_m * margin_m, 2)
     # THE WALK FROM BASE TO FINAL (engine/chain), as the NFL's and MLB's
     # projections publish it: the pick page draws it, and the one board's
     # matchup check reads its measured Matchup step (engine/likelyboard).
@@ -263,10 +266,11 @@ def project(prop: dict, tune: LeagueTuning = NBA) -> dict:
         _chain.step("rates", rates_m, rates_note) if rates_m != 1.0 else None,
         _chain.step("blowout", blow_m, blow_note) if blow_m != 1.0 else None,
         _chain.step("early", early_m, early_note or "") if early_m != 1.0 else None,
+        _chain.step("margin", margin_m, prop.get("margin_note") or "") if margin_m != 1.0 else None,
     ], proj, rate_per_min=round(rate, 4), minutes=proj_min)
     context_notes = [n for n in (env_note, lay_note, prop.get("dvp_note"), prop.get("home_note"),
                                  prop.get("arena_note"), prop.get("usage_note"), grow_note, shoot_note, rates_note,
-                                 blow_note, early_note, prop.get("lineup_note")) if n]
+                                 blow_note, early_note, prop.get("margin_note"), prop.get("lineup_note")) if n]
     # Said only where the base read this season's games alone: the overtime-adjusted list (step AJS) is a new list
     # every time, so asking after `minutes` itself said it of every prop that carried one.
     if base_list is not mbase:
