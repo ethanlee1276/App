@@ -341,7 +341,14 @@ def test_a_card_its_row_in_the_grid_and_ask_say_one_number():
             lo, hi = re.findall(r"\((\d+%)", words)
             assert any(lo in cells and hi in cells for cells in by[f"{100 * t['joint']:.0f}%"]), (words, by)
             assert GP.card(t, 1, "two", "nfl")["script"] == words, "the report's card says it in place of the old line"
-            assert A._game_ticket(t, "nfl", k, {"away": "GB", "home": "DET"})["the_game_it_needs"] == words
+            told = A._game_ticket(t, "nfl", k, {"away": "GB", "home": "DET"})
+            assert told["what_each_kind_of_game_does_to_it"] == words and "needs" not in told
+            os.environ[K.SWITCH] = "off"
+            try:                                             # off: Ask is told what it was told before there were any
+                told = A._game_ticket(t, "nfl", k, {"away": "GB", "home": "DET"})
+            finally:
+                os.environ.pop(K.SWITCH)
+            assert told.get("needs") == (t.get("script") or None) and not any("kind_of_game" in x for x in told), told
             n += 1
     assert n >= 5
     # A parlay whose kinds were not read keeps the older line, off the game its legs lean on.
