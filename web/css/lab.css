@@ -10,7 +10,7 @@
   color: var(--text-mute); }
 .lb-badge.lb-ok { color: var(--good); }
 .lb-badge.lb-no { color: var(--bad); }
-.lb-badge.lb-wait { color: var(--gold); }
+.lb-badge.lb-wait { color: var(--brand-2); }
 .lb-badge.lb-info { color: var(--brand); }
 .lb-fine { margin: 0; color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
 .lb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
@@ -35,7 +35,7 @@
 .lb-m-b { color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-snug); overflow-wrap: anywhere; }
 .lb-m-b b { color: var(--text); font-family: var(--font-mono); }
 .lb-z { font-family: var(--font-mono); color: var(--text-mute); }
-.lb-m-b .lb-lean { color: var(--gold); font-family: var(--font-sans); }
+.lb-m-b .lb-lean { color: var(--brand-2); font-family: var(--font-sans); }
 .lb-m-legs { color: var(--text-mute); font-size: var(--fs-2xs); line-height: var(--lh-snug); overflow-wrap: anywhere; }
 
 /* 2. The market's whole curve. */

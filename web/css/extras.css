@@ -58,7 +58,7 @@
   letter-spacing: .03em; text-transform: uppercase; color: var(--text-mute); border: var(--hairline) solid transparent;
   background: color-mix(in oklab, currentColor 12%, transparent); }
 .xt-pill.t-alert { color: var(--good); }
-.xt-pill.t-live { color: var(--gold); }
+.xt-pill.t-live { color: var(--brand-2); }
 .xt-meter { position: relative; height: 6px; border-radius: 3px; background: var(--panel-3); }
 .xt-meter i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--text-faint);
   transition: width var(--dur-slow) var(--ease-out); }
@@ -81,7 +81,7 @@
   letter-spacing: .02em; color: var(--text-mute); border: var(--hairline) solid transparent;
   background: color-mix(in oklab, currentColor 12%, transparent); }
 .xt-chip.t-bad { color: var(--bad); }
-.xt-chip.t-warn { color: var(--gold); }
+.xt-chip.t-warn { color: var(--brand-2); }
 .xt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .xt-tab { padding: 4px 12px; border-radius: 999px; border: var(--hairline) solid transparent; background: var(--panel-2);
   color: var(--text-dim); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
@@ -116,7 +116,7 @@
 .xt-verdict.good { --tone: var(--good); }
 .xt-verdict.bad { --tone: var(--bad); }
 .xt-splits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
-.xt-split h4, .xt-sub { margin: 4px 0 0; font-size: var(--fs-xs); font-weight: 700; color: var(--gold);
+.xt-split h4, .xt-sub { margin: 4px 0 0; font-size: var(--fs-xs); font-weight: 700; color: var(--brand-2);
   letter-spacing: .05em; text-transform: uppercase; }
 .xt-rc-msg { color: var(--text-dim); font-size: var(--fs-sm); }
 @media (max-width: 480px) {

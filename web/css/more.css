@@ -946,7 +946,7 @@
   line-height: var(--lh-snug); }
 .ft-row.door { cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out); }
 .ft-row.door:hover { border-color: transparent; }
-.ft-go { color: var(--gold); font-weight: 800; padding-top: 2px; }
+.ft-go { color: var(--brand-2); font-weight: 800; padding-top: 2px; }
 @media (max-width: 760px) {
   .ft-row { padding: 12px; }
   .ft-jump { min-height: 38px; }

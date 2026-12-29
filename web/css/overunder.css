@@ -24,7 +24,7 @@
 .ovu-who span { color: var(--text-mute); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ovu-tier { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700;
   background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); white-space: nowrap; }
-.ovu-tier.tier-strong { background: color-mix(in oklab, var(--good) 20%, transparent); color: var(--good); }
+.ovu-tier.tier-strong { background: color-mix(in oklab, var(--good) 14%, transparent); color: var(--good); }
 .ovu-call { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin: 10px 0 2px; }
 .ovu-side { font-size: var(--fs-lg); font-weight: 800; letter-spacing: .02em; color: var(--tone); }
 .ovu-line { font-size: var(--fs-lg); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -33,7 +33,7 @@
   font-variant-numeric: tabular-nums; }
 .ovu-nums { margin: 2px 0 6px; color: var(--text-mute); font-size: var(--fs-sm); }
 .ovu-nums b { color: var(--text); font-variant-numeric: tabular-nums; }
-.ovu-past { color: var(--gold); }
+.ovu-past { color: var(--brand-2); }
 .ovu-reads { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 5px; }
 .ovu-read { display: grid; grid-template-columns: 18px minmax(84px, auto) minmax(0, 1fr); align-items: baseline; gap: 8px;
   padding-top: 5px; border-top: var(--hairline) solid var(--border-soft); font-size: var(--fs-sm); }

@@ -468,8 +468,8 @@
 .grl-pick { color: var(--text-dim); }
 .grl-chip { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700;
   background: var(--panel-3); color: var(--text); white-space: nowrap; }
-.grl-chip.won { background: color-mix(in oklab, var(--good) 24%, transparent); color: var(--good); }
-.grl-chip.lost { background: color-mix(in oklab, var(--bad) 24%, transparent); color: var(--bad); }
+.grl-chip.won { background: color-mix(in oklab, var(--good) 14%, transparent); color: var(--good); }
+.grl-chip.lost { background: color-mix(in oklab, var(--bad) 12%, transparent); color: var(--bad); }
 .grl-need { flex: 0 0 auto; font-weight: 700; color: var(--text); white-space: nowrap; }
 .grl-need.quiet { flex: 1 1 auto; font-weight: 600; color: var(--text-mute); white-space: normal; }
 .grl-leg-m { display: flex; align-items: center; gap: 8px; margin: 3px 0 0 30px; font-size: var(--fs-xs); color: var(--text-dim); }

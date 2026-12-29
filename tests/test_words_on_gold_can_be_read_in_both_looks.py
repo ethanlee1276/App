@@ -77,6 +77,48 @@ def test_words_on_a_tint_of_their_own_colour_read_in_the_light_look():
     assert "  color: color-mix(in oklab, var(--pos) 80%, var(--text)); background: color-mix(in oklab, var(--pos) 16%" in fan
 
 
+#: Marks, not words (a star, a tick, a button's line), and three of the site's own names in large type or in the bar.
+SHAPES = {".rec-cal .rc-day.pos .rc-mark", ".rec-cal .rc-key .up", ".rpk-fx-star", ".ask-intro-ic", ".ask-sug-ic",
+          '.ask-clip[aria-expanded="true"]', ".sportbar-in .sport-btn.active", "body.ask-open .sportbar-in .sport-btn.active",
+          ".ask-title-sm em, .ask-title em"}
+
+
+def test_small_gold_words_wear_the_deep_gold():
+    """The light look's --gold is the gold of a shape, 3.4 to 1 on white: "Strong" on a Parlays card read 2.8 on its own tint,
+    a slip's better number 2.9, a league's tag on Report Picks 3.0. Words wear --brand-2, which is the same gold in the dark
+    look and a deep one in the light. (account.css is another task's, and its sign-up words are left to it.)"""
+    seen, bad = 0, []
+    for f in sorted(CSS.glob("*.css")):
+        if f.name == "account.css":
+            continue
+        css = re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S)
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            name = " ".join(sel.split())
+            if re.search(r"(?<![-\w])color: var\(--brand-2\)", body):
+                seen += 1
+            if re.search(r"(?<![-\w])color: var\(--gold\)", body) and name not in SHAPES and "%" not in name:
+                bad.append((f.name, name[-60:]))
+    assert seen >= 60, f"only {seen} rules read: the test has gone blind"
+    assert not bad, bad
+
+
+def test_a_parlays_tier_and_a_live_legs_mark_read_on_their_own_tint():
+    css = (CSS / "styles.css").read_text(encoding="utf-8")
+    light = css[css.index("\n  --brand-ink: #FFFFFF;") - 3000:]
+    tok = lambda n: re.search(rf"\n  {n}: (#[0-9A-Fa-f]{{6}});", light).group(1)  # noqa: E731
+    mix = lambda a, b, k: "#" + "".join(f"{round(int(a[i:i + 2], 16) * k + int(b[i:i + 2], 16) * (1 - k)):02x}" for i in (1, 3, 5))  # noqa: E731
+    for sheet, sel in (("bestparlays.css", ".bp-tier.tier-top"), ("bestparlays.css", ".bp-tier.tier-strong"), ("simple.css", ".sf-tier.tier-top"),
+                       ("simple.css", ".sf-tier.tier-strong"), ("overunder.css", ".ovu-tier.tier-strong"), ("report.css", ".grl-chip.won"),
+                       ("report.css", ".grl-chip.lost")):
+        s = (CSS / sheet).read_text(encoding="utf-8")
+        rule = s[s.index("\n" + sel + " {") + 1:]
+        rule = rule[:rule.index("}")]
+        ground, k = re.search(r"background: color-mix\(in oklab, var\((--[\w-]+)\) (\d+)%, transparent\)", rule).groups()
+        word = re.search(r"[;{\s]color: var\((--[\w-]+)\)", rule).group(1)
+        got = _ratio(tok(word), mix(tok(ground), "#FAF9F7", int(k) / 100))
+        assert got >= 4.5, (sel, round(got, 2))
+
+
 def test_the_calendar_and_the_reports_day_read():
     """The record calendar's strongest green and red carry white words in the dark look: 3.8 to 4.0 to 1 at half strength,
     4.5 and over now. "Today so far" on Report Picks read 2.9 in the light look, and the count beside a record tab 3.1."""

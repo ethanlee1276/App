@@ -148,7 +148,7 @@
 .gp-pressure .gp-panel-title { margin-bottom: 2px; }
 .pbp-pr-market { margin: 0 0 10px; color: var(--text-body); font-size: var(--fs-sm);
   line-height: var(--lh-body); }
-.pbp-pr-asked { color: var(--gold); }
+.pbp-pr-asked { color: var(--brand-2); }
 .gp-note-list { margin: 0; padding-left: 18px; color: var(--text-body);
   font-size: var(--fs-sm); }
 .gp-note-list li { margin: 4px 0; }

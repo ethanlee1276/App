@@ -160,7 +160,7 @@ button.rpk-rec:empty { display: none; }
 .rpk-slate .rpk-fact-sub b { color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .rpk-slate-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 0; border: 0; background: none;
   color: var(--text-mute); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
-.rpk-slate-go:hover, .rpk-slate-go:focus-visible { color: var(--gold); }
+.rpk-slate-go:hover, .rpk-slate-go:focus-visible { color: var(--brand-2); }
 
 /* The likeliest tickets today (reportpicks.js rpTopHTML, ZM): one card, a line a ticket, each a door to its game. */
 .rpk-top { margin: 0 0 12px; padding: 8px 12px 4px; border-radius: var(--radius);
@@ -194,7 +194,7 @@ button.rpk-rec:empty { display: none; }
 .rpk-leg { display: flex; align-items: center; gap: 8px; }
 .rpk-leg > span:last-child { min-width: 0; }
 .rpk-leg-face { flex: none; display: inline-flex; }
-.rpk-top-row:hover .rpk-top-legs, .rpk-top-row:focus-visible .rpk-top-legs { color: var(--gold); }
+.rpk-top-row:hover .rpk-top-legs, .rpk-top-row:focus-visible .rpk-top-legs { color: var(--brand-2); }
 
 /* Ethan's featured games, apart (engine/featured, FEATURED1): each kind's line, then each game's. */
 .rpk-fx { margin: 14px 0 6px; padding: 10px 12px 4px; border-radius: var(--radius);
@@ -210,9 +210,9 @@ button.rpk-rec:empty { display: none; }
 .rpk-fx-games { list-style: none; margin: 8px 0 0; padding: 0; }
 .rpk-fx-game { padding: 8px 0; border-top: 1px solid var(--border-soft); }
 .rpk-fx-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
-.rpk-fx-tag { padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; color: var(--gold);
+.rpk-fx-tag { padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; color: var(--brand-2);
   background: color-mix(in oklab, var(--gold) 14%, transparent); }
-.rpk-fx-each > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); padding: 6px 0; color: var(--gold); }
+.rpk-fx-each > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); padding: 6px 0; color: var(--brand-2); }
 
 /* THE TABS TAKE ONE LINE OF A PHONE (28 December 2026, as the Record's do). They hold under the bar as the page goes by, and
    wrapped to two lines with their sentence under them they held 146 px of an 844 px screen. A phone reads the short

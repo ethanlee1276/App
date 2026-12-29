@@ -9015,7 +9015,7 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
 .ask-attach-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 8px; border: 0; border-top: var(--hairline) solid var(--border-soft); background: none;
   color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
-.ask-attach-row b { flex-shrink: 0; color: var(--gold); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.ask-attach-row b { flex-shrink: 0; color: var(--brand-2); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .ask-attach-row:hover { background: var(--panel); }
 .ask-attach-none { margin: 0; padding: 4px 8px 8px; color: var(--text-mute); font-size: var(--fs-sm); }
 

@@ -22,7 +22,7 @@
   color: var(--text-mute); }
 .bp-tier-h span { margin-left: 4px; color: var(--text-dim); }
 .bp-tier-sec.tier-top .bp-tier-h { color: var(--good); }
-.bp-tier-sec.tier-strong .bp-tier-h { color: var(--gold); }
+.bp-tier-sec.tier-strong .bp-tier-h { color: var(--brand-2); }
 .bp-tier-words { margin: 2px 0 10px; color: var(--text-dim); font-size: var(--fs-sm); }
 .bp-game-sec { margin: 16px 0 6px; }
 .bp-game-h { margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
@@ -54,10 +54,10 @@
 .bp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .bp-tier, .bp-class, .bp-research, .bp-fill { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700;
   background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-mute); }
-.bp-tier.tier-top { background: color-mix(in oklab, var(--good) 20%, transparent); color: var(--good); }
-.bp-tier.tier-strong { background: color-mix(in oklab, var(--gold) 20%, transparent); color: var(--gold); }
+.bp-tier.tier-top { background: color-mix(in oklab, var(--good) 14%, transparent); color: var(--good); }
+.bp-tier.tier-strong { background: color-mix(in oklab, var(--gold) 14%, transparent); color: var(--brand-2); }
 .bp-class.safe { color: var(--good); }
-.bp-class.balanced { color: var(--gold); }
+.bp-class.balanced { color: var(--brand-2); }
 .bp-fill { font-weight: 600; }
 .bp-legs { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
 .bp-legs li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;

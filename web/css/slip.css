@@ -30,7 +30,7 @@
 .pgr-pill { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: 700;
   letter-spacing: .03em; text-transform: uppercase; color: var(--text-mute); border: var(--hairline) solid transparent; background: var(--fill-tone); }
 .pgr-pill.v-strong { color: var(--good); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
-.pgr-pill.v-fair { color: var(--gold); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
+.pgr-pill.v-fair { color: var(--brand-2); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
 .pgr-pill.v-weak { color: var(--warn); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
 .pgr-pill.v-against { color: var(--bad); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
 .pgr-leg-m { margin-top: 3px; color: var(--text-dim); font-size: var(--fs-sm); }
@@ -60,7 +60,7 @@
 .pgr-fine span { white-space: nowrap; }
 /* Why we say it: the board's own facts, folded under the leg. */
 .pgr-why { margin-top: 6px; font-size: var(--fs-sm); }
-.pgr-why summary { cursor: pointer; color: var(--gold); font-weight: 600; font-size: var(--fs-xs);
+.pgr-why summary { cursor: pointer; color: var(--brand-2); font-weight: 600; font-size: var(--fs-xs);
   letter-spacing: .02em; list-style: none; }
 .pgr-why summary::-webkit-details-marker { display: none; }
 .pgr-why summary::after { content: " ▸"; }
@@ -77,14 +77,14 @@
 .pgr-sim-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px;
   font-size: var(--fs-sm); color: var(--text-dim); }
 .pgr-sim-h > b { color: var(--text); }
-.pgr-sim-h span b { color: var(--gold); font-family: var(--font-mono); }
+.pgr-sim-h span b { color: var(--brand-2); font-family: var(--font-mono); }
 .pgr-sim-bars { display: flex; align-items: flex-end; gap: 6px; height: 72px; margin: 10px 0 4px; }
 .pgr-sim-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
   gap: 3px; min-width: 0; }
 .pgr-sim-col i { width: 100%; border-radius: 3px 3px 0 0; background: var(--panel-3); transform-origin: bottom; }
 .pgr-sim-col.all i { background: var(--gold); }
 .pgr-sim-col span { font-size: var(--fs-2xs); color: var(--text-mute); white-space: nowrap; }
-.pgr-sim-col.all span { color: var(--gold); font-weight: 700; }
+.pgr-sim-col.all span { color: var(--brand-2); font-weight: 700; }
 .pgr-sim-note { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--text-mute); }
 .pgr-sim-note b { color: var(--text); }
 @media (prefers-reduced-motion: no-preference) {
@@ -134,7 +134,7 @@
 /* What to do with the ticket (2026-10-13): a prop's live chance, a better
    number, the hedge calculator, Save to My Bets, and the Live tab's list. */
 .pgr-chance { margin-top: 4px; font-size: var(--fs-sm); color: var(--text-dim); overflow-wrap: break-word; }
-.pgr-chance b { color: var(--gold); font-family: var(--font-mono); }
+.pgr-chance b { color: var(--brand-2); font-family: var(--font-mono); }
 .pgr-bn { margin-top: 4px; padding: 6px 8px; border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--text-dim);
   background: color-mix(in oklab, var(--good) 9%, transparent); overflow-wrap: break-word; }
 .pgr-bn > b:first-child { color: var(--text); }
@@ -149,7 +149,7 @@
 .pgr-swaps li b.pos { color: var(--good); font-family: var(--font-mono); }
 .pgr-swaps li b.neg { color: var(--bad); font-family: var(--font-mono); }
 .pgr-swap-k { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 999px; font-size: 10px;
-  font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--gold); border: var(--hairline) solid transparent; background: color-mix(in oklab, var(--brand) 14%, transparent); }
+  font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--brand-2); border: var(--hairline) solid transparent; background: color-mix(in oklab, var(--brand) 14%, transparent); }
 .pgr-hedge { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-sm); font-size: var(--fs-sm);
   color: var(--text-dim); background: color-mix(in oklab, var(--brand) 12%, var(--panel)); border: var(--hairline) solid transparent; overflow-wrap: break-word; }
 .pgr-hedge b { color: var(--text); }

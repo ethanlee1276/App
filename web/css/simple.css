@@ -55,8 +55,8 @@
 .sf-kind { color: var(--text); font-size: var(--fs-sm); font-weight: 800; }
 .sf-tier { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800;
   background: color-mix(in oklab, var(--text) 8%, transparent); color: var(--text-mute); }
-.sf-tier.tier-top { background: color-mix(in oklab, var(--good) 18%, transparent); color: var(--good); }
-.sf-tier.tier-strong { background: color-mix(in oklab, var(--gold) 18%, transparent); color: var(--gold); }
+.sf-tier.tier-top { background: color-mix(in oklab, var(--good) 14%, transparent); color: var(--good); }
+.sf-tier.tier-strong { background: color-mix(in oklab, var(--gold) 18%, transparent); color: var(--brand-2); }
 /* A parlay's legs, each with its face, its words, its price and our chance of it. */
 .sf-legs { list-style: none; margin: 0; padding: 0; }
 .sf-legs li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; }
