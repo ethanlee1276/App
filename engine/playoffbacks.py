@@ -39,14 +39,19 @@ def on() -> bool:
 
 
 def second_backs(slate) -> dict:
-    """{club: its second back's name} for the slate's playoff games, by carries and catches of late."""
-    clubs = {t for g in getattr(slate, "games", None) or [] if getattr(g, "playoff", False) for t in (g.home, g.away)}
+    """{club: its second back's name} for the slate's playoff games, by carries and catches of late. A man who is out is
+    left aside, as in the measure, which ranked the backs who played: with the first back out, the second is the first."""
+    from .sources.oddsapi import normalize_name
+    games = [g for g in getattr(slate, "games", None) or [] if getattr(g, "playoff", False)]
+    clubs = {t for g in games for t in (g.home, g.away)}
     if not clubs:
         return {}
+    gone = {(i.team, normalize_name(i.player)) for g in games for i in g.injuries or []
+            if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")}
     touches: dict = {}
     seen: dict = {}
     for p in slate.props:
-        if p.team in clubs and str(p.position or "").upper() in _BACKS and p.market in ("rush_att", "receptions"):
+        if p.team in clubs and (p.team, normalize_name(p.player)) not in gone and str(p.position or "").upper() in _BACKS and p.market in ("rush_att", "receptions"):
             got = [float(g.value) for g in p.logs or [] if not getattr(g, "prior", False)][:GAMES]
             if got:
                 mine = touches.setdefault(p.team, {})
@@ -86,4 +91,4 @@ def say(backs: dict, teams, name) -> str:
         return ""
     return (f"In the playoffs a team's second back gets less: since 2015 they ran for 25% fewer yards than usual, on 16% "
             f"fewer carries. Here: {' and '.join(mine)}. "
-            + ("Our numbers take it off" if on() else "Our numbers do not take it off"))
+            + ("Our numbers count that" if on() else "Our numbers do not count that"))
