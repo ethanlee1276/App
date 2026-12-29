@@ -49,9 +49,9 @@ THE FOUR WAYS THIS COULD BE ABUSED, AND WHAT STOPS EACH
   — a check races with itself under two simultaneous requests and a
   primary key does not.
 * *Sharing a code with the world.* Every code carries a `max_uses`. The
-  count is taken from the redemptions table inside the same transaction
-  as the insert, so the cap cannot be walked past by two requests
-  arriving together.
+  count and the insert happen under one write lock (accounts.one_writer),
+  as do the count of wrong tries and the try itself, so requests arriving
+  together are answered one after another and both limits hold.
 * *Guessing a code.* Attempts are rate-limited per account, and a wrong
   code is answered with the same generic message and the same timing
   whether or not the code exists — a fast "no such code" and a slow
@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import os
 import re
+import sqlite3
 import time
 
 #: Where codes are defined. See the module docstring for the format.
@@ -93,6 +94,10 @@ CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,31}$")
 #: Wrong attempts allowed per account per window before refusing to look.
 MAX_ATTEMPTS = 8
 ATTEMPT_WINDOW_S = 3600.0
+#: And in a day: a person who mistyped a code needs a handful of tries, and
+#: 20 leaves room for two bad hours (8 and 8) with some to spare.
+MAX_ATTEMPTS_DAY = 20
+DAY_S = 24 * 3600.0
 
 
 def catalogue(env: dict | None = None) -> dict:
@@ -146,11 +151,31 @@ def init(conn) -> None:
     conn.commit()
 
 
-def _recent_attempts(conn, user_id: int, now: float) -> int:
+def _recent_attempts(conn, user_id: int, now: float, window: float = ATTEMPT_WINDOW_S) -> int:
     row = conn.execute(
         "SELECT COUNT(*) n FROM code_attempts WHERE user_id=? AND at > ?",
-        (int(user_id), now - ATTEMPT_WINDOW_S)).fetchone()
+        (int(user_id), now - window)).fetchone()
     return int(row["n"] if row else 0)
+
+
+def hold(conn, user_id: int, now: float) -> str:
+    """Why this account may not try a code right now, or "": eight wrong
+    ones in an hour, twenty in a day. Gifts (engine/gifts) share the count."""
+    if _recent_attempts(conn, user_id, now) >= MAX_ATTEMPTS:
+        return "Too many attempts. Try again in an hour."
+    if _recent_attempts(conn, user_id, now, DAY_S) >= MAX_ATTEMPTS_DAY:
+        return "Too many attempts today. Try again tomorrow."
+    return ""
+
+
+def refusals(conn, now: float, window: float = ATTEMPT_WINDOW_S) -> tuple[int, int]:
+    """(wrong codes, accounts that typed them) lately, for the owner's alert."""
+    try:
+        row = conn.execute("SELECT COUNT(*), COUNT(DISTINCT user_id) FROM code_attempts WHERE at > ?",
+                           (now - window,)).fetchone()
+    except sqlite3.OperationalError:          # nobody has ever typed one
+        return 0, 0
+    return int(row[0]), int(row[1])
 
 
 def _note_attempt(conn, user_id: int, now: float) -> None:
@@ -159,7 +184,7 @@ def _note_attempt(conn, user_id: int, now: float) -> None:
     # Keep the table from growing without bound; nothing older than the
     # window is ever read.
     conn.execute("DELETE FROM code_attempts WHERE at < ?",
-                 (now - ATTEMPT_WINDOW_S * 24,))
+                 (now - DAY_S,))
 
 
 def uses(conn, code: str) -> int:
@@ -209,12 +234,21 @@ def redeem(conn, user_id: int, code: str, now: float | None = None,
     guess, and burning the hourly allowance for it would lock somebody
     out of the code they are holding.
     """
+    from . import accounts as AC
     now = time.time() if now is None else now
     code = normalize(code)
     init(conn)
+    with AC.one_writer(conn):
+        return _redeem(conn, user_id, code, now, env, elsewhere)
 
-    if _recent_attempts(conn, user_id, now) >= MAX_ATTEMPTS:
-        raise RedeemError("Too many attempts. Try again in an hour.")
+
+def _redeem(conn, user_id: int, code: str, now: float, env, elsewhere) -> dict:
+    """redeem's own reads and writes; the caller holds the write lock. A
+    wrong try is committed before the refusal, or the refusal would take it
+    back."""
+    why = hold(conn, user_id, now)
+    if why:
+        raise RedeemError(why)
 
     codes = catalogue(env)
     spec = codes.get(code) if CODE_RE.match(code or "") else None

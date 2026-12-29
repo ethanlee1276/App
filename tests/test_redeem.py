@@ -105,7 +105,8 @@ def test_no_money_is_involved_anywhere_in_the_grant():
     for bad in ("paddle", "stripe", "billing", "requests", "urllib", "http"):
         assert bad not in names, f"the redemption path imports {bad!r}"
     # Standard library only, as the module claims.
-    assert names <= {"os", "re", "time", "annotations", "__future__"}, \
+    # accounts is the database's own module: its write lock (one_writer).
+    assert names <= {"os", "re", "time", "sqlite3", "accounts", "annotations", "__future__"}, \
         f"unexpected dependencies: {sorted(names)}"
 
 

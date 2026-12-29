@@ -160,13 +160,21 @@ def redeem(conn, user_id: int, code: str, now: float | None = None) -> dict:
     """A month of full access from now, once; the code is spent. Raises
     redeem.RedeemError with the same sentences, and the same allowance for
     wrong guesses, as any other code."""
+    from . import accounts as AC
     from . import redeem as RD
     now = time.time() if now is None else now
     RD.init(conn)
     ensure_tables(conn)
-    code = RD.normalize(code)
-    if RD._recent_attempts(conn, user_id, now) >= RD.MAX_ATTEMPTS:
-        raise RD.RedeemError("Too many attempts. Try again in an hour.")
+    with AC.one_writer(conn):             # the count of tries and the try, together
+        return _redeem(conn, user_id, RD.normalize(code), now)
+
+
+def _redeem(conn, user_id: int, code: str, now: float) -> dict:
+    """redeem's own reads and writes; the caller holds the write lock."""
+    from . import redeem as RD
+    why = RD.hold(conn, user_id, now)
+    if why:
+        raise RD.RedeemError(why)
     row = conn.execute("SELECT redeemed_by FROM gift_codes WHERE code=?", (code,)).fetchone() \
         if CODE_RE.match(code) else None
     if row is not None and row[0] == int(user_id):
