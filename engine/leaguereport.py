@@ -479,6 +479,11 @@ def _goalie(c: Ctx, t: str) -> dict:
     return _sides(c).get(t) or {}
 
 
+def _nhl_stand(side: dict) -> str:
+    from .nhl.stakes import words
+    return words(side.get("stand"))
+
+
 def nhl_facts(c: Ctx) -> dict | None:
     items = _facts_head(c, "Puck drop")
     sp = _spots(c)
@@ -497,6 +502,10 @@ def nhl_facts(c: Ctx) -> dict | None:
             marks[bits[0]] = REST_TONE["b2b_home"]
         if bits:
             items.append(f"{c.name(t)}: {'; '.join(bits)}")
+        # WHAT IT IS STILL PLAYING FOR (29 December 2026): in the season's last ten games, engine/nhl/stakes.
+        stand = _nhl_stand(s)
+        if stand:
+            items.append(f"{c.name(t)}: {stand}")
         gp, wt = s.get("gp_season"), _f(s.get("season_weight"))
         if gp is not None and wt is not None and wt < 0.95:
             items.append(f"{t} has played {int(gp)} game{'s' if gp != 1 else ''} this season, so last "

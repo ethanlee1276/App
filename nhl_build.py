@@ -1089,10 +1089,17 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     # for the reports' parlays (gameparlays.legs_for) and Most Likely to ask. Off by its switches; it never sees a price,
     # moves no number and never costs a build.
     from engine.nhl import secondlook as _second
+    from engine.nhl import stakes as _stakes
+    from engine.seasons import season_of as _season_of
+    _stand = {}
+    try:                                                    # where each club stands in its last ten games (engine/nhl/stakes)
+        _stand = _stakes.standing(conn, _season_of(SPORT, date), date)
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  what each club is playing for was not read: {exc}")
     from engine.sources.oddsapi import normalize_name as _nn
     out[_second.KEY] = _look = _second.build(
         conn, date, games, roster={_nn(n): t for n, t in rosters.items()}, hurt={_nn(n) for n in ruled_out},
-        goalies={t: c.get("starter") for t, c in ctx.items() if c.get("starter_sure")})
+        goalies={t: c.get("starter") for t, c in ctx.items() if c.get("starter_sure")}, stands=_stand)
     out["second_look"] = {"men": len(_look.get("men") or {}), "read": _look.get("read") or [],
                           **{k: _look[k] for k in ("off", "error") if _look.get(k)}}
     if not _look.get("off"):
@@ -1171,6 +1178,8 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
         if t:
             for team in (gd["away"], gd["home"]):
                 t["sides"][team]["injuries"] = inj_by_team.get(team, [])
+                if _stand.get(team):
+                    t["sides"][team]["stand"] = _stand[team]
             t["pulled"] = sorted(n for n in pulled_names if (players.get(n) or {}).get("team") in (gd["home"], gd["away"]))
             gd["nhl_tape"] = t
     # TEAM SHAPES, AS THE NFL'S GAME PAGE DRAWS THEM (2026-11-24; Ethan: "We want all the live pages to match each

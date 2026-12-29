@@ -49,6 +49,7 @@ from collections import deque
 from math import exp, log
 
 from ..nba.secondlook import over
+from . import stakes
 
 ENV = "QB_NHL_LOOK"
 LIKELY_ENV = "QB_NHL_LIKELY_LOOK"
@@ -238,13 +239,15 @@ class Look:
             f += [self._run(opp, "f", "sog"), self._run(opp, "a", "blocks")]
         return f
 
-    def project(self, man, team: str, opp: str, home: bool, date, goalie=None) -> dict | None:
+    def project(self, man, team: str, opp: str, home: bool, date, goalie=None, stand=None) -> dict | None:
         """{"toi", a stat: the fitted number, "plain_" + a stat: the plain one}, or None for a man with too little behind
-        him. ``goalie`` is the other club's starter, where he is known."""
+        him. ``goalie`` is the other club's starter, where he is known; ``stand`` what his own club still plays for in the
+        season's last games (engine/nhl/stakes)."""
         p = self.men.get(man)
         if p is None or p.n < MIN_GAMES or p.mins(12) < MIN_TOI or not p.sm:
             return None
         xm = _clip(sum(a * b for a, b in zip(MIN_B, self.minutes_inputs(p, team, opp, home, date))), 5., 30.)
+        xm *= stakes.minutes(stand, xm, p.d > 0)
         o = {"toi": xm}
         for k in STATS:
             f = self.inputs(p, k, xm, team, opp, home, date, goalie)
@@ -433,10 +436,11 @@ def walked(conn, date: str) -> tuple[Look, list]:
     return logcache.memo(conn, "nhl_look", "nhl", [now - 1], both, code=__file__, extra=[now, day, *seen])
 
 
-def tonight(look: Look, date, games: list, where: dict | None = None, goalies: dict | None = None, hurt=None) -> dict:
+def tonight(look: Look, date, games: list, where: dict | None = None, goalies: dict | None = None, hurt=None,
+            stands: dict | None = None) -> dict:
     """{a man: {"team", "toi", a stat: [the fitted number, the plain one]}} for the clubs of ``games``
     ([{"home", "away"}]). ``where`` is each man's club now ({name: club}), where the build read the rosters, ``goalies``
-    each club's named starter ({club: name}) and ``hurt`` the men ruled out."""
+    each club's named starter ({club: name}), ``hurt`` the men ruled out and ``stands`` engine/nhl/stakes.standing."""
     date = date if isinstance(date, dt.date) else dt.date.fromisoformat(str(date)[:10])
     where, goalies = where or {}, {t: _name(n) for t, n in (goalies or {}).items() if n}
     out: dict = {}
@@ -445,7 +449,7 @@ def tonight(look: Look, date, games: list, where: dict | None = None, goalies: d
             here = {i for i in look.roster.get(t, {}) if (where.get(i) or look.men[i].team) == t}
             here |= {i for i, club in where.items() if club == t and i in look.men}
             for i in here - (hurt or set()):
-                o = look.project(i, t, u, home, date, goalies.get(u))
+                o = look.project(i, t, u, home, date, goalies.get(u), (stands or {}).get(t))
                 if o is not None:
                     out[i] = {"team": t, "toi": round(o["toi"], 1),
                               **{k: [round(o[k], 4), round(o["plain_" + k], 4)] for k in STATS}}
@@ -453,14 +457,14 @@ def tonight(look: Look, date, games: list, where: dict | None = None, goalies: d
 
 
 def build(conn, date: str, games: list, roster: dict | None = None, goalies: dict | None = None, hurt=None,
-          force: bool = False) -> dict:
+          force: bool = False, stands: dict | None = None) -> dict:
     """What the board carries for tonight (`KEY`): {"men": `tonight`, "read": what each season gave}. Never raises:
     {"men": {}, "error": ...} where it could not be made, and nothing is refused. ``force``: made with every switch off."""
     if not (on() or likely_on() or force):
         return {"men": {}, "off": True}
     try:
         look, read = walked(conn, date)
-        return {"sport": "nhl", "men": tonight(look, date, games, roster, goalies, hurt), "read": read}
+        return {"sport": "nhl", "men": tonight(look, date, games, roster, goalies, hurt, stands), "read": read}
     except Exception as exc:                                 # noqa: BLE001
         print(f"  ⚠️  hockey's second look was not made: {type(exc).__name__}: {exc}")
         return {"men": {}, "error": f"{type(exc).__name__}: {exc}"[:160]}
