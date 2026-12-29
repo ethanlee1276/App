@@ -23361,8 +23361,24 @@ var _backNavAt = 0;
 var _routerNavAt = 0;          // a switch the router made (a hash, a history step): no new entry
 var _touchedAt = 0;
 function markBackNav() { _backNavAt = Date.now(); }
+/* A STEP BACK THE BROWSER ONLY HALF TELLS (29 December 2026). Whoever comes in on a link with a question mark in it (every
+   post of ours, ?sport=nfl) stands on "/?sport=nfl#standings", and the page's own steps start from "/" (index.html's
+   <base>). Back from the first of them changes more than what follows the #, so the browser sends a popstate and no
+   hashchange: the address went back and the page stayed. The page notes where it stands at each step of its own; a step
+   of the browser's to another # that brings no hashchange is told to the router here, once.
+   tests/test_back_works_after_a_link_with_a_question_mark.py. */
+var _hashWas = typeof location === "undefined" ? "" : location.hash;
 if (typeof window !== "undefined" && window.addEventListener) {
-  window.addEventListener("popstate", () => { _backNavAt = Date.now(); _routerNavAt = Date.now(); });
+  window.addEventListener("popstate", () => { _backNavAt = Date.now(); _routerNavAt = Date.now();
+    const at = _backNavAt, moved = location.hash !== _hashWas;
+    _hashWas = location.hash;
+    if (moved) setTimeout(() => { if (_hashSeenAt < at) window.dispatchEvent(new HashChangeEvent("hashchange")); }, 60);
+  });
+  window.addEventListener("hashchange", () => { _hashWas = location.hash; });
+  ["pushState", "replaceState"].forEach((step) => {
+    const own = history[step];
+    history[step] = function () { own.apply(history, arguments); _hashWas = location.hash; };
+  });
   ["touchstart", "wheel", "keydown"].forEach((ev) =>
     window.addEventListener(ev, () => { _touchedAt = Date.now(); }, { passive: true }));
 }
