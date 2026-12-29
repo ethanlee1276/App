@@ -650,10 +650,44 @@
         <div class="gr-heat-row" role="row"><span class="gr-heat-corner" role="columnheader">Our chance</span>${h.sub.map((s, i) => `<span class="gr-heat-s${on(i)}" role="columnheader">
             <span class="gr-heat-often"><i style="height:${Math.max(6, Math.round((100 * Number(h.often[i] || 0)) / most))}%"></i></span>
             <small>${Math.round(100 * Number(h.often[i] || 0))}%</small><b>${escapeHtml(s)}</b></span>`).join("")}</div>
-        ${rows.map((r, j) => `<div class="gr-heat-row" role="row"><span class="gr-heat-name" role="rowheader"><span>${
-          named(String(r[0]), b.names, null, false, false)}</span> <b>${escapeHtml(String(r[1]))}</b></span>${
+        ${rows.map((r, j) => `${(b.parts || {})[j] ? `<div class="gr-heat-row" role="row"><span class="gr-heat-part" role="rowheader" aria-colspan="${n + 1}">${
+          escapeHtml(b.parts[j])}</span></div>` : ""}<div class="gr-heat-row" role="row"><span class="gr-heat-name" role="rowheader">${(b.opens || [])[j]
+          ? `<button class="gr-heat-open" type="button"${b.opens[j]}>${escapeHtml(String(r[0]))}</button>`
+          : `<span>${named(String(r[0]), b.names, null, false, false)}</span>`} <b>${escapeHtml(String(r[1]))}</b></span>${
           r.slice(2).map((c, i) => `<span class="gr-heat-c ${cls[((h.tone || [])[j] || [])[i]] || ""}${on(i)}" role="cell">${escapeHtml(String(c))}</span>`).join("")}</div>`).join("")}
       </div>${was.words ? `<p class="gr-heat-was">${escapeHtml(was.words)}</p>` : ""}${b.note ? `<p class="gr-note">${escapeHtml(b.note)}</p>` : ""}</div>`;
+  }
+  /* THE SAME GRID OVER THE PICKS THAT STAND OUTSIDE A REPORT (29 December 2026; engine/scriptodds.stamp): a game's Most
+     Likely picks, on the Most Likely page and on the game's own page. The owner, 24 September: "there could be 10 different
+     most likely bets for one game but … they can all fall into a different game script … clarify what falls under what game
+     script … figure out how we can organize that for the user." So how the game could go comes first, then what its picks
+     share, and each pick stands under the kind of game it does best in, by what ten seasons show and not by a rule of
+     thumb. ``rows``: the page's own picks; ``open(r)``: the attribute that opens one. */
+  function kindsHTML(sport, g, rows, opts) {
+    const k = (g && g.kinds) || {}, words = k.words || [], often = (k.often || []).map(Number), shown = RESULTS;
+    const mine = (rows || []).filter((r) => r && r.kinds && words.length && (r.kinds.p || []).length === words.length);
+    if (!mine.length) return "";
+    const all = words.map((w, i) => i), usual = all.filter((i) => often[i] >= 0.07);
+    const best = (r) => {
+      const i = (usual.length ? usual : all).reduce((a, x) => (r.kinds.p[x] > r.kinds.p[a] ? x : a));
+      return (r.kinds.t || [])[i] > 0 ? i : 99;
+    };
+    const parts = {}, flat = [], by = new Map();
+    mine.slice().sort((a, b) => Number(b.model_prob) - Number(a.model_prob)).forEach((r) => {
+      const i = best(r);
+      by.set(i, (by.get(i) || []).concat(r));
+    });
+    [...by].sort((a, b) => b[1].length - a[1].length || a[0] - b[0]).forEach(([i, rs]) => {
+      parts[flat.length] = i === 99 ? "Much the same in every kind of game" : `Best ${/^a /.test(words[i]) ? "in" : "with"} ${words[i]}`;
+      flat.push(...rs);
+    });
+    const open = (opts && opts.open) || (() => "");
+    RESULTS = null;                       // a finished game's own columns are its report's: these picks are for one still to come
+    try {
+      return `<div class="gr-kinds"><ul class="gr-list">${(k.lines || []).map((t) => `<li>${named(t, null, null, true)}</li>`).join("")}</ul>${
+        heatHTML({ sport, head: ["Pick"], heat: { ...k, tone: flat.map((r) => r.kinds.t) }, parts, opens: flat.map(open), note: opts && opts.note,
+          rows: flat.map((r) => [pickWords(r), `${Math.round(100 * Number(r.model_prob))}%`, ...r.kinds.p.map((p) => `${p}%`)]) })}</div>`;
+    } finally { RESULTS = shown; }
   }
   //: Which kinds a finished game turned out to be: the columns to mark and the words under the grid.
   function heatWas(h) {
@@ -1810,6 +1844,8 @@
     parlayBet };
   // …and an SGPX set as Report Picks draws it, only what a book still takes; ``startWatch``: a page's own clock.
   Object.assign(window.QBReport, { sgpxBlocks, startWatch });
+  // …what each kind of game does to a game's Most Likely picks (the Most Likely page and the game's own page).
+  Object.assign(window.QBReport, { kindsHTML });
   // …and the news on a posted leg, for the pages with cards of their own (Parlays, Simple, Report Picks).
   Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch, outOf, outOfHTML, sharedLegs });
 })();

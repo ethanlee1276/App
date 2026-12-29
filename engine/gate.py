@@ -441,15 +441,18 @@ ROW_PAID_KEYS_BY_FILE = {
     # every public game row all the same until the game reports were made a
     # member's, all of it (Ethan, 2026-11-20: "I don't want the game reports
     # to be free"). The rest of the row is the game's facts, and stays.
-    "recommendations.json": ("games", ("sim",)),
+    #
+    # AND HOW OFTEN EACH KIND OF GAME HAPPENS THERE, with what the picks share (`kinds`, engine/scriptodds.stamp): the
+    # simulation's own numbers and a sentence that names our picks.
+    "recommendations.json": ("games", ("sim", "kinds")),
     # ...AND EVERY OTHER LEAGUE'S, the same Sim Games numbers its report quotes (engine/simgameboard
     # .attach_report_sims, 7 December 2026): the play-by-play sims' win, cover and over, a member's like the rest.
-    "cfb.json": ("games", ("sim",)),
-    "nba.json": ("games", ("sim",)),
-    "wnba.json": ("games", ("sim",)),
-    "cbb.json": ("games", ("sim",)),
-    "nhl.json": ("games", ("sim",)),
-    "mlb_recommendations.json": ("games", ("sim",)),
+    "cfb.json": ("games", ("sim", "kinds")),
+    "nba.json": ("games", ("sim", "kinds")),
+    "wnba.json": ("games", ("sim", "kinds")),
+    "cbb.json": ("games", ("sim", "kinds")),
+    "nhl.json": ("games", ("sim", "kinds")),
+    "mlb_recommendations.json": ("games", ("sim", "kinds")),
     # A team defense's expected sacks, takeaways and touchdowns (`dst`,
     # engine/dstproj) are its stat line: paid like a player's `proj`.
     "fantasy_week.json": ("players", ("proj", "volume", "td_prob", "td_quoted", "td_reasons",
@@ -1166,6 +1169,13 @@ def publish(payload: dict, public_path, name: str = "") -> tuple[str, str]:
             stakeplan.stamp_tracked(payload, sport)
     except Exception:                                        # noqa: BLE001
         pass
+    # WHAT EACH KIND OF GAME DOES TO EACH PICK (engine/scriptodds.stamp), for the Most Likely page, a game's page and a
+    # pick's own page. Never costs a publish.
+    try:
+        from . import scriptodds
+        scriptodds.stamp(payload, betlinks.FILE_SPORT.get(public.name) or (payload.get("sport") if isinstance(payload, dict) else ""))
+    except Exception as exc:                                 # noqa: BLE001
+        print(f"  ⚠️ the kinds of game not stamped on {label}: {type(exc).__name__}: {exc}")
     _step("prepare")
     # The bet-slip links' seconds, apart: reading the banked odds files and
     # matching the board's rows to them (7.1 of the NFL publish's 11.1

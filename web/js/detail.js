@@ -423,43 +423,6 @@ function whyHeldItem(lk, p) {
     ? ` Locked in: ${escapeHtml(lk.lock_note)}` : ""} A pick stays up until its game — only its game
     starting or its player being ruled out takes it down.`];
 }
-function caseHighTotal() { return state.sport === "cfb" ? 56 : GS_HIGH_TOTAL; }
-function caseLowTotal() { return state.sport === "cfb" ? 46 : 41; }
-
-/* What the lines say about how the game goes, for this market, from the
-   over's side. A close spread with a high total is its own script — a
-   back-and-forth game — not "the favourite ahead". */
-function caseScriptFact(r, g, chainWhy) {
-  if (!g || !["nfl", "cfb"].includes(state.sport)) return null;
-  const exp = scriptExpected(g);
-  const tot = exp.total, sp = exp.spread;
-  if (tot == null && sp == null) return null;
-  const mkt = String(r.market || "").toLowerCase();
-  const mine = r.team ? teamName(r.team) : "the team";
-  const fav = exp.fav && exp.fav === r.team, dog = exp.fav && exp.fav !== r.team;
-  const lines = [sp != null && exp.fav ? `${teamName(exp.fav)} ${MINUS}${sp.toFixed(1)}` : "",
-    tot != null ? `total ${tot}` : ""].filter(Boolean).join(", ");
-  const close = sp != null && sp <= CASE_CLOSE_SPREAD, wide = sp != null && sp >= CASE_WIDE_SPREAD;
-  const high = tot != null && tot >= caseHighTotal(), low = tot != null && tot <= caseLowTotal();
-  let sign = 0, text = "";
-  if (GS_CATCH.test(mkt) || GS_PASS.test(mkt)) {
-    if (close && high) { sign = 1; text = `The lines expect a close, high-scoring game (${lines}) — a back-and-forth game keeps both teams throwing to the end`; }
-    else if (wide && dog) { sign = 1; text = `${mine} are ${sp.toFixed(1)}-point underdogs (${lines}) — a team playing from behind throws more`; }
-    else if (wide && fav) { sign = -1; text = `${mine} are ${sp.toFixed(1)}-point favorites (${lines}) — a team that gets ahead throws less late`; }
-    else if (low) { sign = -1; text = `A low total (${lines}) — fewer plays and fewer throws for everyone`; }
-    else if (high) { sign = 1; text = `A high total (${lines}) — more plays and more throws`; }
-    else { text = `The lines expect a close, middling game (${lines}) — no strong lean either way`; }
-  } else if (GS_RUSH.test(mkt)) {
-    if (wide && fav) { sign = 1; text = `${mine} are ${sp.toFixed(1)}-point favorites (${lines}) — a team ahead runs the clock`; }
-    else if (wide && dog) { sign = -1; text = `${mine} are ${sp.toFixed(1)}-point underdogs (${lines}) — a team behind passes more and runs less`; }
-    else if (close && high) { text = `A close, high-scoring game (${lines}) — both teams lean on the pass, but the carries stay`; }
-    else { text = `The lines expect a close game (${lines}) — no strong lean on the carries`; }
-  } else {
-    return null;
-  }
-  const inNum = /script|ahead|behind|trail|lead|favou?red|underdog|spread/i.test(chainWhy || "");
-  return { text, sign, in_number: inNum, kind: "script" };
-}
 
 function pickCase(r, lk, x, g) {
   const side = String((lk && lk.side) || r.side || "").toLowerCase();
@@ -468,11 +431,7 @@ function pickCase(r, lk, x, g) {
   const scorer = WHY_SCORER.test(mkt);
   const facts = ((x && x.facts) || []).filter((f) => !f.markets || f.markets.includes(mkt)
     || (scorer && f.markets.some((m) => WHY_SCORER.test(m))));
-  const steps = ((r.chain && r.chain.steps) || []);
-  const chainWhy = steps.filter((st) => /matchup|context/.test(String(st.key || ""))).map((st) => st.why || "").join(" ");
-  const sf = caseScriptFact(r, g, chainWhy);
   const all = facts.slice();
-  if (sf) all.push(sf);
   /* HIS RED-ZONE ROLE, first on a scorer (every touchdown scan opens with
      "6 red-zone carries, 3 inside the 5"). In our number: the chain reads
      it through his red-zone share and xFP. A back needs more touches a
@@ -674,8 +633,8 @@ function whyLikelyHTML(v, r, lk) {
   if (r.qb_card && r.qb_card.headline) cautions.push(escapeHtml(r.qb_card.headline));
   if (r.mate_card && r.mate_card.headline) cautions.push(escapeHtml(r.mate_card.headline));
   if (cautions.length) items.push(["Worth knowing", cautions.join("; ") + "."]);
-  // What game this pick needs, and what it pulls against (gameScriptsHTML).
-  { const gs = scriptWhyItem(lk && lk.player ? { ...r, ...lk } : r); if (gs) items.push(gs); }
+  // What each kind of game does to it, by its own row's numbers: the bet a prop's page borrows may stand at another line.
+  { const gs = scriptWhyItem(lk && lk.player ? { ...r, ...lk, kinds: lk.kinds } : r, p); if (gs) items.push(gs); }
   /* THE MATCHUP SCAN'S READ ON HIM, here with the rest of the reasons
      (Ethan, 2026-09-25: the scan said why St. Brown could do well and
      "Why it's likely" did not). */
@@ -739,7 +698,6 @@ function whyGameHTML(b, likely) {
     items.push(["The price", `${b.book ? `${escapeHtml(b.book)} ` : ""}${escapeHtml(oddsTxt(b.odds))}${
       implied != null ? ` implies ${wholePct(implied)}` : ""}${Number.isFinite(p) ? `; we have it at ${wholePct(p)}` : ""}.`]);
   }
-  { const gs = scriptWhyItem(b); if (gs) items.push(gs); }
   return whySectionHTML(items, p, likely ? "likely" : b.recommended === false ? "pass" : "edge");
 }
 
@@ -1180,25 +1138,33 @@ function stadiumTonightHTML(g) {
     <ul>${lines.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>`;
 }
 
-/* The pick page's line: what this pick needs, and which picks in the
-   same game need the opposite. */
-function scriptWhyItem(r) {
-  const n = scriptNeed(r);
-  if (!n.game || (!n.margin && !n.points)) return null;
-  const needs = [n.whyMargin, n.whyPoints].filter(Boolean).join(", and ");
-  const same = ((state.data || {}).most_likely || []).filter((x) => x !== r && showableLikelyRow(x)
-    && scriptPickLabel(x) !== scriptPickLabel(r));
-  const against = scriptClashes([r, ...same]).filter((c) => c.a === r || c.b === r)
-    .map((c) => scriptPickLabel(c.a === r ? c.b : c.a));
-  const exp = scriptExpected(n.game);
-  const helps = exp.shootout && n.shoot ? (n.shoot > 0 ? "helps" : "hurts")
-    : exp.margin && n.margin ? (exp.margin === n.margin ? "helps" : "hurts")
-    : exp.points && n.points ? (exp.points === n.points ? "helps" : "hurts") : "";
-  const expect = exp.shootout ? `a close, back-and-forth game (total ${exp.total})`
-    : exp.fav ? `${teamName(exp.fav)} ahead${exp.spread != null ? ` by about ${exp.spread.toFixed(1)}` : ""}${
-      exp.points ? `, ${exp.points > 0 ? "high" : "low"}-scoring` : ""}` : "";
-  return ["Game script", `Needs ${needs}.${expect ? ` The lines expect ${expect} — that ${helps || "is neutral for"} this pick${helps ? "" : ""}.` : ""}${against.length
-    ? ` It pulls against ${against.slice(0, 3).join(", ")} in the same game — keep them off one parlay.` : ""}`];
+/* WHAT EACH KIND OF GAME DOES TO THIS PICK (engine/scriptodds.stamp; 29 December 2026), a bar a kind with the pick's own
+   chance as the line across them. The owner, 4 October, on two good teams: "this could be more of a back and forth game and
+   not a Bengals ahead game … we never show if it could be a back and forth game", so a game that stays close is said
+   too. A rule of thumb stood here ("needs the Bengals behind … keep them off one parlay"); ten seasons did not bear it out. */
+function scriptWhyItem(r, p) {
+  const k = (r || {}).kinds, g = k ? scriptGameOf(r) : null, h = (g || {}).kinds || {}, words = h.words || [];
+  const n = words.length, half = Math.floor((h.groups || [[0, 0]])[0][1] || 0);
+  if (!n || !half || (k.p || []).length !== n || !Number.isFinite(p)) return null;
+  const often = h.often.map(Number), seen = k.p.map((x, i) => i).filter((i) => often[i] >= 0.07);   // scriptodds.RARE
+  const hi = seen.reduce((a, i) => (k.p[i] > k.p[a] ? i : a), seen[0]), lo = seen.reduce((a, i) => (k.p[i] < k.p[a] ? i : a), seen[0]);
+  if (hi == null) return null;
+  const at = (i) => `${/^a /.test(words[i]) ? "in" : "with"} ${escapeHtml(words[i])}`;
+  const near = [half - 1, half], share = often[half - 1] + often[half];
+  const close = share > 0 ? Math.round(near.reduce((a, i) => a + often[i] * k.p[i], 0) / share) : null;
+  const said = k.t[hi] || k.t[lo] ? `Best ${at(hi)}: ${k.p[hi]}%. Worst ${at(lo)}: ${k.p[lo]}%.`
+    : `Much the same in every kind of game: never under ${k.p[lo]}%.`;
+  const cls = { 2: "u2", 1: "u1", "-1": "d1", "-2": "d2" }, own = Math.round(100 * p);
+  // "DET by 8–14", "Low-scoring"; hockey's "0–4 goals".
+  const name = h.groups.flatMap(([t, m]) => Array(Number(m)).fill(t)).map((t, i) => (t === h.fav || t === h.dog ? `${t} by ${h.sub[i]}`
+    : t === "Goals" ? `${h.sub[i]} goals` : `${h.sub[i]}-scoring`));
+  const row = (x, i) => `<div class="pk-kinds-r ${cls[k.t[i]] || ""}${often[i] < 0.07 ? " rare" : ""}${i === half || i === 2 * half ? " new" : ""}"><span>${
+    escapeHtml(name[i])}</span><i style="--p:${Number(x)}"></i><b>${Number(x)}%</b></div>`;
+  return ["Each kind of game", `${said}${close != null && h.close ? ` ${escapeHtml(h.close[0].toUpperCase() + h.close.slice(1))}, about ${
+    Math.round(100 * share)}% likely, leaves it at ${close}%.` : ""}
+    <div class="pk-kinds" style="--own:${own}" role="img" aria-label="${escapeAttr(words.map((w, i) => `${w}: ${k.p[i]}%`).join("; "))}">${k.p.map(row).join("")}
+    </div><div class="mini">The mark on each bar is our own chance, ${own}%.${
+      (state.data || {}).kinds_note ? ` ${escapeHtml(String(state.data.kinds_note).replace(/^How often.*?\. /, ""))}` : ""}</div>`];
 }
 
 /* The game page's sections as a chip row that scrolls to each one —
@@ -2481,7 +2447,9 @@ function renderGamePage() {
   // shots) 1.4 screens down; the books keep theirs at the top of an event page. There the row comes straight after
   // the hero, and the panels after it in a card of their own. A wider screen keeps them beside the lines.
   const marketsAfter = isPhone() && !!(gpCrowd || gpMoney);
-  const gpScripts = gameScriptsHTML(g, likelies);
+  // HOW THIS GAME'S PICKS HOLD UP (app.js gameKindsFold), whether or not the one board draws them: the same picks.
+  const inKinds = g.kinds ? gameLikely.filter((r) => r.kinds && !likelyDropped(r)) : [];
+  const gpScripts = inKinds.length > 1 ? gameKindsFold(g, inKinds, "gk") : "";
   const score = (side) => (live.home_score != null && (isLive || isFinal))
     ? `<b class="score">${side === "home" ? live.home_score : live.away_score}</b>` : "";
 
@@ -2767,7 +2735,7 @@ function renderGamePage() {
       // offered only when the board has no picks in this game.
       (oneBoardOn() ? !matchupPickCount(g) && offHere : likelies.length || offHere)
         ? ["gp-sec-likely", `Most likely · ${likelies.length}`] : null,
-      gpScripts ? ["gp-sec-scripts", "Game scripts"] : null,
+      gpScripts ? ["gp-sec-scripts", "How they hold up"] : null,
       betsShown.length ? ["gp-sec-bets", `Game bets · ${betsShown.length}`] : null,
       ["gp-sec-props", shown.length ? `Edge picks · ${shown.length}` : "Edge picks"],
       shots.length ? ["gp-sec-shots", `Long shots · ${shots.length}`] : null,
@@ -2804,9 +2772,8 @@ function renderGamePage() {
       ${likelyDroppedHTML(droppedHere, { open: !likelies.length })}
       ${likelyPulledHTML(pulled, { title: "Pulled from this game", open: !likelies.length })}</div>` : ""}
 
-    ${gpScripts ? `<div id="gp-sec-scripts"><div class="section-title">How these picks fit together
-        <span class="sub">— each pick needs the game to go a certain way; picks that need the
-        same game win together, and picks that need opposite games hurt each other in a parlay</span></div>
+    ${gpScripts ? `<div id="gp-sec-scripts"><div class="section-title">How the most likely picks hold up
+        <span class="sub">— what a blowout, a close game, a low score and a high one each do to them</span></div>
       ${gpScripts}</div>` : ""}
 
     ${betsShown.length ? `<div id="gp-sec-bets"><div class="section-title">Game bets

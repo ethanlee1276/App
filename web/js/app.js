@@ -11935,34 +11935,49 @@ function likelyDroppedHTML(rows, opts = {}) {
     </details>`;
 }
 
-/* BUILDING A PARLAY? Every game with two or more picks on this board,
-   folded, its picks sorted into the game scripts they need (Ethan,
-   2026-09-24 — see gameScriptsHTML). A game whose picks clash says so on
-   its closed row, so the fold is worth opening. */
+/* HOW EACH GAME'S PICKS HOLD UP (29 December 2026). The owner, 24 September: "there could be 10 different most likely bets
+   for one game but … they can all fall into a different game script … if you're making a parlay with those picks, there
+   could be one pick that hurts another … clarify what falls under what game script … figure out how we can organize that
+   for the user." A rule of thumb sorted them until today (a trailing team throws, so a catch over "needs" his side
+   behind; two picks that lean opposite ways "clash"). Ten seasons say otherwise: men on a side beaten by 15 or more pass
+   their usual receiving line in 31% of games, 40% in all, and two picks that lean the same way land together no more often
+   than chance. So the picks are sorted by what was measured (engine/scriptodds.stamp), in the grid a report has
+   (js/report.js kindsHTML, which loads the first time a game is opened). One game's picks are one fold, its closed row
+   saying how many and the one danger most of them share. */
+const _gameKinds = new Map();
+const gameKindsBody = (it) => window.QBReport.kindsHTML(state.sport, it.g, it.rows,
+  { open: likelyOpen, note: (state.data || {}).kinds_note });
+function gameKindsFold(g, rows, page) {
+  const id = `${page}-${g.away}-${g.home}`, it = { g, rows }, hint = (g.kinds || {}).hint, n = plural(rows.length, "pick");
+  _gameKinds.set(id, it);
+  // One the reader left open is drawn open and full (foldName: a fold with an id is remembered by it), so a new board
+  // moves nothing under them.
+  const open = window.QBReport && (_foldMemo[placeAddr()] || {})[`#${id}|1`];
+  return `<details class="gs-game" id="${escapeAttr(id)}"${open ? " open" : ""}><summary><span class="gs-game-k">${page === "gk" ? n
+    : `${teamMarkIn(state.sport, g.away, 18)} ${escapeHtml(teamName(g.away))} @ ${teamMarkIn(state.sport, g.home, 18)} ${
+      escapeHtml(teamName(g.home))}`}</span><span class="gs-game-n">${[page === "gk" ? "" : n, escapeHtml(hint || "")].filter(Boolean).join(" · ")
+    }</span><span class="row-fold-chev" aria-hidden="true"></span></summary><div class="gs-in">${open ? gameKindsBody(it) : `<p class="loading">Loading…</p>`}</div></details>`;
+}
 function likelyScriptsHTML(rows) {
   const games = new Map();
   for (const r of rows) {
-    const g = scriptGameOf(r);
-    if (!g) continue;
-    const k = `${g.away}@${g.home}`;
-    if (!games.has(k)) games.set(k, { g, rows: [] });
-    games.get(k).rows.push(r);
+    const g = r.kinds && scriptGameOf(r);
+    if (g && g.kinds) games.set(g, (games.get(g) || []).concat(r));
   }
-  const multi = [...games.values()].filter((x) => x.rows.length >= 2);
-  if (!multi.length) return "";
-  return `<section class="gs-board" id="likely-scripts">
-    <div class="section-title">Building a parlay? How each game’s picks fit together
-      <span class="sub">— picks from one game can need opposite games: one cashes when a team leads,
-      another when it trails. Open a game to see which ones win together.</span></div>
-    ${multi.map(({ g, rows: rs }) => {
-      const n = scriptClashes(rs).length;
-      return `<details class="gs-game"><summary><span class="gs-game-k">${teamMarkIn(state.sport, g.away, 18)}
-        ${escapeHtml(teamName(g.away))} @ ${teamMarkIn(state.sport, g.home, 18)} ${escapeHtml(teamName(g.home))}</span>
-        <span class="gs-game-n">${rs.length} picks${n ? ` · <b class="gs-bad">${n} ${n === 1 ? "clash" : "clashes"}</b>` : " · no clashes"}</span></summary>
-        ${gameScriptsHTML(g, rs)}</details>`;
-    }).join("")}
-  </section>`;
+  const multi = [...games].filter(([, rs]) => rs.length >= 2);
+  return multi.length ? `<section class="gs-board" id="likely-scripts">
+    <div class="section-title">How each game’s picks hold up
+      <span class="sub">— what a blowout, a close game, a low score and a high one each do to them. Open a game
+      before you put its picks on one parlay.</span></div>
+    ${multi.map(([g, rs]) => gameKindsFold(g, rs, "lk")).join("")}
+  </section>` : "";
 }
+if (typeof document !== "undefined") document.addEventListener("toggle", (e) => {
+  const d = e.target, it = d && d.open && _gameKinds.get(d.id), box = it && d.querySelector(".gs-in");
+  if (box && !box.querySelector(".gr-kinds")) loadReport().then((R) => {
+    box.innerHTML = R ? gameKindsBody(it) : `<p class="mini">This part did not load. Refresh the page and open it again.</p>`;
+  });
+}, true);
 
 /* TOUCHDOWN SCENARIOS (engine/tdscenarios). Ethan, 2026-09-26: "i dont
    give a shit about edge, i want to use our data for offense and defense
@@ -13439,16 +13454,6 @@ function findProp(id) {
   return all.find((x) => pickSlug(x) === id) || null;
 }
 
-/* IS THIS A GAME ROW? Asked explicitly, because "has no player" stopped
-   being the answer on 2026-09-02. The likelihood board carries game rows
-   (likely.from_game_bet) and they DO have a `player` — the pick label,
-   "DET ML" — so an `r.player ? prop : game` branch files them as player
-   props. `kind` is stamped by the maker; an edge board's game card has no
-   `kind` and no `player`, and both are game rows. (Moved here from the
-   parlay slip when the slip left, 2026-10-31: the cards and the game page
-   still ask it.) */
-const isGameRow = (r) => !!(r && (r.kind === "game" || !r.player));
-
 /* BOTH LISTS. A FLIPPED game row — the side the same numbers say lands
    more often, where the edge board backed the other one on price —
    exists ONLY on the likelihood board, so a lookup that reads
@@ -13810,9 +13815,10 @@ function whySectionHTML(items, p, board, lead = "") {
    found not to predict (engine/defensevs; engine/tdmatchfit for
    touchdowns), and the page now says so instead of leaving two true
    sentences to argue. Facts come from the read's `facts`
-   (engine/gamescan.read_facts), oriented from the over's side; the
-   script fact and his own games are added here. */
-const CASE_CLOSE_SPREAD = 3.5, CASE_WIDE_SPREAD = 6.5;
+   (engine/gamescan.read_facts), oriented from the over's side; his own
+   games are added here. How the game goes is not one of them: what the
+   lines expect is in the number already, and what each kind of game does
+   to the pick is measured, under "Each kind of game" (scriptWhyItem). */
 
 /* A moneyline, spread or total's reasons that are about the OTHER side's
    price: a Most Likely game row is often the side the edge board did not
@@ -14030,45 +14036,6 @@ document.addEventListener("click", (e) => {
   if (b) openGameReport(b.dataset.gid);
 });
 
-/* ============================================================
-   GAME SCRIPTS — which picks need the game to go the same way
-   ============================================================
-   Ethan, 2026-09-24: "there could be 10 different most likely bets for
-   one game but … they can all fall into a different game script … if
-   you're making a parlay with those picks, there could be one pick that
-   hurts another … clarify what falls under what game script … figure out
-   how we can organize that for the user."
-
-   TWO AXES, BOTH MEASURED. A game goes two ways that move props: who is
-   AHEAD, and how many POINTS get scored. Every lean below is one this
-   repo measured against its own history (engine/corrfit.PRIORS):
-     * rushing yards and carries rise with the team's own lead
-       (rb_rush_yds__own_margin, +0.35 to +0.50) — leading teams run;
-     * catches fall with it (wr_receptions__own_margin, −0.20 to −0.35) —
-       trailing teams throw. The pace link between the two sides'
-       receivers (both_teams_overs__pace, +0.15 to +0.30) is the weakest
-       on the table and is NOT used: on its own it called half of a
-       game's pairs a clash;
-     * a quarterback's yards rise with his team's points
-       (qb_pass_yds__own_points, +0.30 to +0.45); a touchdown IS points;
-     * baseball: strikeouts fall as the other lineup's runs rise
-       (sp_strikeouts__opp_runs), a starter goes deeper when his team
-       leads (sp_outs__own_margin), and bats move with runs.
-   A moneyline or a spread IS the margin axis and a total IS the points
-   axis. An under reads each lean backwards. Anything this list does not
-   name needs nothing — it fits any script — rather than a guessed lean.
-
-   Two picks CLASH when they need opposite directions on one axis: in a
-   parlay, the game that cashes one is the game that sinks the other. */
-const GS_RUSH = /^(rush_yds|rush_att|carries|rush_attempts)$/;
-const GS_CATCH = /^(receptions|rec_yds|targets)$/;
-const GS_PASS = /^(pass_yds|pass_att|completions|pass_td|pass_tds)$/;
-const GS_TD = /(anytime_td|first_td|anytime_scorer)/;
-const GS_K = /^(strikeouts|pitcher_strikeouts)$/;
-const GS_OUTS = /^(outs|pitching_outs)$/;
-const GS_BAT = /^(hits|total_bases|home_runs|runs|rbi|rbis|hits_runs_rbis|singles|doubles)$/;
-const GS_HOOP = /^(pts|points|reb|rebounds|ast|assists|fg3m|threes|pra|pts_reb_ast|pts_reb|pts_ast|reb_ast)$/;
-
 /* The board game a row belongs to, by its two clubs. */
 function scriptGameOf(r) {
   if (!r) return null;
@@ -14079,108 +14046,6 @@ function scriptGameOf(r) {
   return g || (r.home && r.away ? { home: r.home, away: r.away } : null);
 }
 
-/* What a pick needs: margin +1 = the HOME side ahead, −1 = the away
-   side; points +1 = a high-scoring game, −1 = a low one; 0 = no lean. */
-function scriptNeed(r) {
-  const g = scriptGameOf(r);
-  const out = { game: g, margin: 0, points: 0, whyMargin: "", whyPoints: "" };
-  if (!g) return out;
-  const mkt = String(r.bet_type || r.market || "").toLowerCase();
-  const side = String(r.side || "").toLowerCase();
-  const up = !/under|^no$/.test(side);
-  const t = r.team === g.home ? 1 : r.team === g.away ? -1 : 0;
-  const who = r.team ? teamName(r.team) : "";
-  const set = (axis, dir, why) => {
-    if (!dir) return;
-    out[axis] = dir > 0 ? 1 : -1;
-    out[axis === "margin" ? "whyMargin" : "whyPoints"] = why;
-  };
-  const game = r.kind === "game" || isGameRow(r);
-  if (game) {
-    if (/^(moneyline|spread|run_line|puck_line|ml)$/.test(mkt)) set("margin", t, `the ${who} winning the game`);
-    else if (/total/.test(mkt) && !/team_total/.test(mkt)) set("points", up ? 1 : -1, up ? "points on the board" : "a low-scoring game");
-    return out;
-  }
-  const s = up ? 1 : -1;
-  if (GS_RUSH.test(mkt)) {
-    set("margin", s * t, up ? `the ${who} ahead — leading teams run, and rushing yards rise with the lead`
-      : `the ${who} not ahead — a trailing team runs less`);
-  } else if (GS_CATCH.test(mkt)) {
-    // The margin lean only: the pace link (+0.15 to +0.30, measured
-    // between the two teams' receivers) is too weak to call a clash on.
-    set("margin", -s * t, up ? `the ${who} chasing, or a back-and-forth game — teams throw when behind or trading scores`
-      : `the ${who} ahead, not a back-and-forth game — a leading team throws less late`);
-    // A BACK-AND-FORTH GAME (Ethan, 2026-10-04: "we never show if it could
-    // be a back and forth game"): a close score with points on the board
-    // keeps both teams throwing — a catch over fits it, an under does not.
-    out.shoot = s;
-  } else if (GS_PASS.test(mkt)) {
-    set("points", s, up ? "points — a quarterback’s yards rise with the team’s score" : "a low-scoring game for the team");
-    out.shoot = s;
-  } else if (GS_TD.test(mkt)) {
-    set("points", s, up ? "points — a touchdown is points" : "a low-scoring game");
-  } else if (GS_K.test(mkt)) {
-    set("points", -s, up ? "a quiet night for the other lineup — strikeouts fall as their runs rise" : "the other lineup hitting");
-  } else if (GS_OUTS.test(mkt)) {
-    set("margin", s * t, up ? `the ${who} ahead — a winning starter is left in longer` : `the ${who} behind — a losing starter is pulled`);
-  } else if (GS_BAT.test(mkt)) {
-    set("points", s, up ? "runs — bats move with the scoring" : "a low-scoring game");
-  } else if (GS_HOOP.test(mkt)) {
-    set("points", s, up ? "a fast, high-scoring game" : "a slow, low-scoring game");
-  }
-  return out;
-}
-
-/* A pick in a word or two, for the script lists and the clash lines. */
-function scriptPickLabel(r) {
-  if (r.kind === "game" || isGameRow(r)) return r.pick_label || r.label || r.headline || r.player || "";
-  const line = r.line == null ? "" : ` ${r.line}`;
-  return `${r.player || ""} ${String(r.side || "").toLowerCase() === "yes" ? "" : (r.side || "").toLowerCase()}${line} ${
-    r.market_label || r.market || ""}`.replace(/\s+/g, " ").trim();
-}
-
-/* The four ways the game can go, named with its own clubs. */
-function scriptScenarios(g) {
-  const H = teamName(g.home), A = teamName(g.away);
-  return [[1, 1, `${H} ahead · high-scoring`], [1, -1, `${H} ahead · low-scoring`],
-          [-1, 1, `${A} ahead · high-scoring`], [-1, -1, `${A} ahead · low-scoring`]];
-}
-
-/* HOW LIKELY EACH SCRIPT IS (Ethan, 2026-10-04: "yeah lets do those", the
-   breakdowns' "Cincinnati controls the game ~45%, close game ~25%"). From
-   the posted spread and total, with the spread of outcomes the game-bets
-   model uses (engine/gamebets: 13.5 points on the margin and the total),
-   margin and total read as independent. Football only — the axis the
-   other sports' scripts lack is the total cut. */
-const GS_SD = 13.5;
-function gsPhi(z) {
-  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t
-    * Math.exp(-(z * z) / 2);
-  return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
-}
-function scriptOdds(g) {
-  const exp = scriptExpected(g);
-  if (!["nfl", "cfb"].includes(state.sport) || exp.spread == null) return null;
-  const mean = exp.fav === g.home ? exp.spread : exp.fav === g.away ? -exp.spread : 0;   // home margin
-  const home = gsPhi(mean / GS_SD);
-  const cut = state.sport === "cfb" ? 56 : GS_HIGH_TOTAL;
-  const high = exp.total != null ? 1 - gsPhi((cut - exp.total) / GS_SD) : null;
-  const close = gsPhi((7 - mean) / GS_SD) - gsPhi((-7 - mean) / GS_SD);
-  return { home, away: 1 - home, high, close, shootout: high != null ? close * high : null };
-}
-function scriptScenarioOdds(g, m, p) {
-  const o = scriptOdds(g);
-  if (!o) return null;
-  if (m === 0) return o.shootout;
-  const side = m > 0 ? o.home : o.away;
-  return o.high == null ? side : side * (p > 0 ? o.high : 1 - o.high);
-}
-
-/* What the lines expect: the favourite ahead, and — football, where the
-   model has a measured cut (engine/gamescript.HIGH_TOTAL) — the total
-   read as high or low. Null on either axis when the line cannot say. */
-const GS_HIGH_TOTAL = 47;
 /* WHO THE SPREAD FAVOURS (24 November): the slate's word where it gives one (the NFL's), else the spread's own sign,
    which every league's board writes from the home side (-5.5: the home side gives the points; +5.5: the away side
    does). The NBA's, hockey's and college's boards carry no favourite, and the Live card, the rail's live cards and
@@ -14205,83 +14070,6 @@ function closedLine(g) {
   const favorite = spread ? (spread < 0 ? g.home : g.away) : "";
   return { ...g, spread, total, home_ml: num(c.home_ml), away_ml: num(c.away_ml), favorite,
            spread_posted: spread != null, total_posted: total != null, closed: true };
-}
-function scriptExpected(g) {
-  const sp = Number(g.spread);
-  // spreadFav's rule, written out: the tests run this function on its own (tests/test_game_scripts.py).
-  const fav = g.favorite || (Number.isFinite(sp) && sp !== 0 ? (sp < 0 ? g.home : g.away) : "");
-  const margin = fav === g.home ? 1 : fav === g.away ? -1 : 0;
-  const tot = Number(g.total);
-  const points = state.sport === "nfl" && Number.isFinite(tot) && tot > 0 ? (tot >= GS_HIGH_TOTAL ? 1 : -1) : 0;
-  const spread = Number.isFinite(sp) ? Math.abs(sp) : null;
-  /* A close spread and a high total: the lines expect the teams to trade
-     scores, not one side to sit on a lead. */
-  const shootout = points > 0 && spread != null && spread <= CASE_CLOSE_SPREAD;
-  return { margin, points, fav, spread, total: Number.isFinite(tot) ? tot : null, shootout };
-}
-
-/* Every pair in one game that needs opposite directions on an axis. */
-function scriptClashes(rows) {
-  const need = rows.map((r) => ({ r, n: scriptNeed(r) }));
-  const out = [];
-  for (let i = 0; i < need.length; i++) {
-    for (let j = i + 1; j < need.length; j++) {
-      const a = need[i], b = need[j];
-      if (!a.n.game || !b.n.game || a.n.game.home !== b.n.game.home) continue;
-      if (a.n.margin * b.n.margin < 0) out.push({ a: a.r, b: b.r, why: [a.n.whyMargin, b.n.whyMargin] });
-      else if (a.n.points * b.n.points < 0) out.push({ a: a.r, b: b.r, why: [a.n.whyPoints, b.n.whyPoints] });
-    }
-  }
-  return out;
-}
-
-function scriptClashLine(c) {
-  return `<b>${escapeHtml(scriptPickLabel(c.a))}</b> needs ${escapeHtml(c.why[0])}; <b>${
-    escapeHtml(scriptPickLabel(c.b))}</b> needs ${escapeHtml(c.why[1])}. In a parlay, the game that cashes one
-    is the game that sinks the other.`;
-}
-
-/* One game's picks sorted into the scripts they need. `rows` are the
-   picks in that game (Most Likely rows, game bets); each chip opens its
-   pick the way the row does. */
-function gameScriptsHTML(g, rows) {
-  rows = (rows || []).filter((r) => scriptGameOf(r));
-  if (rows.length < 2) return "";
-  const need = rows.map((r) => ({ r, n: scriptNeed(r) }));
-  const exp = scriptExpected(g);
-  const chip = ({ r }) => `<button type="button" class="gs-chip"${likelyOpen(r)}>${
-    escapeHtml(scriptPickLabel(r))}${r.model_prob != null ? ` <span>${wholePct(r.model_prob)}</span>` : ""}</button>`;
-  const fits = (n, m, p) => (!n.margin || n.margin === m) && (!n.points || n.points === p);
-  const any = need.filter((x) => !x.n.margin && !x.n.points);
-  const directional = need.filter((x) => x.n.margin || x.n.points);
-  const scen = scriptScenarios(g).map(([m, p, name]) => ({ m, p, name,
-    picks: directional.filter((x) => fits(x.n, m, p)),
-    expected: !exp.shootout && exp.margin === m && (exp.points === p || !exp.points) }))
-    .concat([{ m: 0, p: 1, name: "Close · back-and-forth, high-scoring",
-      picks: directional.filter((x) => x.n.shoot > 0 || (!x.n.margin && x.n.points > 0)),
-      expected: !!exp.shootout }])
-    .filter((sc) => sc.picks.length)
-    .sort((a, b) => (b.expected - a.expected) || (b.picks.length - a.picks.length));
-  const clashes = scriptClashes(rows);
-  const expTxt = exp.shootout
-    ? `a close, back-and-forth game (${exp.fav ? `${teamName(exp.fav)} ${MINUS}${exp.spread.toFixed(1)}, ` : ""}total ${exp.total})`
-    : [exp.fav ? `${teamName(exp.fav)} ahead${exp.spread != null ? ` (${MINUS}${exp.spread.toFixed(1)})` : ""}` : "",
-       exp.points ? `${exp.points > 0 ? "high" : "low"}-scoring (total ${exp.total})` : ""].filter(Boolean).join(" · ");
-  return `<div class="card gs-card">
-    ${expTxt ? `<div class="gs-expect">The lines expect <b>${escapeHtml(expTxt)}</b>${(() => { const o = typeof scriptOdds === "function" ? scriptOdds(g) : null;
-      return o ? ` <span class="gs-odds-line">— ${escapeHtml(teamName(g.home))} win ~${Math.round(o.home * 100)}%, a one-score game ~${
-        Math.round(o.close * 100)}%${o.high != null ? `, ${state.sport === "cfb" ? 56 : GS_HIGH_TOTAL}+ points ~${Math.round(o.high * 100)}%` : ""}</span>` : ""; })()}</div>` : ""}
-    ${scen.map((sc) => `<div class="gs-scn${sc.expected ? " is-expected" : ""}">
-      <div class="gs-scn-k">${escapeHtml(sc.name)}${(() => { const q = typeof scriptScenarioOdds === "function" ? scriptScenarioOdds(g, sc.m, sc.p) : null;
-        return q != null ? ` <span class="gs-odds">~${Math.round(q * 100)}%</span>` : ""; })()}${sc.expected ? ` <span class="gs-tag">expected</span>` : ""}
-        <span class="gs-n">${sc.picks.length === 1 ? "1 pick" : `${sc.picks.length} picks win together`}</span></div>
-      <div class="gs-picks">${sc.picks.map(chip).join("")}</div></div>`).join("")}
-    ${any.length ? `<div class="gs-scn"><div class="gs-scn-k">Fits any script</div>
-      <div class="gs-picks">${any.map(chip).join("")}</div></div>` : ""}
-    ${clashes.length ? `<div class="gs-clashes"><div class="gs-clash-k">${icon("warn", 14)} Pull against each other</div>
-      ${clashes.map((c) => `<p class="gs-clash">${scriptClashLine(c)}</p>`).join("")}</div>`
-      : `<p class="gs-ok">${icon("check", 14)} None of these need opposite games — they can share a parlay without working against each other.</p>`}
-  </div>`;
 }
 
 /* A TEAM'S NAME, WHEREVER A PAGE PRINTS ONE IN ITS HEADER, IS ITS TEAM

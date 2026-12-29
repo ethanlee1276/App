@@ -315,9 +315,7 @@ def test_every_door_shows_its_own_pick():
             r = rows.get(d["id"])
             assert r is not None, (name, d["id"], "a door that names no pick on the board")
             text = _minus(d["text"])
-            # The parlay-builder chips name a pick and its chance, not its price.
-            if "gs-chip" not in d.get("cls", ""):
-                assert _odds(_shown_odds(r)) in text, (name, d["id"], "price", text[:200])
+            assert _odds(_shown_odds(r)) in text, (name, d["id"], "price", text[:200])
             assert _pct(r["model_prob"]).search(text), (name, d["id"], "chance", text[:200])
             if r["line"] is not None:
                 assert str(r["line"]) in text, (name, d["id"], "number", text[:200])

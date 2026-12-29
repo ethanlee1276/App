@@ -65,6 +65,7 @@
    teams again in every line (2026-08-18, Ethan: "organize this game
    script page better and also include team logos next to the team
    names"). */
+.gs-card { display: grid; gap: 12px; padding: 16px; }
 .gs-match { display: flex; align-items: center; gap: 6px;
   font-size: var(--fs-lg); font-weight: 700; }
 

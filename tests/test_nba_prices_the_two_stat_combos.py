@@ -180,7 +180,11 @@ def test_every_reader_knows_the_three_by_name():
 def test_the_page_knows_them_and_reads_them_off_a_bet():
     app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
     assert '"pra",\n                      "pts_reb", "pts_ast", "reb_ast"];' in app
-    assert "|pts_reb|pts_ast|reb_ast)$/" in app
+    # What each kind of game does to them (29 December 2026; it was the page's game script that knew them by name).
+    from engine import scriptodds
+    for m in ("pts_reb", "pts_ast", "reb_ast"):
+        for who in ("starter", "role"):
+            assert (who, m) in scriptodds.STEPS["nba"] and (who, m) in scriptodds.STEPS["cbb"], (who, m)
     for js, needle in (("slip.js", 'pts_reb: "Pts + Reb"'), ("social.js", 'pts_reb: "P+R"')):
         assert needle in (ROOT / "web" / "js" / js).read_text(encoding="utf-8"), js
     i = app.index("const MB_PROP_WORDS = [")

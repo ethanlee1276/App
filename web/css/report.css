@@ -115,6 +115,14 @@
 .gr-heat-c.u2 { background: color-mix(in oklab, var(--good) 42%, var(--fill-subtle)); font-weight: 800; }
 .gr-heat-c.d1 { background: color-mix(in oklab, var(--bad) 20%, var(--fill-subtle)); }
 .gr-heat-c.d2 { background: color-mix(in oklab, var(--bad) 42%, var(--fill-subtle)); font-weight: 800; }
+/* The same grid over a game's Most Likely picks (kindsHTML): each stands under the kind of game it does best in, and
+   its name opens it. */
+.gr-heat-part { grid-column: 1 / -1; padding: 12px 0 3px; font-size: var(--fs-xs); font-weight: 700; color: var(--text-mute); }
+.gr-heat-open { min-width: 0; min-height: 34px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: inherit;
+  text-align: left; text-wrap: balance; cursor: pointer; text-decoration: underline; text-decoration-color: var(--text-mute);
+  text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.gr-heat-open:hover { text-decoration-color: currentColor; }
+.gr-kinds .gr-list { font-size: var(--fs-md); }
 /* A finished game: the kinds it turned out to be. */
 .gr-heat-s.was b { color: var(--brand-2); }
 .gr-heat-c.was { outline: 2px solid var(--brand-2); outline-offset: -2px; }

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 
 
@@ -40,8 +41,15 @@ def test_every_place_that_draws_a_spread_uses_it():
     det = (ROOT / "web" / "js" / "detail.js").read_text(encoding="utf-8")
     more = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
     assert APP.count("const fav = spreadFav(g);") == 2, "the live card and the rail's live cards"
-    assert 'const fav = g.favorite || (Number.isFinite(sp) && sp !== 0 ? (sp < 0 ? g.home : g.away) : "");' in APP, \
-        "the game script's read, the same rule written out (its tests run it on its own)"
+    # What each kind of game does to a game's picks: the engine says who is favoured now, by the same rule (29 December 2026;
+    # it was the game script's own line in app.js).
+    from engine import scriptodds
+    for spread, fav, dog in ((5.5, "MEM", "CHA"), (-2.5, "CHA", "MEM")):
+        g = {"away": "MEM", "home": "CHA", "spread": spread, "total": 224.5}
+        sh = scriptodds.shares("nba", g)
+        assert (sh["fav"], sh["dog"]) == (fav, dog)
+        said = scriptodds.head("nba", g, sh, scriptodds.columns("nba", sh))
+        assert (said["fav"], said["dog"]) == (fav, dog), "the grid's own columns"
     # The lines a finished game reads are its close (`gl`, app.js closedLine, step ADT), favoured by the same rule.
     assert "const gpFav = spreadFav(gl);" in det, "the game page's lines table"
     assert "`<span class=\"chip\">${escapeHtml(teamName(spreadFav(gl)))} −${Math.abs(gl.spread).toFixed(1)}</span>`" in det

@@ -71,7 +71,7 @@ def test_the_board_quotes_the_sim_games_and_nothing_where_they_have_not_played()
     assert src.index("drivesim.journal(_sim_recs)") < src.index("_report_sims(result.get(\"games\"), \"nfl\")")
     # a member's alone, as the drive simulator's numbers were (engine/gate: games[].sim on the NFL board)
     from engine import gate
-    assert gate.ROW_PAID_KEYS_BY_FILE["recommendations.json"] == ("games", ("sim",))
+    assert gate.ROW_PAID_KEYS_BY_FILE["recommendations.json"] == ("games", ("sim", "kinds"))
 
 
 def _report(sim):
@@ -151,7 +151,7 @@ def test_every_build_quotes_them_before_its_reports_and_keeps_them_a_members():
     from engine import gate
     for name in ("recommendations.json", "cfb.json", "nba.json", "wnba.json", "cbb.json", "nhl.json",
                  "mlb_recommendations.json"):
-        assert gate.ROW_PAID_KEYS_BY_FILE[name] == ("games", ("sim",)), name
+        assert gate.ROW_PAID_KEYS_BY_FILE[name] == ("games", ("sim", "kinds")), name
     public = gate.redact({"games": [{"home": "BOS", "away": "MIA", "sim": SB.report_sim(_hoops_doc(), "nba")}]},
                          "nba.json")
     assert public["games"] == [{"home": "BOS", "away": "MIA"}], public

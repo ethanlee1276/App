@@ -6405,25 +6405,6 @@ def _parlays_from_picks(c: Ctx, built: dict) -> None:
             pass
 
 
-#: A FOLDED SECTION'S ANSWER, SAID BESIDE ITS TITLE (20 November 2026; Ethan:
-#: "go through the game report page and make any additions ... anything that
-#: would help"). The report reads with our picks and the short version open
-#: and every other section folded to its title (js/report.js OPEN_SECTIONS):
-#: the titles are its contents. A title says what a section is about, not what
-#: it found, so "Who we think wins" kept its answer a tap away. Where a
-#: section's finding fits in a few words the title now carries it ("Who we
-#: think wins · Lions 60%", "The market · DET by 3 at home, total 52.5",
-#: "Injuries and availability · 2 listed, 1 out"), read off the section's own
-#: blocks: every league's report says them (`finish`), and a hint cannot
-#: disagree with the section under it. The page hides it once the fold is open.
-#: What the tables were measured on, said under the grid.
-KIND_FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 of this season's own picks",
-             "cfb": "Measured on ten seasons of NFL games: college football's own are not measured yet",
-             "nba": "Measured on five NBA seasons, then checked on 12,442 of this season's own picks",
-             "cbb": "Measured on the 1,398 college games played so far this season",
-             "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks"}
-
-
 def sec_kinds(c: Ctx, sections: list) -> dict | None:
     """HOW EACH PICK HOLDS UP (29 December 2026, engine/scriptodds; the owner's own research on NYG at DET, whose legs
     each said what kills them: "use this example as a way to learn and build and grow and do better for our game
@@ -6452,53 +6433,8 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
                 rows.append((str(it.get("pick") or ""), float(it["chance"]), K.cells(got)))
     if not rows:
         return None
-    n, usual = len(rows), [i for i, x in enumerate(cols) if x["share"] >= K.RARE] or list(range(len(cols)))
-
-    def ends(cells: list) -> tuple:
-        """The kinds of game it does worst and best in, by their columns."""
-        return min(usual, key=lambda i: cells[i]), max(usual, key=lambda i: cells[i])
-
-    def then(i: int) -> str:
-        """"in a low-scoring game", "with DET winning by 15 or more"."""
-        w = cols[i]["words"]
-        return f"in {w}" if w.startswith("a ") else f"with {w}"
-
-    def swing(cells: list) -> str:
-        lo, hi = ends(cells)
-        return f"{_pct(cells[hi])} {then(hi)}, {_pct(cells[lo])} {then(lo)}"
-    # WHAT THEY SHARE FIRST: the one kind of game that takes something off most of the card. Our three picks on NYG at
-    # DET all wanted points, on four tickets of five, and the report never said so (17-10, all of them lost).
-    lines, hint = [], "no one danger"
-    if n > 1:
-        hurt = {i: [r for r in rows if K.falls(r[2][i], r[1])] for i in usual}
-        # The kind that hurts the most of them; between two that hurt as many, the one that costs more over a season.
-        worst = max(usual, key=lambda i: (len(hurt[i]), cols[i]["share"] * sum(r[1] - r[2][i] for r in hurt[i])))
-        k = len(hurt[worst])
-        if k > 1 and k * 2 > n:
-            off = sum(r[1] - r[2][worst] for r in hurt[worst]) / k
-            hint = f"the danger: {cols[worst]['words']}"
-            lines.append(f"The danger: {cols[worst]['words']}. {'Both' if k == n == 2 else f'All {k}' if k == n else f'{k} of the {n}'} "
-                         f"picks land less often then, by about {max(1, round(100 * off))} in 100, and it happens about "
-                         f"{_pct(cols[worst]['share'])} of the time")
-        else:
-            lines.append("No one danger: what hurts one pick here leaves most of the others alone")
-        calm = min(rows, key=lambda r: r[1] - min(r[2][i] for i in usual))
-        lines.append(f"Holds up best: {calm[0]}, never under {_pct(min(calm[2][i] for i in usual))} in any of them")
-        wild = max(rows, key=lambda r: max(r[2][i] for i in usual) - min(r[2][i] for i in usual))
-        if wild is not calm:
-            lines.append(f"Swings the most: {wild[0]}, {swing(wild[2])}")
-    else:
-        lines.append(f"{rows[0][0]}: {swing(rows[0][2])}")
-        hint = f"worst {then(ends(rows[0][2])[0])}" if K.falls(min(rows[0][2][i] for i in usual), rows[0][1]) else ""
-    m, total = len(sh["margin"]), _f(c.g.get("total"))
-    cut = K.TOTAL_CUT.get(c.sport)
-    heat = {"groups": [[sh["fav"], m // 2], [sh["dog"], m // 2], [cols[m]["group"], len(cols) - m]],
-            "sub": [x["short"] for x in cols], "often": [round(x["share"], 3) for x in cols],
-            "fav": sh["fav"], "dog": sh["dog"],
-            # Where the kinds part, so a finished game's page can mark the one it was (js/report.js heatWas).
-            "cuts": list(K.MARGIN_CUTS[c.sport]),
-            "low": K.GOALS_LOW if cut is None else total - cut if total is not None else None,
-            "high": K.GOALS_HIGH if cut is None else total + cut if total is not None else None}
+    lines, hint = K.lines(rows, cols)
+    m, cut, head = len(sh["margin"]), K.TOTAL_CUT.get(c.sport), K.head(c.sport, c.g, sh, cols)
     heads = [f"{x['group']} {x['short']}" if i < m or cut is None else f"{x['short']}-scoring" for i, x in enumerate(cols)]
 
     def grid(title: str, first: str, rs: list, **more) -> dict:
@@ -6506,13 +6442,9 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
         ``said``, a line a row, in place of ten columns."""
         return {"type": "table", "sport": c.sport, "title": title, "head": [first, "Our chance"] + heads,
                 "rows": [[name, _pct(p)] + [_pct(v) for v in cells] for name, p, cells in rs],
-                "heat": dict(heat, tone=[[K.tone(v, p) for v in cells] for _name, p, cells in rs],
-                             said=[f"{name}, {_pct(p)}: {swing(cells)}" for name, p, cells in rs]), **more}
-    note = ". ".join(x for x in (
-        "How often each lands in each kind of game, and under each heading how often that game happens here",
-        f"Low-scoring is {cut} points or more under the total, high-scoring {cut} or more over" if cut else "",
-        KIND_FROM.get(c.sport)) if x) + "."
-    blocks = [_list(lines), grid("", "Pick", rows, note=note)]
+                "heat": dict(head, tone=[[K.tone(v, p) for v in cells] for _name, p, cells in rs],
+                             said=[f"{name}, {_pct(p)}: {K.swing(cells, cols)}" for name, p, cells in rs]), **more}
+    blocks = [_list(lines), grid("", "Pick", rows, note=K.note(c.sport))]
     parlays = [(str(t.get("title") or ""), float(t.get("joint") or 0), t["kinds"])
                for s in sections if s.get("key") == "parlays" for b in s.get("blocks") or []
                if isinstance(b, dict) and b.get("type") == "parlays"
@@ -6539,6 +6471,17 @@ def with_kinds(c: Ctx, sections: list) -> list:
         return sections
 
 
+#: A FOLDED SECTION'S ANSWER, SAID BESIDE ITS TITLE (20 November 2026; Ethan:
+#: "go through the game report page and make any additions ... anything that
+#: would help"). The report reads with our picks and the short version open
+#: and every other section folded to its title (js/report.js OPEN_SECTIONS):
+#: the titles are its contents. A title says what a section is about, not what
+#: it found, so "Who we think wins" kept its answer a tap away. Where a
+#: section's finding fits in a few words the title now carries it ("Who we
+#: think wins · Lions 60%", "The market · DET by 3 at home, total 52.5",
+#: "Injuries and availability · 2 listed, 1 out"), read off the section's own
+#: blocks: every league's report says them (`finish`), and a hint cannot
+#: disagree with the section under it. The page hides it once the fold is open.
 def section_hint(c: Ctx, s: dict) -> str:
     key, blocks = s.get("key"), [b for b in s.get("blocks") or [] if isinstance(b, dict)]
     if key == "verdict":

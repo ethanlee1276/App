@@ -15,9 +15,10 @@ receiver's yards read the defence's PASSING yards allowed) as in the
 number and the receiver-only stats as shown, at any rank; the pick page
 sorts the facts for THIS side, so an under lists a soft-to-receivers
 defence under "works against it", marked shown-not-counted, and says why
-the pick still stands; a close spread with a high total reads as a
-back-and-forth game that backs a catch over and works against its under;
-the corners he will see come with the yards each has allowed.
+the pick still stands; what each kind of game does to the pick is the
+engine's measured numbers in a line of its own, never one of these facts
+(29 December 2026; tests/test_game_scripts.py); the corners he will see
+come with the yards each has allowed.
 
 Run directly: `python3 tests/test_a_pick_tells_its_case.py`
 """
@@ -94,11 +95,8 @@ def test_the_page_sorts_the_case_for_the_under_and_says_why_it_stands():
     node = shutil.which("node")
     if not node:
         return
-    src = _js(["caseHighTotal", "caseLowTotal", "scriptExpected", "caseScriptFact", "pickCase", "pickCaseHTML",
-               "cornerSpot", "listingSaid"],
-              ["MINUS", "WHY_SCORER", "GS_HIGH_TOTAL", "GS_CATCH", "GS_PASS", "GS_RUSH", "CORNER_SPOT_WORDS",
-               "LISTING_SAID"])
-    src = src.replace("const CASE_CLOSE_SPREAD", "var CASE_CLOSE_SPREAD")
+    src = _js(["pickCase", "pickCaseHTML", "cornerSpot", "listingSaid"],
+              ["MINUS", "WHY_SCORER", "CORNER_SPOT_WORDS", "LISTING_SAID"])
     facts = _facts()
     game = {"home": "JAX", "away": "CIN", "spread": 2.5, "favorite": "CIN", "total": 49.5,
             "scan": {"coverage": {"JAX": {"corners": [
@@ -108,8 +106,7 @@ def test_the_page_sorts_the_case_for_the_under_and_says_why_it_stands():
              "market_label": "Receiving yards", "side": "UNDER", "line": 84.5, "projection": 74.2,
              "position": "WR", "logs": [{"value": v} for v in (61, 92, 70, 55, 101, 66)]}
     read = {"pos": "WR", "facts": facts, "usage": CHASE_USAGE}
-    prog = (src + "\nvar CASE_CLOSE_SPREAD = 3.5, CASE_WIDE_SPREAD = 6.5;"
-            "\nconst state = {sport: 'nfl'};"
+    prog = (src + "\nconst state = {sport: 'nfl'};"
             "\nconst escapeHtml = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');"
             "\nconst teamName = (t) => ({CIN: 'Bengals', JAX: 'Jaguars'})[t] || t;"
             "\nconst wholePct = (p) => Math.round(p * 100) + '%';"
@@ -129,7 +126,9 @@ def test_the_page_sorts_the_case_for_the_under_and_says_why_it_stands():
     assert any("passing yards" in t for t in sorted_["for"]), "the stingy pass defence backs the under"
     shown = [t for t, inn in sorted_["against"] if not inn]
     assert any("receiving yards to wide receivers" in t for t in shown), sorted_
-    assert any("back-and-forth" in t for t, _ in sorted_["against"]), "a close, high total works against a catch under"
+    # A close spread with a high total "fed the passing game of both sides" here until 29 December 2026: a rule of thumb.
+    # What each kind of game does to a pick is measured, and said once, in its own line (scriptWhyItem).
+    assert not any("game script" in t.lower() or "back-and-forth" in t for t, _ in sorted_["against"]), sorted_
     assert "The case for the under 84.5" in html and "Works against it" in html
     assert "shown — not in our number" in html and "in our number" in html
     assert "pull the other way" in html or "pulls the other way" in html, "the verdict says why it still stands"
@@ -138,13 +137,11 @@ def test_the_page_sorts_the_case_for_the_under_and_says_why_it_stands():
     assert "<b>Tyson Campbell</b> left cornerback" in html and "<span>98.1</span>" in html, html
     assert "LCB" not in html and "158.3 is perfect" in html
     assert "this is worth" in html and "take it past" in html, "the fair price and the worst one to take"
-    assert "back-and-forth" in over_for, "the same script backs the over"
+    assert "back-and-forth" not in over_for and "receiving yards to wide receivers" in over_for, "the same facts, sorted for the over"
 
 
-def test_the_game_script_names_a_back_and_forth_game():
+def test_the_pick_page_leads_with_the_case():
     app = app_js()
-    assert "Close · back-and-forth, high-scoring" in app
-    assert "a close, back-and-forth game" in app
     fn = app[app.index("function whyLikelyHTML("):]
     fn = fn[:fn.index("\nfunction ", 10)]
     assert "pickCaseHTML(rr, lk, x," in fn and "whySectionHTML(items, p, board, caseHTML)" in fn, \
@@ -222,26 +219,17 @@ def test_a_teammate_out_and_a_questionable_corner_reach_the_case():
     assert "Montaric Brown" in kinds["watch"]["text"] and kinds["watch"]["sign"] == 0
 
 
-def test_each_game_script_carries_how_likely_it_is():
-    # The breakdowns' "Cincinnati controls the game ~45%, close game ~25%":
-    # from the posted spread and total, 13.5 points of spread on each.
-    node = shutil.which("node")
-    if not node:
-        return
-    src = _js(["scriptExpected", "gsPhi", "scriptOdds", "scriptScenarioOdds"],
-              ["GS_HIGH_TOTAL", "GS_SD"]).replace("const CASE_CLOSE_SPREAD", "var CASE_CLOSE_SPREAD")
-    prog = (src + "\nvar CASE_CLOSE_SPREAD = 3.5;\nconst state = {sport: 'nfl'};"
-            "\nconst g = {home: 'CIN', away: 'JAX', spread: -2.5, favorite: 'CIN', total: 51.5};"
-            "\nconst o = scriptOdds(g);"
-            "\nconsole.log(JSON.stringify([o.home, o.close, o.high, scriptScenarioOdds(g, 1, 1), scriptScenarioOdds(g, 0, 1)]));")
-    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
-        fh.write(prog)
-    out = subprocess.run([node, fh.name], capture_output=True, text=True, timeout=30)
-    os.unlink(fh.name)
-    assert out.returncode == 0, out.stderr
-    home, close, high, cin_high, shoot = json.loads(out.stdout)
-    assert abs(home - 0.573) < 0.01 and abs(close - 0.389) < 0.01 and abs(high - 0.630) < 0.01
-    assert abs(cin_high - home * high) < 1e-9 and abs(shoot - close * high) < 1e-9
+def test_how_likely_each_kind_of_game_is_comes_with_the_board():
+    """The breakdowns' "Cincinnati controls the game ~45%, close game ~25%". Worked out in the page from a plain bell curve
+    until 29 December 2026; now from ten seasons of final margins by spread (engine/scriptodds.shares), on the board."""
+    from engine import scriptodds
+    g = {"home": "CIN", "away": "JAX", "spread": -2.5, "favorite": "CIN", "total": 51.5}
+    said = scriptodds.could("nfl", scriptodds.shares("nfl", g))
+    got = [int(x) for x in re.findall(r"(\d+)%", said)]
+    assert re.match(r"How this game could go: CIN by 8 or more \d+%, a one-score game \d+%, JAX by 8 or more \d+%; "
+                    r"low-scoring \d+%, high-scoring \d+%$", said), said
+    assert abs(sum(got[:3]) - 100) <= 1 and got[1] > got[0] > got[2], (said, "a 2.5-point game is a close one first")
+
 
 def test_a_scorer_case_opens_with_his_red_zone_role():
     """Every touchdown scan starts a scorer at "6 red-zone carries, 3 inside
@@ -250,9 +238,7 @@ def test_a_scorer_case_opens_with_his_red_zone_role():
     node = shutil.which("node")
     if not node:
         return
-    src = _js(["caseHighTotal", "caseLowTotal", "scriptExpected", "caseScriptFact", "pickCase"],
-              ["MINUS", "WHY_SCORER", "GS_HIGH_TOTAL", "GS_CATCH", "GS_PASS", "GS_RUSH"])
-    src = src.replace("const CASE_CLOSE_SPREAD", "var CASE_CLOSE_SPREAD")
+    src = _js(["pickCase"], ["MINUS", "WHY_SCORER"])
     brown = {"player": "Chase Brown", "team": "CIN", "opponent": "JAX", "market": "anytime_td",
              "side": "YES", "position": "RB", "rz_chances": 2.1,
              "goal_line": {"games": 3, "rz_car": 6, "i5_car": 3, "rz_tgt": 1, "i10_tgt": 0},
@@ -260,8 +246,7 @@ def test_a_scorer_case_opens_with_his_red_zone_role():
     quiet = {**brown, "player": "Depth Receiver", "position": "WR",
              "goal_line": {"games": 3, "rz_car": 0, "i5_car": 0, "rz_tgt": 0, "i10_tgt": 0},
              "goal_line_text": "No red-zone touches in his last 3 games", "rz_chances": 0}
-    prog = (src + "\nvar CASE_CLOSE_SPREAD = 3.5, CASE_WIDE_SPREAD = 6.5;"
-            "\nconst state = {sport: 'nfl'};"
+    prog = (src + "\nconst state = {sport: 'nfl'};"
             "\nconst teamName = (t) => t;"
             f"\nconst a = pickCase({json.dumps(brown)}, null, null, null);"
             f"\nconst b = pickCase({json.dumps(quiet)}, null, null, null);"

@@ -411,6 +411,103 @@ def hurts_words(chances: list, base: float, cols: list) -> str:
     return f"What hurts it most: {a['words']} ({_pc(lo)} then). Its best game: {best} ({_pc(hi)})"
 
 
+# --- a card of picks ------------------------------------------------------------------------------
+
+#: Where each league's numbers come from, under every grid of them.
+FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 of this season's own picks",
+        "cfb": "Measured on ten seasons of NFL games: college football's own are not measured yet",
+        "nba": "Measured on five NBA seasons, then checked on 12,442 of this season's own picks",
+        "cbb": "Measured on the 1,398 college games played so far this season",
+        "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks"}
+
+
+def then(w: str) -> str:
+    """"in a low-scoring game", "with DET winning by 15 or more"."""
+    return f"in {w}" if w.startswith("a ") else f"with {w}"
+
+
+def usual(cols: list) -> list:
+    """The columns worth naming a worst and a best from: the kinds that happen here at all."""
+    return [i for i, x in enumerate(cols) if x["share"] >= RARE] or list(range(len(cols)))
+
+
+def swing(cells_: list, cols: list) -> str:
+    """"78% with DET winning by 15 or more, 49% in a low-scoring game"."""
+    keep = usual(cols)
+    lo, hi = min(keep, key=lambda i: cells_[i]), max(keep, key=lambda i: cells_[i])
+    return f"{_pc(cells_[hi])} {then(cols[hi]['words'])}, {_pc(cells_[lo])} {then(cols[lo]['words'])}"
+
+
+def lines(rows: list, cols: list) -> tuple:
+    """What a card of picks shares, in sentences, and the same in a few words: ``rows`` are (the pick in words, its
+    chance, its ``cells``). First the one kind of game that takes something off most of them: our three picks on NYG at DET
+    all wanted points, on four tickets of five, and the report never said so (17-10, all of them lost)."""
+    n, keep = len(rows), usual(cols)
+    if not n:
+        return [], ""
+    if n == 1:
+        name, p, got = rows[0]
+        lo = min(keep, key=lambda i: got[i])
+        return ([f"{name}: {swing(got, cols)}"],
+                f"worst {then(cols[lo]['words'])}" if falls(got[lo], p) else "")
+    out, hint = [], "no one danger"
+    hurt = {i: [r for r in rows if falls(r[2][i], r[1])] for i in keep}
+    # The kind that hurts the most of them; between two that hurt as many, the one that costs more over a season.
+    worst = max(keep, key=lambda i: (len(hurt[i]), cols[i]["share"] * sum(r[1] - r[2][i] for r in hurt[i])))
+    k = len(hurt[worst])
+    if k > 1 and k * 2 > n:
+        off = sum(r[1] - r[2][worst] for r in hurt[worst]) / k
+        hint = f"the danger: {cols[worst]['words']}"
+        out.append(f"The danger: {cols[worst]['words']}. {'Both' if k == n == 2 else f'All {k}' if k == n else f'{k} of the {n}'} "
+                   f"picks land less often then, by about {max(1, round(100 * off))} in 100, and it happens about "
+                   f"{_pc(cols[worst]['share'])} of the time")
+    else:
+        out.append("No one danger: what hurts one pick here leaves most of the others alone")
+    calm = min(rows, key=lambda r: r[1] - min(r[2][i] for i in keep))
+    out.append(f"Holds up best: {calm[0]}, never under {_pc(min(calm[2][i] for i in keep))} in any of them")
+    wild = max(rows, key=lambda r: max(r[2][i] for i in keep) - min(r[2][i] for i in keep))
+    if wild is not calm:
+        out.append(f"Swings the most: {wild[0]}, {swing(wild[2], cols)}")
+    return out, hint
+
+
+def head(sport, game: dict, sh: dict, cols: list) -> dict:
+    """A grid's own half (js/report.js heatHTML): whose wins each part is about, what each column is, how often that kind
+    of game happens here, and where the kinds part, so that a finished game's page can mark the one it was (heatWas)."""
+    sport, m = str(sport or "").lower(), len(sh["margin"])
+    total, cut = _f((game or {}).get("total")), TOTAL_CUT.get(sport)
+    return {"groups": [[sh["fav"], m // 2], [sh["dog"], m // 2], [cols[m]["group"], len(cols) - m]],
+            "sub": [x["short"] for x in cols], "often": [round(x["share"], 3) for x in cols],
+            "fav": sh["fav"], "dog": sh["dog"], "cuts": list(MARGIN_CUTS[sport]),
+            "low": GOALS_LOW if cut is None else total - cut if total is not None else None,
+            "high": GOALS_HIGH if cut is None else total + cut if total is not None else None}
+
+
+#: What a game that stays close is called in each league: its last column of the favorite's wins and first of the underdog's.
+CLOSE = {"nfl": "a one-score game", "cfb": "a one-score game", "nba": "a game decided by 7 or fewer",
+         "cbb": "a game decided by 7 or fewer", "nhl": "a game decided by 1 or 2"}
+
+
+def could(sport, sh: dict) -> str:
+    """"How this game could go: DET by 8 or more 49%, a one-score game 37%, NYG by 8 or more 14%; low-scoring 22%,
+    high-scoring 23%". The owner, 4 October 2026: "we never show if it could be a back and forth game"."""
+    sport = str(sport or "").lower()
+    m, k, cut, t = sh["margin"], len(sh["margin"]) // 2, MARGIN_CUTS[sport][-2], sh["total"]
+    low, high = (f"{GOALS_LOW} goals or fewer", f"{GOALS_HIGH} or more") if sport == "nhl" else ("low-scoring", "high-scoring")
+    return (f"How this game could go: {sh['fav']} by {cut} or more {_pc(sum(m[:k - 1]))}, {CLOSE[sport]} {_pc(m[k - 1] + m[k])}, "
+            f"{sh['dog']} by {cut} or more {_pc(sum(m[k + 1:]))}; {low} {_pc(t[0])}, {high} {_pc(t[2])}")
+
+
+def note(sport) -> str:
+    """What the numbers under a grid are, in a line."""
+    sport = str(sport or "").lower()
+    cut = TOTAL_CUT.get(sport)
+    return ". ".join(x for x in (
+        "How often each lands in each kind of game, and under each heading how often that game happens here",
+        f"Low-scoring is {cut} points or more under the total, high-scoring {cut} or more over" if cut else "",
+        FROM.get(sport)) if x) + "."
+
+
 # --- on the board's tickets -----------------------------------------------------------------------
 
 #: A game's lists of parlays (gameparlays.LOCK_KINDS).
@@ -459,6 +556,75 @@ def attach(x: dict | None, sport, board: dict | None) -> int:
                     print(f"  ⚠️ a parlay's kinds of game not read ({type(exc).__name__}: {exc})")
                     t["kinds"] = {}
             n += bool(t.get("kinds"))
+    return n
+
+
+def _whole(p: float) -> int:
+    """A chance as the pages print it (Math.round), so a cell that does not move reads as the pick's own number."""
+    return int(100.0 * p + 0.5)
+
+
+def stamp(board: dict | None, sport) -> int:
+    """WHAT EACH KIND OF GAME DOES TO THE PICKS OUTSIDE A REPORT (29 December 2026): the Most Likely list, the NFL's one
+    board and the Edge board's own picks, for the grid on the Most Likely page and a game's page and the line on a pick's
+    own page. Those pages went by a rule of thumb ("a trailing team throws more, so a catch over needs his side behind; the
+    game that cashes one is the game that sinks the other") and ten seasons say otherwise: men on a side beaten by 15 or
+    more pass their usual receiving line in 31% of games, 40% in all, and two picks that lean the same way land together no
+    more often than chance.
+
+    On each game not begun, ``kinds``: the grid's `head` and its columns in words, how the game `could` go, and what its Most
+    Likely picks share (`lines`). On each pick
+    ``kinds``: ``{"p": [whole percents, a column each], "t": [how each is coloured]}``. ``kinds_note``: what they are. All
+    of a member's (gate). Shown, never chosen by. Once for every board (gate.publish, which says so when it fails); how many picks."""
+    b, n = board if isinstance(board, dict) else {}, 0
+    sport = str(sport or "").lower()
+    if sport not in SPORTS or not b.get("games"):
+        return 0
+    if not on():
+        return 0
+    import datetime as _dt
+
+    from .gameparlays import pick_words
+    from .reportkeep import started
+    now, roles, read = _dt.datetime.now(_dt.timezone.utc).isoformat(), minutes_of(b), {}
+    for g in b["games"]:
+        sh = shares(sport, g) if isinstance(g, dict) and not started(g, now) else None
+        if sh:
+            read[frozenset((g["home"], g["away"]))] = (g, sh, columns(sport, sh), [])
+
+    def one(r, listed: bool) -> bool:
+        if not isinstance(r, dict) or r.get("kind") == "game" or r.get("started"):
+            return False
+        found = read.get(frozenset((r.get("home"), r.get("away")))) or read.get(frozenset((r.get("team"), r.get("opponent"))))
+        p = _f(r.get("model_prob") if listed or r.get("hit_prob") is None else r.get("hit_prob"))
+        if not found or p is None:
+            return False
+        _g, sh, _cols, rows = found
+        got = pick(sport, with_role(r, roles), p, sh)
+        if not got:
+            return False
+        c = cells(got)
+        r["kinds"] = {"p": [_whole(v) for v in c], "t": [tone(v, p) for v in c]}
+        # The list's own picks, less one whose chance has since dropped (app.js likelyDropped): what the page shows.
+        if listed and not (r.get("locked") and p < 0.55):
+            rows.append((pick_words(r), p, c))
+        return True
+
+    def key(r) -> tuple:
+        return tuple(str((r or {}).get(k) or "").lower() for k in ("player", "market", "side", "line"))
+    mine = [r for r in b.get("most_likely") or [] if isinstance(r, dict)]
+    n += sum(one(r, True) for r in mine)
+    # A pick's page finds its row on the list first (app.js findLikelyProp), so the one board's own copy needs none.
+    have = {key(r) for r in mine if r.get("kinds")}
+    n += sum(one(r, False) for r in (b.get("likely_board") or {}).get("rows") or []
+             if isinstance(r, dict) and key(r) not in have)
+    n += sum(one(r, False) for r in b.get("recommendations") or [] if isinstance(r, dict) and r.get("recommended"))
+    for g, sh, cols, rows in read.values():
+        said, hint = lines(rows, cols) if len(rows) > 1 else ([], "")
+        g["kinds"] = {**head(sport, g, sh, cols), "words": [x["words"] for x in cols], "close": CLOSE[sport],
+                      "lines": [could(sport, sh)] + said, "hint": hint}
+    if n:
+        b["kinds_note"] = note(sport)
     return n
 
 

@@ -1887,7 +1887,7 @@ def _game_of(leg: dict, games: list) -> dict | None:
     return mine[0] if mine else None
 
 
-# --- the game script (js/app.js scriptNeed, the board's own view) --------------------------
+# --- the game script (what a leg leans on; the pages show engine/scriptodds' measured numbers) ---------
 _RUSH = ("rush_yds", "rush_att", "carries", "rush_attempts", "rush_rec_yds")
 _CATCH = ("receptions", "rec_yds", "targets")
 _PASS = ("pass_yds", "pass_att", "pass_cmp", "completions", "pass_td", "pass_tds", "pass_rush_yds")
@@ -1902,9 +1902,13 @@ _HOOP = ("pts", "points", "reb", "rebounds", "ast", "assists", "fg3m", "threes",
 def script_need(leg: dict, game: dict | None) -> dict:
     """What a leg needs from the game: ``margin`` +1 the home side ahead,
     −1 the away side; ``points`` +1 a high-scoring game, −1 a low one; 0
-    no lean — and why, in words. The page's game-script view
-    (js/app.js scriptNeed) in Python, so a ticket never carries two legs
-    the board itself would call a clash. One reading of ours: a
+    no lean — and why, in words. It was the page's own rule of thumb
+    (js/app.js scriptNeed) in Python; the page's went on 29 December 2026
+    for the measured numbers (engine/scriptodds), and one line of it is
+    known to be wrong: a catch does not want his side behind (receivers of
+    a side beaten by 15 or more pass their usual in 31% of games, 40% in
+    all). It stands here because `choose` picks tickets by it, and a
+    change to which tickets post is the owner's to say. One reading of ours: a
     quarterback's rushing yards lean nowhere — he scrambles when his team
     trails and when he is blitzed (Ethan's reports: "Daniels' rushing holds
     in A, B and C")."""

@@ -70,13 +70,22 @@ def test_a_likelihood_game_row_is_read_as_a_game_row_not_a_player():
     """2026-09-02: the likelihood board began carrying game rows, and
     they DO have a `player` — the pick label, "DET ML". Every
     `r.player ? prop : game` branch would have filed one as a player
-    prop and stored a leg naming a player who does not exist. The test
-    is `kind`, asked once, in a helper the three call sites share."""
-    assert "const isGameRow = (r) =>" in APP
-    i = APP.index("const isGameRow = (r) =>")
-    assert 'r.kind === "game"' in APP[i:i + 200]
-    # The cards still ask it (the slip that owned it left, 2026-10-31).
-    assert APP.count("isGameRow(r)") >= 2, "nothing asks the helper: is it dead, or did a branch go back to r.player?"
+    prop and stored a leg naming a player who does not exist. The maker's
+    own `kind` is the test. The page's helper for it left with its last
+    two askers (the slip on 2026-10-31, the page's own game script on
+    2026-12-29): what sorts a game's picks now is the engine's, and it
+    asks `kind`."""
+    from engine import scriptodds
+    game = {"away": "NYG", "home": "DET", "spread": -7.0, "total": 50.5, "date": "2099-01-04", "commence_time": "2099-01-05T01:15:00Z"}
+    ml = {"kind": "game", "player": "DET ML", "team": "DET", "opponent": "NYG", "home": "DET", "away": "NYG",
+          "market": "moneyline", "side": "", "line": None, "model_prob": 0.7, "odds": -240}
+    man = {"player": "Jahmyr Gibbs", "team": "DET", "opponent": "NYG", "home": "DET", "away": "NYG", "position": "RB",
+           "market": "rush_yds", "side": "Over", "line": 89.5, "model_prob": 0.7, "odds": -200}
+    board = {"games": [game], "most_likely": [dict(ml), man]}
+    assert scriptodds.stamp(board, "nfl") == 1, "the man, not the club's win"
+    assert "kinds" not in board["most_likely"][0] and board["most_likely"][1]["kinds"]
+    assert "DET ML" not in " ".join(board["games"][0]["kinds"]["lines"])
+    assert "isGameRow" not in APP, "dead, and gone"
 
 
 def test_the_slip_finds_a_row_the_edge_board_never_published():
