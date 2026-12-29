@@ -244,6 +244,11 @@ RATE_TRACK_PER_MIN = 6
 #: reload or a league switch a few more. Its own bucket, so a stranger
 #: walking league ids cannot turn the read limit into Sleeper's problem.
 RATE_SEASON_PER_MIN = 6
+#: The league desk works out every trade in the league on each open (0.6 s of the one processor for twelve teams of
+#: sixteen, more for deep rosters), and had only the 300 reads a minute (29 December 2026). A reader opens it once, a
+#: reload or a league switch a few more. The Live tab's once-a-minute look at a Sleeper matchup trades nothing and is
+#: not counted.
+RATE_DESK_PER_MIN = 20
 #: A past game's page (/api/game, engine/gamearchive): every game not yet
 #: kept is a read of the league's feed, so the door has a ceiling per
 #: reader — a team's schedule tapped through at a reader's pace — and one
@@ -3028,6 +3033,9 @@ class Handler(BaseHTTPRequestHandler):
         platform = (query.get("platform") or ["sleeper"])[0].strip().lower()
         if platform not in ("sleeper", "espn", "yahoo"):
             return self._send(400, b'{"error":"unknown platform"}', ".json")
+        if (platform != "sleeper" or (query.get("live") or [""])[0] != "1") \
+                and self._rate_limited(RATE_DESK_PER_MIN, "leaguedesk"):
+            return None
         # THE ID CHECK IS PER PLATFORM. `\d{1,25}` is right for Sleeper
         # and ESPN and rejects every Yahoo league key ever issued — they
         # look like `461.l.1234567`, and a shared regex would have made
@@ -7543,6 +7551,8 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
             return self._send(400, b'{"error":"unknown sport"}', ".json")
         if not name.strip():
             return self._send(400, b'{"error":"team is required"}', ".json")
+        if only not in ("", "schedule"):                    # any other word made the whole page and kept none of it
+            return self._send(400, b'{"error":"only is schedule"}', ".json")
         if only:
             # One season's schedule (the Schedule tab's chips): small, never kept.
             answer, mine = self._made(("team", sport, name.strip().lower(), opp.strip().lower(), only, season),
