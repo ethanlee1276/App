@@ -100,6 +100,9 @@ def test_each_check_has_its_own_words():
                    "runs less."), dog
     tough = dict(T.SCAN, units={"WAS": {"def": {"passing": {"rank": 2}, "rushing": {"rank": 3}}}})
     assert why(thin, game=T._game(scan=tough)).endswith("a parlay asks for 4. WAS\u2019s run defense ranks 3rd of 32."), why(thin, game=T._game(scan=tough))
+    # Tenth of 32 is a strong one; eleventh is not, and neither is a middling one (18th), which earns him no points either.
+    at = lambda n: why(thin, game=T._game(scan=dict(T.SCAN, units={"WAS": {"def": {"passing": {"rank": 2}, "rushing": {"rank": n}}}})))   # noqa: E731
+    assert at(10).endswith("WAS\u2019s run defense ranks 10th of 32.") and "ranks" not in at(11) + at(18), (at(10), at(11), at(18))
     # A soft defence (22nd) is no reason against him, and neither is one we have no rank for.
     assert why(thin) == "3 of 13 points on our touchdown checks, and a parlay asks for 4.", why(thin)
     assert why(thin, game=T._game(scan=dict(T.SCAN, units={}))).endswith("a parlay asks for 4.")
@@ -110,7 +113,40 @@ def test_each_check_has_its_own_words():
     # The bars said are the ones that decide.
     from engine.matchpicks import RED_ZONE_CHANCES
     assert f"ask for {min(RED_ZONE_CHANCES):g}." in why(dict(thin, td={"rz_chances": .3, "implied_total": 17.0}))
+    near, far = (why(dict(thin, td={"rz_chances": n, "implied_total": 17.0})) for n in (.87, .84))
+    assert near.startswith("Just under 0.9 chances") and far.startswith("About 0.8 chances") and min(RED_ZONE_CHANCES) == .9, (near, far)
     assert GP.research(leg(thin), dict(thin, td={"rz_chances": min(RED_ZONE_CHANCES), "implied_total": 17.0}), g, "nfl")["red_zone"]
+
+
+def test_where_a_stand_in_rides_he_is_measured_against_the_men_who_do_and_not_a_bar_we_did_not_hold():
+    T = __import__("test_touchdown_pairs_come_from_our_research")
+    leg = lambda x, p=.4: {"player": x["player"], "team": x["team"], "opponent": x["opp"], "p": p}                      # noqa: E731
+    why = lambda x, p, used, game=None: F.scorer_reason(leg(x, p), x, game or T._game(), "nfl", used)                   # noqa: E731
+    thin = T._read("A Back", "NYG", "RB", "neutral", {"carry_share": .2}, .4, 1.0, implied=17.0)                         # (3 points)
+    own, weaker, longer = {"research": 8, "p": .44}, {"research": 3, "p": .40}, {"research": 7, "p": .21}
+    # A stand-in with the same three points rides, so "a parlay asks for 4" is not what kept him off, and nothing we could say is.
+    assert why(thin, .4, [own, own]).endswith("and a parlay asks for 4.") and why(thin, .4, [own, weaker]) == ""
+    # Two points to the stand-in's three is a reason, with the one thing against him.
+    assert why(thin, .4, [own, weaker], T._game(spread=8.5)) == ("2 of 13 points on our touchdown checks, and every scorer we used has more. "
+                                                                 "NYG underdogs by 8.5 \u2014 a trailing team runs less.")
+    # Our chance the same way: the floor where every man on the parlays is over it, the men themselves where one is not.
+    assert why(T.SKATTEBO, .19, [own, {"research": 7, "p": .25}]).endswith("Our touchdown parlays start at 25 in 100.")
+    assert why(T.SKATTEBO, .19, [own, longer]) == "A longer shot by our own number than every scorer we used."
+    assert why(T.SKATTEBO, .21, [own, longer]) == why(T.SKATTEBO, .23, [own, longer]) == ""
+    # "We say 25" beside "ours start at 25" would be no reason: the whole numbers a reader sees decide.
+    assert why(T.SKATTEBO, .247, []) == "" and why(T.SKATTEBO, .244, []).endswith("start at 25 in 100.")
+    assert why(T.SKATTEBO, .09, []).endswith("start at 25 in 100.") and why(T.SKATTEBO, .09, [own, longer]).endswith("than every scorer we used.")
+    # On a whole night: White rides as a stand-in with three points, so a back with three gets no line and one with two does.
+    back = lambda share: T._read("Jeremy McNichols", "WAS", "RB", "neutral", {"carry_share": share}, .33, 1.0, implied=17.0)   # noqa: E731
+    seen = {}
+    for share in (.2, .45):
+        b, g, x = _night(more=[(back(share), T._td("Jeremy McNichols", "WAS", "RB", .33, odds=100))])
+        rides = {l["player"]: l for t in x["scorers"] for l in t["legs"]}
+        assert rides["Rachaad White"].get("filler") and rides["Rachaad White"]["research"] < GP.RESEARCH_MIN, rides["Rachaad White"]
+        mine = GP.research(leg(back(share), .33), back(share), g, "nfl")["score"]
+        line = next((v["why"] for v in F.items(b, "nfl", g) if v["player"] == "Jeremy McNichols"), "")
+        seen[share] = (mine, rides["Rachaad White"]["research"], line)
+        assert "a parlay asks for" not in line and bool(line) == (mine < rides["Rachaad White"]["research"] and "Jeremy McNichols" not in rides), seen
 
 
 def test_two_at_most_a_man_once_and_never_one_who_has_a_line_already():

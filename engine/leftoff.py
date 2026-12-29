@@ -39,6 +39,7 @@ Off without a deploy: ``sudo ./deploy/setenv.sh QB_LEFT_OFF off``."""
 from __future__ import annotations
 
 import os
+import re
 
 SWITCH = "QB_LEFT_OFF"
 #: The section's length: a reader wants the few that nearly rode, not the board again.
@@ -201,21 +202,33 @@ def scorer_reason(leg: dict, read: dict | None, game: dict, sport: str, used: li
     if not got["red_zone"]:
         rz, bar = (read.get("td") or {}).get("rz_chances"), min(RED_ZONE_CHANCES)
         rz = leg.get("rz_chances") if rz is None else rz
-        return "" if rz is None else (f"About {float(rz):.1f} chances in the red zone expected. Our touchdown parlays ask for "
-                                      f"{bar:g}.")
+        near = rz is not None and f"{float(rz):.1f}" == f"{bar:.1f}"                # (0.87 beside "ask for 0.9")
+        return "" if rz is None else (f"{'Just under' if near else 'About'} {float(rz):.1f} chances in the red zone expected. Our "
+                                      f"touchdown parlays ask for {bar:g}.")
+    # A GAME SHORT OF THREE FILLS WITH STAND-INS (gameparlays.stand_ins: fewer points than a parlay asks for, or under its
+    # floor). Where one rides, that bar is not what kept this man off, so he is measured against the men who do ride; level
+    # with one of them, no reason is given. (The scan's "avoid" and the red zone hold for a stand-in too.)
+    least = min((int(l["research"]) for l in used if l.get("research") is not None), default=None)
+    behind = least is not None and got["score"] < least
     if got["score"] < G.RESEARCH_MIN:
-        # The one thing against him, where there is one: a side that trails, a strong defence at his position.
+        if least is not None and least < G.RESEARCH_MIN and not behind:
+            return ""
+        # The one thing against him, where there is one: a side that trails, a strong defence at his position (the league's
+        # best third: 18th of 32 is nobody's reason).
         pts = got["points"]
         against = next((x for x in got["head"] if pts.get("script", 0) < 0 and "underdog" in x), "") \
-            or next((x for x in got["head"] if not pts.get("defense") and "defense ranks" in x), "")
-        return (f"{got['score']} of {G.RESEARCH_MAX} points on our touchdown checks, and a parlay asks for {G.RESEARCH_MIN}."
+            or next((x for x in got["head"] for r in [re.search(r"defense ranks (\d+)\w* of (\d+)", x)]
+                     if r and 3 * int(r[1]) <= int(r[2])), "")
+        bar = f"a parlay asks for {G.RESEARCH_MIN}" if least is None or least >= G.RESEARCH_MIN else "every scorer we used has more"
+        return (f"{got['score']} of {G.RESEARCH_MAX} points on our touchdown checks, and {bar}."
                 + (f" {_stop(against[:1].upper() + against[1:])}" if against else ""))
-    floor = G.SCORER_FLOOR.get(sport, 0.25)
-    if float(leg.get("p") or 0.0) < floor:
-        return f"A longer shot by our own number. Our touchdown parlays start at {_pc(floor)} in 100."
-    least = min((int(l["research"]) for l in used if l.get("research") is not None), default=None)
-    return (f"{got['score']} of {G.RESEARCH_MAX} points on our touchdown checks, and every scorer we used has more."
-            if least is not None and got["score"] < least else "")
+    # In the whole numbers a reader sees: "we say 25" beside "ours start at 25" would be no reason at all.
+    mine, floor = int(_pc(leg.get("p") or 0.0)), int(_pc(G.SCORER_FLOOR.get(sport, 0.25)))
+    lowest = min((int(_pc(l["p"])) for l in used if l.get("p")), default=floor)
+    if mine < floor and (lowest >= floor or mine < lowest):
+        return ("A longer shot by our own number. Our touchdown parlays start at " + f"{floor} in 100." if lowest >= floor
+                else "A longer shot by our own number than every scorer we used.")
+    return f"{got['score']} of {G.RESEARCH_MAX} points on our touchdown checks, and every scorer we used has more." if behind else ""
 
 
 def scorers(board: dict, sport: str, game: dict, x: dict, told=(), now=None) -> list:
