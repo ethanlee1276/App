@@ -140,8 +140,10 @@ def copy_is_early(names, day: str, now: float | None = None, hours: float = CORR
 #: Prefix → seconds a file is kept. Everything else in data/cache (season
 #: CSVs, play-by-play, line_history.jsonl) is data the models train on and
 #: is never touched here. 18 GB of these two prefixes filled the droplet's
-#: disk on 2026-10-01 and stopped every board.
-EPHEMERAL_CACHE = {"dex_pairs_": 3600, "rug_": 86400}
+#: disk on 2026-10-01 and stopped every board. A member's look-up of any coin
+#: (engine/cryptolookup) writes one a coin and one a search, eight a minute at
+#: most: two days of those is all the last-copy answer needs.
+EPHEMERAL_CACHE = {"dex_pairs_": 3600, "rug_": 86400, "cg_search_": 2 * 86400, "cg_coin_": 2 * 86400}
 #: How often the cycle's prune may walk the directory.
 PRUNE_EVERY_S = 600
 _PRUNED_AT = [0.0]

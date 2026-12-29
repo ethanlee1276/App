@@ -72,14 +72,15 @@ def test_throwaway_lookups_are_pruned_and_nothing_else():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
         keep = {"dex_pairs_new.json": 60, "rug_new.json": 3600,
-                "pbp_2024.csv": 90 * 86400, "line_history.jsonl": 90 * 86400,
+                "cg_coin_abc.json": 86400, "cg_daily_btc.json": 9 * 86400, "pbp_2024.csv": 90 * 86400, "line_history.jsonl": 90 * 86400,
                 "cfb_player_stats_2025.csv": 90 * 86400, "dex_boosts_top.json": 90 * 86400}
-        gone = {"dex_pairs_old.json": 2 * 3600, "rug_old.json": 2 * 86400}
+        gone = {"dex_pairs_old.json": 2 * 3600, "rug_old.json": 2 * 86400,
+                "cg_coin_old.json": 3 * 86400, "cg_search_old.json": 3 * 86400}
         for name, age in {**keep, **gone}.items():
             (d / name).write_text("{}")
             _age(d / name, age)
         out = fetch.prune_ephemeral(d, force=True)
-        assert out["removed"] == 2, out
+        assert out["removed"] == len(gone), out
         assert sorted(p.name for p in d.iterdir()) == sorted(keep)
 
 
