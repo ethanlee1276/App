@@ -28,6 +28,7 @@ Nothing here is retroactive. The first stored run is a baseline.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import json
 
@@ -52,6 +53,48 @@ CREATE TABLE IF NOT EXISTS edge_runs (
 
 def ensure(conn) -> None:
     conn.executescript(_TABLE)
+
+
+#: Where the test's intervals are kept, by the bets they were worked out from, and for how many sets of bets at once:
+#: the record page's window and the night's banked run are two.
+INTERVALS_FILE = "edge_intervals.json"
+INTERVALS_KEPT = 4
+
+
+def _kept_intervals(bets, compute):
+    """``compute()``, the intervals of ``bets`` (the scores and the results the resamples draw from, in their order),
+    or the ones kept for exactly those numbers and this code.
+
+    THE SAME DRAWS FROM THE SAME BETS (29 December 2026). The resamples have a fixed seed, so until another Edge pick
+    settled, every export of the record worked out the same four intervals again: 41.3 and 29.7 seconds of it on the
+    box, over 2,895 bets. A new result, a corrected chance or price, or a change to the code that resamples is another
+    key and is worked out; so is anything when the file cannot be read."""
+    import hashlib
+    import os
+    import stakecheck
+    from . import feedstate, logcache
+    key = hashlib.sha1(f"{logcache.code_hash((stakecheck.__file__, __file__))} {bets!r}".encode()).hexdigest()
+    path = feedstate.path(INTERVALS_FILE)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            kept = json.load(fh)
+    except (OSError, ValueError):
+        kept = {}
+    if not isinstance(kept, dict):
+        kept = {}
+    if key in kept:
+        return kept[key]
+    kept[key] = got = compute()
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({k: kept[k] for k in list(kept)[-INTERVALS_KEPT:]}, fh)
+        os.replace(tmp, path)
+    except OSError:                 # not kept: the next run works them out again, as every run did
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+    return got
 
 
 def measure(rows: list[dict]) -> dict | None:
@@ -84,8 +127,10 @@ def measure(rows: list[dict]) -> dict | None:
     # ONE RUN OF RESAMPLES FOR ALL FOUR (stakecheck._boot_info): the three
     # AUCs' intervals and the paired difference's always drew the same
     # resamples (one seed, one size), and each is what it was alone.
-    ((m_lo, m_hi), (k_lo, k_hi), (e_lo, e_hi)), ((d_lo, d_hi),) = _boot_info(
-        [model, market, edge], y, pairs=((0, 1),))
+    # Kept until a bet of these changes (`_kept_intervals`); everything
+    # else here is worked out, and stamped, every time.
+    ((m_lo, m_hi), (k_lo, k_hi), (e_lo, e_hi)), ((d_lo, d_hi),) = _kept_intervals(
+        (model, market, edge, y), lambda: _boot_info([model, market, edge], y, pairs=((0, 1),)))
 
     # THE VERDICT IS DERIVED HERE, ONCE, so the site, the nightly prose and
     # the LLM's evidence pack cannot each invent their own reading of the
