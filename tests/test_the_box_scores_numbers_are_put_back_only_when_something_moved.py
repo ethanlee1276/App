@@ -9,7 +9,8 @@ lock held all that time, and nothing to put back. The note now lives in the hist
   * a second pass with nothing moved puts nothing back, lists no provisional game and takes no write lock;
   * each thing the work is made from wakes it: a play-file row, a kept number, the code; and a history file whose
     changes cannot be counted is worked on every pass, as before;
-  * the box scores a pass files itself do not wake the next one, and a copy whose official rows land still goes;
+  * the box scores a pass files itself do not wake the next one, and a copy whose official rows land still goes, a
+    school the two files spell two ways included;
   * and pass by pass, over random weeks, the files are the ones a pass that does all of it every time leaves.
 
 Run directly: `python3 tests/test_the_box_scores_numbers_are_put_back_only_when_something_moved.py`
@@ -233,6 +234,43 @@ def test_the_box_scores_a_pass_files_do_not_wake_the_next():
     res, seen = _pass(L, H, box={"401858300": 3})
     assert _full(seen) == 1 and res["purged"] == 9 and _carries(H, "OSU Back") == [("401858301", 8.0)], res
     assert _carries(H, "UGA Back") == [("401858300-box", 3.0)], "a game with no play file yet keeps its copy"
+
+
+def test_a_school_spelled_two_ways_still_loses_its_copy_on_the_next_pass():
+    """Air Force at New Mexico, 27 November 2026: "AF" in the play file, "AFA" on the schedule, whose row carries no
+    ESPN number. With the play file in and a prop on the game still open, a pass files the box copy beside it. The pass
+    after it takes the copy away and puts the box score's number on the official row, as it did before the note."""
+    L, H, _ = _world()
+    eid, day = "401864546", _day(1)
+    L.execute("INSERT INTO bets (ts, sport, date, game_day, player, market, side, line, odds, stake_units, stake_dollars, "
+              "status, category) VALUES (?, 'cfb', ?, ?, 'Not Found Yet', 'carries', 'OVER', 3.5, -110, 1, 10, 'open', "
+              "'main')", (f"{day}T12:00:00", day, day))
+    L.commit()
+    H.execute("INSERT INTO games (sport, season, period, game_id, date, home, away, home_score, away_score) "
+              "VALUES ('cfb', 2026, ?, 'AFA@UNM', ?, 'UNM', 'AFA', 24, 20)", (day, day))
+    row = lambda p, t, o, h, v: {"sport": "cfb", "season": 2026, "period": day, "game_id": eid, "player": p,   # noqa: E731
+                                 "team": t, "opponent": o, "position": "RB", "home": h, "market": "carries",
+                                 "value": float(v)}
+    db.upsert_player_logs(H, [row("UNM Back", "UNM", "AF", 1, 4), row("AFA Runner", "AF", "UNM", 0, 2)])
+    H.commit()
+    line = lambda t, who, n: {"team": {"abbreviation": t, "id": t, "displayName": t}, "statistics": [          # noqa: E731
+        {"name": "rushing", "labels": ["CAR", "YDS", "AVG", "TD", "LONG"],
+         "athletes": [{"athlete": {"displayName": who, "position": {"abbreviation": "RB"}},
+                       "stats": [str(n), "51", "6.2", "0", "41"]}]}]}
+    summary = {"header": {"competitions": [{"status": {"type": {"state": "post", "completed": True}}}]},
+               "boxscore": {"players": [line("UNM", "UNM Back", 4), line("AFA", "AFA Runner", 3)]}}
+
+    def once():
+        res = _module().ingest_for_open(L, H, "cfb", log=lambda *a: None, today=TODAY, fetch_summary=lambda lg, e: summary,
+                                        fetch_rows=lambda lg: [{"away": "AFA", "home": "UNM", "event_id": eid}])
+        return res, _carries(H, "AFA Runner")
+    res, his = once()
+    assert res["games"] == 1 and his == [(eid, 2.0), (f"{eid}-box", 3.0)], (res, his)
+    L.execute("UPDATE bets SET status='won'")
+    L.commit()
+    res, his = once()
+    assert res["purged"] == 10 and his == [(eid, 3.0)], ("one row for his game, with the box score's number", res, his)
+    assert once() == ({"games": 0, "rows": 0, "purged": 0, "skipped": []}, his), "and then nothing is left to do"
 
 
 def test_a_play_file_row_landing_beside_the_copies_wakes_it():

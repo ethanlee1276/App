@@ -232,6 +232,7 @@ def test_the_record_file_is_the_same_with_the_old_function_put_back():
             for k in ("generated_at", "forecast_heads", "witness"):
                 rec.pop(k, None)
             (rec.get("edge_now") or {}).pop("ts", None)
+            (rec.get("loss_patterns") or {}).pop("generated", None)     # its own clock, to the second
             return rec
         try:
             export()                                         # the first one seals the journal's chain

@@ -351,8 +351,8 @@ def _carry_box_note(hconn, league: str, day: str) -> bool:
 
     THE NIGHT'S OWN BOX SCORES DO NOT WAKE THE RE-APPLY. On a college Saturday nearly every pass files a finished
     game's rows, and each would have had the next pass put the whole season's numbers back again. Those rows end in
-    BOX_SUFFIX, no kept number is ever written onto one (`apply_box_values`), and a game is only filed when it has no
-    official rows. A row filed goes in above every rowid there was and counts one change, so when the changes since
+    BOX_SUFFIX, no kept number is ever written onto one (`apply_box_values`), and a pass that filed a game beside its
+    official rows does not ask for this. A row filed goes in above every rowid there was and counts one change, so when the changes since
     the note are exactly the league's rows above its ``top``, and every one of them is a copy, nothing else moved; a
     row taken away, changed in place or written twice makes the two counts differ, and the next pass does the work."""
     ours = not hconn.in_transaction
@@ -904,6 +904,7 @@ def ingest_for_open(lconn, hconn, league: str, log=print,
             ids = {(r["away"], r["home"]): r["event_id"] for r in fetch_rows(league)}
         except Exception as exc:                          # noqa: BLE001
             res["skipped"].append(f"{league} scoreboard unreachable: {exc}")
+    beside = False                                             # a copy filed next to its game's official rows
     for g in need_ids:
         eid = _event_id(league, g, ids)
         if not eid:
@@ -947,8 +948,13 @@ def ingest_for_open(lconn, hconn, league: str, log=print,
             continue
         res["rows"] += _db.upsert_player_logs(hconn, rows)
         res["games"] += 1
+        # ONE SCHOOL UNDER TWO CODES (29 December 2026, the same split as step AJP's: the play file's AF, the
+        # schedule's AFA). The schedule's row carries no ESPN number, so the look at the top of this pass could not
+        # see that the play file is in; the number is known here. The note must not say all is in place then: the
+        # next pass takes the copy away and puts its numbers on the official row.
+        beside = beside or has_official_rows(hconn, league, {**dict(g), "box_ids": [f"{eid}{BOX_SUFFIX}"]})
     hconn.commit()
-    if res["games"] and league in BOX_GRADES:
+    if res["games"] and not beside and league in BOX_GRADES:
         try:
             _carry_box_note(hconn, league, day)
         except _sqlite3.OperationalError as exc:
