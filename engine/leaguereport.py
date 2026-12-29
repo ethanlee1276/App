@@ -494,7 +494,9 @@ def _in_net(s: dict) -> tuple:
         return who, "confirmed", "confirmed"
     if other and rate:
         often = f"about {round(rate * 10)} in 10"
-        return (other, f"likely, not confirmed yet: {who} started last night, and the other goalie takes {often} of the "
+        # The scoreboard may still name the man who started: said, so the two do not read as a mistake of ours.
+        said = f"the scoreboard still lists {who}, who" if s.get("starter_source") == "probable" else who
+        return (other, f"likely, not confirmed yet: {said} started last night, and the other goalie takes {often} of the "
                        "nights after", f"likely, not confirmed: {who} started last night")
     if s.get("starter_source") == "probable":
         return who, "listed as the probable starter, not confirmed yet", "probable, not confirmed yet"

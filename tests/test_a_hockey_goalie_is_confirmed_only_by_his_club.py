@@ -56,6 +56,10 @@ def test_the_night_after_he_started_the_other_goalie_is_named():
     assert "8 in 10" in net and ".904" not in net, "the other man's save rate is not his"
     assert "In net: Joonas Korpisalo for the Bruins (likely, not confirmed: Jeremy Swayman started last night)" in short, short
     assert "often" not in short, "said once"
+    listed = _said(_c(starter_sure=False, starter_source="probable", b2b=True, likely_backup="Joonas Korpisalo",
+                      likely_backup_rate=.78))[0]
+    assert listed.startswith("Joonas Korpisalo for BOS") and "the scoreboard still lists Jeremy Swayman, who started last night" \
+        in listed and "scoreboard" not in net, listed
     c.g["nhl_tape"]["sides"]["BOS"]["starter_gsax"] = 12.     # a gap wide enough to be a reason for the call
     assert not [x for v in GR.verdict_evidence(c).values() for x in v if "In net" in x], "he is not likely to play"
     c.g["nhl_tape"]["sides"]["BOS"].update(likely_backup=None)
