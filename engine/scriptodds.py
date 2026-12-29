@@ -105,9 +105,9 @@ FOOTBALL_STEPS = {
 #: seasons since, then the other way round, and replaces the NFL's only where it beat it both times: 18 of the 36 halves.
 #: The rest keep the NFL's, and so do kickers and tacklers, never measured here. On 6,909 of our own graded college props
 #: this season, each at the kind of game it turned out to be, the college numbers say more than the NFL's (log loss .6458
-#: against .6485, the price alone .6512), before 25 November and since. THE DIFFERENCE THAT MATTERS: a college sack counts
-#: as the quarterback's own run, so his runs rise in a loss and his yards fall, where the NFL's do the opposite; and a
-#: college back sits once a rout is won.
+#: against .6485, the price alone .6512), before 25 November and since; fitted again without a game of 2026, .6462.
+#: THE DIFFERENCE THAT MATTERS: a college sack counts as the quarterback's own run, so his runs rise in a loss and his
+#: yards fall, where the NFL's do the opposite; and a college back sits once a rout is won.
 _N = FOOTBALL_STEPS
 CFB_STEPS = {
     **FOOTBALL_STEPS,
