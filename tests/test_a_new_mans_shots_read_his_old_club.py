@@ -76,7 +76,9 @@ def test_the_pick_says_so_and_the_number_moves():
     off_m, off_note = _with(None, lambda: SH.projection_mult("fg3m", rate, SH.bundle(NEW, NEW + OLD, LG)))
     on_m, on_note = _with("on", lambda: SH.projection_mult("fg3m", rate, SH.bundle(NEW, NEW + OLD, LG)))
     assert on_m < off_m
-    assert "4 games for this team" in on_note and "this team" not in off_note
+    assert "4 recent games for this team" in on_note and "this team" not in off_note
+    # a man back from a whole season out has older games for this same club: "his last team" would be false of him
+    assert "taken before those" in on_note and "last one" not in on_note
     # the number is the read's own: the raw rate times the step is the threes a minute it rebuilt
     s = SH.structural(_with("on", lambda: SH.bundle(NEW, NEW + OLD, LG)))
     assert abs(rate * on_m - s["fg3m"]) < 1e-4

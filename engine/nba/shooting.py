@@ -232,8 +232,10 @@ def projection_mult(stat: str, rate: float, read: dict | None,
                 f"not recent makes (measured: {MEASURED.get(league_key, MEASURED['nba'])['pts']} closer on a "
                 f"season it never saw)")
     if read.get("old_club"):
-        note += (f"; the player has {read['recent']['games']} games for this team, so the shots taken for the last one "
-                 "count too, at a tenth (measured: closer in every season)")
+        # "Before those" and not "for the last team": a man back at the club he left, or back from a whole season out,
+        # has older games for this same one past the two seasons his rate reads.
+        note += (f"; the player has only {read['recent']['games']} recent games for this team, so the shots taken before "
+                 "those count too, at a tenth (measured: closer in every season)")
     m = round(m, 4)
     if abs(m - 1.0) < 0.005:
         return 1.0, ""
