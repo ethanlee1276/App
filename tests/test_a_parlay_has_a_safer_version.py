@@ -355,6 +355,35 @@ def test_the_journal_keeps_it_once_and_reads_how_it_did():
     assert "safer" not in (rec.get("scorers") or {})
 
 
+def test_a_box_score_put_right_reaches_the_safer_version():
+    """Through the settle pass itself: a back given 85 yards that night had 74 by the morning. Over 89.5 lost either way,
+    so the pass left his leg alone, and the safer one's over 79.5 stood as landed for good."""
+    _b, x = _built()
+    conn = _conn()
+    PL.log_game_parlays(conn, {"games": [x]}, "nfl", dt.date.today().isoformat())
+    PL.settle(conn)                                          # each leg's own row in the singles journal, still open
+    conn.execute("UPDATE parlays SET at_start=1")
+    ask = "SELECT DISTINCT l.player, l.market, l.line, l.safer_line FROM parlay_legs l JOIN parlays p ON p.id=l.parlay_id "
+    legs = [r for r in conn.execute(ask + "WHERE l.safer_line IS NOT NULL").fetchall()]
+
+    def box(who, market, n):
+        conn.execute("UPDATE bets SET actual=?, status=CASE WHEN ?>line THEN 'won' ELSE 'lost' END, pnl_units=0 "
+                     "WHERE player=? AND market=?", (n, n, who, market))
+    for who, market, line, easy in legs:
+        box(who, market, (line + easy) / 2 if easy < line else line + 1)
+    conn.execute("UPDATE bets SET status='won', actual=1, pnl_units=0 WHERE status='open'")
+    assert PL.settle(conn)["settled"] == len(x["threes"]) + len(x["twos"]) + len(x["scorers"])
+    had = PL.game_parlay_record(conn)["nfl"]["two"]
+    assert had["safer"]["won"] == 3, had["safer"]
+    who, market, line, easy = next(r for r in legs if r[3] < r[2] and any(r[0] in str(t["legs"]) for t in x["twos"]))
+    box(who, market, easy - 1)
+    assert PL.resettle(conn)["fixed"] == [], "no parlay of ours moved"
+    now = PL.game_parlay_record(conn)["nfl"]["two"]
+    on = sum(any(l["player"] == who and l["market"] == market for l in t["legs"]) for t in x["twos"])
+    assert on and now["safer"]["won"] == 3 - on, (who, on, now["safer"])
+    assert {k: now[k] for k in ("wins", "net_units", "graded")} == {k: had[k] for k in ("wins", "net_units", "graded")}
+
+
 def test_a_man_who_sat_out_comes_off_both_and_a_missed_one_loses_both():
     rows = lambda *legs: [{"parlay_id": 1, "side": s, "line": l, "odds": o, "status": st, "actual": a,       # noqa: E731
                            "safer_line": sl, "safer_odds": so} for s, l, o, st, a, sl, so in legs]

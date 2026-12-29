@@ -1619,6 +1619,11 @@ def resettle(conn) -> dict:
         moved = [leg for leg, b in resolved
                  if (leg["status"] or "open") != b["status"]]
         if not moved:
+            # A box score put right that leaves the leg's own result where it was: the number goes on the leg all the
+            # same, for its easier number is graded off it (`safer_verdict`), and no verdict and no money moves.
+            for leg, b in resolved:
+                if b["actual"] is not None and b["actual"] != leg["actual"]:
+                    conn.execute("UPDATE parlay_legs SET actual=? WHERE id=?", (b["actual"], leg["id"]))
             continue
         for leg, b in resolved:
             conn.execute(
