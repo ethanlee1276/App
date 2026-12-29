@@ -150,7 +150,25 @@ function bpNews(d, t, game, since) {
 }
 const bpOuts = (news) => (news || []).filter((n) => n && n.out);
 const bpNewsHTML = (n) => (n ? window.QBReport.legNewsHTML(n, "bp-leg-news") : "");
-const bpOutHTML = (outs) => `<p class="bp-out">${escapeHtml(window.QBReport.outWords(outs))}</p>`;
+/* WHO TO PUT IN FOR A MAN WHO IS OUT (29 December 2026): the ticket's own backup for each of its legs (engine/gameparlays.
+   backups), the legs that share one together: [[the men, "Isaiah Likely over 2.5 receptions (−180, 64%)"]]. One who is out
+   himself is not named; an SGPX ticket has none. */
+function bpSpares(t, game) {
+  const R = window.QBReport, by = new Map();
+  (t.backups || []).filter((b) => b && b.for && b.leg).forEach((b) => {
+    if (R && R.legNews && (R.legNews(state.sport, game, b.leg, "1970-01-01") || {}).out) return;
+    const leg = `${bpLegText(b.leg)} (${[bpOdds(b.leg.odds), bpPct(b.leg.p)].filter(Boolean).join(", ")})`;
+    by.set(leg, (by.get(leg) || []).concat(String(b.for)));
+  });
+  return [...by].map(([leg, who]) => [who, leg]);
+}
+function bpSpareLines(t, spares) {
+  const all = (t.legs || []).length;
+  return spares.map(([who, leg]) => `If ${who.length === all && all > 1 ? (all === 2 ? "either one" : "any of them")
+    : who.length > 1 ? `${who.slice(0, -1).join(", ")} or ${who[who.length - 1]}` : who[0]} is out, put in ${leg}.`);
+}
+const bpOutHTML = (outs, spares) => `<p class="bp-out">${escapeHtml(window.QBReport.outWords(outs,
+  ((spares || []).find(([who]) => who.some((w) => slugify(w) === slugify(outs[0].player))) || [])[1]))}</p>`;
 const bpNewsKey = (d) => [...["twos", "threes", "scorers"].flatMap((k) => bpRows(d, k)), ...bpSgpxRows(d, "twos"), ...bpSgpxRows(d, "threes")]
   .flatMap((r) => r.news.filter(Boolean).map((n) => `${n.player} ${n.words}`)).sort().join();
 /* The ranked tickets of one kind still to play, each with its ticket, its game and the news on its men: [{e, t, g, news}]. */
@@ -252,7 +270,7 @@ const bpCrests = (codes, sport) => {
 };
 const bpDial = (p) => `<div class="bp-p"><span class="bp-dial">${bpRing(p)}<b>${bpPct(p)}</b></span><span>our chance</span></div>`;
 function bpCardHTML(row, n, kind, sport) {
-  const { e, t, g, x, news = [] } = row, outs = bpOuts(news);
+  const { e, t, g, x, news = [] } = row, outs = bpOuts(news), spares = bpSpares(t, e.game);
   const [away, home] = e.game.split("@");
   const when = g ? whenLabel(g.date, g.kickoff) : "";
   const cls = kind !== "scorers" && t.class && BP_CLASS[t.class] ? t.class : "";
@@ -269,7 +287,7 @@ function bpCardHTML(row, n, kind, sport) {
         <span>${escapeHtml([size, when].filter(Boolean).join(" · "))}</span></div>
       ${bpDial(t.joint)}
     </div>
-    ${bpPostedHTML((x || {}).posted_at)}${outs.length ? bpOutHTML(outs) : ""}
+    ${bpPostedHTML((x || {}).posted_at)}${outs.length ? bpOutHTML(outs, spares) : ""}
     <div class="bp-chips"><span class="bp-tier tier-${escapeAttr(e.tier)}">${escapeHtml(BP_TIER_WORD[e.tier] || "")}</span>${
       cls ? `<span class="bp-class ${escapeAttr(cls)}" title="${escapeAttr(t.class_why || "")}">${escapeHtml(BP_CLASS[cls])}</span>` : ""}${
       research != null ? `<span class="bp-research">Research ${research}</span>` : ""}${
@@ -284,7 +302,7 @@ function bpCardHTML(row, n, kind, sport) {
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
     ${outs.length ? "" : bpSaferHTML(t)}
-    ${bpWhyHTML(t)}
+    ${bpWhyHTML(t, spares)}
     ${against.length ? `<p class="bp-why">${e.tier === "strong" ? "One check against it" : "Against it"}: ${escapeHtml(against.join("; "))}.</p>` : ""}
     <div class="bp-acts">${outs.length ? "" : `<span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [], mains: t.mains || null,
       what: `${size} · ${(t.legs || []).map(bpLegText).join(" + ")}` }) - 1}"></span>`}${
@@ -314,7 +332,7 @@ function bpTogetherWords(t) {
   if (t.class_why) out.push(String(t.class_why));
   return out;
 }
-function bpWhyHTML(t) {
+function bpWhyHTML(t, spares = []) {
   const list = (xs) => `<ul>${xs.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
   const legs = (t.legs || []).map((l) => `<h4>${bpLegWords(l)} <span>${bpPct(l.p)}</span></h4>${
     (l.why || []).length ? list(l.why.map(String)) : `<p>Our numbers alone picked this one: no written reason came with it.</p>`}`).join("");
@@ -326,7 +344,8 @@ function bpWhyHTML(t) {
     <summary>Why this parlay</summary>
     <h3>Why each leg</h3>${legs}
     ${together.length ? `<h3>Why they go together</h3>${list(together)}` : ""}
-    ${risks.length ? `<h3>What could go wrong</h3>${list(risks)}` : ""}</details>`;
+    ${risks.length ? `<h3>What could go wrong</h3>${list(risks)}` : ""}
+    ${spares.length ? `<h3>If someone is out</h3>${list(bpSpareLines(t, spares))}` : ""}</details>`;
 }
 //: The same players at easier numbers, all at one book (29 December; engine/saferlines, js/report.js saferHTML), one line until
 //: a tap opens it (app.js foldKeys keeps it open): the list ranks what we posted, and this is not posted.

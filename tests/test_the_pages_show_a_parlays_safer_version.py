@@ -208,7 +208,7 @@ def test_the_parlays_page_keeps_it_to_one_line():
     assert "<summary>Safer version: 46% to land, not all listed now</summary>" in a and "or better" not in a, a
     assert f"<summary>Safer version: 46% to land, pays {MINUS}113</summary>" in b and "or better" in b, b
     card = _fn(bp, "function bpCardHTML(row, n, kind, sport) {")
-    assert card.index("bpSaferHTML(t)") < card.index("bpWhyHTML(t)") and card.index("class=\"bp-legs\"") < card.index("bpSaferHTML(t)")
+    assert card.index("bpSaferHTML(t)") < card.index("bpWhyHTML(t, spares)") and card.index("class=\"bp-legs\"") < card.index("bpSaferHTML(t)")
 
 
 # --- in a browser --------------------------------------------------------------------------------------------------

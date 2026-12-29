@@ -1003,7 +1003,7 @@
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
           cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone && !(cross && sgpxGoing(t)) && !outs.length
           ? parlayBet(t.bet_legs, `${t.title || "Parlay"} · ${(t.legs || []).map((l) => l.pick).filter(Boolean).join(" + ")}`, t.mains) : ""}</div>
-        ${outs.length && !(cross && sgpxGoing(t)) ? `<p class="gr-parlay-out">${escapeHtml(outWords(outs))}</p>` : ""}
+        ${outs.length && !(cross && sgpxGoing(t)) ? `<p class="gr-parlay-out">${escapeHtml(outWords(outs, spareFor(t, outs[0].player)))}</p>` : ""}
         ${odds(t, takeSays(t))}${takeBox(takeSays(t))}
         ${cross && !CLOSED && sgpxGoing(t) ? `<p class="gr-parlay-book gone">A game in it has started, so it is too late to bet this one as posted. Follow it on the Live tab.</p>` : ""}
         ${t.cls_why ? `<p class="gr-parlay-classwhy">${escapeHtml(t.cls_why)}</p>` : ""}
@@ -1264,9 +1264,14 @@
     return { out, tone: newsTone(u), player: u.player, words: `${said} · seen ${tzTime(new Date(at))}` };
   }
   const legNewsHTML = (n, cls) => (n ? `<span class="${cls} ${n.tone}">${escapeHtml(n.words)}</span>` : "");
-  //: What a ticket with ``outs`` (its men ruled out) says for itself.
-  const outWords = (outs) => (outs.length ? `Don’t bet this one as written: ${outs.map((n) => n.player).join(" and ")} ${
-    outs.length === 1 ? "is" : "are"} out, so ${outs.length === 1 ? "that leg" : "those legs"} won’t count. If you already have it, your book should drop the leg and lower the price.` : "");
+  //: What a ticket with ``outs`` (its men ruled out) says for itself, and with one man out the leg its card had ready for the
+  //: place (``spare``: engine/gameparlays.backups, "Isaiah Likely over 2.5 receptions (-180, 64%)").
+  const outWords = (outs, spare) => (outs.length ? `Don’t bet this one as written: ${outs.map((n) => n.player).join(" and ")} ${
+    outs.length === 1 ? "is" : "are"} out, so ${outs.length === 1 ? "that leg" : "those legs"} won’t count. If you already have it, your book should drop the leg and lower the price.${
+    spare && outs.length === 1 ? ` Our backup for that leg, as we posted it: ${spare}. News like this moves prices, so check it first.` : ""}` : "");
+  //: A report card's own backup for a man, off its lines ("If Malik Nabers is out or that number moves: …").
+  const spareFor = (t, name) => ((t.backups || []).map((x) => String(x).split(" is out or that number moves: "))
+    .find(([who, leg]) => leg && slugify(who.replace(/^If /, "")) === slugify(name)) || [])[1] || "";
   /* A page of posted tickets reads the watch as it draws and every two minutes while it is open. ``drawn`` is the news it
      has just drawn as one string and ``said()`` the news now: it is drawn again only when they differ, once the reader is
      still. */
