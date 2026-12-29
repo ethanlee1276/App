@@ -181,9 +181,11 @@ def _picks_of(conn, sport: str, row: dict, doc: dict) -> tuple:
 
 def _tickets_of(conn, sport: str, games: list) -> dict:
     """{game index: {"tickets": {kind: [won, lost, units]}, "open": n}} for the
-    games' tickets at the start (parlayledger.AT_START), in one read."""
+    games' tickets at the start (parlayledger.AT_START), in one read. A kind's second source counts with it
+    (reportoutcome.ALSO): the three-leg touchdown parlays stood in no count, so the Lions' game of 28 December showed 8
+    of the 11 parlays its report carried."""
     from .parlayledger import AT_START
-    from .reportoutcome import TICKETS
+    from .reportoutcome import ALSO, TICKETS
     out: dict = {}
     if conn is None or not games:
         return out
@@ -193,7 +195,7 @@ def _tickets_of(conn, sport: str, games: list) -> dict:
         return out
     if "at_start" not in have:
         return out
-    kind_of = {src: kind for kind, src in TICKETS.items()}
+    kind_of = {src: kind for kind, first in TICKETS.items() for src in (first, *ALSO.get(kind, ()))}
     where: dict = {}
     for i, (row, doc) in enumerate(games):
         for d in {doc.get("label"), str(row.get("date") or "")[:10]} - {None, ""}:

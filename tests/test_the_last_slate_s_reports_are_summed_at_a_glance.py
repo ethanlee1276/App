@@ -76,6 +76,23 @@ def test_a_ticket_replaced_before_the_start_is_not_the_slate_s():
     assert got["call"] == [0, 1]
 
 
+def test_a_game_s_three_leg_touchdown_parlays_are_counted_with_its_pairs():
+    """The Lions' game of 28 December: its report carried 2 three-leg parlays, 3 two-leg ones, 3 touchdown pairs and 3
+    three-leg touchdown parlays, and the slate said 8 (engine/reportoutcome.ALSO)."""
+    path, where = FX._journal(), FX._archive()
+    conn = sqlite3.connect(path)
+    rows = [("game_two", "won", 1.6), ("game_td", "won", 3.0), ("game_td", "lost", -1.0), ("game_td3", "won", 9.0),
+            ("game_td3", "lost", -1.0), ("game_td3", "open", None)]
+    conn.executemany("INSERT INTO parlays (sport, date, legs_key, parlay_type, n_legs, grade, source, status, pnl_units, "
+                     "at_start) VALUES ('nfl', '2026-W13', ?, 'same_game', 3, 'KC@DAL', ?, ?, ?, 1)",
+                     [(f"x{i}", *r) for i, r in enumerate(rows)])
+    conn.commit()
+    conn.close()
+    got = RR.last_slate(where, "nfl", path)
+    assert got["tickets"] == {"threes": [0, 0, 0.0], "twos": [1, 0, 1.6], "scorers": [2, 2, 10.0]}, got["tickets"]
+    assert got["tickets_open"] == 2, got                             # this one, and the two-leg ticket still waiting
+
+
 def test_it_is_read_again_only_when_its_sources_move():
     path, where = FX._journal(), FX._archive()
     first = RR.last_slate(where, "nfl", path)
