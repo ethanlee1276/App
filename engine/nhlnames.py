@@ -46,6 +46,11 @@ def by_position(name: str, position) -> str:
     return AT_POSITION.get((name, str(position or "").upper()), name)
 
 
+def namesakes(name: str) -> list[str]:
+    """The other men of this plain name, each under his own: none for a name one man has to himself."""
+    return [own for (plain, _position), own in AT_POSITION.items() if plain == name]
+
+
 def found(conn) -> list[dict]:
     """``[{season, period, team, plain, own}]``, newest first: the stored games whose row under the plain name stands
     at the other man's position, so the other man's line is filed as his."""

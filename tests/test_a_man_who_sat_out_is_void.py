@@ -7,7 +7,8 @@ number: 291 settled rows since 29 September, 15 of them game report picks and 38
   * the look back is refused when his team has a final on the bet's own date; the no-show sweep voids him;
   * a team that was idle that day still has its early-filed box found (the look back's own job);
   * the audit pass voids the ones already graded that way, with its reason written, and their parlays follow;
-  * only with proof: his number of the night before, his team's final, its box score in, and him nowhere in it.
+  * only with proof: his number of the night before, his team's final, its box score in, and him nowhere in it;
+  * so is a bet graded on another man of his name, on a night he sat out (Vancouver's two Elias Petterssons).
 
     python3 tests/test_a_man_who_sat_out_is_void.py
 """
@@ -115,6 +116,27 @@ def test_only_with_every_part_of_the_proof_on_file():
     assert left(extra=[_line("nba", DAY, "Sat Out", "POR", "UTA", "min", 12.0)]), "he is in tonight's box: he played"
     assert left(cat="predmarket"), "an exchange ticket is graded elsewhere"
     assert left(hist=_hist("mlb", "hits"), sport="mlb", market="hits"), "baseball's past is left as it was graded"
+
+
+def test_a_bet_graded_on_the_other_man_of_his_name_is_void_too():
+    # The center sat out on 21 November and 19 December, and four of his bets "won" on the defenseman's line.
+    plain, own = "Elias Pettersson", "Elias Pettersson (D)"
+
+    def audit(his=None, actual=1.0, mates=6, sport="nhl"):
+        men = [_line(sport, DAY, own, "VAN", "UTA", "sog", 1.0)]
+        men += [_line(sport, DAY, plain, "VAN", "UTA", "sog", his)] if his is not None else []
+        c, h = L.connect(":memory:"), _hist(sport, "sog", team="VAN", mates=mates, extra=men)
+        _bet(c, plain, line=1.5, sport=sport, market="sog", side="UNDER", team="VAN", status="won", actual=actual,
+             pnl=0.0952)
+        c.commit()
+        L.resettle_mismatches(c, h)
+        return _row(c, plain)
+    row = audit()
+    assert (row["status"], row["actual"], row["pnl_units"], row["why_note"]) == ("void", None, 0, L.SAT_OUT_NOTE)
+    assert audit(his=3.0)["status"] == "lost", "he played: his own line grades it"
+    assert audit(actual=0.0)["status"] == "won", "neither man's number: it was graded on something else"
+    assert audit(mates=3)["status"] == "won", "four names are not a box score to call a man absent from"
+    assert audit(sport="nba")["status"] == "won", "hockey's pair only"
 
 
 def _ticket(c, legs, source):

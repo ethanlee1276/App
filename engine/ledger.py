@@ -6112,18 +6112,33 @@ SAT_OUT_NOTE = ("Did not play: his team's box score for the day is in and he is 
 SAT_OUT_BOX = 5
 
 
-def _sat_out_and_graded(hist_conn, b, where: str, wargs: list) -> bool:
-    """Was this settled prop graded on the night before, when the man sat out the bet's own game?
+def _namesake_line(hist_conn, b, where: str, wargs: list) -> list:
+    """The line that day of the other man who has his name, in hockey, where two men in one room did (engine/nhlnames).
 
-    Only with every part of it on file: the number the bet was graded on is his line of the day before, his
-    team's game on the bet's date is final, that game's box score is in, and he is nowhere in it."""
+    Until 29 December 2026 Vancouver's two Elias Petterssons were one name here. On the two nights the center sat out,
+    the defenseman's line stood under it and graded the center's bets: four, all "won", +.33u."""
+    from .nhlnames import namesakes
+    return [r for own in (namesakes(b["player"]) if b["sport"] == "nhl" else ()) for r in hist_conn.execute(
+        f"SELECT value, team, game_id FROM player_game_logs WHERE {where} AND market=? AND player=?",
+        (*wargs, b["market"], own))]
+
+
+def _sat_out_and_graded(hist_conn, b, where: str, wargs: list) -> bool:
+    """Was this settled prop graded on the night before, or on another man of his name, when he sat out the game?
+
+    Only with every part of it on file: the number the bet was graded on is his line of the day before (or the
+    other man's that day), his team's game on the bet's date is final, that game's box score is in, and he is
+    nowhere in it."""
     if b["sport"] not in SAT_OUT_SPORTS or b["actual"] is None or (b["category"] or "") in GRADED_ELSEWHERE:
         return False
     from .sources.oddsapi import normalize_name
+
+    def graded_on(rows):
+        return len(rows) == 1 and abs(float(rows[0]["value"]) - float(b["actual"])) <= 1e-9
     rows, _alt = _neighbour_day_rows_raw(hist_conn, b, where, wargs)
-    if len(rows) != 1 or abs(float(rows[0]["value"]) - float(b["actual"])) > 1e-9:
-        return False
-    if not _team_day_final(hist_conn, where, wargs, rows[0]):
+    if not graded_on(rows):
+        rows = _namesake_line(hist_conn, b, where, wargs)
+    if not graded_on(rows) or not _team_day_final(hist_conn, where, wargs, rows[0]):
         return False
     box = {normalize_name(man) for man, club in _day_men(hist_conn, b["sport"], b["date"]) if club == rows[0]["team"]}
     return len(box) >= SAT_OUT_BOX and normalize_name(b["player"] or "") not in box
