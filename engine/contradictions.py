@@ -387,7 +387,7 @@ def scan(d: dict, now: _dt.datetime | None = None, sims=None) -> list[dict]:
             if x.get("team") and e["team"] and x["team"] != e["team"]:
                 continue                        # another club's man with his name
             if e["row"].get("matchup_warning") or e["said"]:
-                continue                        # kept, and its card says so (Ethan, 2026-10-06), or its ticket does
+                continue                        # kept, and its card or its ticket says so (the owner, 6 October 2026)
             if e["game"] in begun:
                 continue
             bet = (e["player"], x.get("team"), e["market"], e["side"], e["line"])
