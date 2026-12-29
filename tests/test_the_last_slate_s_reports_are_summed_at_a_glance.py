@@ -159,14 +159,14 @@ def test_the_page_draws_it_above_today_s_picks():
     assert '<h4 class="rpk-slate-h">Last night<span>12 games</span>' in html, html
     # A pushed pick is neither right nor wrong: the share is of the 74 that were one or the other.
     assert _tiles(html) == [("Picks", "73%", "54-20-1"), ("Three-leg parlays", "45%", "9 of 20"),
-                            ("Two-leg parlays", "67%", "8 of 12"), ("Goal-scorer pairs", "25%", "1 of 4"),
+                            ("Two-leg parlays", "67%", "8 of 12"), ("Goal-scorer parlays", "25%", "1 of 4"),
                             ("Who wins", "58%", "7 of 12")], (_tiles(html), html)
     assert 'picks <b class="rpk-fx-u won">+3.1 units</b>' in html and "2 still waiting on the box score" in html
     assert "data-rpk-slate-go" in html and "Each game, pick by pick" in html
-    # Football's slate two days on is said by its day, and its pairs are touchdown pairs.
+    # Football's slate two days on is said by its day, and its scorers' are touchdown parlays.
     old = _draw(dict(SLATE, date="2026-11-22"), "nfl")
     assert '<h4 class="rpk-slate-h">Sunday, Nov 22<span>12 games</span>' in old, old
-    assert ("Touchdown pairs", "25%", "1 of 4") in _tiles(old), old
+    assert ("Touchdown parlays", "25%", "1 of 4") in _tiles(old), old
     # Games that finished this evening are today's so far, by the reader's own calendar.
     tonight = _draw(dict(SLATE, date="2026-11-27", games=3), "nba")
     assert '<h4 class="rpk-slate-h">Today so far<span>3 games</span>' in tonight, tonight

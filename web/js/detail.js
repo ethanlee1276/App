@@ -1717,8 +1717,8 @@ function gprCard(g, rep, rows, gp, opts) {
   const threes = gprTickets(g, gp, out, "threes", map), pairs = gprTickets(g, gp, out, "scorers", map);
   // Its two strongest picks together (engine/gameparlays.tickets_of, from 18 November), ahead of the three-leg tickets.
   const twos = gprTickets(g, gp, out, "twos", map);
-  const pairWord = ["nfl", "cfb"].includes(sport) ? "Touchdown pairs" : sport === "nhl" ? "Goal-scorer pairs"
-    : "Scorer pairs";
+  const scorerWord = ["nfl", "cfb"].includes(sport) ? "Touchdown parlays" : sport === "nhl" ? "Goal-scorer parlays"
+    : "Scorer parlays";
   const v = gprVerdict(call, graded);
   const rowsHTML = [
     call && gprRow(call.right ? "good" : "bad", "Our pick to win", call.words),
@@ -1726,7 +1726,7 @@ function gprCard(g, rep, rows, gp, opts) {
     gprPicksRow(picks),
     gprTicketsRow(twos, "2-leg parlays"),
     gprTicketsRow(threes, "3-leg parlays"),
-    gprTicketsRow(pairs, pairWord),
+    gprTicketsRow(pairs, scorerWord),
     gprInjuryRow(graded.injuries),
     gprTdRow(graded.tds),
     gprModelRow(graded.ratings, "Our ratings alone (unproven)"),

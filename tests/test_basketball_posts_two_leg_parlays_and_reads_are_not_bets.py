@@ -175,16 +175,16 @@ def test_the_pages_carry_the_kind():
     assert '["Two-leg parlays", twos]' in reportpicks and 'sec("The two-leg parlays", rpTicketsHTML(twos, "twos", sport, game))' \
         in reportpicks
     assert 'kind === "two" ? `Two-leg parlay ${n}`' in report
-    # A game that posts both sizes names both ("Three-leg parlay 1" beside "Two-leg parlay 1"); one whose
-    # pair slot holds no scorer pairs heads its tickets "Parlays", not "Parlays and pairs".
+    # A game that posts both sizes names both ("Three-leg parlay 1" beside "Two-leg parlay 1"); its tickets, the
+    # scorers' among them, are headed "Parlays" (until 29 December 2026 "Parlays and pairs" where it had scorers').
     # One name everywhere since step ACG: every three-leg ticket says its size.
     assert 'const title = kind === "three" ? `Three-leg parlay ${n}` : kind === "two" ? `Two-leg parlay ${n}`' in report
-    assert '${(tix.scorers || []).length ? "Parlays and pairs" : "Parlays"}' in reportpicks
+    assert '<h4 class="rpk-sub">Parlays</h4>' in reportpicks and "Parlays and pairs" not in reportpicks
     gr = (ROOT / "engine" / "gamereport.py").read_text(encoding="utf-8")
     assert '("twos", "Best two-leg parlay", likeliest)' in gr and 'over(twos, "Two-leg parlay")' in gr
     from engine import askbot
     said = " ".join(t["description"] for t in askbot.TOOLS if t["name"] == "our_picks")
-    assert "three-leg and two-leg player-prop parlay from its report, one of each" in said, said
+    assert "three-leg and two-leg player-prop parlays from its report" in said, said
 
 
 # --- a read, not a bet ---------------------------------------------------------

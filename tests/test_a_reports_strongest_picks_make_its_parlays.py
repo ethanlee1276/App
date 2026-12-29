@@ -196,7 +196,7 @@ def test_every_page_carries_three_of_each_and_keeps_old_two_leg_tickets_readable
     assert 'TICKET_POOLS = (("twos", "two-leg parlay"), ("threes", "three-leg parlay"), ("scorers", "scorer pair"))' in ask
     from engine import askbot
     said = " ".join(t["description"] for t in askbot.TOOLS if t["name"] == "our_picks")
-    assert "three-leg and two-leg player-prop parlay from its report, one of each" in said and "goal-scorer pair" in said, said
+    assert "three-leg and two-leg player-prop parlays from its report" in said and "goal-scorer parlays" in said, said
     launch = (ROOT / "launch.py").read_text(encoding="utf-8")
     assert "sgp_twos" in launch and ".lower() in TWO_SPORTS:" in launch, "counted on the heartbeat"
 

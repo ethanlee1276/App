@@ -184,7 +184,7 @@ def test_the_featured_games_keep_a_record_of_their_own():
     assert rec["kinds"]["lions"]["games"] == 2 and rec["kinds"]["thursday"]["picks"] == [1, 1, 0]
     assert F.line(rec["kinds"]["monday"], "monday") == (
         "Monday nights so far, 1 finished game: the reports' picks 1-2-1 (−1.5 units at one unit a pick); "
-        "three-leg parlays 0 of 1; touchdown pairs 0 of 1; who wins 0 of 1.")
+        "three-leg parlays 0 of 1; touchdown parlays 0 of 1; who wins 0 of 1.")
     assert F.line({}, "monday") == "", "nothing finished, nothing said"
 
 
@@ -326,7 +326,7 @@ def test_in_a_browser_the_featured_record_draws_and_its_chip_lists_only_its_game
         srv.shutdown()
     assert drawn["kinds"] == ["Every featured game", "Lions games", "Thursday nights", "Monday nights"], drawn
     assert drawn["games"] == 4 and sorted(set(drawn["tags"])) == ["Lions game", "Monday night", "Thursday night"], drawn
-    assert drawn["first"].startswith("Picks 4-3-1 +0.3 units · Three-leg parlays 1 of 2 · Touchdown pairs 0 of 1 · "
+    assert drawn["first"].startswith("Picks 4-3-1 +0.3 units · Three-leg parlays 1 of 2 · Touchdown parlays 0 of 1 · "
                                      "Who wins 2 of 4"), drawn["first"]
     assert drawn["wide"] == 0, drawn
     assert len(only) == 4 and not any("Bills" in x or "Cowboys" in x for x in only), only

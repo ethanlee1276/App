@@ -1364,9 +1364,9 @@
     if (begun(g)) CLOSED = true;
     POSTED = g ? { sport, game: `${g.away}@${g.home}`, since: g.posted_at } : null;
     try {
-      // Every game posts one three-leg ticket, one two-leg one and one scorer pair (engine/parlayplan,
-      // 28 December 2026; three of each from 19 November until then, and a ticket posted then is still drawn;
-      // basketball has no pairs, its books posting no scorer); a game that could make none says why
+      // Every game posts three three-leg tickets, three two-leg ones and, in football and hockey, its scorers'
+      // (from 19 November, but for some hours of 28 December when it was one of each: engine/parlayplan; three-leg
+      // touchdown ones where the total is high enough: gameparlays.TD3_TOTAL); a game that could make none says why
       // under the ones it made (engine/gameparlays._report_note, build_game). "On paper" shows a game
       // from before 19 November, when a league's tickets could be held (a hold since retired).
       const no = (all, t) => { // its number among its own size, "" where it is the only one

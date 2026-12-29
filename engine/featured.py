@@ -64,7 +64,7 @@ PLURAL = {"lions": "Lions games", "thursday": "Thursday nights", "monday": "Mond
 _NIGHTS = {3: "thursday", 0: "monday"}
 #: The ticket kinds a featured game's record counts (engine/reportoutcome.TICKETS).
 KINDS = ("threes", "twos", "scorers")
-KIND_WORDS = {"threes": "three-leg parlays", "twos": "two-leg parlays", "scorers": "touchdown pairs"}
+KIND_WORDS = {"threes": "three-leg parlays", "twos": "two-leg parlays", "scorers": "touchdown parlays"}
 
 
 def _eastern(date, kickoff) -> tuple:

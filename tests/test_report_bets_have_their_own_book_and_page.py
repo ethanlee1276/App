@@ -273,7 +273,8 @@ def test_the_page_lays_each_game_out_with_its_picks_then_its_tickets():
                                      "scorers": []},
                                     {"away": "LAL", "home": "GSW", "threes": [{"legs": [{}]}], "scorers": []}]}}
     rec = {"report_by_sport": {"nba": {"settled": 5, "wins": 3, "losses": 2, "net_units": -0.1}},
-           "two_leg": {"game": {"three": {"by_sport": {"nba": {"graded": 6, "wins": 1}}}, "scorers": {}}}}
+           "two_leg": {"game": {"three": {"by_sport": {"nba": {"graded": 6, "wins": 1}}}, "scorers": {"by_sport": {"nfl": {"graded": 9, "wins": 2}}},
+                                 "scorers3": {"by_sport": {"nfl": {"graded": 4, "wins": 1}, "nhl": {"graded": 5, "wins": 1}}}}}}
     got = _node(STUBS + """
       const state = { sport: 'nba' };
       const teamName = (t) => ({ BOS: 'Celtics', IND: 'Pacers', NYK: 'Knicks', PHI: '76ers', LAL: 'Lakers', GSW: 'Warriors' })[t] || t;
@@ -297,25 +298,26 @@ def test_the_page_lays_each_game_out_with_its_picks_then_its_tickets():
       SPOILED = true;
       const hidden = rpGameHTML(d, 'NYK@PHI', d.report_bets.filter((r) => r.game === 'NYK@PHI'), d.game_parlays.games[1], false);
       process.stdout.write(JSON.stringify([bos, phi, empty, today, hidden, rpRecordLine({json.dumps(rec)}, 'nba'),
-                                           rpRecordLine({{}}, 'nba')]));""")
+                                           rpRecordLine({{}}, 'nba'), rpRecordLine({json.dumps(rec)}, 'nfl'),
+                                           rpRecordLine({json.dumps(rec)}, 'nhl')]));""")
     if got is None:
         return
-    bos, phi, empty, today, hidden, line, none = got
+    bos, phi, empty, today, hidden, line, none, nfl_line, nhl_line = got
     assert '<details class="rpk-game" id="rpk-IND-BOS" open>' in bos and "<b>Pacers at Celtics</b>" in bos
-    assert "Tonight 7:30 PM · 4 picks · 2 parlays · 1 scorer pair" in bos
+    assert "Tonight 7:30 PM · 4 picks · 2 parlays · 1 scorer parlay" in bos
     assert 'data-gid="2026-11-16_IND@BOS">Open the report</button>' in bos, "the game opens with its report"
     # A pick's line says where else the report makes its case: the card's own pick says nothing ("Our
     # picks" was on every row), a card pick a read also backs says so, a read's own pick names itself.
     assert '<row  data-open="likely:Jaylen Brown">Jaylen Brown|Also a matchup read</row>' in bos
     assert "Pascal Siakam|Breakout candidate</row>" in bos and "|Fade</row>" in bos
     assert "|Our picks" not in bos and "BOS ML|</row>" in bos, bos
-    assert bos.index(">Picks</h4>") < bos.index(">Parlays and pairs</h4>") < bos.index('data-rpk-tix="IND@BOS"')
+    assert bos.index(">Picks</h4>") < bos.index(">Parlays</h4>") < bos.index('data-rpk-tix="IND@BOS"')
     assert '<div class="rpk-tix" data-rpk-tix="IND@BOS"></div>' in bos, "its tickets, filled by the report's own renderer"
     assert "Final: Knicks 100, 76ers 108 · 2 picks · 2 parlays" in phi and ' open>' not in phi
     assert '<span class="rpk-tally">picks 1-1 · 1 of 2 tickets hit</span>' in phi, "a finished game says how it went"
     assert "No single pick on this game clears our bars." in empty and "On now" in empty
     assert "Final" in hidden and "100" not in hidden and "rpk-tally" not in hidden, "a game saved for later says nothing"
-    assert "<b>3 games · 6 picks · 5 parlays · 1 scorer pair</b>" in today
+    assert "<b>3 games · 6 picks · 5 parlays · 1 scorer parlay</b>" in today
     assert "Finished so far: picks 1-1 · 1 of 2 tickets hit" in today
     assert today.index(">On now <span>1</span>") < today.index(">Still to play <span>1</span>") \
         < today.index(">Finished <span>1</span>"), "by where each game stands"
@@ -323,6 +325,9 @@ def test_the_page_lays_each_game_out_with_its_picks_then_its_tickets():
     assert '<details class="rpk-game" id="rpk-IND-BOS">' in today and '<details class="rpk-game" id="rpk-NYK-PHI">' in today
     assert 'data-rpk-jump="rpk-IND-BOS"' in today and 'data-rpk-tab="record"' in today
     assert line == "On the record so far: picks 3-2 (−0.10u) · three-leg parlays 1 of 6 hit."
+    # The three-leg touchdown parlays (gameparlays.TD3_TOTAL) are the record's own kind, beside the pairs.
+    assert nfl_line == "On the record so far: touchdown pairs 2 of 9 hit · three-leg touchdown parlays 1 of 4 hit.", nfl_line
+    assert nhl_line == "On the record so far: three-leg goal-scorer parlays 1 of 5 hit.", nhl_line
     assert none == ""
     assert "R.gameTickets(x.tix, state.sport, { results: () => reportResults(rpGame(d, el.dataset.rpkTix)) })" in PAGE
     assert 'memberLockHTML("Today’s picks are for members", "Each one with its price and our chance' in PAGE, \

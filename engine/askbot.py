@@ -599,7 +599,7 @@ TOOLS = [
     _tool("our_picks",
           "Our model's picks tonight, by kind: best_bets (staked edges), most_likely (likeliest to hit), "
           "long_shots, game_lines (spreads, totals, moneylines), parlays (each game's three-leg and two-leg "
-          "player-prop parlay from its report, one of each, and in football and hockey its touchdown or goal-scorer pair, "
+          "player-prop parlays from its report, and in football and hockey its touchdown or goal-scorer parlays, "
           "likeliest first; each player-prop ticket says its class (safe: every leg 64%+ and 40%+ together; "
           "balanced: every leg 60%+ and 36%+ together; pop: 25%+ together; long: under that) and the one book "
           "that has every leg; one marked playable false is a ticket its own card "
@@ -3042,7 +3042,7 @@ def report_record(sport: str = "", prefer: str = "") -> dict:
         # The newest day's reports summed (reportrecord.last_slate, LASTNIGHT1): "how did last night go".
         ls = rec.get("last_slate") or {}
         if ls.get("games"):
-            kinds = {"threes": "three-leg parlays", "twos": "two-leg parlays", "scorers": "scorer pairs"}
+            kinds = {"threes": "three-leg parlays", "twos": "two-leg parlays", "scorers": "touchdown or goal-scorer parlays"}
             w, lost, pushed = ls.get("picks") or (0, 0, 0)
             out[league]["last_slate"] = {k: v for k, v in (
                 ("date", ls.get("date")), ("games", ls["games"]),

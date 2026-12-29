@@ -46,7 +46,8 @@ function rpRecordLine(rec, sport) {
     const u = Number(r.net_units || 0);
     bits.push(`picks ${r.wins}-${r.losses}${r.pushes ? `-${r.pushes}` : ""} (${u >= 0 ? "+" : MINUS}${Math.abs(u).toFixed(2)}u)`);
   }
-  [["two", "two-leg parlays"], ["three", "three-leg parlays"], ["scorers", pair]].forEach(([k, w]) => {
+  [["two", "two-leg parlays"], ["three", "three-leg parlays"], ["scorers", pair],
+   ["scorers3", `three-leg ${sport === "nhl" ? "goal-scorer" : "touchdown"} parlays`]].forEach(([k, w]) => {
     const t = ((g[k] || {}).by_sport || {})[sport] || {};
     if (t.graded) bits.push(`${w} ${t.wins} of ${t.graded} hit`);
   });
@@ -146,7 +147,7 @@ function rpGameHTML(d, key, bets, tix, open) {
   const nBets = rpBetsOnly(bets).length, nReads = bets.length - nBets;
   const counts = [nBets ? plural(nBets, "pick") : "", nReads ? plural(nReads, "read") : "",
                   tix && rpParlays(tix) ? plural(rpParlays(tix), "parlay") : "",
-                  tix && (tix.scorers || []).length ? plural(tix.scorers.length, `${pair} ${tix.scorers.some((t) => (t.legs || []).length === 3) ? "parlay" : "pair"}`) : ""].filter(Boolean);
+                  tix && (tix.scorers || []).length ? plural(tix.scorers.length, `${pair} parlay`) : ""].filter(Boolean);
   const tally = fin ? rpTallyWords(rpTally(g, bets, tix)) : "";
   const rows = bets.map((r) => {
     // The price grade where the league has one (engine/pricegrade): Green, Yellow or Red.
@@ -180,7 +181,7 @@ function rpGameHTML(d, key, bets, tix, open) {
       <h4 class="rpk-sub">Picks</h4>
       ${settled ? `<ol class="st-legs">${settled}</ol>` : rows ? `<div class="hd-card tn-rows">${rows}</div>` : `<p class="set-note">${escapeHtml(rpWaitWords(tix)
         || "No single pick on this game clears our bars.")}</p>`}
-      ${tix ? `<h4 class="rpk-sub">${(tix.scorers || []).length ? "Parlays and pairs" : "Parlays"}</h4><div class="rpk-tix" data-rpk-tix="${escapeAttr(key)}"></div>` : ""}
+      ${tix ? `<h4 class="rpk-sub">Parlays</h4><div class="rpk-tix" data-rpk-tix="${escapeAttr(key)}"></div>` : ""}
       ${g ? `<button type="button" class="btn ghost rpk-open" data-gid="${escapeAttr(gameId(g))}">Open the report</button>` : ""}
     </div>
   </details>`;
@@ -274,13 +275,13 @@ function rpSgpxTodayHTML(d) {
 const RP_PHASES = [["live", "On now"], ["next", "Still to play"], ["final", "Finished"]];
 function rpTodayHTML(d, byGame, keys) {
   const pair = ["nfl", "cfb"].includes(state.sport) ? "touchdown" : state.sport === "nhl" ? "goal-scorer" : "scorer";
-  let picks = 0, threes = 0, pairs = 0;
+  let picks = 0, threes = 0, scorers = 0;
   const done = { w: 0, l: 0, hit: 0, tickets: 0 };
   keys.forEach((k) => {
     const x = byGame.get(k);
     picks += rpBetsOnly(x.bets).length;
     threes += rpParlays(x.tix);
-    pairs += ((x.tix || {}).scorers || []).length;
+    scorers += ((x.tix || {}).scorers || []).length;
     const g = rpGame(d, k);
     if (rpPhase(g) !== "final" || (typeof spoiledG === "function" && spoiledG(state.sport, g))) return;
     const t = rpTally(g, x.bets, x.tix);
@@ -290,7 +291,7 @@ function rpTodayHTML(d, byGame, keys) {
   const sgpxN = ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at)
     .reduce((n, e) => n + ["props", "props2", "tds", "tds2"].reduce((m, k) => m + (e[k] || []).length, 0), 0);
   const carries = [plural(keys.length, "game"), picks ? plural(picks, "pick") : "", threes ? plural(threes, "parlay") : "",
-                   pairs ? plural(pairs, `${pair} pair`) : "", sgpxN ? plural(sgpxN, "SGPX ticket") : ""]
+                   scorers ? plural(scorers, `${pair} parlay`) : "", sgpxN ? plural(sgpxN, "SGPX ticket") : ""]
     .filter(Boolean).join(" · ");
   const sofar = rpTallyWords(done);
   const jump = keys.length > 1 ? `<div class="std-chips likely-jump rpk-jump">${keys.map((k) => {
@@ -440,7 +441,7 @@ function rpFactRowHTML(r, sport) {
    have a separate record for." Their own record, every featured game and each kind, then each game: the report's
    picks at one unit a pick at the price posted, the parlays its report carried at kickoff, and who we said would
    win. The list below can show only these games, each pick and parlay with its check or X. */
-const RP_FX_TICKETS = [["threes", "Three-leg parlays"], ["twos", "Two-leg parlays"], ["scorers", "Touchdown pairs"]];
+const RP_FX_TICKETS = [["threes", "Three-leg parlays"], ["twos", "Two-leg parlays"], ["scorers", "Touchdown parlays"]];
 function rpFxSigned(u) {
   const n = Number(u) || 0;
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
@@ -536,7 +537,7 @@ function rpSlateHTML(ls, sport) {
   const y = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const when = ls.date === iso(now) ? "Today so far" : typeof recapDayLabel === "function" ? recapDayLabel(ls.date, y) : "Last slate";
   const day = /^(Today so far|Last night|Last slate)$/.test(when) ? when : `${when}, ${formatGameDate(ls.date).replace(/^\w+, /, "")}`;
-  const pairs = ["nfl", "cfb"].includes(sport) ? "Touchdown pairs" : sport === "nhl" ? "Goal-scorer pairs" : "Scorer pairs";
+  const scorers = ["nfl", "cfb"].includes(sport) ? "Touchdown parlays" : sport === "nhl" ? "Goal-scorer parlays" : "Scorer parlays";
   // One tile a kind: the share that hit in its ring, the count beside it. What the picks won or lost heads the card.
   const dials = [];
   const tile = (k, won, of, words) => { if (of) dials.push(`<div class="rpk-fact-tile"><span class="rpk-fact-k">${
@@ -546,7 +547,7 @@ function rpSlateHTML(ls, sport) {
   tile("Picks", w, w + l, `${w}-${l}${p ? `-${p}` : ""}`);
   RP_FX_TICKETS.forEach(([k, word]) => {
     const [won, lost] = (ls.tickets || {})[k] || [0, 0];
-    tile(k === "scorers" ? pairs : word, won, won + lost, `${won} of ${won + lost}`);
+    tile(k === "scorers" ? scorers : word, won, won + lost, `${won} of ${won + lost}`);
   });
   const c = ls.call || [0, 0], open = (ls.open || 0) + (ls.tickets_open || 0);
   tile("Who wins", c[0], c[1], `${c[0]} of ${c[1]}`);
@@ -794,11 +795,11 @@ const RP_PAPER = { threes: ["three-leg parlays", "25%"], twos: ["two-leg parlays
 function rpBetsHTML(x, sport, open, game) {
   const picks = x.picks || [], twos = x.twos || [], threes = x.threes || [], pairs = x.scorers || [];
   const paper = x.paper || {}, pTwos = paper.twos || [], pThrees = paper.threes || [];
-  const pairWord = ["nfl", "cfb"].includes(sport) ? "Touchdown pairs" : sport === "nhl" ? "Goal-scorer pairs" : "Scorer pairs";
-  // The three-leg tickets, the two-leg ones, then the scorer pairs.
+  const scorers = ["nfl", "cfb"].includes(sport) ? "Touchdown parlays" : sport === "nhl" ? "Goal-scorer parlays" : "Scorer parlays";
+  // The three-leg tickets, the two-leg ones, then the scorers' (pairs, and football's three-leg ones: gameparlays.TD3_TOTAL).
   const parts = [["Picks", picks], ["Three-leg parlays", threes], ["Two-leg parlays", twos],
                  ["Three-leg on paper", pThrees], ["Two-leg on paper", pTwos],
-                 [pairWord, pairs]].filter(([, l]) => l.length);
+                 [scorers, pairs]].filter(([, l]) => l.length);
   // A size on paper at the start, said once: its tickets were never posted, or there were none.
   const paperNote = (x.on_paper || []).map((k) => {
     const [w, bar] = RP_PAPER[k] || [];
@@ -838,8 +839,8 @@ function rpBetsHTML(x, sport, open, game) {
         ${pThrees.length ? sec("The three-leg parlays on paper", rpTicketsHTML(pThrees, "threes", sport, game)) : ""}
         ${pTwos.length ? sec("The two-leg parlays on paper", rpTicketsHTML(pTwos, "twos", sport, game)) : ""}
         ${paperNote}
-        ${pairs.length ? sec(`The ${pairWord.toLowerCase()}`, rpTicketsHTML(pairs, "scorers", sport, game)) : ""}
-        ${rpEarlierHTML(x.earlier, sport, pairWord, game)}
+        ${pairs.length ? sec(`The ${scorers.toLowerCase()}`, rpTicketsHTML(pairs, "scorers", sport, game)) : ""}
+        ${rpEarlierHTML(x.earlier, sport, scorers, game)}
       </div>
     </details>${held}`;
 }
@@ -848,9 +849,9 @@ function rpBetsHTML(x, sport, open, game) {
    a game's parlays could change during its day and only the set at the start was listed; every version
    replaced before the start is listed here, each with its mark, apart from the game's own tallies. Since
    then a posted parlay never changes, so a newer game has none. */
-function rpEarlierHTML(earlier, sport, pairWord, game) {
+function rpEarlierHTML(earlier, sport, scorers, game) {
   const e = earlier || {};
-  const parts = [["threes", "Three-leg parlays"], ["twos", "Two-leg parlays"], ["scorers", pairWord]]
+  const parts = [["threes", "Three-leg parlays"], ["twos", "Two-leg parlays"], ["scorers", scorers]]
     .filter(([k]) => (e[k] || []).length);
   if (!parts.length) return "";
   const n = parts.reduce((a, [k]) => a + e[k].length, 0);
@@ -1004,7 +1005,7 @@ async function renderReportPicks() {
         <div data-rpk-sgpx="${i}"></div></div>`).join("");
   const sgpxDone = !locked && sgpxPosted.length ? `<p class="set-note">Every SGPX parlay posted so far has had all its games start, so there is none to bet now. The Live tab follows them through their games; the Record has them after.</p>` : "";
   host.innerHTML = `${paper}${subtabbedHTML("reportpicks", [
-      ["today", "Today’s picks", "Every game’s picks, then its parlays and pairs", `<div data-rpk-slate></div>${today}`, "Today"],
+      ["today", "Today’s picks", "Every game’s picks, then its parlays", `<div data-rpk-slate></div>${today}`, "Today"],
       ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined",
         sgpxLocked || (!locked && sgpxSlots.length) ? sgpx : sgpxDone, "SGPX"],
       ["record", "Record", "Every report pick and parlay, won or lost", `<div class="rpk-book" data-rpk-book="1"></div>`],

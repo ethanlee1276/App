@@ -277,7 +277,7 @@ def test_the_page_marks_every_pick_every_ticket_and_every_leg():
     game = O.for_games("nfl", [("2026-11-15", "NE", "DET")], member=True, path=path, where=where)["2026-11-15|NE|DET"]
     html = _render(game)
     strip = html[html.index('<summary class="rpk-bets-sum">'):html.index("</summary>")]
-    assert re.findall(r'class="rpk-bets-k">([^<]+)<', strip) == ["Picks", "Three-leg parlays", "Touchdown pairs"]
+    assert re.findall(r'class="rpk-bets-k">([^<]+)<', strip) == ["Picks", "Three-leg parlays", "Touchdown parlays"]
     assert '<b class="won">2 of 3</b>' in strip, "the picks that hit of the ones won or lost: Gibbs and the spread"
     assert '<b class="">1 of 2</b>' in strip, "the parlays, one hit"
     marks = re.findall(r'class="rpk-mk (\w+)"', strip)
@@ -307,10 +307,10 @@ def test_one_set_a_game_and_a_game_never_kept_says_why_it_lists_none():
     # reports") the versions the board replaced are listed, apart and never counted: the strip counts the set
     # at the start alone, and the replaced version sits in its own fold under the game's own tickets.
     strip = flat[:flat.index("</summary>")]
-    assert re.findall(r'class="rpk-bets-k">([^<]+)<', strip) == ["Picks", "Three-leg parlays", "Touchdown pairs"], strip
+    assert re.findall(r'class="rpk-bets-k">([^<]+)<', strip) == ["Picks", "Three-leg parlays", "Touchdown parlays"], strip
     assert '<b class="lost">0 of 1</b>' in strip, "the parlay counted is the kept one, which lost"
     assert "Posted earlier, replaced before the game · 1 parlay · <b class=\"won\">1 of 1</b> hit" in flat, flat[-900:]
-    assert flat.index("The touchdown pairs") < flat.index("Posted earlier, replaced before the game")
+    assert flat.index("The touchdown parlays") < flat.index("Posted earlier, replaced before the game")
     assert "they aren’t in its counts above" in flat
     old = O.for_games("nfl", [("2026-11-15", "NE", "DET")], path=path, where=_archive())["2026-11-15|NE|DET"]
     said = " ".join(_render(old).split())
@@ -381,7 +381,7 @@ def test_a_reader_without_the_subscription_is_told_what_waits():
     path, where = _journal(), _archive(kept=KEPT)
     free = O.for_games("nfl", [("2026-11-15", "NE", "DET")], member=False, path=path, where=where)["2026-11-15|NE|DET"]
     html = _render(free)
-    assert "Touchdown pairs" not in html
+    assert "Touchdown parlays" not in html
     assert "2 more picks and tickets waiting on the box score: members see them now." in html
     assert _render({}) == "" and "1 more pick or ticket" in _render({"held": 1})
 
