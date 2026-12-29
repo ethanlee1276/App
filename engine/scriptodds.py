@@ -11,8 +11,9 @@ WHERE THE NUMBERS COME FROM. Every player-game on file: each man's over at 60, 7
 in each kind of game against all his games, as a step on the log-odds scale. Ten NFL seasons (2015 to 2026), five NBA
 seasons (108,747 player-games), this college basketball season (26,070) and three NHL seasons (115,967).
 
-DO THEY HOLD? The steps from the seasons before were tried on THIS season's own graded picks at the prices they were
-taken at, told only what kind of game it turned out to be (the lower the log loss, the better the chances):
+DO THEY HOLD? The steps from the seasons before were tried on THIS season's graded bets (every one we priced, the near
+misses that never posted among them) at the prices they were taken at, told only what kind of game it turned out to be
+(the lower the log loss, the better the chances):
 
     NFL     7,183 picks    as priced .6704    with the steps .6510
     NBA    12,442 picks    as priced .6719    with the steps .6619
@@ -21,6 +22,13 @@ taken at, told only what kind of game it turned out to be (the lower the log los
 NFL backs' rushing overs landed 40.3% of the time when their team lost by 15 or more, where the price said 56.6 and the
 steps say 35.3. NBA starters' overs landed 42.2% when theirs did, where the price said 57.4 and the steps say 43.0.
 Hockey points overs landed 33.2% in games of four goals or fewer, where the price said 56.3 and the steps say 37.8.
+
+CHECKED BY ANOTHER HAND the same day, each distinct bet once, its game read off the box scores: NFL 10,521 bets .6547 to
+.6323, NBA 15,848 .6717 to .6614 (the 8,383 we posted .6601 to .6498), NHL 9,279 .6445 to .6079, college basketball 824
+.6826 to .6763 (its table was measured on these same games). With the spread and the total already in a man's chance the
+steps are as large as these (NFL 1.03 times, NBA the same or a little more), so a big favorite's back is not counted
+twice. And 3,416 of our own graded parlays moved as their rows say: 1.19 times as far by the margin (+-.21), .99 by the
+scoring (+-.20).
 
 WHAT IT IS NOT. Nobody knows before a game which kind it will be, and the average over all of them is the pick's own
 chance, as it was: no pick, price, stake or parlay moves for this. It is what a reader wants to know before betting two

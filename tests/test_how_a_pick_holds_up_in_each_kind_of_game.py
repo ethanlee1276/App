@@ -116,6 +116,8 @@ def test_our_lions_card_would_have_said_it_needed_points():
     assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any kind of game.", said
     assert said[2] == ("Swings the most: Jared Goff over 229.5 passing yards, 81% in a high-scoring game, 50% in a low-scoring game."), said
     grid = s["blocks"][1]
+    # The check ran on every bet we priced, a quarter of the NBA's never posted: it is not said to be "our own picks".
+    assert "then checked on 7,183 bets we priced this season." in grid["note"] and "picks" not in " ".join(GR.KIND_FROM.values()), grid["note"]
     low, high = grid["head"].index("Low-scoring"), grid["head"].index("High-scoring")
     for r in grid["rows"]:
         assert int(r[low][:-1]) < int(r[1][:-1]) < int(r[high][:-1]), r

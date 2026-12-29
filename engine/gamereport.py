@@ -6418,12 +6418,13 @@ def _parlays_from_picks(c: Ctx, built: dict) -> None:
 #: "Injuries and availability · 2 listed, 1 out"), read off the section's own
 #: blocks: every league's report says them (`finish`), and a hint cannot
 #: disagree with the section under it. The page hides it once the fold is open.
-#: What the tables were measured on, said under the grid.
-KIND_FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 of this season's own picks",
+#: What the tables were measured on, said under the grid. (Checked on every bet we priced, not only the ones we posted: 26 in
+#: 100 of the NBA's, 20 of hockey's and 5 of the NFL's were near misses that never went up.)
+KIND_FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 bets we priced this season",
              "cfb": "Measured on ten seasons of NFL games: college football's own are not measured yet",
-             "nba": "Measured on five NBA seasons, then checked on 12,442 of this season's own picks",
+             "nba": "Measured on five NBA seasons, then checked on 12,442 bets we priced this season",
              "cbb": "Measured on the 1,398 college games played so far this season",
-             "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks"}
+             "nhl": "Measured on three NHL seasons, then checked on 8,295 bets we priced this season"}
 
 
 def sec_kinds(c: Ctx, sections: list) -> dict | None:
