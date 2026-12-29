@@ -32,6 +32,16 @@ wording and worth stating honestly:
   backup who took the job, rather than the depth-chart line that says
   he did.
 
+**Two men with one name are not one man who moved.** The history is keyed
+by name, so from the week Cleveland played a linebacker called Justin
+Jefferson the Vikings' receiver read as "joined MIN from CLE", and his
+first twelve weeks were thrown away (29 December 2026; Byron Young of the
+Rams and of the Eagles the same). Nobody plays for two clubs in one week:
+in the weekly files of 2015 to 2026, 216,170 rows, no player id ever has.
+So a name with two clubs in one week is two men and has not moved, and
+where the slate says so (`Slate.namesakes`, built from the men's own ids)
+each man's own clubs are read instead.
+
 One deviation from the spec, deliberate and flagged: below
 ``MIN_POST_RESET`` post-reset games the sample is NOT truncated. "Even
 if the sample is small" is right down to about three games; at one it
@@ -45,6 +55,8 @@ Standard library only; reads the history DB the ingests already fill.
 """
 
 from __future__ import annotations
+
+from .carry import entry_for, his_key
 
 #: Kinds of reset, most specific first — the label that reaches the card.
 TRADE = "team change"
@@ -101,47 +113,70 @@ def coach_changes(schedules: list[dict], season: int) -> dict[str, tuple]:
     return out
 
 
-def player_moves(conn, season: int, sport: str = "nfl") -> dict[str, tuple]:
+def two_men(rows) -> set:
+    """The names in these rows with two clubs in one week: two men each."""
+    club: dict = {}
+    out: set = set()
+    for r in rows:
+        if r["team"] and club.setdefault((r["player"], r["period"]), r["team"]) != r["team"]:
+            out.add(r["player"])
+    return out
+
+
+def last_move(clubs) -> tuple | None:
+    """``(week, old club, new club)`` at the last change of club along
+    ``[(week, club), …]`` in week order; None where he never changed."""
+    was, hit = None, None
+    for wk, team in clubs:
+        if was is not None and team != was:
+            hit = (wk, was, team)
+        was = team
+    return hit
+
+
+def player_moves(conn, season: int, sport: str = "nfl", shared=()) -> dict[str, tuple]:
     """``{player: (week, old_team, new_team)}`` — mid-season team changes.
 
     Read off the logs themselves rather than a transactions feed: a
     player who appears with a new team HAS moved, whatever the paperwork
     said, and that is the fact the projection cares about.
+
+    A name two men share is left out: one with two clubs in one week
+    (`two_men`), and every name in ``shared``, which the slate knows by
+    the men's ids even when they never played in the same week.
     """
     rows = conn.execute(
         "SELECT DISTINCT player, team, period FROM player_game_logs "
         "WHERE sport=? AND season=? ORDER BY player, period",
         (sport, season)).fetchall()
+    two = two_men(rows) | set(shared)
     seq: dict[str, list] = {}
     for r in rows:
         wk = _wk(r["period"])
-        if wk is None:
+        if wk is None or not r["team"] or r["player"] in two:
             continue
-        line = seq.setdefault(r["player"], [])
-        if not line or line[-1][1] != r["team"]:
-            line.append((wk, r["team"]))
-    out: dict[str, tuple] = {}
-    for player, line in seq.items():
-        if len(line) > 1:
-            wk, new_team = line[-1]
-            out[player] = (wk, line[-2][1], new_team)
-    return out
+        seq.setdefault(r["player"], []).append((wk, r["team"]))
+    moves = ((player, last_move(line)) for player, line in seq.items())
+    return {player: hit for player, hit in moves if hit}
 
 
-def role_shifts(conn, season: int, sport: str = "nfl") -> dict[str, tuple]:
+def role_shifts(conn, season: int, sport: str = "nfl", shared=()) -> dict:
     """``{player: (week, before_share, after_share)}`` — sustained snap
     promotions or demotions, the only view of "a new starter" the data
-    offers without a depth-chart feed."""
+    offers without a depth-chart feed. A name two men share (as in
+    `player_moves`) is keyed ``(player, team)``, each man on his own."""
     rows = conn.execute(
-        "SELECT player, period, value FROM player_game_logs "
+        "SELECT player, team, period, value FROM player_game_logs "
         "WHERE sport=? AND season=? AND market='snap_pct' "
         "ORDER BY player, period", (sport, season)).fetchall()
-    seq: dict[str, list] = {}
+    two = two_men(rows) | set(shared)
+    seq: dict = {}
     for r in rows:
         wk = _wk(r["period"])
         if wk is not None:
-            seq.setdefault(r["player"], []).append((wk, float(r["value"] or 0)))
-    out: dict[str, tuple] = {}
+            who = (r["player"], r["team"]) if r["player"] in two else r["player"]
+            seq.setdefault(who, []).append((wk, float(r["value"] or 0)))
+    out: dict = {}
     for player, line in seq.items():
         if len(line) < 2 * ROLE_WEEKS:
             continue
@@ -198,11 +233,21 @@ def role_shifts(conn, season: int, sport: str = "nfl") -> dict[str, tuple]:
 
 
 def build(conn, season: int, schedules: list[dict] | None = None,
-          sport: str = "nfl") -> dict:
-    """Every reset this season, indexed for lookup by player and team."""
+          sport: str = "nfl", namesakes: dict | None = None) -> dict:
+    """Every reset this season, indexed for lookup by player and team.
+
+    ``namesakes`` is the slate's ``{(team, player): [(week, club), …]}``
+    for the names two men share: their moves are read off each man's own
+    clubs and filed under ``(player, team)``."""
+    shared = {player for _team, player in namesakes or ()}
+    moves: dict = player_moves(conn, season, sport, shared)
+    for (team, player), clubs in (namesakes or {}).items():
+        hit = last_move(clubs)
+        if hit:
+            moves[(player, team)] = hit
     return {
-        "moves": player_moves(conn, season, sport),
-        "roles": role_shifts(conn, season, sport),
+        "moves": moves,
+        "roles": role_shifts(conn, season, sport, shared),
         "coaches": coach_changes(schedules or [], season),
     }
 
@@ -215,11 +260,14 @@ def reset_for(index: dict, player: str, team: str) -> tuple | None:
     describes the job he holds now. That also collapses the double-count
     where one move shows up as both a trade and a promotion.
     """
+    def his(kind):
+        by = index.get(kind) or {}
+        return by.get((player, team)) or by.get(player)      # one of two men with his name, else the name
     found = []
-    mv = (index.get("moves") or {}).get(player)
+    mv = his("moves")
     if mv:
         found.append((mv[0], TRADE, f"joined {mv[2]} from {mv[1]}"))
-    rl = (index.get("roles") or {}).get(player)
+    rl = his("roles")
     if rl:
         direction = "promoted" if rl[2] > rl[1] else "demoted"
         found.append((rl[0], ROLE,
@@ -240,9 +288,11 @@ def apply_to_slate(slate, conn, season: int,
     Mutates the slate the way ``attach_injuries_to_slate`` does, and
     returns a report keyed by player so the board can say what it threw
     away and why. Props whose post-reset sample is under
-    ``MIN_POST_RESET`` keep every log and are reported as ``held``.
+    ``MIN_POST_RESET`` keep every log and are reported as ``held``. Where
+    two men share a name (`Slate.namesakes`) it is filed as "Name (CLUB)".
     """
-    index = build(conn, season, schedules)
+    namesakes = getattr(slate, "namesakes", None) or {}
+    index = build(conn, season, schedules, namesakes=namesakes)
     report: dict = {"reset": {}, "held": {}, "index": {
         k: len(v) for k, v in index.items()}}
     for prop in getattr(slate, "props", []):
@@ -260,11 +310,12 @@ def apply_to_slate(slate, conn, season: int,
                 if not getattr(g, "prior", False) and (g.week or 0) >= week]
         entry = {"week": week, "kind": kind, "detail": detail,
                  "kept": len(kept), "dropped": len(prop.logs) - len(kept)}
+        club = prop.team if (prop.team, prop.player) in namesakes else ""
         if len(kept) >= MIN_POST_RESET:
             prop.logs = kept
-            report["reset"][prop.player] = entry
+            report["reset"][his_key(prop.player, club)] = entry
         elif len(prop.logs) > len(kept):
-            report["held"][prop.player] = entry
+            report["held"][his_key(prop.player, club)] = entry
     return report
 
 
@@ -273,17 +324,17 @@ def decorate(recommendations: list[dict], report: dict) -> int:
     reset, held = report.get("reset") or {}, report.get("held") or {}
     n = 0
     for r in recommendations:
-        player = r.get("player")
-        if player in reset:
-            e = reset[player]
+        player, team = r.get("player"), r.get("team")
+        e, stale = entry_for(reset, player, team), entry_for(held, player, team)
+        if e:
             r.setdefault("reasons", []).insert(0,
                 f"Sample reset ({e['kind']}, week {e['week']}): {e['detail']}. "
                 f"Projecting from the {e['kept']} game{'' if e['kept'] == 1 else 's'} since and discarding "
                 f"{e['dropped']} in a role that no longer exists")
             r["sample_reset"] = e
             n += 1
-        elif player in held:
-            e = held[player]
+        elif stale:
+            e = stale
             r.setdefault("warnings", []).append(
                 f"Stale sample ({e['kind']}, week {e['week']}): {e['detail']}, "
                 f"but only {e['kept']} game{'' if e['kept'] == 1 else 's'} since — too few to project from, "

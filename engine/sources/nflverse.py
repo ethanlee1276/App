@@ -462,6 +462,24 @@ def roster_teams(season: int) -> dict[str, str]:
     return out
 
 
+def roster_men(season: int) -> dict[str, dict]:
+    """``{gsis_id: {name, team, position, status, headshot}}`` for every man the roster file knows, whatever his
+    status: the roster keyed by the man. `roster_index` and `roster_teams` key it by his name, and two men can
+    have one (`shared_names`). {} when the file cannot be read; a row with no id is left to the name."""
+    out: dict[str, dict] = {}
+    try:
+        rows = load_rosters(season)
+    except DataUnavailable:
+        return out
+    for r in rows:
+        gid = _s(r, "gsis_id")
+        if gid:
+            out.setdefault(gid, {"name": _s(r, "full_name", "player_name", "football_name"), "team": _s(r, "team"),
+                                 "position": _s(r, "position", "depth_chart_position"),
+                                 "status": _s(r, "status").upper(), "headshot": _face_url(r)})
+    return out
+
+
 def headshot_map(season: int) -> dict[str, str]:
     """``{player: headshot_url}`` for everyone the roster file knows.
 
@@ -554,6 +572,31 @@ def _rows_by_player(rows) -> dict:
     return out
 
 
+def player_id(r: dict) -> str:
+    """The league's own number for the man on this row: `player_id` in the weekly stats, `gsis_id` in the roster."""
+    return _s(r, "player_id", "gsis_id")
+
+
+def shared_names(*rows_by_name) -> set:
+    """The names two different men answer to, over ``{name: [rows]}`` maps: a name whose rows carry two ids.
+
+    TWO MEN, ONE NAME (29 December 2026). Everything below keyed a man by his name alone. Cleveland had a linebacker
+    called Justin Jefferson, so the Vikings' receiver was read as one man with him: "joined MIN from CLE" in week
+    13, his first twelve weeks thrown away, the linebacker's two games in his averages as two with no catches, and
+    on some rosters his props filed in Cleveland's game. Byron Young of the Rams and Byron Young of the Eagles were
+    one man too. Every weekly row carries the man's own id (every one of 216,170 rows, 2015 to 2026), so a name two
+    men share is followed by the id, and every other name is read as it always was."""
+    first: dict = {}
+    out: set = set()
+    for by_name in rows_by_name:
+        for name, rows in (by_name or {}).items():
+            for r in rows:
+                pid = player_id(r)
+                if pid and first.setdefault(name, pid) != pid:
+                    out.add(name)
+    return out
+
+
 #: A game under this share of the player's own usual snap share is PARTIAL
 #: — the rule measured on 2022-2025 (engine/models.GameLog.partial).
 PARTIAL_SHARE = 0.5
@@ -561,7 +604,12 @@ PARTIAL_SHARE = 0.5
 
 def snap_table(season: int, prior_season: int | None = None) -> dict:
     """{(normalised name, season, week): offence snap share} for one or two
-    seasons; {} for a season the feed cannot answer (never fatal)."""
+    seasons; {} for a season the feed cannot answer (never fatal).
+
+    A name two men share that season (`shared_names`; this file has its own ids) carries the week's opponent as a
+    fourth part of the key, so each man's game finds his own share: keyed by name and week, the linebacker's 0% of
+    the offence stood for the receiver's 86% in week 12. Two of them at one club are told apart by nothing in a
+    game log, so theirs are left unknown (None)."""
     from .oddsapi import normalize_name
     out: dict = {}
     for s in (season, prior_season):
@@ -571,6 +619,9 @@ def snap_table(season: int, prior_season: int | None = None) -> dict:
             rows = load_snap_counts(s)
         except DataUnavailable:
             continue
+        read: list = []
+        first: dict = {}
+        shared: set = set()
         for r in rows:
             if _s(r, "game_type", default="REG") not in ("REG", ""):
                 continue
@@ -580,7 +631,16 @@ def snap_table(season: int, prior_season: int | None = None) -> dict:
                 continue
             if pct > 1.0:
                 pct /= 100.0
-            out[(normalize_name(_s(r, "player", "player_name")), s, wk)] = pct
+            name, pid = normalize_name(_s(r, "player", "player_name")), _s(r, "pfr_player_id")
+            if pid and first.setdefault(name, pid) != pid:
+                shared.add(name)
+            read.append((name, wk, _s(r, "opponent", "opponent_team"), pct))
+        for name, wk, opp, pct in read:
+            if name not in shared:
+                out[(name, s, wk)] = pct
+            else:
+                key = (name, s, wk, opp)
+                out[key] = None if key in out else pct
     return out
 
 
@@ -593,7 +653,10 @@ def stamp_snaps(logs, player: str, season: int, table: dict) -> None:
     from .oddsapi import normalize_name
     key = normalize_name(player)
     for g in logs:
-        g.snaps = table.get((key, season - 1 if getattr(g, "prior", False) else season, g.week))
+        when = (key, season - 1 if getattr(g, "prior", False) else season, g.week)
+        g.snaps = table.get(when)
+        if g.snaps is None:
+            g.snaps = table.get((*when, g.opponent))     # a name two men share (snap_table)
     known = sorted(g.snaps for g in logs if g.snaps is not None)
     if not known:
         return
@@ -943,6 +1006,19 @@ class PlayerSpec:
     #: for a carried spec. `one_quarterback_each` lets a quarterback who
     #: played for a team claim its starter before one who played elsewhere.
     team: str = ""
+    #: The man himself: the id on the rows he was ranked from (`player_id`), "" where they carry none.
+    pid: str = ""
+
+
+def _busiest(agg: dict, team: str, pos: str, take: int) -> list[tuple]:
+    """``[(name, id)]``: the ``take`` players with the most volume at one position of one club. A name comes once:
+    two men of one club, one position and one name are one line at a book, and the busier man holds it."""
+    cands = [(k, v) for k, v in agg.items() if k[0] == team and k[1] == pos]
+    cands.sort(key=lambda kv: kv[1]["vol"], reverse=True)
+    out: dict = {}
+    for (_t, _p, name, pid), _v in cands:
+        out.setdefault(name, pid)
+    return list(out.items())[:take]
 
 
 def top_players_for_week(rows: list[dict], teams: set[str], upto_week: int,
@@ -963,7 +1039,7 @@ def top_players_for_week(rows: list[dict], teams: set[str], upto_week: int,
         name = _s(r, "player_display_name", "player_name", "full_name")
         if not name:
             continue
-        key = (team, pos, name)
+        key = (team, pos, name, player_id(r))
         a = agg.setdefault(key, {"vol": 0.0, "games": 0})
         a["vol"] += volume(r, pos)
         a["games"] += 1
@@ -973,12 +1049,11 @@ def top_players_for_week(rows: list[dict], teams: set[str], upto_week: int,
     # this list decides ties downstream (one_quarterback_each).
     for team in sorted(teams):
         for pos, markets in POSITION_MARKETS.items():
-            cands = [(k, v) for k, v in agg.items() if k[0] == team and k[1] == pos]
-            cands.sort(key=lambda kv: kv[1]["vol"], reverse=True)
             take = (2 if qb_backups else 1) if pos in ("QB",) else TAKE.get(pos, per_team)
-            for rank, ((_t, _p, name), _v) in enumerate(cands[:take], 1):
+            for rank, (name, pid) in enumerate(_busiest(agg, team, pos, take), 1):
                 for market, role in markets:
                     specs.append(PlayerSpec(name, market, role_for(pos, rank, role), pos, team))
+                    specs[-1].pid = pid
     return specs
 
 
@@ -988,7 +1063,8 @@ MIN_LOGS = 3
 
 
 def _carry_specs(prior_rows: list[dict], roster: dict[str, dict],
-                 teams: set[str], per_team: int = 3, qb_backups: bool = False) -> list[PlayerSpec]:
+                 teams: set[str], per_team: int = 3, qb_backups: bool = False,
+                 line_of=None) -> list[PlayerSpec]:
     """Who to build props for when the current season has no volume yet.
 
     Same ranking as ``top_players_for_week`` — highest opportunity volume
@@ -999,11 +1075,14 @@ def _carry_specs(prior_rows: list[dict], roster: dict[str, dict],
 
     No ``upto_week`` here, unlike ``top_players_for_week``: the prior season
     is over, so there is no cut-off to respect and every week of it counts.
+
+    ``line_of(name, id)`` is his line on the roster when the caller can tell two men of one name apart; without it
+    the roster is read by name.
     """
     agg: dict[tuple, dict] = {}
     for r in _regular_season(prior_rows):
-        name = _s(r, "player_display_name", "player_name", "full_name")
-        entry = roster.get(name)
+        name, pid = _s(r, "player_display_name", "player_name", "full_name"), player_id(r)
+        entry = line_of(name, pid) if line_of else roster.get(name)
         if not name or not entry:
             continue
         team = entry.get("team") or ""
@@ -1017,19 +1096,17 @@ def _carry_specs(prior_rows: list[dict], roster: dict[str, dict],
             pos = "DEF"
         if pos not in POSITION_MARKETS:
             continue
-        a = agg.setdefault((team, pos, name), {"vol": 0.0})
+        a = agg.setdefault((team, pos, name, pid), {"vol": 0.0})
         a["vol"] += volume(r, pos)
 
     specs: list[PlayerSpec] = []
     for team in sorted(teams):
         for pos, markets in POSITION_MARKETS.items():
-            cands = [(k, v) for k, v in agg.items()
-                     if k[0] == team and k[1] == pos]
-            cands.sort(key=lambda kv: kv[1]["vol"], reverse=True)
             take = (2 if qb_backups else 1) if pos in ("QB",) else TAKE.get(pos, per_team)
-            for rank, ((_t, _p, name), _v) in enumerate(cands[:take], 1):
+            for rank, (name, pid) in enumerate(_busiest(agg, team, pos, take), 1):
                 for market, role in markets:
                     specs.append(PlayerSpec(name, market, role_for(pos, rank, role), pos, team))
+                    specs[-1].pid = pid
     return specs
 
 
@@ -1075,15 +1152,18 @@ def one_quarterback_each(specs: list[PlayerSpec], team_of) -> list[PlayerSpec]:
 
 
 def _merge_specs(primary: list[PlayerSpec],
-                 extra: list[PlayerSpec]) -> list[PlayerSpec]:
+                 extra: list[PlayerSpec], shared=()) -> list[PlayerSpec]:
     """``primary`` wins on any (player, market) it already covers.
 
     The current season is always the better evidence when it exists, so a
     mid-season call keeps its own ranking and the carry only fills gaps.
+    A name in ``shared`` is two men (`shared_names`), and one of them
+    being covered covers only him.
     """
-    seen = {(s.player, s.market) for s in primary}
-    return list(primary) + [s for s in extra
-                            if (s.player, s.market) not in seen]
+    def key(s):
+        return (s.player, s.market, s.pid if s.player in shared else "")
+    seen = {key(s) for s in primary}
+    return list(primary) + [s for s in extra if key(s) not in seen]
 
 
 def build_slate(season: int, week: int, upto_week: int | None = None,
@@ -1196,6 +1276,26 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
     # Snap shares, so a game a player left hurt is marked on his logs
     # (Ethan, 2026-09-23, Garrett Wilson's 0 vs CLE — 19 snaps, 39%).
     snaps = snap_table(season, season - 1 if carry else None)
+    # WHO IS WHO WHERE TWO MEN SHARE A NAME (`shared_names`): the roster by
+    # the man's id, and the names it or either season gives to two of them.
+    # Rows with no ids are read by name, as they always were.
+    men = roster_men(season) if any(player_id(r) for r in (*stats[:1], *prior_stats[:1])) else {}
+    listed: dict = {}
+    for gid, m in men.items():
+        listed.setdefault(m["name"], []).append({"gsis_id": gid})
+    shared = shared_names(stats_of, prior_of, listed)
+
+    def rows_of(rows_by_name: dict, player: str, pid: str) -> list[dict]:
+        """His rows: every row under his name, or his own where the name is two men's."""
+        rows = rows_by_name.get(player, [])
+        return [r for r in rows if player_id(r) == pid] if pid and player in shared else rows
+
+    def line_of(player: str, pid: str) -> dict:
+        """His line on the active roster: by his name, or by his id where the name is two men's."""
+        if player not in shared:
+            return roster.get(player) or {}
+        m = men.get(pid) or {}
+        return m if roster and m.get("status") in ("", "ACT") else {}
     _t = _clock.lap("slate", "rows by player + snaps", _t)
 
     if specs is None:
@@ -1207,7 +1307,7 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
         specs = top_players_for_week(stats, participating, upto_week, qb_backups=qb_backups)
         if carry and index:
             specs = _merge_specs(specs, _carry_specs(
-                prior_stats, roster, participating, qb_backups=qb_backups))
+                prior_stats, roster, participating, qb_backups=qb_backups, line_of=line_of), shared)
     _t = _clock.lap("slate", "who plays", _t)
 
     # WHERE EACH MAN PLAYS NOW — the current roster, every status. See
@@ -1218,8 +1318,9 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
     except DataUnavailable:
         homes = {}
     from .oddsapi import normalize_name as _fold
+    qb_id = {sp.player: sp.pid for sp in specs if sp.position == "QB" and sp.pid}
 
-    def team_of(player: str) -> str:
+    def team_of(player: str, pid: str = "") -> str:
         """The team a prop is FILED under, which decides his game.
 
         THE ROSTER FIRST, THEN THE NEWEST STAT ROW. This used to return
@@ -1231,12 +1332,20 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
         one feed that says where he is today; when it does not know him,
         the LATEST week he has a row for is the next best fact, and
         never the first.
+
+        BY HIS ID BEFORE HIS NAME (`shared_names`): the roster's first
+        Justin Jefferson is Cleveland's. A name two men share is never
+        looked up by the name; one asked with no id is a quarterback's,
+        which is all the callers below ask by name.
         """
-        now_team = homes.get(player) or homes.get(_fold(player))
+        pid = pid or qb_id.get(player, "")
+        now_team = (men.get(pid) or {}).get("team") or ""
+        if not now_team and player not in shared:
+            now_team = homes.get(player) or homes.get(_fold(player))
         if now_team:
             return now_team
         best: tuple | None = None
-        for r in stats_of.get(player, ()):
+        for r in rows_of(stats_of, player, pid):
             team = _s(r, "recent_team", "team")
             if not team:
                 continue
@@ -1246,7 +1355,7 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
         if best is not None:
             return best[1]
         # A season with no games yet: the carry's own roster view.
-        return (roster.get(player) or {}).get("team", "")
+        return line_of(player, pid).get("team", "")
 
     # Official headshot URLs. THREE sources, in the order a face is most
     # likely to be current: this season's stats, then THIS SEASON'S ROSTER,
@@ -1292,17 +1401,24 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
             headshots.setdefault(
                 _s(r, "player_display_name", "player_name", "full_name"), url)
 
+    def own_face(player: str, pid: str) -> str:
+        """One of two men with one name: his photo by his id, from the same three sources, or none."""
+        mine = [_s(r, "headshot_url", "headshot") for r in rows_of(stats_of, player, pid)]
+        before = [_s(r, "headshot_url", "headshot") for r in rows_of(prior_of, player, pid)]
+        return next((u for u in (*mine, (men.get(pid) or {}).get("headshot") or "", *before) if u), "")
+
     specs = one_quarterback_each(specs, team_of)
     _t = _clock.lap("slate", "roster teams + faces", _t)
 
     carried_report: dict = {}
     thin_report: dict = {}
     props: list[Prop] = []
+    man_of: dict = {}                 # (club, player, position) -> his id, for the touchdown props below
     for spec in specs:
-        team = team_of(spec.player)
+        team = team_of(spec.player, spec.pid)
         if team not in opponent_of:
             continue
-        mine, mine_before = stats_of.get(spec.player, []), prior_of.get(spec.player, [])
+        mine, mine_before = rows_of(stats_of, spec.player, spec.pid), rows_of(prior_of, spec.player, spec.pid)
         logs = player_game_logs(mine, spec.player, spec.market, upto_week)
         # A QUARTERBACK'S CARRIES stand on his own real games this season,
         # three or more: the population marketfit measured (2026-10-14).
@@ -1311,7 +1427,11 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
             continue
         carried = None
         if carry and index and len(logs) < MIN_LOGS:
-            carried = _carry.carry_for(index, mine_before, spec.player,
+            # The index is keyed by name; two men with one name read their own line of it.
+            own = index if spec.player not in shared else {
+                **index, "last_teams": _carry.last_teams(mine_before),
+                "roster": {spec.player: line_of(spec.player, spec.pid)}}
+            carried = _carry.carry_for(own, mine_before, spec.player,
                                        spec.market,
                                        pos_means.get(spec.market, {}))
         thin = None
@@ -1343,14 +1463,14 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
                         if carried is None and thin is None else None)
         if thin is not None:
             baseline = thin["baseline"]
-            thin_report[spec.player] = thin
+            thin_report[_carry.his_key(spec.player, team if spec.player in shared else "")] = thin
         elif carried is not None:
             # Order matters and is not the sort order: a carried week 17
             # is OLDER than a current week 1, and compute_form reads the
             # list positionally. Current games first, always.
             logs = logs + carried["logs"]
             baseline = _carry.shrunk_mean(carried)
-            carried_report[spec.player] = carried
+            carried_report[_carry.his_key(spec.player, team if spec.player in shared else "")] = carried
         else:
             baseline = _recent_mean(logs)
         # A COUNT CAN BE ZERO AND STILL BE A MARKET: a passer with no pick
@@ -1418,7 +1538,7 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
             vs_opponent_avg=None,
             lines=[SportsbookLine(book="proxy", line=line, over_odds=-110, under_odds=-110)],
             usage_role=spec.usage_role,
-            headshot=face_for(headshots, spec.player),
+            headshot=face_for(headshots, spec.player) if spec.player not in shared else own_face(spec.player, spec.pid),
             form_prior=(thin["anchor"] if thin and thin["weight"] < 1.0
                         else season_prior["anchor"] if season_prior else None),
             form_prior_n=(_carry.THIN_ANCHOR_GAMES if thin
@@ -1428,6 +1548,7 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
             form_prior_kind="thin" if thin else "season" if season_prior else "",
             aux=aux,
         ))
+        man_of[(team, spec.player, pos)] = spec.pid
         if thin and thin.get("kind") == "rookie":
             # His translated college line is the pull, not the position's
             # typical number (the pick page names it — engine/ideagate).
@@ -1465,8 +1586,8 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
         # The roster's position beats the market-derived guess: a
         # pass-catching back holds a REC_YDS prop and is still an RB at
         # the goal line, which is where this market is decided.
-        pos = ((roster.get(p.player) or {}).get("position") or "").upper() \
-            or p.position
+        pid = man_of.get((p.team, p.player, p.position), "")
+        pos = (line_of(p.player, pid).get("position") or "").upper() or p.position
         # Ethan circled the card's confession, 2026-08-26: "Thin
         # touchdown history (0 games) — position baseline used", on
         # EVERY week-1 card. These logs read the CURRENT season only,
@@ -1475,9 +1596,9 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
         # carry. Thin logs top up from there now — regular season only,
         # the same slice the yardage carry reads — capped where the
         # blend stops trusting bigger samples anyway.
-        td_logs = td_game_logs(stats_of.get(p.player, []), p.player, upto_week)
+        td_logs = td_game_logs(rows_of(stats_of, p.player, pid), p.player, upto_week)
         if carry and prior_stats and len(td_logs) < _TD_THIN:
-            prior_td = td_game_logs(_regular_season(prior_of.get(p.player, [])),
+            prior_td = td_game_logs(_regular_season(rows_of(prior_of, p.player, pid)),
                                     p.player, 99)
             td_logs = td_logs + prior_td[:TD_CARRY_GAMES - len(td_logs)]
         stamp_snaps(td_logs, p.player, season, snaps)
@@ -1524,4 +1645,11 @@ def build_slate(season: int, week: int, upto_week: int | None = None,
         report["depth"] = _depth_table(stats, participating, upto_week, _snap_rows)
     _clock.lap("slate", "quarterbacks + depth", _t)
 
-    return Slate(date=f"{season}-W{week:02d}", teams=teams, games=games, props=props)
+    slate = Slate(date=f"{season}-W{week:02d}", teams=teams, games=games, props=props)
+    # WHERE EACH OF TWO MEN WITH ONE NAME HAS PLAYED THIS SEASON, week by week, for the reset rule (engine/reset): the
+    # history it reads is keyed by name, and cannot tell a trade from a second man.
+    slate.namesakes = {
+        (team, player): sorted({(int(_f(r, "week")), _s(r, "recent_team", "team"))
+                                for r in rows_of(stats_of, player, pid) if 0 < _f(r, "week") < upto_week})
+        for (team, player, _pos), pid in man_of.items() if player in shared}
+    return slate
