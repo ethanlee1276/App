@@ -6421,7 +6421,8 @@ KIND_FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 of this 
              "cfb": "Measured on ten seasons of NFL games: college football's own are not measured yet",
              "nba": "Measured on five NBA seasons, then checked on 12,442 of this season's own picks",
              "cbb": "Measured on the 1,398 college games played so far this season",
-             "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks"}
+             "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks",
+             "mlb": "Measured on twelve baseball seasons, then checked on 9,358 of our own prices from last season"}
 
 
 def sec_kinds(c: Ctx, sections: list) -> dict | None:
@@ -6497,8 +6498,8 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
             "fav": sh["fav"], "dog": sh["dog"],
             # Where the kinds part, so a finished game's page can mark the one it was (js/report.js heatWas).
             "cuts": list(K.MARGIN_CUTS[c.sport]),
-            "low": K.GOALS_LOW if cut is None else total - cut if total is not None else None,
-            "high": K.GOALS_HIGH if cut is None else total + cut if total is not None else None}
+            "low": K.COUNTS[c.sport][0] if cut is None else total - cut if total is not None else None,
+            "high": K.COUNTS[c.sport][1] if cut is None else total + cut if total is not None else None}
     heads = [f"{x['group']} {x['short']}" if i < m or cut is None else f"{x['short']}-scoring" for i, x in enumerate(cols)]
 
     def grid(title: str, first: str, rs: list, **more) -> dict:
