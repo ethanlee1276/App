@@ -24,6 +24,7 @@ These hold too:
   * a night graded before that is left out where the sims sat him, and so is a passer's the sims did not start;
   * only the games today's engine played are read; the bar rises with how many men and stats are;
   * the ranges the record shows and the sims learn from do not move for any of it;
+  * the minutes the sims gave men who then sat are said beside the minutes a right sim gives such men;
   * the health page speaks of players from three of them, since luck alone names about one.
 
 Run directly: `python3 tests/test_the_sim_record_names_who_the_sims_run_off.py`
@@ -242,6 +243,23 @@ def test_the_grade_sets_a_night_he_played_beside_the_games_he_gets_on_in():
     assert (read[("Deep Bench", "min")]["mean"], read[("Deep Bench", "min")]["sd"]) == (7.5, 3.0)
     assert (read[("Deep Bench", "pts")]["mean"], read[("Deep Bench", "pts")]["sd"]) == (3.0, 2.5)
     assert read[("Every Night", "min")] == by[("Every Night", "min")]
+
+
+def test_the_minutes_given_to_men_who_sat_are_said_beside_a_right_sim_s():
+    got = _played()
+    sim = dict(got["doc"], league="nba")
+    seen = [v for night in got["nights"] for v in SR.unplayed_minutes(sim, night).values()]
+    gave, right = (sum(v[k] for v in seen) / len(seen) for k in (1, 2))
+    assert right > 3.0 and abs(gave - right) < 0.5, f"{gave:.2f} minutes a side to men who sat, {right:.2f} by the sims"
+    # sims that spread half as many again over the same bench: what runs over the right sim's is theirs
+    leak = copy.deepcopy(sim)
+    for p in leak["players"]:
+        if str(p["i"]) in leak["on_floor"]:
+            leak["on_floor"][str(p["i"])][0] = min(1.0, 1.5 * leak["on_floor"][str(p["i"])][0])
+            p["lines"]["min"]["mean"] *= 1.5
+    seen = [v for night in got["nights"] for v in SR.unplayed_minutes(leak, night).values()]
+    gave, right = (sum(v[k] for v in seen) / len(seen) for k in (1, 2))
+    assert gave > right + 1.0, f"{gave:.2f} against {right:.2f}"
 
 
 def _row(name, stat, p10, p50, p90, actual, pos="G", side=1, **more):

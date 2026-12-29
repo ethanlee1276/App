@@ -196,6 +196,14 @@ def test_the_minutes_the_sims_gave_men_who_sat_are_counted_by_side():
     assert fit["unplayed"] == [4, 1.0, 4.1] and SF.note(fit)["unplayed"] == [4, 1.0, 4.1]
     assert SF.widths(fit) == SF.widths({k: v for k, v in fit.items() if k != "unplayed"}), "reported, never applied"
     assert "unplayed" not in SF.fit_league(_rows(4, 1.0, stat="min"), "cbb", version=1)
+    # a right sim gives such men minutes too: where the sims kept who gets on, his minutes times the share he sits out
+    for i, p in enumerate(sim["players"]):
+        p["i"] = i
+    kept = dict(sim, on_floor={"1": [0.6, {"min": [5.7, 2.0]}], "2": [0.7, {"min": [7.0, 2.0]}]})
+    assert REC.unplayed_minutes(kept, lines) == {"home": [2, 8.4, 2.9], "away": [0, 0.0, 0.0]}
+    rows[0]["unplayed"] = {"home": [2, 8.4, 2.9], "away": [0, 0.0, 0.5]}
+    fit = SF.fit_league(rows, "cbb", version=1)
+    assert fit["unplayed"] == [4, 1.0, 4.1, 1.7] and SF.note(fit)["unplayed"] == [4, 1.0, 4.1, 1.7], fit["unplayed"]
 
 
 def test_a_league_s_fit_reads_its_own_stats_and_its_current_engine():

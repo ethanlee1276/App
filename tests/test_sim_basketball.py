@@ -445,6 +445,7 @@ def test_the_build_plays_an_nba_board_into_the_members_folder():
         assert kept["inputs"]["league"] == "nba" and kept["graded"] is None
         # the end of the bench's lines over the games they get on in go with the kept sim, for its grade
         assert "on_floor" not in doc and kept["sim"]["on_floor"], "never in the page's file"
+        assert set(kept["sim"]["on_floor"]) <= {str(p["i"]) for p in kept["sim"]["players"]}, "by the men's own numbers"
         assert json.loads((out / "nba_simrecord.json").read_text())["league"] == "nba"
         noted = json.loads(state.read_text())
         assert noted["played"] == 1 and noted["files"] == 1 and set(noted) <= set(SB.STATE_KEYS)

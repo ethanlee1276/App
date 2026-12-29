@@ -272,8 +272,11 @@ def unplayed_minutes(sim: dict, lines: dict) -> dict:
     """``{side: [men, minutes]}``: the men a basketball game's sims gave minutes (their mean) who have no line in the
     box score, so did not play, and those minutes, by side; {} for a game whose players carry no minutes line. The
     graded lines are the men who played, so minutes the sims spread to men who sat run every graded line low
-    (college basketball's record ran over its ranges, 8 December 2026: simfit's `unplayed` says by how much)."""
+    (college basketball's record ran over its ranges, 8 December 2026: simfit's `unplayed` says by how much). Where
+    the sims kept who gets on (``on_floor``), a third number: the minutes a right sim gives men who then sit, each
+    man's times the share of the sims he sits out. Only what runs over it is the sims' own (29 December 2026)."""
     out: dict = {}
+    floor = sim.get("on_floor")
     for p in sim.get("players") or []:
         q = (p.get("lines") or {}).get("min")
         if not isinstance(q, dict):
@@ -281,11 +284,13 @@ def unplayed_minutes(sim: dict, lines: dict) -> dict:
         v = q.get("mean") if q.get("mean") is not None else q.get("p50")
         if v is None:
             continue
-        o = out.setdefault(str(p.get("side") or ""), [0, 0.0])
+        o = out.setdefault(str(p.get("side") or ""), [0, 0.0, 0.0] if floor else [0, 0.0])
+        if floor:
+            o[2] += float(v) * (1.0 - (floor.get(str(p.get("i"))) or (1.0,))[0])
         if lines.get(name_key(p.get("name"))) is None:
             o[0] += 1
             o[1] = round(o[1] + float(v), 1)
-    return out
+    return {side: o[:2] + [round(x, 1) for x in o[2:]] for side, o in out.items()}
 
 
 def grade_game(sim: dict, final: dict, lines: dict | None = None, key: str = "") -> dict:
