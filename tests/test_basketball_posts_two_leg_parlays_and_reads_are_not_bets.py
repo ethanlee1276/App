@@ -184,7 +184,7 @@ def test_the_pages_carry_the_kind():
     assert '("twos", "Best two-leg parlay", likeliest)' in gr and 'over(twos, "Two-leg parlay")' in gr
     from engine import askbot
     said = " ".join(t["description"] for t in askbot.TOOLS if t["name"] == "our_picks")
-    assert "three-leg and two-leg player-prop parlay from its report, one of each" in said, said
+    assert "three three-leg and three two-leg player-prop parlays" in said, said
 
 
 # --- a read, not a bet ---------------------------------------------------------

@@ -5649,12 +5649,13 @@ def sec_parlays(c: Ctx) -> dict | None:
     "for each game ... make 4 3-leg parlays ... and 3 2-leg touchdown
     parlays ... do the same shit that the report's doing"; 2026-11-20: "i want
     3 3 leg player prop parlays and 3 2 leg td prop parlays"; the same evening:
-    "we want 3 two-leg parlays for each game report as well"; 28 December: "we're
-    not putting out too many picks or parlays every day"). One three-leg ticket,
-    one two-leg ticket and one scorer pair a game (engine/parlayplan; three of
-    each before 28 December; no pairs in basketball, whose books post no scorer), each with its price to
-    take it, the script it needs, its backups and caveats — and the record's
-    word on same-game parlays."""
+    "we want 3 two-leg parlays for each game report as well"; 28 December 2026,
+    a few hours after it went to one of each: "there should always be 3 2leg td
+    parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg
+    player prop parlays"). Three three-leg tickets, three two-leg tickets and
+    three scorer pairs a game (engine/parlayplan; no pairs in basketball, whose
+    books post no scorer), each with its price to take it, the script it needs,
+    its backups and caveats — and the record's word on same-game parlays."""
     from .gameparlays import card, numbered, scorer_split
     gp = _game_parlays(c)
     # A word over several; one alone is named by its own card (28 December: the same words twice, one under the other).

@@ -1270,9 +1270,9 @@
     CLOSED = !!((g && g.kept) || RESULTS);
     if (begun(g)) CLOSED = true;
     try {
-      // Every game posts one three-leg ticket, one two-leg one and one scorer pair (engine/parlayplan,
-      // 28 December 2026; three of each from 19 November until then, and a ticket posted then is still drawn;
-      // basketball has no pairs, its books posting no scorer); a game that could make none says why
+      // Every game posts three three-leg tickets, three two-leg ones and three scorer pairs (THREELEG1,
+      // 2026-11-19; the owner again on 28 December, a few hours after it went to one of each: "there should
+      // always be 3"; basketball has no pairs, its books posting no scorer); a game that could make fewer says why
       // under the ones it made (engine/gameparlays._report_note, build_game). "On paper" shows a game
       // from before 19 November, when a league's tickets could be held (a hold since retired).
       const no = (all, t) => { // its number among its own size, "" where it is the only one

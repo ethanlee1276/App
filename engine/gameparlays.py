@@ -3935,7 +3935,11 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
     whose seats are not in order of chance.
 
     College basketball's two-leg one stays as it was chosen (its likeliest pair did worse in both halves).
-    ``legs``: the game's legs in full, by `_leg_id`; ``own``: the report's picks among them."""
+    ``legs``: the game's legs in full, by `_leg_id`; ``own``: the report's picks among them.
+
+    NEVER FEWER THAN THE GAME HAD (the owner, the evening of 28 December: "there should always be 3"): where the
+    likeliest leave a place empty, the game's own next ticket takes it. And where a league caps a leg across a game's
+    lists (`game_cap_on`), its two-leg tickets are chosen around its three-leg ones, as `tickets_of` chooses them."""
     full = {_leg_id(l): l for l in legs or []}
     pool: dict = {}
     for made, key in ((made3, "threes"), (made2, "twos")):
@@ -3954,11 +3958,18 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
         if size == 3 or sport not in LIKELIEST_TWO_OFF:
             cands = [t for t in (ticket(sport, list(c), game, memo) for c in itertools.combinations(best, size))
                      if t and float(t["joint"]) >= spec["long"] and not any(l.get("_unlisted") for l in t["legs"])]
+            prior = _uses_before(posted, made3["threes"]) if size == 2 and game_cap_on(sport) else None
             new = choose(cands, spec["n"], rank=lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9)),
-                         keep=(posted or {}).get(spec["key"]), shared=spec["shared"])
+                         keep=(posted or {}).get(spec["key"]), shared=spec["shared"], prior=prior)
             if new:
                 was = {ident(t): t for t in got}
-                got = [was.get(ident(t)) or _finish(sport, game, t, own, best, size) for t in new]
+                full_up, mine = min(len(got), spec["n"]), [was.get(ident(t)) or _finish(sport, game, t, own, best, size)
+                                                           for t in new]
+                for t in got:
+                    if len(mine) < full_up and ident(t) not in {ident(o) for o in mine} and _fits_beside(mine, t) \
+                            and _under_cap(mine, t, prior):
+                        mine.append(t)
+                got = mine if len(mine) >= full_up else got
         made[spec["key"]] = got[:spec["n"]]
         kinds = [t.get("fill") for t in made[spec["key"]]]
         made.update(filled=sum(bool(t.get("filled")) for t in made[spec["key"]]),
@@ -3967,6 +3978,15 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
 
 #: Where a game's two-leg ticket stays as it was chosen (`likeliest_first`).
 LIKELIEST_TWO_OFF = ("cbb",)
+
+
+def _under_cap(chosen: list, t: dict, prior: dict | None) -> bool:
+    """May ``t`` join ``chosen`` where a league caps a leg across a game's lists: every leg of it on fewer than
+    GAME_CAP_USES of them and of ``prior`` (the game's other tickets). True where there is no cap (None)."""
+    if prior is None:
+        return True
+    uses = game_uses(chosen)
+    return all(uses.get(_cap_key(l), 0) + prior.get(_cap_key(l), 0) < GAME_CAP_USES for l in t.get("legs") or [])
 
 
 def _finish(sport: str, game: dict, t: dict, own: set, legs: list, size: int) -> dict:
@@ -5267,9 +5287,13 @@ def _cap_prior(board: dict, game: dict, sport: str, threes: list) -> dict | None
     """What a game's two-leg tickets are chosen around where its league caps a leg across the game's
     lists (step ABG): the three-leg tickets it posted, which the lock holds (`hold_posted`), or else this
     build's. None where the league has no cap."""
-    if not game_cap_on(sport):
-        return None
-    held = ((posted_for(board, game).get(POSTED_TICKETS) or {}).get("threes") or []) if lock_on() else []
+    return _uses_before(posted_for(board, game), threes) if game_cap_on(sport) else None
+
+
+def _uses_before(posted: dict | None, threes: list) -> dict:
+    """How many of a game's three-leg tickets each leg rides: the ones it posted where the lock holds them, or else
+    ``threes``, this build's."""
+    held = (((posted or {}).get(POSTED_TICKETS) or {}).get("threes") or []) if lock_on() else []
     held = [t for t in held if isinstance(t, dict) and len(t.get("legs") or []) >= 2]
     return game_uses(held or threes)
 

@@ -598,8 +598,8 @@ TOOLS = [
            "stake": {"type": "number", "description": "Optional: the stake (default 100)."}}, "odds"),
     _tool("our_picks",
           "Our model's picks tonight, by kind: best_bets (staked edges), most_likely (likeliest to hit), "
-          "long_shots, game_lines (spreads, totals, moneylines), parlays (each game's three-leg and two-leg "
-          "player-prop parlay from its report, one of each, and in football and hockey its touchdown or goal-scorer pair, "
+          "long_shots, game_lines (spreads, totals, moneylines), parlays (each game's three three-leg and three two-leg "
+          "player-prop parlays from its report, and in football and hockey its three touchdown or goal-scorer pairs, "
           "likeliest first; each player-prop ticket says its class (safe: every leg 64%+ and 40%+ together; "
           "balanced: every leg 60%+ and 36%+ together; pop: 25%+ together; long: under that) and the one book "
           "that has every leg; one marked playable false is a ticket its own card "

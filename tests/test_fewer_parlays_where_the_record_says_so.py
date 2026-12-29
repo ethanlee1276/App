@@ -184,16 +184,92 @@ def test_no_college_touchdown_parlay_in_the_bowls():
         assert not PP.scorers_off("nfl", "2026-12-29"), "the NFL's December is its regular season"
 
 
-def test_the_owners_yes_of_28_december_turned_every_rule_on():
-    """Asked each one by number with what it did on the record: "Yes to everything if it makes shit better"."""
-    was = {env: os.environ.pop(env, None) for env, _d, _w in PP.RULES.values()}
-    try:
+class _Owner:
+    """The switches with no word from the box: each rule as the owner said, put back after."""
+
+    def __enter__(self):
+        self.was = {env: os.environ.pop(env, None) for env, _d, _w in PP.RULES.values()}
+
+    def __exit__(self, *_a):
+        os.environ.update({k: v for k, v in self.was.items() if v is not None})
+
+
+def test_the_owners_word_of_28_december_three_of_each_from_the_likeliest_legs():
+    """Asked each rule by number: "Yes to everything if it makes shit better". Then, that evening, on a report with one
+    of each: "there should always be 3 2leg td parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg
+    player prop parlays in the game reports". So no rule posts fewer; the ones that choose the legs stay on."""
+    with _Owner():
         assert set(PP.RULES) == {"one_pair", "fewer", "no_day_td", "no_bowl_td", "likeliest", "no_argued"}
-        assert all(PP.on(k) for k in PP.RULES), PP.in_force()
+        assert {k for k in PP.RULES if PP.on(k)} == {"no_day_td", "likeliest", "no_argued"}, PP.in_force()
         for sport in GP.SPORTS:
-            assert [GP.places(k, sport) for k in GP.LOCK_KINDS] == [1, 1, 1], sport
-    finally:
-        os.environ.update({k: v for k, v in was.items() if v is not None})
+            assert [GP.places(k, sport) for k in GP.LOCK_KINDS] == [3, 3, 3], sport
+        assert GP.TD3_PER_GAME == 3
+        assert not PP.scorers_off("cfb", "2026-12-29"), "a bowl's report has its touchdown parlays"
+
+
+def _report_board(posted=None, picks=None):
+    """The NFL fixture's game taken through its report, as a build does: built, its report's picks, then the lock."""
+    EG, TP = _shared("test_each_game_gets_its_parlays"), __import__("test_the_parlays_are_made_of_the_reports_picks")
+    b = EG.board()
+    b["game_parlays"] = GP.build(b, "nfl")
+    if posted is not None:
+        b[GP.POSTED_KEY] = posted
+    GP.from_report(b, "nfl", EG.GAME, picks or TP.PICKS)
+    GP.report_only(b)
+    return b, GP.for_game(b, "NYG", "WAS")
+
+
+def test_a_game_that_posted_one_of_each_is_filled_to_three_and_keeps_what_it_posted():
+    """The Lions game, 28 December: it posted one of each at 7:19pm, and its next build has to make it three."""
+    from engine.reportlog import game_key
+    EG = _shared("test_each_game_gets_its_parlays")
+    one_each = dict(QB_ONE_PAIR="on", QB_FEWER_PARLAYS="on", QB_LIKELIEST_LEGS="on", QB_NO_ARGUED_LEGS="on")
+    with _Env(**one_each):
+        _b, first = _report_board()
+    assert [len(first[k]) for k in GP.LOCK_KINDS] == [1, 1, 1], "as it posted"
+    mine = {k: [[list(l) for l in GP.ident(t)] for t in first[k]] for k in GP.LOCK_KINDS}
+    mine[GP.POSTED_TICKETS] = {k: copy.deepcopy(first[k]) for k in GP.LOCK_KINDS}
+    with _Env(**one_each):
+        _b, same = _report_board({game_key(EG.GAME): copy.deepcopy(mine)})
+    assert [len(same[k]) for k in GP.LOCK_KINDS] == [1, 1, 1], "under one of each it stayed one"
+    with _Owner():
+        _b, now = _report_board({game_key(EG.GAME): copy.deepcopy(mine)})
+    assert [len(now[k]) for k in GP.LOCK_KINDS] == [3, 3, 3], [now.get(f"{k}_note") for k in GP.LOCK_KINDS]
+    for k in GP.LOCK_KINDS:
+        assert GP.ident(now[k][0]) == GP.ident(first[k][0]), (k, "what it posted stays, first")
+        assert [l.get("line") for l in now[k][0]["legs"]] == [l.get("line") for l in first[k][0]["legs"]], k
+        assert len({GP.ident(t) for t in now[k]}) == 3, (k, "three different tickets")
+        assert f"{k}_note" not in now, "a full game is not short"
+
+
+def test_the_likeliest_legs_never_leave_a_game_with_fewer_than_it_had():
+    """Where the likeliest tickets fill fewer places than the game's own set had, its own next one takes the place."""
+    EG = _shared("test_each_game_gets_its_parlays")
+    with _Env(QB_LIKELIEST_LEGS="on"):
+        legs = GP.legs_for(EG.board(), "nfl")
+        made3, made2 = (GP.tickets_of("nfl", EG.GAME, legs, size=n) for n in (3, 2))
+        had = {k: [GP.ident(t) for t in m[k]] for m, k in ((made3, "threes"), (made2, "twos"))}
+        assert [len(v) for v in had.values()] == [3, 3]
+        was = GP.choose
+        GP.choose = lambda ts, n, **kw: was(ts, n, **kw)[:1]            # the likeliest fit one place only
+        try:
+            GP.likeliest_first("nfl", EG.GAME, made3, made2, legs, {GP._leg_id(l) for l in legs})
+        finally:
+            GP.choose = was
+    assert (len(made3["threes"]), len(made2["twos"])) == (3, 3), (len(made3["threes"]), len(made2["twos"]))
+
+
+def test_an_nba_leg_still_rides_two_of_a_games_parlays_at_most():
+    """The NBA's cap across a game's lists (step ABG) holds for the likeliest legs' tickets too, three of each."""
+    b = _shared("test_every_league_posts_three_two_leg_parlays")._board("nba")
+    with _Env(QB_LIKELIEST_LEGS="on"):
+        legs = GP.legs_for(b, "nba")
+        g = b["games"][0]
+        made3 = GP.tickets_of("nba", g, legs)
+        made2 = GP.tickets_of("nba", g, legs, size=2, prior_uses=GP.game_uses(made3["threes"]))
+        GP.likeliest_first("nba", g, made3, made2, legs, {GP._leg_id(l) for l in legs})
+        uses = GP.game_uses(made3["threes"], made2["twos"])
+    assert made3["threes"] and max(uses.values()) <= GP.GAME_CAP_USES, uses
 
 
 def test_each_rule_has_its_own_switch_and_the_boxs_word_wins():
