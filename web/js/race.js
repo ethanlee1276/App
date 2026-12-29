@@ -184,7 +184,7 @@ async function renderRace() {
   if (title) title.childNodes[0].nodeValue = `${(mode ? RC_NBA_MODES[mode].title : RACE_TITLES[sport]) || "Playoff race"} `;
   if (!file) {
     if (sub) sub.textContent = "";
-    host.innerHTML = `<div class="empty-slate"><h3>No race for this league</h3>
+    host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div><h3>No race for this league</h3>
       <p>The race pages are the NFL’s, the NBA’s, the NHL’s and college football’s playoffs, the NBA Cup and the NCAA tournament.</p></div>`;
     return;
   }
@@ -199,7 +199,7 @@ async function renderRace() {
   const d = await rcLoad(file);
   if (state.view !== "race" || state.sport !== sport || (mode && rcNbaMode() !== mode)) return;
   if (!d || (!d.today && !d.groups)) {
-    host.innerHTML = `${modes}<div class="empty-slate"><h3>The race has not been built yet</h3>
+    host.innerHTML = `${modes}<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div><h3>The race has not been built yet</h3>
       <p>${sport === "cbb"
         ? "It is played out on the college basketball build once the season’s schedule has been read off the scoreboard; the next one fills this page."
         : season

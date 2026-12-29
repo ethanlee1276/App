@@ -34,7 +34,7 @@ def test_the_section_says_what_the_other_locked_sections_say():
     lock = block.index(": propsLocked ? `<div class=\"card ms-locked\"><b>Edge picks</b>")
     assert "our chance on each and the ones that clear the edge bar, are part of the subscription.</div>`" in block
     # The order of the answers: props shown, then the lock, then the empty slate (no prices yet, or not bought).
-    assert block.index("shown.length ? `") < lock < block.index('<div class="empty-slate">')
+    assert block.index("shown.length ? `") < lock < block.index('<div class="empty-slate es-part">')
     assert "${isFinal && !shown.length ? \"\" : shown.length ? `" in block, "a finished game still says nothing"
 
 

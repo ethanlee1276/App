@@ -120,6 +120,10 @@ function wfWatch() {
 }
 
 /* The rest of the site's movement (the marker that glides between tabs, the bars that fill) comes with it. */
-if (typeof loadRoom === "function" && !window.QB_STALE) loadRoom("js/motion.js", "css/motion.css");
+if (typeof loadRoom === "function" && !window.QB_STALE) {
+  loadRoom("js/motion.js", "css/motion.css");
+  // …and the drawings for a page with nothing on it yet.
+  loadRoom("js/emptyart.js", "css/emptyart.css");
+}
 
 wfWatch();

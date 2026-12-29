@@ -1189,6 +1189,13 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.12); }
 .empty-slate .es-icon { color: var(--text-faint); line-height: 1;
   display: block; margin-bottom: 12px; }
 .empty-slate .es-icon .ic { width: 22px; height: 22px; }
+/* Where its picture goes (js/emptyart.js, fetched after the first paint): kept from the start, so nothing moves. A panel
+   that is one part of a full page (.es-part) keeps its small mark. */
+.view .empty-slate:not(.es-part) > .es-icon { display: grid; place-items: center; aspect-ratio: 18 / 7; max-width: 360px; }
+@media (min-width: 860px) {
+  body:not(.two-pane) .view .empty-slate:has(> .es-icon):not(.es-also, .es-part) { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 190px; padding-left: 348px; }
+  body:not(.two-pane) .view .empty-slate:not(.es-part) > .es-icon { position: absolute; left: 0; width: 320px; }
+}
 .empty-slate .es-title { font-size: var(--fs-lg); font-weight: 700;
   margin-top: 0; letter-spacing: .01em; }
 .empty-slate .es-sub { color: var(--text-dim); font-size: var(--fs-sm);
