@@ -850,10 +850,11 @@ def _kept_season(conn, sport: str, season: int) -> dict:
     def compute() -> dict:
         t0 = _time.perf_counter()
         out: dict = {}
+        # +team: off the club index, which walks every season (ledger._nfl_week_files).
         for r in conn.execute(
                 "SELECT team, player, position, market, COUNT(*), SUM(value), COUNT(DISTINCT game_id) "
                 "FROM player_game_logs WHERE sport=? AND season=? AND player<>'' "
-                "GROUP BY team, player, position, market", (sport, season)):
+                "GROUP BY +team, player, position, market", (sport, season)):
             out.setdefault(str(r[0] or ""), []).append(tuple(r[1:]))
         _note("season_read", t0, f"{season} {len(out)} clubs")
         return out

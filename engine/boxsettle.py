@@ -561,8 +561,9 @@ def _official_codes(hconn, league: str, g: dict) -> dict:
     if not nt or not _by_teams(league, g):
         return g
     terms, targs = _season_terms(league, g)
+    # +team: off the club index, which walks every college row (ledger._nfl_week_files).
     codes = {str(c) for row in hconn.execute(
-        f"SELECT DISTINCT team, opponent FROM player_game_logs WHERE sport=?{terms}{nt}",
+        f"SELECT DISTINCT +team, opponent FROM player_game_logs WHERE sport=?{terms}{nt}",
         (league, *targs, *nargs)).fetchall() for c in row if c}
     box = {str(g["home"]), str(g["away"])}
     only_box, only_official = box - codes, codes - box

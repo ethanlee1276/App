@@ -1266,8 +1266,9 @@ def _nfl_day_wanted(hconn, day: str) -> bool:
     if not finals:
         return False
     played = {t for g in finals for t in (g["home"], g["away"])}
+    # +team: off the club index, which walks every NFL row (ledger._nfl_week_files).
     filed = {r[0] for r in hconn.execute(
-        "SELECT DISTINCT team FROM player_game_logs WHERE sport='nfl' "
+        "SELECT DISTINCT +team FROM player_game_logs WHERE sport='nfl' "
         "AND season=? AND period=? AND game_id NOT LIKE '%-box'",
         (int(finals[0]["season"]), str(finals[0]["period"])))}
     return not played <= filed

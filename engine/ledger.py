@@ -5078,9 +5078,9 @@ def _week_day_for(hist_conn, b, season: int, period: str) -> tuple:
             r = hist_conn.execute(
                 "SELECT DISTINCT g.date FROM games g WHERE g.sport='nfl' "
                 "AND g.season=? AND g.period=? AND g.date IS NOT NULL "
-                "AND (g.home IN (SELECT DISTINCT team FROM player_game_logs "
+                "AND (g.home IN (SELECT DISTINCT +team FROM player_game_logs "
                 "                WHERE sport='nfl' AND player=?) "
-                " OR  g.away IN (SELECT DISTINCT team FROM player_game_logs "
+                " OR  g.away IN (SELECT DISTINCT +team FROM player_game_logs "
                 "                WHERE sport='nfl' AND player=?))",
                 (season, period, player, player)).fetchall()
             if len(r) == 1:
@@ -6125,6 +6125,33 @@ PLAY_FILE_MARKETS = ("receptions", "rec_yds", "rec_td", "anytime_td")
 PLAY_FILE_DAYS = 5
 
 
+def _nfl_week_files(hist_conn, season: int, period: str) -> tuple:
+    """``(filed, on the snap file, had snaps)`` for one NFL week: the clubs with a row of the official file (a game
+    id without ``-box``), the clubs on the snap file, and the normalized names of the men with a snap. Read once for
+    the length of a name index (the settle pass), as `_cfb_day_files` reads a college day's.
+
+    THE WALK THIS SAVES (29 December 2026). The absent-player rule asked both files again for every waiting pick,
+    and since 25 November a question for the distinct clubs of a week has been answered off the club index
+    (db.TEAM_INDEX): every NFL row of every season, to list 32 clubs. 33.0 and 21.5 seconds of a grading pass on the
+    box, for 122 and 138 picks. ``+team`` leaves the question to the table's own key (sport, season, period), here
+    and wherever else one names a season, a day or a man."""
+    from .sources.oddsapi import normalize_name
+    index = _name_index_now()
+    key = ("nfl_week_files", id(hist_conn), int(season), str(period))
+    got = index.get(key) if index is not None else None
+    if got is None:
+        filed = {r[0] for r in hist_conn.execute(
+            "SELECT DISTINCT +team FROM player_game_logs WHERE sport='nfl' "
+            "AND season=? AND period=? AND game_id NOT LIKE '%-box'", (season, period))}
+        snaps = hist_conn.execute(
+            "SELECT player, team, value FROM player_game_logs WHERE sport='nfl' "
+            "AND season=? AND period=? AND market='snap_pct'", (season, period)).fetchall()
+        got = (filed, {r[1] for r in snaps}, {normalize_name(r[0]) for r in snaps if (r[2] or 0) > 0})
+        if index is not None:
+            index[key] = got
+    return got
+
+
 def _absent_player_verdict(hist_conn, b):
     """``"void"``, ``"zero"``, ``"wait"`` or ``None`` for a prop whose
     player has no stat row on any day the settler looked. ``"wait"`` is a
@@ -6185,25 +6212,15 @@ def _absent_player_verdict(hist_conn, b):
                             for g in games):
             return None
         played = {t for g in games for t in (g["home"], g["away"])}
-        filed = {r[0] for r in hist_conn.execute(
-            "SELECT DISTINCT team FROM player_game_logs WHERE sport='nfl' "
-            "AND season=? AND period=? AND game_id NOT LIKE '%-box'",
-            (season, period))}
+        filed, on_snaps, had_snaps = _nfl_week_files(hist_conn, season, period)
         if not played <= filed:
             return None
-        snaps = hist_conn.execute(
-            "SELECT player, team, value FROM player_game_logs WHERE sport='nfl' "
-            "AND season=? AND period=? AND market='snap_pct'",
-            (season, period)).fetchall()
         # The snap file lands separately from the stat file and can land
         # in part: every team that played that day must be on it, or a
         # whole team's starters would read as scratches.
-        if not played <= {r["team"] for r in snaps}:
+        if not played <= on_snaps:
             return None
-        mine = [r for r in snaps if normalize_name(r["player"]) == target]
-        if any((r["value"] or 0) > 0 for r in mine):
-            return "zero"
-        return "void"
+        return "zero" if target in had_snaps else "void"
     # College from here.
     return _college_absent(hist_conn, b, target)[0]
 
@@ -6353,7 +6370,8 @@ def _cfb_day_files(hist_conn, periods) -> tuple | None:
     got = index.get(key)
     if got is None:
         seasons = sorted(years | {y - 1 for y in years})
-        q = ("SELECT DISTINCT team, game_id NOT LIKE '%-box', market='first_td' "
+        # +team: off the club index, which walks every college row (`_nfl_week_files`).
+        q = ("SELECT DISTINCT +team, game_id NOT LIKE '%-box', market='first_td' "
              "FROM player_game_logs WHERE sport='cfb' "
              f"AND season IN ({','.join('?' * len(seasons))}) "
              f"AND period IN ({','.join('?' * len(periods))})")
