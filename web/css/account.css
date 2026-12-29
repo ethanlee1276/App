@@ -1094,7 +1094,7 @@ a.pw-door-go { text-decoration: none; }
 .stk-side:hover { color: var(--text); }
 /* Dark ink on the amber fill, both themes — same move as the filled
    badges elsewhere; white on #FFB000 fails contrast. */
-.stk-side.on { background: var(--brand); color: var(--ink-on-gold);
+.stk-side.on { background: var(--brand); color: var(--brand-ink);
   border-color: transparent; font-weight: 800; }
 .stk-side.done { cursor: default; opacity: .75; }
 .stk-side.done.hit { color: var(--good); font-weight: 800; opacity: 1; }

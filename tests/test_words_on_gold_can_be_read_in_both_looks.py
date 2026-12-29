@@ -11,8 +11,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ROOT / "web" / "css"
-#: The account sheet's one such button is another chat's file (a held file): left to it.
-HELD = {"account.css"}
 
 
 def _lum(h):
@@ -44,8 +42,6 @@ def _looks():
 def test_every_rule_that_puts_words_on_the_gold_reads_in_both_looks():
     looks, seen, bad = _looks(), 0, []
     for f in sorted(CSS.glob("*.css")):
-        if f.name in HELD:
-            continue
         css = re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S)
         for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
             ground = re.search(r"background(?:-color|-image)?: var\((--grad-brand|--brand)\)", body)
