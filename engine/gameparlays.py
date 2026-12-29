@@ -4196,6 +4196,7 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
     NEVER FEWER THAN THE GAME HAD (the owner, the evening of 28 December: "there should always be 3"): where the
     likeliest leave a place empty, the game's own next ticket takes it. And where a league caps a leg across a game's
     lists (`game_cap_on`), its two-leg tickets are chosen around its three-leg ones, as `tickets_of` chooses them."""
+    from .parlayplan import on
     full = {_leg_id(l): l for l in legs or []}
     pool: dict = {}
     for made, key in ((made3, "threes"), (made2, "twos")):
@@ -4215,7 +4216,10 @@ def likeliest_first(sport: str, game: dict, made3: dict, made2: dict | None, leg
             cands = [t for t in (ticket(sport, list(c), game, memo) for c in itertools.combinations(best, size))
                      if t and float(t["joint"]) >= spec["long"] and not any(l.get("_unlisted") for l in t["legs"])]
             prior = _uses_before(posted, made3["threes"]) if size == 2 and game_cap_on(sport) else None
-            new = choose(cands, spec["n"], rank=lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9)),
+            rank = lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9))   # noqa: E731
+            if on("same_once"):                                # of two tickets that differ by a number alone, the better
+                cands = list({ident(t): t for t in sorted(cands, key=rank, reverse=True)}.values())
+            new = choose(cands, spec["n"], rank=rank,
                          keep=(posted or {}).get(spec["key"]), shared=spec["shared"], prior=prior)
             if new:
                 was = {ident(t): t for t in got}

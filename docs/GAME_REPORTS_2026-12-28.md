@@ -228,6 +228,7 @@ same money, 5.8 a game where 3.7 were posted. Not "makes more". The first graded
 | `QB_LEAGUE_LINKS` | each league learns how its legs land together | +5.6u on 3,457 parlays, error 17. No |
 | `QB_SGPX_LATE_CAP` | nine SGPX of a kind a day at most | 32 parlays, 8 won, -13.1u, all from two days |
 | `QB_ONE_GOAL_PAIR` | one goal-scorer pair a hockey game, not three | since 16 November the first pair on the card 282, +3.7u; the second and third 543, 51 won (9.4% where 13.0% was needed), -169.3u, down in each of three fortnights |
+| `QB_SAME_PARLAY_ONCE` | a game never shows the same parlay twice | 7 lists of 183 college games built again from the record showed one parlay twice, word for word; none of 656 NBA, NFL and NHL games. On, a different one takes the second place and no game has fewer |
 | `QB_CATCH_ANY_SCRIPT` | a catch no longer needs his side behind when a football game's parlays are chosen | 36 of 162 games change: 114 parlays that won 34 (-30.3u) go for 115 that won 43 (-1.3u). +29.0u, its error 18 |
 
 ### Found on the way
