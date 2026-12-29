@@ -30,6 +30,12 @@ Every render ships twice: the full WebP and an 800px phone copy
 (`{name}@800.webp`), which narrow screens are served. The ingest tool
 writes both; a render added by hand needs both.
 
+`backdrop/{football,basketball,baseball,hockey,octagon}.webp` is the
+arena behind the title of the Record, Live and the picks pages: the gold
+render (UFC: the hero), cut to a strip, faded and faint already.
+`python3 tools/venue_backdrop.py` makes them; run it again after a render
+changes.
+
 The UFC page ignores team colours (no home team) and shows ONE
 picture for every card: `ufc-hero.jpg`, Ethan's branded arena render
 (2026-09-07, the boards dressed in Qellys Book). The six

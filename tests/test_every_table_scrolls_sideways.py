@@ -36,7 +36,8 @@ def test_it_runs_on_every_render():
 def test_the_wrapper_keeps_the_fade_and_drops_the_rank_cap():
     assert 'document.querySelectorAll(".rank-scroll").forEach(sync)' in APP, "the delegated fade no longer watches the wrapper"
     assert ".rank-scroll.rank-more {" in CSS
-    assert ".tbl-scroll { max-height: none; margin-top: 0; }" in CSS
+    # with no height cap there is no scroll bar to keep room for: on a computer it left every table 15px short
+    assert ".tbl-scroll { max-height: none; margin-top: 0; scrollbar-gutter: auto; }" in CSS
     assert CSS.index(".tbl-scroll {") > CSS.index(".rank-scroll.rank-more {"), "declared after the rank rules, so it wins on order"
 
 

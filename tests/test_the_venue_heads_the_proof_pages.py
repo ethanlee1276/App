@@ -1,18 +1,25 @@
-"""The venue renders reach the proof and pick pages and the share card,
-and on a phone a stadium card's prices lead its text.
+"""The arena stands behind the title of the proof and pick pages, and takes no room there.
 
-Audit 2026-09-30, brand (roadmap #51). The renders were used on the home
-cards, the hero and the game page; Record, Live, Edge and Most Likely —
-where a signature asset carries most — were the plainest pages, and the
-share card did not carry one either.
+Audit 2026-09-30, brand (roadmap #51): the renders were on the home cards, the hero and the game page, and the Record,
+Live, Edge and Most Likely were the plainest pages; the share card did not carry one either.
+
+29 December 2026. As a strip above the title the render put the Picks switch 76px lower on Most Likely than on the three
+pages it leads to, and the "Back to Most Likely" line put it another 44px lower on every page reached with the switch
+itself: the row under the finger jumped at every tap. The arena is behind the title now, faint (its file is), on all of
+them, a tap on the switch is a tab like any other, and a table with no scroll bar keeps no room for one (every table
+the site wraps stood 15px short of the cards beside it on a computer).
+
+    QB_BROWSER_TESTS=1 python3 tests/test_the_venue_heads_the_proof_pages.py
 """
 
+import os
 import re
 import struct
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 APP = (ROOT / "web" / "js" / "app.js").read_text()
 CSS = (ROOT / "web" / "css" / "styles.css").read_text()
 HTML = (ROOT / "web" / "index.html").read_text()
@@ -24,26 +31,113 @@ def _fn(name):
     return APP[i:APP.index("\n}\n", i) + 2]
 
 
-def test_a_band_heads_each_proof_and_pick_page_once():
-    assert 'const VENUE_BAND_VIEWS = ["record", "live", "edge", "likely"];' in APP
+def _leagues():
+    """Every league with a crest in the sport bar, and the family of its render."""
+    i = APP.index("const VENUE_FAMILY = {")
+    return dict(re.findall(r'(\w+): "(\w+)"', APP[i:APP.index("};", i)]))
+
+
+def test_an_arena_stands_behind_each_proof_and_pick_page_once():
+    assert 'const VENUE_BAND_VIEWS = ["record", "live", "edge", ...PICKS_PAGES];' in APP
+    assert 'const PICKS_PAGES = ["likely", "reportpicks", "bestparlays", "props"];' in APP
     body = _fn("paintVenueBands")
     assert 'sec.querySelector(":scope > .venue-band")' in body, "once per page"
     assert 'aria-hidden="true"' in body and 'loading="lazy"' in body, "decorative and lazy"
     assert 'img.setAttribute("src", src)' in body, "a league switch swaps the picture"
     assert "if (band) band.remove();" in body, "a league with no render shows none"
     assert "paintVenueBands();" in _fn("enhanceSectionSubs")
-    assert "venueSrc(`img/venues/variants/${fam}-gold.jpg`)" in _fn("venueBandSrc")
-    for fam in ("football", "baseball", "basketball"):
-        assert (ROOT / "web" / "img" / "venues" / "variants" / f"{fam}-gold.webp").exists(), fam
+    src = _fn("venueBandSrc")
+    assert 'sport === "ufc" ? "octagon" : VENUE_FAMILY[sport]' in src and "`img/venues/backdrop/${fam}.webp?v=${VENUE_ART_V}`" in src
 
 
-def test_the_band_is_low_gone_on_a_phone_and_the_phone_card_leads_with_prices():
-    assert ".venue-band { position: relative; height: 64px;" in CSS
-    # 2026-10-27, the visual pass: at a phone's 44px the stadium read as a
-    # dark strip over the title, a glitch rather than a photograph.
+def test_every_league_has_a_backdrop_that_is_small_and_faint_in_the_file():
+    fams = _leagues()
+    assert {"nfl", "cfb", "mlb", "nba", "wnba", "cbb", "nhl"} <= set(fams), fams
+    for fam in sorted(set(fams.values()) | {"octagon"}):
+        f = ROOT / "web" / "img" / "venues" / "backdrop" / f"{fam}.webp"
+        raw = f.read_bytes()
+        assert raw[:4] == b"RIFF" and raw[8:16] == b"WEBPVP8X", f"{fam}: an extended WebP"
+        assert raw[20] & 0x10, f"{fam}: the fade and the faintness are its own, so a phone blends nothing"
+        assert len(raw) <= 40_000, f"{fam}: {len(raw)} bytes for a picture nobody reads"
+    tool = (ROOT / "tools" / "venue_backdrop.py").read_text()
+    assert "STRENGTH = .18" in tool, "the strongest that keeps every line of text over it readable (measured there)"
+
+
+def test_the_arena_takes_no_room_and_stays_out_of_the_light_theme():
     body = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
-    m = re.search(r"@media \(max-width: 760px\) \{\s*\.venue-band \{ height: 44px; display: none; \}(.*?)\n\}", body, re.S)
+    rule = re.search(r"\n\.venue-band \{([^}]*)\}", body).group(1)
+    assert "position: absolute;" in rule and "z-index: -1;" in rule and "pointer-events: none;" in rule, rule
+    assert "margin" not in rule, "nothing under it moves for it"
+    assert ".view:has(> .venue-band) { position: relative; }" in body
+    assert ':root[data-theme="light"] .venue-band { display: none; }' in body
+    assert ".venue-band::after" not in body, "the fade is in the file"
+    # a phone's stadium card leads with its prices (roadmap #51)
+    m = re.search(r"@media \(max-width: 760px\) \{\s*\.game-card \.game-info \{(.*?)\n\}", body, re.S)
     assert m and ".game-card .game-info > .gc-mkts { order: -1;" in m.group(1)
+
+
+PAGES = ["likely", "reportpicks", "bestparlays", "props"]
+WHERE = """() => { const v = document.querySelector('.view.active'), sw = v.querySelector('.picks-switch'),
+  b = v.querySelector(':scope > .venue-band'), im = b && b.querySelector('img');
+  return { id: v.id, top: Math.round(sw.getBoundingClientRect().top + scrollY), back: !!v.querySelector('.way-back'),
+           art: !!(im && im.complete && im.naturalWidth), shown: !!(b && b.getClientRects().length) }; }"""
+
+
+def test_the_picks_switch_stands_still_from_page_to_page():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import rendercheck
+    srv, port = rendercheck._serve()
+    home = f"http://127.0.0.1:{port}/"
+    kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+    if os.path.exists("/opt/pw-browsers/chromium"):
+        kw["executable_path"] = "/opt/pw-browsers/chromium"
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(**kw)
+            try:
+                for w, h, phone in ((390, 844, True), (1280, 900, False)):
+                    ctx = browser.new_context(viewport={"width": w, "height": h}, is_mobile=phone, has_touch=phone,
+                                              service_workers="block", reduced_motion="reduce", color_scheme="dark")
+                    ctx.add_init_script("localStorage.setItem('qb_intro_v1', '1'); localStorage.setItem('qb.tour', 'done');")
+                    page = ctx.new_page()
+                    page.route(lambda u: not u.startswith(home), lambda r: r.abort())
+                    page.goto(home + "index.html?sport=nba#likely", wait_until="load")
+                    page.wait_for_timeout(1500)
+                    got = []
+                    for v in PAGES + ["likely"]:
+                        if v != "likely" or got:
+                            page.evaluate("(v) => document.querySelector(`.view.active [data-picks-go=${v}]`).click()", v)
+                            page.wait_for_timeout(900)
+                        got.append(page.evaluate(WHERE))
+                    assert [g["id"] for g in got] == [f"view-{v}" for v in PAGES + ["likely"]], got
+                    assert len({g["top"] for g in got}) == 1, f"the switch moves under the finger at {w}px: {got}"
+                    assert not any(g["back"] for g in got), "the switch is its own way back"
+                    assert all(g["art"] and g["shown"] for g in got), f"the arena on every one of them: {got}"
+                    # Back is still the page before
+                    page.go_back()
+                    page.wait_for_timeout(500)
+                    assert page.evaluate("document.querySelector('.view.active').id") == "view-props"
+                    # and in the light theme the page is plain
+                    page.evaluate("document.documentElement.dataset.theme = 'light'")
+                    assert not page.evaluate(WHERE)["shown"], "no picture in the light theme"
+                    if not phone:
+                        wide = page.evaluate("""() => { const d = document.createElement('div'); d.innerHTML =
+                          '<table class="agate"><tr><td>a</td></tr></table>';
+                          const v = document.querySelector('.view.active'); v.appendChild(d); wrapTables(d);
+                          return [d.clientWidth, d.firstElementChild.clientWidth]; }""")
+                        assert wide[0] == wide[1], f"a table is as wide as the card beside it: {wide}"
+                    ctx.close()
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
 
 
 def test_the_share_card_carries_the_render_under_a_new_name():

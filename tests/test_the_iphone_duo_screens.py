@@ -130,7 +130,7 @@ def test_the_short_front_screen_sheds_its_decoration():
     got = _blocks("(max-width: 760px) and (max-height: 700px)")
     assert len(got) == 1, len(got)
     block = got[0][1]
-    assert ".venue-band { display: none; }" in block
+    # the arena behind a title takes no room (test_the_venue_heads_the_proof_pages.py), so it need not go
     assert ".sportbar-in .sport-btn .crest { width: 34px; height: 34px; }" in block
 
 

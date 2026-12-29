@@ -44,7 +44,7 @@ def test_a_tap_is_read_before_any_handler_moves_the_page():
     assert "_lastTap = { at: Date.now(), nav, from };" in tap
     nav = APP[APP.index("const WAY_NAV = "):APP.index("const WAY_SESSION")]
     for chrome in (".topbar", ".sidebar", ".tabbar", ".more-sheet", ".sportbar", ".footer",
-                   ".way-back", "#wall-back"):
+                   ".picks-switch", ".way-back", "#wall-back"):
         assert chrome in nav, chrome
     # The detail pages' own Backs mark a back, which no door can be.
     assert "markBackNav(); switchView(detailBackView());" in APP

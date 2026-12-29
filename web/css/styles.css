@@ -363,8 +363,6 @@
   --sp-4: 16px;
   --sp-5: 24px;
   --sp-6: 32px;
-  /* The venue band's fade into the page (#51), a token like every gradient. */
-  --venue-fade: linear-gradient(180deg, transparent 0%, var(--bg) 100%);
   --shadow: none;
   --ring: 0 0 0 2px rgba(230, 220, 203, 0.30);
   /* NOT A SHADOW — a paint-over. Autofill draws its own background and
@@ -7379,7 +7377,7 @@ button.rc-day b { font-size: var(--fs-sm); }
   mask-image: var(--mask-more-x); }
 /* The wrapper wrapTables() puts round every other table: sideways
    scroll and the fade, without the ranking tables' height cap. */
-.tbl-scroll { max-height: none; margin-top: 0; }
+.tbl-scroll { max-height: none; margin-top: 0; scrollbar-gutter: auto; }
 
 /* Team leaders — ESPN's three header cards, the same three facts. */
 .tld { display: grid; gap: 10px; margin-top: 12px;
@@ -9975,19 +9973,15 @@ button.chip, a.chip, .chip[role="button"], .chip[tabindex] { min-height: 28px; }
   :root { --fs-2xs: 11px; --fs-xs: 12px; }
 }
 
-/* The league's venue render as a band over the proof and pick pages
-   (roadmap item 51). Decorative: low, darkened toward the page, never taller
-   than the page title it sits over. */
-.venue-band { position: relative; height: 64px; margin: 0 0 var(--sp-3); overflow: hidden;
-  border-bottom: var(--hairline) solid var(--border-soft); line-height: 0; }
-.venue-band img { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; opacity: .55; }
-.venue-band::after { content: ""; position: absolute; inset: 0;
-  background: var(--venue-fade); }
+/* THE ARENA BEHIND THE TITLE of the proof and pick pages (app.js
+   paintVenueBands). It takes no room and blends nothing: the fade is in
+   the file (tools/venue_backdrop.py). Not in the light theme, where the
+   faintest one tried cost the small words their contrast. */
+.view:has(> .venue-band) { position: relative; }
+.venue-band { position: absolute; z-index: -1; inset: 0 0 auto; height: 260px; overflow: hidden; pointer-events: none; }
+.venue-band img { display: block; width: min(100%, 1100px); height: 100%; margin: 0 auto; object-fit: cover; }
+:root[data-theme="light"] .venue-band { display: none; }
 @media (max-width: 760px) {
-  /* GONE ON A PHONE (2026-10-27): at 44px the stadium read as a dark
-     strip, a glitch over the page title rather than a photograph, on the
-     four pages a phone opens most. A computer keeps its band. */
-  .venue-band { height: 44px; display: none; }
   /* ODDS FIRST ON A PHONE (roadmap item 51): the photo pushed the prices —
      the part a bettor came for — under the fold. The render stays; the
      lines lead the card's text. */
@@ -9999,11 +9993,10 @@ button.chip, a.chip, .chip[role="button"], .chip[tabindex] { min-height: 28px; }
    the folded iPhone Duo's page 382 x 580, its own controls in a column
    down the right; on Most Likely the first pick sat at 515px under a tab
    bar starting at 514, so the screen opened on no picks at all. Under 700
-   tall the decoration gives way: the venue band goes (it is aria-hidden
-   art), and the league crests come down to 34px, the button still well
-   over the 44px a thumb needs with its name beneath. */
+   tall the decoration gives way: the league crests come down to 34px,
+   the button still well over the 44px a thumb needs with its name
+   beneath. */
 @media (max-width: 760px) and (max-height: 700px) {
-  .venue-band { display: none; }
   .sportbar-in { padding: 4px 8px 0; }
   .sportbar-in .sport-btn { gap: 3px; padding: 4px 2px 6px; }
   .sportbar-in .sport-btn .crest { width: 34px; height: 34px; }
@@ -10892,7 +10885,7 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
 @media (max-width: 1279px) { .sportbar { background: transparent; } }
 .topbar::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px;
   background: var(--grad-bar-fade); pointer-events: none; }
-.footer, .empty-slate, .venue-band, .gc-mkts, .ask-dock { border-top-color: transparent; border-bottom-color: transparent; }
+.footer, .empty-slate, .gc-mkts, .ask-dock { border-top-color: transparent; border-bottom-color: transparent; }
 .sidebar, .ask-clip { border-right-color: transparent; }
 .section-title[data-sub-enhanced] .sub:not(.sub-collapsed) { border-left-color: transparent; padding: 10px 14px;
   border-radius: var(--radius); background: var(--fill-subtle); }

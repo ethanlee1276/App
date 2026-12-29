@@ -23560,16 +23560,15 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* THE VENUE ON THE PROOF AND PICK PAGES (audit, brand; roadmap #51).
-   The renders were on the home cards, the hero and the game page, and
-   the Record, Live, Edge and Most Likely pages — the proof and pick
-   surfaces, where a signature asset carries most — were the plainest
-   on the site. A thin band of the league's render heads each, decorative
-   (aria-hidden, lazy), and only once per page; switching league swaps
-   the picture rather than adding a second. */
-const VENUE_BAND_VIEWS = ["record", "live", "edge", "likely"];
+   The league's arena stands behind each one's title, faint (the file is:
+   tools/venue_backdrop.py), decorative, once per page; switching league
+   swaps the picture. It takes no room: as a strip above the title it put
+   the picks switch 76px lower on Most Likely than on the pages it leads
+   to (29 December 2026). */
+const VENUE_BAND_VIEWS = ["record", "live", "edge", ...PICKS_PAGES];
 function venueBandSrc(sport) {
-  const fam = VENUE_FAMILY[sport];
-  return fam ? venueSrc(`img/venues/variants/${fam}-gold.jpg`) : "";
+  const fam = sport === "ufc" ? "octagon" : VENUE_FAMILY[sport];
+  return fam ? `img/venues/backdrop/${fam}.webp?v=${VENUE_ART_V}` : "";
 }
 function paintVenueBands() {
   const src = venueBandSrc(state.sport);
@@ -24111,7 +24110,7 @@ var _lastTap = { at: 0, nav: false, from: null };
 var _hashSeenAt = 0;
 // The detail pages' own Backs need no entry here: each marks a back (markBackNav).
 const WAY_NAV = ".topbar, .sidebar, .tabbar, .more-sheet, .more-scrim, .sportbar, .footer, "
-  + ".way-back, #wall-back";
+  + ".picks-switch, .way-back, #wall-back";
 const WAY_SESSION = Math.random().toString(36).slice(2, 10);
 // No bar: the pages with their own Back, the chat room and a message
 // thread (screens with bars of their own), and the wall's screens.
