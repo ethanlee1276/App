@@ -1206,8 +1206,11 @@ def plan_facts(board: dict, g: dict) -> dict:
         if s.get("lines"):
             out[k] = [str(x)[:240] for x in s["lines"]][:5]
         elif k in ("out", "watch"):
-            out[k] = [f"{r.get('player') or 'Weather'} ({r.get('team') or ''} {r.get('position') or ''}, "
+            # (a row with no position is a whole team's, one with no team the weather's: no stray space or comma)
+            out[k] = [f"{r.get('player') or 'Weather'} ("
+                      f"{(str(r.get('team') or '') + ' ' + str(r.get('position') or '')).strip()}, "
                       f"{str(r.get('status') or '').lower()}): {r.get('opens') or r.get('text') or ''}"
+                      .replace(" (, ): ", ": ").replace(" (, ", " (").replace(", ): ", "): ")
                       for r in s.get("rows") or [] if isinstance(r, dict)][:8]
         elif s.get("rows"):
             out[k] = [dict(_slim(r, ("player", "team", "market", "side", "line", "odds", "book", "model_prob",

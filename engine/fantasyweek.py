@@ -57,6 +57,8 @@ from __future__ import annotations
 
 import math
 
+from .lastgame import share as last_share
+
 #: The board's markets that ARE fantasy components, by the component name
 #: the league desks score (`fantasy_lineup.SCORING_MARKET`'s values).
 COMPONENTS = {
@@ -180,6 +182,11 @@ def play_chance(status: str, practice: dict | None = None,
             if p is not None:
                 return float(p), cell[1]
     return 1.0, ""
+
+
+#: A first man's week is marked down for a rest once it costs him this much of a game: a club that has something to
+#: play for reads 4% to 12% (4 of 69 such clubs rested), which is no news about him.
+REST_SAID = 0.12
 
 
 #: THE CHANCE A LISTED PLAYER PLAYS, by designation and how he practised
@@ -355,8 +362,12 @@ def _script(row: dict) -> dict | None:
 
 def project_players(rows: list, tds: dict | None = None, *,
                     practice: dict | None = None, reads: dict | None = None,
-                    roles: dict | None = None, games: list | None = None) -> list:
+                    roles: dict | None = None, games: list | None = None,
+                    last_game: dict | None = None) -> list:
     """Every player on the board, in fantasy terms. Pure.
+
+    ``last_game``: the clubs that may rest their first men this week (engine/lastgame.read); a first man counts for
+    the share of a game he can be expected to play.
 
     ``rows``: the board's evaluated prop rows (`pipeline.price_props`),
     every market of every player. ``tds``: {(team, player): {"prob",
@@ -422,6 +433,12 @@ def project_players(rows: list, tds: dict | None = None, *,
         # The board's status, else the week's practice report's.
         status = (main.get("injury_status") or listed.get("designation") or "").strip()
         play, play_src = play_chance(status, listed or None)
+        # HIS CLUB IS ALREADY IN AND THIS IS ITS LAST GAME (engine/lastgame, 29 December 2026): he is worth the part of
+        # a game such men got, by the chance his club rests them.
+        part = last_share(last_game, team, name)
+        if play > 0 and part <= 1.0 - REST_SAID:
+            play, play_src = play * part, "chance the team rests its best players in its last game before the playoffs"
+            status = f"{status}, may be rested" if status else "May be rested"
         card = main.get("matchup_card")
         row = {
             "player": name, "team": team, "opponent": p["opponent"], "position": pos,
@@ -588,7 +605,8 @@ def from_board(result: dict, tds: dict | None = None, *, ideas: dict | None = No
                 reads[(x["team"], x["player"])] = x
     games = (result or {}).get("games") or []
     players = project_players((result or {}).get("recommendations") or [], tds,
-                              practice=practice, reads=reads, roles=roles, games=games)
+                              practice=practice, reads=reads, roles=roles, games=games,
+                              last_game=(result or {}).get("last_game"))
     # The parts the board is silent on, from his season average
     # (`season_means`: the desks' fantasy_lineup.per_game).
     players = fill_missing(players, season_means)

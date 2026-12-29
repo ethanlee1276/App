@@ -677,7 +677,18 @@ def _playoff_picture(slate) -> dict:
         try:
             out = [i.player for g in slate.games for i in g.injuries
                    if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")]
-            return restwatch.picture(conn, out_men=out)
+            pic = restwatch.picture(conn, out_men=out)
+            # A REST READ OFF THE HEADLINES (engine/restnews), treated as one in the hand-kept file: off until the owner
+            # has said so (QB_REST_NEWS=on), because it takes that club's picks off.
+            from . import restnews
+            if pic.get("final_week") and restnews.on():
+                hurt = {str(i.player).lower() for g in slate.games for i in g.injuries if i.status}
+                told = restnews.said(restnews.headlines(), {c: [n for n in f["names"] if n.lower() not in hurt]
+                                                            for c, f in pic["final_week"].items()})
+                rests = [{"team": c, "week": pic["week"], "note": h["title"]} for c, h in told.items() if h["word"] == "rest"]
+                if rests:
+                    pic = restwatch.picture(conn, out_men=out, told=rests)
+            return pic
         finally:
             conn.close()
     except Exception as exc:                                  # noqa: BLE001
@@ -1036,7 +1047,7 @@ def _game_bets(games, config: RuleConfig) -> list[dict]:
             wp_home = nfl_win_prob(g.home_rating, g.away_rating, neutral=_neutral)
             ctx = [f"Power rating: {g.home} {g.home_rating:+.1f} vs {g.away} "
                    f"{g.away_rating:+.1f} net pts/game "
-                   + ("(neutral site abroad — no home field)" if _neutral else "(incl. home field)")]
+                   + ("(neutral site, no home field)" if _neutral else "(incl. home field)")]
             sharp_rec = None
             if g.sharp_home_ml and g.sharp_away_ml:
                 sharp_rec = price_moneyline_sharp(
@@ -1117,7 +1128,7 @@ def _game_bets(games, config: RuleConfig) -> list[dict]:
                 margin = game_margin("nfl", g.home_rating, g.away_rating,
                                      neutral=bool(getattr(g, "neutral_site", False)))
                 sctx = [f"Projected margin {margin:+.1f} pts (home)"
-                        + (" — neutral site abroad, no home field" if getattr(g, "neutral_site", False) else "")]
+                        + (" (neutral site, no home field)" if getattr(g, "neutral_site", False) else "")]
                 sharp_sp = None
                 if (g.sharp_spread and g.sharp_spread == g.spread
                         and g.sharp_spread_home_odds and g.sharp_spread_away_odds):
@@ -1334,6 +1345,8 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
     if not isinstance(slate, Slate):
         slate = load_slate(slate)
     config = config or RuleConfig()
+    from . import playoffbacks as _pbacks
+    _second = _pbacks.stamp(slate)                  # the playoffs' second backs, before they are priced
     results = price_props(slate, config, model=model,
                           allow_synthetic_line=allow_synthetic_line,
                           nfl_usage=nfl_usage, team_context=team_context,
@@ -1420,6 +1433,7 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
         _matchups = _match_picks(_games, _partial.get("scan_reads") or {}, ls_watch, results)
         for _m in _matchups if _final else ():                # (the last week's rule, on this shelf too)
             _m["td"], _m["props"] = _stakes.clear(_m.get("td"), _final), _stakes.clear(_m.get("props"), _final)
+        _stakes.reads(_partial.get("scan_reads"), _final)     # (…and the same pick on the read's own card)
     except Exception as _exc:                                 # noqa: BLE001
         print(f"  ⚠️  matchup picks skipped: {_exc}")
         _matchups = []
@@ -1547,12 +1561,14 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
         out["incentives"] = {"entries": [], "milestones": [], "note": ""}
     _t = _clock.lap("run_slate", "incentives + milestones", _t)
     # The playoff picture — the incentive tracker's mirror. Clinched
-    # teams rest, eliminated teams shut down, and an ANNOUNCED rest flips
+    # teams may rest in their last game, and an ANNOUNCED rest flips
     # matching props to Pass before the journal or the parlay screen can
     # touch them. Computed statuses only ever warn; the certainty rules
     # are tiebreaker-free by construction (engine/restwatch.py).
     from . import restwatch
     restwatch.decorate(results, pic)
+    if _second:
+        pic = {**(pic or {}), "second_backs": _second}
     out["playoff_picture"] = pic
     _t = _clock.lap("run_slate", "playoff picture", _t)
     # Schedule fatigue: short weeks, byes and the body clock. §7's open
@@ -1734,8 +1750,17 @@ def venue_to_dict(g) -> dict:
     neutral site abroad (engine/nflwx.venue_coords knows the international
     venues) — the real one, named from the schedule, with what the trip
     means. Mexico City's altitude is a fact about the ball, so it is said."""
-    from .nflwx import venue_coords
+    from .nflwx import abroad, host_of, venue_coords
     venue = str(getattr(g, "venue", "") or "")
+    if getattr(g, "neutral_site", False) and venue and not abroad(getattr(g, "date", "")):
+        # THE SUPER BOWL'S OWN STADIUM, not the listed home team's: a San Francisco "home" game at SoFi read
+        # "Levi's Stadium, outdoors" with Levi's seats and year.
+        host = host_of(venue)
+        if host:
+            return dict(stadium_to_dict(host), name=venue)
+        return {"team": g.home, "name": venue, "roof": str(getattr(g, "roof", "") or ""),
+                "surface": str(getattr(g, "surface", "") or ""), "altitude_ft": 0, "capacity": None, "opened": None,
+                "plays": "A neutral site: neither team is at home."}
     if not (getattr(g, "neutral_site", False) and venue and venue_coords(venue)):
         return stadium_to_dict(g.home)
     high = any(w in venue.lower() for w in ("azteca", "banorte"))

@@ -210,8 +210,11 @@ def build_projection(prop: Prop, game: Game, opponent_team: Team, model=None,
     # step AJK): under form in a back's carries and a quarterback's passing, 2017-2026.
     from .firstback import effect as _back_effect
     _back_mult, _back_why = _back_effect(prop, game, sport, form=form.mean)
-    lineup_mult = _qb_mult * _mate_mult * _hurt_mult * _back_mult
-    lineup_why = [w for w in (_qb_why, _mate_why, _hurt_why, _back_why) if w]
+    # A PLAYOFF TEAM'S SECOND BACK, measured (engine/playoffbacks; QB_PLAYOFF_BACKS, off until the owner says).
+    from .playoffbacks import effect as _second_effect
+    _second_mult, _second_why = _second_effect(prop, sport)
+    lineup_mult = _qb_mult * _mate_mult * _hurt_mult * _back_mult * _second_mult
+    lineup_why = [w for w in (_qb_why, _mate_why, _hurt_why, _back_why, _second_why) if w]
 
     weather_mult = weather.multipliers.get(prop.market, 1.0)
 

@@ -526,7 +526,9 @@ class Ctx:
         if self.sched is None:
             return None
         try:
-            return self.sched.game(home=self.home, away=self.away, day=self.g.get("date"))
+            day = self.g.get("date")
+            return (self.sched.game(home=self.home, away=self.away, day=day)
+                    or self.sched.playoff_game(self.home, self.away, day))
         except Exception:                                    # noqa: BLE001
             return None
 
@@ -1070,6 +1072,10 @@ def sec_facts(c: Ctx) -> dict | None:
         return f"No. {int(rank)} {c.name(t)}" if isinstance(rank, (int, float)) and 0 < rank <= 25 else c.name(t)
     items.append(f"{ranked(c.away, 'away')}{f' ({ra})' if ra else ''} at {ranked(c.home, 'home')}"
                  f"{f' ({rh})' if rh else ''}" + (" — a neutral site" if neutral else ""))
+    if (c.sched_row or {}).get("round"):
+        from .spots import ROUNDS
+        items.append({"SB": "The Super Bowl: the winner is the champion"}.get(
+            c.sched_row["round"], f"Playoffs, {ROUNDS[c.sched_row['round']]}: the loser's season is over"))
     st = g.get("stadium") or {}
     venue = st.get("name") or g.get("venue") or ""
     if venue and c.sport == "cfb":
@@ -1848,6 +1854,12 @@ def sec_injuries(c: Ctx) -> dict | None:
                  + (f". {r['opens'][0].upper()}{r['opens'][1:]}" if r.get("opens") else ""),
                  injury_claim(r.get("player"), t, r.get("status"), r.get("position")))
                 for r in mine)]
+    # ITS LAST GAME, AND IT IS ALREADY IN (engine/lastgame): how likely its first men are to sit, and who plays then.
+    from .lastgame import say as _last_say
+    for t in c.teams:
+        last = (c.result.get("last_game") or {}).get(t)
+        if last:
+            blocks += [_h(f"{c.name(t)}: do the starters play?"), _list(_last_say(last, f"The {c.name(t)}"))]
     # ON A RESERVE LIST (the roster's own status, engine/gamescan
     # .reserve_rows): the men the weekly report never lists, with what they
     # took with them — Ethan's reports open on them ("Terry McLaurin, IR —
@@ -2265,7 +2277,9 @@ def sec_matchups(c: Ctx) -> dict | None:
             # (step AHZ; Ethan, on Bears at Lions: Amon-Ra St. Brown's FAVORABLE SPOT card opened on "CHI gives up 234
             # passing yards a game — the 15th-fewest of 32", which reads as no edge): the game's reason first, then
             # the defence's own number as what it is.
-            first = [mixed_line(r)] if r.get("mixed") else []
+            # A MAN HIS TEAM MAY REST (engine/availability.REST): said before his matchup is.
+            first = [r.get("availability_note") or ""] if r.get("availability") == "may_rest" else []
+            first += [mixed_line(r)] if r.get("mixed") else []
             if r.get("spot") and not r.get("mixed") and tone in ("favorable", "unfavorable"):
                 said_why = [w for w in r.get("spot_why") or [] if w]
                 if said_why:
@@ -2849,13 +2863,14 @@ def sec_context(c: Ctx) -> dict | None:
         except Exception:                                    # noqa: BLE001
             spots = {}
     said_prime = said_rematch = False
+    pp = ((c.result.get("playoff_picture") or {}).get("teams") or {})
     for t in c.teams:
         s = spots.get(t) or {}
         if s.get("primetime") and not said_prime:
             lines.append(f"Prime time: {s['primetime']}")
             said_prime = True
         if s.get("div_rematch") and not said_rematch:
-            lines.append("A division rematch — the second meeting this season")
+            lines.append("Division rivals: the " + s["div_rematch"].split(" meeting")[0] + " meeting this season")
             said_rematch = True
         if s.get("long_trip") and not is_neutral(c):
             lines.append(f"{t} travels {s['long_trip']}")
@@ -2865,15 +2880,22 @@ def sec_context(c: Ctx) -> dict | None:
             lines.append(f"{t} plays {s['altitude']}")
         if s.get("surface_switch"):
             lines.append(f"{t} plays on {s['surface_switch']}")
-        if s.get("late_season"):
-            lines.append(_sentence(s["late_season"]))
-    pp = ((c.result.get("playoff_picture") or {}).get("teams") or {})
-    for t in c.teams:
+        # WHO IS IN AND WHO IS OUT, ONCE (29 December 2026): the schedule's facts said "BUF has clinched its division"
+        # and the picture, two lines on, "BUF: clinched — division". The picture's is said, which reads the proofs of
+        # the playoff page too; the schedule's where the board has no picture of the club.
         r = pp.get(t) or {}
+        if not r.get("status") and s.get("late_season"):
+            lines.append(_sentence(s["late_season"]))
+        elif str(r.get("status") or "").startswith("clinched") and t not in (c.result.get("last_game") or {}):
+            lines.append(f"The {c.name(t)} have {r['status']}")
+        elif r.get("status") == "eliminated":
+            lines.append(f"The {c.name(t)} are out of the playoff race")
         if r.get("note"):
             lines.append(f"{t}: {r['note']}")
-        elif r.get("status") and r.get("status") != "in the hunt":
-            lines.append(f"{t}: {r['status']}")
+    from .playoffbacks import say as _second_say
+    second = _second_say((c.result.get("playoff_picture") or {}).get("second_backs") or {}, c.teams, c.name)
+    if second:
+        lines.append(second)
     calls = tendency_lines(c)
     blocks = [_list(lines)]
     if calls:
@@ -4205,6 +4227,10 @@ def quiet_team_line(c: Ctx, t: str, reads: list) -> str:
     for a league whose work it cannot say, or a team with no one to name."""
     if str(getattr(c, "sport", "") or "") not in QUIET_TEAM_SPORTS:
         return ""
+    # NOT WHERE ITS STARTERS MAY REST (engine/lastgame): the walk through week 18 read "their offense still runs through
+    # DJ Moore and Ty Johnson (6% of the carries)", the first back being the one who sits.
+    if any(r.get("team") == t and r.get("availability") == "may_rest" for r in getattr(c, "reads", None) or []):
+        return ""
     mine = [r for r in reads or [] if isinstance(r, dict) and r.get("team") == t and r.get("player")
             and r.get("read") not in ("tough", "avoid") and _share_words(r)]
     mine.sort(key=lambda r: -_work_share(r))
@@ -4538,6 +4564,10 @@ def sec_short(c: Ctx, built: dict) -> dict | None:
     s = market_sentence(c)
     if s:
         items.append(s)
+    # A TEAM THAT MAY REST ITS STARTERS IS THE GAME'S FIRST FACT (engine/lastgame), before any man's matchup.
+    from .lastgame import short as _rest_short
+    items += [_sentence(x) for t in c.teams for x in [_rest_short(
+        (c.result.get("last_game") or {}).get(t) or {"chance": 0.0}, f"The {c.name(t)}")] if x]
     edges = _edges(c)
     crossed = []
     if edges:
@@ -6236,7 +6266,11 @@ def sec_verdict(c: Ctx) -> dict | None:
                                 "same": even or rfav == fav, "even": even}
         said = ("an even game" if even else f"{team_np(c, rfav)} {_pct(rp)}"
                 + ("" if rfav == fav else ", the other side from the price"))
-        nums.append(f"Our team ratings alone: {said}. Unproven: {ratings_why(c.sport, c.ratings_kind)}")
+        from .lastgame import short as _rest_short
+        may = [c.name(t) for t in c.teams if _rest_short((c.result.get("last_game") or {}).get(t) or {"chance": 0.0}, "x")]
+        nums.append(f"Our team ratings alone: {said}. "
+                    + (f"They count on the {_join(may)}' starters, who may be rested. " if may else "")
+                    + f"Unproven: {ratings_why(c.sport, c.ratings_kind)}")
     sim = c.g.get("sim") or {}
     if _f(sim.get("p_home_win")) is not None:
         ph_sim = float(sim["p_home_win"])

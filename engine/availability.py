@@ -26,6 +26,11 @@ league:
     never summed up through a man who may sit.
   * NOT IN HIS TEAM'S LAST GAME and on no report (`missed`): the same mark,
     with the game he missed, and the same care in the short version.
+  * A FIRST MAN OF A TEAM THAT MAY REST ITS STARTERS (engine/lastgame, its
+    last regular game with its place in the playoffs won): the same mark and
+    the same care. Week 18 walked on 29 December 2026: a report that opened
+    on "who could have a big day: Christian McCaffrey" said further down
+    that his team had announced its starters would sit.
 
 The reads are copies: the board's own `scan_reads` are not touched.
 """
@@ -34,9 +39,10 @@ from __future__ import annotations
 import datetime as _dt
 
 OUT, DOUBTFUL, QUESTIONABLE, MISSED = "out", "doubtful", "questionable", "missed_last"
+REST = "may_rest"
 
 #: The marks a reader sees on a card, by availability.
-LABELS = {QUESTIONABLE: "Questionable", MISSED: "Missed last game"}
+LABELS = {QUESTIONABLE: "Questionable", MISSED: "Missed last game", REST: "May be rested"}
 
 
 def word(raw) -> str:
@@ -187,6 +193,9 @@ def note(r: dict, c=None) -> str:
     if a == QUESTIONABLE:
         return (f"{r.get('player')} is listed questionable — this read only holds if the player plays; "
                 "check the injury report before you bet on this player")
+    if a == REST:
+        from .lastgame import card_note
+        return card_note(r.get("rest") or {}, str(r.get("player") or ""))
     if a == MISSED:
         m = r.get("missed") or {}
         g = m.get("game") or {}
@@ -216,8 +225,10 @@ def note(r: dict, c=None) -> str:
 def annotate(c) -> list:
     """The report's reads, minus the men who will not play, each of the rest
     marked with its availability (copies; the board's rows untouched)."""
+    from .lastgame import resting
     st = statuses(c)
     gone = missed(c)
+    last = (getattr(c, "result", None) or {}).get("last_game") or {}
     out = []
     for r in getattr(c, "reads", None) or []:
         k = _key(r.get("player"))
@@ -227,6 +238,9 @@ def annotate(c) -> list:
         row = dict(r)
         if w == QUESTIONABLE:
             row["availability"] = QUESTIONABLE
+        elif resting(last, r.get("team"), r.get("player")):
+            row["availability"] = REST
+            row["rest"] = last[str(r.get("team") or "").upper()]
         elif k in gone:
             row["availability"] = MISSED
             row["missed"] = gone[k]

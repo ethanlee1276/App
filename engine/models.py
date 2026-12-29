@@ -443,6 +443,8 @@ class Game:
     home_rest: int = 0
     away_rest: int = 0
     neutral_site: bool = False
+    #: A playoff game by the schedule's own word (engine/playoffbacks).
+    playoff: bool = False
     #: The schedule's stadium name — how a neutral site (Rio, London,
     #: Munich) finds its own weather (engine/nflwx.venue_coords).
     venue: str = ""

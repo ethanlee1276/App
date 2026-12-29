@@ -108,6 +108,9 @@ PAID_KEYS = (
     # he sits (engine/qbscenario): our chance on each, the member's report's
     # own section. A new view of the board under a new key, once more.
     "qb_scenarios",
+    # HOW LIKELY A CLUB ALREADY IN IS TO REST ITS FIRST MEN, and who plays instead (engine/lastgame): our chance and
+    # our numbers, for the member's report.
+    "last_game",
     "matchup_picks",
     # THE ONE MOST LIKELY BOARD (engine/likelyboard): every pick, tiered.
     "likely_board",

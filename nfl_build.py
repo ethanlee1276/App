@@ -1296,6 +1296,25 @@ def main() -> None:
                        likely_previous=_likely_was,
                        before_likely=_scan_first)
     _mem("run_slate", args.memtrace)
+    # THE LAST WEEK (engine/lastgame): how likely each club already in is to rest its first men, and who plays instead,
+    # for its report and the Fantasy page. No pick reads it.
+    try:
+        from engine import lastgame as _lg, restnews as _rn, stakes as _lgs
+        from engine.db import connect as _lg_connect
+        _lg_conn = _lg_connect()
+        try:
+            result["last_game"] = _lg.read(
+                _lg_conn, result.get("playoff_picture") or {}, _lg.of_games(slate.games), _lgs.raced(args.season),
+                scan_depth_rows, [i.player for g in slate.games for i in g.injuries
+                                  if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")],
+                _rn.headlines() if (result.get("playoff_picture") or {}).get("final_week") else (),
+                [i.player for g in slate.games for i in g.injuries if i.status])
+        finally:
+            _lg_conn.close()
+        for _c, _r in sorted(result["last_game"].items()):
+            print(f"  Last game: {_c} rests its first men {_r['chance']:.0%}")
+    except Exception as _exc:                                  # noqa: BLE001
+        print(f"  ⚠️  the last week's rest not read: {_exc}")
     # WHOSE INACTIVES ARE IN (step ACB): an NFL game's picks and parlays post at 75 minutes only once both clubs'
     # lists are on ESPN's board (engine/gameparlays.post_due), and only when this build read the board at all.
     if locals().get("_inactives_read"):
@@ -1331,9 +1350,9 @@ def main() -> None:
     # Likely's touchdown shelf; it is no longer the Long Shots board.
     _ftt = _now()
     try:
-        from engine import firsttd as _ftd
+        from engine import firsttd as _ftd, stakes as _lgs_stakes
         _ft = _ftd.board(first_td_quotes, result.get("games") or [], sport="nfl",
-                         date=result.get("date", ""))
+                         date=result.get("date", ""), final=_lgs_stakes.of_board(result))
         result["first_td"] = _ft
         result["long_shots"] = _ft["picks"]
         _ftt = _lap("first touchdown board", "board", _ftt)
@@ -1505,6 +1524,13 @@ def main() -> None:
         _lbw.warn_avoids(result)
     except Exception as _wexc:                                # noqa: BLE001
         print(f"  ⚠️  plays-to-avoid warnings skipped: {_wexc}")
+    try:
+        from engine import lastgame as _lgw
+        _n_rest = _lgw.warn_picks(result)
+        if _n_rest:
+            print(f"  Last week: {_n_rest} row(s) on a first man who may be rested say so")
+    except Exception as _wexc:                                # noqa: BLE001
+        print(f"  ⚠️  the last week's notes on picks skipped: {type(_wexc).__name__}: {_wexc}")
     _lap_t = _lap("pipeline", "game plan + avoid warnings", _lap_t)
     # HOW CURRENT THE WEEK TABLES ARE, on every build's log (engine/freshness):
     # a table behind the last week played is data the page would present

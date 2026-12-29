@@ -110,6 +110,7 @@ def _final(**kw):
 def test_the_last_game_alone_and_the_clubs_in_alone():
     got = _final()
     assert sorted(got) == ["BUF"] and got["BUF"]["why"] == "division" and got["BUF"]["settled"] is False, got
+    assert sorted(got["BUF"]["names"]) == ["Jim Lead", "Josh Starter", "Tight One", "Wide One"], "as printed, for the headlines"
     assert _final(race={"BUF": {"seed": 1}})["BUF"]["settled"] is True
     assert _final(race={"BUF": {"seed": None, "in": True}})["BUF"]["settled"] is False
     assert _final(announced=["BUF"])["BUF"]["settled"] is True
@@ -168,6 +169,29 @@ def test_every_list_keeps_it():
         os.environ.pop(K.ENV)
 
 
+def test_a_read_on_him_names_no_over_to_take():
+    """29 December 2026: a made-up week 18 had the report say a man "may be rested", at 86%, and under it "Matchup pick:
+    Over 30.5 receiving yards, take it at -182 or better". The pick had left the matchup picks and stayed on his card."""
+    from engine import gamereport as GR
+    def scan():
+        return {"NYJ@BUF": {"players": [{"player": n, "team": "BUF", "read": "shine", "matchup_pick": dict(
+            _bet(n, side=side), model_prob=.66)} for n, side in (("Wide One", "OVER"), ("Wide Two", "OVER"),
+                                                                 ("Tight One", "UNDER"))]}}
+    got = scan()
+    assert K.reads(got, _final()) == 1
+    one, two, under = got["NYJ@BUF"]["players"]
+    assert "matchup_pick" not in one and two["matchup_pick"] and under["matchup_pick"]
+    said = GR.read_pick(one)
+    assert said.startswith("No pick: BUF has won its division") and "take it at" not in said, said
+    assert "take it at" in GR.read_pick(two)
+    for none in ({}, None):
+        still = scan()
+        assert K.reads(still, none) == 0 and still == scan()
+    assert K.reads(None, _final()) == 0 and K.reads({"x": None, "y": {"players": None}}, _final()) == 0
+    src = (ROOT / "engine" / "pipeline.py").read_text(encoding="utf-8")
+    assert src.index("_match_picks(_games") < src.index('_stakes.reads(_partial.get("scan_reads"), _final)')
+
+
 def test_the_over_under_page_keeps_his_under_alone():
     from engine import overunder as OU
     seen = []
@@ -191,9 +215,9 @@ def test_the_picture_names_a_place_won_and_takes_the_race_pages_proofs():
                                                             "MIA": {"out": True}}}), encoding="utf-8")
     plain = RW.picture(conn, 2026, none, race_path=page.with_name("absent.json"))["teams"]
     read = RW.picture(conn, 2026, none, race_path=page)["teams"]
-    assert plain["BUF"]["status"] == "in the hunt" and read["BUF"]["status"] == "clinched — a playoff place"
-    assert read["BUF"]["risk"] == "rest risk" and read["BAL"]["status"] == "clinched — division"
-    assert read["MIA"]["status"] == "eliminated" and read["KC"]["status"] == "clinched — division"
+    assert plain["BUF"]["status"] == "in the hunt" and read["BUF"]["status"] == "clinched a playoff place"
+    assert read["BUF"]["risk"] == "" and read["BAL"]["status"] == "clinched the division", "not its last game yet"
+    assert read["MIA"]["status"] == "eliminated" and read["KC"]["status"] == "clinched the division"
     page.write_text(json.dumps({"season": 2025, "settled": {"BUF": {"in": True}}}), encoding="utf-8")
     assert RW.picture(conn, 2026, none, race_path=page)["teams"]["BUF"]["status"] == "in the hunt", "last season's page"
 

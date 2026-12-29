@@ -430,7 +430,7 @@ def _team_of(name: str, home: str, away: str, hu: dict, au: dict):
 
 
 def board(quotes: dict, games: list, sport: str = "nfl", conn=None, date: str = "",
-          why: str = "") -> dict:
+          why: str = "", final: dict | None = None) -> dict:
     """{"rows": every quoted player with our chance and the price,
     "picks": the value picks (`pick`), "games": n, "quoted": n,
     "ours": each unpriced game's likeliest first scorers by our numbers with
@@ -440,7 +440,9 @@ def board(quotes: dict, games: list, sport: str = "nfl", conn=None, date: str = 
     ``quotes`` is `OddsMatch.first_td`; ``games`` the board's games (home,
     away, spread, date, kickoff). Usage comes from the history database
     (`team_usage`), this season and last at half weight. ``why`` is the
-    build's player-pull note (`why_empty` turns it into the reader's line)."""
+    build's player-pull note (`why_empty` turns it into the reader's line).
+    ``final``: the clubs already in with one game left (engine/stakes
+    .of_board); no pick is a first man of one whose place is settled."""
     from .sources.oddsapi import best_scorer_price
     if conn is None:
         from . import db as _db
@@ -515,7 +517,10 @@ def board(quotes: dict, games: list, sport: str = "nfl", conn=None, date: str = 
                              f"Our chance {p:.1%} against {imp:.1%} in the price ({ev:+.0%} expected return).",
                          ]})
     rows.sort(key=lambda r: -r["prob"])
-    picks = pick([dict(r) for r in rows])
+    # THE LAST WEEK'S RULE WAS NOT KEPT HERE (29 December 2026): this board is built after the others were cleared of
+    # the first men who may be rested, so a back due to sit could be a Long Shot. The rows still show his chance.
+    from .stakes import clear
+    picks = pick([dict(r) for r in clear(rows, final)])
     for r in picks:
         r["grade"] = "First TD"
         # The card's "Edge" is ours against the price's, in points; the

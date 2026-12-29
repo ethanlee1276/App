@@ -7419,10 +7419,9 @@ function renderRestWatch() {
       ${escapeHtml(pic.note || "")}</p>`;
   host.innerHTML = `
     <div class="section-title">Rest watch
-      <span class="sub">— the playoff picture’s usage risks. A clinched team
-      may rest starters, an eliminated one may shut veterans down, and an
-      announced rest flips its props to Pass on this board — a season-usage
-      prop on a benched rotation is a stale price, not an edge.</span></div>
+      <span class="sub">Who is in and who is out. A team already in may rest its
+      starters in the season’s last week. Once a coach has said so, none of its
+      bets is a pick on this board (announced rest).</span></div>
     <div class="card" style="padding:0">${body}</div>`;
 }
 
