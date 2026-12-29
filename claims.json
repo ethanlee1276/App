@@ -147,6 +147,8 @@
     "deploy/Caddyfile",
     "engine/lineopen.py",
     "engine/shrink.py",
+    "engine/simplefeed.py",
+    "tests/test_a_game_report_keeps_watch.py",
     "tests/test_a_ruled_out_leg_is_said_on_its_parlay.py",
     "web/css/bestparlays.css",
     "web/css/crypto.css",
