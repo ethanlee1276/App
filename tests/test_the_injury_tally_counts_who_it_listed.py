@@ -44,12 +44,12 @@ def _node(prog: str):
 
 
 def _harness() -> str:
-    i = RP.index("const RP_KINDS = ")
-    kinds = RP[i:RP.index("];\n", i) + 3]
+    i, j = RP.index("const RP_KINDS = "), RP.index("const RP_BASE_OF = ")
+    kinds = RP[i:RP.index("];\n", i) + 3] + RP[j:RP.index("};\n", j) + 3]
     return "\n".join([
         _fn(APP, "escapeHtml"), _fn(APP, "pluralWord"), _fn(APP, "plural"),
         "const escapeAttr = escapeHtml; const teamName = (t) => t; const formatGameDate = (d) => d || \"\";",
-        kinds, _fn(RP, "rpShare"), _fn(RP, "rpListed"), _fn(RP, "rpCalibHTML"), _fn(RP, "rpTotalsHTML"),
+        kinds, _fn(RP, "rpDial"), _fn(RP, "rpBar"), _fn(RP, "rpClubs"), _fn(RP, "rpShare"), _fn(RP, "rpListed"), _fn(RP, "rpCalibHTML"), _fn(RP, "rpTotalsHTML"),
         _fn(RP, "rpFactRowHTML"),
     ])
 

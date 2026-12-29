@@ -5,16 +5,18 @@ everything better". A night posts every game's two- and three-leg parlays, a fol
 likeliest of them hit most (the two-leg tickets: 26 of 36 in hockey and basketball). What these hold:
 
   * above the games, each game still to play offers its likeliest ticket by our numbers, and the three likeliest of
-    those are listed, a line each: the game and how many legs, the legs in words, our chance, the price to take it at;
+    those are listed, a card each since 29 December: the game, the price to take it at, our chance, each leg on its own
+    line (what is drawn beside the words: tests/test_report_picks_are_drawn_not_only_said.py);
   * one a game, never a started or finished game's, never a scorer pair, never a ticket our own card says to pass
     on (no book likely pays enough: `playable` false), never a ticket without legs;
   * fewer than two games to choose from is no ranking: nothing is drawn;
-  * a line is a door to its game's fold (the full card lives there, drawn once), and the strip sits between the
+  * a card is a door to its game's fold (the full card lives there, drawn once), and the strip sits between the
     day's summary and the games' chips, on the members' tab only.
 
     python3 tests/test_report_picks_leads_with_the_likeliest_tickets.py
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -100,12 +102,13 @@ def test_the_three_likeliest_tickets_of_the_games_still_to_play_one_a_game():
     assert "Joel Embiid" not in html, "scorer pairs are long by design"
     assert html.count('class="rpk-top-row"') == 3
     first = html[html.index('data-rpk-jump="rpk-IND-BOS"'):html.index("</button>")]
-    assert "Pacers at Celtics · two legs" in first
-    assert "Jaylen Brown over 3.5 assists + Pascal Siakam over 5.5 rebounds" in first
-    assert "<b>58%</b> by our numbers · take it at +120 or better" in first
-    assert "Heat at Bulls · three legs" in html and "take it at +210 or better" in html
+    assert "<b>Pacers at Celtics</b>" in first
+    legs = lambda h: re.findall(r'<span class="rpk-leg"><span>([^<]*)</span></span>', h)  # noqa: E731
+    assert legs(first) == ["Jaylen Brown over 3.5 assists", "Pascal Siakam over 5.5 rebounds"], first
+    assert "<b>58%</b></span><small>our chance</small>" in first and "take it at <b>+120</b> or better" in first
+    assert "<b>Heat at Bulls</b>" in html and "take it at <b>+210</b> or better" in html
     # The leg's own word for its market, before the engine's words have arrived with the record ("fg3m" was the key).
-    assert "Jamal Murray over 1.5 3-pointers made + Lauri Markkanen over 6.5 rebounds" in html
+    assert legs(html)[2:4] == ["Jamal Murray over 1.5 3-pointers made", "Lauri Markkanen over 6.5 rebounds"], legs(html)
     assert "fg3m" not in html and " reb " not in html
     assert html.index("rpk-IND-BOS") < html.index("rpk-DEN-UTA") < html.index("rpk-MIA-CHI"), "likeliest first"
     assert "The likeliest tickets today<span>by our numbers, one a game</span>" in html
@@ -123,7 +126,7 @@ def test_fewer_than_two_games_to_choose_from_draws_nothing():
     assert top == [] and html == "" and 'class="rpk-top"' not in today
 
 
-def test_each_line_is_a_door_to_its_game_and_the_strip_is_the_members_only():
+def test_each_card_is_a_door_to_its_game_and_the_strip_is_the_members_only():
     # The page binds every [data-rpk-jump] after drawing: open the game's fold and scroll to it.
     i = PAGE.index('host.querySelectorAll("[data-rpk-jump]").forEach')
     assert 'if (el.tagName === "DETAILS") el.open = true;' in PAGE[i:i + 400]
@@ -132,7 +135,7 @@ def test_each_line_is_a_door_to_its_game_and_the_strip_is_the_members_only():
     # Drawn inside the Today tab's own HTML, which a locked board never builds (its lock card stands instead).
     j = PAGE.index("const today = locked")
     assert PAGE.index("memberLockHTML(", j) < PAGE.index(": rpTodayHTML(d, byGame, keys);", j)
-    for rule in (".rpk-top {", ".rpk-top-row + .rpk-top-row { border-top: 1px solid var(--border-soft); }",
+    for rule in (".rpk-top {", ".rpk-top-rows {", ".rpk-top-row {",
                  ".rpk-top-row:hover .rpk-top-legs, .rpk-top-row:focus-visible .rpk-top-legs { color: var(--gold); }"):
         assert rule in CSS, rule
 

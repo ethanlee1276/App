@@ -17,11 +17,11 @@ button.rpk-rec:empty { display: none; }
 .rpk-group span { margin-left: 4px; color: var(--text-dim); }
 .rpk-game { margin: 0 0 10px; border-radius: var(--radius); background: var(--panel); scroll-margin-top: 72px; }
 .rpk-game > summary { list-style: none; cursor: pointer; display: flex; align-items: center;
-  justify-content: space-between; gap: 10px; padding: 12px 14px; }
+  justify-content: space-between; gap: 12px; padding: 12px 14px; }
 .rpk-game > summary::-webkit-details-marker { display: none; }
 .rpk-game > summary .row-fold-chev { flex: 0 0 auto; color: var(--text-mute); }
 .rpk-game[open] > summary .row-fold-chev { transform: rotate(135deg) translateY(2px); }
-.rpk-title { min-width: 0; }
+.rpk-title { flex: 1; min-width: 0; }
 .rpk-title b { display: block; font-size: var(--fs-lg); color: var(--text); }
 .rpk-title span { display: block; margin-top: 2px; color: var(--text-mute); font-size: var(--fs-sm); }
 .rpk-title .rpk-tally { margin-top: 3px; color: var(--text); font-weight: 600; }
@@ -47,21 +47,33 @@ button.rpk-rec:empty { display: none; }
    and its own graded report a tap under it. */
 .rpk-facts { margin: 28px 0 10px; scroll-margin-top: 72px; }
 .rpk-fact-span-chips { margin: 8px 0 12px; }
-.rpk-fact-tiles { display: grid; gap: 10px; margin-top: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.rpk-fact-tile { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--radius-sm);
-  background: var(--fill-subtle); }
-.rpk-fact-k { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em;
-  text-transform: uppercase; }
+.rpk-fact-tiles { display: grid; gap: 8px; margin-top: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.rpk-fact-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; padding: 10px;
+  border-radius: var(--radius-sm); background: var(--fill-subtle); }
+.rpk-fact-tile > .rpk-dial { grid-area: 1 / 1 / span 2; }
+.rpk-fact-tile > .rpk-fact-k { grid-area: 1 / 2; align-self: end; }
+.rpk-fact-tile > .rpk-fact-sub { grid-area: 2 / 2; align-self: start; }
+.rpk-fact-tile.wide { grid-column: span 2; }
+.rpk-fact-tile.plain { grid-template-columns: minmax(0, 1fr); align-content: center; }
+.rpk-fact-tile.plain > * { grid-area: auto; }
+.rpk-fact-tile.plain > .rpk-bar { margin-top: 6px; }
+.rpk-fact-k { color: var(--text-dim); font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); }
 .rpk-fact-v { font: 700 var(--fs-xl) / 1.1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--text); }
 .rpk-fact-sub { color: var(--text-mute); font-size: var(--fs-xs); }
-.rpk-fact-kinds { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 3px; font-size: var(--fs-sm); }
+.rpk-fact-kinds { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px 24px; font-size: var(--fs-sm);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.rpk-fact-kinds li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; align-items: baseline; }
+.rpk-fact-kinds li > span { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.rpk-fact-kinds li > .rpk-bar { grid-column: 1 / -1; }
 /* An ordinary game beside the reads' record (engine/reportrecord.BASE_RATES, step AIB). */
-.rpk-fact-base { margin: 6px 0 0; color: var(--text-mute); }
+.rpk-fact-base { margin: 12px 0 0; max-width: var(--measure-wide); color: var(--text-mute); font-size: var(--fs-xs); }
 .rpk-fact-span { margin: 8px 0 0; color: var(--text-mute); font-size: var(--fs-sm); }
 .rpk-fact-h { margin: 20px 0 8px; font-size: var(--fs-md); }
 .rpk-fact-list { display: grid; gap: 14px; }
 .rpk-fact-row { display: grid; gap: 6px; }
+.rpk-fact-top { display: flex; align-items: center; gap: 12px; }
+.rpk-fact-game { min-width: 0; }
 .rpk-fact-game b { display: block; color: var(--text); }
 .rpk-fact-game span { display: block; margin-top: 2px; color: var(--text-mute); font-size: var(--fs-xs); }
 .rpk-fact-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -127,11 +139,24 @@ button.rpk-rec:empty { display: none; }
 /* The last slate at a glance (engine/reportrecord.last_slate, LASTNIGHT1): one card above today's picks. */
 .rpk-slate { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius);
   background: color-mix(in oklab, var(--gold) 8%, transparent); }
-.rpk-slate-h { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+.rpk-slate-h { margin: 0; display: flex; align-items: baseline; gap: 8px;
   font-size: var(--fs-sm); letter-spacing: .04em; text-transform: uppercase; color: var(--gold); }
 .rpk-slate-h span { color: var(--text-mute); font-weight: 500; letter-spacing: 0; text-transform: none; }
-.rpk-slate-line { margin: 4px 0 6px; font-size: var(--fs-sm); line-height: var(--lh-snug); }
-.rpk-slate-go { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none;
+.rpk-slate-line { margin: 8px 0 0; font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.rpk-slate-u { margin-left: auto; }
+.rpk-slate .rpk-fact-tiles { margin-top: 8px; }
+.rpk-slate .rpk-fact-tile { padding: 6px 8px; }
+/* Four or five across a phone: the ring over its words, "parlays" left to the card's own name. */
+@media (max-width: 720px) {
+  .rpk-slate .rpk-fact-tiles { grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 4px; }
+  .rpk-slate .rpk-fact-tile { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 3px; padding: 0; background: none; text-align: center; }
+  .rpk-slate .rpk-fact-tile > * { grid-area: auto; }
+  .rpk-slate .rpk-fact-tile > .rpk-dial { order: -1; }
+  .rpk-slate .rpk-fact-k { font-size: var(--fs-xs); }
+  .rpk-slate .rpk-fact-k > span { display: none; }
+}
+.rpk-slate .rpk-fact-sub b { color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.rpk-slate-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 0; border: 0; background: none;
   color: var(--text-mute); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
 .rpk-slate-go:hover, .rpk-slate-go:focus-visible { color: var(--gold); }
 
@@ -142,15 +167,31 @@ button.rpk-rec:empty { display: none; }
   font-size: var(--fs-sm); letter-spacing: .04em; text-transform: uppercase; color: var(--good); }
 .rpk-top-h span { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0;
   text-transform: none; }
-.rpk-top-row { display: grid; gap: 2px; width: 100%; padding: 8px 0; border: 0; background: none; text-align: left;
-  font: inherit; color: var(--text); cursor: pointer; }
-.rpk-top-row + .rpk-top-row { border-top: 1px solid var(--border-soft); }
+/* A plate a ticket: its name and price, our chance in the ring beside them, then each leg by its man's face (rpTicketRow).
+   Side by side wherever they fit; a phone swipes through them, the next one's edge in sight, so a day's list is one
+   ticket tall. */
+.rpk-top-rows { display: flex; gap: 8px; margin: 8px -12px 0; padding: 0 12px 8px; overflow-x: auto; scroll-snap-type: x mandatory;
+  scroll-padding: 0 12px; scrollbar-width: none; }
+.rpk-top-rows::-webkit-scrollbar { display: none; }
+.rpk-top-row { flex: 1 0 min(290px, 86%); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center;
+  gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: var(--fill-subtle); scroll-snap-align: start;
+  text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.rpk-top-row .rpk-ring circle + circle { stroke: var(--good); }
+.rpk-top-dial { display: grid; justify-items: center; gap: 2px; }
+.rpk-top-dial small { color: var(--text-mute); font-size: var(--fs-2xs); }
+/* With a mouse there is no swipe: a wide page stands them in as many columns as fit. */
+@media (min-width: 721px) {
+  .rpk-top-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 8px 0 0; padding: 0 0 8px; overflow: visible; }
+}
 /* The SGPX rows' door to every ticket (js/reportpicks.js rpSgpxTodayHTML). */
 .rpk-sgpx-all { margin-top: 6px; width: 100%; }
-.rpk-top-game { color: var(--text-mute); font-size: var(--fs-xs); font-weight: 600; }
-.rpk-top-legs { font-size: var(--fs-sm); line-height: var(--lh-snug); transition: color .15s ease; }
-.rpk-top-p { color: var(--text-mute); font-size: var(--fs-xs); }
-.rpk-top-p b { color: var(--good); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.rpk-top-game { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-md); line-height: var(--lh-tight); }
+.rpk-top-game small { display: block; margin-top: 2px; color: var(--text-mute); font-size: var(--fs-xs); }
+.rpk-top-game small b { color: var(--text); font-variant-numeric: tabular-nums; }
+.rpk-top-legs { grid-column: 1 / -1; display: grid; gap: 6px; font-size: var(--fs-sm); line-height: var(--lh-tight); transition: color .15s ease; }
+.rpk-leg { display: flex; align-items: center; gap: 8px; }
+.rpk-leg > span:last-child { min-width: 0; }
+.rpk-leg-face { flex: none; display: inline-flex; }
 .rpk-top-row:hover .rpk-top-legs, .rpk-top-row:focus-visible .rpk-top-legs { color: var(--gold); }
 
 /* Ethan's featured games, apart (engine/featured, FEATURED1): each kind's line, then each game's. */
@@ -181,4 +222,33 @@ button.rpk-rec:empty { display: none; }
   [data-subnav="reportpicks"] .subnav-btn::after { content: ""; position: absolute; inset: -4px -1px; }
   [data-subnav="reportpicks"] .subnav-hint, .sn-f { display: none; }
   .sn-s { display: inline; }
+}
+
+/* DRAWN, NOT ONLY SAID (29 December 2026; reportpicks.js rpDial, rpClubs, rpBar, rpCalibHTML): a share in a ring with its
+   number inside, a game's two clubs, a share as a bar with a line to compare it with, and how often a chance held. */
+.rpk-dial { position: relative; flex: none; display: grid; place-items: center; width: 46px; height: 46px; }
+.rpk-dial > * { grid-area: 1 / 1; }
+.rpk-dial b { position: relative; font: 700 var(--fs-md) / 1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--text); }
+.rpk-dial b[data-all] { font-size: var(--fs-xs); letter-spacing: -.03em; }
+.rpk-ring { position: absolute; inset: 0; transform: rotate(-90deg); fill: none; stroke-width: 3; stroke-linecap: round;
+  stroke: color-mix(in oklab, var(--text) 12%, transparent); }
+.rpk-ring circle + circle { stroke: var(--gold); }
+.rpk-clubs { flex: none; display: inline-flex; align-items: center; }
+.rpk-clubs > * + * { margin-left: -6px; }
+.rpk-bar { position: relative; display: block; height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--text) 12%, transparent); }
+.rpk-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
+.rpk-bar > em, .rpk-fact-key { width: 2px; border-radius: 1px; background: var(--text); }
+.rpk-bar > em { position: absolute; top: -3px; bottom: -3px; margin-left: -1px; outline: 2px solid var(--bg); }
+.rpk-fact-key { display: inline-block; height: 12px; margin-right: 6px; vertical-align: -2px; }
+.rpk-held { position: relative; display: block; height: 8px; margin: 6px 0 2px; }
+.rpk-held::before { content: ""; position: absolute; inset: 3px 0; border-radius: 1px; background: color-mix(in oklab, var(--text) 14%, transparent); }
+.rpk-held > u { position: absolute; top: 0; bottom: 0; width: 16.7%; border-radius: 4px; background: color-mix(in oklab, var(--gold) 55%, transparent); }
+.rpk-held > i { position: absolute; top: 0; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--text);
+  outline: 2px solid var(--bg); }
+/* On a wide page a finished game's door stands at the end of its own line. */
+@media (min-width: 721px) {
+  .rpk-fact-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .rpk-fact-row > * { grid-column: 1 / -1; }
+  .rpk-fact-row > .rpk-fact-top { grid-area: 1 / 1; }
+  .rpk-fact-row > .rpk-fact-open { grid-area: 1 / 2; align-self: center; }
 }

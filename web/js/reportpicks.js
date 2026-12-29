@@ -57,6 +57,37 @@ function rpRecordLine(rec, sport) {
 function rpParlays(tix) {
   return ((tix || {}).twos || []).length + ((tix || {}).threes || []).length;
 }
+/* DRAWN, NOT ONLY SAID (29 December 2026; the owner: "The site can use better graphics and animations"). The tickets
+   inside each game already wore their players' faces; the lists above them, the games' own lines and how our reports did
+   were words and numbers. Each number a picture draws is printed beside it, so the pictures are kept from a screen
+   reader. A file that lends a piece may not be here yet (a test that cuts one function out of this page): then the words
+   stand alone. */
+//: A share as a ring filled to it, its number inside. "100%" is said of all of them only: 696 of 697 reads 99%.
+function rpDial(p, cls) {
+  const share = Math.max(0, Math.min(1, Number(p) || 0));
+  const n = share < 1 ? Math.min(99, Math.round(100 * share)) : 100;
+  return `<span class="rpk-dial">${typeof chanceRing === "function" ? `<span aria-hidden="true">${chanceRing(share, "rpk-ring")}</span>` : ""
+    }<b${cls ? ` class="${cls}"` : ""}${n === 100 ? " data-all" : ""}>${n}%</b></span>`;
+}
+//: A game's two clubs, the visitors first.
+function rpClubs(away, home, size, sport) {
+  return typeof teamMarkIn === "function" ? `<span class="rpk-clubs" aria-hidden="true">${
+    teamMarkIn(sport || state.sport, away, size)}${teamMarkIn(sport || state.sport, home, size)}</span>` : "";
+}
+//: A share as a bar out of ``whole``; ``mark``: where a line stands on it, for what to compare it with.
+function rpBar(v, mark, whole = 1) {
+  const at = (x) => `${Math.max(0, Math.min(100, (100 * x) / whole)).toFixed(1)}%`;
+  return `<span class="rpk-bar" data-mv-bar aria-hidden="true"><i style="width:${at(v)}"></i>${
+    mark == null ? "" : `<em style="left:${at(mark)}"></em>`}</span>`;
+}
+//: A ticket on the day's lists: its name, when, the price to take it at, our chance in the ring, each leg by its man's face.
+function rpTicketRow(marks, name, when, t) {
+  const face = (l) => (typeof betMark === "function" ? `<span class="rpk-leg-face" aria-hidden="true">${betMark(l, 26)}</span>` : "");
+  return `<span class="rpk-top-game">${marks}<span><b>${name}</b>${when ? `<small>${when}</small>` : ""}${t.take_words
+          ? `<small>take it at <b>${escapeHtml(t.take_words)}</b> or better</small>` : ""}</span></span><span class="rpk-top-dial">${rpDial(t.joint)}<small>our chance</small></span>
+        <span class="rpk-top-legs">${(t.legs || []).map((l) => `<span class="rpk-leg">${face(l)}<span>${rpBetWords(l)}</span></span>`).join("")}</span>`;
+}
+
 //: Where a game stands: "live", "final", or "next" (not started yet).
 function rpPhase(g) {
   const s = ((g || {}).live || {}).state;
@@ -140,7 +171,7 @@ function rpGameHTML(d, key, bets, tix, open) {
     date: g.date })).join("") : "";
   return `<details class="rpk-game" id="rpk-${escapeAttr(away)}-${escapeAttr(home)}"${open ? " open" : ""}>
     <summary class="rpk-head">
-      <span class="rpk-title"><b>${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))}</b>
+      ${rpClubs(away, home, 30)}<span class="rpk-title"><b>${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))}</b>
         <span>${escapeHtml([when, counts.join(" · ")].filter(Boolean).join(" · "))}</span>${
         tally ? `<span class="rpk-tally">${escapeHtml(tally)}</span>` : ""}</span>
       <span class="row-fold-chev" aria-hidden="true"></span>
@@ -187,16 +218,12 @@ function rpTopHTML(items) {
   if (!items.length) return "";
   return `<section class="rpk-top" aria-label="The likeliest tickets today">
     <h4 class="rpk-top-h">The likeliest tickets today<span>by our numbers, one a game</span></h4>
-    ${items.map(({ key, kind, t }) => {
+    <div class="rpk-top-rows">${items.map(({ key, t }) => {
       const [away, home] = key.split("@");
-      const take = t.take_words ? ` · take it at ${escapeHtml(t.take_words)} or better` : "";
       return `<button type="button" class="rpk-top-row" data-rpk-jump="rpk-${escapeAttr(away)}-${escapeAttr(home)}">
-        <span class="rpk-top-game">${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))} · ${
-          kind === "two" ? "two legs" : "three legs"}</span>
-        <span class="rpk-top-legs">${(t.legs || []).map(rpBetWords).join(" + ")}</span>
-        <span class="rpk-top-p"><b>${Math.round(100 * Number(t.joint))}%</b> by our numbers${take}</span>
+        ${rpTicketRow(rpClubs(away, home, 26), `${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))}`, "", t)}
       </button>`;
-    }).join("")}
+    }).join("")}</div>
   </section>`;
 }
 
@@ -231,14 +258,11 @@ function rpSgpxTodayHTML(d) {
   if (!all) return "";
   return `<section class="rpk-top rpk-sgpx-today" aria-label="SGPX parlays today">
     <h4 class="rpk-top-h">SGPX parlays<span>our strongest picks from different games, combined</span></h4>
-    ${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx">
-        <span class="rpk-top-game">${escapeHtml(rpSgpxTitle(e, k, n))} · ${escapeHtml(t.later ? `From ${e.label}’s later games`
+    <div class="rpk-top-rows">${rows.map(({ e, k, t, n }) => `<button type="button" class="rpk-top-row" data-rpk-tab="sgpx">
+        ${rpTicketRow("", escapeHtml(rpSgpxTitle(e, k, n)), escapeHtml(t.later ? `From ${e.label}’s later games`
           : e.day ? `Across ${e.label}’s ${startWord(state.sport).replace(" ", "-")} windows`
-          : `${startWord(state.sport)} ${e.label}`)}</span>
-        <span class="rpk-top-legs">${(t.legs || []).map((l) => rpBetWords(l)).join(" + ")}</span>
-        <span class="rpk-top-p"><b>${Math.round(100 * Number(t.joint))}%</b> by our numbers${t.take_words
-          ? ` · take it at ${escapeHtml(t.take_words)} or better` : ""}</span>
-      </button>`).join("")}
+          : `${startWord(state.sport)} ${e.label}`), t)}
+      </button>`).join("")}</div>
     ${all > rows.length ? `<button type="button" class="btn ghost rpk-sgpx-all" data-rpk-tab="sgpx">All ${all} SGPX tickets ›</button>` : ""}
   </section>`;
 }
@@ -264,7 +288,7 @@ function rpTodayHTML(d, byGame, keys) {
   });
   // …and the SGPX tickets posted (step ACM), counted with the rest.
   const sgpxN = ((d.sgpx || {}).slots || []).filter((e) => e && e.posted_at)
-    .reduce((n, e) => n + (e.props || []).length + (e.tds || []).length, 0);
+    .reduce((n, e) => n + ["props", "props2", "tds", "tds2"].reduce((m, k) => m + (e[k] || []).length, 0), 0);
   const carries = [plural(keys.length, "game"), picks ? plural(picks, "pick") : "", threes ? plural(threes, "parlay") : "",
                    pairs ? plural(pairs, `${pair} pair`) : "", sgpxN ? plural(sgpxN, "SGPX ticket") : ""]
     .filter(Boolean).join(" · ");
@@ -310,6 +334,9 @@ const RP_KINDS = [["matchups", "Matchup reads"], ["candidates", "Breakout candid
   ["fades", "Fades"],
   ["starters", "Starters"], ["angles", "The angles"], ["units", "Offense against defense"],
   ["stepup", "Who steps up"], ["script", "How the game would go"], ["passrun", "Pass or run"]];
+//: The kinds an ordinary game can be put beside, and which of its two shares: a candidate or a good spot is right when
+//: the player beats his own average, a fade when he falls short of it (engine/reportgrade, ``base`` below).
+const RP_BASE_OF = { candidates: "over", spots: "over", fades: "under" };
 //: [right, of] for the players a report listed: the record's pair less the regulars who sat off it.
 function rpListed(x) {
   const inj = (x || {}).injuries;
@@ -318,12 +345,18 @@ function rpListed(x) {
 //: ``base``: an ordinary game for comparison (engine/reportrecord.BASE_RATES, step AIB), where it is measured.
 function rpTotalsHTML(t, base) {
   if (!t || !t.games) return `<p class="set-note">No finished game graded in this stretch.</p>`;
-  const tile = (k, pair, sub) => pair && pair[1] ? `<div class="rpk-fact-tile"><span class="rpk-fact-k">${escapeHtml(k)}</span>
-      <b class="rpk-fact-v">${Math.round((100 * pair[0]) / pair[1])}%</b><span class="rpk-fact-sub">${escapeHtml(sub || `${pair[0]} of ${pair[1]}`)}</span></div>` : "";
-  const td = t.tds && t.tds[1] ? `<div class="rpk-fact-tile"><span class="rpk-fact-k">Touchdown chances</span>
-      <b class="rpk-fact-v">${t.tds[0]} scored</b><span class="rpk-fact-sub">${escapeHtml(`of ${t.tds[1]}; our chances said ${Number(t.tds[2]).toFixed(1)}`)}</span></div>` : "";
-  const kinds = RP_KINDS.map(([k, w]) => (t.groups || {})[k] && t.groups[k][1]
-    ? `<li><b>${escapeHtml(w)}:</b> ${escapeHtml(rpShare(t.groups[k]))} right</li>` : "").join("");
+  const tile = (k, pair, sub) => pair && pair[1] ? `<div class="rpk-fact-tile${sub ? " wide" : ""}"><span class="rpk-fact-k">${escapeHtml(k)}</span>
+      ${rpDial(pair[0] / pair[1], "rpk-fact-v")}<span class="rpk-fact-sub">${escapeHtml(sub || `${pair[0]} of ${pair[1]}`)}</span></div>` : "";
+  // …the scorers against what our chances added up to: the bar is who scored, the line on it what we said.
+  const td = t.tds && t.tds[1] ? `<div class="rpk-fact-tile plain wide"><span class="rpk-fact-k">Touchdown chances</span>
+      <b class="rpk-fact-v">${t.tds[0]} scored</b><span class="rpk-fact-sub">${escapeHtml(`of ${t.tds[1]}; our chances said ${Number(t.tds[2]).toFixed(1)}`)}</span>${
+      rpBar(t.tds[0], Number(t.tds[2]), 1.2 * Math.max(t.tds[0], Number(t.tds[2]), 1))}</div>` : "";
+  // An ordinary game's share, where the kind has one: a line on the bar (``base``, RP_BASE_OF).
+  const kinds = RP_KINDS.map(([k, w]) => {
+    const g = (t.groups || {})[k];
+    return g && g[1] ? `<li><b>${escapeHtml(w)}</b><span>${escapeHtml(rpShare(g))}</span>${
+      rpBar(g[0] / g[1], base && RP_BASE_OF[k] ? base[RP_BASE_OF[k]] : null)}</li>` : "";
+  }).join("");
   /* The players it listed, apart from the regulars it missed (engine/reportrecord.track_lines): a miss sits in
      the record's second number, and college basketball — whose feed lists almost no one — read "0% · 0 of 5
      right" for five misses and nobody listed. */
@@ -331,15 +364,15 @@ function rpTotalsHTML(t, base) {
   const listed = rpListed(t);
   const missed = missedN ? `; ${plural(missedN, "regular")} sat without being on it` : "";
   const inj = listed[1] ? tile("The injury report", listed, `${listed[0]} of ${listed[1]} right${missed}`)
-    : missedN ? `<div class="rpk-fact-tile"><span class="rpk-fact-k">The injury report</span>
+    : missedN ? `<div class="rpk-fact-tile plain wide"><span class="rpk-fact-k">The injury report</span>
       <b class="rpk-fact-v">${missedN} missed</b><span class="rpk-fact-sub">${escapeHtml(
         `${plural(missedN, "regular")} sat without being on it`)}</span></div>` : "";
   return `<div class="rpk-fact-tiles">
       ${tile("Who we think wins", t.call)}${tile("The reads", t.reads)}${tile("Our ratings alone", t.ratings)}
       ${tile("Our simulation", t.sim)}${inj}${td}</div>
-    ${kinds ? `<ul class="rpk-fact-kinds">${kinds}</ul>` : ""}
-    ${kinds && base && base.words ? `<p class="mini rpk-fact-base">${escapeHtml(base.words)}: a breakout candidate or a
-      good spot is right when it beats it, a fade when it falls short.</p>` : ""}
+    ${kinds ? `<h4 class="rpk-fact-h">How often each kind of read was right</h4><ul class="rpk-fact-kinds">${kinds}</ul>` : ""}
+    ${kinds && base && base.words ? `<p class="rpk-fact-base"><i class="rpk-fact-key" aria-hidden="true"></i>A breakout candidate or
+      a good spot is right when the player beats his own average, a fade when he falls short of it. ${escapeHtml(base.words)}.</p>` : ""}
     ${rpCalibHTML(t.calibration)}
     <p class="mini rpk-fact-span">${escapeHtml(plural(t.games, "finished game"))}${t.since ? escapeHtml(`, ${formatGameDate(t.since)}`
       + (t.through && t.through !== t.since ? ` to ${formatGameDate(t.through)}` : "")) : ""}.</p>`;
@@ -352,21 +385,25 @@ function rpCalibHTML(c) {
   const n = (x) => (x || [0, 0])[1];
   const bands = ["50", "60", "70", "80", "90"].filter((b) => n(call[b]) || n(rat[b]));
   if (!bands.length) return "";
-  const cell = (x) => (n(x) ? `${x[0]} of ${x[1]} (${Math.round((100 * x[0]) / x[1])}%)` : "—");
+  // …and the same drawn, on a line from 40% to 100%: the chance we gave it is the lit part, how often it won the dot.
+  const at = (v) => `${Math.max(0, Math.min(100, (v - 40) / .6)).toFixed(1)}%`;
+  const cell = (x, b) => (n(x) ? `${x[0]} of ${x[1]} (${Math.round((100 * x[0]) / x[1])}%)<span class="rpk-held" aria-hidden="true"
+      ><u style="left:${at(Number(b))}"></u><i style="left:${at((100 * x[0]) / x[1])}"></i></span>` : "—");
   const withRat = bands.some((b) => n(rat[b]));
   return `<div class="rpk-fact-calib"><h4 class="rpk-fact-h">How sure we were, and how often it held</h4>
     <table class="agate rpk-fact-table"><thead><tr><th>We gave it</th><th class="num">Who we think wins</th>${
       withRat ? `<th class="num">Our ratings alone</th>` : ""}</tr></thead>
-    <tbody>${bands.map((b) => `<tr><td>${b}–${Number(b) + 10}%</td><td class="num">${cell(call[b])}</td>${
-      withRat ? `<td class="num">${cell(rat[b])}</td>` : ""}</tr>`).join("")}</tbody></table>
+    <tbody>${bands.map((b) => `<tr><td>${b}–${Number(b) + 10}%</td><td class="num">${cell(call[b], b)}</td>${
+      withRat ? `<td class="num">${cell(rat[b], b)}</td>` : ""}</tr>`).join("")}</tbody></table>
     <p class="mini rpk-fact-span">A side we gave 70% should win about seven times in ten. Each row is the games
-      where the side we picked had that chance, and how many of them it won.</p></div>`;
+      where the side we picked had that chance, and how many of them it won: on its line, the lit part is the chance
+      we gave and the dot is how often it won.</p></div>`;
 }
 //: Each script letter in words, as the finished report says it (engine/reportfacts.SCRIPT_SAID).
 const RP_SCRIPT = { A: "the favorite by 8 to 14", B: "the underdog won", C: "the favorite by 1 to 7",
   D: "the favorite by 15 or more" };
 //: One finished game: the final, then its checks as chips, then a door to its report.
-function rpFactRowHTML(r) {
+function rpFactRowHTML(r, sport) {
   // A name the row carries, unless it is the code itself (a report that named no side): then the page's own.
   const nm = (t) => { const n = (r.names || {})[t]; return n && n !== t ? n : teamName(t); };
   const f = r.final || {};
@@ -389,7 +426,8 @@ function rpFactRowHTML(r) {
   if (lines) chips.push(chip(null, lines));
   const key = [r.date, r.away, r.home].join("|");
   return `<div class="rpk-fact-row">
-    <div class="rpk-fact-game"><b>${escapeHtml(score)}</b><span>${escapeHtml(formatGameDate(r.date))}</span></div>
+    <div class="rpk-fact-top">${rpClubs(r.away, r.home, 28, sport)}<div class="rpk-fact-game"><b>${escapeHtml(score)}</b><span>${
+      escapeHtml(formatGameDate(r.date))}</span></div></div>
     <div class="rpk-fact-chips">${chips.join("")}</div>
     <div class="rpk-fact-bets" data-rpk-bets="${escapeAttr(key)}"></div>
     <button type="button" class="btn ghost rpk-fact-open" data-rpk-arch="${escapeAttr(key)}">Read the report</button>
@@ -408,8 +446,8 @@ function rpFxSigned(u) {
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
 }
 //: One line of a featured block or game: "Picks 9-6 · +1.8 units · Three-leg parlays 1 of 4 · Who wins 2 of 3".
-//: ``pairs``: the league's own word for its scorer pairs (the featured games are the NFL's: touchdown pairs).
-function rpFxLine(b, pairs) {
+//: (Football's words: only the NFL and college football have featured games, engine/featured.SPORTS.)
+function rpFxLine(b) {
   const parts = [];
   const [w, l, p] = b.picks || [0, 0, 0];
   if (w + l) {
@@ -418,7 +456,7 @@ function rpFxLine(b, pairs) {
   }
   RP_FX_TICKETS.forEach(([k, word]) => {
     const t = (b.tickets || {})[k];
-    if (t && t[0] + t[1]) parts.push(`${k === "scorers" && pairs ? pairs : word} <b>${t[0]} of ${t[0] + t[1]}</b>`);
+    if (t && t[0] + t[1]) parts.push(`${word} <b>${t[0]} of ${t[0] + t[1]}</b>`);
   });
   const c = b.call || [0, 0];
   if (c[1]) parts.push(`Who wins <b>${c[0]} of ${c[1]}</b>`);
@@ -474,10 +512,10 @@ function rpRecord(sport) {
 
 /* THE LAST SLATE AT A GLANCE (engine/reportrecord.last_slate, LASTNIGHT1, 2026-11-19). Ethan asks most days whether
    the reports' picks hit and their parlays did not; the answer was two tabs and a scroll away, a game at a time. The
-   newest day with a finished game, summed in one line above today's picks: the picks at one unit a pick, each kind
-   of parlay as the Record counts it (the set each report carried at the start), and who we said would win. Free,
-   as everything settled is. The line this device last saw is drawn at once and corrected when the record answers,
-   so the page does not jump on a return visit. */
+   newest day with a finished game, summed above today's picks, a ring a kind since 29 December 2026 (one line of seven
+   numbers before): the picks at one unit a pick, each kind of parlay as the Record counts it (the set each report
+   carried at the start), and who we said would win. Free, as everything settled is. The card this device last saw is
+   drawn at once and corrected when the record answers, so the page does not jump on a return visit. */
 const RP_SLATE_KEY = "qb.rpkSlate";
 function rpSlateSeen(sport, ls) {
   let kept = {};
@@ -499,9 +537,24 @@ function rpSlateHTML(ls, sport) {
   const when = ls.date === iso(now) ? "Today so far" : typeof recapDayLabel === "function" ? recapDayLabel(ls.date, y) : "Last slate";
   const day = /^(Today so far|Last night|Last slate)$/.test(when) ? when : `${when}, ${formatGameDate(ls.date).replace(/^\w+, /, "")}`;
   const pairs = ["nfl", "cfb"].includes(sport) ? "Touchdown pairs" : sport === "nhl" ? "Goal-scorer pairs" : "Scorer pairs";
+  // One tile a kind: the share that hit in its ring, the count beside it. What the picks won or lost heads the card.
+  const dials = [];
+  const tile = (k, won, of, words) => { if (of) dials.push(`<div class="rpk-fact-tile"><span class="rpk-fact-k">${
+    escapeHtml(k).replace(/ (parlays|pairs)$/, "<span> $1</span>")}</span>
+      ${rpDial(won / of)}<span class="rpk-fact-sub"><b>${escapeHtml(words)}</b></span></div>`); };
+  const [w, l, p] = ls.picks || [0, 0, 0];
+  tile("Picks", w, w + l, `${w}-${l}${p ? `-${p}` : ""}`);
+  RP_FX_TICKETS.forEach(([k, word]) => {
+    const [won, lost] = (ls.tickets || {})[k] || [0, 0];
+    tile(k === "scorers" ? pairs : word, won, won + lost, `${won} of ${won + lost}`);
+  });
+  const c = ls.call || [0, 0], open = (ls.open || 0) + (ls.tickets_open || 0);
+  tile("Who wins", c[0], c[1], `${c[0]} of ${c[1]}`);
   return `<section class="rpk-slate" aria-label="How the last slate’s reports did">
-    <h4 class="rpk-slate-h">${escapeHtml(day)}<span>${escapeHtml(plural(ls.games, "game"))}</span></h4>
-    <p class="rpk-slate-line">${rpFxLine(ls, pairs)}</p>
+    <h4 class="rpk-slate-h">${escapeHtml(day)}<span>${escapeHtml(plural(ls.games, "game"))}</span>${w + l
+      ? `<span class="rpk-slate-u">picks <b class="rpk-fx-u ${ls.units > 0 ? "won" : ls.units < 0 ? "lost" : ""}">${rpFxSigned(ls.units)} units</b></span>` : ""}</h4>
+    ${dials.length ? `<div class="rpk-fact-tiles">${dials.join("")}</div>` : ""}${open || !dials.length ? `<p class="rpk-slate-line">${
+      open ? escapeHtml(`${open} still waiting on the box score`) : "Nothing of its report was on the record."}</p>` : ""}
     <button class="rpk-slate-go" type="button" data-rpk-slate-go>Each game, pick by pick ${icon("chev", 12)}</button>
   </section>`;
 }
@@ -575,7 +628,7 @@ async function rpFactsFill(host, league) {
   const more = body.querySelector("[data-rpk-more]");
   const page = () => {
     const from = list.children.length, rows = games.slice(from, from + RP_FACT_PAGE);
-    list.insertAdjacentHTML("beforeend", rows.map(rpFactRowHTML).join(""));
+    list.insertAdjacentHTML("beforeend", rows.map((r) => rpFactRowHTML(r, sport)).join(""));
     const left = games.length - list.children.length;
     more.hidden = left <= 0;
     more.textContent = `Show ${Math.min(left, RP_FACT_PAGE)} more ${left === 1 ? "game" : "games"}`;

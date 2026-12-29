@@ -76,9 +76,10 @@ def test_the_record_page_says_it_too():
       console.log(JSON.stringify({{withBase: line(withBase), without: line(without)}}));""")
     if got is None:
         return
-    assert got["withBase"] == ("For comparison, a key player in an ordinary game beats that average 42% of the time "
-                               "and falls short of it 57% (measured over the 2017–2025 seasons): a breakout candidate "
-                               "or a good spot is right when it beats it, a fade when it falls short."), got
+    # What is counted right comes first, so "that average" is one the reader has been told of (29 December 2026).
+    assert got["withBase"] == ("A breakout candidate or a good spot is right when the player beats his own average, a fade "
+                               "when he falls short of it. For comparison, a key player in an ordinary game beats that "
+                               "average 42% of the time and falls short of it 57% (measured over the 2017–2025 seasons)."), got
     assert got["without"] is None, got
 
 

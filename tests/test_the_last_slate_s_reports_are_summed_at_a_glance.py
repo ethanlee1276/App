@@ -5,7 +5,7 @@ Ethan, 2026-11-19: "Clearly we're doing okay on the picks, but the parlays we
 make are not doing good ... don't come back till the parlays are better and
 making money." Whether last night's picks hit and its parlays did was two tabs
 and a scroll away, a game at a time. One of mine: the newest day with a
-finished game, summed in one line above today's picks.
+finished game, summed above today's picks (one line; a ring a kind since 29 December).
 
 What these hold:
 
@@ -17,13 +17,15 @@ What these hold:
   * it is read again only when the archive or the journal moved, and a league
     with no finished game has none;
   * the league's record serves it (/api/report_record ``last_slate``), every
-    league's, and the page draws it above today's picks: the day in words, the
-    line in the league's own word for its scorer pairs, and a way to each game.
+    league's, and the page draws it above today's picks: the day in words, each
+    kind's share and count in the league's own word for its scorer pairs, what
+    the picks won or lost, and a way to each game.
 
     python3 tests/test_the_last_slate_s_reports_are_summed_at_a_glance.py
 """
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -132,12 +134,19 @@ Date.now = () => _now;
 %s
 %s
 process.stdout.write(rpSlateHTML(%s, %s));
-""" % (json.dumps(now), consts, "".join(_fn(n) for n in ("rpFxSigned", "rpFxLine", "rpSlateHTML")),
+""" % (json.dumps(now), consts, "".join(_fn(n) for n in ("rpDial", "rpFxSigned", "rpSlateHTML")),
        json.dumps(ls), json.dumps(sport))
     node = shutil.which("node") or "/opt/node22/bin/node"
     out = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     return " ".join(out.stdout.split())
+
+
+def _tiles(html):
+    """[(the kind, the share in its ring, the count)], as the card draws them."""
+    return [(re.sub(r"<[^>]+>", "", k), share, count) for k, share, count in re.findall(
+        r'<span class="rpk-fact-k">(.*?)</span> <span class="rpk-dial">.*?<b>(\d+%)</b></span>'
+        r'<span class="rpk-fact-sub"><b>([^<]*)</b></span></div>', html)]
 
 
 SLATE = {"date": "2026-11-26", "games": 12, "picks": [54, 20, 1], "units": 3.1, "open": 0,
@@ -147,19 +156,23 @@ SLATE = {"date": "2026-11-26", "games": 12, "picks": [54, 20, 1], "units": 3.1, 
 
 def test_the_page_draws_it_above_today_s_picks():
     html = _draw(SLATE, "nhl")
-    assert '<h4 class="rpk-slate-h">Last night<span>12 games</span></h4>' in html, html
-    assert "Picks <b>54-20-1</b>" in html and '<span class="rpk-fx-u won">+3.1 units</span>' in html
-    assert "Three-leg parlays <b>9 of 20</b>" in html and "Two-leg parlays <b>8 of 12</b>" in html
-    assert "Goal-scorer pairs <b>1 of 4</b>" in html and "Touchdown pairs" not in html, "the league's own word"
-    assert "Who wins <b>7 of 12</b>" in html and "2 still waiting on the box score" in html
+    assert '<h4 class="rpk-slate-h">Last night<span>12 games</span>' in html, html
+    # A pushed pick is neither right nor wrong: the share is of the 74 that were one or the other.
+    assert _tiles(html) == [("Picks", "73%", "54-20-1"), ("Three-leg parlays", "45%", "9 of 20"),
+                            ("Two-leg parlays", "67%", "8 of 12"), ("Goal-scorer pairs", "25%", "1 of 4"),
+                            ("Who wins", "58%", "7 of 12")], (_tiles(html), html)
+    assert 'picks <b class="rpk-fx-u won">+3.1 units</b>' in html and "2 still waiting on the box score" in html
     assert "data-rpk-slate-go" in html and "Each game, pick by pick" in html
     # Football's slate two days on is said by its day, and its pairs are touchdown pairs.
     old = _draw(dict(SLATE, date="2026-11-22"), "nfl")
-    assert '<h4 class="rpk-slate-h">Sunday, Nov 22<span>12 games</span></h4>' in old, old
-    assert "Touchdown pairs <b>1 of 4</b>" in old
+    assert '<h4 class="rpk-slate-h">Sunday, Nov 22<span>12 games</span>' in old, old
+    assert ("Touchdown pairs", "25%", "1 of 4") in _tiles(old), old
     # Games that finished this evening are today's so far, by the reader's own calendar.
     tonight = _draw(dict(SLATE, date="2026-11-27", games=3), "nba")
-    assert '<h4 class="rpk-slate-h">Today so far<span>3 games</span></h4>' in tonight, tonight
+    assert '<h4 class="rpk-slate-h">Today so far<span>3 games</span>' in tonight, tonight
+    # A kind with nothing settled has no ring; a day with nothing settled says so.
+    none = _draw({"date": "2026-11-26", "games": 1, "picks": [0, 0, 0], "units": 0, "tickets": {}, "call": [0, 0]}, "nba")
+    assert _tiles(none) == [] and "Nothing of its report was on the record." in none and "units" not in none, none
     # Nothing finished, nothing drawn.
     assert _draw(None, "nba") == "" and _draw({"date": "2026-11-26", "games": 0}, "nba") == ""
     # The slot sits above today's picks, is filled from the record the facts tab reads, and has its styles.
@@ -234,8 +247,10 @@ def test_the_card_draws_in_the_real_page_and_opens_each_game():
     finally:
         srv.shutdown()
     assert not errors, errors
-    assert "12 games" in drawn["text"] and "Picks 54-20-1 +3.1 units" in drawn["text"], drawn["text"]
-    assert "Three-leg parlays 9 of 20" in drawn["text"] and "Touchdown pairs 1 of 4" in drawn["text"], drawn["text"]
+    assert "12 games" in drawn["text"] and "picks +3.1 units" in drawn["text"], drawn["text"]
+    # On a phone a kind is its first word, "parlays" left to the card's name; a screen reader hears the kind first.
+    for want in ("Picks 73% 54-20-1", "Three-leg 45% 9 of 20", "Touchdown 25% 1 of 4"):
+        assert want in drawn["text"], (want, drawn["text"])
     assert drawn["first"], "above today's picks"
     assert drawn["kept"], "remembered, so a return visit draws it at once"
     assert drawn["wide"] <= 0, "no sideways scroll on a phone"
