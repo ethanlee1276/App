@@ -98,6 +98,15 @@ def test_the_box_asks_for_it_and_every_address_opens():
         assert "js/pagefind.js" in text and "css/pagefind.css" in text, f
 
 
+def test_the_phones_menu_and_the_page_say_what_the_box_finds():
+    """The phone's menu said "Search a player" over a box that now opens every page, and the page was headed "Player
+    search, pull up form, game logs and the active prop". CONTROL: on the page before it, this fails."""
+    menu = HTML[HTML.index('id="tb-search"'):]
+    assert "Search players, teams and pages</button>" in menu[:menu.index("</button>") + 9]
+    page = HTML[HTML.index('id="view-players"'):]
+    assert "a player, a team or one of our pages" in page[:400]
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for name, fn in tests:
