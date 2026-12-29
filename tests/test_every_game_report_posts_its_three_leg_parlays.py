@@ -46,6 +46,9 @@ import os as _plan_os                                                           
 for _rule in ("QB_ONE_PAIR", "QB_FEWER_PARLAYS", "QB_NO_DAY_TD", "QB_NO_BOWL_TD", "QB_NO_ARGUED_LEGS",
               "QB_LIKELIEST_LEGS"):
     _plan_os.environ[_rule] = "off"
+# WITHOUT THE LAST STEP TO THREE, AS THIS FILE'S RULES WERE WRITTEN: since the evening of 28 December 2026 a game still
+# short takes one more (engine/gameparlays LAST_USES; tests/test_a_short_game_still_posts_three_of_each.py holds that).
+__import__("os").environ["QB_ALWAYS_THREE"] = "off"
 from engine import gameparlays as GP, parlayledger  # noqa: E402
 
 # THE FIXTURE'S GAMES PREDATE THE CARRIES BENCH (engine/stakeplan.MARKET_BENCH, 25 November 2026): its Cam

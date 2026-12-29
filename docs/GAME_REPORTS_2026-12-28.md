@@ -50,6 +50,10 @@ Each has its own switch; `off` puts the old rule back. Posted tickets never chan
 `QB_ONE_PAIR`, `QB_FEWER_PARLAYS` and `QB_NO_BOWL_TD` are off again, in every league; the other rows stay on. The numbers
 below are for every rule on, so they no longer describe what posts.
 
+A game still short of three takes one last step (`QB_ALWAYS_THREE`): its other props at 50% or better, then a leg on a third of
+its parlays, then a longer ticket. On Sunday 27 December 7 of the NFL's 15 games had posted fewer than three three-leg parlays.
+The journal marks these tickets ("last"), so their record can be read apart.
+
 **All of it together, on the tickets already graded, chosen by the site's own code:**
 
 | | tickets | a day | won / needed | units | after a same-game cut |

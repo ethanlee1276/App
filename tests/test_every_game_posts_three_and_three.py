@@ -86,7 +86,7 @@ def test_each_wider_level_adds_to_what_the_one_before_made():
         last["caveats"]
     src = (ROOT / "engine" / "gameparlays.py").read_text(encoding="utf-8")
     body = src[src.index("def tickets_of("):src.index("def board_pick(")]
-    assert body.count("keep=held(got)") == 2, "the Most Likely level and the last both add, never replace"
+    assert body.count("keep=held(got)") == 3, "the Most Likely level, the best props and the last step add, never replace"
 
 
 def _t(joint, *legs):
@@ -160,7 +160,7 @@ def test_a_filled_ticket_is_journaled_with_how_it_was_made_up():
     got = [r["fill"] for r in c.execute("SELECT fill FROM parlays ORDER BY id")]
     assert got == [None, "one", "props", "stand_in", None], got
     # "deep" (15 December 2026, gameparlays.mark_deep): a ticket of the report's picks riding a fifth or sixth seat's.
-    assert set(GP.FILL_KINDS) == {"one", "board", "props", "stand_in", "deep"}
+    assert set(GP.FILL_KINDS) == {"one", "board", "props", "last", "stand_in", "deep"}
 
 
 def test_the_heartbeat_counts_the_short_and_the_filled():

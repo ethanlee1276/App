@@ -262,7 +262,7 @@ def test_the_likeliest_legs_never_leave_a_game_with_fewer_than_it_had():
 def test_an_nba_leg_still_rides_two_of_a_games_parlays_at_most():
     """The NBA's cap across a game's lists (step ABG) holds for the likeliest legs' tickets too, three of each."""
     b = _shared("test_every_league_posts_three_two_leg_parlays")._board("nba")
-    with _Env(QB_LIKELIEST_LEGS="on"):
+    with _Env(QB_LIKELIEST_LEGS="on", QB_ALWAYS_THREE="off"):           # (a short game's last step gives one more)
         legs = GP.legs_for(b, "nba")
         g = b["games"][0]
         made3 = GP.tickets_of("nba", g, legs)

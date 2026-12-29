@@ -54,6 +54,15 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 00:55 UTC · The main chat · a game short of three parlays takes a last step to three
+- **Why:** "there should always be 3", and on Sunday 7 of the NFL's 15 games had posted fewer than three three-leg parlays:
+  five whose legs made no other one with each on two of its parlays at most, two with fewer than three legs.
+- **What a user sees:** such a game now fills to three. It takes its other priced props at 50% or better, then puts a leg on
+  a third of its parlays, then takes a longer ticket. Each of those legs is named on its card, and the Record counts these
+  parlays apart ("filled last, to make three"), so it will show whether they pay. A game that has its three is unchanged.
+- **Still fewer:** where the legs our rules leave (no hurt men, no NBA leg the box scores don't back) are too few for three.
+- **For the owner to run:** nothing. To turn it off: `sudo ./deploy/setenv.sh QB_ALWAYS_THREE off`.
+
 ### 2026-12-29, 00:50 UTC · The main chat · three of each parlay in every game report again
 - **Why:** the owner, on the Lions' report, which had posted one of each: "there should always be 3 2leg td parlays and 3
   3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports like we talked about".
