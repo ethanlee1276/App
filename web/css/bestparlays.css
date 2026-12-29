@@ -26,6 +26,7 @@
 .bp-tier-words { margin: 2px 0 10px; color: var(--text-dim); font-size: var(--fs-sm); }
 .bp-game-sec { margin: 16px 0 6px; }
 .bp-game-h { margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.bp-shared { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text-dim); max-width: var(--measure-wide); }
 .bp-game-h span { margin-left: 6px; font-weight: 500; color: var(--text-dim); }
 /* One card a row on a phone, two where the page is wide enough to read them side by side (28 December 2026): a card's
    words ended a third of the way across a desk. */

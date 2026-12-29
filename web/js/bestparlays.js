@@ -537,6 +537,12 @@ function bpGameRows(d) {
 let _bpHow = false;
 const bpHowHTML = (words) => `<details class="bp-how"${_bpHow ? " open" : ""}><summary>How these are built</summary>
     <p class="bp-lead">${words}</p></details>`;
+/* The leg on the most of a game's parlays, and what its miss costs a reader on more than one (js/report.js sharedLegs, 29
+   December 2026). Written once that file is in: this tab is never the one the page opens on. */
+const bpSharedHTML = (rows) => {
+  const x = rows.filter((y) => !y.r.out).map((y) => (y.r.t.legs || []).map((l) => [l.player, bpLegText(l)])), R = window.QBReport;
+  return x.length < 2 ? "" : `<p class="bp-shared" data-bp-shared="${escapeAttr(JSON.stringify(x))}">${R ? escapeHtml(R.sharedLegs(x)) : ""}</p>`;
+};
 function bpByGameHTML(d, sport) {
   const games = bpGameRows(d);
   if (!games.length) return "";
@@ -548,6 +554,7 @@ function bpByGameHTML(d, sport) {
       const when = x.g ? whenLabel(x.g.date, x.g.kickoff) : "";
       return `<section class="bp-game-sec" aria-label="${escapeAttr(name)}">
         <h3 class="bp-game-h">${escapeHtml(name)} <span>${escapeHtml([when, plural(x.rows.length, "parlay")].filter(Boolean).join(" · "))}</span></h3>
+        ${bpSharedHTML(x.rows)}
         <div class="bp-grid">${x.rows.map((y, i) => bpCardHTML(y.r, i + 1, y.kind, sport)).join("")}</div>
       </section>`;
     }).join("")}`;
@@ -707,8 +714,9 @@ async function renderBestParlays() {
   bpWhyBind(host);
   if (typeof revealChildren === "function") revealChildren(host);
   // Each card's Bet it button, the report's own (js/report.js parlayBet), once that file is in.
-  if (_bpBet.length && typeof loadReport === "function") loadReport().then((R) => {
+  if ((_bpBet.length || host.querySelector("[data-bp-of]:empty")) && typeof loadReport === "function") loadReport().then((R) => {
     if (!R || typeof R.parlayBet !== "function") return;
+    host.querySelectorAll("[data-bp-shared]:empty").forEach((el) => { el.textContent = R.sharedLegs(JSON.parse(el.dataset.bpShared)); });
     host.querySelectorAll("[data-bp-of]:empty").forEach((el) => {
       el.innerHTML = R.outOfHTML(R.outOf(...JSON.parse(el.dataset.bpOf)));
       if (!el.innerHTML) el.remove();
