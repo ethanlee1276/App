@@ -380,13 +380,17 @@ def test_the_status_page_leads_with_them():
     assert out.returncode == 0, out.stderr
     probs, feeds, none1, none2 = json.loads(out.stdout)
     assert "Needs attention" in probs and "1 thing wrong" in probs and "1 thing to watch" in probs
-    assert '<span class="st-v st-bad">The nfl injury board is 6.0 days old.</span>' in probs
-    assert "look at engine/sources/espninjuries.py" in probs and 'class="st-v st-warn"' in probs
+    assert ('<span class="st-v st-bad">The NFL injury report is 6 days old. Picks and the Injuries page read that '
+            'copy.</span>') in probs, probs
+    # the check's own words and the place in the code are under the fold
+    fold = probs[probs.index("Where to look"):]
+    assert "The nfl injury board is 6.0 days old." in fold and "look at engine/sources/espninjuries.py" in fold
+    assert 'class="st-v st-warn"' in probs
     assert "Injury reports and news" in feeds and "injuries read 144h ago" in feeds and "st-bad" in feeds
     assert "the board and the Injuries page read this old copy" in feeds and "MLB" not in feeds
     assert none1 == "" and none2 == ""
     # the verdict hears a bad problem, and both cards sit under it
-    assert 'wrong.length\n        ? ["warn", `Running, but ${plural(wrong.length, "thing")}' in js
+    assert 'wrong.length\n        ? ["warn", `Running, but ${plural(wrongRows, "thing")}' in js
     assert "${problemsCardHTML(hb)}\n    ${buildsCardHTML(hb)}\n    ${feedsCardHTML(hb)}" in js
     css = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
     assert ".st-row.st-problem { grid-template-columns: minmax(0, 1fr); gap: 2px; }" in css

@@ -79,7 +79,7 @@ def test_the_status_page_leads_with_a_verdict_and_says_off_season():
     body = APP[i:APP.index("\n}\n", i)]
     assert body.index('class="st-verdict') < body.index("buildsCardHTML(hb)"), "the verdict comes first"
     assert "Everything is running and every board is current." in body
-    assert "The refresh loop is not running" in body
+    assert "The site has stopped updating. Every page is showing its last copy" in body
     assert '["off-season", "off"]' in body and body.index('"off-season"') < body.index('"never built"')
     assert '<details class="st-mech">' in body, "the mechanics sit behind a disclosure"
     assert '["backtest.json", "The Lab (weekly backtest)"]' in APP

@@ -4596,20 +4596,109 @@ function kalshiCardHTML(hb) {
    lead; the ones to watch follow. The nightly code check reads the same list off the live site and fixes what code
    can fix. */
 const LIVE_LEVEL = { bad: ["st-bad", "Needs fixing"], warn: ["st-warn", "To watch"] };
+
+/* EACH PROBLEM IN PLAIN WORDS (29 December 2026). The list was the check's own sentences, "Command '['/usr/bin/python3',
+   'pm_build.py', ...]' timed out after 180 seconds, look at launch._box_public", and the owner reads it on a phone. Each
+   row now says first what a member would notice and whether it mends itself; the check's own words and the place in the
+   code fold under "Where to look". The heartbeat is unchanged, since the nightly code check reads the same list there.
+   One entry a part (engine/livecheck RULES): {who} is the league or the thing, {age} how long, when the check says. The
+   leagues that share one sentence share one row. */
+const STEP_NAMES = { predmarkets: "prediction markets page", memes: "Rocket Radar page", fantasy: "Fantasy page",
+  rosters: "team rosters", injuries: "injury reports", news: "news", standings: "standings", parlays: "Parlays page",
+  "parlay-journal": "parlay record", futures: "Futures page", feed: "activity feed", autosettle: "grading of finished games",
+  maintenance: "daily upkeep", doctor: "self-check", "forecast-seal": "sealed forecasts", crypto: "Crypto page",
+  "kalshi-trader": "Kalshi trader" };
+const LG_NAMES = { nfl: "NFL", cfb: "college football", mlb: "MLB", nba: "NBA", cbb: "college basketball",
+  wnba: "WNBA", nhl: "NHL", ufc: "UFC" };
+const MENDS_SOON = "It is tried again every few minutes, so it usually mends itself.";
+const MENDS_NOT = "It will not mend itself.";
+const PROBLEM_WORDS = {
+  loop: (p) => /restarted/.test(p.what)
+    ? ["The site has just restarted and is making every page again. Pages show their last good copy until then.", "Done within about 20 minutes."]
+    : /sweep/.test(p.what) ? ["The last round of updates did not finish. Pages show their last good copy.", MENDS_SOON]
+    : ["Nothing on the site has updated{age}: every page is showing its last copy.", "It restarts itself after 90 minutes."],
+  heartbeat: () => ["The site has not said how it is doing.", "This page fills in once the next round finishes."],
+  commit: () => ["The newest changes to the site are not on yet. Everything works as it did before them.", "They usually arrive within the hour."],
+  step_fail: () => ["The {who} could not be updated; the last good copy is showing.", MENDS_SOON],
+  step_s: () => ["The {who} took a long time to update, so other pages were a little late.", "Nothing is missing."],
+  disk_free_gb: (p) => p.level === "bad"
+    ? ["The site’s disk is almost full. When it is, no page can update.", `${MENDS_NOT} Room has to be made.`]
+    : ["The site’s disk is filling up. Nothing is wrong yet.", `${MENDS_NOT} Room will have to be made.`],
+  box: () => ["The site’s computer is busy, so some pages update a few minutes later than usual.", "It eases by itself."],
+  boards: (p) => /self-check/.test(p.what)
+    ? ["Some of what the {who} says does not match its own numbers.", "It is checked again at each update."]
+    : /schedule/.test(p.what) ? ["The {who} has no games or picks: its schedule could not be read.", MENDS_SOON]
+    : ["The {who} could not be updated{age}; the last good copy is showing.", MENDS_SOON],
+  "chores.settle": () => ["Finished games are being graded late, so the Record may be behind.", "It picks up where it stopped on its next run."],
+  "chores.daily": () => ["The daily upkeep did not finish. Tonight’s picks are not affected.", "It picks up where it stopped on its next run."],
+  "weekly.backup": () => ["The weekly backup is late or did not finish. The site itself is fine.", MENDS_NOT],
+  weekly: (p) => /calibration/.test(p.what)
+    ? ["Part of the {who} model has not been tuned to recent games{age}. Picks still post, on the older tuning.", "The weekly tuning tries again overnight."]
+    : ["A weekly job that keeps the models tuned did not finish. Picks still post, on last week’s tuning.", "It runs again overnight."],
+  espn_doors: (p) => p.level === "bad"
+    ? ["ESPN is refusing the site, so scores, injuries and news may be old.", "It keeps asking."]
+    : ["One of ESPN’s two addresses is refusing the site. The other one answers, so nothing is missing.", "Already handled."],
+  "feeds.injuries": () => ["The {who} injury report is {ageOld}. Picks and the Injuries page read that copy.", "It asks for a new one every few minutes."],
+  "feeds.news": () => ["The {who} news is {ageOld}.", "It asks for more every few minutes."],
+  simgame: (p) => /run off|lean/.test(p.what)
+    ? ["A few simulated numbers run high or low against real games: {who}. The Sim Games record names them.", "They are looked at as more games are played."]
+    : /ruled out/.test(p.what) ? ["The {who} simulations still include a player who is out.", MENDS_SOON]
+    : /defence map/.test(p.what) ? ["The {who} simulations run without their map of how teams defend.", "It is made by a weekly job."]
+    : ["The {who} simulated games have not been updated{age}.", MENDS_SOON],
+  over_under: () => ["The Over / Under page is missing a league or was not updated.", MENDS_SOON],
+  simple_feed: () => ["The Simple view’s feed is missing a league or was not updated.", MENDS_SOON],
+  report_live: () => ["The bets on the Live page may open slowly.", MENDS_SOON],
+  history_db: () => ["The site’s history file is larger than it should be. Nothing on a page is wrong.", MENDS_NOT],
+  team_index: () => ["Some team pages may open slowly.", "It is made again by the daily upkeep."],
+  kalshi: () => ["The Kalshi trader is stopped. The site’s picks are not affected.", MENDS_NOT],
+  shadow: () => ["A private test list of picks has not been graded lately. The Record is not affected.", "It is graded every three hours."],
+  api: () => ["Some pages are answering slowly.", "It eases when the site is less busy."],
+};
+/* [the sentence, whether it mends itself, who] of one problem; a part with no words of its own keeps the check's.
+   How long is what the check says ("6.0 days old", "3.2 hours ago"), or the age of the board's own file (`age_h`). */
+function problemSaid(p, boards) {
+  const part = String(p.part || ""), dot = part.split("."), head = part.split(/[._]/)[0], what = String(p.what);
+  const key = [part, /^weekly\.backup/.test(part) ? "weekly.backup" : "", dot[0], head]
+    .find((k) => k && Object.prototype.hasOwnProperty.call(PROBLEM_WORDS, k));
+  if (!key) return [what, "", ""];
+  const step = (/^The (\S+) step/.exec(what) || [])[1], board = dot[0] === "boards" ? dot[1] : step;
+  const lg = head === "simgame" ? part.split("_")[1] || "nfl"
+    : ((/^The (\S+?)(?:'s| )/.exec(what) || [])[1] || "").toLowerCase();
+  const who = board ? (LG_NAMES[board] ? `${LG_NAMES[board]} page` : STEP_NAMES[board] || `part called ${board}`)
+    : LG_NAMES[lg] || "";
+  const said = /(\d[\d.]*) (second|minute|hour|day)s (?:ago|old)/.exec(what);
+  const h = board && !said ? Number(((boards || {})[board] || {}).age_h) : NaN;
+  const [n, unit] = said ? [Math.round(Number(said[1])), said[2]]
+    : h >= 1.5 ? [Math.round(h), "hour"] : h > 0 ? [Math.max(1, Math.round(h * 60)), "minute"] : [0, ""];
+  const age = n ? `${n} ${unit}${n === 1 ? "" : "s"}` : "";
+  const [say, mends] = PROBLEM_WORDS[key](p);
+  return [say.replace("{ageOld}", age ? `${age} old` : "old").replace("{age}", age ? ` for ${age}` : ""), mends, who];
+}
 function problemsCardHTML(hb) {
   const list = Array.isArray(hb && hb.problems) ? hb.problems.filter((p) => p && p.what) : [];
   if (!list.length) return "";
-  const rows = list.map((p) => {
-    const [cls, word] = LIVE_LEVEL[p.level] || LIVE_LEVEL.warn;
+  const groups = [];
+  list.forEach((p) => {
+    const [say, mends, who] = problemSaid(p, hb.boards);
+    const same = groups.find((g) => g.say === say && g.level === p.level);
+    if (!same) groups.push({ say, mends, level: p.level, who: [who], of: [p] });
+    else { same.of.push(p); if (!same.who.includes(who)) same.who.push(who); }
+  });
+  const rows = groups.map((g) => {
+    const [cls, word] = LIVE_LEVEL[g.level] || LIVE_LEVEL.warn;
+    const who = g.who.filter(Boolean);
+    const named = who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}` : who[0] || "site";
     return `<div class="st-row st-problem"><span class="st-k">${escapeHtml(word)}</span>
-      <span class="st-v ${cls}">${escapeHtml(p.what)}</span><span class="st-sub">${
-        escapeHtml(p.look ? `look at ${p.look}` : "")}</span></div>`;
+      <span class="st-v ${cls}">${escapeHtml(g.say.split("{who}").join(named))}</span>${
+        g.mends ? `<span class="st-mends">${escapeHtml(g.mends)}</span>` : ""}
+      <details class="st-look"><summary>Where to look</summary>${g.of.map((p) => `<p>${escapeHtml(p.what)}${
+        p.look ? `<br>look at ${escapeHtml(p.look)}` : ""}</p>`).join("")}</details></div>`;
   }).join("");
-  const bad = list.filter((p) => p.level === "bad").length;
+  const bad = groups.filter((g) => g.level === "bad").length;
   return `<div class="section-title">Needs attention
-      <span class="sub">— ${escapeHtml(bad ? `${plural(bad, "thing")} wrong` : "nothing broken")}${
-        list.length > bad ? escapeHtml(`, ${plural(list.length - bad, "thing")} to watch`) : ""}, as the box reads its
-        own heartbeat.</span></div>
+      <span class="sub">— ${escapeHtml(bad ? `${plural(bad, "thing")} wrong` : "nothing is broken")}${
+        groups.length > bad ? escapeHtml(`, ${plural(groups.length - bad, "thing")} to watch`) : ""}. The site checks
+        itself every few minutes.</span></div>
     <div class="card st-card">${rows}</div>`;
 }
 
@@ -4637,6 +4726,13 @@ function feedsCardHTML(hb) {
     <div class="card st-card">${rows}</div>`;
 }
 
+/* A failed build's reason in words: the box's note of one is the command it ran, folder and all (29 December 2026). */
+function buildNote(note) {
+  const t = String(note || "");
+  if (!t) return "kept the last good board";
+  if (/timed out|time limit/i.test(t)) return "took too long and was stopped; the last good board is showing";
+  return /^Command |Traceback|\bpython3?\b/.test(t) ? "did not finish; the last good board is showing" : t;
+}
 function buildsCardHTML(hb) {
   if (!hb) return "";
   const runs = hb.boards || {};
@@ -4668,10 +4764,10 @@ function buildsCardHTML(hb) {
     return `<div class="st-row"><span class="st-k">${escapeHtml(label)}</span>
       <span class="st-v ${r.ok ? "st-good" : "st-bad"}">${r.ok
         ? `rebuilt ${escapeHtml(when)}` : `build failed ${escapeHtml(when)}`}</span>
-      <span class="st-sub">${r.ok ? "" : escapeHtml(String(r.note || "kept the last good board"))}</span>${
+      <span class="st-sub">${r.ok ? "" : escapeHtml(buildNote(r.note))}</span>${
         // The reason, on a phone too: .st-sub is hidden there, and a bare
         // "build failed" is what Ethan saw on 2026-10-01 with no way to say why.
-        r.ok ? "" : `<span class="st-why">${escapeHtml(String(r.note || "kept the last good board"))}</span>`}</div>${boards}`;
+        r.ok ? "" : `<span class="st-why">${escapeHtml(buildNote(r.note))}</span>`}</div>${boards}`;
   }).join("");
   return `<div class="section-title">Model builds
       <span class="sub">— the code running, each league’s last rebuild on it, and what its Most Likely
@@ -4702,7 +4798,14 @@ async function renderStatus() {
   const os = d.odds_status || {};
   const inj = d.injury_status || {};
   const runs = (hb && hb.boards) || {};
-  const offseason = (file) => !!(runs[STATUS_SPORT_OF[file]] || {}).offseason;
+  /* A LEAGUE WITH NO SEASON IS NEVER BEHIND (29 December 2026: the headline said "1 board is behind: WNBA board" in
+     December). Its board's own word is lost at every restart until the league is built again, so the heartbeat's list
+     of leagues not playing (`seasons.over`) counts too, and a league's live scoreboard rests with its board. */
+  const over = new Set(((hb && hb.seasons) || {}).over || []);
+  const offseason = (file) => {
+    const lg = STATUS_SPORT_OF[file] || (/^live_(\w+)\.json$/.exec(file) || [])[1];
+    return !!lg && (over.has(lg) || !!(runs[lg] || {}).offseason);
+  };
   const lateFor = (file, age) => age != null
     && age > Math.max(staleAfterMs(), (STATUS_MAX_AGE_H[file] || 0) * 3600000);
   const row = ([file, label], s) => {
@@ -4747,13 +4850,14 @@ async function renderStatus() {
     && lateFor(f, stamps[i].at ? Date.now() - stamps[i].at : null) && !offseason(f));
   // and what the box itself finds wrong (engine/livecheck, 2026-12-08): a bad one keeps the verdict from reading good
   const wrong = (Array.isArray(hb && hb.problems) ? hb.problems : []).filter((p) => p && p.level === "bad");
+  const wrongRows = new Set(wrong.map((p) => problemSaid(p, runs)[0])).size;   // as many as the card below shows
   const verdict = loopDead
-    ? ["bad", "The refresh loop is not running — boards below are frozen where it stopped."]
+    ? ["bad", "The site has stopped updating. Every page is showing its last copy until it starts again."]
     : late.length
       ? ["warn", `Running, but ${plural(late.length, "board")} ${late.length === 1 ? "is" : "are"} behind: ${
           late.slice(0, 4).map(([, l]) => l).join(", ")}${late.length > 4 ? "…" : ""}.`]
       : wrong.length
-        ? ["warn", `Running, but ${plural(wrong.length, "thing")} ${wrong.length === 1 ? "needs" : "need"} fixing: see below.`]
+        ? ["warn", `Running, but ${plural(wrongRows, "thing")} ${wrongRows === 1 ? "needs" : "need"} fixing: see below.`]
         : ["good", "Everything is running and every board is current."];
   host.innerHTML = `
     <div class="st-verdict st-${verdict[0]}" role="status">${escapeHtml(verdict[1])}</div>
