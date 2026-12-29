@@ -13,9 +13,7 @@ file. Uses only the Python standard library.
 
 from __future__ import annotations
 
-import csv
 import hashlib
-import io
 import ipaddress
 import json
 import os
@@ -24,6 +22,7 @@ import select
 import sys
 import threading
 import time
+import zlib
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1451,6 +1450,12 @@ _MAKING: dict = {}
 _MAKING_LOCK = threading.Lock()
 #: How long a reader waits for somebody else's build before giving up on it (a cold page's worst on the box was 125 s).
 MAKING_WAIT_S = 150.0
+
+
+#: The settled picks' download as last built, zlib-packed, and for how long it stands. Picks settle in passes some ten
+#: minutes apart, so a copy this old misses at most the last one.
+_RECEIPTS: dict = {}
+RECEIPTS_KEEP_S = 600.0
 
 
 def _made_once(key, make, may_start=lambda: True):
@@ -8236,28 +8241,29 @@ p{color:#b8ada1}a{color:#e8b64c}</style></head><body><main>
         recommending and no unsettled edge, so it gives away nothing
         that is still worth money.
 
-        Built in memory rather than streamed: the journal is thousands
-        of rows, not millions, and a half-written download that fails
-        mid-stream is worse than a slow one.
+        Built whole rather than streamed: a half-written download that fails
+        mid-stream is worse than a slow one. And built once in RECEIPTS_KEEP_S
+        however many ask (29 December 2026): every download took 1.9 s of the
+        one processor and 168 MB, from a door anybody may open.
         """
-        try:
+        def made():
             from engine import ledger as L
             conn = L.connect()
-        except Exception:                                    # noqa: BLE001
-            return self._send(503, b"receipts unavailable", ".txt")
+            try:
+                _RECEIPTS.update(z=L.receipts_csv_z(conn), at=time.time())
+            finally:
+                conn.close()
+            return _RECEIPTS["z"]
+        packed = _RECEIPTS.get("z") if time.time() - _RECEIPTS.get("at", 0) < RECEIPTS_KEEP_S else None
         try:
-            rows = L.receipts(conn)
-        except Exception:                                    # noqa: BLE001
+            if packed is None:
+                packed, mine = self._made(("receipts",), made)
+                if mine is None:
+                    return None                             # the refusal has been sent
+            body = zlib.decompress(packed)
+        except Exception as exc:                            # noqa: BLE001
+            sys.stderr.write(f"  receipts: {type(exc).__name__}: {exc}\n")
             return self._send(503, b"receipts unavailable", ".txt")
-        finally:
-            conn.close()
-        buf = io.StringIO()
-        w = csv.DictWriter(buf, fieldnames=list(L.RECEIPT_COLUMNS),
-                           extrasaction="ignore", lineterminator="\n")
-        w.writeheader()
-        for r in rows:
-            w.writerow(r)
-        body = buf.getvalue().encode("utf-8")
         # A filename with the date in it, because a person downloading
         # this twice a month should not end up with receipts(3).csv and
         # no idea which is which.

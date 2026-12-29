@@ -78,6 +78,47 @@ def test_the_receipts_carry_every_bucket():
     assert "category" in ledger.RECEIPT_COLUMNS
 
 
+def test_the_file_is_the_receipts_and_is_built_once_however_many_ask():
+    import csv
+    import io
+    import zlib
+    import server as S
+    conn = _book()
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=list(ledger.RECEIPT_COLUMNS), lineterminator="\n")
+    w.writeheader()
+    w.writerows(ledger.receipts(conn))
+    assert zlib.decompress(ledger.receipts_csv_z(conn)).decode() == buf.getvalue()
+
+    class Door(S.Handler):
+        def __init__(self):
+            self.said, self.path, self.client_address, self.headers = [], "/api/record/receipts.csv", ("127.0.0.1", 1), {}
+
+        def _send(self, code, body, *a, **k):
+            self.said.append((code, body))
+    opened, was, kept = [], ledger.connect, dict(S._RECEIPTS)
+    ledger.connect = lambda *a, **k: opened.append(1) or _book()
+    S._RECEIPTS.clear()
+    try:
+        door = Door()
+        for _ in range(3):
+            door._receipts_csv()
+        assert [c for c, _ in door.said] == [200] * 3 and len({b for _, b in door.said}) == 1
+        assert door.said[0][1].decode() == buf.getvalue() and opened == [1], opened
+        S._RECEIPTS["at"] -= S.RECEIPTS_KEEP_S + 1                       # past its time: built again
+        door._receipts_csv()
+        assert opened == [1, 1]
+        # A journal that cannot be read says so, and the next caller tries again.
+        S._RECEIPTS.clear()
+        ledger.connect = lambda *a, **k: 1 / 0
+        door._receipts_csv()
+        assert door.said[-1][0] == 503 and not S._RECEIPTS
+    finally:
+        ledger.connect = was
+        S._RECEIPTS.clear()
+        S._RECEIPTS.update(kept)
+
+
 def test_an_open_pick_is_not_a_receipt():
     """Including one would let a reader compute a record that counts
     bets which have not happened yet."""
