@@ -63,6 +63,33 @@
      from before the start, `kept`): its tickets are still drawn, each saying
      how it went, but there is nothing left to bet, so no "Bet it". */
   let CLOSED = false;
+  /* THE PICKS' FACES (29 December 2026). "Our picks for this game" was the one list of bets with no face and no ring on it;
+     a pick names its player but carries no photo, and the same report's parlay legs and player reads do. */
+  let FACES = {};
+  const facesOf = (r) => {
+    const out = {}, add = (x) => { if (x && x.player && x.headshot) out[x.player] = x.headshot; };
+    ((r || {}).sections || []).forEach((s) => ((s || {}).blocks || []).forEach((b) => ((b || {}).items || []).forEach((t) => {
+      add(t);
+      ((t || {}).legs || []).forEach(add);
+    })));
+    return out;
+  };
+  const pickFace = (v, sport) => {
+    const b = v.bet || {}, ring = typeof chanceRing === "function" && v.chance ? chanceRing(v.chance, "gr-ring") : "";
+    const face = v.player ? (typeof playerAvatar === "function" ? playerAvatar(v.player, v.team, { size: 34, headshot: v.headshot || FACES[v.player] }) : "")
+      : /total/.test(b.market || "") && b.market !== "team_total" ? (typeof leagueMark === "function" ? leagueMark(sport, 30) : "")
+      : v.team && typeof teamMarkIn === "function" ? teamMarkIn(sport, v.team, 30) : "";
+    return face ? `<span class="gr-parlay-face" aria-hidden="true">${ring}${face}</span>` : "";
+  };
+  /* His last five games against the number: the ones that would have won it stand out, the rest are quiet. The sentence is
+     the report's own (engine/gamereport.card_form); with no line or side to judge by it reads as it did. */
+  const formHTML = (v) => {
+    const b = v.bet || {}, side = String(b.side || "").toLowerCase(), line = b.line == null || b.line === "" ? NaN : Number(b.line);
+    const text = escapeHtml(v.form);
+    if (!Number.isFinite(line) || !["over", "under"].includes(side)) return text;
+    return text.replace(/\((last \d+: )([\d., ]+)\)/, (m, lead, vals) => `(${lead}${vals.split(", ").map((x) =>
+      ((side === "over" ? Number(x) > line : Number(x) < line) ? `<b class="hit">${x}</b>` : x)).join(", ")})`);
+  };
   //: …or started by the reader's own clock, before the build that says so (24 December 2026). The clock speaks for a
   //: day: an older board is the build's to say; and a fresh scoreboard still before the start outranks it, for a late
   //: tip (app.js gameKickedOff).
@@ -842,9 +869,9 @@
         const x = v.bet && RESULTS && typeof RESULTS.grade === "function" ? RESULTS.grade(v.bet) : null;
         return x && (x.status === "won" || x.status === "lost") ? ` ${x.status}` : "";
       };
-      return `<ol class="gr-picks">${(b.items || []).map((v) => `<li class="gr-pick${went(v)}"${v.player
-        ? ` data-open="player:${escapeAttr(slugify(v.player))}"` : ""}>
-        <div class="gr-pick-head"><span class="gr-pick-n">${escapeHtml(String(v.rank || ""))}</span>
+      return `<ol class="gr-picks">${(b.items || []).map((v) => [v, pickFace(v, (POSTED || {}).sport)]).map(([v, face]) => `<li class="gr-pick${
+        face ? " faced" : ""}${went(v)}"${v.player ? ` data-open="player:${escapeAttr(slugify(v.player))}"` : ""}>
+        <div class="gr-pick-head">${face}<span class="gr-pick-n">${escapeHtml(String(v.rank || ""))}</span>
           <b class="gr-pick-what">${named(v.pick || "", b.names)}</b>${v.price
             ? ` <span class="gr-pick-px">${escapeHtml(!CLOSED && v.now_price ? v.now_price : v.price)}</span>` : ""}${v.tier
             ? ` <span class="gr-pick-tier">${escapeHtml(v.tier)}</span>` : ""}${v.read_only
@@ -856,7 +883,7 @@
         ${v.read_only ? `<p class="gr-pick-readwhy">${escapeHtml(v.read_only)}</p>` : ""}
         ${v.numbers ? `<p class="gr-pick-num">${escapeHtml(v.numbers)}</p>` : ""}
         ${v.price_grade && v.price_grade.words ? `<p class="gr-pick-gradewhy">${escapeHtml(v.price_grade.words)}</p>` : ""}
-        ${v.form ? `<p class="gr-pick-form">${escapeHtml(v.form)}</p>` : ""}
+        ${v.form ? `<p class="gr-pick-form">${formHTML(v)}</p>` : ""}
         ${(v.why || []).length ? `<ul class="gr-why">${v.why.map((w) => `<li>${named(w, b.names, b.marks, true)}</li>`).join("")}</ul>` : ""}
         ${v.kind ? `<p class="gr-pick-kind">${escapeHtml(v.kind)}</p>` : ""}</li>`).join("")}</ol>`;
     }
@@ -1356,6 +1383,7 @@
     }
     RANK_OF = Number(r.rank_of) || 0;
     RESULTS = (extras && extras.results) || null;
+    FACES = facesOf(r);
     CLOSED = !!(r.kept || RESULTS);
     if (begun(r)) CLOSED = true;
     if (!CLOSED && typeof renderGamePage === "function" && !(extras && extras.fight)) {
