@@ -7059,24 +7059,23 @@ function renderLivePicks() {
   host.innerHTML = potdPanel + panel(reportLeft, "Game report bets",
     `every bet a game report posted on today’s card, game by game: its picks, then its parlays leg by leg, each
       followed live to the final.`,
-    `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
+    `No open ${escapeHtml(leagueNow)} game report picks on today’s card yet.`,
     `${rlHTML ? rl.foot(reportLeft.filter((r) => r.phase !== "final").length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
         card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
   + (sg ? panel([], "SGPX parlays",
-    `every SGPX parlay posted on today’s card, leg by leg as a report’s parlays are, each leg off its own game, from
-      its posting to the final.`,
+    `every SGPX parlay on today’s card, leg by leg to the final.`,
     `No ${escapeHtml(leagueNow)} SGPX parlays posted on today’s card.`,
     `${plural(sg.n, "SGPX parlay")} on today’s card, graded on the Record page.`, sg.html, sg.live, "sgpx") : "")
   + panel(likely, "Open Most Likely bets",
     `our likeliest picks on today’s card, each followed live to the final, ${likelyStaked ? "staked with real money on this league"
       : "tracked on paper at a flat stake"} and graded on their own book.`,
-    `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card — rows journal from the Most Likely board when it publishes.`,
+    `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card yet.`,
     `${plural(likely.length, "Most Likely row")} on today’s card, ranked by how likely each is, not by its price, and
         graded on their own book on the Record page.`, "", 0, "likely")
   + panel(ouRows, "Over/Under picks",
     `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
       each followed live to the final and tracked on paper at a flat stake.`,
-    `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card — a pick journals when the page posts it.`,
+    `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card yet.`,
     `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on their own book on the Record page. A
         pick can be a Most Likely or game report pick too, always on the same side.`, "", 0, "props")
   + panel(shots, "Long shots",
@@ -7084,9 +7083,7 @@ function renderLivePicks() {
     `No open ${escapeHtml(leagueNow)} long shots on today’s card.`,
     `${plural(shots.length, "long shot")} on today’s card, graded apart from the Edge record.`, "", 0, "shots")
   + panel(edge, "Open edge bets",
-    `every journaled edge bet on today’s card: live with real-time progress,
-      finished awaiting the official settle, or waiting on first pitch. Never new in-play
-      bets — everything here was placed pre-game.`,
+    `every edge bet on today’s card, all placed before their games, each followed live to the final.`,
     `No open ${escapeHtml(leagueNow)} edge bets on today’s card.`,
     `${edge.length} open edge ${pluralWord(edge.length, "bet")} on today’s card${elsewhere
           ? ` · ${elsewhere} open on other boards — a different sport, or a week that has not been played yet.`
@@ -30402,6 +30399,18 @@ const MORE_GROUPS = [
 ];
 // What the tab bar holds is its markup's (index.html <nav class="tabbar">); the tests read it there.
 
+/* THE MENU BY WHAT YOU CAME FOR (29 December 2026), OFF until the owner says yes: the groups above are the owner's. On, the
+   Edge picks stand with the picks (on a computer they do; here they are under Odds) and Fantasy, Predict and Crypto have a
+   heading of their own after the picks, where they are now the last three rows under Research. */
+const MENU_BY_USE = false;
+function moreGroups(on) {
+  if (!on) return MORE_GROUPS;
+  const side = MORE_GROUPS[2][1].slice(-3), g = MORE_GROUPS.map(([t, refs]) => [t, refs.filter((r) => r !== "view:edge" && !side.includes(r))]);
+  g[0][1].splice(4, 0, "view:edge");
+  g.splice(1, 0, ["Rooms", side]);
+  return g;
+}
+
 /* "view:edge" → the sidebar button that opens the Edge Board. */
 function moreSelector(ref) {
   const [kind, name] = String(ref).split(":");
@@ -30428,7 +30437,7 @@ function moreSheetBuild() {
     theme.textContent = `Switch to ${cur === "dark" ? "light" : "dark"} mode`;
   }
   host.innerHTML = "";
-  MORE_GROUPS.forEach(([title, refs]) => {
+  moreGroups(MENU_BY_USE).forEach(([title, refs]) => {
     const pills = [];
     refs.forEach((ref) => {
       const src = document.querySelector(moreSelector(ref));
