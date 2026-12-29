@@ -12463,8 +12463,8 @@ function obHeroHTML() {
    ties. "Strongest matchup" is one tap away in the menu.
    ONE OF EACH KIND (the owner, 29 December 2026: "it seems like we're only cycling through like the same 3 picks for NBA").
    By hit rate the NBA's first ten were rebounds overs, steals unders and assists overs 77 times in 100 (1 to 28 December).
-   "Best of each kind first" deals the likeliest of every kind of bet, then the second of each. The same picks, dealt. */
-const OB_SORTS = [["prob", "Highest hit rate"], ["mix", "Best of each kind first"], ["best", "Strongest matchup"], ["kick", "Kickoff"],
+   "Best of each kind" deals the likeliest of every kind of bet, then the second of each. The same picks, dealt. */
+const OB_SORTS = [["prob", "Highest hit rate"], ["mix", "Best of each kind"], ["best", "Strongest matchup"], ["kick", "Kickoff"],
                   ["price", "Best price"]];
 function obSorted(rows) {
   const k = state.obSort || "prob";

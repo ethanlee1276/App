@@ -2,12 +2,13 @@
 
 The owner: "It seems like we're only cycling through like the same 3 picks for NBA." By hit rate the first ten of an
 NBA night's list were rebounds overs, steals unders and assists overs 77 times in 100 (1 to 28 December, 26 nights,
-about 104 picks each). "Best of each kind first" deals the likeliest of every kind, then the second of each. It is an
+about 104 picks each). "Best of each kind" deals the likeliest of every kind, then the second of each. It is an
 order and nothing else: every pick is still there, under its own tier, and hit rate stays what the page opens on.
 
 CONTROL: on the code before it all but one test fail (no such order); broken by hand, a pick left out, the deal by side
 instead of by kind, the weaker of a kind first, the other orders dealt too, and the choice not kept each fail the
-test that names them. With QB_BROWSER_TESTS=1 the last test picks it on the real page, on a phone and a computer."""
+test that names them. With QB_BROWSER_TESTS=1 the last test picks it on the real page, on a phone and a computer, and
+the menu has the room its longest order needs: the same evening's "best of each kind first" was cut on a phone."""
 import json
 import os
 import re
@@ -75,12 +76,17 @@ def test_the_page_opens_on_hit_rate_and_remembers_what_a_reader_chose():
     assert re.search(r'obSort: \(\(\) => \{ try \{ return localStorage\.getItem\("qb\.obSort"\) \|\| "prob"; \} catch', APP)
     bind = _cut("function bindOneBoard(")
     assert 'localStorage.setItem("qb.obSort", state.obSort)' in bind, "the choice is kept"
-    assert '["mix", "Best of each kind first"]' in _cut("const OB_SORTS = ", "];\n")
+    assert '["mix", "Best of each kind"]' in _cut("const OB_SORTS = ", "];\n")
 
 
 ORDER = """() => [...document.querySelectorAll(".view.active .ob-tier")].map((t) => ({
   title: (t.querySelector(".ob-sec-title") || {}).textContent || "",
   cards: [...t.querySelectorAll(".ob-card")].map((c) => c.innerText.replace(/\\s+/g, " ").slice(0, 300))}))"""
+
+
+#: The menu's width, and the one it would take for its longest order (a phone cut "best of each kind first" to "... kind fi").
+ROOM = """() => { const s = document.querySelector(".view.active [data-ob-sort]"), has = s.offsetWidth;
+  s.style.maxWidth = "none"; const wants = s.offsetWidth; s.style.maxWidth = ""; return [has, wants]; }"""
 
 
 def test_in_a_browser_a_reader_picks_it_and_finds_it_again_after_a_reload():
@@ -137,6 +143,8 @@ def test_in_a_browser_a_reader_picks_it_and_finds_it_again_after_a_reload():
                 assert [sorted(t) for t in after] == [sorted(t) for t in before], "the same picks under the same tiers"
                 box = page.locator(".view.active [data-ob-sort]").first.bounding_box()
                 assert box and box["x"] >= 0 and box["x"] + box["width"] <= w, (w, box)
+                has, wants = page.evaluate(ROOM)
+                assert has >= wants, (w, f"the menu cuts its own words: {has} px wide, and its longest order needs {wants}")
                 assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, w
                 page.reload()
                 page.wait_for_selector(".view.active .ob-card", state="attached", timeout=15000)
