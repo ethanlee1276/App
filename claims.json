@@ -115,6 +115,26 @@
     "web/css/race.css",
     "web/js/race.js"
   ],
+  "claude/right-man": [
+    "calibrate.py",
+    "engine/calibrate.py",
+    "engine/contradictions.py",
+    "engine/deepfit.py",
+    "engine/livecheck.py",
+    "engine/nhlstarts.py",
+    "engine/reportlive.py",
+    "engine/reset.py",
+    "engine/simcourtboard.py",
+    "engine/simdiamondboard.py",
+    "engine/simgame.py",
+    "engine/simgameboard.py",
+    "engine/simrecord.py",
+    "engine/simrinkboard.py",
+    "engine/sliplive.py",
+    "engine/sources/nflverse.py",
+    "rosters_build.py",
+    "simgame_build.py"
+  ],
   "claude/security-card": [
     "engine/billing.py",
     "engine/owneralerts.py",
