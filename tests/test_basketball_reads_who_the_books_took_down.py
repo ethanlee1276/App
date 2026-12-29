@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 _TMP = tempfile.mkdtemp()
 os.environ["QB_FEEDSTATE_DIR"] = _TMP
+os.environ["QB_MODELS_DIR"] = _TMP      # who each pull priced is kept here: a second run inside two hours read the first's
 from engine import feedstate, hoopsdown as HD                # noqa: E402
 os.environ[feedstate.ENV_VAR] = _TMP
 from engine import gamereport as GR, leaguereport as L, reportlog as RL  # noqa: E402
