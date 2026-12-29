@@ -89,7 +89,8 @@ def test_the_report_carries_the_section():
     assert [r[0] for r in grid["rows"]] == [w for _b, _p, w in picks], grid
     assert (grid["heat"]["low"], grid["heat"]["high"], grid["heat"]["cuts"]) == (5, 12, [5, 2, 1]), grid["heat"]
     assert grid["head"][2:] == ["PHI by 5+", "PHI by 2–4", "PHI by 1", "CHC by 1", "CHC by 2–4", "CHC by 5+", "Runs 0–5", "Runs 12+"], grid["head"]
-    assert "twelve baseball seasons" in grid["note"] and "under the total" not in grid["note"], grid["note"]
+    # What was measured and what it was checked on are two sets of seasons (scriptodds.MLB_STEPS), and the note says so.
+    assert "the 2015 to 2023 baseball seasons, then checked on the three after" in grid["note"] and "under the total" not in grid["note"], grid["note"]
 
 
 if __name__ == "__main__":

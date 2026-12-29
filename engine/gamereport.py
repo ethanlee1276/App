@@ -6422,7 +6422,7 @@ KIND_FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 of this 
              "nba": "Measured on five NBA seasons, then checked on 12,442 of this season's own picks",
              "cbb": "Measured on the 1,398 college games played so far this season",
              "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks",
-             "mlb": "Measured on twelve baseball seasons, then checked on 9,358 of our own prices from last season"}
+             "mlb": "Measured on the 2015 to 2023 baseball seasons, then checked on the three after and on 9,358 picks we priced last season"}
 
 
 def sec_kinds(c: Ctx, sections: list) -> dict | None:
