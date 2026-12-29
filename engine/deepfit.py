@@ -177,6 +177,11 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
         if want is not None:
             env = dict(env or os.environ, **{switches.ENV[count]: "1" if want else "0"})
             held.append(count)
+    # ON A CURVE THE BOARD IS NOT ON YET, ALL OR NOTHING (29 December 2026). calibrate.py saves each market as it is
+    # fitted. While a switch this refit decides is still to be thrown (`switches.apply_target`, after a clean refit) the
+    # board prices on the old curve, and a market saved early would correct it for the new one for as long as the refit
+    # takes; those markets are saved together at the end, as they always were.
+    waiting = [n for n in held if switches.is_on(n) != switches.target(n)]
     order = [f for f in REFIT_ORDER if f[0] != last] + [f for f in REFIT_ORDER if f[0] == last]
     for label, script in order:
         if label in skip:
@@ -185,6 +190,8 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
         cmd = [sys.executable, script, "--from-db", db, "--sport", sport]
         if round_of and script == "formfit.py":
             cmd += ["--resume-after", round_of]
+        if waiting and script == "calibrate.py":
+            cmd += ["--save-at-end"]
         t0 = _time.monotonic()
         bound = TIMEOUT_S if deadline is None else min(TIMEOUT_S, deadline - t0)
         if bound < 1:

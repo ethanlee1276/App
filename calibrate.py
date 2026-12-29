@@ -15,6 +15,15 @@ games), compares predictions to what really happened, fits a temperature
 correction per market, and saves it to data/models/calibration.json. The betting
 engine picks it up automatically on the next run.
 
+EACH MARKET IS SAVED THE MOMENT IT IS FITTED, THE OLDEST FIRST (29 December
+2026). A sport's markets were one save at the end, and the weekly refit stops a
+fitter at 45 minutes (engine/deepfit.TIMEOUT_S). The NBA's eleven markets and
+college basketball's five take longer than that on the box: their refits of 24
+and 25 December ended with no calibration written, and college rebounds stood at
+29 November. Each market is its own walk of the model's raw chances, so saving
+one early changes no number another one fits. With the oldest first, a run that
+is cut off has refreshed the markets that needed it most.
+
 Ingest real history first, e.g.:
     python3 ingest.py mlb --from 2026-04-01 --to 2026-07-01
 """
@@ -100,6 +109,17 @@ def _count_share(sport: str, market: str) -> float:
         return 0.0
 
 
+def _oldest_first(sport: str, markets: list, stored: dict) -> list:
+    """``markets``, the one whose stored calibration is oldest first (one never fitted before them all; the table's
+    order between equals). A market the books' own lines have the last word on (`cal.BASIS_BOOK`, engine/propcal)
+    comes after the rest: `cal.save` never writes this fit over that one."""
+    def key(m):
+        e = stored.get(f"{sport}:{m}")
+        e = e if isinstance(e, dict) else {}
+        return e.get("basis") == cal.BASIS_BOOK, str(e.get("fitted_at") or "")[:10]
+    return sorted(markets, key=key)
+
+
 def fit_market(conn, market: str, min_history, min_samples: int,
                sport: str = "mlb"):
     from engine.logwalk import load_entries
@@ -133,6 +153,9 @@ def main() -> None:
                          "(default: the sport's own floor)")
     ap.add_argument("--min-samples", type=int, default=200,
                     help="settled props required before a correction is trusted")
+    ap.add_argument("--save-at-end", action="store_true",
+                    help="save every market together once the last is fitted, not each as it is (the weekly refit asks "
+                         "for it while it fits on a curve the board is not on yet)")
     ap.add_argument("--show", action="store_true", help="print the current calibration and exit")
     args = ap.parse_args()
 
@@ -148,9 +171,11 @@ def main() -> None:
 
     conn = _db.connect(args.db)
     sport = args.sport
-    markets = [args.market] if args.market else SPORT_MARKETS[sport]
+    markets = [args.market] if args.market else _oldest_first(sport, SPORT_MARKETS[sport],
+                                                              cal.read_store(cal.DEFAULT_PATH))
 
     fitted: dict[str, cal.Calibration] = {}
+    path = cal.DEFAULT_PATH
     print(f"Fitting {sport} calibration from {args.db}\n")
     for market in markets:
         label = MARKET_LABELS.get(market, market)
@@ -168,19 +193,20 @@ def main() -> None:
         c.fitted_at = _dt.date.today().isoformat()
         # Which count curve the walk priced (step AKN): the board's count switch follows only a store that says so.
         c.count_share = _count_share(sport, market)
-        print(f"  {label:16} {c.samples:>5} settled   "
-              f"Brier {c.brier_before:.4f} → {c.brier_after:.4f}   "
-              f"T = {c.temperature}  bias = {c.intercept:+.2f}")
+        mine = {f"{sport}:{market}": c}
+        # Said once it is saved: a run that is stopped leaves this output behind, and the weekly refit reads it.
+        said = [f"  {label:16} {c.samples:>5} settled   "
+                f"Brier {c.brier_before:.4f} → {c.brier_after:.4f}   "
+                f"T = {c.temperature}  bias = {c.intercept:+.2f}"]
         if c.samples < args.min_samples:
-            print(f"  {'':16} (under {args.min_samples} samples — left uncorrected)")
+            said.append(f"  {'':16} (under {args.min_samples} samples — left uncorrected)")
         else:
-            print(f"  {'':16} {c.verdict}")
+            said.append(f"  {'':16} {c.verdict}")
             if c.bias_note:
-                print(f"  {'':16} {c.bias_note}")
+                said.append(f"  {'':16} {c.bias_note}")
             if c.at_boundary:
-                print(f"  {'':16} ⚠️  fit hit the edge of the search range — treat "
-                      f"this market's model as unreliable, not merely miscalibrated")
-        fitted[f"{sport}:{market}"] = c
+                said.append(f"  {'':16} ⚠️  fit hit the edge of the search range — treat "
+                            f"this market's model as unreliable, not merely miscalibrated")
         # THE LADDER'S OWN KEY (2026-11-04, basketball): the walk priced
         # each game at rungs a curve-width and a half either side as well
         # (`hoopsreplay.walk`'s ladder_pairs), and those fit the
@@ -198,18 +224,24 @@ def main() -> None:
             lc.basis = cal.BASIS_HISTORY
             lc.fitted_at = c.fitted_at
             lc.count_share = c.count_share
-            print(f"  {'':16} alternate rungs: {lc.samples:>6} priced   "
-                  f"Brier {lc.brier_before:.4f} → {lc.brier_after:.4f}   "
-                  f"T = {lc.temperature}  bias = {lc.intercept:+.2f}")
-            fitted[f"{sport}:{market}{cal.LADDER}"] = lc
+            said.append(f"  {'':16} alternate rungs: {lc.samples:>6} priced   "
+                        f"Brier {lc.brier_before:.4f} → {lc.brier_after:.4f}   "
+                        f"T = {lc.temperature}  bias = {lc.intercept:+.2f}")
+            mine[f"{sport}:{market}{cal.LADDER}"] = lc
+        fitted.update(mine)
+        if not args.save_at_end:
+            path = cal.save(mine, cal.DEFAULT_PATH)
+            cal.reset_cache()
+        print("\n".join(said), flush=True)
 
     if not fitted:
         print("\nNothing fitted. Ingest history first, e.g.:\n"
               "  python3 ingest.py mlb --from 2026-04-01 --to 2026-07-01")
         return
 
-    path = cal.save(fitted)
-    cal.reset_cache()
+    if args.save_at_end:
+        path = cal.save(fitted, cal.DEFAULT_PATH)
+        cal.reset_cache()
     print(f"\nWrote {path}")
     print("The betting engine will apply this on the next build.")
 
