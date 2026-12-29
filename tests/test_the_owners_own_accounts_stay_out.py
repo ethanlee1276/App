@@ -103,7 +103,8 @@ def test_whose_accounts_are_the_owners_and_a_mark_comes_off():
     card = OA.card(conn, mine["test"])
     assert card["own"] is True and card["site_account"] is False
     assert OA.card(conn, mine["boss"])["site_account"] is True and OA.card(conn, fan)["own"] is False
-    code, out = OA.act(conn, mine["test"], "unmine")
+    # On the test's own clock: read by the real one, the two lines swapped places in any run before 3pm Eastern.
+    code, out = OA.act(conn, mine["test"], "unmine", now=NOW + 60)
     assert code == 200 and out["card"]["own"] is False and mine["test"] not in SO.own_ids(conn)
     assert [r["action"] for r in OA.card(conn, mine["test"])["log"]] == ["unmine", "mine"], "each written down"
     # The founder's account can be neither suspended nor deleted from the desk, like the site's.
