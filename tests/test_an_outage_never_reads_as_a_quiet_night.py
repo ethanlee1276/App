@@ -375,7 +375,7 @@ def test_the_live_tab_and_homes_strip_know_a_quiet_night_from_scores_that_did_no
       const boardFetch = fetch, deckFirstWord = () => "First game";
     """ + APP[i:APP.index("\n}\n", i) + 2] + "\n" + "\n".join(map(_fn, ("fetchAllLive", "liveUnread", "fetchFastLiveAll", "deckQuietLine"))) + """
       const go = async (a) => { say = a; _liveAll = { at: 0, games: [] }; _liveBoards = {}; _deckFast = { at: 0, games: [] }; _misses.clear();
-        await fetchAllLive(); await fetchFastLiveAll(); const was = asks; await fetchAllLive(); const held = asks - was;
+        fetchAllLive.held = {};        await fetchAllLive(); await fetchFastLiveAll(); const was = asks; await fetchAllLive(); const held = asks - was;
         _misses.forEach((f) => f()); await fetchAllLive();
         return [liveUnread("all", _liveFeedState), liveUnread("nfl", _liveFeedState), _deckFast.down, held, asks > was]; };
     """

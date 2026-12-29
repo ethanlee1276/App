@@ -27734,8 +27734,14 @@ async function fetchAllLive() {
           // `no-cache`: asked every time, a 304 when it has not moved.
           const rf = await quick;
           feed.down = !rf || rf.status !== 404;      // a file the server says is not there is not an outage (fetchJSON)
-          if (rf && rf.ok) {
-            const df = await rf.json();
+          /* A SCOREBOARD THAT MISSES A TURN KEEPS ITS GAMES FOR A MINUTE (29 December 2026). It is asked every five seconds,
+             and one ask lost in a lift took every live game off the tab for 45 seconds and more after the phone was back:
+             with no games on it the tab stopped asking. */
+          const held = fetchAllLive.held || (fetchAllLive.held = {});
+          let df = rf && rf.ok ? await rf.json().catch(() => null) : null;
+          if (df) held[sport] = { at: Date.now(), df };
+          else if (feed.down && held[sport] && Date.now() - held[sport].at < 60000) df = held[sport].df;
+          if (df) {
             feed = { ok: true, note: String(df.note || ""),
                      stamp: String(df.generated_at || ""), board };
             if (Array.isArray(df.games) && df.games.length) {
@@ -27770,7 +27776,10 @@ async function fetchAllLive() {
   _liveAll = { at: Date.now(), games: out, finals: done };
   _liveAll.bare = !tab;
   _liveAll.all = all;             // every row, any state: the game page's Watch before kickoff
-  if (Object.values(_liveFeedState).some((f) => f.down)) missed(() => { _liveAll.at = 0; });      // Retry asks again at once
+  if (Object.values(_liveFeedState).some((f) => f.down)) missed(() => {      // Retry asks again at once
+    _liveAll.at = 0;
+    if (!out.length && state.view === "live") whenStill("live", renderLiveBoard);      // and nothing ticks with no game on
+  });
   if (late.length) Promise.all(late).then(() => { _liveAll.at = 0; if (state.view === "live") whenStill("live", renderLiveBoard); });
   return out;
   });
@@ -29360,6 +29369,9 @@ async function renderLiveBoard() {
     if (typeof renderLivePicks === "function") { renderLivePicks.hold = true; setTimeout(bets, 2500); }
   }
   const games = await fetchAllLive();
+  // When each league's scores last came, for the card that says they did not (outageHTML).
+  Object.entries(fetchAllLive.held || {}).forEach(([s, h]) => { _lastGood.set(`live_${s}`, h.at);
+    _lastGood.set("live", Math.max(h.at, _lastGood.get("live") || 0)); });
   _liveDrawnSig = liveSig(games);
   liveTickArm(games);
   liveWordsLoad(games);
@@ -29431,7 +29443,7 @@ async function renderLiveBoard() {
   const darkWhy = _liveChip !== "all" && !shown.length
     ? liveFeedWhyHTML(_liveChip, _liveFeedState, Date.now()) : "";
   const nothingHere = _liveChip !== "all" && !shown.length
-    ? liveUnread(_liveChip, _liveFeedState) ? outageHTML(`the live ${lgCode(_liveChip)} scores`, "live")
+    ? liveUnread(_liveChip, _liveFeedState) ? outageHTML(`the live ${lgCode(_liveChip)} scores`, `live_${_liveChip}`)
     : `<p class="rail-quiet" style="margin:0 0 ${darkWhy ? 6 : 22}px">No ${escapeHtml(
         lgCode(_liveChip))} games in progress
         right now — ${games.length} live across the other leagues (choose All).</p>
