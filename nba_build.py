@@ -160,7 +160,7 @@ def player_history(conn, teams: set[str], sport: str = "nba",
     feeds disagree on must never cost a player his board. ``moved``
     collects the names whose games for another club were set aside.
     """
-    from engine import divisions
+    from engine import collegenames, divisions
     from engine.sources.oddsapi import normalize_name
     hist: dict = {}
     # BOTH SPELLINGS OF A CLUB (2026-10-20). ESPN files six NBA clubs its own
@@ -172,7 +172,7 @@ def player_history(conn, teams: set[str], sport: str = "nba",
     # league's code; the WNBA's rows are read as stored, as its board reads.
     canon = (lambda t: divisions.canonical(sport, t or "")) if sport == "nba" else (lambda t: t or "")
     asked = sorted({sp for t in teams for sp in (divisions.spellings(sport, t) if sport == "nba" else [t])})
-    q = ("SELECT player, team, position, period, market, value, opponent, home "
+    q = ("SELECT player, team, position, period, market, value, opponent, home, season "
          "FROM player_game_logs WHERE sport=? AND team IN (%s)"
          % ",".join("?" * len(asked)))
     args: list = [sport, *asked]
@@ -188,6 +188,10 @@ def player_history(conn, teams: set[str], sport: str = "nba",
         if r["market"] == "min" and r["value"] is not None:
             k = (canon(r["team"]), r["period"])
             club_minutes[k] = club_minutes.get(k, 0.0) + float(r["value"])
+    # TWO MEN WITH ONE NAME, BOTH SCHOOLS PLAYING TONIGHT (29 December 2026, college's; engine/collegenames): one
+    # history held both men's games. The regular is read, on his own games; a price on the other is refused as any
+    # price from a game his team is not in.
+    another = collegenames.not_the_regular(rows) if sport == collegenames.SPORT else {}
     for r in rows:
         if roster:
             if r["player"] not in now_at:
@@ -197,6 +201,8 @@ def player_history(conn, teams: set[str], sport: str = "nba",
                 if moved is not None:
                     moved.add(r["player"])
                 continue
+        if r["team"] in another.get(r["player"], ()) and not now_at.get(r["player"]):
+            continue
         p = hist.setdefault(r["player"], {"team": canon(r["team"]), "starter": None,
                                           "by_week": {}, "faced": {}, "club": {}})
         wk = p["by_week"].setdefault(r["period"], {})
@@ -1914,7 +1920,7 @@ def main() -> None:
             from engine.nba import shooting as _shooting
             if args.league in _shooting.LEAGUES and _shooting.enabled():
                 _shoot_long = _shooting.longrun(conn, args.league,
-                                                {pp.player for pp in slate.props if pp.player in hist})
+                                                {pp.player: pp.team for pp in slate.props if pp.player in hist})
                 _since = (datetime.date.fromisoformat(args.date) - datetime.timedelta(days=365)).isoformat()
                 _shoot_lg = _shooting.league_pcts(conn, args.league, since=_since)
                 print(f"Shooting read: {len(_shoot_long)} player(s) with shot history; league "
@@ -1932,7 +1938,7 @@ def main() -> None:
             from engine.nba import rates as _rates
             if args.league in _rates.LEAGUES and _rates.enabled():
                 _rate_long = _rates.longrun(conn, args.league,
-                                            {pp.player for pp in slate.props if pp.player in hist})
+                                            {pp.player: pp.team for pp in slate.props if pp.player in hist})
                 print(f"Rates read: {len(_rate_long)} player(s) with their last "
                       f"{_rates.LONG_GAMES} games")
         except Exception as exc:                            # noqa: BLE001

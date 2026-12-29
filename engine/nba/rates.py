@@ -254,27 +254,37 @@ def longrun(conn, sport: str, players, n: int = LONG_GAMES, before: str | None =
     last games for his per-minute rates, 3.7 seconds of the NBA build's context
     reads at 09:34 on 9 November, read again on every build of the same
     slate. Keyed on every season of the league, the names asked for (a
-    digest) and ``before``."""
+    digest) and ``before``. ``players`` as ``{name: his school}`` is
+    college's (`_longrun`)."""
     names = sorted({p for p in players if p})
     if not names:
         return {}
     import hashlib
-    from .. import logcache
+    from .. import collegenames, logcache
+    asked = players if sport == collegenames.SPORT and isinstance(players, dict) else names
+    said = [f"{p}@{asked[p]}" for p in names] if asked is players else names
     return logcache.memo(conn, f"nba_rates_long{int(n)}", sport, None,
-                         lambda: _longrun(conn, sport, names, n, before), code=__file__,
-                         extra={"names": hashlib.sha1("\n".join(names).encode()).hexdigest(),
+                         lambda: _longrun(conn, sport, asked, n, before), code=__file__,
+                         extra={"names": hashlib.sha1("\n".join(said).encode()).hexdigest(),
                                 "before": before})
 
 
 def _longrun(conn, sport: str, players, n: int = LONG_GAMES, before: str | None = None) -> dict:
     """``{player: [(date, stored game), ...] newest first}`` — his last ``n``
     games, any club, any season (``before`` an ISO date to read history as
-    of then). One query for every name asked."""
+    of then). One query for every name asked.
+
+    COLLEGE'S NAMESAKES (29 December 2026, engine/collegenames): asked as
+    ``{name: his school}``, another school's man with his name is never read
+    as him: both men's games made one rate for the 36 names two schools had."""
+    from .. import collegenames
     names = sorted({p for p in players if p})
     if not names:
         return {}
+    apart = (collegenames.apart(conn, players)
+             if sport == collegenames.SPORT and isinstance(players, dict) else {})
     cols = ("min",) + KEYS
-    q = ("SELECT player, period, market, value FROM player_game_logs WHERE sport=? "
+    q = ("SELECT player, period, market, value, team FROM player_game_logs WHERE sport=? "
          "AND market IN (%s) AND player IN (%s)" % (",".join("?" * len(cols)), ",".join("?" * len(names))))
     args = [sport, *cols, *names]
     if before:
@@ -282,6 +292,8 @@ def _longrun(conn, sport: str, players, n: int = LONG_GAMES, before: str | None 
         args.append(before)
     games: dict = {}
     for r in conn.execute(q, args):
+        if apart and r[4] in apart.get(r[0], ()):
+            continue
         games.setdefault(r[0], {}).setdefault(str(r[1]), {})[r[2]] = r[3]
     out = {}
     for p, by_day in games.items():

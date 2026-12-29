@@ -36,6 +36,7 @@ from __future__ import annotations
 import math
 import re
 
+from . import collegenames as CN
 from . import simgameboard as SB
 
 #: Each league's game: (regulation minutes, periods). The tape's pace is a pace per 48 in every league
@@ -203,13 +204,13 @@ def player_games(conn, teams, seasons, league: str = "nba") -> dict:
     index); a man whose newest game anywhere is for another club has been traded away (or, in college, has
     transferred) and is left out.
 
-    TWO MEN WITH ONE NAME (29 December 2026, college's). The logs name a man and carry no number for him, so the
-    second student with a name looked like the first one transferred, and whoever had played less recently was left
-    out of his own school's sims: 23 men with four games or more on 28 December, Auburn's Caleb Williams among them
-    for Georgetown's. A college player plays for one school a season, so a name in two schools' games of one season
-    is two men (ESPN's own ids: 116 of 117 such pairs in 2026-27), each read at his own school; where two are in
-    ``teams`` the rest ride under the first's ``others``, ``[{"team", "games"}]``. A pro does change clubs within a
-    season (the NBA's 1,611 such pairs since 2022-23 are each one man), and the pros' are read as before."""
+    TWO MEN WITH ONE NAME (29 December 2026, college's; engine/collegenames). The logs name a man and carry no
+    number for him, so the second student with a name looked like the first one transferred, and whoever had played
+    less recently was left out of his own school's sims: 23 men with four games or more on 28 December, Auburn's
+    Caleb Williams among them for Georgetown's. A name in two schools' games of one season is two men, each read at
+    his own school; where two are in ``teams`` the rest ride under the first's ``others``, ``[{"team", "games"}]``.
+    A pro does change clubs within a season (the NBA's 1,611 such pairs since 2022-23 are each one man), and the
+    pros' are read as before."""
     if not teams:
         return {}
     teams = list(teams)
@@ -241,39 +242,16 @@ def player_games(conn, teams, seasons, league: str = "nba") -> dict:
         mine = [g for g in rows if g["team"] == team and (g.get("min") or 0.0) > 0][:GAMES]
         if mine:
             out[player] = {"team": team, "games": mine}
-    schools = _schools(conn, sorted(shared), seasons) if shared else {}
+    schools = CN.schools(conn, shared, seasons) if shared else {}
     for player, rows in shared.items():
         men = []
         for team in dict.fromkeys(g["team"] for g in rows):
             mine = [g for g in rows if g["team"] == team and (g.get("min") or 0.0) > 0][:GAMES]
-            if mine and not _transferred(schools.get(player) or {}, team):
+            if mine and not CN.transferred(schools.get(player) or {}, team):
                 men.append({"team": team, "games": mine})
         if men:
             out[player] = dict(men[0], others=men[1:]) if len(men) > 1 else men[0]
     return out
-
-
-def _schools(conn, names, seasons) -> dict:
-    """``{player: {school: (the seasons he played there, his last day there)}}``, college's, any school (his minutes'
-    rows alone: one a game)."""
-    out: dict = {}
-    for k in range(0, len(names), 400):
-        chunk = names[k:k + 400]
-        q = (f"SELECT player, team, season, MAX(period) FROM player_game_logs WHERE sport='cbb' AND market='min' "
-             f"AND player IN ({','.join('?' * len(chunk))}) AND season IN ({','.join('?' * len(seasons))}) "
-             f"GROUP BY player, team, season")
-        for player, team, season, day in conn.execute(q, chunk + list(seasons)):
-            at = out.setdefault(player, {})
-            years, last = at.get(team) or (frozenset(), "")
-            at[team] = (years | {season}, max(last, str(day or "")))
-    return out
-
-
-def _transferred(at: dict, team: str) -> bool:
-    """Whether the man of the name who played for ``team`` plays for another school now (``at``, `_schools`): one with
-    the name's later games and none in a season he played here (in one season, two schools' games are two men's)."""
-    years, last = at.get(team) or (frozenset(), "")
-    return any(day > last and not (seen & years) for school, (seen, day) in at.items() if school != team)
 
 
 def shot_rows(conn, teams, seasons, league: str = "nba") -> list:
