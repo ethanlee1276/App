@@ -14037,7 +14037,11 @@ function openGameReport(gid) {
   const find = () => {
     if (state.view !== "game") return;
     const el = document.getElementById("gp-sec-report");
-    if (el) el.scrollIntoView({ behavior: state.quiet ? "auto" : "smooth", block: "start" });
+    // The two teams' table above the report comes with the standings: 334 px that pushed the report down the screen
+    // while the page was on its way to it (29 December 2026, layout shift 0.35 to 0.61 on a phone). It goes when they
+    // are in, or after a second and a half without them.
+    if (el && _standingsCache[state.sport] === undefined && Date.now() - t0 < 1500) setTimeout(find, 60);
+    else if (el) el.scrollIntoView({ behavior: state.quiet ? "auto" : "smooth", block: "start" });
     else if (Date.now() - t0 < 8000) setTimeout(find, 100);
   };
   find();
