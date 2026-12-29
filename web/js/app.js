@@ -22051,7 +22051,7 @@ function renderTeamHits() {
   const host = document.getElementById("team-hits");
   if (!host) return;
   // …and our own pages, by the words people use for them (js/pagefind.js, fetched with the first search).
-  if (state.search) loadRoom("js/pagefind.js", "css/pagefind.css").then((ok) => ok && pageHitsDraw(state.search));
+  if (state.search || document.getElementById("page-hits")) loadRoom("js/pagefind.js", "css/pagefind.css").then((ok) => ok && pageHitsDraw(state.search));
   const hits = teamSearchHits(state.search);
   host.hidden = !hits.length;
   if (!hits.length) { host.innerHTML = ""; return; }

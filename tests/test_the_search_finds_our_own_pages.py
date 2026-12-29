@@ -70,7 +70,8 @@ def test_the_words_people_use_open_the_page_they_mean():
             "injury report": "view:injuries", "touchdown scorer": "view:longshots", "moneyline": "subtab:gamebets",
             "pick of the day": "#potd", "potd": "#potd", "super bowl": "view:futures", "bracket": "view:race",
             "scores": "view:live", "calculator": "view:tools", "contact": "sport:about", "bitcoin": "sport:crypto",
-            "kelly": "view:tools", "power rankings": "view:standings", "wind": "view:weather", "zenos picks": "view:zeno"}
+            "unsubscribe": "#account", "free trial": "#account", "discord": "view:feed", "hot players": "view:trending",
+            "who is out tonight": "view:injuries", "kelly": "view:tools", "power rankings": "view:standings", "wind": "view:weather", "zenos picks": "view:zeno"}
     got = _ask(list(want))
     if got is None:
         return
@@ -96,6 +97,31 @@ def test_the_box_asks_for_it_and_every_address_opens():
     for f in ("web/sw.js", "engine/shrink.py"):
         text = (ROOT / f).read_text(encoding="utf-8")
         assert "js/pagefind.js" in text and "css/pagefind.css" in text, f
+
+
+def test_an_emptied_box_takes_its_pages_with_it_and_a_row_presses_the_menus_button():
+    """The rows found for the last word stood on over the players' list once the box was cleared (the checker, 29 December
+    2026). A row for a page in the menu presses the menu's own button; one with none there goes to its address."""
+    if not shutil.which("node"):
+        return
+    js = _fn("searchNorm") + _fn("moreSelector") + _fn("renderTeamHits") + """
+const els = { "team-hits": { hidden: true, innerHTML: "", after(x) { els[x.id] = x; } } }, went = [], pressed = [];
+const morePillLabel = (b) => b.name, escapeHtml = String, escapeAttr = String, teamSearchHits = () => [], location = {
+  set hash(h) { went.push(h); } };
+const document = { getElementById: (id) => els[id] || null, querySelector: (sel) => sel.includes("bestparlays")
+    ? { name: "Parlays", hidden: false, click() { pressed.push(sel); } } : null,
+  createElement: () => ({ hidden: false, innerHTML: "", addEventListener(k, f) { this.tap = f; } }) };
+const state = { search: "" }; let asked = 0; const loadRoom = () => { asked += 1; return { then: (f) => f(true) }; };
+""" + FIND.read_text(encoding="utf-8") + """
+const out = []; renderTeamHits(); out.push(asked);
+state.search = "parlays"; renderTeamHits(); out.push(els["page-hits"].hidden, els["page-hits"].innerHTML.includes("Parlays"));
+const tap = (ref) => els["page-hits"].tap({ target: { closest: () => ({ dataset: { ref } }) } });
+tap("view:bestparlays"); tap("#account");
+state.search = ""; renderTeamHits(); out.push(els["page-hits"].hidden, els["page-hits"].innerHTML, pressed.length, went);
+console.log(JSON.stringify(out));"""
+    got = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
+    assert got.returncode == 0, got.stderr[-600:]
+    assert json.loads(got.stdout) == [0, False, True, True, "", 1, ["#account"]], got.stdout
 
 
 def test_the_phones_menu_and_the_page_say_what_the_box_finds():
