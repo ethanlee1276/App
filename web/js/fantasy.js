@@ -10,9 +10,15 @@ const pctRoundZ = (x) => `${Math.round((x || 0) * 100)}%`;          // a missing
 /* ============================================================
    Fantasy Football — usage trends, buy-low/sell-high, game scripts
    ============================================================ */
+// ONE READ AND ONE DRAW (29 December 2026). The page asks to be drawn when it opens and again when the server has said
+// who is reading; on a phone it read its six files twice (103 KB again) and built its 26,000 elements twice, the second
+// time two seconds after the first. Asks still out are shared, only the last to be asked for draws, and FF_DRAWN says
+// which account's answer the page on screen was drawn under.
+let _ffTurn = 0;
 async function renderFantasy() {
   const host = document.getElementById("fantasy-body");
   if (!host) return;
+  const turn = ++_ffTurn;
   let d = null, fantasyFailed = false;
   try {
     // The injury board rides along so every roster surface can tag a
@@ -28,13 +34,16 @@ async function renderFantasy() {
     // that draws it and the dossier that reads his line out of it.
     // Tonight's basketball and hockey too (engine/fantasy_daily): the
     // "NBA & NHL tonight" room, there only while a slate is tonight's.
-    const [res, , week, , nights] = await Promise.all([
-      paidFetch("fantasy.json"), loadInjuryBoard(), ffWeekLoad(), loadFantasyWeek(), ffNightLoad()]);
+    const [res, , week, , nights] = await oneAsk("fantasy", () => Promise.all([
+      paidFetch("fantasy.json").then(async (r) => ({ ok: r.ok, status: r.status, body: r.ok ? await r.json() : null })),
+      loadInjuryBoard(), ffWeekLoad(), loadFantasyWeek(), ffNightLoad()]));
     _ffWeek = week;
     _ffNight = nights;
-    if (res.ok) { d = await res.json(); _lastGood.set("fantasy", Date.now()); }
+    if (res.ok) { d = res.body; _lastGood.set("fantasy", Date.now()); }
     else fantasyFailed = res.status !== 404;
   } catch (e) { fantasyFailed = true; }
+  if (turn !== _ffTurn) return;
+  window.FF_DRAWN = JSON.stringify(_acctUser);
   if (!d || !d.season) {
     /* YOUR LEAGUE IS NOT DOWNSTREAM OF OUR USAGE FEED.
        This used to return here, which took the Around-the-league tab

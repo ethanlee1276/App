@@ -111,14 +111,17 @@
 
   /* Kickoff: the week file's Eastern date and clock as an instant (kickMs, null without both), drawn
      in the reader's own zone (tzTime) with the weekday. */
+  // The clock is made once (29 December 2026: one a player was 0.1 s of the page, 0.4 on a slow phone).
+  let easternHour = null;
   function kickMs(g) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((g || {}).date || ""));
     const k = /^(\d{1,2}):(\d{2})/.exec(String((g || {}).kickoff || ""));
     if (!m || !k) return null;
     let t = Date.UTC(+m[1], +m[2] - 1, +m[3], +k[1] + 5, +k[2]);           // as if Eastern standard time
     try {
-      const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric",
-                                                          hourCycle: "h23" }).format(new Date(t)));
+      easternHour = easternHour || new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric",
+                                                                      hourCycle: "h23" });
+      const h = Number(easternHour.format(new Date(t)));
       if (h !== +k[1]) t -= 3600e3;                                       // daylight time: an hour earlier
     } catch (e) { /* the standard-time guess stands */ }
     return t;

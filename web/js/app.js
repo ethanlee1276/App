@@ -18800,11 +18800,13 @@ function acctChipPaint() {
 
 async function acctWho(force) {
   if (_acctUser && !force) return _acctUser;
-  try {
-    const r = await fetch("/api/account/me", { credentials: "same-origin" });
-    _acctUser = r.ok ? await r.json() : { signed_in: false };
-  } catch (e) { _acctUser = { signed_in: false }; }
-  return _acctUser;
+  return oneAsk("me", async () => {          // three callers at a cold start, one question
+    try {
+      const r = await fetch("/api/account/me", { credentials: "same-origin" });
+      _acctUser = r.ok ? await r.json() : { signed_in: false };
+    } catch (e) { _acctUser = { signed_in: false }; }
+    return _acctUser;
+  });
 }
 
 /* SIGNED IN ON THE PAGE, NOT BY A LOAD (Ethan, 2026-11-02, signed in as the
@@ -20445,7 +20447,8 @@ setTimeout(async () => {
   // in a browser; the source-level test passed the whole time, because the
   // string was there and only the timing was wrong.
   if (state.view === "mybets") renderMyBets();
-  else if (state.view === "fantasy") renderFantasy();
+  // A Fantasy page already drawn under this answer is left standing (js/fantasy.js FF_DRAWN).
+  else if (state.view === "fantasy" && window.FF_DRAWN !== JSON.stringify(_acctUser)) renderFantasy();
   acctSync();
 }, 1500);
 setInterval(() => { if (!document.hidden) acctSync(); }, 60000);
@@ -20604,10 +20607,18 @@ function injShort(status) {
 }
 
 function injFind(sport, player) {
+  // One list of names a report, not the league's 795 read again for every man on a page (29 December 2026: 0.14 s of
+  // the Fantasy page, 0.6 on a slow phone). The first row a man has on it is his, as before.
   const rows = (((_injBoard || {}).sports) || {})[sport] || [];
-  const want = ffNorm(player || "");
-  return rows.find((r) => !isReturnRow(r)
-    && ffNorm(r.player || "") === want) || null;
+  if (injFind.of !== rows) {
+    injFind.of = rows;
+    injFind.by = new Map();
+    for (const r of rows) {
+      const k = ffNorm(r.player || "");
+      if (!injFind.by.has(k) && !isReturnRow(r)) injFind.by.set(k, r);
+    }
+  }
+  return injFind.by.get(ffNorm(player || "")) || null;
 }
 
 /* A compact colored designation beside a name, or nothing. The detail
