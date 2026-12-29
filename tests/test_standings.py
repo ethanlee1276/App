@@ -136,7 +136,7 @@ def test_no_bracket_before_the_postseason():
     conn = _seed(games=[("001", "NE", "BUF", 30, 10)])
     b = playoffs.bracket(conn, "nfl", season=2025)
     assert b["started"] is False and b["rounds"] == []
-    assert "actually played" in b["note"]
+    assert "once they are played" in b["note"]
 
 
 def test_rounds_come_from_who_played_whom():

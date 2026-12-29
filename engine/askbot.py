@@ -3396,7 +3396,8 @@ def standings(sport: str = "", team: str = "", group: str = "", data_dir=None, p
         for c in t.get("projected_seeds") or []:
             if isinstance(c, dict):
                 seeds.append({"conference": c.get("conference"),
-                              "seeds": [f"{x.get('seed')}. {T.label(x.get('team'), s)} {x.get('record', '')}".strip()
+                              "seeds": [(f"{x.get('seed')}. {T.label(x.get('team'), s)} {x.get('record', '')}".strip()
+                                         + (f" ({x['why']})" if x.get("why") else ""))
                                         for x in c.get("seeds") or [] if isinstance(x, dict)]})
         if seeds:
             out["projected_playoff_seeds"] = seeds

@@ -177,10 +177,8 @@ def bracket(conn, sport: str, season: int | None = None,
     if not rows:
         return {"sport": sport, "season": season, "started": False,
                 "rounds": [],
-                "note": ("The postseason has not started — or its games are "
-                         "not ingested yet. This chart is drawn from games "
-                         "that were actually played, so it stays empty "
-                         "until they are.")}
+                "note": ("No playoff game is on file yet. The bracket is drawn "
+                         "here from the games, once they are played.")}
 
     ms = _matchups(sport, rows)
     _rounds(ms)

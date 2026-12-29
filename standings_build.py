@@ -114,8 +114,18 @@ def _live_table(sport: str, season: int, confs: dict | None):
         return None, f"{type(exc).__name__}: {exc}"
 
 
+def _race(sport: str, out_dir: Path, day: str) -> dict | None:
+    """The league's playoff race file beside this one, when there is one from today, yesterday or the day before."""
+    try:
+        race = json.loads((Path(out_dir) / f"{sport}_race.json").read_text(encoding="utf-8"))
+        old = (datetime.date.fromisoformat(day) - datetime.date.fromisoformat(str(race.get("date")))).days
+    except (OSError, ValueError, AttributeError):
+        return None
+    return race if 0 <= old <= 2 else None
+
+
 def build(sport: str, season: int | None = None,
-          today: str | None = None) -> dict:
+          today: str | None = None, out_dir: Path = OUT_DIR) -> dict:
     day = today or datetime.date.today().isoformat()
     waiting = False
     if season is None:
@@ -198,9 +208,13 @@ def build(sport: str, season: int | None = None,
     # A projected seeding is worth showing and worth labelling. It is not
     # the bracket — it is what the bracket WOULD be, and the page has to
     # be able to tell the two apart at a glance.
+    race = _race(sport, out_dir, day)
     table["projected_seeds"] = (
         [] if bracket["started"] or not teams
-        else standings.conference_seeds(table))
+        else standings.conference_seeds(table, race))
+    # Whose order it is, for the words above it: the race page's (the league's tiebreakers) or our own.
+    table["seeds_by"] = ("" if not table["projected_seeds"]
+                         else "race" if standings._race_places(table, race) else "table")
     table["team_count"] = teams
     table["note"] = "" if teams else _empty_note(sport, season, day)
     # Said as data, not only prose: the page labels the header off this
@@ -339,7 +353,7 @@ def _empty_note(sport: str, season: int, day: str) -> str:
 def write(sport: str, out_dir: Path = OUT_DIR, season: int | None = None,
           today: str | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
-    blob = build(sport, season, today)
+    blob = build(sport, season, today, out_dir)
     # Atomic (audit F-12): a poll mid-write must never read half a file.
     dest = out_dir / f"standings_{sport}.json"
     tmp = dest.with_suffix(dest.suffix + ".tmp")

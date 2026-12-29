@@ -552,20 +552,70 @@ def unit_rankings(table: dict) -> dict | None:
             "defense": entries(dfn, "pa_per_game")}
 
 
-def conference_seeds(standings: dict, per_conference: int = 8) -> list[dict]:
-    """Who would be seeded where if the season ended today.
+#: WHO IS IN IF THE SEASON ENDED TODAY: (division winners seeded first, places in all) a conference. 29 December 2026:
+#: every league took its conference's first eight by record, so the NFL's page put Kansas City 4th and Carolina 7th
+#: when a division winner is never below 4th, and named an eighth club for a field of seven. The NHL's places are its
+#: divisions' (NHL_PLACES), the WNBA's eight come off one table. A college league has no entry: its playoff takes teams
+#: off a ranking, not off these tables, and has its own page.
+PLACES = {"nfl": (4, 7), "mlb": (3, 6), "nba": (0, 10), "wnba": (0, 8)}
+NHL_PLACES = (3, 2)              # the first of each division, then wild cards
+NBA_STRAIGHT_IN = 6
+
+
+def _race_places(standings: dict, race: dict | None) -> dict:
+    """{conference: [(seed, team, why)]} off the league's race file ("today": the league's own tiebreakers), or {} when
+    it is another season's, or names a club this table does not."""
+    if not isinstance(race, dict) or race.get("season") != standings.get("season"):
+        return {}
+    known, out = {t["team"] for t in team_rows(standings)}, {}
+    for conf, block in (race["today"].items() if isinstance(race.get("today"), dict) else ()):
+        if not isinstance(block, dict):
+            return {}
+        seats = ([s for d in block["divisions"].values() for s in d] + (block.get("wild_cards") or [])
+                 if isinstance(block.get("divisions"), dict) else block.get("seeds") or [])
+        out[conf] = [(s.get("seed"), s.get("team"), "" if s.get("why") == "In" else s.get("why") or "") for s in seats]
+        if not out[conf] or any(team not in known for _n, team, _w in out[conf]):
+            return {}
+    return out
+
+
+def conference_seeds(standings: dict, race: dict | None = None) -> list[dict]:
+    """Who would be in, and in what place, if the season ended today.
 
     Explicitly a PROJECTION off our own table, never presented as a
     clinched bracket — see `engine.playoffs`, which only ever draws a real
     one from games that were actually played.
+
+    ``race`` is the league's playoff race file (web/data/<league>_race.json):
+    its order is used where it has one, so this page and the race page name
+    the same clubs. Without it a tie goes by the table's own order.
     """
-    by_conf: dict[str, list] = {}
-    for grp in standings.get("groups", []):
-        by_conf.setdefault(grp["conference"], []).extend(grp["teams"])
-    out = []
-    for conf, teams in sorted(by_conf.items()):
-        teams = sorted(teams, key=lambda t: (-t["pct"], -t["diff"]))
-        out.append({"conference": conf,
-                    "seeds": [{**t, "seed": i + 1}
-                              for i, t in enumerate(teams[:per_conference])]})
-    return out
+    sport = standings.get("sport") or ""
+    if sport not in PLACES and sport != "nhl":
+        return []
+    rows = {t["team"]: t for t in team_rows(standings)}
+    places = _race_places(standings, race)
+    if not places:
+        key = lambda t: (-t["points"], -t["pct"], -t["diff"]) if sport == "nhl" else (-t["pct"], -t["diff"])  # noqa: E731
+        confs: dict[str, list] = {}
+        for grp in standings.get("groups", []):
+            confs.setdefault("League" if sport == "wnba" else grp["conference"], []).append(grp)
+        for conf, groups in sorted(confs.items()):
+            if sport == "nhl":
+                top = [(i, t["team"], f"{g['division']} {i}") for g in groups
+                       for i, t in enumerate(sorted(g["teams"], key=key)[:NHL_PLACES[0]], 1)]
+                last = NHL_PLACES[1]
+            else:
+                lead = [(sorted(g["teams"], key=key)[0], g["label"]) for g in groups if g["teams"]] if PLACES[sport][0] else []
+                lead = sorted(lead, key=lambda x: key(x[0]))[:PLACES[sport][0]]
+                top = [(i, t["team"], f"{label} leader") for i, (t, label) in enumerate(lead, 1)]
+                last = PLACES[sport][1] - len(top)
+            taken = {team for _n, team, _w in top}
+            rest = sorted((t for g in groups for t in g["teams"] if t["team"] not in taken), key=key)[:last]
+            for i, t in enumerate(rest, 1):
+                n = i if sport == "nhl" else len(top) + i
+                top_why = {"nhl": f"Wild card {i}", "nba": "" if n <= NBA_STRAIGHT_IN else "Play-in", "wnba": ""}
+                places.setdefault(conf, []).append((n, t["team"], top_why.get(sport, "Wild card")))
+            places[conf] = top + places.get(conf, [])
+    return [{"conference": conf, "seeds": [{**rows[team], "seed": n, "why": why} for n, team, why in seats]}
+            for conf, seats in sorted(places.items())]

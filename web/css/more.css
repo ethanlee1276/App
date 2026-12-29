@@ -162,6 +162,13 @@
   .pr-buckets .std-key { margin-left: 0; width: 100%; }
   .pr-buckets .k { display: block; }
 }
+/* If the season ended today: a place, a club and its record. It sat on the table's eleven columns with four cells, so a
+   club's letters were in the crest's and its record in the middle of the page. */
+.std-row.std-seed-row { grid-template-columns: 24px 34px minmax(0, 1fr) auto; }
+.std-seed-row .std-name { white-space: normal; }
+.std-seed-row .k { color: var(--text-mute); font-weight: 500; white-space: nowrap; }
+.std-seeds { padding: 0; gap: 0; }
+.std-all { margin-top: 10px; }
 /* The card's own 14 px between its parts stood over every row of the table, so a line of 26 px took 55. */
 .std-card { gap: 0; }
 .std-head > .std-name, .std-head > .std-n { font: inherit; color: inherit; }   /* "TEAM" was larger than its row, "W-L" white */

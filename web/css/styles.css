@@ -578,6 +578,8 @@
 }
 
 * { box-sizing: border-box; }
+/* A link nobody styled was the browser's own blue, purple once visited. Any rule with a class still wins. */
+a:where(:not([class])) { color: var(--brand-2); }
 
 /* Keyboard focus, everywhere, once.
    ============================================================

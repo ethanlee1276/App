@@ -2019,21 +2019,25 @@ function bracketHTML(b) {
     </div>`).join("")}</div>`;
 }
 
-function seedsHTML(seeds) {
+function seedsHTML(seeds, by) {
   if (!seeds || !seeds.length) return "";
+  const meta = (typeof teamsForSport === "function" ? teamsForSport(state.sport) : {}) || {};
   return `<div class="section-title">If the season ended today
-      <span class="sub">— a PROJECTION from the table above, not a bracket.
-      Nothing below has been played, and seeding here uses our own order
-      rather than the league’s official tiebreakers.</span></div>
-    <div class="ros-teams">${seeds.map((c) => `<div class="card std-card">
-      <div class="std-group">${escapeHtml(c.conference)}</div>
-      ${c.seeds.map((t) => `<div class="std-row">
+      <span class="sub">— who would be in the playoffs on the records above, and in which place. A PROJECTION, not a
+      bracket: nothing here has been played. ${by === "race"
+        ? "Ties are broken the way the league breaks them, as on the playoff race page."
+        : "Ties go by our own order, not the league’s official tiebreakers."}</span></div>
+    <div class="rec-buckets">${seeds.map((c) => `<div class="card std-seeds">
+      <div class="std-group">${escapeHtml(c.conference === "League" ? "The league" : c.conference)}</div>
+      ${c.seeds.map((t) => `<div class="std-row std-seed-row">
         <span class="std-rank">${t.seed}</span>
-        <span class="std-name">${escapeHtml(t.team)}</span>
+        <span class="std-mark">${teamMarkIn(state.sport, t.team, 22)}</span>
+        <span class="std-name">${escapeHtml((meta[t.team] || {}).name || (meta[t.team] || {}).nick || t.team)}
+          ${t.why ? `<span class="k">${escapeHtml(String(t.why).replace(`${c.conference} `, ""))}</span>` : ""}</span>
         <span class="std-n std-rec">${escapeHtml(t.record)}</span>
-        <span class="std-n">${t.pct.toFixed(3).replace(/^0/, "")}</span>
       </div>`).join("")}
-    </div>`).join("")}</div>`;
+    </div>`).join("")}</div>
+    ${by === "race" ? `<p class="ls-note"><a href="#race">See who can still get in, and how likely each team is</a></p>` : ""}`;
 }        // "player|team" → the entry, for the page being drawn
 let _nextUpAt = 0, _nextUpBoard = null;
 
@@ -2325,7 +2329,7 @@ function pressureHTML(pr, d) {
         counted, to be ranked</span></div>
     ${pr.note ? `<div class="ls-note">${escapeHtml(pr.note)}</div>` : ""}
     <div class="rec-buckets pr-buckets">${cols.map(col).join("")}</div>
-    ${most > CAP ? `<button class="btn ghost" type="button"
+    ${most > CAP ? `<button class="btn ghost std-all" type="button"
       data-act="stdPressureToggle">${_stdPressureAll
         ? `Show the top ${CAP}` : `Show all ${most} teams`}</button>` : ""}`;
 }
@@ -2374,7 +2378,7 @@ function unitRankingsHTML(ur, d) {
       ${col("Offense", "most points scored", ur.offense)}
       ${col("Defense", "fewest points allowed", ur.defense, "low")}
     </div>
-    ${more > 0 ? `<button class="btn ghost" type="button"
+    ${more > 0 ? `<button class="btn ghost std-all" type="button"
       data-act="stdUnitsToggle">${_stdUnitsAll
         ? "Show the top 25" : `Show all ${ur.offense.length} teams`}</button>` : ""}`;
 }
@@ -2598,7 +2602,7 @@ async function renderStandings() {
       <span class="sub">— ${groups.length} group(s)</span></div>
     ${stdGroupsHTML(groups, d.score_label)}
     ${pressureHTML(d.pressure, d)}
-    ${b.started ? "" : seedsHTML(d.projected_seeds)}
+    ${b.started ? "" : seedsHTML(d.projected_seeds, d.seeds_by)}
     ${b.started ? "" : `<div class="ls-note">${escapeHtml(b.note || "")}</div>`}`;
 }
 
