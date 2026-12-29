@@ -42,8 +42,10 @@ Read-only over its inputs; the proposal log is one append per proposal.
 
 from __future__ import annotations
 
+import heapq
 import json
 import time
+from itertools import combinations
 from pathlib import Path
 
 from . import fantasy_lineup as fl
@@ -61,6 +63,10 @@ LOPSIDED = 4.0
 MAX_PER_SIDE = 2
 #: Proposals kept per rival, best first.
 PER_TEAM = 3
+#: This thread's own processor seconds one search may take. Measured 29 December 2026 on a machine faster than the
+#: site's: twelve teams of 16 men 0.15 s, twelve of 30 0.75, thirty-two of 46 about 5, so only the largest leagues reach
+#: it. The rivals left are named in `summary`, never passed over in silence.
+SEARCH_SECONDS = 4.0
 
 LOG_PATH = Path("data") / "fantasy_trades.jsonl"
 
@@ -81,36 +87,49 @@ def _bare(rows) -> list[dict]:
     return [{k: v for k, v in r.items() if k != "starting"} for r in rows or []]
 
 
-#: How far under MIN_GAIN a bundle's ceiling may fall and still be scored in
-#: full. Totals are rounded to the cent, and two sums of the same lineup can
-#: round a cent apart; this keeps a deal right at the line from being ruled
-#: out by rounding.
-CEILING_SLACK = 0.05
+def _seating(slots, scoring: dict, means: dict):
+    """``(read, total)``: a roster row as ``(minus his points in hundredths, his seat mark)``, and what a roster's best
+    legal lineup scores, in hundredths, from such pairs best first. The same number as `_lineup_value`, a hundred times
+    over, without seating anyone.
 
+    `fl.assign` takes men best first and seats each one a seat can still be found for, by moving the others round.
+    Whether one can is a question about counts and not about men, because a slot asks for a position and nothing else:
+    a set of men fits exactly when, for every group of positions, there are at least as many seats that take one of them
+    as there are men who play one (Hall's theorem). So the men seated are read off a count by position, and each count is
+    ruled on once. Whole hundredths, because `lineup()` rounds every man and every total to them."""
+    takes = [fl.SLOT_ELIGIBILITY.get(s, set()) for s in fl.starting_slots(slots)]
+    places = sorted(set().union(*takes))
+    wide = (len(takes) + 1).bit_length()                       # room for one more man than there are seats
+    mark = {pos: 1 << (wide * i) for i, pos in enumerate(places)}
+    ones = (1 << wide) - 1
+    groups = [([wide * i for i in range(len(places)) if m >> i & 1],
+               sum(1 for t in takes if any(m >> i & 1 and pos in t for i, pos in enumerate(places))))
+              for m in range(1, 1 << len(places))]
+    known: dict = {}
 
-def _points_by_row(rows: list[dict], slots, scoring: dict, means: dict) -> dict:
-    """Each row's own points, as `lineup()` scores him, keyed by the row."""
-    out = {}
-    for r in rows:
-        lu = fl.lineup(_bare([r]), slots, scoring, means)
-        out[id(r)] = next((float(p.get("points") or 0.0) for p in lu["starters"] + lu["bench"]
-                           if p.get("player") is not None and p.get("player") == r.get("player")),
-                          0.0)
-    return out
+    def fits(count: int) -> bool:
+        hit = known.get(count)
+        if hit is None:
+            hit = known[count] = all(sum(count >> at & ones for at in shifts) <= seats for shifts, seats in groups)
+        return hit
 
+    def read(r: dict) -> tuple:
+        m = (means or {}).get(r.get("player")) or {}
+        pos = (r.get("position") or m.get("position") or "").upper()
+        return -round(100 * fl.league_points({**m, "position": pos}, scoring)["points"]), mark.get(pos, 0)
 
-def _ceiling(rows, extra, slots, scoring: dict, means: dict, pts: dict) -> float:
-    """The best total ``rows`` could reach with ``extra`` added and nobody
-    taken away, counting only the men worth zero points or more.
+    def total(pairs) -> int:
+        count, out, left = 0, 0, len(takes)
+        for minus, seat in pairs:
+            if seat and fits(count + seat):
+                count += seat
+                out -= minus
+                left -= 1
+                if not left:
+                    break
+        return out
 
-    No deal that brings ``extra`` in can lift that roster past it. A
-    lineup's total is never above the best one over its men worth zero or
-    more (a man under zero only takes points off), and that best one can
-    only grow as men are added. The men under zero are why it is not just
-    the roster's total with ``extra`` added: `lineup()` seats a man under
-    zero in a seat nobody else can fill, so giving him away can raise it."""
-    return _lineup_value([r for r in list(rows) + list(extra) if pts[id(r)] >= 0],
-                         slots, scoring, means)
+    return read, total
 
 
 def _combos(roster: list[dict], k: int) -> list[tuple]:
@@ -120,7 +139,6 @@ def _combos(roster: list[dict], k: int) -> list[tuple]:
     was, and it returned an empty list for k of 3 instead of failing,
     which would have made `MAX_PER_SIDE = 3` look like "no trades exist".
     """
-    from itertools import combinations
     return list(combinations(roster or [], k))
 
 
@@ -132,40 +150,30 @@ def evaluate(mine: list[dict], theirs: list[dict], give: tuple, get: tuple,
     the only way to see that the same player is worth ten points to one
     roster and nothing to the other.
     """
-    return _score(mine, theirs, give, get, slots, scoring, means,
-                  _lineup_value(mine, slots, scoring, means),
-                  _lineup_value(theirs, slots, scoring, means))
-
-
-def _score(mine, theirs, give, get, slots, scoring, means, my_before, their_before,
-           both_or_none=False):
-    """`evaluate`, given the two totals before the trade. With ``both_or_none``,
-    None as soon as one side's gain falls short of MIN_GAIN.
-
-    `generate` scores every bundle against the same two rosters, and before
-    2026-12-16 it scored both rosters' before-totals again for each one, and
-    the rival's side of deals that had already failed on ours. The trades it
-    returns are the same; the lineups it scores are fewer than half."""
     give_names = {r["player"] for r in give}
     get_names = {r["player"] for r in get}
     my_after = [r for r in mine if r["player"] not in give_names] + list(get)
-    my_gain = _lineup_value(my_after, slots, scoring, means) - my_before
-    if both_or_none and my_gain < MIN_GAIN:
-        return None
     their_after = [r for r in theirs if r["player"] not in get_names] + list(give)
-    their_gain = _lineup_value(their_after, slots, scoring, means) - their_before
-    if both_or_none and their_gain < MIN_GAIN:
-        return None
+    return _deal(give, get,
+                 _lineup_value(my_after, slots, scoring, means) - _lineup_value(mine, slots, scoring, means),
+                 _lineup_value(their_after, slots, scoring, means) - _lineup_value(theirs, slots, scoring, means))
+
+
+def _deal(give, get, my_gain: float, their_gain: float) -> dict:
+    """One swap as the page reads it, from what it does to each side's total. The labels are read off the numbers the
+    page prints: a deal worth 14.9 to each side is even, whatever the thirteenth decimal says (2026-12-29)."""
+    my_gain, their_gain = round(my_gain, 2), round(their_gain, 2)
+    gap = round(abs(my_gain - their_gain), 2)
     return {
         "give": [r["player"] for r in give],
         "get": [r["player"] for r in get],
-        "my_gain": round(my_gain, 2),
-        "their_gain": round(their_gain, 2),
+        "my_gain": my_gain,
+        "their_gain": their_gain,
         "both_gain": my_gain >= MIN_GAIN and their_gain >= MIN_GAIN,
         # NOT a probability. The size of the imbalance, named so a
         # proposal that will read as an insult can be sent knowingly.
-        "gap": round(abs(my_gain - their_gain), 2),
-        "lopsided": abs(my_gain - their_gain) >= LOPSIDED,
+        "gap": gap,
+        "lopsided": gap >= LOPSIDED,
         "favours": ("me" if my_gain > their_gain else
                     "them" if their_gain > my_gain else "even"),
     }
@@ -187,42 +195,89 @@ def generate(mine: list[dict], rosters: dict, slots, scoring: dict,
     if statuses:
         mine = tradeable(mine, statuses)
         rosters = {label: tradeable(rows, statuses) for label, rows in (rosters or {}).items()}
-    out = []
+    clock = time.thread_time
+    began = clock()
+    read, total = _seating(slots, scoring, means)
     sizes = range(1, max_per_side + 1)
-    my_before = _lineup_value(mine, slots, scoring, means)
-    pts = _points_by_row(list(mine or []) + [r for rows in (rosters or {}).values() for r in rows or []],
-                         slots, scoring, means)
-    floor = MIN_GAIN - CEILING_SLACK
+    need = round(100 * MIN_GAIN)
+    my_side = _side(mine, sizes, read, total)
+    out = Deals()
     for label, theirs in (rosters or {}).items():
-        their_before = _lineup_value(theirs, slots, scoring, means)
-        # EACH BUNDLE'S CEILING, ruled on once rather than in every deal it
-        # is part of (2026-12-16). What I get can lift my lineup at most to
-        # my roster with them added and nobody gone, and what I give can
-        # lift theirs at most the same way. A bundle whose ceiling is short
-        # of MIN_GAIN is in no deal worth proposing, whatever goes the other
-        # way, and most bundles are.
-        lifts_mine = {j: [_ceiling(mine, get, slots, scoring, means, pts) - my_before >= floor
-                          for get in _combos(theirs or [], j)] for j in sizes}
-        lifts_theirs = {k: [_ceiling(theirs, give, slots, scoring, means, pts) - their_before >= floor
-                            for give in _combos(mine or [], k)] for k in sizes}
-        found = []
-        for k in sizes:
-            for j in sizes:
-                for gi, give in enumerate(_combos(mine or [], k)):
-                    if not lifts_theirs[k][gi]:
-                        continue
-                    for ji, get in enumerate(_combos(theirs or [], j)):
-                        if not lifts_mine[j][ji]:
-                            continue
-                        ev = _score(mine, theirs, give, get, slots, scoring, means,
-                                    my_before, their_before, both_or_none=True)
-                        if ev and ev["both_gain"]:
-                            found.append({**ev, "with": label})
-        found.sort(key=lambda t: (-(t["my_gain"] + t["their_gain"]),
-                                  t["gap"]))
-        out.extend(found[:per_team])
+        if clock() - began > SEARCH_SECONDS:
+            out.unsearched.append(label)
+            continue
+        found = _with_one(my_side, _side(theirs, sizes, read, total), total, need, per_team)
+        for deal in found:
+            deal["with"] = label
+        out.extend(found)
     out.sort(key=lambda t: -(t["my_gain"] + t["their_gain"]))
     return out
+
+
+class Deals(list):
+    """`generate`'s answer: the deals, and the rivals its time ran out before."""
+
+    def __init__(self, deals=()):
+        super().__init__(deals)
+        self.unsearched: list[str] = []
+
+
+def _side(roster, sizes, read, total) -> dict:
+    """One roster, read once for every deal it is part of: its total, its men worth zero or more, and every bundle it
+    could send beside the roster without it, all best first."""
+    rows = [(r, read(r)) for r in roster or []]
+    before = total(sorted(pair for _r, pair in rows))
+    bundles = []
+    for size in sizes:
+        for men in _combos(rows, size):
+            names = {r["player"] for r, _pair in men}
+            bundles.append({"men": [r for r, _pair in men], "size": size, "sent": [pair for _r, pair in men],
+                            "left": sorted(pair for r, pair in rows if r["player"] not in names)})
+    return {"before": before, "bundles": bundles, "worth": sorted(pair for _r, pair in rows if pair[0] <= 0)}
+
+
+def _with_one(me: dict, them: dict, total, need: int, keep: int) -> list[dict]:
+    """The ``keep`` best deals with one rival, best first, every one lifting both lineups by ``need`` hundredths.
+
+    EVERY DEAL IS RULED ON; FEW ARE SCORED (2026-12-29). A lineup after a deal scores no more than its roster with the
+    newcomers added and nobody gone, which is one number a bundle, known before any deal is tried. It counts only men
+    worth zero or more: `lineup()` seats a man under zero where nobody else can play, so giving him away can raise a
+    total, and a bound that counted him would rule out a good deal. A deal whose bound is short on either side, or whose
+    two bounds together fall short of the ``keep``-th best deal found so far, cannot be in the answer. The likeliest are
+    tried first, so that mark rises early.
+
+    The order of the answer is the full search's: by what both sides gain, then by how even it is, then by the order the
+    bundles are written in."""
+    gives = [(total(sorted(them["worth"] + [x for x in g["sent"] if x[0] <= 0])) - them["before"], i, g)
+             for i, g in enumerate(me["bundles"])]
+    gets = [(total(sorted(me["worth"] + [x for x in g["sent"] if x[0] <= 0])) - me["before"], i, g)
+            for i, g in enumerate(them["bundles"])]
+    gives = sorted((x for x in gives if x[0] >= need), key=lambda x: (-x[0], x[1]))
+    gets = sorted((x for x in gets if x[0] >= need), key=lambda x: (-x[0], x[1]))
+    mine, theirs = me["before"], them["before"]
+    best: list[int] = []                                       # the ``keep`` best sums so far, the least first
+    bar = 2 * need
+    found = []
+    for lifts_them, gi, give in gives:
+        for lifts_me, ti, get in gets:
+            if lifts_me + lifts_them < bar:
+                break                                          # and so do all after it
+            my_gain = total(sorted(give["left"] + get["sent"])) - mine
+            if my_gain < need or my_gain + lifts_them < bar:
+                continue
+            their_gain = total(sorted(get["left"] + give["sent"])) - theirs
+            if their_gain < need or my_gain + their_gain < bar:
+                continue
+            deal = _deal(give["men"], get["men"], my_gain / 100, their_gain / 100)
+            found.append(((-(deal["my_gain"] + deal["their_gain"]), deal["gap"],
+                           (give["size"], get["size"], gi, ti)), deal))
+            heapq.heappush(best, my_gain + their_gain)
+            if len(best) > keep:
+                heapq.heappop(best)
+            if len(best) == keep:
+                bar = max(bar, best[0])
+    found.sort(key=lambda x: x[0])
+    return [deal for _order, deal in found[:keep]]
 
 
 #: League statuses that put a man out for weeks, not for one game. A trade
@@ -275,8 +330,17 @@ def summary(trades: list[dict]) -> dict:
             "shown instead is measured: whether THEIR starting lineup "
             "improves too, by how much, and whether the deal is lopsided "
             "enough to read as an insult. Log the ones you send and the "
-            "question becomes answerable from evidence."),
+            "question becomes answerable from evidence." + _left_out(trades)),
     }
+
+
+def _left_out(trades) -> str:
+    """The rivals a search ran out of time for, in one sentence, or "" when it reached them all."""
+    left = list(getattr(trades, "unsearched", ()))
+    if not left:
+        return ""
+    named = left[0] if len(left) == 1 else ", ".join(left[:-1]) + " and " + left[-1]
+    return f" This league is very large, so no trades were tried with {named} this time."
 
 
 def log_proposal(trade: dict, sent: bool = False, outcome: str = "",

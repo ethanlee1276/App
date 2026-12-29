@@ -12,7 +12,11 @@ change only when a game is ingested. What these hold:
   * a second build reads nothing; a new log row reads both again;
   * a read that fails is never kept, and the build gets the answer it
     always got (`per_game` answering ``{}``);
-  * `per_game` without ``strict`` still answers ``{}`` on a failed read.
+  * `per_game` without ``strict`` still answers ``{}`` on a failed read;
+  * a league desk opened twice reads the season's logs once, and again only
+    after a game is ingested (29 December 2026: every open read them), a
+    read that failed is not kept, and two desks opened together never write
+    over each other's unfinished copy.
 
 Run directly: `python3 tests/test_the_fantasy_means_are_kept.py`
 """
@@ -120,6 +124,63 @@ def test_per_game_without_strict_still_answers_nothing_on_a_failed_read():
         pass
     else:
         raise AssertionError("strict lets the failure through")
+
+
+def test_a_desk_opened_twice_reads_the_season_once():
+    with _Kept() as k:
+        asked = []
+        k.conn.set_trace_callback(lambda q: asked.append(q) if "AVG(value)" in q else None)
+        first = k.per_game(k.conn, 2026)
+        assert len(asked) == 1 and first["Both Years"]["_games"] == 4, (len(asked), first)
+        again = k.per_game(k.conn, 2026)
+        assert len(asked) == 1 and again == first == k.per_game(k.conn, 2026, strict=True), len(asked)
+        asked.clear()
+        assert k.per_game(k.conn, 2026, ["rec_yds"])["Both Years"] and len(asked) == 1, "a caller's own markets are read"
+        asked.clear()
+        db.upsert_player_logs(k.conn, [_row(2026, 5, "Both Years", "fp_ppr", 31.0, team="DDD")])
+        k.conn.commit()
+        assert k.per_game(k.conn, 2026)["Both Years"]["_games"] == 5 and len(asked) == 1, asked
+
+
+def test_a_desk_that_could_not_read_keeps_nothing():
+    with _Kept() as k:
+        def closed(action, table, column, *_rest):
+            shut = action == sqlite3.SQLITE_READ and table == "player_game_logs" and column == "value"
+            return sqlite3.SQLITE_DENY if shut else sqlite3.SQLITE_OK
+        k.conn.set_authorizer(closed)
+        assert k.per_game(k.conn, 2026) == {}, "the answer a desk always got from a read that failed"
+        k.conn.set_authorizer(lambda *a: sqlite3.SQLITE_OK)
+        assert k.per_game(k.conn, 2026)["Both Years"]["_games"] == 4, "nothing was kept from the failure"
+
+
+def test_two_desks_at_once_write_two_files():
+    import threading
+    names, real = [], os.replace
+    with _Kept() as k:
+        path = os.path.join(k.tmp.name, "history.db")
+        both = threading.Barrier(2, timeout=20)
+
+        def replace(a, b):
+            if str(a).endswith(".tmp"):
+                names.append(str(a))
+                both.wait()                    # neither puts its copy in place before both have written one
+            return real(a, b)
+
+        def desk():
+            conn = db.connect(path)
+            try:
+                k.per_game(conn, 2026)
+            finally:
+                conn.close()
+        os.replace = replace
+        try:
+            two = [threading.Thread(target=desk) for _ in range(2)]
+            [t.start() for t in two]
+            [t.join(30) for t in two]
+        finally:
+            os.replace = real
+        assert len(names) == 2 and len(set(names)) == 2, names
+        assert k.per_game(k.conn, 2026)["Both Years"]["_games"] == 4
 
 
 def test_the_build_reads_its_means_through_the_kept_read():

@@ -16,12 +16,22 @@ On 22 seeded leagues with men under zero, superflex and set lineups, the trades 
 9 to 14 times, and lineup() calls fell from 1,709,312 to 344,462. Leaving the men under zero out of the ceiling
 matters: a ceiling that counted them changed the trades in 4 of those leagues. One rival on two 16-man rosters
 now takes 0.6 seconds, and eleven of them 8.6.
+
+AND AGAIN ON 29 DECEMBER 2026, because a desk still waited on it. A lineup's best total is now read off a count of the
+men by position instead of seating them (`fantasy_trade._seating`), and a deal is scored only when the most it could
+bring both sides reaches the best three found so far. Eleven rivals of 16 men went from 8.2 seconds to 0.15, and the
+trades came out the same on 719 made-up leagues, 138,038 deals: superflex, two men with one name, men with no position,
+men under zero, seats nobody can fill, rosters of 5 to 13. A gain of exactly MIN_GAIN always counts now; floating point
+used to drop some of those. What is held here: the total is `lineup()`'s own on any roster, the
+trades are the full search's on the odd leagues too, few deals are scored, and a search that runs out of time says which
+teams it did not reach.
 """
 
 import os
 import random
 import sys
 from itertools import combinations
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -50,7 +60,7 @@ def _full_search(mine, rosters, slots, scoring, means):
                         gave, got = {r["player"] for r in give}, {r["player"] for r in get}
                         mg = total([r for r in mine if r["player"] not in gave] + list(get)) - mine_before
                         tg = total([r for r in theirs if r["player"] not in got] + list(give)) - theirs_before
-                        if mg >= ft.MIN_GAIN and tg >= ft.MIN_GAIN:
+                        if round(mg, 2) >= ft.MIN_GAIN and round(tg, 2) >= ft.MIN_GAIN:
                             found.append({"with": label, "give": [r["player"] for r in give],
                                           "get": [r["player"] for r in get],
                                           "my_gain": round(mg, 2), "their_gain": round(tg, 2),
@@ -108,7 +118,7 @@ def test_the_search_finds_every_deal_the_full_search_finds():
     for seed in (1, 2, 5, 7, 8, 9, 10, 11):
         mine, rosters, slots, scoring, means = _league(seed, 8)
         every = _full_search(mine, rosters, slots, scoring, means)
-        for per_team in (ft.PER_TEAM, 500):
+        for per_team in (1, 2, ft.PER_TEAM, 5, 500):
             got = ft.generate(mine, rosters, slots, scoring, means, per_team=per_team)
             want = _top(every, per_team)
             assert _seen(got) == _seen(want), (seed, per_team, _seen(got)[:4], _seen(want)[:4])
@@ -153,9 +163,130 @@ def test_the_search_scores_a_fraction_of_the_lineups_it_used_to():
     finally:
         ft.fl.lineup = real
     assert trades, "the league makes no trades, so the count says nothing"
-    # Four a deal before: 4 x 11,025 = 44,100 here. Measured after: 7,457.
+    # Four a deal before: 4 x 11,025 = 44,100 here. Measured on 16 December: 7,457. Since 29 December: none.
     assert calls[0] < deals, f"{calls[0]} lineups scored for {deals} deals"
     assert flagged[0] == 0, f"{flagged[0]} lineups scored with the set lineup's flags on"
+
+
+ODD = (["QB", "QB", "RB", "WR", "WRRB_FLEX", "REC_FLEX", "TE", "BN", "BN", "IR"],
+       ["SUPERFLEX", "FLEX", "FLEX", "REC_FLEX", "IDP_FLEX", "LB", "DST"],
+       ["RB", "RB", "RB"], ["qb", "rb", "wr", "te", "flex"], ["FLEX", "FLEX", "FLEX", "K"])
+
+
+def _odd_league(seed, size):
+    """Whatever a league can send: two men with one name, a man with no position or one nobody starts, a man we have no
+    points for, lower-case seats, a seat nobody can fill, and men under zero."""
+    rng = random.Random(seed)
+    slots = (SHAPES + ODD)[seed % (len(SHAPES) + len(ODD))]
+    scoring = ({}, {"rec": 0.5}, {"rec": 0.0}, {"rec": 0.5, "bonus_rec_te": 0.5, "pass_td": 6})[seed % 4]
+    means = {}
+
+    def team(t):
+        roster = []
+        for i in range(size):
+            pos = rng.choice(["QB", "RB", "RB", "WR", "WR", "TE", "K", "DEF", "LB", "rb", ""])
+            name = f"T{t}P{i}" if rng.random() > 0.1 else f"T{t}P0"
+            if rng.random() > 0.05:
+                v = round(rng.uniform(2, {"QB": 24, "RB": 20, "WR": 20, "TE": 15}.get(pos.upper(), 10)),
+                          rng.choice([0, 1, 2]))
+                if rng.random() < 0.15:
+                    v = round(rng.uniform(-4, -0.1), 1)
+                means[name] = {"position": pos.upper() or "WR", "fp_ppr": v, "_games": rng.choice([1, 6, 13]),
+                               "receptions": round(rng.uniform(0, 6), 1)}
+            roster.append({"player": name, "position": pos, "starting": rng.random() < 0.4})
+        return roster
+
+    return team(0), {"One": team(1), "Two": team(2)}, slots, scoring, means
+
+
+def test_a_total_read_off_a_count_is_the_lineups_own():
+    """Every deal is judged on this number, so it is held on its own: any roster, any seats, to the hundredth."""
+    seen = set()
+    for seed in range(700):
+        mine, _rosters, slots, scoring, means = _odd_league(seed, seed % 15)
+        read, total = ft._seating(slots, scoring, means)
+        got, want = total(sorted(map(read, mine))), fl.lineup(mine, slots, scoring, means)["total"]
+        assert got == round(100 * want), (seed, slots, got, want, mine)
+        seen.add(got)
+    assert len(seen) > 500, f"only {len(seen)} different totals: the rosters are not saying much"
+
+
+def test_the_odd_leagues_trades_are_the_full_searchs_too():
+    compared = 0
+    # Rosters of seven for the number of deals; of four and five, where few men sit out and the best deals differ.
+    for seed, size in [(n, 7) for n in range(36)] + [(n, 4 + n % 2) for n in range(200)]:
+        mine, rosters, slots, scoring, means = _odd_league(seed, size)
+        every = _full_search(mine, rosters, slots, scoring, means)
+        for per_team in (1, 2, ft.PER_TEAM, 5, 500):
+            got = ft.generate(mine, rosters, slots, scoring, means, per_team=per_team)
+            want = _top(every, per_team)
+            assert _seen(got) == _seen(want), (seed, size, per_team, _seen(got)[:4], _seen(want)[:4])
+            compared += len(want)
+    assert compared > 500, f"only {compared} deals compared: the leagues are not making trades"
+
+
+def test_few_deals_are_scored():
+    """Every deal is ruled on, and few need a lineup worked out: the rest cannot reach the three already found."""
+    mine, rosters, slots, scoring, means = _league(3, 24)
+    theirs = rosters["Rival"]
+    deals = (sum(len(list(combinations(mine, k))) for k in (1, 2))
+             * sum(len(list(combinations(theirs, k))) for k in (1, 2)))
+    asked, real = [0], ft._seating
+
+    def counted(*a):
+        read, total = real(*a)
+
+        def one(pairs):
+            asked[0] += 1
+            return total(pairs)
+        return read, one
+
+    ft._seating = counted
+    try:
+        trades = ft.generate(mine, rosters, slots, scoring, means)
+    finally:
+        ft._seating = real
+    assert trades, "the league makes no trades, so the count says nothing"
+    # 44,100 deals. Measured: 7,741 totals, the ones asked once for each bundle among them.
+    assert asked[0] < deals / 4, f"{asked[0]} totals for {deals} deals"
+
+
+def test_the_labels_agree_with_the_numbers_beside_them():
+    """The page prints two gains and the gap to a hundredth, so what it says of them has to be true of those: 14.9 each
+    is even, 10.7 against 6.7 is the 4.0 that reads as a fleece, and a gain of 0.75 is enough."""
+    def said(me, them):
+        d = ft._deal([], [], me, them)
+        return d["my_gain"], d["their_gain"], d["gap"], d["favours"], d["lopsided"], d["both_gain"]
+    assert (100.1 + 14.9) - 100.1 != 14.9, "the sum this is about no longer leaves dust"
+    assert said((100.1 + 14.9) - 100.1, 14.9) == (14.9, 14.9, 0.0, "even", False, True)
+    assert 10.7 - 6.7 < 4.0
+    assert said(10.7, 6.7) == (10.7, 6.7, 4.0, "me", True, True) and ft.LOPSIDED == 4.0
+    assert said(6.7, 10.69) == (6.7, 10.69, 3.99, "them", False, True)
+    assert said(0.7499999999, 5) == (0.75, 5, 4.25, "them", True, True) and ft.MIN_GAIN == 0.75
+    assert said(0.74, 5)[-1] is False
+
+
+def test_a_search_out_of_time_names_the_teams_it_did_not_reach():
+    mine, rosters, slots, scoring, means = _league(8, 8)
+    many = {name: rosters["Rival"] for name in ("Ann", "Bo", "Cy", "Di")}
+    whole = ft.generate(mine, many, slots, scoring, means)
+    assert whole.unsearched == [] and {t["with"] for t in whole} == set(many)
+    assert "no trades were tried" not in ft.summary(whole)["acceptance_note"]
+    clock, real = iter([0.0, 0.1, ft.SEARCH_SECONDS, ft.SEARCH_SECONDS + .01, ft.SEARCH_SECONDS + .02]), ft.time
+    ft.time = SimpleNamespace(thread_time=lambda: next(clock))
+    try:
+        some = ft.generate(mine, many, slots, scoring, means)
+    finally:
+        ft.time = real
+    assert {t["with"] for t in some} == {"Ann", "Bo"} and some.unsearched == ["Cy", "Di"], some.unsearched
+    assert [t for t in whole if t["with"] in ("Ann", "Bo")] == list(some), "the teams reached keep their trades"
+    said = ft.summary(some)["acceptance_note"]
+    assert said.endswith("so no trades were tried with Cy and Di this time."), said[-120:]
+    some.unsearched = ["Cy"]
+    assert ft.summary(some)["acceptance_note"].endswith("tried with Cy this time.")
+    some.unsearched = ["Bo", "Cy", "Di"]
+    assert ft.summary(some)["acceptance_note"].endswith("tried with Bo, Cy and Di this time.")
+    assert ft.summary([]) and "tried with" not in ft.summary([])["acceptance_note"], "a plain list says nothing of it"
 
 
 if __name__ == "__main__":

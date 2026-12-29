@@ -117,7 +117,19 @@ def per_game(conn, season: int, markets=None, *, strict: bool = False) -> dict:
 
     ``strict`` lets a failed read raise instead of answering ``{}`` (or
     without the teams), for `season_means`, which must never keep one.
+
+    KEPT UNTIL THE SEASON'S LOGS CHANGE (2026-12-29). A league desk asked
+    for these on every open, two reads over the whole log table for numbers
+    that move only when a game is ingested (`season_means` measured the pair
+    of seasons at 2.5 seconds on the box). A failed read is never kept.
     """
+    if markets is None and not strict:
+        from . import logcache
+        try:
+            return logcache.memo(conn, "fantasy_per_game", "nfl", (int(season),),
+                                 lambda: per_game(conn, season, strict=True), code=__file__)
+        except Exception:                                     # noqa: BLE001
+            pass                 # read below, without strict: the answer this has always given
     markets = tuple(markets or (["fp_ppr"] + list(SCORING_MARKET.values())))
     q = ("SELECT player, position, market, COUNT(*) n, AVG(value) a, "
          "AVG(value*value) aa "

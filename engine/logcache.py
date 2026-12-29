@@ -72,6 +72,7 @@ import hashlib
 import json
 import os
 import pickle
+import threading
 import time
 
 #: Bumped when a cached result's shape (or its key's) changes, so an old
@@ -251,7 +252,7 @@ def _note(path: str, entry: dict) -> None:
     note must never cost the read it describes. But a missing note reads on
     the heartbeat like a read that never ran, so the first failure in a
     process says so in the build's log, which no quiet build prints."""
-    tmp = f"{path}.{os.getpid()}.note"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.note"
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(tmp, "w") as fh:
@@ -315,7 +316,7 @@ def memo(conn, name: str, sport: str, seasons, compute, code=None, force: bool |
     value = compute()
     note.update(kept=False, why=why, read_s=round(clock() - t2, 2))
     t3 = clock()
-    tmp = f"{path}.{os.getpid()}.tmp"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"   # the app keeps reads from several threads at once
     try:
         blob = pickle.dumps({"key": key, "value": value}, protocol=pickle.HIGHEST_PROTOCOL)
         if len(blob) > MAX_MB * 1e6:
