@@ -308,6 +308,7 @@ i.rc-bk-seed { font-style: normal; }
 /* Who is not known yet is said in words; they wrap rather than lose their end. */
 .rc-bk-tbd b { color: var(--text-mute); font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); white-space: normal; }
 .rc-bk-tbd small { line-height: var(--lh-tight); white-space: normal; }
+.rc-bk-tbd b, .rc-champ b { text-wrap: balance; }                /* "Winner of" over "2 v 3", never a "3" on its own */
 .rc-bk-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--fill-tone-2); }
 /* A team you follow, lit wherever the bracket draws it. */
 .rc-bk-mine {

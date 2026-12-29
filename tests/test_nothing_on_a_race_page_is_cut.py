@@ -24,6 +24,8 @@ by the same reading of 320 pages: on an iPad the NFL's divisions printed four
 clubs with a tie as "2-2-15-4-1", and the NBA's bracket "EAST FINALSBEST OF
 SEVEN"; on a folding phone the NBA's race was headed "PLAY-INCONF". A space is 3
 to 4 pixels at these sizes: nothing in two cells of a line stands closer.
+Nor does a side still open end in one letter on a line of its own: on a small
+phone the NBA Cup's semifinal waited for the "Winner of 2 v" over a "3".
 
     python3 tests/test_nothing_on_a_race_page_is_cut.py
     QB_BROWSER_TESTS=1 python3 tests/test_nothing_on_a_race_page_is_cut.py
@@ -128,6 +130,7 @@ CUT = r"""() => {
       if (/hidden|clip/.test(s.overflowX) && s.display !== 'inline' && e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1) why = `${e.scrollWidth} in ${e.clientWidth}`; }
     if (!why && pieces > 1 && getComputedStyle(p).whiteSpace === 'nowrap') why = 'under a pixel';
     if (!why && pieces > 1 && !/[\s\u00ad]/.test(word) && word.length > 3) why = 'broken in two';       // "Divi-sional" is broken at its own hyphen
+    if (!why && pieces > 1 && p.closest('.rc-bk') && lines[pieces - 1].width < 12) why = 'its last letter on a line of its own';
     if (why) out.push(`${word}: ${why} (${p.className || p.parentElement.className})`);
   }
   const thin = [...host.querySelectorAll('.rc-who > .team-mark-wrap')].filter((m) => !gone(m) && Math.abs(m.getBoundingClientRect().width - parseFloat(getComputedStyle(m).height)) > 1)

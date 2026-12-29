@@ -1346,10 +1346,12 @@ function cupBracketHTML(d) {
   const b = d.bracket || {};
   const confs = b.conferences || {};
   if (!confs.East || !confs.West) return "";
-  const nm = (t) => ((d.names || {})[t]) || t;
-  const champ = b.champion;
-  const where = (g) => (g.site === "home" ? (g.home && g.away ? `at ${nm(g.home)}` : "at the better seed") : `in ${g.site}`);
-  const game = (g, tbd) => rcKoGame("nba", d, g, tbd, nm, g ? where(g) : "");
+  // A club by the name the rest of the page has for it, so it fits its tile on a phone too, and its seed beside it in
+  // every round it reaches (the engine gives a semifinal's once both its clubs are known, and the final's never).
+  const nm = (t) => teamNameIn("nba", t), champ = b.champion;
+  const seed = Object.fromEntries(["East", "West"].flatMap((c) => (confs[c].seeds || []).map((s) => [s.team, s.seed])));
+  const where = (g) => (g.site === "home" ? (g.home && g.away ? `at the ${nm(g.home)}` : "at the better seed") : `in ${g.site}`);
+  const game = (g, tbd) => rcKoGame("nba", d, g && { ...g, home_seed: seed[g.home], away_seed: seed[g.away] }, tbd, nm, g ? where(g) : "");
   // Each conference's side: its two quarterfinals (1 v 4, 2 v 3) feeding its semifinal; the West mirrors the
   // East across the final where there is room (race.css .rc-bk-mirror).
   const half = (c) => `<section class="rc-bk-conf rc-bk-${c === "East" ? "l" : "r"}" aria-label="The ${c}">
@@ -1362,7 +1364,7 @@ function cupBracketHTML(d) {
       <span class="sub">— ${b.set
         ? "the eight, the quarterfinals at the higher seed, each semifinal at the better seed’s arena, the final in Indianapolis."
         : "each conference’s group winners seeded by record, its wild card fourth; the quarterfinals at the higher seed."}</span></div>
-    ${champ ? `<div class="rc-card rc-champ">${rcCupSVG()}${teamMarkIn("nba", champ, 34)}<b>${escapeHtml(nm(champ))} win the NBA Cup</b></div>` : ""}
+    ${champ ? `<div class="rc-card rc-champ">${rcCupSVG()}${teamMarkIn("nba", champ, 34)}<b>${escapeHtml((d.names || {})[champ] || nm(champ))} win the NBA Cup</b></div>` : ""}
     <div class="rc-bk-wrap rc-stage"><div class="rc-bk rc-bk-ko">${half("East")}
       <section class="rc-bk-c" aria-label="The final"><div class="rc-bk-k">The final</div>${rcBkRoundsHTML("nba",
         [{ title: "Championship", groups: [[{ ...game(b.final, ["East champion", "West champion"]), cup: true }]] }])}</section>
