@@ -107,6 +107,23 @@ def is_cloudflare(addr: str) -> bool:
     return any(ip in net for net in nets)
 
 
+def household(addr: str) -> str:
+    """One caller for one line: an IPv6 address as the first of its /64.
+
+    An internet provider gives a home, a phone or a rented server a /64 or
+    more, so one caller has 2**64 IPv6 addresses to speak from and every
+    count kept by address starts again at each (29 December 2026). IPv4,
+    this machine and anything that is not an address come back as they are.
+    """
+    try:
+        ip = ipaddress.ip_address(str(addr or "").strip())
+    except ValueError:
+        return addr
+    if ip.version != 6 or ip.ipv4_mapped or not ip.is_global:
+        return addr
+    return str(ipaddress.ip_network((ip, 64), strict=False).network_address)
+
+
 def visitor(header_value: str) -> str:
     """The address in `CF-Connecting-IP`, if it can be one.
 
@@ -130,7 +147,7 @@ def visitor(header_value: str) -> str:
         return ""
     # is_global is false for loopback, link-local, RFC1918, multicast and
     # the documentation ranges — every category a visitor cannot be.
-    return raw if ip.is_global else ""
+    return household(raw) if ip.is_global else ""
 
 
 def describe() -> dict:

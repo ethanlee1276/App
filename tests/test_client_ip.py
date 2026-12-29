@@ -279,8 +279,23 @@ def test_an_address_a_visitor_cannot_have_is_refused():
                 "169.254.1.1", "203.0.113.5", "2001:db8::1", "100.64.0.1",
                 "", "   ", "not-an-ip"):
         assert cfips.visitor(bad) == "", "accepted %r as a visitor" % bad
-    for good in (VISITOR, VISITOR_2, IMPOSTOR, "2606:4700::1111"):
+    for good in (VISITOR, VISITOR_2, IMPOSTOR):
         assert cfips.visitor(good) == good
+    assert cfips.visitor("2606:4700::1111") == "2606:4700::"
+
+
+def test_one_home_is_one_caller_however_many_addresses_it_has():
+    """29 December 2026: a home has a /64 of IPv6 to speak from, and each
+    address of it was counted as a caller of its own."""
+    home = {cfips.visitor("2600:1700:abcd:12::%x" % i) for i in range(1, 401)}
+    assert home == {"2600:1700:abcd:12::"}, "%d callers for one home" % len(home)
+    assert cfips.visitor("2600:1700:abcd:13::1") not in home, "next door is somebody else"
+    # Nothing else moves: IPv4 whole, this machine still this machine.
+    for same in (VISITOR, "127.0.0.1", "::1", "::ffff:127.0.0.1", "fd00::5", "", "not-an-ip"):
+        assert cfips.household(same) == same, same
+    # The security log's own mask reads the same network either way.
+    from engine import seclog
+    assert seclog.mask_ip("2600:1700:abcd:12::9") == seclog.mask_ip("2600:1700:abcd:12::")
 
 
 def test_the_local_only_guard_still_needs_a_real_local_request():
