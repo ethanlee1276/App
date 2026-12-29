@@ -6024,7 +6024,7 @@ body.has-deck #rail-live { display: none; }
 .rec-row.tall { padding: 10px 14px; }
 .rec-row.tight { gap: 8px; padding: 4px 0; border-bottom: 0; border-top: var(--hairline) solid var(--border-soft); }
 .rec-row.flush { padding-left: 0; padding-right: 0; }
-.rec-row.dim { opacity: .75; }
+.rec-row.dim { opacity: .95; }
 .rec-row.mute { color: var(--text-mute); font-size: var(--fs-xs); }
 /* …and the data rows on every other page share it: the Predict board,
    the injury watch, the UFC edge rows, the live tracker's rows, the
@@ -9358,7 +9358,7 @@ body.two-pane .pane-list #quick-tools .qt-t .k, body.two-pane .pane-list #quick-
 .lv-done { border-top: var(--hairline) solid var(--border-soft); }
 .lv-done > summary { cursor: pointer; padding: 10px 14px; font-size: var(--fs-sm);
   color: var(--text-mute); list-style-position: inside; }
-.lv-done-note { margin-left: 8px; font-size: var(--fs-xs); opacity: .8; }
+.lv-done-note { margin-left: 8px; font-size: var(--fs-xs); opacity: .95; }
 .lv-done[open] > summary { color: var(--text); }
 
 /* The board guide, folded (boardGuide): one line — what the board is

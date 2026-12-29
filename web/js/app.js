@@ -4432,7 +4432,7 @@ async function renderPickOfTheDay() {
     line.innerHTML = `${escapeHtml(league)} Picks of the Day: <b>${r.wins}-${r.losses}${
       r.pushes ? `-${r.pushes}` : ""}</b> · ${units >= 0 ? "+" : MINUS}${
       Math.abs(units).toFixed(2)}u · ${Math.round((r.win_rate || 0) * 100)}% hit rate
-      <span style="opacity:.8">(${r.settled} settled${r.open ? `, ${r.open} riding` : ""})</span>`;
+      <span style="opacity:.95">(${r.settled} settled${r.open ? `, ${r.open} riding` : ""})</span>`;
     const sd = (((rec || {}).potd_days || {}).by_sport || {})[state.sport];
     if (sd && sd.slates) line.innerHTML += ` · a pick on ${sd.picked} of the last ${plural(sd.slates, "slate")}`;
   } catch (e) {} };
@@ -6187,8 +6187,8 @@ function oddsClockHTML() {
     const t = tzTime(d);
     const days = Math.round((midnight(Date.now()) - midnight(ts * 1000)) / 864e5);
     if (days <= 0) return t;
-    if (days === 1) return `${t} <span style="opacity:.8">yesterday</span>`;
-    return `${t} <span style="opacity:.8">on ${d.toLocaleDateString(undefined,
+    if (days === 1) return `${t} <span style="opacity:.95">yesterday</span>`;
+    return `${t} <span style="opacity:.95">on ${d.toLocaleDateString(undefined,
       tzOpts({ month: "short", day: "numeric" }))}</span>`;
   };
   const opens = os.window_opens_at ? os.window_opens_at * 1000 : 0;
@@ -6873,7 +6873,7 @@ function renderLivePicks() {
     return `
       <span style="display:block;margin-top:5px;font-size:var(--fs-xs);color:var(--text-mute)">
         <b style="color:${tone};font-size:var(--fs-sm)">${pct}%</b> to cash from here
-        · <span style="opacity:.85">${src}</span></span>`;
+        · <span style="opacity:.95">${src}</span></span>`;
   };
   /* Where the market has moved, for the two bets that carry a line.
 
@@ -6909,7 +6909,7 @@ function renderLivePicks() {
     return `
       <span style="display:block;margin-top:5px;font-size:var(--fs-xs);color:var(--text-mute)">
         market now <b style="color:${better ? "var(--good)" : "var(--bad)"}">${theirs}</b>
-        · you have ${mine} · <span style="opacity:.85">live line, no forecast</span></span>`;
+        · you have ${mine} · <span style="opacity:.95">live line, no forecast</span></span>`;
   };
   /* TWO PANELS, NOT ONE LIST. Ethan, 2026-09-05: "the most likley bets
      should also show in the live page, we need to have two seperate
@@ -11199,8 +11199,8 @@ function likelyMarketFunnel(kinds) {
       <b style="min-width:120px">${escapeHtml(label)}</b>
       <span style="font-variant-numeric:tabular-nums">${m.offered || 0} offered ·
         ${priced ? `${m.priced || 0} priced · ` : ""}${m.shown || 0} shown</span>
-      ${why(m) ? `<span style="opacity:.7">${why(m)}</span>` : ""}
-      ${rungs(m) ? `<span style="opacity:.7">${rungs(m)}</span>` : ""}</div>`;
+      ${why(m) ? `<span style="opacity:.95">${why(m)}</span>` : ""}
+      ${rungs(m) ? `<span style="opacity:.95">${rungs(m)}</span>` : ""}</div>`;
   const rows = keys.map((mk) => line(marketWord(mk), ms[mk] || {}, true));
   /* THE OTHER TWO KINDS ON THE SAME LEDGER (Ethan, 2026-09-15, on the
      MLB board: "There is no money lines or pitchers props or game
@@ -14345,7 +14345,7 @@ function renderTrending() {
       // contradict the Recommended page.
       tag: (r) => passesFilters(r)
         ? `<span style="color:var(--good)">${icon('check')} recommended</span>`
-        : `<span style="opacity:.55">pass — didn’t clear the gates</span>` },
+        : `<span style="opacity:.95">pass — didn’t clear the gates</span>` },
   ];
   const host = document.getElementById("trending-board");
   // v5: a quiet board is one slate, not three boxes each saying "No
@@ -22933,8 +22933,8 @@ function whyCalcDevig() {
   const row = (name, f, note) => `<tr>
     <td style="padding:6px 10px"><strong>${name}</strong>
       <span style="display:block;font-size:.78em;color:var(--text-mute)">${note}</span></td>
-    <td style="padding:6px 10px;text-align:right">${(f[0] * 100).toFixed(1)}% <span style="opacity:.6">(${american(probToAm(f[0]))})</span></td>
-    <td style="padding:6px 10px;text-align:right">${(f[1] * 100).toFixed(1)}% <span style="opacity:.6">(${american(probToAm(f[1]))})</span></td>
+    <td style="padding:6px 10px;text-align:right">${(f[0] * 100).toFixed(1)}% <span style="opacity:.95">(${american(probToAm(f[0]))})</span></td>
+    <td style="padding:6px 10px;text-align:right">${(f[1] * 100).toFixed(1)}% <span style="opacity:.95">(${american(probToAm(f[1]))})</span></td>
   </tr>`;
   const bench = hold <= 0 ? "an ARBITRAGE — the books disagree enough to lock a margin"
     : hold <= 0.02 ? "a low-hold market — cheap to bet, hard to find"
