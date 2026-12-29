@@ -26,16 +26,21 @@ import datetime as dt
 import gzip
 import json
 import os
+import random
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 WEB = ROOT / "web"
 
-#: page: (kb, drawn). Measured 29 December 2026, the same on two runs in a row.
+#: page: (kb, drawn). Measured 29 December 2026, the same on two runs in a row. The Record's is of a made-up season since the
+#: evening of that day: it was measured empty before (457, 826), and the full run, whose folder holds a real record, read
+#: 805 and 4,645. Of those 805, 327 were the chart library, which now waits for its chart
+#: (test_the_chart_library_waits_for_a_chart.py).
 TODAY = {"likely": (463, 3689), "bestparlays": (531, 13366), "reportpicks": (535, 2126), "live": (459, 880), "edge": (461, 856),
-         "record": (457, 826), "fantasy": (551, 920), "crypto": (541, 837)}
+         "record": (478, 1798), "fantasy": (551, 920), "crypto": (541, 837)}
 #: One visit from Most Likely on through these: elements read again on each change. The parlay page dresses its own 12,000.
 WALK = {"bestparlays": 24331, "reportpicks": 1509, "edge": 382, "live": 179, "edge again": 214, "bestparlays again": 25334,
         "likely again": 3036}
@@ -81,6 +86,40 @@ def _board():
     return out
 
 
+def _record():
+    """A made-up season for the Record: forty days of five leagues' picks and parlays through the journal's own export, so
+    its page is weighed as a reader sees it. Half a second to make."""
+    from engine import ledger, parlayledger
+    rng, today, n = random.Random(29), dt.date.today(), 0
+    conn = ledger.connect(":memory:")
+    parlayledger.ensure_schema(conn)
+    for back in range(1, 41):
+        day = (today - dt.timedelta(days=back)).isoformat()
+        for sport in ("nfl", "nba", "nhl", "cfb", "cbb"):
+            for cat, stake in (("main", 1), ("likely", 0), ("report", 1), ("overunder", 0), ("potd", 1)):
+                for _ in range(1 if cat == "potd" else 2):
+                    n, won = n + 1, rng.random() < .56
+                    conn.execute("INSERT INTO bets (ts,sport,date,game_day,player,market,side,line,odds,book,hit_prob,stake_units,"
+                                 "stake_dollars,status,category,pnl_units) VALUES (?,?,?,?,?,?,?,4.5,-120,'FanDuel',.57,?,?,?,?,?)",
+                                 (f"{day} 12:00:00", sport, day, day, f"Player {n % 90}", ("reb", "ast", "pts")[n % 3],
+                                  "OVER" if n % 2 else "UNDER", stake, 10.0 * stake, "won" if won else "lost", cat,
+                                  (.83 if won else -1.0) * stake))
+            for kind, legs in (("game_two", 2), ("game_three", 3), ("game_td", 2)):
+                won = rng.random() < .35
+                cur = conn.execute("INSERT INTO parlays (ts,sport,date,legs_key,parlay_type,n_legs,grade,source,status,assumed_dec,"
+                                   "modeled_joint,pnl_units,notional_units,stake_units,at_start) VALUES (?,?,?,?,?,?,'AAA@BBB',?,?,2.9,"
+                                   ".38,?,1.0,0,1)", (f"{day} 12:00:00", sport, day, f"{sport}{day}{kind}", kind, legs, kind,
+                                                      "won" if won else "lost", 1.9 if won else -1.0))
+                for k in range(legs):
+                    conn.execute("INSERT INTO parlay_legs (parlay_id,leg_no,player,market,side,line,odds,p_final,status) VALUES "
+                                 "(?,?,?,'reb','OVER',4.5,-150,.62,?)", (cur.lastrowid, k + 1, f"Player {(n + k) % 90}",
+                                                                        "won" if won or k else "lost"))
+    conn.commit()
+    with tempfile.TemporaryDirectory() as tmp:
+        ledger.export_json(conn, Path(tmp) / "record.json")
+        return {f"data/{name}": (Path(tmp) / name).read_text() for name in ("record.json", "record_head.json")}
+
+
 def _kb(files):
     from engine import shrink
     n = 0
@@ -100,7 +139,7 @@ def _measure():
         print("      (skipped: no Playwright)")
         return None
     import rendercheck
-    body = json.dumps(_board())
+    body, data = json.dumps(_board()), _record()
     srv, port = rendercheck._serve()
     local, got, walk = f"http://127.0.0.1:{port}/", {}, {}
     try:
@@ -126,6 +165,12 @@ def _measure():
                         return route.fulfill(status=200, content_type="application/json", body=body)
                     if "billing/status" in rel:
                         return route.fulfill(status=200, content_type="application/json", body='{"billing": false, "entitled": true}')
+                    # Every other file and answer is this test's own or missing, never what lies in the checkout: the full
+                    # run keeps a real record in web/data, and on 29 December the Record weighed 805 KB there and 459 alone.
+                    if rel in data:
+                        return route.fulfill(status=200, content_type="application/json", body=data[rel])
+                    if rel.startswith(("data/", "api/")):
+                        return route.fulfill(status=404, content_type="application/json", body="{}")
                     return route.continue_()
 
                 page.route("**/*", serve)

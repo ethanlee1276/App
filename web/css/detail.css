@@ -198,6 +198,9 @@
 .gp-sim-gauge:not([data-echarted]) { display: none; }
 .gp-sim-gauge { height: 150px; min-width: 0; }
 .gp-sim-hist[data-echarted] { display: block; height: 170px; padding: 0; }
+/* While the chart library is on its way (visuals.js mountEChartsPanels) the two charts' room is held. */
+.gp-sim-viz[data-chart-room="held"] .gp-sim-gauge { display: block; }
+.gp-sim-viz[data-chart-room="held"] .gp-sim-hist { min-height: 170px; }
 @media (max-width: 700px) {
   .gp-sim-viz { grid-template-columns: 1fr; }
   .gp-sim-gauge { height: 130px; }

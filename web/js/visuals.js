@@ -2467,6 +2467,32 @@ function loadECharts() {
   return _echartsLoading;
 }
 
+/* THE LIBRARY COMES WHEN A CHART IS NEAR (29 December 2026). It is 327 KB on the wire and a megabyte for the phone to
+   read. The Record asked for it on opening, for a chart in a room nobody had opened: 327 of the page's 805 KB. A game's
+   page asked 0.2 s in, beside its own code and its board, for two charts under the whole report. So a chart in a hidden
+   room asks for nothing (the tap that opens the room asks again, below), and one far down waits until the reader is a
+   screen and a half away. Once the library is in, nothing waits. */
+const CHART_NEAR = "1200px 0px";
+/* Where a chart will stand: its own box, or its parent's while the page's sheet keeps an undrawn one out of the way (the
+   dial of a game's replay). None in a room that is not open. */
+function chartBox(el) {
+  const up = el.parentElement;
+  return el.clientWidth ? el : up && up.clientWidth ? up : null;
+}
+function chartsNear(nodes) {
+  const boxes = nodes.map(chartBox).filter(Boolean);
+  if (!boxes.length) return Promise.resolve([]);
+  if (window.echarts || !window.IntersectionObserver) return Promise.resolve(nodes);
+  return new Promise((go) => {
+    const io = new IntersectionObserver((seen) => {
+      if (!seen.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      go(nodes);
+    }, { rootMargin: CHART_NEAR });
+    boxes.forEach((el) => io.observe(el));
+  });
+}
+
 const _echartsLive = [];
 // Guarded: the test harness executes this file in bare Node with a
 // stubbed document and NO window (see the scroll listener below).
@@ -2478,12 +2504,17 @@ if (typeof window !== "undefined" && window.addEventListener) {
 
 async function mountEChartsPanels(root) {
   const host = root || document;
-  const nodes = [...host.querySelectorAll(
+  const nodes = await chartsNear([...host.querySelectorAll(
     "[data-echart-gauge],[data-echart-hist],[data-echart-radar],"
     + "[data-echart-tape]")]
-    .filter((el) => !el.dataset.echarted);
+    .filter((el) => !el.dataset.echarted));
   if (!nodes.length) return;
+  // The replay's two charts are taller than what stands there without the library: their room is held while it comes, so
+  // opening the fold doesn't push the bars down a second later, and given back if it never does.
+  const held = [...new Set(nodes.map((el) => el.closest("[data-chart-room]")).filter(Boolean))];
+  held.forEach((el) => { el.dataset.chartRoom = "held"; });
   const ec = await loadECharts();
+  held.forEach((el) => { el.dataset.chartRoom = ""; });
   if (!ec) return;
   const css = getComputedStyle(document.documentElement);
   const tok = (n) => (css.getPropertyValue(n) || "").trim();
@@ -2498,7 +2529,7 @@ async function mountEChartsPanels(root) {
     const kind = el.hasAttribute("data-echart-gauge") ? "gauge"
       : el.hasAttribute("data-echart-radar") ? "radar"
       : el.hasAttribute("data-echart-tape") ? "tape" : "hist";
-    if (!el.clientWidth) continue;     // hidden room — retried on tab switch
+    if (!chartBox(el)) continue;       // hidden room — retried on tab switch
     try {
       cfg = JSON.parse(el.getAttribute(`data-echart-${kind}`));
     } catch (e) { continue; }
@@ -2676,9 +2707,9 @@ async function mountEChartsPanels(root) {
    is missing; colors come from the live tokens. */
 async function mountEChartsAnalytics(root) {
   const host = root || document;
-  const nodes = [...host.querySelectorAll(
+  const nodes = await chartsNear([...host.querySelectorAll(
     "[data-echart-reliability],[data-echart-dumbbell]")]
-    .filter((el) => !el.dataset.echarted);
+    .filter((el) => !el.dataset.echarted));
   if (!nodes.length) return;
   const ec = await loadECharts();
   if (!ec) return;
@@ -2827,6 +2858,14 @@ document.addEventListener("click", (e) => {
     try { mountEChartsPanels(); mountEChartsAnalytics(); } catch (err) {}
   }, 60);
 });
+/* …and the moment a fold is opened (29 December 2026): a game's replay stands inside the report's folded "How the game
+   could go", and its two charts were never drawn there. A toggle does not bubble, so it is caught on its way down. */
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!d || !d.open || !d.querySelector("[data-echart-gauge],[data-echart-hist],[data-echart-radar],[data-echart-reliability]")) return;
+  mountEChartsPanels(d);
+  mountEChartsAnalytics(d);
+}, true);
 
 
 /* ---------------- Live ticks: the numbers say when they moved ---------

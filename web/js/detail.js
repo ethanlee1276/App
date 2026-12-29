@@ -2570,7 +2570,7 @@ function renderGamePage() {
         <span><b>${share(sim.one_score)}</b> one-score game</span>
         <span><b>${share(sim.blowout)}</b> decided by 14+</span>
       </div>
-      <div class="gp-sim-viz">
+      <div class="gp-sim-viz" data-chart-room>
         <div class="gp-sim-gauge" data-echart-gauge="${escapeAttr(JSON.stringify({
           value: sim.p_home_win || 0,
           title: `${g.home} win share`,
@@ -2904,8 +2904,10 @@ function renderGamePage() {
   host.querySelectorAll(".cards").forEach(revealChildren);
   loadExtras().then((X) => X && X.gameLab(document.getElementById("gp-lab"), state.sport, g));
   // The replay panel's gauge + histogram upgrade in place when the
-  // vendored ECharts loads; the div bars above stay as the fallback.
-  if (typeof mountEChartsPanels === "function") mountEChartsPanels(host);
+  // vendored ECharts loads; the div bars above stay as the fallback. Not while the report is still on its way: until it is
+  // in, what stands under it is a screen from the top, and the library would come for charts nobody is near (visuals.js
+  // chartsNear). The report's arrival draws this page again.
+  if (typeof mountEChartsPanels === "function" && !host.querySelector("#gp-sec-report > .loading")) mountEChartsPanels(host);
 }
 
 /* The game page's two-team table. Drawn from the cache when the league's
