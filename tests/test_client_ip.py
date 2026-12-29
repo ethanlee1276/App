@@ -269,6 +269,23 @@ def test_a_direct_caller_cannot_claim_to_be_local():
         os.unlink(cf)
 
 
+def test_an_ipv6_home_with_no_proxy_in_front_is_one_caller_too():
+    """The same count whether or not a proxy is in front: two addresses of
+    one home are one caller, the next home is another, IPv4 is itself."""
+    import server
+    os.environ[cfips.ENV_PATH] = "/nonexistent/cf.txt"
+    cfips._CACHE["key"] = None
+
+    def who(addr):
+        h = server.Handler.__new__(server.Handler)
+        h.client_address, h.headers = ("127.0.0.1", 1), {"X-Forwarded-For": addr}
+        return h._client_ip()
+    assert who("2600:1700:aa:1::5") == who("2600:1700:aa:1:9::7")
+    assert who("2600:1700:aa:1::5") != who("2600:1700:aa:2::5")
+    for same in (VISITOR, "127.0.0.1", "::1", "not an address"):
+        assert who(same) == same, same
+
+
 def test_an_address_a_visitor_cannot_have_is_refused():
     """Found by this file on the first run after the header was wired up:
     `CF-Connecting-IP: 127.0.0.1` made `_local_only` true, which is the

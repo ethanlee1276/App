@@ -3501,6 +3501,8 @@ class Handler(BaseHTTPRequestHandler):
                 real = cfips.visitor(self.headers.get("CF-Connecting-IP"))
                 if real:
                     return real
+            # A caller with no proxy in front: one home, one count too.
+            return cfips.household(edge)
         except Exception:                                    # noqa: BLE001
             # Identifying the caller must never be the thing that fails a
             # request. Worst case we are back to the edge address, which
