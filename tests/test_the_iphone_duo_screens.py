@@ -118,7 +118,7 @@ def test_the_script_treats_the_open_screen_as_the_desktop():
     body = APP[at:APP.index("\n}\n", at)]
     assert 'closeMobileMenu("the screen opened")' in body
     assert "moreSheetOpen(false)" in body
-    assert 'root.style.scrollBehavior = "auto";' in body, "a jump: the page scrolls smoothly by its stylesheet"
+    assert "const jump = (dy) => window.scrollBy(0, dy);" in body, "a jump: the root never glides by itself (styles.css, html)"
     assert "Math.abs(width - was) / was < 0.2" in body, "a toolbar sliding is not a fold"
 
 

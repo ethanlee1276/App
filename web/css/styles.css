@@ -606,7 +606,8 @@
 .nav-btn:focus-visible, .sport-btn:focus-visible { outline-offset: 4px; }
 
 html {
-  scroll-behavior: smooth;
+  /* No scroll-behavior here: with "smooth" every scroll of ours that only puts the page back where it was (a sheet
+     closing, a list opened again) slid there from the top. A jump that should glide says so itself. */
   /* iOS Safari "text autosizing": it inflates font sizes inside blocks it
      judges wide relative to the viewport, and RE-RUNS that judgement on
      every DOM change — so switching sports with the menu open visibly
