@@ -95,6 +95,9 @@
   border: var(--hairline) solid var(--fd-line); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-lg);
   line-height: var(--lh-snug); resize: none; overflow: hidden; }
 .fd-comp-fake { display: flex; align-items: center; color: var(--text-mute); text-decoration: none; }
+/* A visitor's box is a link, and the row's own rule for links (the face beside it) kept it from shrinking: on a 390 px
+   phone it was 399 px wide, off the card and off the screen. */
+.fd-comp-row > .fd-comp-fake { flex: 1; }
 .fd-comp-in::placeholder { color: var(--text-mute); }
 /* An empty box shows its prompt on one line, cut with an ellipsis, rather
    than a second line the one-row box would clip. Typing lifts it. */
@@ -114,6 +117,9 @@
   cursor: pointer; text-decoration: none; white-space: nowrap; box-shadow: var(--glow); }
 .fd-send:disabled { opacity: .6; cursor: progress; }
 .fd-comp.locked-out .fd-send { font-size: var(--fs-md); }
+/* The button's words are long for a visitor: it takes a line of its own before it covers Poll and Link. */
+.fd-comp.locked-out .fd-tools { flex: 1 0 auto; }
+@media (max-width: 480px) { .fd-comp.locked-out .fd-send { flex: 1 0 100%; justify-content: center; } }
 
 .fd-pick, .fd-polled, .fd-linked { margin-top: 12px; padding-top: 12px; border-top: var(--hairline) solid var(--fd-line); display: grid; gap: 10px; }
 .fd-pick-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
