@@ -345,7 +345,7 @@ def test_the_three_surfaces_read_the_same_payload():
     lb = APP[APP.index("async function renderLiveBoard() {"):]
     lb = lb[:lb.index("\n}\n")]
     assert lb.index("const games = await fetchAllLive();") \
-        < lb.index("await pressureWarm(games.map((x) => x.sport));")
+        < lb.index("const warm = pressureWarm(games.map((x) => x.sport));")
     assert "${pressurePairHTML(state.sport, g)}" in APP, "the game page"
     ph = _fn("pressureHTML")
     assert 'if (!pr || !pr.ranked) return "";' in ph

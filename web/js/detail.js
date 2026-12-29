@@ -4990,7 +4990,7 @@ function pbpBoardSVG(d, league = "mlb", boardGame = null) {
    screens' gold lines at 85.6-98.7 and 140.4-153.8, 13.1 to 26.6 down)
    and on the wordmark (107.6-132.0 x 22.3-25.3 between them). The faces
    painted sit half a unit inside the lines; the logo they cover is
-   88.1-96.0 x 15.6-23.1. Which render is up is app.js pbpFieldHTML's
+   88.1-96.0 x 15.6-23.1. Which render is up is pbpFieldHTML's
    choice: the newest play's team, else the possession. */
 const PBP_FIELD_BOARD = {
   away: [86.3, 13.8, 98, 26],            // a side screen's face: x0 y0 x1 y1
@@ -7748,6 +7748,61 @@ function pbpParkHTML(d, league, boardGame, hitRow, opts) {
 
 /* MOVED FROM js/app.js (8 December 2026, the first visit's budget): drawn only here. PBP_FIELD and PBP_WIND stay
    in app.js, read by both. */
+/* The stadium photograph: this league's field, with the side that has
+ * the ball on offence.
+ *
+ * FOUR FRAMES, TWO AXES. Ethan, 2026-09-07, after the first pass put an
+ * NFL shield at midfield on college games: "Good catch on the nfl logos.
+ * Here is the correct renders for CFB. Stick with away wearing black and
+ * home wearing white." So the league picks the pair and possession picks
+ * the frame, and the file name says both — a picker that reads one axis
+ * and forgets the other is exactly how the shield got onto a college
+ * card in the first place.
+ *
+ * The league comes from the CALLER, not from `d.league`: the caller is
+ * already routing on it, and a deep file whose own field disagreed with
+ * the page it is drawn on should not quietly change the picture.
+ *
+ * All four frames share one calibration. That is measured, not assumed —
+ * the three anchors fitted on the pro render land on the linemen, the
+ * midfield mark and the goal line of the college ones too (scratch:
+ * cfb_grid.png).
+ *
+ * `live.possession` is the abbreviation of the team with the ball, and
+ * livescore_build only writes it when ESPN's situation block parsed —
+ * so an unknown possession is a real state, not a missing field. With
+ * nothing to go on the home-ball frame draws: it is a DEFAULT, not a
+ * claim about who has the ball, and nothing else on the page reads it. */
+function pbpFieldHTML(d, league, play) {
+  const lv = d.live || {};
+  // THE PICTURE DEPICTS THE PLAY THE CARD IS CAPTIONING, so it follows
+  // that play's team first and the scoreboard's possession second.
+  //
+  // Ethan's Louisville-Ole Miss screenshot, 2026-09-07: the tiles said
+  // POSSESSION LOU — the away side — while the photograph showed white
+  // jerseys on offence, which is the HOME frame. Two sources, and the
+  // one this read was empty. `live.possession` comes from the
+  // scoreboard's `situation` block, which college payloads routinely
+  // omit; the play's `team` comes from the drive it belongs to, resolved
+  // through `_side_key` into the same vocabulary as `home`/`away`, and
+  // it was right on that card.
+  //
+  // Preferring the play is not just a fallback, it is the more correct
+  // reading: the arc, the caption and the tiles all describe one play,
+  // and the field under them should be that play's field.
+  const who = (play && play.team) || lv.possession || "";
+  const away = who && who === d.away;
+  const code = PBP_FOOTBALL.has(league) ? league : "nfl";
+  const stem = `field-${code}-${away ? "away" : "home"}-ball`;
+  return `<picture>
+      <source type="image/webp" srcset="img/field/${stem}@640.webp 640w, img/field/${stem}.webp 1280w"
+        sizes="(max-width: 700px) 100vw, 700px">
+      <img class="pbp-photo" src="img/field/${stem}.jpg"
+        srcset="img/field/${stem}@640.jpg 640w, img/field/${stem}.jpg 1280w"
+        sizes="(max-width: 700px) 100vw, 700px" alt="" decoding="async">
+    </picture>`;
+}
+
 /* How far up the picture a play of `yards` reaches. */
 function pbpFieldY(yards) {
   const d = Math.max(0, Number(yards) || 0);

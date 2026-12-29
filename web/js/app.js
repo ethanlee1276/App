@@ -20486,11 +20486,13 @@ window._stdSet = (label) => { _stdGroup = label; renderStandings(); };
 async function loadStandings(sport) {
   const key = sport || state.sport || "nfl";
   if (_standingsCache[key] !== undefined) return _standingsCache[key];
-  try {
-    const res = await boardFetch(`data/standings_${key}.json`, { cache: "no-cache" });
-    _standingsCache[key] = res.ok ? await res.json() : {};
-  } catch (e) { _standingsCache[key] = {}; }
-  return _standingsCache[key];
+  return oneAsk(`st|${key}`, async () => {
+    try {
+      const res = await boardFetch(`data/standings_${key}.json`, { cache: "no-cache" });
+      _standingsCache[key] = res.ok ? await res.json() : {};
+    } catch (e) { _standingsCache[key] = {}; }
+    return _standingsCache[key];
+  });
 }
 
 /* ============================================================
@@ -28122,11 +28124,15 @@ let _liveFeedState = {};
 const LIVE_READ_MS = 4000;
 const LIVE_IDLE_READ_MS = 30000;
 const LIVE_BOARD_MS = 30000;
+const LIVE_BOARD_WAIT_MS = 400;
 let _liveBoards = {};
 
 async function fetchAllLive() {
   const keep = _liveAll.games.length ? LIVE_READ_MS : LIVE_IDLE_READ_MS;
   if (Date.now() - _liveAll.at < keep) return _liveAll.games;
+  // ONE READ FOR EVERY CALLER (29 December 2026): the tab, its strip and its clock asked at once as it opened, and all
+  // fourteen files came down twice (520 KB where 260 do).
+  return oneAsk("live", async () => {
   const out = [];
   /* THE GAMES THAT HAVE ENDED, kept beside the ones in progress. The
      tracker (`liveTrackerRows`) moves a bet to FINAL off this list; the
@@ -28138,6 +28144,7 @@ async function fetchAllLive() {
      before kickoff. */
   const done = [];
   const all = [];
+  const late = [];
   await Promise.all(Object.entries(LIVE_FEEDS).map(async ([sport, url]) => {
     /* THE SCORES DO NOT WAIT ON THE MODEL BOARD. Not for latency — that
        is the 2026-08-16 fix the note under LIVE_FAST describes — and,
@@ -28160,9 +28167,20 @@ async function fetchAllLive() {
        the thing somebody watching a game came for. */
     let d = {};
     let board = "";
+    // The scoreboard is asked for first, beside the board and not after it (29 December 2026).
+    const quick = fetch(LIVE_FAST[sport], { cache: "no-cache" }).catch(() => null);
     const kept = _liveBoards[sport];
-    if (kept && Date.now() - kept.at < LIVE_BOARD_MS) ({ d, board } = kept);
-    else try {
+    // The league on screen has its board already, read again on its own clock (_loadNow): 205 KB not sent twice.
+    const shown = () => sport === state.sport && state.data && state.data.games && _boardFor === SPORT_META[sport].api;
+    if (shown()) d = state.data;
+    else if (kept && Date.now() - kept.at < LIVE_BOARD_MS) ({ d, board } = kept);
+    /* A SCORE NEVER WAITS FOR THE PRICES (29 December 2026). The seven boards are 260 KB, the seven scoreboards 25:
+       on a slow phone the games came 9.6 seconds in, after the bets below them, and pushed those off the screen. The
+       tab is drawn LIVE_BOARD_WAIT_MS after its scoreboard answers; a board still on its way brings its odds and
+       charts when it lands (`late`). One read before is used as it stands while the next one comes. */
+    else { const ask = oneAsk(`live|${url}`, async () => { let d = {}, board = ""; try {
+      if (sport === state.sport) await quick;
+      if (shown()) { _liveBoards[sport] = { at: Date.now(), d: state.data, board }; return; }
       /* REVALIDATE, NEVER TRUST BLIND, NEVER RE-DOWNLOAD BLIND. This
          fires every 30 seconds on the Live tab for every league's board
          — the MLB file is 8MB — and `no-store` re-downloaded all of it
@@ -28182,6 +28200,12 @@ async function fetchAllLive() {
       // it "unreadable" rather than swallowing it is the whole point.
       board = "unreadable";
       _liveBoards[sport] = { at: Date.now(), d, board };
+    } });
+      if (!kept || Date.now() - kept.at > 10 * LIVE_BOARD_MS) {
+        await Promise.race([ask, quick.then(() => new Promise((ok) => setTimeout(ok, LIVE_BOARD_WAIT_MS)))]);
+        if (_liveBoards[sport] === kept) late.push(ask);
+      }
+      ({ d, board } = _liveBoards[sport] || { d, board });
     }
     try {
       if (sport === "cfb" && d.teams) _cfbTeams = d.teams;
@@ -28201,8 +28225,8 @@ async function fetchAllLive() {
         let feed = { ok: false, note: "", stamp: "", board };
         try {
           // `no-cache`: asked every time, a 304 when it has not moved.
-          const rf = await fetch(LIVE_FAST[sport], { cache: "no-cache" });
-          if (rf.ok) {
+          const rf = await quick;
+          if (rf && rf.ok) {
             const df = await rf.json();
             feed = { ok: true, note: String(df.note || ""),
                      stamp: String(df.generated_at || ""), board };
@@ -28237,7 +28261,9 @@ async function fetchAllLive() {
   }));
   _liveAll = { at: Date.now(), games: out, finals: done };
   _liveAll.all = all;             // every row, any state: the game page's Watch before kickoff
+  if (late.length) Promise.all(late).then(() => { _liveAll.at = 0; if (state.view === "live") whenStill("live", renderLiveBoard); });
   return out;
+  });
 }
 
 /*: A fast scoreboard file older than this is not a quiet afternoon, it
@@ -29008,60 +29034,7 @@ function pbpCalloutBox(L, cw, ch) {
 /* PBP_FIELD, the numbers this note gives, is in js/detail.js since 9 December 2026: only the game page reads it. */
 
 
-/* The stadium photograph: this league's field, with the side that has
- * the ball on offence.
- *
- * FOUR FRAMES, TWO AXES. Ethan, 2026-09-07, after the first pass put an
- * NFL shield at midfield on college games: "Good catch on the nfl logos.
- * Here is the correct renders for CFB. Stick with away wearing black and
- * home wearing white." So the league picks the pair and possession picks
- * the frame, and the file name says both — a picker that reads one axis
- * and forgets the other is exactly how the shield got onto a college
- * card in the first place.
- *
- * The league comes from the CALLER, not from `d.league`: the caller is
- * already routing on it, and a deep file whose own field disagreed with
- * the page it is drawn on should not quietly change the picture.
- *
- * All four frames share one calibration. That is measured, not assumed —
- * the three anchors fitted on the pro render land on the linemen, the
- * midfield mark and the goal line of the college ones too (scratch:
- * cfb_grid.png).
- *
- * `live.possession` is the abbreviation of the team with the ball, and
- * livescore_build only writes it when ESPN's situation block parsed —
- * so an unknown possession is a real state, not a missing field. With
- * nothing to go on the home-ball frame draws: it is a DEFAULT, not a
- * claim about who has the ball, and nothing else on the page reads it. */
-function pbpFieldHTML(d, league, play) {
-  const lv = d.live || {};
-  // THE PICTURE DEPICTS THE PLAY THE CARD IS CAPTIONING, so it follows
-  // that play's team first and the scoreboard's possession second.
-  //
-  // Ethan's Louisville-Ole Miss screenshot, 2026-09-07: the tiles said
-  // POSSESSION LOU — the away side — while the photograph showed white
-  // jerseys on offence, which is the HOME frame. Two sources, and the
-  // one this read was empty. `live.possession` comes from the
-  // scoreboard's `situation` block, which college payloads routinely
-  // omit; the play's `team` comes from the drive it belongs to, resolved
-  // through `_side_key` into the same vocabulary as `home`/`away`, and
-  // it was right on that card.
-  //
-  // Preferring the play is not just a fallback, it is the more correct
-  // reading: the arc, the caption and the tiles all describe one play,
-  // and the field under them should be that play's field.
-  const who = (play && play.team) || lv.possession || "";
-  const away = who && who === d.away;
-  const code = PBP_FOOTBALL.has(league) ? league : "nfl";
-  const stem = `field-${code}-${away ? "away" : "home"}-ball`;
-  return `<picture>
-      <source type="image/webp" srcset="img/field/${stem}@640.webp 640w, img/field/${stem}.webp 1280w"
-        sizes="(max-width: 700px) 100vw, 700px">
-      <img class="pbp-photo" src="img/field/${stem}.jpg"
-        srcset="img/field/${stem}@640.jpg 640w, img/field/${stem}.jpg 1280w"
-        sizes="(max-width: 700px) 100vw, 700px" alt="" decoding="async">
-    </picture>`;
-}
+/* pbpFieldHTML, the stadium photograph, is in js/detail.js since 29 December 2026: only the game page draws it. */
 
 /* THE PLAY, DRAWN ON THE FIELD.
  * ---------------------------------------------------------------------
@@ -29885,7 +29858,11 @@ async function renderLiveBoard() {
      is what promotes them (liveTrackerRows), so they are drawn again
      here, from it, rather than on whichever poll comes next. */
   if (typeof renderLivePicks === "function") renderLivePicks();
-  await pressureWarm(games.map((x) => x.sport));
+  // The tables' one line on a card waits a quarter of a second, not the games for it: they are drawn, and once more
+  // when the tables land.
+  const warm = pressureWarm(games.map((x) => x.sport));
+  if (await Promise.race([warm, new Promise((ok) => setTimeout(ok, 250, 1))]) === 1)
+    warm.then(() => { if (state.view === "live") renderLiveBoard(); });
   const bySport = {};
   games.forEach((x) => { bySport[x.sport] = (bySport[x.sport] || 0) + 1; });
   // Every league with a live feed, at 0 too: with the strip stepped
