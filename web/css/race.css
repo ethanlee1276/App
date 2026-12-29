@@ -210,11 +210,11 @@ i.rc-bk-seed { font-style: normal; }
 .rc-cq, .rc-swing { container-type: inline-size; }
 .rc-cq { container-name: rc-page; }
 @container (min-width: 880px) {
-  .rc-board { grid-template-columns: 40px repeat(var(--lanes, 3), minmax(max-content, 1fr)); gap: 10px; padding: 14px; }
+  .rc-board { grid-template-columns: 40px repeat(var(--lanes, 3), minmax(0, auto)); gap: 10px; padding: 14px; }
   .rc-bd-c { display: contents; }
   .rc-bd-k { grid-column: 1; align-self: center; font-size: var(--fs-lg); }
   .rc-bd-l { grid-column: var(--lane); padding: 9px 12px 12px; }
-  .rc-bd-m { flex-wrap: nowrap; gap: 9px; }
+  .rc-bd-m { gap: 9px; }
   .rc-bd-t { width: 30px; height: 30px; }
   .rc-bd-t > .team-mark-wrap { transform: none; }
 }
@@ -236,7 +236,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-cl-l p + p { margin-top: 3px; }
 .rc-cl-l b { color: var(--text); }
 .rc-cl-l em { font-style: normal; font-weight: 700; }
-.rc-cl-won { color: var(--brand); }
+.rc-cl-won { color: var(--brand-2); }
 .rc-cl-in { color: var(--good); }
 .rc-cl-out { color: var(--bad); }
 .rc-cl-t { color: var(--text); white-space: nowrap; }
@@ -527,6 +527,10 @@ i.rc-bk-seed { font-style: normal; }
   .rc-bk-ko .rc-bk-c .rc-bk-note { order: 4; grid-column: 1 / -1; justify-content: center; }
   .rc-bk-ko.rc-bk-last { grid-template-areas: "l" "r" "c"; gap: 20px; }
 }
+@container (max-width: 799.98px) {
+  .rc-bk-fit .rc-bk-side { column-gap: 6px; padding: 4px 6px; }
+  .rc-bk-fit .rc-bk-col:not(:first-child) { flex-basis: 66px; }
+}
 @container (max-width: 757.98px) {
   .rc-bk-fit .rc-bk-why { display: none; }
   .rc-bk-fit .rc-bk-side { column-gap: 6px; padding: 4px 6px; }
@@ -718,7 +722,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-drow .rc-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Four across a laptop: "Commanders" beside its record, its two smaller ones and its points. */
 @container (max-width: 315.98px) { .rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) 37px 33px 33px 30px; gap: 6px; } .rc-drow .rc-who { gap: 5px; } }
-@container (max-width: 289.98px) { .rc-row.rc-drow { gap: 5px; padding: 6px 8px; } }
+@container (max-width: 289.98px) { .rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) 37px 34px 34px 30px; gap: 5px; padding: 6px 8px; } }
 .rc-first {
   --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--good)) var(--rc-wash, 22%), transparent), transparent 85%);
   background: var(--rc-tile); }

@@ -128,6 +128,7 @@ CUT = r"""() => {
     let why = '';
     for (let e = p; e !== host && !why; e = e.parentElement) { const s = getComputedStyle(e);
       if (/hidden|clip/.test(s.overflowX) && s.display !== 'inline' && e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1) why = `${e.scrollWidth} in ${e.clientWidth}`; }
+    if (!why && lines.some((q) => q.right > innerWidth + .5 || q.left < -.5)) why = 'off the screen';
     if (!why && pieces > 1 && getComputedStyle(p).whiteSpace === 'nowrap') why = 'under a pixel';
     if (!why && pieces > 1 && !/[\s\u00ad]/.test(word) && word.length > 3) why = 'broken in two';       // "Divi-sional" is broken at its own hyphen
     const pair = p.closest('.rc-bk') && /\w+\sv\s\w+/.exec(n.nodeValue);
@@ -147,8 +148,10 @@ CUT = r"""() => {
            names: [...host.querySelectorAll('.rc-bk-nm')].filter((e) => !gone(e)).map((e) => e.textContent) };
 }"""
 
-#: A folding phone's outer screen, a small phone, a phone, two iPads upright, one on its side, two laptops and a desktop.
-WIDTHS = (344, 360, 390, 744, 820, 1180, 1280, 1366, 1440)
+#: A folding phone's outer screen, a small phone, a phone, a window dragged narrow, three iPads upright, one on its side, two
+#: laptops and a desktop. 600 and 834 since 29 December 2026: at 600 two records ran together, at 834 a division leader's own
+#: line lost its last letter.
+WIDTHS = (344, 360, 390, 600, 744, 820, 834, 1180, 1280, 1366, 1440)
 LONGEST = {"nfl": ["WAS", "TB", "ARI", "SEA", "LAC", "MIA", "PIT", "NE", "CAR", "GB", "NYG", "TEN", "JAX", "CLE"],
            "nba": ["MIN", "POR", "CLE", "GSW", "MEM", "WAS", "MIL", "OKC", "PHX", "NOP"],
            "nhl": ["VGK", "TOR", "CBJ", "CAR", "CHI", "NSH", "DET", "TBL", "WSH", "MTL"]}
@@ -192,6 +195,10 @@ def _pages():
     for clubs in football["standings"].values():                            # two of each four have a tie in every record
         for r in clubs[:2]:
             r.update(record="8-6-1", div="2-2-1", conf="5-4-1")
+    for conf in football["today"].values():                                 # "9-4-1 · North leader", the longest line in the bracket
+        for x in conf["seeds"]:
+            if re.search("North|South", str(x.get("why"))):
+                x["record"] = "9-4-1"
     return [("the NFL's race", "nfl", "nfl_race.json", "", football)] + [
         (f"the NFL's playoffs after {k} games", "nfl", "nfl_race.json", "", _tight("nfl", nfl._at(2025, k))) for k in (3, 6, 13)] + [
         ("the NBA's race", "nba", "nba_race.json", "playoffs", _tight("nba", race["nba"])),
@@ -219,7 +226,7 @@ def _drawn():
             try:
                 for width in WIDTHS:
                     # Half the screens ask for less movement: the names are measured the same either way.
-                    ctx = browser.new_context(viewport={"width": width, "height": {744: 1133, 820: 1180}.get(width, 900)}, service_workers="block",
+                    ctx = browser.new_context(viewport={"width": width, "height": {744: 1133, 820: 1180, 834: 1194}.get(width, 900)}, service_workers="block",
                                               reduced_motion="reduce" if WIDTHS.index(width) % 2 else "no-preference")
                     page, body = ctx.new_page(), {}
                     page.on("pageerror", lambda e: errs.append(str(e)))

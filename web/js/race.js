@@ -1499,7 +1499,7 @@ function ncTeamsHTML(d) {
               <small><span class="rc-rec">${escapeHtml(r.record)}</span> · ${escapeHtml(r.conf || "")}</small></span></span>
             ${cell(c.field, true)}${cell(c.top4)}${cell(c.f4)}${cell(c.title)}</summary>
           <div class="rc-games">
-            <div class="rc-minis">${mini("Auto bid", c.auto)}${mini("Top four seed", c.top4)}${mini("Sweet 16", c.s16)}${mini("Final Four", c.f4)}</div>
+            <div class="rc-minis">${mini("Auto bid", c.auto)}${mini("Top 4 seed", c.top4)}${mini("Sweet 16", c.s16)}${mini("Final Four", c.f4)}</div>
             ${games.length ? games.map((g) => `<span class="rc-game">${escapeHtml(rcDay(g.date))} ·
               ${g.home || g.neutral ? "vs" : "at"} ${escapeHtml(ncNm(d, g.opp))}
               <b class="${g.p >= 0.5 ? "pos" : "neg"}">${rcPct(g.p)}</b></span>`).join("")

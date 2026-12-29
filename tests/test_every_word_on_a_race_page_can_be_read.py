@@ -93,6 +93,8 @@ def test_a_gold_word_wears_the_gold_each_theme_has_for_words():
     paper, card = _token("panel", "light"), _token("panel", "dark")
     assert _contrast(_token("gold", "light"), paper) < 3.5 < BAR < _contrast(_token("brand", "light"), paper)
     # "Won the East" on its own tint, and the lane's "Racing" on a fainter one
+    # "take the NFC North", 13 px on a club's tile, was the button's gold: 4.44 to 1 on Kansas City's.
+    assert ".rc-cl-won { color: var(--brand-2); }" in CSS
     tint = int(re.search(r"\.rc-st-gold \{ background: color-mix\(in oklab, var\(--brand\) (\d+)%, transparent\); color: var\(--brand-2\); \}", CSS)[1])
     for theme, ground in (("light", paper), ("dark", card)):
         assert _contrast(_token("brand-2", theme), _over(_token("brand", theme), ground, tint / 100)) >= BAR, theme
@@ -210,8 +212,13 @@ def _measured():
                             for (let i = 0; i < 2; i += 1) await new Promise((r) => requestAnimationFrame(r)); }""",
                                       {"half": half, "mine": {"nfl": ["nfl:WAS", "nfl:SEA"], "nba": ["nba:MIN", "nba:ORL"], "nhl": ["nhl:VGK"]}.get(sport, [])})
                         lost.update((what, theme, k) for k in page.evaluate(LOST))
+                        # The window as tall as the page, then an ordinary picture: full_page=True makes the window one pixel for a
+                        # moment, and now and then the picture is of the page before it has settled again.
+                        page.set_viewport_size({"width": width, "height": page.evaluate("document.documentElement.scrollHeight")})
+                        page.evaluate("async () => { for (let i = 0; i < 2; i += 1) await new Promise((r) => requestAnimationFrame(r)); }")
                         words = page.evaluate(WORDS)
-                        png = base64.b64encode(page.screenshot(full_page=True)).decode()
+                        png = base64.b64encode(page.screenshot()).decode()
+                        page.set_viewport_size({"width": width, "height": 900})
                         got[(what, theme, width)] = page.evaluate(WORST, {"png": png, "words": words})
                     ctx.close()
             finally:
