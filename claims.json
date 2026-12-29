@@ -251,6 +251,7 @@
     "tests/test_a_man_who_changed_clubs_has_one_row_a_bet.py",
     "tests/test_a_parlay_card_says_each_thing_once.py",
     "tests/test_a_parlay_has_a_safer_version.py",
+    "tests/test_a_parlay_names_who_to_put_in_for_a_man_who_is_out.py",
     "tests/test_a_parlay_page_left_open_takes_started_ones_off.py",
     "tests/test_a_parlay_says_what_one_miss_costs.py",
     "tests/test_a_pick_card_holds_together_on_an_upright_ipad.py",
