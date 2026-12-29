@@ -54,6 +54,14 @@ def _node(body):
     return json.loads(run.stdout)
 
 
+def test_the_team_shapes_card_is_as_tall_before_its_chart_as_after():
+    """The chart comes as the reader nears it now: 30 px more of it pushed the picks under it down the screen."""
+    import re
+    room = re.search(r"\.gp-shape-radar \{ min-height: (\d+)px; \}", CSS).group(1)
+    drawn = re.search(r"\.gp-shape-radar\[data-echarted\] \{ height: (\d+)px; \}", CSS).group(1)
+    assert room == drawn, (room, drawn)
+
+
 def test_a_chart_in_a_closed_room_asks_for_nothing():
     got = _node("out.shut = await settled(chartsNear([box(0), box(0, box(0))])); out.watched = seen.length; out.none = await settled(chartsNear([]));")
     assert got == {"shut": 0, "watched": 0, "none": 0}, got

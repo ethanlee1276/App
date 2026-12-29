@@ -222,7 +222,7 @@
    percentile table as the engine-less fallback; the mount clears it and
    draws the polygons in the same box. */
 .gp-shape { margin-bottom: 18px; }
-.gp-shape-radar { min-height: 250px; }
+.gp-shape-radar { min-height: 280px; }   /* the drawn chart's own: nothing under it moves as it lands */
 .gp-shape-radar[data-echarted] { height: 280px; }
 .gp-shape-tbl { max-width: 360px; }
 /* The play-by-play page (2026-09-05): the card's row language, a game at
