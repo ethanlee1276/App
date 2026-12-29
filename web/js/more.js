@@ -1616,7 +1616,7 @@ function pmxFlowHTML(d, proven) {
       <p>Large trades scored for anomaly signals, with receipts on every chip (hover). Probabilities,
       never verdicts.</p></details></h2>
       <div class="pmx-pills">${chips}</div>${sort}</div>
-    <div class="pmx-fgrid">${cards || `<div class="empty-slate" style="grid-column:1/-1">
+    <div class="pmx-fgrid">${cards || `<div class="empty-slate es-part" style="grid-column:1/-1">
       <div class="es-icon">${icon("signal", 30)}</div>
       <div class="es-title">${_pmFlowLeague === "all" ? "No flagged flow yet" : "No flagged flow in this league"}</div>
       <div class="es-sub">The feed scores the last 24h of recorded tape and accumulates across

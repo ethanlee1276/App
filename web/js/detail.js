@@ -2843,7 +2843,7 @@ function renderGamePage() {
         <div class="card" style="padding:0">${shown.map(edgePropRow).sort((a, b) => b.ev - a.ev).map(edgeRowHTML).join("")}</div>`
       : propsLocked ? `<div class="card ms-locked"><b>Edge picks</b> — the player props we price against the books,
           our chance on each and the ones that clear the edge bar, are part of the subscription.</div>`
-      : `<div class="empty-slate"><div class="es-icon">${icon("target", 30)}</div>
+      : `<div class="empty-slate es-part"><div class="es-icon">${icon("target", 30)}</div>
           ${/* One thing said once (2026-11-18): with no prices posted there was
                 nothing to filter, so "no props clear the filters" over "books
                 haven't posted prices" said the same nothing twice, the first wrongly. */""}

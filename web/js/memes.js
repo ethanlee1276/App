@@ -440,7 +440,7 @@ function memeVerdictHTML(rec) {
 
 function memeRecordHTML(rec) {
   if (!rec || !rec.calls_total) {
-    return `<div class="empty-slate"><div class="es-icon">${icon("chart", 30)}</div>
+    return `<div class="empty-slate es-part"><div class="es-icon">${icon("chart", 30)}</div>
       <h3>The record starts with the next build</h3>
       <p>Every coin this page puts on the rocket list or flags for exit is
       filed at the price shown, then priced again 1 hour, 6 hours, 24 hours
@@ -700,7 +700,7 @@ async function renderMemes() {
       cohort-relative order flow: acceleration and unique buyers, not RSI lines. Hover any
       chip or score for its receipt.</span></div>
     <div class="cards wide">${rocketCards ||
-      `<div class="empty-slate" style="grid-column:1/-1"><div class="es-icon">${icon("signal", 30)}</div>
+      `<div class="empty-slate es-part" style="grid-column:1/-1"><div class="es-icon">${icon("signal", 30)}</div>
         <div class="es-title">Nothing clears the gate right now</div>
         <div class="es-sub">Either every tracked coin is over the risk line — common, and the
         page working as designed — or the snapshot tape is too short: acceleration needs

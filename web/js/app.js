@@ -6659,7 +6659,7 @@ function renderLivePicks() {
     host.innerHTML = `
       <div class="section-title">${iconMark("target")} Open bets ${leagueTag}
         <span class="sub">— every journaled bet on today’s card, tracked while its game runs</span></div>
-      <div class="card">${emptySlate("inbox", `No open ${leagueNow} bets on today’s card`, "A pick journals the moment it’s recommended and lives here until it settles — live progress bars, at-bat situation, and provisional grades as the games run. Another league’s bets live on that league’s Live tab — use the chips above the games.")}</div>`;
+      <div class="card">${emptySlate("inbox", `No open ${leagueNow} bets on today’s card`, "Each pick we post for today shows here with the score and what it still needs, until it settles. Another league’s are on its own tab, above.")}</div>`;
     return;
   }
 
@@ -23655,6 +23655,7 @@ function enhanceEmpties(root) {
     // only (.es-also) and never gets a second set of doors.
     const first = view && view.querySelector(".empty-slate");
     if (first && first !== es) { es.classList.add("es-also"); return; }
+    if (window.emptyArt) emptyArt(es, key);
     if (!EMPTY_DOOR_VIEWS.has(key) || es.querySelector(".es-doors")) return;
     es.insertAdjacentHTML("beforeend", boardEmptyDoors(key));
     bindEmptyDoors(es);
