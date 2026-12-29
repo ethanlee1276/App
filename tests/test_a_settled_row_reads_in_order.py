@@ -33,6 +33,15 @@ def test_a_dot_is_drawn_only_before_something():
     assert ".rl-chips:not(:empty)::before" not in CSS
 
 
+def test_a_row_with_no_price_draws_one_dot_not_two():
+    """A tier's row ("Top pick · 3 open") has no price: the day's dot and the count's stood apart with a hole between them."""
+    both = CSS.index(".rl-row > .rl-proc:not(:empty)::before")
+    none = CSS.find(".rl-row.rl-cal > .rl-proc:not(:empty)::before { content: none; }")
+    assert none > both, "after the rule it takes back, and as heavy"
+    cut = [m for m in re.split(r'(?=<div class="rl-row)', JS) if m.startswith('<div class="rl-row rl-cal')]
+    assert cut and not any("rl-odds" in m.split("</div>")[0] for m in cut), "a row of this kind with a price wants its dot"
+
+
 def test_the_months_arrows_stand_in_the_calendars_card():
     body = JS[JS.index("function recCalendarHTML("):]
     body = body[:body.index("\n}\n")]

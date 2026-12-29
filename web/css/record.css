@@ -225,6 +225,8 @@
   .rl-date::after { content: " ·"; opacity: .4; }
   /* The dot rides in the first chip: as a piece of its own in a row that wraps, it stood on a line alone above "beat close". */
   .rl-row > .rl-proc:not(:empty)::before, .rl-chips > .rl-proc:first-child::before { content: "· "; opacity: .4; }
+  /* A tier's row and a calibration bucket's have no price between the two: the day's own dot is enough ("Top pick ·     · 3 open"). */
+  .rl-row.rl-cal > .rl-proc:not(:empty)::before { content: none; }
   .rb-rows.has-clv .rb-row { grid-template-columns: minmax(0, 1fr) 46px 54px 66px; }
   .rb-clv { display: none; }
   .rec-chart .rc-net { font-size: var(--fs-2xl); }
