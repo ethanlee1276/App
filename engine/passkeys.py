@@ -207,8 +207,22 @@ def es256_ok(pub, msg: bytes, sig: bytes) -> bool:
 _SHA256_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 
 
+#: Checking a signature costs the length of the key times the length of its
+#: exponent, and every other reader waits for it. Every device writes 65537 and
+#: 2,048 bits, checked in under a millisecond; the longest this file's limits
+#: let through took 10.6 seconds (29 December 2026).
+RSA_BITS_MAX = 4096
+RSA_E_MAX = 1 << 32
+
+
+def _rsa_quick(n: int, e: int) -> bool:
+    return n.bit_length() <= RSA_BITS_MAX and e <= RSA_E_MAX
+
+
 def rs256_ok(pub, msg: bytes, sig: bytes) -> bool:
     n, e = pub
+    if not _rsa_quick(n, e):
+        return False
     k = (n.bit_length() + 7) // 8
     if len(sig) != k or int.from_bytes(sig, "big") >= n:      # RFC 8017 §5.2.2: below the modulus
         return False
@@ -238,6 +252,8 @@ def key_of(cose: dict) -> tuple[str, dict]:
         N_, E_ = int.from_bytes(n, "big"), int.from_bytes(e, "big")
         if N_.bit_length() < 2048 or E_ < 3 or E_ % 2 == 0:
             raise PasskeyError("That passkey's key is too weak to keep.")
+        if not _rsa_quick(N_, E_):
+            raise PasskeyError("That passkey's key is too large to keep.")
         return "RS256", {"n": n.hex(), "e": e.hex()}
     raise PasskeyError("That kind of passkey isn't one this site can check yet.")
 
