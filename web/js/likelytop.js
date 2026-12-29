@@ -43,7 +43,7 @@
       return `<rect x="${(i * slot + .75).toFixed(1)}" y="${(TEN_H - h).toFixed(1)}" width="${(slot - 1.5).toFixed(1)}" height="${
         h.toFixed(1)}" rx="1"${won(v) ? ' class="lkt-hit"' : ""}/>`;
     }).join("");
-    const said = `${under ? "Under" : "Over"} ${line} in ${vals.filter(won).length} of his last ${vals.length} games, oldest first: ${vals.join(", ")}`;
+    const said = `${under ? "Under" : "Over"} ${line} in ${vals.filter(won).length} of the last ${vals.length} games, oldest first: ${vals.join(", ")}`;
     return `<svg class="lkt-ten" width="${TEN_W}" height="${TEN_H}" viewBox="0 0 ${TEN_W} ${TEN_H}" role="img" aria-label="${escapeAttr(said)}"><title>${
       escapeHtml(said)}</title>${bars}<line x1="0" x2="${TEN_W}" y1="${y}" y2="${y}"/></svg>`;
   }
@@ -63,7 +63,10 @@
     if (under ? mu >= line : mu <= line) return "";
     const said = Number.isInteger(line) ? (under ? line - 1 : line + 1) : (under ? Math.floor(line) : Math.ceil(line));
     if (said < 0) return "";
-    return `We expect ${mu >= 20 ? Math.round(mu) : mu.toFixed(1)}. This needs ${said === 0 ? "none" : `${said} or ${under ? "fewer" : "more"}`}.`;
+    const ours = mu >= 20 ? Math.round(mu) : mu.toFixed(1);
+    // Between the line and the next whole number ("We expect 2.7. This needs 3 or more.") the two would seem to disagree.
+    if (under ? mu > said && said > 0 : mu < said) return +ours === line ? "" : `We expect ${ours}, and the line is ${line}.`;
+    return `We expect ${ours}. This needs ${said === 0 ? "none" : `${said} or ${under ? "fewer" : "more"}`}.`;
   }
 
   // "vs MIA 8:30 PM", with the day when it is not today: the row's own start, else its game's on the board.

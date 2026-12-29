@@ -76,26 +76,29 @@ def test_the_ring_is_marked_at_the_chance_the_price_needs():
 
 def test_the_bars_are_the_last_ten_games_oldest_first_green_where_the_pick_would_have_won():
     got = _node(f"""const r = {json.dumps(ROW)}, T = window.QBLikelyTop.tenHTML;
-      console.log(JSON.stringify([T(r), T({{...r, side: "under"}}), T({{...r, recent_values: [1, 2, 3, 4]}}), T({{...r, line: null}}), T({{...r, kind: "game"}})]))""")
+      console.log(JSON.stringify([T(r), T({{...r, side: "under"}}), T({{...r, recent_values: [1, 2, 3, 4]}}), T({{...r, line: null}}), T({{...r, kind: "game"}}), T({{...r, line: 4}}), T({{...r, line: 4, side: "under"}})]))""")
     if got is None:
         return
-    over, under, few, no_line, game = got
+    over, under, few, no_line, game, whole, whole_under = got
     hit = lambda svg: [("lkt-hit" in b) for b in re.findall(r"<rect[^>]*>", svg)]  # noqa: E731
     newest_first = ROW["recent_values"][:10]
     assert hit(over) == [v > 2.5 for v in reversed(newest_first)]
     assert hit(under) == [v < 2.5 for v in reversed(newest_first)]
-    assert "Over 2.5 in 6 of his last 10 games" in over and "Under 2.5 in 4 of his last 10 games" in under
+    assert "Over 2.5 in 6 of the last 10 games" in over and "Under 2.5 in 4 of the last 10 games" in under
+    assert "in 3 of the last" in whole and "in 4 of the last" in whole_under, "the three that landed on the number won neither"
     assert few == no_line == game == ""
 
 
 def test_a_card_with_no_reason_says_what_we_expect_and_what_the_bet_needs():
     got = _node(f"""const r = {json.dumps(ROW)}, E = window.QBLikelyTop.expectText;
       console.log(JSON.stringify([E(r), E({{...r, side: "under", projection: 1.2}}), E({{...r, side: "under", line: 0.5, projection: 0.3}}),
-        E({{...r, line: 3, projection: 4}}), E({{...r, projection: 2.1}}), E({{...r, lane: "td"}}), E({{...r, projection: null}})]))""")
+        E({{...r, line: 3, projection: 4}}), E({{...r, projection: 2.1}}), E({{...r, lane: "td"}}), E({{...r, projection: null}}),
+        E({{...r, projection: 2.7}}), E({{...r, side: "under", line: 4.5, projection: 4.3}}), E({{...r, projection: 2.51}})]))""")
     if got is None:
         return
     assert got == ["We expect 3.4. This needs 3 or more.", "We expect 1.2. This needs 2 or fewer.", "We expect 0.3. This needs none.",
-                   "We expect 4.0. This needs 4 or more.", "", "", ""]
+                   "We expect 4.0. This needs 4 or more.", "", "", "",
+                   "We expect 2.7, and the line is 2.5.", "We expect 4.3, and the line is 4.5.", ""]
     kept = _node(f"rows = [{json.dumps(dict(ROW, why='His own reason'))}]; console.log(JSON.stringify(renderLikely()))")
     assert "His own reason" in kept and "We expect" not in kept, "a card's own reason stands"
 
@@ -103,12 +106,12 @@ def test_a_card_with_no_reason_says_what_we_expect_and_what_the_bet_needs():
 def test_who_he_plays_and_when_is_beside_the_name_and_only_on_this_page():
     got = _node(f"""const r = {json.dumps(ROW)}; rows = [r];
       const W = window.QBLikelyTop.whenText;
-      console.log(JSON.stringify([renderLikely(), obCardHTML(r), W({{...r, kickoff: "2026-12-31T01:00:00Z"}}), W({{...r, team: "CHI", opponent: "ATL"}})]))""")
+      console.log(JSON.stringify([renderLikely(), obCardHTML(r) + window.obCardHTML(r) + window.obRingHTML(r) + window.obWhyLine(r), W({{...r, kickoff: "2026-12-31T01:00:00Z"}}), W({{...r, team: "CHI", opponent: "ATL"}})]))""")
     if got is None:
         return
     page, elsewhere, later, home = got
     assert '<b>A <small class="lkt-when">at CHI 8:00 PM</small></b>' in page.replace("\u202f", " ")
-    assert "lkt-" not in elsewhere, "a card drawn on another page is as it was"
+    assert "lkt-" not in elsewhere and "We expect" not in elsewhere, "a card drawn on another page is as it was"
     assert later.replace("\u202f", " ") == "at CHI Wed 8:00 PM" and home.startswith("vs ATL")
 
 
