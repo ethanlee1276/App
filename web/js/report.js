@@ -717,7 +717,7 @@
     const missed = live.filter((l) => !l.hit);
     return `<p class="gr-safer-end ${missed.length ? "lost" : "won"}">${icon(missed.length ? "cross" : "check", 13)}<span><b>The safer version ${
       missed.length ? "missed" : "landed"}</b>${missed.length ? `: ${escapeHtml(missed.map((l) => `${l.pick} (${l.did})`).join(", "))}`
-      : s.pays ? ` at ${escapeHtml(s.pays)}: ${escapeHtml(live.map((l) => l.pick).join(", "))}` : ""}</span></p>`;
+      : `${s.pays && live.length === legs.length ? ` at ${escapeHtml(s.pays)}` : ""}: ${escapeHtml(live.map((l) => l.pick).join(", "))}`}</span></p>`;
   }
 
   function block(b) {

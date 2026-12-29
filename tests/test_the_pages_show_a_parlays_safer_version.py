@@ -163,7 +163,7 @@ def test_a_finished_game_says_whether_it_landed():
     assert 'gr-safer-end lost">[cross]' in lost and "missed</b>: A over 3.5 (3), B under 60.5 (61)" in lost and "C over" not in lost, lost
     assert "missed</b>: A over 3.5 (0)" in say(0, 58, 15), "a man who played and did nothing has a number"
     off = say(4, "void", 15)
-    assert "landed</b>" in off and "B under" not in off, "a man who did not play comes off"
+    assert "landed</b>: A over 3.5, C over 14.5<" in off, f"a man who did not play comes off, and the price of all three with him: {off}"
     assert say(4, "void", "void") == "" and say(4, None, 15) == "", "too few men, or a number not in yet"
     assert _node(fn + "process.stdout.write(JSON.stringify([saferEnd(null, [], []), saferEnd({}, [], [])]));") == ["", ""]
     # In the finished parlay's own card: under its legs, over how it was built.
