@@ -15,8 +15,10 @@ A bet gets a VOTE from each number that puts it at or above what its price needs
 WHAT IT WOULD HAVE DONE (this file run over 820 settled college props, 15 November to 23 December 2026, each day read from
 the games before it):
   * everything we posted: no votes 405, 47.7% hit where 55.5% was needed, -61.4 units; one or two votes 414, 59.2% against
-    54.7%, +35.2 units. MOST OF THAT IS OVERS AGAINST UNDERS (it backs one over in eleven and nine unders in ten): votes
-    shuffled among the same day's bets on the same market and side did as well 17 times in 100;
+    54.7%, +35.2 units. MOST OF THAT IS OVERS AGAINST UNDERS (it backs one over in nine and nine unders in ten): +74 of its
+    +102 between the two piles comes back when the votes are shuffled among the same day's bets on the same market and
+    side. Beyond that it did well on bets we never posted: shuffled votes did as well 2 times in 100 over everything, 22
+    in 100 over the bets we posted and 83 in 100 over the parlays' legs (counted again, 29 December, by a second reader);
   * the legs our parlays rode, which are what it would refuse: no votes 69 at +1.1 units (+0.1 to 8 December, +0.9 after);
     one or two votes 174 at +7.4 (+8.2 and -0.8). It would have refused legs that paid their way.
 So it is OFF. What it does say, worth asking again at 500 ridden legs: set beside the price, its number carries weight

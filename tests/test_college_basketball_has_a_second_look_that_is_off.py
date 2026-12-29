@@ -86,6 +86,45 @@ def test_a_bet_is_refused_only_when_neither_number_backs_it():
         _on()
 
 
+def test_one_number_behind_a_bet_is_enough_to_keep_it():
+    _on("on")
+    try:
+        for pair in ([20., 5.], [5., 20.]):
+            table = {"men": {"steady man": {"team": "DUKE", "pts": pair}}}
+            assert K.votes(table, _bet()) == 1 and not K.refuses(table, _bet()), pair
+    finally:
+        _on()
+
+
+def test_two_men_of_one_name_tonight_have_no_look():
+    _on("on")
+    try:
+        conn = _box()
+        conn.execute("INSERT INTO player_game_logs SELECT sport, season, period, 'Steady Man', team, opponent, home, position, "
+                     "market, value FROM player_game_logs WHERE player='Other Man'")
+        men = K.build(conn, DAY, GAMES)["men"]
+        assert "steady man" not in men and "other man" in men, men
+    finally:
+        _on()
+
+
+def test_a_neutral_floor_is_nobodys_home():
+    _on("on")
+    try:
+        at_home = K.build(_box(), DAY, GAMES)["men"]["steady man"]["pts"]
+        neutral = K.build(_box(), DAY, [dict(GAMES[0], neutral=True)])["men"]["steady man"]["pts"]
+        assert neutral[0] < at_home[0] and neutral[1] == at_home[1], (neutral, at_home)
+    finally:
+        _on()
+
+
+def test_last_seasons_games_count_a_third():
+    now, before = [_game(pts=15.)] * 10, [_game(pts=5.)] * 10
+    alone, both = K.numbers(now, [], {}, 0.)["pts"][1], K.numbers(now, before, {}, 0.)["pts"][1]
+    even = K.numbers([_game(pts=10.)] * 20, [], {}, 0.)["pts"][1]
+    assert even < both < alone, (even, both, alone)
+
+
 def test_more_minutes_lately_and_a_soft_opponent_raise_a_mans_number():
     flat = K.numbers([_game()] * 8, [], {}, 0.)
     more = K.numbers([_game(36., 18.)] * 5 + [_game(24., 12.)] * 5, [], {}, 0.)
