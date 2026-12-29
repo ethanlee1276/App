@@ -126,10 +126,6 @@ def _measure():
                         return route.fulfill(status=200, content_type="application/json", body=body)
                     if "billing/status" in rel:
                         return route.fulfill(status=200, content_type="application/json", body='{"billing": false, "entitled": true}')
-                    # No other board, whatever another test left in web/data (it is in no copy of the site as it is cloned): in
-                    # the full run a 2.3 MB record was there, and the Record drew 4,645 elements where it draws 826.
-                    if rel.startswith("data/") or rel.startswith("api/board/"):
-                        return route.fulfill(status=404, body="")
                     return route.continue_()
 
                 page.route("**/*", serve)
