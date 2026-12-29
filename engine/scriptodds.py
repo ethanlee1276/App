@@ -59,9 +59,10 @@ CFB_TOTALS = ((46, (0.207, 0.255)), (52, (0.243, 0.295)), (58, (0.254, 0.262)), 
 #: end than goals falling at random would give at their average of 6.2 (25.9% and 28.4%): those two ratios.
 GOALS_TIGHTER = (0.90, 0.87)
 #: How far a margin lands from its line, for a game our own simulation has not played (the NFL's is gamebets', college
-#: football's cfb/ratings.PRIOR's). Hockey's is what gives an even game a three-goal margin 39.5% of the time, as 3,188
+#: football's 15.3 off the closing spread in 4,590 games of 2021 to 2025, 15.0 to 15.6 a season; our own ratings miss by
+#: 16.5). Hockey's is what gives an even game a three-goal margin 39.5% of the time, as 3,188
 #: games had.
-MARGIN_SD = {"nfl": 13.5, "cfb": 16.5, "nba": 13.0, "cbb": 12.0, "nhl": 2.94}
+MARGIN_SD = {"nfl": 13.5, "cfb": 15.3, "nba": 13.0, "cbb": 12.0, "nhl": 2.94}
 
 #: THE TABLES. {(who, market): (margins, totals)}. Margins from his own team's side: won by 15 or more, by 8 to 14, by
 #: 1 to 7, lost by 1 to 7, by 8 to 14, by 15 or more. Totals: low-scoring, the usual, high-scoring. Each number is what

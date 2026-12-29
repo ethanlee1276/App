@@ -62,6 +62,15 @@ def test_how_often_a_college_total_lands_far_off_goes_with_the_total():
     assert K.shares("nfl", dict(GAME, total=63.5))["total"][0] == .219, "the NFL's does not move with its total"
 
 
+def test_a_margin_lands_from_its_spread_as_college_margins_do():
+    """539 favorites of 12 to 16: won by 15 or more 47.3% of the time, lost 16.9%. 873 of 5 to 9: the underdog won by 15 or
+    more 6.1% of the time, which the wider curve used before put at 10%."""
+    big = K.shares("cfb", {"home": "ORE", "away": "OSU", "spread": -14.0, "total": 52.5})["margin"]
+    assert abs(big[0] - .473) < .03 and abs(sum(big[3:]) - .169) < .03, big
+    small = K.shares("cfb", {"home": "ORE", "away": "OSU", "spread": -6.7, "total": 52.5})["margin"]
+    assert small[-1] < .09, small
+
+
 def test_a_pick_still_averages_back_to_its_own_chance():
     for market, pos in (("rush_att", "QB"), ("rush_yds", "RB"), ("rec_yds", "WR")):
         sh, got = _pick("cfb", market, pos)
