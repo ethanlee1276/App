@@ -9333,6 +9333,13 @@ body.two-pane .pane-list #quick-tools .qt-t .k, body.two-pane .pane-list #quick-
 .simple-mode .shell { --side-col: 0px; }
 .simple-mode .footer { margin-left: auto; }
 
+/* Kept places on a phone (29 December 2026): the league's record line, four lines of it on these two pages (.prodline
+   below), and the Edge page's four tiles, 287px, before the board draws them. */
+@media (max-width: 599px) {
+  :is(#view-reportpicks, #view-bestparlays) > .prodline:empty { min-height: 4lh; }
+  #stats:empty { min-height: 287px; }
+}
+
 /* A Most Likely pick, explained (whyLikelyHTML, 2026-09-23) — the card
    that leads the pick page when the reader came from that board. */
 
@@ -9926,9 +9933,6 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
 @media (max-width: 599px) {
   .likely-record { min-height: 4lh; }
   .prodline:empty { min-height: 3lh; }
-  :is(#view-reportpicks, #view-bestparlays) > .prodline:empty { min-height: 4lh; }
-  /* The Edge page's four tiles, before the board draws them (287px on a phone, measured 29 December 2026). */
-  #stats:empty { min-height: 287px; }
 }
 .board-legend b { color: var(--text); }
 .board-legend a { color: var(--brand); font-weight: 700; white-space: nowrap; }

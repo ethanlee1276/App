@@ -45,7 +45,9 @@ console.log(JSON.stringify({ put, asked }));""")
     assert got["put"] == [["afterend", '<p class="board-legend prodline"></p>']], (got, "one place, under the head, once")
     assert got["asked"] == [["js/prodline.js", 1], ["js/prodline.js", 1]], (got, "held first, and the Record page has none")
     phone = CSS[CSS.index("  .likely-record { min-height: 4lh; }"):][:700]
-    assert ".prodline:empty { min-height: 3lh; }" in phone and "#stats:empty { min-height: 287px; }" in phone, phone
+    assert ".prodline:empty { min-height: 3lh; }" in phone, phone
+    kept = CSS[CSS.index("/* Kept places on a phone"):][:500]
+    assert "@media (max-width: 599px) {" in kept and "#stats:empty { min-height: 287px; }" in kept, kept
 
 
 def _slate(seen, answer, width):
