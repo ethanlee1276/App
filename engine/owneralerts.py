@@ -349,12 +349,14 @@ def alerts_pass(conn, now: float | None = None, health: dict | None = None, data
     h = health if health is not None else OD.health(t)
     day = _eastern_day(t)
     told = 0
-    room = []
-    for ask in (flagged, lambda c: codes_tried(c, t)):
-        try:
-            room += ask(conn)
-        except Exception:                                    # noqa: BLE001 — the box's own problems still go
-            pass
+    try:
+        room = flagged(conn)
+    except Exception:                                        # noqa: BLE001 — the box's own problems still go
+        room = []
+    try:
+        room += codes_tried(conn, t)
+    except Exception:                                        # noqa: BLE001 — as above
+        pass
     for p in problems(h, data_dir, t) + room:
         for uid in uids:
             told += bool(PM.tell(conn, uid, f"owner:{p['key']}:{day}", PA.ACCOUNT, p["title"], p["body"],
