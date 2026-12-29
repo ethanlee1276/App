@@ -95,6 +95,9 @@ def post_start(sport: str, season: int) -> _dt.date | None:
     got = POST_START.get((sport, int(season)))
     if got:
         return got
+    from .seasonstage import POSTSEASON_FROM              # this season's own first day, where the date below is late
+    if (sport, int(season)) in POSTSEASON_FROM:
+        return _dt.date.fromisoformat(POSTSEASON_FROM[(sport, int(season))])
     spec = POSTSEASON.get(sport)
     if not spec or spec[0] != "date":
         return None

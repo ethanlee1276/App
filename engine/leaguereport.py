@@ -1456,8 +1456,12 @@ def nba_stepup_sentence(c: Ctx) -> str:
 def nba_who(c: Ctx) -> list:
     """What tonight means for who plays (engine/nba/whoplays): the regulars who may sit, who comes back and for how
     long, and what a club still plays for in its last games."""
+    from . import seasonstage
     from .nba.whoplays import lines
-    return [x for t in c.teams for x in lines(team_np(c, t), team_be(c, t), (c.meta.get("who") or {}).get(t) or {})]
+    again = [team_np(c, t) for t in c.teams if _spot(c, t).get("rest_days") == 1 or _spot(c, t).get("days_since") == 1]
+    day = str(c.g.get("date") or (c.result or {}).get("date") or "")[:10]
+    return [x for t in c.teams for x in lines(team_np(c, t), team_be(c, t), (c.meta.get("who") or {}).get(t) or {})] + (
+        seasonstage.lines(c.sport, day, again) if day else [])
 
 
 def nba_short(c: Ctx, built: dict) -> dict | None:
