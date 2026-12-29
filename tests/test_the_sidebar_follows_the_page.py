@@ -82,7 +82,7 @@ SEE = """() => { const q = (s) => document.querySelector(s), r = (e) => e.getBou
           wide: document.scrollingElement.scrollWidth,
           hidden: document.documentElement.classList.contains('sb-hidden')}; }"""
 
-# `html { scroll-behavior: smooth }`: a plain scrollTo glides, so the test jumps.
+# Said outright, so no sheet's scroll-behavior can make the test's own scroll glide.
 FOOT = "window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})"
 TOP = "window.scrollTo({top: 0, behavior: 'instant'})"
 

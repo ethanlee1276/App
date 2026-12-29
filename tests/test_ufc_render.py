@@ -207,13 +207,13 @@ def _code(src):
 
 
 def test_reduced_motion_gets_an_instant_jump_not_an_auto_one():
-    """`behavior: "auto"` is not instant — it defers to CSS, and this
-    stylesheet sets `scroll-behavior: smooth` on the root."""
+    """`behavior: "auto"` is not instant: it defers to CSS, which once
+    said `scroll-behavior: smooth` on the root."""
     raw = APP[APP.index('closest("[data-ufc-jump]")'):][:900]
     assert "prefers-reduced-motion" in raw
     code = _code(raw)
     assert '"instant"' in code
-    assert '"auto"' not in code, "auto defers to the smooth root"
+    assert '"auto"' not in code, "auto defers to whatever a sheet says"
 
 
 # --- the venue notice -----------------------------------------------------

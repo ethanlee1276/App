@@ -14975,10 +14975,9 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const target = document.getElementById("ufc-fights");
   if (!target) return;
-  // `behavior: "auto"` is not instant — it defers to CSS, and this
-  // stylesheet sets `scroll-behavior: smooth` on the root. Only
-  // "instant" actually overrides it for someone who asked the OS to
-  // stop the motion.
+  // Said outright: "auto" would defer to CSS, and only "instant" is
+  // instant whatever a sheet says, for someone who asked the OS to stop
+  // the motion.
   const still = window.matchMedia
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   target.scrollIntoView({ behavior: still ? "instant" : "smooth",
@@ -18531,16 +18530,15 @@ function renderMemes(...a) { return roomCall(renderMemes, "renderMemes", "js/mem
 /* The crypto market page (js/crypto.js, 2026-12-15): the top coins, each coin's chart and read, the news. */
 function renderCrypto(...a) { return roomCall(renderCrypto, "renderCrypto", "js/crypto.js", "css/crypto.css", a); }
 /* A coin's own page (#crypto/<id>) and the area's news (#crypto/news), opened from a link or the address. */
-function openCoin(id) {
-  state.cryptoCoin = String(id || "").slice(0, 80);
-  state.cryptoTab = "";
-  if (state.view === "crypto") { renderCrypto(); window.scrollTo(0, 0); return; }
-  enterStandaloneMode("crypto");
-}
-function openCryptoNews() {
-  state.cryptoCoin = "";
-  state.cryptoTab = "news";
-  if (state.view === "crypto") { renderCrypto(); window.scrollTo(0, 0); return; }
+function openCoin(id) { cryptoOpen(String(id || "").slice(0, 80), ""); }
+function openCryptoNews() { cryptoOpen("", "news"); }
+// The market list keeps the reader's place while a coin is open: the router's #crypto step puts it back.
+function cryptoOpen(coin, tab) {
+  const here = state.view === "crypto";
+  if (here && !state.cryptoCoin && !state.cryptoTab) state.cryptoY = window.scrollY;
+  state.cryptoCoin = coin;
+  state.cryptoTab = tab;
+  if (here) { renderCrypto(); window.scrollTo(0, 0); return; }
   enterStandaloneMode("crypto");
 }
 function renderFantasy(...a) { return roomCall(renderFantasy, "renderFantasy", "js/fantasy.js", "css/fantasy.css", a); }
@@ -24046,7 +24044,7 @@ let _wallFrom = "";
        tab has always been supposed to do.
 
    `behavior: "instant"`, and the word matters. "auto" does NOT mean
-   instant — it means "defer to CSS", and this stylesheet sets
+   instant — it means "defer to CSS", and the stylesheet then said
    `html { scroll-behavior: smooth }`, so the first version of this fix
    asked for an immediate jump and got a 600ms animation instead. Caught
    by measuring: the position was still travelling 243 → 953 → 2076 half
@@ -27309,14 +27307,7 @@ function initFoldSeams() {
     pending = true;
     requestAnimationFrame(note);
   }, { passive: true });
-  // A jump, not a glide: the page scrolls smoothly by its stylesheet.
-  const jump = (dy) => {
-    const root = document.documentElement;
-    const was = root.style.scrollBehavior;
-    root.style.scrollBehavior = "auto";
-    window.scrollBy(0, dy);
-    root.style.scrollBehavior = was;
-  };
+  const jump = (dy) => window.scrollBy(0, dy);          // at once: the root never glides by itself (styles.css, html)
   // Put back after the reflow, and again as late layout lands (a rail or
   // a strip a breakpoint redraws); a finger on the page ends it.
   const stop = () => { restoring = 0; };
@@ -27410,7 +27401,10 @@ function bind() {
       const back = state.view === "crypto" && (state.cryptoCoin || state.cryptoTab);
       state.cryptoCoin = "";
       state.cryptoTab = "";
-      if (back) { renderCrypto(); return; }
+      if (back) {
+        renderCrypto().then(() => { if (!state.cryptoCoin && !state.cryptoTab) window.scrollTo(0, state.cryptoY || 0); });
+        return;
+      }
     }
   if (h.startsWith("prop/")) { openProp(decodeURIComponent(h.slice(5))); return; }
     // An EMPTY hash is a destination, not a no-op: it is the entry the

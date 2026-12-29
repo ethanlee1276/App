@@ -1539,10 +1539,13 @@ function cxWireHome(el) {
 }
 
 /* ---------- the room ---------- */
-async function renderCrypto() {
+async function renderCrypto(ask) {
   const host = document.getElementById("crypto-body");
   if (!host) return;
-  const got = await fetchJSON(() => paidFetch("crypto.json"), "crypto");
+  // The board in hand is drawn at once while it is fresh (cxPoll asks for the next one): a tapped coin used to wait for
+  // the network before its page came, and so did the list on the way back.
+  const held = ask !== true && CX.board && CX.boardWho === cxWho() && Date.now() - CX.boardAt < CX_POLL_MS;
+  const got = held ? { data: CX.board } : await fetchJSON(() => paidFetch("crypto.json"), "crypto");
   const d = got.data;
   if (!d && got.failed) {
     setStandaloneSource("CoinGecko · Coinbase", "Crypto", false);
@@ -1557,7 +1560,7 @@ async function renderCrypto() {
       CoinGecko is turning the site away for now, and the page fills again when it answers.</div></div>`;
     return;
   }
-  CX.board = d;
+  if (!held) cxKeep(d);
   setStandaloneSource(`Prices: ${d.list_source || "CoinGecko"} · candles: ${(d.attribution && d.attribution.candles || []).join(", ") || "—"}`,
                       `Crypto · ${cxAgo(d.updated)}`);
   const coin = state.cryptoCoin ? (d.coins || []).find((c) => c.id === state.cryptoCoin) : null;
@@ -1593,6 +1596,10 @@ function cxNavHTML(on = "markets") {
    runs every five minutes, so polling faster would only fetch the same file again. On a coin's page only the price
    line is touched — redrawing the chart under a reader who is reading it, or has zoomed into it, would throw away
    what they were looking at. A hidden tab polls nothing. */
+const CX_POLL_MS = 300000;
+//: Whose copy it is: a member's carries the reads, so a sign-in or a plan that starts asks again.
+const cxWho = () => `${boardMemWho()}|${isWalled()}`;
+function cxKeep(d) { CX.board = d; CX.boardAt = Date.now(); CX.boardWho = cxWho(); }
 function cxPoll() {
   if (CX.polled) return;
   CX.polled = setInterval(async () => {
@@ -1601,7 +1608,7 @@ function cxPoll() {
       const got = await fetchJSON(() => paidFetch("crypto.json"), "crypto");
       if (!got.data) return;
       const was = new Map(((CX.board && CX.board.coins) || []).map((x) => [x.id, x.price]));
-      CX.board = got.data;
+      cxKeep(got.data);
       const c = (got.data.coins || []).find((x) => x.id === state.cryptoCoin);
       const el = document.querySelector(".cx-coin-price");
       if (c && el) {
@@ -1615,7 +1622,7 @@ function cxPoll() {
     const y = window.scrollY, q = CX.q;
     const was = new Map(((CX.board && CX.board.coins) || []).map((x) => [x.id, x.price]));
     CX.stripDrawn = true;
-    await renderCrypto();
+    await renderCrypto(true);
     CX.q = q;
     window.scrollTo(0, y);
     const moved = cxMoves(was, (CX.board && CX.board.coins) || []);
@@ -1623,7 +1630,7 @@ function cxPoll() {
       const mv = moved[row.dataset.cxTick];
       if (mv) row.classList.add(`cx-tick-${mv}`);
     });
-  }, 300000);
+  }, CX_POLL_MS);
 }
 
 /* ---------- the market ---------- */

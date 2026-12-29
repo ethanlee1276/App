@@ -22,10 +22,12 @@ TWO THINGS HERE WERE ONLY FOUND BY MEASURING, and both are pinned below
 because neither is visible in the source:
 
   * `behavior: "auto"` does not mean instant. It means "defer to CSS", and
-    this stylesheet sets `html { scroll-behavior: smooth }` — so the first
-    version of this fix asked for an immediate jump and got a 600ms
+    this stylesheet then set `html { scroll-behavior: smooth }` — so the
+    first version of this fix asked for an immediate jump and got a 600ms
     animation. Measured, the position was still travelling 243 → 953 →
     2076 half a second after the switch. Only "instant" overrides a sheet.
+    (The sheet's own line went on 29 December 2026, for doing the same to
+    every other scroll: test_the_page_goes_straight_to_its_place.py.)
   * the browser's own scroll restoration and this app's cannot both be
     right on a hash-routed SPA, and the browser's arrives later.
 
@@ -102,17 +104,12 @@ def test_every_view_change_sets_a_position():
 
 
 def test_it_asks_for_instant_and_not_for_auto():
-    """"auto" defers to CSS, and the sheet says smooth. This is the whole
-    reason the first attempt animated instead of jumping."""
+    """"auto" defers to CSS, and the sheet said smooth. That was the whole
+    reason the first attempt animated instead of jumping; the landing keeps
+    its own word whatever a sheet says."""
     land = _fn(_js(), "_landScroll")
     assert 'behavior: "instant"' in land, (
-        'behavior "auto" reads as instant and is not — it inherits '
-        "html { scroll-behavior: smooth }")
-    css = open(os.path.join(ROOT, "web", "css", "styles.css"),
-               encoding="utf-8").read()
-    assert "scroll-behavior: smooth" in css, (
-        "if the sheet ever stops setting this, the comment in _landScroll "
-        "stops being true and should be rewritten rather than left")
+        'behavior "auto" reads as instant and is not: it defers to CSS')
 
 
 def test_opening_a_detail_remembers_the_board_and_leaving_gives_it_back():
