@@ -34,10 +34,10 @@ def _relock(now, was, on_board=True):
 def test_a_moved_price_is_said_with_the_price_the_record_counts():
     pick = _relock(-225, -190)["pick"]
     assert pick["odds"] == -225 and pick["posted_odds"] == -190 and pick["posted_book"] == "DraftKings"
-    assert pick["posted_note"] == ("Posted today at \u2212190 at DraftKings, and the record counts that price. "
-                                   "It is \u2212225 now, a worse price.")
-    assert _relock(-150, -190)["pick"]["posted_note"].endswith("It is \u2212150 now, a better price.")
-    assert "Posted today at +110" in _relock(-105, 110)["pick"]["posted_note"]
+    assert pick["posted_note"] == "Posted at \u2212190 at DraftKings, and the record counts that price."
+    assert pick["posted_now"] == " It is \u2212225 now, a worse price."
+    assert _relock(-150, -190)["pick"]["posted_now"].endswith("It is \u2212150 now, a better price.")
+    assert "Posted at +110" in _relock(-105, 110)["pick"]["posted_note"]
 
 
 def test_a_price_that_has_not_moved_says_nothing_and_a_card_off_the_board_already_wears_its_own():
@@ -53,7 +53,7 @@ def _fn(src, name):
 
 
 def test_the_page_prints_it_until_the_pick_is_graded_and_the_picture_wears_the_posted_price():
-    assert "const relockNote = pick.posted_note || got.relocked" in APP, "the league page's card"
+    assert 'const relockNote = pick.posted_note ? pick.posted_note + (started ? "" : pick.posted_now) : got.relocked' in APP, "the league page's card"
     if not shutil.which("node"):
         print("      (skipped: node is not installed here)")
         return
@@ -64,11 +64,13 @@ def test_the_page_prints_it_until_the_pick_is_graded_and_the_picture_wears_the_p
                     "const pdName = () => 'NHL', oddsTxt = String;", _fn(APP, "obImplied"), _fn(JS, "pdBetHTML"), _fn(JS, "pdShareData"),
                     f"const pick = {json.dumps(pick)};",
                     "const d = pdShareData({pick, date: '2026-12-29'}, 'nhl', {});",
-                    "console.log(JSON.stringify([pdBetHTML({pick}, 'nhl'), pdBetHTML({pick, result: {status: 'won'}}, 'nhl'), d.odds, d.facts]))"])
+                    "console.log(JSON.stringify([pdBetHTML({pick}, 'nhl'), pdBetHTML({pick, result: {status: 'won'}}, 'nhl'), d.odds, d.facts,",
+                    "  (globalThis.potdStarted = () => true, pdBetHTML({pick}, 'nhl'))]))"])
     out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-500:]
-    before, graded, odds, facts = json.loads(out.stdout)
-    assert pick["posted_note"] in before and "Posted today" not in graded
+    before, graded, odds, facts, playing = json.loads(out.stdout)
+    assert pick["posted_note"] + pick["posted_now"] in before and "Posted at" not in graded
+    assert pick["posted_note"] in playing and " now, " not in playing, "nobody can have today's price once the game is on"
     assert odds == "-190 · DraftKings" and ["Implied", "66%"] in facts, (odds, facts)
 
 
