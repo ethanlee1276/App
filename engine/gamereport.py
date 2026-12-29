@@ -2855,6 +2855,7 @@ def sec_context(c: Ctx) -> dict | None:
         except Exception:                                    # noqa: BLE001
             spots = {}
     said_prime = said_rematch = False
+    pp = ((c.result.get("playoff_picture") or {}).get("teams") or {})
     for t in c.teams:
         s = spots.get(t) or {}
         if s.get("primetime") and not said_prime:
@@ -2871,15 +2872,18 @@ def sec_context(c: Ctx) -> dict | None:
             lines.append(f"{t} plays {s['altitude']}")
         if s.get("surface_switch"):
             lines.append(f"{t} plays on {s['surface_switch']}")
-        if s.get("late_season"):
-            lines.append(_sentence(s["late_season"]))
-    pp = ((c.result.get("playoff_picture") or {}).get("teams") or {})
-    for t in c.teams:
+        # WHO IS IN AND WHO IS OUT, ONCE (29 December 2026): the schedule's facts said "BUF has clinched its division"
+        # and the picture, two lines on, "BUF: clinched — division". The picture's is said, which reads the proofs of
+        # the playoff page too; the schedule's where the board has no picture of the club.
         r = pp.get(t) or {}
+        if not r.get("status") and s.get("late_season"):
+            lines.append(_sentence(s["late_season"]))
+        elif str(r.get("status") or "").startswith("clinched") and t not in (c.result.get("last_game") or {}):
+            lines.append(f"The {c.name(t)} have {r['status']}")
+        elif r.get("status") == "eliminated":
+            lines.append(f"The {c.name(t)} are out of the playoff race")
         if r.get("note"):
             lines.append(f"{t}: {r['note']}")
-        elif r.get("status") and r.get("status") not in ("in the hunt", "in the playoffs"):
-            lines.append(f"{t}: {r['status']}")
     calls = tendency_lines(c)
     blocks = [_list(lines)]
     if calls:

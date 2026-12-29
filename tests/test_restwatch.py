@@ -69,7 +69,7 @@ def _rest(entries):
 # --- the certainty rules -----------------------------------------------------
 def test_a_dominant_division_lead_is_a_certain_clinch():
     pic = RW.picture(_season(), 2026, _rest([]))
-    assert pic["teams"]["KC"]["status"] == "clinched — division"
+    assert pic["teams"]["KC"]["status"] == "clinched the division"
     assert pic["week"] == 15
     assert pic["teams"]["KC"]["risk"] == "", "five games left: nobody rests yet"
 
@@ -92,7 +92,7 @@ def test_certainty_without_the_stretch_carries_no_risk_flag():
     """A Week-10 clinch is real but nobody rests in Week 10 — the status
     shows, the risk waits for the last game."""
     pic = RW.picture(_season(week=9), 2026, _rest([]))
-    assert pic["teams"]["KC"]["status"] == "clinched — division"
+    assert pic["teams"]["KC"]["status"] == "clinched the division"
     assert pic["teams"]["KC"]["risk"] == ""
     assert pic["active"] is False and "week 18" in pic["note"]
 

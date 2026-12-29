@@ -191,9 +191,9 @@ def test_the_picture_names_a_place_won_and_takes_the_race_pages_proofs():
                                                             "MIA": {"out": True}}}), encoding="utf-8")
     plain = RW.picture(conn, 2026, none, race_path=page.with_name("absent.json"))["teams"]
     read = RW.picture(conn, 2026, none, race_path=page)["teams"]
-    assert plain["BUF"]["status"] == "in the hunt" and read["BUF"]["status"] == "clinched — a playoff place"
-    assert read["BUF"]["risk"] == "" and read["BAL"]["status"] == "clinched — division", "not its last game yet"
-    assert read["MIA"]["status"] == "eliminated" and read["KC"]["status"] == "clinched — division"
+    assert plain["BUF"]["status"] == "in the hunt" and read["BUF"]["status"] == "clinched a playoff place"
+    assert read["BUF"]["risk"] == "" and read["BAL"]["status"] == "clinched the division", "not its last game yet"
+    assert read["MIA"]["status"] == "eliminated" and read["KC"]["status"] == "clinched the division"
     page.write_text(json.dumps({"season": 2025, "settled": {"BUF": {"in": True}}}), encoding="utf-8")
     assert RW.picture(conn, 2026, none, race_path=page)["teams"]["BUF"]["status"] == "in the hunt", "last season's page"
 

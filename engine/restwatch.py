@@ -156,8 +156,8 @@ def picture(hconn, season: int | None = None,
             if r != t and conf_of[r] == conf_of[t]
             and teams[r]["pts"] > s["max_pts"])
         eliminated = (s["played"] > 0 and ahead_for_sure >= 7) or bool((race.get(t) or {}).get("out"))
-        status = ("clinched — division" if sure.get(t) == "division"
-                  else "clinched — a playoff place" if t in sure
+        status = ("clinched the division" if sure.get(t) == "division"
+                  else "clinched a playoff place" if t in sure
                   else "eliminated" if eliminated else "in the hunt")
         if week > LAST_WEEK:              # the playoffs: who won its division in December is no news about this game
             status = ("eliminated" if t in st["beaten"] or not (t in sure or t in st["bracket"]) else "in the playoffs")

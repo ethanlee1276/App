@@ -109,6 +109,19 @@ def test_the_report_of_its_game_carries_it():
     assert "Lions: do the starters play?" in text and "The Lions have won their division" in text
 
 
+def test_the_report_says_who_is_in_once():
+    sys.path.insert(0, str(ROOT / "tests"))
+    import test_the_game_report_reads_like_the_research as T
+    board = T._board()
+    board["playoff_picture"] = {"teams": {"DET": {"status": "clinched the division", "wins": 12, "losses": 4},
+                                          "GB": {"status": "eliminated", "wins": 5, "losses": 11}}}
+    text = T._text(T._report(board))
+    assert text.count("clinched") == 1 and "The Lions have clinched the division" in text, text.count("clinched")
+    assert "The Packers are out of the playoff race" in text and "eliminated" not in text
+    board["last_game"] = {"DET": dict(_read(-5.0, {"seed": 1})["BUF"])}
+    assert "clinched" not in T._text(T._report(board)), "the last game's own list says it"
+
+
 def test_fantasy_counts_a_first_man_for_the_part_he_will_play():
     rows = [{"player": n, "team": "BUF", "position": p, "market": m, "projection": v} for n, p, m, v in (
         ("Ace Thrower", "QB", "pass_yds", 250), ("Four Man", "WR", "rec_yds", 40))]
