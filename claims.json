@@ -398,6 +398,7 @@
     "tests/test_a_reports_strongest_picks_make_its_parlays.py",
     "tests/test_a_room_loads_when_its_page_opens.py",
     "tests/test_a_ruled_out_leg_is_said_on_its_parlay.py",
+    "tests/test_a_settled_row_reads_in_order.py",
     "tests/test_a_strange_body_gets_an_answer.py",
     "tests/test_a_visitors_post_box_stays_on_its_card.py",
     "tests/test_an_account_by_phone.py",
