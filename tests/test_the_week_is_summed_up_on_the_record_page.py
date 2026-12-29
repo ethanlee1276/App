@@ -106,10 +106,34 @@ def test_the_card_draws_it_and_nothing_for_an_empty_week():
     i = APP.index("function weekRecapHTML(")
     fn = APP[i:APP.index("\n}\n", i)]
     assert "if (!books.length) {" in fn and ': "";' in fn
-    for want in ("Best hit", "Toughest miss", "we said", "the price said"):
+    for want in ("Best hit", "Toughest miss", "We said", "The price said"):
         assert want in fn, want
     r = APP[APP.index("async function renderRecord("):]
     assert "weekRecapHTML(d.weekly_recap, scope)" in r[:r.index("\n}\n")]
+
+
+def test_the_three_rates_are_drawn_on_one_scale():
+    """29 December 2026: each bar is as long as the number at its end, all three on one 0 to 100 scale, and a book with
+    pushes alone draws no hit rate it does not have."""
+    import re
+    import json
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        return
+    i = APP.index("const WK_BOOK = ")
+    fn = APP[i:APP.index("\n}\n", i) + 3]
+    week = {"from": "2026-12-22", "to": "2026-12-28", "books": [
+        {"book": "Edge picks", "w": 4, "l": 3, "p": 0, "units": 1.1, "hit": 0.571, "claimed": 0.62, "price": 0.642},
+        {"book": "Most Likely", "w": 0, "l": 0, "p": 1, "units": 0, "hit": None, "claimed": 0.999, "price": 0.5}]}
+    js = ("const icon=()=>'', escapeHtml=(s)=>String(s), recWinDate=(d)=>d, recLg=(s)=>s, trueMinus=(s)=>s, marketWord=(m)=>m,"
+          " american=(o)=>String(o);\n" + fn + f"\nconsole.log(weekRecapHTML({json.dumps(week)}, 'all'));")
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr[-600:]
+    a, b = out.stdout.split('class="wk-book"')[1:]
+    row = r"<span>([^<]+)</span><span class=\"wk-bar\"[^>]*><i[^>]*width:([\d.]+)%[^>]*></i></span><b>([^<]+)</b>"
+    assert re.findall(row, a) == [("Hit", "57.1", "57%"), ("We said", "62.0", "62%"), ("The price said", "64.2", "64%")], a
+    assert re.findall(row, b) == [("We said", "99.9", "99.9%"), ("The price said", "50.0", "50%")], b
 
 
 # --- each league's own week (2026-11-15) ---------------------------------

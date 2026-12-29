@@ -423,6 +423,12 @@
 .wk-recap .wk-line { font-variant-numeric: tabular-nums; }
 .wk-recap .wk-line .pos { color: var(--good); }
  .wk-recap .wk-line .neg { color: var(--bad); }
+.wk-recap .wk-three { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; max-width: 460px;
+  margin: 4px 0 6px; font-size: var(--fs-xs); color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.wk-recap .wk-three b { color: var(--text); text-align: right; }
+.wk-recap .wk-bar { display: block; height: 6px; border-radius: 999px; background: var(--fill-hover); overflow: hidden; }
+.wk-recap .wk-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-dim); }
+.wk-recap .wk-bar i.hit { background: var(--brand); }
 .wk-recap .wk-pick { color: var(--text-dim); font-size: .9em; overflow-wrap:anywhere; }
 .wk-recap .wk-none { margin: 6px 0 0; color: var(--text-mute); }
 /* The record read offline (app.js renderRecord, sw.js THE RECORD, OFFLINE). */
