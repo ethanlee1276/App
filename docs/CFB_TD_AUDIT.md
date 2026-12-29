@@ -11,6 +11,28 @@ lines, rebuilt into a scratch database because `data/history.db` on a
 fresh clone is empty. Everything below that carries a number was measured
 on that rebuild, not reasoned from the source.
 
+## Read again on 29 December 2026: why the touchdown bets lost this season
+
+The chance is honest. What loses is where we bet it.
+
+* **Points.** A college team's rushing and receiving touchdowns follow its expected points to the power 1.083 (error .017,
+  9,177 team-games of 2021 to 2025, 1.075 to 2022 and 1.092 since). The NFL's power is 1.34. The board's straight line is 4%
+  low at 38 points and more and 3% high at 20 to 26, so nothing was bent.
+* **The player.** The board's own chain (engine/cfbtdfit.run) over 55,922 player-games of the same seasons, those it put at
+  20% or more: men with under .2 touchdowns a game said 26.6%, scored 28.5%; .2 to .4 28.7 and 29.7; .4 to .7 34.1 and 34.9;
+  .7 and over 47.1 and 47.8. Backs 39.6 and 39.6, catchers 31.7 and 32.3. Quarterbacks 34.0 and 40.6: LOW, a sack takes
+  yards off the share they are read by, and worth a look before next season.
+* **The bets.** This season's 2,824 graded touchdown bets, each once: said 38.1%, hit 32.1%, needed 34.6%, -81.8 units. The
+  same chance that is right over every player is 6 points high over the ones we post, because we post it where it is
+  furthest above the price. The price knows more: with both in one line, ours adds nothing (.09 and .04 beside the price's
+  .63 and .53).
+* **A lead for next season, not built.** The price and his own touchdowns a game, nothing else: chance = 1 / (1 + exp(-(-.080
+  + .638 x log odds of the price + .303 x log(touchdowns a game + .1)))). Fitted on one half and read on the other, bets it
+  puts above their price: 713 to 24 November hit 27.1% against 24.8% needed, +68.7 units; 260 since, 24.6% against 21.0%,
+  +84.6. The rest: -148.6 and -37.5. Same number of bets drawn at random in the same price bands never did as well in 1,000
+  tries. But at FanDuel and DraftKings alone it is +7.2% (error 8.7) and +25.3% (26.8), about ten versions were looked at,
+  and it only read bets our own chance had already picked. Six college games are left this season. Ask it again in October.
+
 ## Read this first: verification is INCOMPLETE
 
 Each proposal was to be attacked by an adversarial verifier. **Thirty of
