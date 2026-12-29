@@ -21,7 +21,9 @@ WHAT IT IS WORTH TO THE PICKS (`refuses`, off: ``QB_NBA_WHO_SITS``). On this sea
 at 10% or more lost 155.7 units of 1,196 (13.0% a bet; the others 2.4%), worse in both halves (to 8 December and after),
 and only 1 shuffle in 100 of the chances within the night did as badly. Bets the box scores back (engine/nba/secondlook)
 too: 10.2% lost on 579 against .5% made. BUT the parlays ride only backed legs already, and theirs at 10% or more made
-5.6 units of 106, the backed report picks lost .6 of 84: nothing there to turn off.
+5.6 units of 106, the backed report picks lost .6 of 84: nothing there to turn off. AND IT LEANS ON HOW MUCH IS REMEMBERED:
+with four seasons of each man's second nights behind him in place of two, a slightly better forecast (.2195 against
+.2203 this season), the same rule turns away 838 overs that lost 62.4 (7.4%), not 1,195 that lost 154.
 """
 from __future__ import annotations
 
