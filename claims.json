@@ -90,6 +90,8 @@
   "claude/pick-proof": [
     "engine/pushalerts.py",
     "engine/witness.py",
+    "mlb_build.py",
+    "tests/test_every_pick_says_how_long_before_its_game.py",
     "tests/test_the_pages_say_what_the_pick_and_the_price_are.py",
     "tests/test_the_record_has_an_outside_witness.py",
     "web/js/potd.js"
