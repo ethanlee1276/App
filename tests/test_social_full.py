@@ -342,6 +342,28 @@ def test_search_finds_people_and_posts():
     assert SF.search(conn, "x") == {"people": [], "posts": []}
 
 
+def test_search_finds_a_post_by_what_the_reader_sees_of_it():
+    """29 December 2026: a members' leg shows its player and its market to a
+    reader without a plan, so those find the post and nothing else does."""
+    conn, (a, b, *_) = _db()
+    d = T._board_dir()
+    _post(conn, b, d, legs=(T.PROP_PAID,), caption="tonight")
+    found = lambda q, plan: len(SF.search(conn, q, a, entitled=plan)["posts"])   # noqa: E731
+    seen = SF.search(conn, "gibbs", a, entitled=False)["posts"][0]["legs"][0]
+    assert seen.get("locked") and "line" not in seen, seen
+    for q in ("Gibbs", "rushing", "tonight"):
+        assert found(q, False) == found(q, True) == 1, q
+    for q in ("71.5", "OVER", "-110"):
+        assert found(q, True) == 1 and found(q, False) == 0, q
+    # The words the store keeps its rows under, and the links, find nothing for anybody.
+    for q in ("market_label", "marketId", "bet_links"):
+        assert found(q, True) == found(q, False) == 0, q
+    # Once it is graded it is in the public record, and found as anybody's is.
+    legs = json.loads(conn.execute("SELECT legs FROM feed_posts").fetchone()[0])
+    conn.execute("UPDATE feed_posts SET legs=?", (json.dumps([dict(l, result="win") for l in legs]),))
+    assert found("71.5", False) == 1
+
+
 def test_a_new_account_posts_three_times_on_day_one():
     conn = A.connect(os.path.join(tempfile.mkdtemp(), "acc.db"))
     _, out = A.create_user(conn, "new@example.com", GOOD, confirmed=True)

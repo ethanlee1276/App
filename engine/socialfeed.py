@@ -2232,6 +2232,19 @@ def suggestions(conn, viewer=None, n: int = 5) -> list:
     return out[:n]
 
 
+#: Posts one search reads at most to find its twenty.
+SEARCH_SCAN = 400
+
+
+def _seen_in(r, q: str, entitled: bool) -> bool:
+    """Is ``q`` in the post as this reader sees it?"""
+    q = q.lower()
+    if any(q in str(r[k] or "").lower() for k in ("caption", "title", "body")):
+        return True
+    return any(q in str(v).lower() for l in json.loads(r["legs"] or "[]")
+               for v in public_leg(l, entitled).values() if not isinstance(v, bool))
+
+
 def search(conn, q: str, viewer=None, entitled: bool = False, strong: bool = False) -> dict:
     ensure_tables(conn)
     q = str(q or "").strip()[:40]
@@ -2239,11 +2252,17 @@ def search(conn, q: str, viewer=None, entitled: bool = False, strong: bool = Fal
         return {"people": [], "posts": []}
     hide = blocked_ids(conn, viewer)
     like = f"%{_like(q)}%"
-    rows = [r for r in conn.execute(
-        _POST_SQL + "WHERE p.hidden=0 AND (p.caption LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\' "
-        "OR p.body LIKE ? ESCAPE '\\' OR p.legs LIKE ? ESCAPE '\\') ORDER BY p.id DESC LIMIT 20",
-        (like, like, like, like))
-        if int(r["user_id"]) not in hide]
+    # A post is found by what THIS reader sees of it (29 December 2026): the
+    # stored legs also carry what a card leaves out for them.
+    rows = []
+    for r in conn.execute(
+            _POST_SQL + "WHERE p.hidden=0 AND (p.caption LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\' "
+            "OR p.body LIKE ? ESCAPE '\\' OR p.legs LIKE ? ESCAPE '\\') ORDER BY p.id DESC LIMIT ?",
+            (like, like, like, like, SEARCH_SCAN)):
+        if int(r["user_id"]) not in hide and _seen_in(r, q, entitled):
+            rows.append(r)
+            if len(rows) >= 20:
+                break
     return {"people": people(conn, q, viewer, 8), "posts": _views(conn, rows, viewer, entitled, strong)}
 
 
