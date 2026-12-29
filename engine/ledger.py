@@ -7631,18 +7631,21 @@ def _took_the_main_line(b) -> bool:
     return chance is None or MAIN_LINE_CHANCE[0] <= round(chance, 4) <= MAIN_LINE_CHANCE[1]
 
 
-def _bet_clv(b) -> float | None:
-    """Side-aware closing-line value for one settled bet, in line points.
-
-    An over wants the line to RISE after the bet, an under wants it to fall;
-    positive always means the market moved our way. None when the close is at
-    another line because the pick was: `MAIN_LINE_CHANCE`."""
+def _line_move(b) -> float | None:
+    """How far the market's closing line sits from the one a settled bet took, in line points, positive when that is our
+    way (an over wants the line to RISE, an under wants it to fall). None with no close. It says nothing about value:
+    a pick at an easier line than the market's own is points ahead of the close the moment it is made (`_bet_clv`)."""
     if b["closing_line"] is None:
         return None
     move = b["closing_line"] - b["line"]
-    if move and not _took_the_main_line(b):
-        return None
     return move if (b["side"] or "OVER").upper() == "OVER" else -move
+
+
+def _bet_clv(b) -> float | None:
+    """Side-aware closing-line value for one settled bet, in line points (`_line_move`): positive means the market moved
+    our way. None when the close is at another line because the pick was: `MAIN_LINE_CHANCE`."""
+    move = _line_move(b)
+    return None if move and not _took_the_main_line(b) else move
 
 
 def _harvested_closes(hist_conn, sport: str | None = None) -> dict:

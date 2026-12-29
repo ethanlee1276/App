@@ -180,10 +180,11 @@ def _band(p, bands) -> str:
     return bands[-1][2]
 
 
-def close_verdict(b) -> str:
+def close_verdict(b, moved=_bet_clv) -> str:
     """Beat, same, or lost the close — the line when it moved, the price
-    when the line could not; "no close" when neither was captured."""
-    line = _bet_clv(b)
+    when the line could not; "no close" when neither was captured. ``moved``
+    reads the line's move (closecheck.py asks for the plain one)."""
+    line = moved(b)
     price = _bet_price_clv(b)
     if line is not None and line != 0:
         return "beat the close" if line > 0 else "lost the close"

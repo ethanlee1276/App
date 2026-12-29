@@ -27,6 +27,12 @@ leaves a different mark on the rows:
     receptions closing at 1.5) and the final number sits near OUR line,
     not the close's.
 
+THE MOVE HERE IS THE PLAIN ONE, close less line, whatever line the pick was
+made at (ledger._line_move, 29 December 2026). The Record and the loss audit
+leave a pick at an easier line than the market's own out of "beat the close"
+(ledger.MAIN_LINE_CHANCE), so do not read this tool's "beat" rows as value:
+it is for the picks that LOST the close.
+
 WHAT IT PRINTS, per published book (lossaudit.BOOKS; the ledger opened in
 mode=ro, so it can never write):
   1. the record by how far the close moved — beat by 2+, by 1, by under
@@ -56,7 +62,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from engine.ledger import _bet_clv, _bet_price_clv                       # noqa: E402
+from engine.ledger import _bet_price_clv, _line_move                     # noqa: E402
 from lossaudit import BOOKS, LEDGER, close_verdict, load, open_ledger, score  # noqa: E402
 
 #: A final number of 0 on a line this high or higher is a scratch
@@ -78,10 +84,10 @@ LIST_CAP = 60
 def bucket(b) -> str:
     """Section 1's bucket for one settled bet: the verdict the audit
     gives it (lossaudit.close_verdict), sized when the line moved."""
-    verdict = close_verdict(b)
+    verdict = close_verdict(b, _line_move)
     if verdict not in ("beat the close", "lost the close"):
         return verdict
-    line = _bet_clv(b)
+    line = _line_move(b)
     if line is None or line == 0:
         return f"{verdict} on price only"
     size = abs(line)
@@ -90,7 +96,7 @@ def bucket(b) -> str:
 
 
 def lost_close(b) -> bool:
-    return close_verdict(b) == "lost the close"
+    return close_verdict(b, _line_move) == "lost the close"
 
 
 def scratch_suspect(b) -> bool:
@@ -143,7 +149,7 @@ def check(conn, since=None, sport=None) -> dict:
         for b in mine:
             k = f"{str(b['sport'] or '?').upper()} {b['market']}"
             no_close[k][1] += 1
-            if close_verdict(b) == "no close captured":
+            if close_verdict(b, _line_move) == "no close captured":
                 no_close[k][0] += 1
         books[label] = {
             "total": score(mine),
@@ -188,7 +194,7 @@ def _score_line(label: str, s: dict) -> str:
 
 def bet_line(b) -> str:
     """One settled bet, everything the close says about it."""
-    move = _bet_clv(b)
+    move = _line_move(b)
     pmove = _bet_price_clv(b)
     line_part = f"{_num(b['line'])} → {_num(b['closing_line'])}" if b["closing_line"] is not None else f"{_num(b['line'])} → (no close)"
     price_part = f"{_odds(b['odds'])} → {_odds(b['closing_odds'])}" if b["closing_odds"] is not None else f"{_odds(b['odds'])}"
