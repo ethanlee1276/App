@@ -59,7 +59,7 @@ or merged by the others.
 The owner asked for an audit of the site's speed ("every page loads fast, everything's snappy and good, and nothing is slow or
 laggy or glitchy"). One agent measured the pages on a phone slowed to a quarter of its pace on a slow 4G line and fixed what it
 found; a second one, which had built none of it, measured eight of the pages again and broke the new code 44 ways to see whether a
-test would notice (8 did not; each has its test now). 27 commits. **No pick, price or parlay changes,** and no page says anything
+test would notice (8 did not; each has its test now). 30 commits. **No pick, price or parlay changes,** and no page says anything
 it did not say before. The numbers are one or two runs each on a test computer, so read them as "about".
 
 **Every page**
@@ -74,6 +74,7 @@ it did not say before. The numbers are one or two runs each on a test computer, 
 - When the connection drops, "Retry" asks again for the page you are on. On eight pages (the Record, the Lab, the playoff race,
   crypto, UFC and Fantasy among them) it went grey and did nothing. And one dropped answer no longer leaves the standings, the
   rosters or the record empty for the rest of the visit: it is asked for again after 20 seconds.
+- Most Likely, Report Picks and Parlays say when they could not load, with "Retry". They used to say there was nothing yet.
 
 **What used to jump and does not now**
 - Live: the games stand first and the bets no longer land above them and push them down the screen.
