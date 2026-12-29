@@ -17,6 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 JS = (ROOT / "web" / "js" / "prodline.js").read_text(encoding="utf-8")
 REC = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
+#: Where each page's finished bets are kept (record.js: the tabs of the Record page).
+TAB = {"likely": "picks", "props": "picks", "reportpicks": "reports", "bestparlays": "parlays", "edge": "receipts", "longshots": "more"}
 PAGES = ("likely", "props", "reportpicks", "bestparlays", "edge", "longshots")
 
 
@@ -51,6 +53,7 @@ def test_every_picks_page_ends_on_live_and_its_own_tab_of_the_record():
         assert '<a href="#live">the Live tab</a>' in line, (page, line)
         tab = re.search(r'<a href="#record" data-rec-tab="(\w+)">the Record</a>', line)
         assert tab and tab.group(1) in tabs, (page, line, "a tab the Record has")
+        assert tab.group(1) == TAB[page], (page, tab.group(1), "and the one its own finished bets are on")
     assert "its parlays" in got[3] and "its picks" in got[0]
     assert got[-1] == "", "the Pick of the Day's own page has its record on it"
 

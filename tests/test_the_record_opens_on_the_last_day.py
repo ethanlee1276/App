@@ -73,6 +73,19 @@ def test_the_day_is_the_easts():
         assert "<h3>The last day settled<" in later, later
 
 
+def test_a_day_that_has_not_come_is_not_the_last_one_and_sgpx_alone_says_its_price():
+    """A bowl game's bet settled under a date still to come must not lead the page; SGPX tickets are parlays, priced as such."""
+    early = {"days": REPORT["days"] + [day("2026-12-31", 1, 1, 0)]}
+    got = _draw(EDGE, LIKELY, early, MORNING)
+    if got is None:
+        return
+    assert "Sun, Dec 27" in got and "Dec 31" not in got, got
+    cross = {"days": [day("2026-12-27", 1, 2, 1, parts={"parlays": {"n": 0}, "sgpx": {"n": 3}})]}
+    assert "parlays at our take price" in _draw([], None, cross, MORNING)
+    own = {"days": [day("2026-12-27", 1, 2, 1, parts={"picks": {"n": 3}})]}
+    assert "take price" not in _draw([], None, own, MORNING)
+
+
 def test_an_old_day_or_none_leads_with_nothing():
     if _draw(EDGE, LIKELY, REPORT, "2027-01-10T15:00:00Z") is not None:
         assert _draw(EDGE, LIKELY, REPORT, "2027-01-10T15:00:00Z") == ""
