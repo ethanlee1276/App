@@ -16,10 +16,15 @@ down by the rule below and read off the man's real number (return: the legs' pri
     two-leg    1,103 of 2,154 have one   as posted 42.5% at x2.24 (-5.6%)   safer 57.6% at x1.66 (-5.8%, +-2.9)
     three-leg  1,115 of 1,977            as posted 29.8% at x3.31 (-3.2%)   safer 44.3% at x2.26 (-1.9%, +-4.0)
 
-It lands far more often and pays less, and the money came out about the same: that is what the page says. The easier
-numbers' prices in that replay are worked out, not kept (the box holds no alternate ladder past its night): a count's
-off a curve matched to 1,500 pairs of real prices on one prop, a yardage number's off the same prop's. What is really on
-offer is what this module reads, and what the record of it is kept at.
+It lands far more often and pays less, and the money came out no better, behind both times: that is what the page says. The
+easier numbers' prices in that replay are worked out, not kept (the box holds no alternate ladder past its night): a
+count's off a curve matched to 1,500 pairs of real prices on one prop, a yardage number's off the same prop's. What is
+really on offer is what this module reads, and what the record of it is kept at.
+
+CHECKED BY ANOTHER HAND the same day, on a ladder of its own (each count's spread off the box scores): 48 to 52 in 100
+landed against 34 to 36. The money hangs on what a book is taken to keep on an easier number, and next to no price past
+-250 is on file to say: at 3 in 100 the safer ones came out 7 to 8% behind, at 4.5 8 to 10%, at 7 13 to 14%, where the
+parlays they stand under were 4 to 7% behind (+-3). So the page says no more of the money than that.
 
 Off without a deploy: ``sudo ./deploy/setenv.sh QB_SAFER_LINES off``."""
 from __future__ import annotations
@@ -48,9 +53,10 @@ KINDS = ("threes", "twos")
 #: Said once under a game's parlays (gamereport.sec_parlays; js/report.js SAFER_NOTE is the same words). The replay is the
 #: one at the top of this file: 1,103 two-leg and 1,115 three-leg parlays that get one, 16 November to 28 December.
 NOTE = ("A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays "
-        "since mid-November it would have landed 51 times in 100 where ours landed 36, for about the same money, because "
-        "it pays less. We track it apart from our record. What each pays is its legs multiplied: your book’s own price "
-        "for the parlay is usually a little lower.")
+        "since mid-November it would have landed 51 times in 100 where ours landed 36. It pays less, so it did no better for "
+        "money: with the legs’ prices multiplied both came out behind, and the easier numbers’ prices in that test were "
+        "worked out, not real. We count it apart from our record. A book’s own price for a parlay is usually lower than its "
+        "legs multiplied, more so with three.")
 
 
 def on() -> bool:

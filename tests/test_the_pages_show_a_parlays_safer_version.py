@@ -120,6 +120,8 @@ def test_no_safer_version_no_panel_and_no_words_about_one():
 def test_what_it_is_is_said_once_in_the_engines_own_words():
     _, html = _panels(_game(twos=[_ticket(), _ticket()], threes=[_ticket()]))
     assert html.count(SL.NOTE) == 1, "js/report.js SAFER_NOTE is engine/saferlines.NOTE, once a game"
+    # How often it lands is no promise of money: the replay had both behind, at prices of our own making.
+    assert "it did no better for money" in SL.NOTE and "both came out behind" in SL.NOTE and "worked out, not real" in SL.NOTE, SL.NOTE
     from test_a_parlay_has_a_safer_version import _built
     from engine import gamereport as GR
     b, x = _built()

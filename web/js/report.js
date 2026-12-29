@@ -679,7 +679,7 @@
      ours lost. So under each two- and three-leg parlay stand the same men at easier numbers, all at one book, with how
      often that lands and what it pays drawn beside ours. Shown, never posted: the record keeps it apart. SAFER_NOTE is
      engine/saferlines.NOTE, said once under a game's parlays. */
-  const SAFER_NOTE = "A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays since mid-November it would have landed 51 times in 100 where ours landed 36, for about the same money, because it pays less. We track it apart from our record. What each pays is its legs multiplied: your book’s own price for the parlay is usually a little lower.";
+  const SAFER_NOTE = "A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays since mid-November it would have landed 51 times in 100 where ours landed 36. It pays less, so it did no better for money: with the legs’ prices multiplied both came out behind, and the easier numbers’ prices in that test were worked out, not real. We count it apart from our record. A book’s own price for a parlay is usually lower than its legs multiplied, more so with three.";
   function saferHTML(s) {
     const legs = (s && s.legs) || [], ours = (s && s.ours) || {};
     if (!legs.length) return "";
