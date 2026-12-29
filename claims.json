@@ -557,6 +557,7 @@
     "web/js/record.js",
     "web/js/report.js",
     "web/js/reportpicks.js",
+    "web/js/simgame.js",
     "web/js/simple.js",
     "web/js/visuals.js",
     "web/js/washfade.js",
