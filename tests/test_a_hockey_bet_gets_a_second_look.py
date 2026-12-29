@@ -200,6 +200,36 @@ def test_most_likely_keeps_a_dear_pick_the_look_stands_behind():
     assert SL.spares({"men": {}}) is None and _with({SL.LIKELY_ENV: "on"}, lambda: SL.spares({"men": {}})) is None
 
 
+def test_the_other_side_of_a_line_is_the_rest_and_a_push_is_left_out():
+    t = _table(.70)
+    bet = {"player": "Star Man", "market": "assists", "side": "UNDER", "line": 0.5, "odds": 240}      # needs 29.4%
+    assert _with({SL.ENV: "on"}, lambda: SL.votes(t, bet)) == 2 and SL.votes(t, dict(bet, odds=200)) == 0
+    over, under = SL.chance(3., "sog", "OVER", 3.), SL.chance(3., "sog", "UNDER", 3.)
+    assert abs(over + under - 1) < 1e-9 and over > SL.chance(3., "sog", "OVER", 3.5) + .05, (over, under)
+
+
+def test_a_season_with_half_its_shots_missing_gives_no_look():
+    conn = _history()
+    conn.execute("DELETE FROM nhl_shots WHERE date>'2026-10-30'")
+    assert _look(conn, "2026-12-01")["men"] == {}
+
+
+def test_most_likely_is_built_with_it():
+    import nhl_build
+    from engine import likely
+    seen, real = [], likely.build
+    likely.build = lambda *_a, **kw: seen.append(kw.get("spares")) or []
+    try:
+        out = {"recommendations": [], "games": [], SL.KEY: _table(.7)}
+        for env in ({}, {SL.LIKELY_ENV: "on"}):
+            _with(env, lambda: nhl_build.attach_most_likely(dict(out), str(Path(tempfile.mkdtemp()) / "b.json"), "2026-12-01"))
+    finally:
+        likely.build = real
+    assert seen[0] is None and callable(seen[-1]), seen
+    stranger = {"player": "Nobody", "market": "assists", "side": "OVER", "line": .5, "odds": -200}
+    assert not seen[-1](stranger), "a man it does not know is not spared"
+
+
 def test_the_build_makes_it_and_hands_it_on():
     import nhl_build
     said = []

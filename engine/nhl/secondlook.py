@@ -21,21 +21,27 @@ HOW GOOD IT IS, on 2026-27, a season its lines never saw (13,700 man-games): a g
 came 6, 15, 24, 34 and 43; a point said 25, 45, 64 and 73 came 24, 44, 64 and 77.
 
 WHAT IT SAYS OF THE BETS ON THE RECORD, walked day by day (13 October to 27 December 2026, each day read only the days
-before it), at the price each was posted at. A bet is REFUSED where the fitted number puts it more than 2.5 points under
-what its price needs (`SLACK`). Won / needed, units, before and after 8 December:
-  * every prop bet priced, 8,812: refused 2,646, 60.6 / 63.7, -137.5 units (-1.9% and -9.9%); the rest +15.0;
-  * the reports' picks, 1,511: refused 517, 64.4 / 67.8, -25.0 (-7.5% and -2.7%); the rest 994 at +25.5;
-  * Most Likely, 4,954: refused 1,721, 63.3 / 66.5, -81.3 (-2.3% and -11.0%); the rest +42.2.
-  * Beside the price and our own chance it earns a weight of its own (z 3.0); our own chance earns none (z 0.6). Refusals
-    shuffled among the same night's bets on the same market did as badly 4 times in 1,000 (Most Likely 2, reports 88).
+before it), at the price each was posted at, one unit a bet (a report pick is posted at a tenth of that). A bet is REFUSED
+where the fitted number puts it more than 2.5 points under what its price needs (`SLACK`). Won / needed, units, before and
+after 8 December. Worked out twice; these are the second reading's, through a history file filled the way the site fills it:
+  * every prop bet priced, 8,815: refused 2,621, 60.3 / 63.8, -154.7 units (-2.4% and -10.9%); the rest +30.7;
+  * the reports' picks, 1,511: refused 521, 64.1 / 67.8, -27.8 (-8.7% and -2.5%); the rest 990 at +28.3. NOT PROVED: the
+    gap is 1.8 standard errors by day, refusals shuffled among the same night's bets on the same market did as badly 13
+    times in 100, and on 28 December, the one night after the rule was set, the 15 it refused won 12 and the 24 it kept 10;
+  * Most Likely, 4,954: refused 1,703, 63.1 / 66.6, -89.1 (-2.6% and -11.7%); the rest +50.0 (3.3 standard errors; shuffled,
+    as bad 5 times in 10,000).
+  * With tonight's goalies not known it says the same (reports -28.3, Most Likely -89.3).
   * It does not pick goal scorers: `votes` answers, `refuses` never does.
+  * THE PARLAYS ARE NOT HELPED YET. The 933 posted twos and threes with a leg it refuses made +65.6 units, the 665 without
+    one +28.7. Built again with the look on, 152 of 183 December games had three twos and three threes, where 177 had them
+    with it off: before it goes on, a game left short must be given its best refused legs back (engine/gameparlays).
 About ten versions were looked at: the inputs three ways, the line drawn at 0, 2.5 and 5 points, one number or both.
 
 SWITCHES, both off until the owner says yes:
   * QB_NHL_LOOK=on: a hockey bet it refuses rides no parlay and is no pick of its report's card (gameparlays.legs_for);
   * QB_NHL_LIKELY_LOOK=on: on Most Likely, a pick our own number calls too dear (likely.VALUE_FLOOR) stays where the look
-    does not refuse it. Of the 2,817 the price rule leaves off, the look refuses 1,416 (-85.1 units, both halves) and
-    gives back 1,401 that came out level (+5.1).
+    does not refuse it. Of the 2,870 the price rule leaves off, the look refuses 1,444 (-91.4 units, both halves) and
+    gives back 1,426 that came out level (+4.1).
 A look that cannot be made refuses nothing.
 
 Standard library only. It reads `player_game_logs` and `nhl_shots`, last season's and this one's, once a day, and keeps the
