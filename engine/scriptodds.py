@@ -81,8 +81,9 @@ RUNS_WIDE, RUNS_SKEW, RUNS_LOW_FIT = 2.15, 0.45, 1.07
 #: How far a margin lands from its line, for a game our own simulation has not played (the NFL's is gamebets', college
 #: football's 15.3 off the closing spread in 4,590 games of 2021 to 2025, 15.0 to 15.6 a season; our own ratings miss by
 #: 16.5). Hockey's is what gives an even game a three-goal margin 39.5% of the time, as 3,188
-#: games had. Baseball's gives an even game 28% one-run finals and 28% by five or more: 28.0% and 27.9% of 27,622.
-MARGIN_SD = {"nfl": 13.5, "cfb": 15.3, "nba": 13.0, "cbb": 12.0, "nhl": 2.94, "mlb": 4.2}
+#: games had. Baseball's gives an even game 28% one-run finals and 28% by five or more: 28.0% and 27.9% of 27,622. The NBA's
+#: goes with its SHAPE below: with it 13.4 fits the last four seasons (they land 13.3 off their closing line).
+MARGIN_SD = {"nfl": 13.5, "cfb": 15.3, "nba": 13.4, "cbb": 12.0, "nhl": 2.94, "mlb": 4.2}
 
 #: THE TABLES. {(who, market): (margins, totals)}. Margins from his own team's side: won by 15 or more, by 8 to 14, by
 #: 1 to 7, lost by 1 to 7, by 8 to 14, by 15 or more. Totals: low-scoring, the usual, high-scoring. Each number is what
@@ -300,13 +301,18 @@ def home_chance(sport: str, game: dict) -> float | None:
 #: COLLEGE FOOTBALL'S OWN, off its 4,591 closing spreads of 2021 to 2025: 32.5% ended 1 to 7 apart, where the curve says 26.4%
 #: and the NFL's three numbers 34.4%. Fitted on half the seasons and read on the others they do as well as the NFL's (1.3392
 #: and 1.4014 against 1.3395 and 1.3997; the bare curve 1.3504 and 1.4120), and they come out at what happened.
-#: The NBA's curve gains nothing by it.
-FOOTBALL_SHAPE = {"nfl": (1.0, 0.88, 1.47), "cfb": (1.0, 0.86, 1.33)}
+#: THE NBA'S BIG LEADS COME DOWN AT THE END, when the starters sit: of 4,424 games from October 2022 to 7 January 2026 with a
+#: closing line the favorite won 24.7% by 15 or more and 21.8% by 8 to 14, where the curve said 27.7% and 19.2%. Its two numbers were
+#: fitted on 18,950 games of 2007-08 to 2021-22 and told those 4,424 better than the curve did (log loss 1.6662 against
+#: 1.6693, 3.4 standard errors). It said 39.8% for a favorite by 10 to 12.5, says 37.3% now, and 32.5% of 567 did. (Until
+#: 29 December 2026 this said the NBA gains nothing by a shape: that was read off two seasons.) College basketball was
+#: never measured, and keeps the curve.
+SHAPE = {"nfl": (1.0, 0.88, 1.47), "cfb": (1.0, 0.86, 1.33), "nba": (0.92, 1.11, 1.0)}
 
 
 def _shaped(side: list, sport: str) -> list:
-    """One side's wins, the widest first, in football's own shape: how often it wins at all is not touched."""
-    got = [x * k for x, k in zip(side, FOOTBALL_SHAPE[sport])]
+    """One side's wins, the widest first, in its league's own shape: how often it wins at all is not touched."""
+    got = [x * k for x, k in zip(side, SHAPE[sport])]
     return [x * sum(side) / sum(got) for x in got] if sum(got) > 0 else side
 
 
@@ -316,7 +322,7 @@ def _curve(sport: str, mean: float, sd: float) -> list:
     edges = [math.inf] + [c - 0.5 for c in cuts[:-1]] + [0.0] + [-(c - 0.5) for c in reversed(cuts[:-1])] + [-math.inf]
     at = [1.0 if e == math.inf else 0.0 if e == -math.inf else cdf(e) for e in edges]
     m = [max(0.0, a - b) for a, b in zip(at, at[1:])]
-    return _shaped(m[:3], sport) + _shaped(m[:2:-1], sport)[::-1] if sport in FOOTBALL else m
+    return _shaped(m[:3], sport) + _shaped(m[:2:-1], sport)[::-1] if sport in SHAPE else m
 
 
 def shares(sport, game: dict | None) -> dict | None:

@@ -235,7 +235,7 @@ def test_where_the_kinds_part_and_how_often_each_comes():
     """Five careless changes that no test noticed: the cuts moved by a point, hockey's goals left as a plain Poisson, a
     passer's 2 touchdowns read as his 1, the other meeting of the two clubs, and half a card said to be most of it."""
     from statistics import NormalDist
-    sh, line = K.shares("nba", {"home": "BOS", "away": "NYK", "spread": -7.0, "total": 220.5}), NormalDist(7.0, K.MARGIN_SD["nba"])
+    sh, line = K.shares("cbb", {"home": "DUKE", "away": "UNC", "spread": -7.0, "total": 150.5}), NormalDist(7.0, K.MARGIN_SD["cbb"])
     wins = [1 - line.cdf(14.5), line.cdf(14.5) - line.cdf(7.5), line.cdf(7.5) - line.cdf(0.0)]
     assert all(abs(a - b) < 1e-9 for a, b in zip(sh["margin"], wins)), ("a win by 14 is no win by 15", sh, wins)
     # 3,410 games since October 2024: 23.4 in 100 had 4 goals or fewer and 24.9 had 8 or more; a plain Poisson says 25.9 and 28.4.
@@ -279,6 +279,26 @@ def test_as_many_football_games_are_close_as_really_are():
     # A game our own simulation has played keeps its margins.
     sim = [.2, .17, .21, .2, .12, .1]
     assert K.shares("nfl", dict(LIONS, sim={"margin_hist": sim}))["margin"] == [x / sum(sim) for x in sim]
+
+
+def test_an_nba_favorite_runs_away_with_it_as_often_as_one_really_does():
+    """The curve said 27.7 of a hundred favorites win by 15 or more and 24.7 did: a big lead comes down once the starters sit."""
+    from statistics import NormalDist
+    # (the favorite by, games, how many of a hundred it won by 15 or more, and by 8 to 14): closing lines, October 2022 to 7 January 2026.
+    was = ((1.5, 602, 14.8, 16.1), (3.5, 1199, 17.7, 19.3), (6.0, 942, 21.5, 21.4), (8.4, 767, 29.7, 24.9), (11.1, 567, 32.5, 27.9),
+           (14.9, 347, 51.0, 23.9))
+    n, over, off, mid = sum(x[1] for x in was), 0.0, 0.0, 0.0
+    for by, games, rout, middling in was:
+        sh = K.shares("nba", {"home": "BOS", "away": "WAS", "spread": -by, "total": 230.5})
+        assert sh["fav"] == "BOS" and abs(sum(sh["margin"]) - 1) < 1e-9, sh
+        assert abs(sum(sh["margin"][:3]) - NormalDist(by, K.MARGIN_SD["nba"]).cdf(1e9) + NormalDist(by, K.MARGIN_SD["nba"]).cdf(0)) < 1e-9, \
+            "how often each side wins is the line's own"
+        over, off = over + games * (100 * sh["margin"][0] - rout), off + games * abs(100 * sh["margin"][0] - rout)
+        mid += games * (100 * sh["margin"][1] - middling)
+    assert abs(over / n) < 1.7 and off / n < 2.2 and abs(mid / n) < 1.2, ("the curve was 3.0 over, 3.0 off and 2.6 under", over / n, off / n, mid / n)
+    away = K.shares("nba", {"home": "WAS", "away": "BOS", "spread": 11.0, "total": 230.5})
+    home = K.shares("nba", {"home": "BOS", "away": "WAS", "spread": -11.0, "total": 230.5})
+    assert away["fav"] == home["fav"] == "BOS" and all(abs(a - b) < 1e-9 for a, b in zip(away["margin"], home["margin"])), "the same from either side"
 
 
 def test_how_far_it_moves_is_read_for_a_bet_of_its_size():
