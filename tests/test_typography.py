@@ -572,7 +572,8 @@ def test_an_empty_hash_is_a_destination_and_not_a_no_op():
     fn = JS[JS.index('window.addEventListener("hashchange"'):]
     fn = fn[:fn.index("\n  });")]
     assert 'switchView("recommended")' in fn
-    assert "exitStandaloneMode();" in fn, \
+    empty = fn[fn.index("    if (!h) {\n"):]
+    assert "exitStandaloneMode(true);\n      switchView(home);" in empty[:empty.index("    }\n")], \
         "backing out of Polymarket would leave standalone chrome behind"
     assert "if (!h || h === state.view) return;" not in fn, \
         "the empty hash is being swallowed again"

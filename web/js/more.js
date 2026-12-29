@@ -725,7 +725,7 @@ function zenoSnapshotHTML(snap, unit) {
         <span style="color:${tone}">${u >= 0 ? "+" : MINUS}${Math.abs(u).toFixed(1)}u</span>
         <span style="color:${tone}">${roi == null ? "—" : `${roi >= 0 ? "+" : MINUS}${Math.abs(roi).toFixed(2)}%`} ROI</span></div>
       ${w.receipt ? `<a class="zeno-receipt" href="${safeHref(w.receipt)}" target="_blank" rel="noopener">
-        <img src="${escapeAttr(w.receipt)}" alt="${src}’s ${escapeAttr(w.label || "")} card, the receipt for these numbers" loading="lazy"/></a>` : ""}
+        <img src="${escapeAttr(w.receipt)}" alt="${src}’s ${escapeAttr(w.label || "")} card, the receipt for these numbers" width="768" height="922" loading="lazy"/></a>` : ""}
     </figure>`;
   };
   /* The headline windows (all time, the year) stand; the months, one card

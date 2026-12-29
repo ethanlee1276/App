@@ -13217,7 +13217,38 @@ RECORD_PAGE_ONLY = (
     "number_vs_line", "number_vs_line_by_sport",
     # Each league's game parlays and their legs, on the Record page only.
     "game_parlay_record",
+    # 29 December 2026 (the speed pass): 14 more sections the slim copy had gathered since October and no other page
+    # reads. Every page of the site was opened with the record watched for what is read off it.
+    "calibration_splits", "overunder_by_sport", "overunder_recent", "book_records", "report_recent", "clv_board",
+    "potd_claims", "calibration_era", "board_by_sport", "restated", "stale_verdicts", "stepup_record", "near_miss_book",
+    "forecast_log",
 )
+
+#: The same, for the sections whose names are ordinary words (the page's code says "parlays" and "likely" about other
+#: things, so the check on RECORD_PAGE_ONLY cannot read them). tests/test_the_first_record_is_a_small_file.py holds
+#: these to every function that is handed the slim copy.
+HEAD_ALSO_LEAVES_OUT = ("by_sport", "parlays", "likely", "all_time")
+
+
+def head_copy(rec: dict) -> dict:
+    """THE FIRST SCREEN'S COPY of the record (record_head.json): what a page other than the Record reads, and nothing
+    else. Every visit downloads it. Measured on the live file of 28 December 2026: 1,243,892 bytes, 210 KB on the wire,
+    of which one league's sections each (``by_sport``) were half and no page read them; with this 304 KB and 60 KB.
+
+    The pooled book keeps its three totals. Its own days and rows go with the days and rows of the picks we stake where
+    those exist, because js/app.js adoptPooledRecord then shows those (``staked``) and never looks at the others."""
+    head = {k: v for k, v in rec.items() if k not in RECORD_PAGE_ONLY and k not in HEAD_ALSO_LEAVES_OUT}
+    pooled = head.get("pooled")
+    if isinstance(pooled, dict) and pooled.get("overall"):
+        st = head.get("staked") if isinstance(head.get("staked"), dict) else {}
+        led = bool((st.get("overall") or {}).get("settled"))
+        drop = {"curve", "recent"}
+        if led and st.get("curve"):
+            drop.add("edge_curve")
+        if led and st.get("recent"):
+            drop.add("edge_recent")
+        head["pooled"] = {k: v for k, v in pooled.items() if k not in drop}
+    return head
 
 
 #: The fields a calendar cell and its month line read; the curve's running
@@ -13728,7 +13759,7 @@ def export_json(conn, path) -> None:
     # the hypothesis lab, the edge series, the audit trail — is read only
     # by the Record page, which loads this whole file for itself. The same
     # record without those sections, written beside it on every export.
-    head = {k: v for k, v in out.items() if k not in RECORD_PAGE_ONLY}
+    head = head_copy(out)
     hp = p.with_name("record_head.json")
     htmp = hp.with_suffix(hp.suffix + f".{_os.getpid()}.tmp")
     htmp.write_text(_json.dumps(head, separators=(",", ":")))

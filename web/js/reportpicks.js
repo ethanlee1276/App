@@ -311,7 +311,7 @@ function rpTodayHTML(d, byGame, keys) {
   }).join("");
   return `<div class="rpk-summary"><b>${escapeHtml(carries)}</b>${
       sofar ? `<span>Finished so far: ${escapeHtml(sofar)}</span>` : ""}
-      <button type="button" class="rpk-rec" data-rpk-rec="1" data-rpk-tab="record"></button></div>
+      <button type="button" class="rpk-rec wait" data-rpk-rec="1" data-rpk-tab="record"></button></div>
     ${rpTopHTML(rpTopTickets(d, byGame, keys))}${rpSgpxTodayHTML(d)}${jump}${groups}`;
 }
 
@@ -575,7 +575,11 @@ async function rpSlateFill(host, sport) {
     });
   };
   draw(rpSlateSeen(sport));
+  // A device that has not seen one holds its place (172 px in the NFL with every kind of parlay, on a phone): the day's
+  // picks were drawn and then moved down by it.
+  if (!drawn && innerWidth < 600) slot.style.minHeight = "172px";
   const b = await rpRecord(sport);
+  slot.style.minHeight = "";
   if (!slot.isConnected || state.sport !== sport || !b) return;
   draw(rpSlateSeen(sport, b.last_slate || null));
 }
@@ -948,6 +952,17 @@ function rpNewsKey(byGame, sgpx) {
   sgpx.forEach((e) => legs(e, ["props", "props2", "tds", "tds2"]).forEach(([l, t]) => put(l.sgpx_game, l, t.posted_at || e.posted_at)));
   return [...said].sort().join();
 }
+/* A FOLDED GAME'S PARLAYS ARE DRAWN AS IT IS OPENED (29 December 2026). Every game's were drawn with the page, one game
+   open: 12,000 of its 14,700 elements on a nine-game day, 1.6 s of a slow phone's time, for cards nobody could see. The
+   tap draws them before the game unfolds, so it unfolds whole; the jump buttons and a search on the page open it too. */
+function rpWhenOpen(el, draw) {
+  const game = el.closest("details");
+  if (!game || game.open) { draw(); return; }
+  let drawn = false;
+  const once = () => { if (!drawn) { drawn = true; draw(); } };
+  game.querySelector("summary").addEventListener("click", once);
+  game.addEventListener("toggle", once);
+}
 async function renderReportPicks() {
   const host = document.getElementById("reportpicks-body");
   if (!host) return;
@@ -1031,6 +1046,7 @@ async function renderReportPicks() {
   loadRecordOnce().then((rec) => {
     const el = host.querySelector("[data-rpk-rec]");
     const line = rpRecordLine(rec, state.sport);
+    if (el) el.classList.remove("wait");
     if (el && line) el.textContent = `${line} See the record ›`;
   });
   loadReport().then((R) => {
@@ -1049,7 +1065,7 @@ async function renderReportPicks() {
       const x = byGame.get(el.dataset.rpkTix);
       if (!x || !x.tix) return;
       // A finished game's tickets say how they went (app.js reportResults).
-      el.innerHTML = R.gameTickets(x.tix, state.sport, { results: () => reportResults(rpGame(d, el.dataset.rpkTix)) });
+      rpWhenOpen(el, () => { el.innerHTML = R.gameTickets(x.tix, state.sport, { results: () => reportResults(rpGame(d, el.dataset.rpkTix)) }); });
     });
     revealChildren(host);
   });

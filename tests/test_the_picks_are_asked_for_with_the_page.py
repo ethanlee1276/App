@@ -133,7 +133,7 @@ def test_a_cold_page_shows_a_shimmer_after_a_moment_and_loses_it_when_drawn():
     assert "const ROOM_WAIT_MS = 150;" in APP
     assert "const cold = !(window._qbRooms && window._qbRooms.has(js));" in call
     assert "setTimeout(() => { wait = roomWait(); }, ROOM_WAIT_MS)" in call
-    assert call.index("clearTimeout(timer);") < call.index("return window[name](...args);"), "gone before the page draws"
+    assert call.index("clearTimeout(timer);") < call.index("const drawn = window[name](...args)"), "gone before the page draws"
     assert call.index("if (wait) wait.remove();") < call.index("roomFailed();"), "gone before the failure note"
     wait = _fn("roomWait")
     assert 'document.querySelector(".view.active")' in wait and 'role="status"' in wait
@@ -171,7 +171,8 @@ def test_in_a_browser_the_picks_leave_with_the_page_and_a_slow_page_shimmers():
                 ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
                                           service_workers="block")
                 page = ctx.new_page()
-                page.add_init_script("""try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb.tour', 'done'); localStorage.setItem('qb.sport', 'nfl'); } catch (e) {}
+                page.add_init_script("""try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem('qb.tour', 'done'); localStorage.setItem('qb.sport', 'nfl');
+                  localStorage.setItem('qb_welcome_v1', '1'); } catch (e) {}      // been here before: a first visit opens the sign-up
                   window.__asks = []; const real = window.fetch;
                   window.fetch = function (u) { __asks.push([String(u).split('?')[0], performance.now()]); return real.apply(this, arguments); };""")
                 page.route("https://**", lambda r: r.abort())

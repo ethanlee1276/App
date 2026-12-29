@@ -200,7 +200,7 @@ def test_after_the_account_the_kept_page_opens():
 def test_the_boot_raises_it_whether_or_not_the_paywall_is_up():
     i = APP.index("const door = acctWallUp();")
     block = APP[i:APP.index('addEventListener("hashchange"', i)]
-    assert "if (!walled && !door) return;" in block
+    assert "if (!walled && !door) {" in block
     assert 'if (!ACCOUNT_OPEN.includes(bootTarget) && bootTarget !== "friend") {' in block
 
 

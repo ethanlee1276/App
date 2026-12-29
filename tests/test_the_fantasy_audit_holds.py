@@ -346,7 +346,7 @@ def test_the_lineup_says_a_man_has_missed_games_and_the_room_says_its_age():
 
 
 def test_a_closed_deadline_says_so_on_the_page():
-    app = _src("web", "js", "app.js")
+    app = _src("web", "js", "fantasy.js")
     fn = app[app.index("function ffTradesHTML(d) {"):]
     fn = fn[:fn.index("\n}\n")]
     assert "sum.closed_after_week" in fn

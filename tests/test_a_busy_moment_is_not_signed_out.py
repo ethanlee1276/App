@@ -41,7 +41,7 @@ def test_only_a_real_answer_is_kept():
         print("  (skipped: no node)")
         return
     src = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
-    fn = re.search(r"^async function acctWho\(.*?^}\n", src, re.S | re.M).group(0)
+    fn = "".join(re.search(rf"^{f}\(.*?^}}\n", src, re.S | re.M).group(0) for f in ("function oneAsk", "async function acctWho"))
     here = {"signed_in": True}
     cases = [([429, 200], None), ([502, 503, 200], None), (["drop", "drop", 200], None), ([200], None), ([401, 200], None),
              ([200], None), ([503, 503, 503], here)]

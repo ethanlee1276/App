@@ -10,9 +10,15 @@ const pctRoundZ = (x) => `${Math.round((x || 0) * 100)}%`;          // a missing
 /* ============================================================
    Fantasy Football — usage trends, buy-low/sell-high, game scripts
    ============================================================ */
+// ONE READ AND ONE DRAW (29 December 2026). The page asks to be drawn when it opens and again when the server has said
+// who is reading; on a phone it read its six files twice (103 KB again) and built its 26,000 elements twice, the second
+// time two seconds after the first. Asks still out are shared, only the last to be asked for draws, and FF_DRAWN says
+// which account's answer the page on screen was drawn under.
+let _ffTurn = 0;
 async function renderFantasy() {
   const host = document.getElementById("fantasy-body");
   if (!host) return;
+  const turn = ++_ffTurn;
   let d = null, fantasyFailed = false;
   try {
     // The injury board rides along so every roster surface can tag a
@@ -28,13 +34,16 @@ async function renderFantasy() {
     // that draws it and the dossier that reads his line out of it.
     // Tonight's basketball and hockey too (engine/fantasy_daily): the
     // "NBA & NHL tonight" room, there only while a slate is tonight's.
-    const [res, , week, , nights] = await Promise.all([
-      paidFetch("fantasy.json"), loadInjuryBoard(), ffWeekLoad(), loadFantasyWeek(), ffNightLoad()]);
+    const [res, , week, , nights] = await oneAsk("fantasy", () => Promise.all([
+      paidFetch("fantasy.json").then(async (r) => ({ ok: r.ok, status: r.status, body: r.ok ? await r.json() : null })),
+      loadInjuryBoard(), ffWeekLoad(), loadFantasyWeek(), ffNightLoad()]));
     _ffWeek = week;
     _ffNight = nights;
-    if (res.ok) { d = await res.json(); _lastGood.set("fantasy", Date.now()); }
+    if (res.ok) { d = res.body; _lastGood.set("fantasy", Date.now()); }
     else fantasyFailed = res.status !== 404;
   } catch (e) { fantasyFailed = true; }
+  if (turn !== _ffTurn) return;
+  window.FF_DRAWN = JSON.stringify(_acctUser);
   if (!d || !d.season) {
     /* YOUR LEAGUE IS NOT DOWNSTREAM OF OUR USAGE FEED.
        This used to return here, which took the Around-the-league tab
@@ -4844,3 +4853,634 @@ function renderSleeperPanel(d, ctx) {
      a viewing choice and stays: the list only exists once Sleeper has
      answered, which is here. */
 }
+
+/* ============================================================
+   THE LEAGUE DESK, moved whole out of app.js (29 December 2026): 5 KB of every visit for the two pages that draw
+   it, Fantasy and a Yahoo league on Account (which fetches this file, app.js renderLeagueDesk).
+   ============================================================ */
+/* ---------------- League desk: lineup + trades --------------------------
+
+   Ethan, 2026-08-15: "since league after draft to optimize line ups each
+   week" and "Have a trade generator to generate trades and know if they
+   will m be accepted or not."
+
+   Both answers come from /api/leaguedesk, which reads the league's OWN
+   scoring and roster slots. That matters more than it sounds: a half-PPR
+   TE-premium superflex league does not have the same best lineup as the
+   default, and a generic ranking answers a different league's question.
+
+   ON ACCEPTANCE — the panel shows whether THEIR starting lineup improves
+   too, by how much, and whether the deal is lopsided enough to read as an
+   insult. It does not show a probability, because there is nothing to fit
+   one on: this app has never stored a proposed trade. The note says so,
+   and the log button is what makes it answerable later. */
+async function renderLeagueDesk(leagueId, userId, platform, hostId) {
+  const host = document.getElementById(hostId || "league-desk");
+  if (!host) return;
+  /* CLEARED FIRST, on every path. `_ffDesk` is what the player panel
+     reads to say start or bench, so a desk left over from the league
+     that was selected a moment ago must never answer for this one — and
+     "this one" includes a league he has no roster in, a league that
+     failed to load, and no league at all. One clear here beats a clear
+     on each way out, which is how one of them gets missed. */
+  _ffDesk = null;
+  /* AND THE CALENDAR CLEARS WITH IT, for the same reason: it is drawn
+     from this payload, so a calendar left over from the league selected
+     a moment ago would be somebody else's roster under this league's
+     name. Every way out of this function below either paints a real one
+     or replaces this line with the reason it could not.
+
+     A LOADING LINE, NOT A WARNING. This used to say "Your own start
+     calendar needs a league that answers — see the message on Around the
+     league", under a warning triangle, and it said it HERE — before the
+     fetch below has been made. Nothing has failed at this point; the
+     league is being read. Ethan photographed that sentence on 2026-09-10
+     and reasonably read it as the feature being broken. */
+  paintMyCalendar(`<p class="loading">Reading your ${escapeHtml(
+    platform === "espn" ? "ESPN" : platform === "yahoo" ? "Yahoo" : "Sleeper"
+  )} roster\u2026</p>`, true);
+  if (!leagueId) {
+    host.innerHTML = "";
+    paintMyCalendar(ffCalMinePromptHTML(), true);
+    return;
+  }
+  host.innerHTML = `<p class="loading">Reading your league\u2019s scoring and rosters\u2026</p>`;
+  let d;
+  try {
+    const r = await fetch(`/api/leaguedesk?league=${encodeURIComponent(leagueId)}`
+      + `&user=${encodeURIComponent(userId || "")}`
+      + `&platform=${encodeURIComponent(platform || "sleeper")}`);
+    d = await r.json();
+    if (!r.ok) throw new Error(d && d.error);
+  } catch (e) {
+    const why = String((e && e.message) || e);
+    host.innerHTML = `<div class="warning">${icon("warn")} League desk unavailable: ${
+      escapeHtml(why)}</div>`;
+    /* THE REASON GOES WHERE THE READER IS. This exit used to return
+       without touching the calendar, so the Calendar tab kept a pointer
+       at a message on another tab — the one exit of the four that did
+       not say what was actually wrong. */
+    paintMyCalendar(`<p class="rank-help">${icon("warn")} Your league did not
+      answer, so there is no roster to build your own calendar from:
+      ${escapeHtml(why)}. The league-wide calendar below is unaffected.</p>`,
+      true);
+    return;
+  }
+  if (!d.has_me) {
+    host.innerHTML = `<div class="warning">${icon("warn")} No roster in this
+      league belongs to you, so there is no lineup to optimise. Pick the
+      right league above.</div>`;
+    // The common case — the wrong league is selected — so the calendar
+    // says which fact is missing rather than pointing at another tab.
+    paintMyCalendar(`<p class="rank-help">${icon("warn")} No roster in the
+      selected league belongs to you, so there is nobody to build your own
+      calendar from. Pick your league under <b>Around the league</b>.</p>`,
+      true);
+    return;
+  }
+  /* KEPT, so the player panel can answer with it: the dossier's "this
+     week" block needs the league's OWN scoring and slots to say start or
+     bench, and re-fetching them per player would hit Sleeper once per
+     tap. Reached only past the `has_me` return above, so a payload
+     describing somebody else's team can never become a verdict about
+     his. */
+  _ffDesk = d;
+  const W = typeof QBWeek !== "undefined" ? QBWeek : null;
+  host.innerHTML = (W ? W.live(d) + W.todo(d) : "") + ffH2HHTML(d) + ffLineupHTML(d)
+    + ffStartersBoardHTML((d.lineup || {}).starters) + (W ? W.pickups(d) : "")
+    + ffScoringGapsHTML(d) + ffTradesHTML(d) + ffStandingsHTML(d) + `<div id="ffs"></div>` + ffTeamsHTML(d);
+  /* THE START CALENDAR GOES TO THE CALENDAR TAB, which is the only
+     place a reader looking for a calendar will look. It shipped inside
+     this desk on 2026-09-09 — under the camp report and the offseason
+     moves on "Around the league" — and Ethan asked for it again on
+     09-10 having never found it: "the calendar will show which players
+     from MY league I should [start] that day like I keep saying."
+
+     Still built HERE, because this is the one function all three
+     platforms come through and its payload already knows who his
+     players are (`ffDeskRoster` reads the best lineup plus the bench).
+     Only the destination moved, so there is still exactly one copy of
+     the code that decides whose roster it is. */
+  paintMyCalendar(ffRosterCalendarHTML(_ffData || {}, ffDeskRoster(d)));
+  host.querySelectorAll("[data-logtrade]").forEach((b) =>
+    b.addEventListener("click", () => ffLogTrade(b)));
+  if (W) { W.todoBind(host); W.season(host, leagueId, userId, platform); }
+}
+
+/* ---------------- The team you are actually playing (IDEAS #7) ----------
+
+   Everything else on this desk answers against the field. A head-to-head
+   league is one game against one roster, and the right start depends on
+   the scoreboard as much as on the projection: four points down with one
+   player left you want the boom, four points up you want the floor.
+
+   The unit is therefore the MARGIN with a spread around it, both
+   measured — see engine/fantasy_h2h.py, which also carries the two
+   assumptions this panel repeats rather than hides. */
+function ffH2HHTML(d) {
+  const h = d.h2h;
+  if (!h || !h.me) return "";
+  const wk = d.week ? `Week ${d.week}` : "This week";
+  if (!h.them) {
+    return `<div class="section-title">${escapeHtml(wk)}
+      <span class="sub">— your side of it</span></div>
+      <div class="card">
+        <div class="ld-total">${h.me.points ?? 0} projected points</div>
+        <p class="rank-help">No opponent on the league’s board for this
+        week — a bye, or a schedule that is not up yet. Half a matchup is
+        still worth seeing; the other half is not worth inventing.</p>
+      </div>`;
+  }
+  const p = h.win_prob;
+  const lead = h.margin > 0;
+  const pct = p == null ? null : Math.round(p * 100);
+  const swings = h.swings || [];
+  return `
+    <div class="section-title">${escapeHtml(wk)}: you vs ${
+      escapeHtml(h.opponent || "your opponent")}
+      <span class="sub">— your lineup against theirs</span></div>
+    <div class="card ld-h2h">
+      <div class="ld-h2h-score">
+        <span class="ld-h2h-side"><b>${h.me.points}</b><span>you</span></span>
+        <span class="ld-h2h-vs">${h.margin > 0 ? "+" : ""}${h.margin}</span>
+        <span class="ld-h2h-side"><b>${h.them.points}</b><span>${
+          escapeHtml(h.opponent || "them")}</span></span>
+      </div>
+      ${typeof QBWeek !== "undefined" ? QBWeek.h2hNote(h, d) : ""}
+      ${pct == null ? `<p class="rank-help">Not enough measured week-to-week
+        scoring on these rosters to put odds on it — the projected margin
+        above stands on its own.</p>`
+      : `<div class="ld-h2h-odds ${lead ? "pos" : "neg"}">${pct}% to win</div>
+         <div class="ld-wp ${lead ? "pos" : "neg"}"><i style="width:${pct}%"></i></div>
+         <details class="ld-how"><summary>How the odds are figured</summary>
+         <p class="rank-help">A ${h.sd}-point swing sits around that margin,
+         ${h.basis === "week" ? "measured on how far weeks land from projections like these"
+           : "measured off both sides’ own week-to-week scoring"} rather than
+         assumed. ${h.coinflip ? "Inside a point either way, which is a coin flip."
+           : lead ? "You are favoured, so a safer lineup is worth more than a bigger one."
+           : "You are behind, so ceiling is worth more than floor."}</p>${ffH2HHow(h)}</details>`}
+      ${swings.length ? `<div class="ld-swaps">
+        <div class="rank-fight-head">Start these instead</div>
+        ${swings.map((w) => `<div class="rank-fight-row">
+          <b>${escapeHtml(w.slot)}</b>
+          <span class="chip down">out ${escapeHtml(w.sit)}</span>
+          <span class="chip up">in ${escapeHtml(w.start)}</span>
+          <span class="rank-spread">${w.points > 0 ? "+" : ""}${w.points} proj ·
+            ${pct}% → ${Math.round(w.win_prob * 100)}% to win</span>
+          <span class="rank-none">${escapeHtml(w.why)}</span></div>`).join("")}
+      </div>` : `<p class="rank-help">Nothing on your bench improves your
+        odds this week — the highest-scoring lineup is also the likeliest
+        to win this particular game.</p>`}
+    </div>`;
+}
+
+/* What the odds assume, under their own fold (2026-10-27, the visual
+   pass): said, never hidden, and no longer five paragraphs between the
+   reader and his lineup. */
+function ffH2HHow(h) {
+  return `${(h.unmeasured || []).length ? `<p class="rank-help">${icon("warn")}
+        No measured week-to-week swing for
+        <b>${(h.unmeasured || []).map(escapeHtml).join(", ")}</b>, so each
+        contributes points and no uncertainty. The spread above is
+        narrower than the truth by however much they move.</p>` : ""}
+      <p class="rank-help">Two things here are approximations rather than
+      counts, and they are the only two. The margin is treated as normally
+      distributed, which a sum of nine starters is close enough to.
+      And the two lineups are treated as independent — when your
+      quarterback is throwing to their receiver they are not, and this app
+      measures fantasy correlation nowhere, so it is flagged rather than
+      guessed at.</p>`;
+}
+
+/* The table, straight off the league. No model in it at all — which is
+   why it sits at the bottom: it is the one panel here that would be
+   identical on any site. */
+/* EVERY TEAM IN THE LEAGUE, AND WHO IS ON IT. Ethan, 2026-09-10: "I
+   wanna be able too link accounts and leagues and see all the leagues
+   and players and other peoples rosters on the site."
+
+   The rosters were already fetched — `/api/leaguedesk` reads all of
+   them to build the trade generator's other side, and then returned
+   none of them. So this is a list of players the server already had in
+   hand, not a new call to Sleeper.
+
+   Every name is the same door the rest of the page uses: the dossier,
+   which answers start-or-bench out of the league's OWN scoring. That
+   makes a rival's roster useful rather than decorative — it is how you
+   see what he is starting against you, and what he is sitting.
+
+   Collapsed by default with yours open, because twelve rosters is a
+   hundred and eighty names and the reader came for one of them. */
+let _ffTeamOpen = null;
+
+function ffTeamsHTML(d) {
+  const teams = (d || {}).teams || [];
+  if (!teams.length) return "";
+  const open = _ffTeamOpen != null ? _ffTeamOpen
+    : (teams.findIndex((t) => t.mine) + 1 || 1) - 1;
+  const row = (r) => `
+    <div class="drow ffrow-door ffteam-row" data-dossier="${escapeAttr(r.player)}"
+         role="button" tabindex="0">
+      <span class="ffteam-who">${playerAvatar(r.player, "",
+        { size: 22, map: nflMap() })}
+        <b>${escapeHtml(r.player)}</b>${injTag("nfl", r.player)}</span>
+      <span class="ffteam-pos">${escapeHtml(r.position || "")}</span>
+      <span class="ffteam-seat">${r.starting ? "starting" : "bench"}</span>
+    </div>`;
+  return `
+    <div class="section-title">League teams
+      <span class="sub">— every roster in this league. Tap a name for the
+      same dossier your own players open, scored by this league’s
+      settings.</span></div>
+    <div class="ffteams">${teams.map((t, i) => `
+      <details class="ffteam"${i === open ? " open" : ""}>
+        <summary>${escapeHtml(t.team || "Team")}${t.mine
+          ? ` <span class="chip up">yours</span>` : ""}
+          <span class="ffteam-n">${plural((t.players || []).length,
+            "player")}</span></summary>
+        ${(t.players || []).map(row).join("")
+          || `<p class="rank-help">No players on this roster.</p>`}
+      </details>`).join("")}</div>`;
+}
+
+function ffStandingsHTML(d) {
+  const rows = d.standings || [];
+  if (rows.length < 2) return "";
+  // Matched on the ROSTER id, which the payload knows for certain, rather
+  // than on an owner id the client would have to have kept.
+  const mine = d.me_roster_id;
+  /* v5: THE BOOK'S ROW. As a table the points-against column ran off a
+     390px phone behind any team name longer than two words, and
+     fantasy team names are rarely shorter. Each team is a row now:
+     the rank, the whole name, points for and against under it, the
+     record on the right. Yours is marked. */
+  return `
+    <div class="section-title">Standings
+      <span class="sub">— your league’s own table, as it stands</span></div>
+    <div class="hd-card ff-rows">
+      ${rows.map((t) => {
+        const me = mine != null && t.roster_id === mine;
+        return `<div class="hd-row ff-row${me ? " ld-mine" : ""}">
+          <span class="hd-rank">${t.rank}</span>
+          <span class="hd-what"><b>${escapeHtml(t.team)}${me ? ' <span class="hd-chip">you</span>' : ""}</b>
+            <span>PF ${t.points_for} · PA ${t.points_against}</span></span>
+          <span class="hd-state"><b>${t.wins}-${t.losses}${t.ties ? "-" + t.ties : ""}</b></span>
+        </div>`;
+      }).join("")}
+    </div>`;
+}
+
+/* Change these — against the lineup you HAVE GOT IN, not against the
+   one we computed.
+
+   This section could not render before, and the reason is worth keeping
+   written down. `lineup.swaps` compared the optimal starters to the
+   bench; the optimal starters come out of a maximum-weight assignment,
+   so no bench player can beat the starter whose seat he is eligible for.
+   The list was empty by construction on every roster, and the fallback
+   below it — "nothing to change" — printed every week. True of the
+   lineup we computed; silent about the one he can actually change.
+
+   Three states now, and they are three different sentences:
+     * we cannot see your lineup (the platform link does not carry it);
+     * we can, and it is already the best one;
+     * we can, and here is what to move.
+   Collapsing the first into either of the others is how a page starts
+   lying politely. */
+function ldSwapsHTML(L) {
+  const cur = L.current;
+  if (!cur) {
+    return `<p class="rank-help">${icon("warn")} This league link tells us
+      who is on your roster but not who you have started, so the table
+      above is the best legal lineup rather than a list of changes.</p>`;
+  }
+  const swaps = L.swaps || [];
+  if (!swaps.length) {
+    return `<p class="rank-help">${icon("check")} Nothing to change — the
+      lineup you have in IS the best legal one on your roster.</p>`;
+  }
+  return `<div class="ld-swaps">
+    <div class="rank-fight-head">Change these
+      <span class="sub">— worth ${L.gain_total > 0 ? "+" : ""}${
+        L.gain_total} projected points against the ${cur.total} you have in</span></div>
+    ${swaps.map((w) => `<div class="rank-fight-row">
+      <b>${escapeHtml(w.slot || "")}</b>
+      ${w.out ? `<span class="chip down">out ${escapeHtml(w.out)}</span>`
+        : `<span class="chip">empty slot</span>`}
+      <span class="chip up">in ${escapeHtml(w.in)}</span>
+      <span class="rank-spread">${w.gain > 0 ? "+" : ""}${w.gain}</span></div>`).join("")}
+    <p class="rank-help">Your total is scored at the BEST arrangement of the
+      players you started, because two of the three platforms do not tell us
+      which slot each one sits in. So that gain is a floor: if you have also
+      mis-slotted somebody, you are losing more than this, never less.</p>
+  </div>`;
+}
+
+/* YOUR STARTERS ON TONIGHT'S BOARD (2026-10-27, docs/IDEAS.md; RotoBot
+   puts fantasy and betting on one screen): each player in the lineup above
+   with a pick on tonight's NFL board — our side, our chance, which board,
+   a door to the pick. A free account is told what membership adds, never
+   which of its players have picks. */
+function ffStartersBoardHTML(starters) {
+  const names = new Set((starters || []).map((s) => s.player).filter(Boolean));
+  if (!names.size || state.sport !== "nfl" || !state.data) return "";
+  if (_pwStatus && _pwStatus.paywall && !_pwStatus.entitled) {
+    return `<p class="rank-help">${icon("lock")} Members see our pick on each of your starters tonight.
+      <a href="#paywall" data-view="paywall">See the plans</a></p>`;
+  }
+  const d = state.data, seen = new Set();
+  const rows = (d.most_likely || []).map((r) => [r, "Most Likely"])
+    .concat((d.recommendations || []).filter((r) => r.recommended).map((r) => [r, "Edge"]))
+    .filter(([r]) => r && names.has(r.player) && r.side && r.line != null
+      && !seen.has(`${r.player}|${r.market}|${r.side}`) && seen.add(`${r.player}|${r.market}|${r.side}`))
+    .slice(0, 8);
+  if (!rows.length) return "";
+  return `<div class="section-title">Your starters on tonight’s board
+      <span class="sub">— our pick on each player you start; tap one for the full read</span></div>
+    <div class="card"><div class="ff-rows">${rows.map(([r, board]) => {
+      const p = r.model_prob != null ? r.model_prob : r.hit_prob;
+      const side = String(r.side);
+      return `<div class="hd-row ff-row" data-prop="${escapeAttr(propId(r))}"${board === "Most Likely" ? ' data-likely="1"' : ""}
+        role="link" tabindex="0"><span class="hd-what"><b>${escapeHtml(r.player)}</b><span>${
+        escapeHtml(`${side.charAt(0)}${side.slice(1).toLowerCase()} ${r.line} ${r.market_label || r.market}`)}</span></span>
+        <span class="hd-state"><b>${p != null ? `${Math.round(p * 100)}%` : "—"}</b><span class="hd-vs">${board}</span></span></div>`;
+    }).join("")}</div></div>`;
+}
+
+function ffLineupHTML(d) {
+  const L = d.lineup || {};
+  const starters = L.starters || [];
+  const W = typeof QBWeek !== "undefined" ? QBWeek : null;
+  return `
+    <div class="section-title">Your best lineup
+      <span class="sub">\u2014 scored under ${escapeHtml(d.league || "your league")}\u2019s
+        own settings, not a generic ranking</span></div>
+    ${W?.field?.(starters, L.total) || ""}
+    <div class="card">
+      <div class="ld-total">${L.total ?? 0} projected points</div>
+      ${/* v5: THE BOOK'S ROW, the way a lineup reads in the apps it is
+            set in: the slot, the player with his position under him,
+            the projection on the right with the PPR base beneath it.
+            As a table both point columns ran off a 390px phone, and
+            the slot printed Sleeper's key ("SUPER_FLEX"). */ ""}
+      <div class="ff-rows">
+        ${starters.map((s) => {
+          /* HIS WEEK, when the desk scored on it (engine/fantasyweek):
+             the matchup and the chance he plays on his name, the game
+             under it, and the biggest reason his number moved. */
+          const wk = W ? W.seat(s.week, s.points) : { chips: "", vs: "", why: "" };
+          return `<div class="hd-row ff-row">
+          <span class="ld-slot${s.position ? ` ffpos ffpos-${escapeHtml(s.position.toLowerCase())}` : ""}">${escapeHtml(MOCK_SLEEPER_SLOT[s.slot] || s.slot)}</span>
+          <span class="hd-what"><b>${s.player ? escapeHtml(s.player)
+            : '<span class="rank-none">\u2014 nobody eligible</span>'}${
+            s.thin && s.basis !== "week" ? ' <span class="hd-chip warn">thin sample</span>' : ""}${wk.chips}</b>
+            <span>${escapeHtml([s.position || "", wk.vs].filter(Boolean).join(" \u00b7 "))}</span>
+            ${wk.why ? `<span class="ffw-why">${escapeHtml(wk.why)}</span>` : ""}</span>
+          <span class="hd-state"><b>${s.points ?? "\u2014"}</b>
+            <span class="hd-vs">${s.basis === "week" ? "this week"
+              : `PPR base ${s.base_ppr ?? "\u2014"}`}</span></span>
+        </div>`;
+        }).join("")}
+      </div>
+      ${W ? W.basis(d) : ""}
+      ${ldSwapsHTML(L)}
+      ${L.exact === false ? `<p class="rank-help">${icon("warn")} Scored from
+        the PPR baseline with your league\u2019s differences applied where we
+        store the component. These could not be adjusted for:
+        <b>${(L.missing || []).map(escapeHtml).join(", ")}</b> \u2014 so those
+        rules are not reflected.</p>` : ""}
+      ${(L.projected || []).length ? `<p class="rank-help">${icon("warn")}
+        Valued from the draft board, not from games played:
+        <b>${(L.projected || []).map(escapeHtml).join(", ")}</b>. They have no
+        logs to average \u2014 rookies, or anyone who missed the season \u2014 so
+        each is carried at the projection the board gives that player, which is the
+        market\u2019s draft rank rather than a read of ours. Before this they were
+        scored at zero and benched behind anyone with a pulse; a projection is
+        better than that, and still not a measurement.</p>` : ""}
+      <p class="rank-help">${escapeHtml(L.note || "")}</p>
+    </div>`;
+}
+
+/* The rules we did NOT apply, split in two because they mean opposite
+   things. `unmapped` is a gap in our map and a bug to fix; `not_modelled`
+   is the kicker and defense scoring this app has never projected. Showing
+   one number for both would hide a real miss inside a known limit — which
+   is the shape of the `pass_att` bug this repo already paid for. */
+function ffScoringGapsHTML(d) {
+  const un = d.unmapped_scoring || [];
+  const nm = d.not_modelled_scoring || [];
+  if (!un.length && !nm.length) return "";
+  const name = (u) => escapeHtml(String(u.name || u.statId || u.stat_id || "?"))
+    + ` <span class="rank-none">${u.points > 0 ? "+" : ""}${u.points}</span>`;
+  return `<div class="card">
+    ${un.length ? `<p class="rank-help">${icon("warn")} <b>Scoring rules we
+      could not read</b>, so they are not in any projection above:
+      ${un.map(name).join(", ")}. That is a gap in our map, not in your
+      league — tell me and it is a one-line fix.</p>` : ""}
+    ${nm.length ? `<p class="rank-help">Kicker and defense scoring is read
+      but never projected — this app models offensive production only, so
+      those ${nm.length} rule${nm.length === 1 ? "" : "s"} sit unused and
+      those slots are filled by eligibility alone.</p>` : ""}
+  </div>`;
+}
+
+function ffTradesHTML(d) {
+  const trades = d.trades || [];
+  const sum = d.trade_summary || {};
+  return `
+    <div class="section-title">Trades worth proposing
+      <span class="sub">\u2014 only deals where BOTH starting lineups improve</span></div>
+    <div class="card">
+      ${trades.length ? trades.map((t, i) => `
+        <div class="ld-trade">
+          <div class="ld-trade-head">
+            <b>${escapeHtml(t.with)}</b>
+            <span class="chip up">you +${t.my_gain}</span>
+            <span class="chip ${t.their_gain > 0 ? "up" : "down"}">them +${t.their_gain}</span>
+            ${t.lopsided ? `<span class="chip down">lopsided by ${t.gap}
+              \u2014 will read as a fleece</span>` : ""}
+          </div>
+          <div class="ld-trade-body">
+            <span class="rank-none">you send</span> ${t.give.map(escapeHtml).join(", ")}
+            <span class="rank-none">\u2192 you get</span> ${t.get.map(escapeHtml).join(", ")}
+          </div>
+          <button class="btn ghost" data-logtrade="${i}"
+            data-trade="${escapeHtml(JSON.stringify(t))}">Log as sent</button>
+        </div>`).join("")
+        : sum.closed_after_week ? `<p class="rank-help">Your league\u2019s trade deadline
+           was Week ${escapeHtml(String(sum.closed_after_week))}, so no trades are
+           suggested.</p>`
+        : `<p class="rank-help">No trade improves both starting lineups right
+           now. That is a real answer \u2014 a deal that only helps you is a
+           request, not a trade.</p>`}
+      <p class="rank-help">${escapeHtml(sum.acceptance_note || "")}</p>
+    </div>`;
+}
+
+function ffLogTrade(btn) {
+  // Kept on this device, like My Bets. The point is to accumulate rows so
+  // "will they accept" can eventually be answered from evidence.
+  let log = [];
+  try { log = JSON.parse(localStorage.getItem("ff_trade_log") || "[]"); }
+  catch (e) { log = []; }
+  let trade = null;
+  try { trade = JSON.parse(btn.dataset.trade); } catch (e) { return; }
+  log.push({ ts: Date.now(), sent: true, outcome: "", ...trade });
+  localStorage.setItem("ff_trade_log", JSON.stringify(log));
+  acctTouch("fantasy");
+  btn.textContent = "Logged \u2713";
+  btn.disabled = true;
+}
+
+/* ---------------- The same calendar, but only your players ----------
+
+   Ethan, 2026-09-09: "we can show the calendar like we use for the
+   fantasy projections for how players were due on that certain day, but
+   what we need to do is make that calendar specific to a players league
+   if they have their league sync, so we'll still show the calendar that
+   we already show. I will show a different one with that person fantasy
+   players they have."
+
+   Same component, same arithmetic, one filter. Nothing here re-derives a
+   projection — the difference between the two calendars is the SET of
+   players each is allowed to rank, which is what makes them comparable:
+   the day the league calls elite and the day YOUR roster calls elite are
+   the same number computed over different rosters, and seeing them
+   disagree is the point.
+
+   THE ONE THING IT MUST SAY OUT LOUD. The board carries 150 players and
+   a roster is fifteen, most of whom are on it and some of whom are not —
+   a handcuffed back, a rookie tight end, a defence. Silently ranking six
+   of his eleven and calling it his calendar would be the worst kind of
+   quiet, so the count is on the strip and the missing men are named. */
+/* Every player on his team, out of the desk's own answer.
+
+   `lineup.starters` is the best legal lineup and `lineup.bench` is
+   everyone it did not seat, so together they are the roster — whichever
+   platform handed it over. Reading it from here rather than from each
+   platform's own sync is the difference between one definition of "his
+   players" and three that can drift apart. */
+function ffDeskRoster(d) {
+  const L = (d || {}).lineup || {};
+  const seen = new Set();
+  const out = [];
+  for (const r of (L.starters || []).concat(L.bench || [])) {
+    const name = r && r.player;
+    if (!name || seen.has(ffNorm(name))) continue;
+    seen.add(ffNorm(name));
+    out.push({ name, pos: r.position || "" });
+  }
+  return out;
+}
+
+/* The one place the roster calendar is written to. `renderLeagueDesk`
+   is asynchronous and the Calendar tab is usually not the visible one
+   when it answers, but every subtab panel is in the DOM (hidden), so
+   the target is always there to fill. A missing host is not an error —
+   the desk also runs on pages that have no calendar tab at all. */
+/* ONE WRITER FOR THE CALENDAR TAB, and it knows the difference between
+   a real calendar and a sentence standing in for one.
+
+   Ethan, 2026-09-10, photographing the Calendar tab: "It's still not
+   showing the calendars in fantasy curated to the users specific draft
+   lineup and league. It also says this" — over a warning triangle
+   reading "Your own start calendar needs a league that answers".
+
+   TWO DEFECTS MET THERE. That sentence was painted BEFORE the fetch it
+   describes, so it was the loading state, dressed as an error, standing
+   for the whole of a request that reads a league's scoring, its rosters
+   and Sleeper's five-megabyte player dump. Nothing had failed when it
+   said that. And the second: a reader on the Calendar tab was told to go
+   read a message on a DIFFERENT tab, because the real reason was written
+   into the desk's own host and the calendar only ever got the pointer.
+
+   THE `tentative` FLAG is the third fix, and it is about two platforms.
+   Sleeper and ESPN each start their own desk, both draw this one
+   calendar, and they finish in whatever order the network decides — so
+   an ESPN league with no roster of his could land after Sleeper's real
+   calendar and replace it with an apology. A stand-in never overwrites a
+   real calendar; a real calendar always wins.
+
+   The flag resets itself when `#ffcal-mine` is a different ELEMENT than
+   the one last written to, which is precisely the event that matters: a
+   fresh `renderFantasy` rebuilt the page, so nothing is on screen yet
+   and the loading line should show again. No caller has to remember. */
+let _ffCalHost = null;
+let _ffCalReal = false;
+
+function paintMyCalendar(html, tentative) {
+  const host = document.getElementById("ffcal-mine");
+  if (!host) return;
+  if (host !== _ffCalHost) { _ffCalHost = host; _ffCalReal = false; }
+  if (tentative && _ffCalReal) return;
+  host.innerHTML = html || "";
+  _ffCalReal = !tentative;
+}
+
+/* WHAT THE CALENDAR TAB SAYS BEFORE A LEAGUE IS LINKED. Not an empty
+   div and not a spinner: the reader is one form away from the thing he
+   came for, and the sentence that names the form is worth more than a
+   blank space where a calendar will be. Replaced by `renderLeagueDesk`
+   the moment a league answers. */
+function ffCalMinePromptHTML() {
+  const user = localStorage.getItem("ff_user");
+  const espn = localStorage.getItem("ff_espn_league");
+  if (user || espn) {
+    return `<p class="loading">Reading your roster…</p>`;
+  }
+  return `<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><div>
+      <div class="player">Your own start calendar</div>
+      <div class="subtitle">Link a fantasy league and this fills with the
+        same calendar scoped to YOUR players — which of them has the best
+        day, every day.</div></div>
+      <button class="btn" type="button"
+              data-act="toAccount" data-arg="fantasy">Link a league</button>
+    </div>
+    <p class="rank-help" style="margin-bottom:0">Sleeper takes a username.
+      ESPN takes a league id. Neither asks for a password.</p></div>`;
+}
+
+function ffRosterCalendarHTML(d, myRows) {
+  const board = ((d.draft_kit || {}).board || []);
+  const mine = (myRows || []).filter((r) => r.name);
+  if (!mine.length) return "";
+  /* NO BOARD IS A DIFFERENT SENTENCE from "none of your players are on
+     it", and this block sits on a tab where nothing else would say
+     either. The desk can answer before the fantasy payload has landed,
+     and it answers at all on a machine whose draft kit never built. */
+  if (!board.length) {
+    return `<p class="rank-help">${icon("warn")} The projection board has
+      not loaded here yet, so there is no calendar to scale your roster
+      against. It fills with the Fantasy tab.</p>`;
+  }
+  const kit = new Set(board.map((r) => ffNorm(r.player)));
+  const covered = mine.filter((r) => kit.has(ffNorm(r.name)));
+  const absent = mine.filter((r) => !kit.has(ffNorm(r.name)));
+  if (!covered.length) {
+    return `<div class="empty-slate"><div class="es-icon">${icon("calendar", 30)}</div>
+      <div class="es-title">None of your players are on the projection board</div>
+      <div class="es-sub">The calendar ranks a day by scaling a player’s
+        projection with that game’s environment, and the board is built from
+        last season’s volume — so anybody who has not played, or who plays a
+        position it does not project, has nothing to scale. Yours:
+        ${escapeHtml(mine.map((r) => r.name).join(", "))}.</div></div>`;
+  }
+  const sub = `the same arithmetic as the calendar above, over
+    ${plural(covered.length, "player")} on your roster${absent.length
+      ? ` — ${plural(absent.length, "other")} (${escapeHtml(
+          absent.slice(0, 4).map((r) => r.name).join(", "))}${
+          absent.length > 4 ? ", …" : ""}) ${
+          pluralWord(absent.length, "is", "are")} not on the projection board,
+          so there is nothing to scale for ${
+          pluralWord(absent.length, "that player", "them")}` : ""}.`;
+  return ffCalendarHTML(d, {
+    ns: "roster", only: new Set(covered.map((r) => ffNorm(r.name))),
+    title: "Your start calendar", sub,
+  });
+}
+
+//: Sleeper's roster_positions vocabulary → the editor's slots.
+const MOCK_SLEEPER_SLOT = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", FLEX: "FLEX",
+                            REC_FLEX: "FLEX", WRRB_FLEX: "FLEX", SUPER_FLEX: "SFLEX",
+                            K: "K", DEF: "DST", BN: "BN" };

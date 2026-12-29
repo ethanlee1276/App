@@ -44,7 +44,7 @@ def _body(name: str) -> str:
 
 def test_the_panel_is_folded_before_the_draw_returns():
     live = _body("renderLivePicks")
-    draw = live.rindex("host.innerHTML = potdPanel + panel(reportLeft, \"Game report bets\",")
+    draw = live.index("host.innerHTML = html;", live.index("const html = potdPanel + panel(reportLeft, \"Game report bets\","))
     fold = live.index('if (typeof enhanceSectionSubs === "function") enhanceSectionSubs(host, true);', draw)
     assert live.index("mountLiveTicks(host)", draw) > fold, "folded before the numbers start to tick"
     # The fold is the settle pass's own, and safe to run twice: a heading or a note it has seen is passed by.

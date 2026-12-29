@@ -504,7 +504,7 @@
     const md = driveModel(d);
     if (!md) return null;
     const lv = d.live || {};
-    // The frame app.js draws (pbpFieldHTML): the away side's ball is the
+    // The frame js/detail.js draws (pbpFieldHTML): the away side's ball is the
     // away frame, anything else the home one. A drive that is not the
     // frame's offence is not drawn over it.
     const who = (hitRow && hitRow.team) || lv.possession || "";

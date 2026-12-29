@@ -52,7 +52,7 @@ def test_the_note_quotes_the_row_s_own_points_in_every_league():
 
 
 def test_the_desk_hands_the_row_s_points_to_the_note():
-    assert "W.seat(s.week, s.points)" in _src("web", "js", "app.js")
+    assert "W.seat(s.week, s.points)" in _src("web", "js", "fantasy.js")
 
 
 if __name__ == "__main__":

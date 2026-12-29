@@ -11,6 +11,8 @@
 button.rpk-rec { justify-self: start; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
   font: inherit; font-size: var(--fs-sm); color: var(--brand); }
 button.rpk-rec:empty { display: none; }
+/* Its place while the record is read (four lines on a phone, 73px, measured 29 December 2026). */
+@media (max-width: 599px) { button.rpk-rec.wait:empty { display: block; min-height: 73px; } }
 .rpk-jump { margin-bottom: 6px; }
 .rpk-group { margin: 18px 0 8px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; color: var(--text-mute); }

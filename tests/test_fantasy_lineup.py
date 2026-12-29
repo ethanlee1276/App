@@ -290,7 +290,7 @@ def test_the_endpoint_reads_the_league_s_own_scoring_and_slots():
 
 
 def test_the_page_says_when_the_scoring_could_not_be_applied_exactly():
-    app = open(os.path.join(ROOT, "web", "js", "app.js"),
+    app = open(os.path.join(ROOT, "web", "js", "fantasy.js"),
                encoding="utf-8").read()
     i = app.index("function ffLineupHTML(")
     body = app[i:app.index("\n}", i)]
@@ -299,7 +299,7 @@ def test_the_page_says_when_the_scoring_could_not_be_applied_exactly():
 
 
 def test_a_league_with_no_roster_of_yours_is_told_so():
-    app = open(os.path.join(ROOT, "web", "js", "app.js"),
+    app = open(os.path.join(ROOT, "web", "js", "fantasy.js"),
                encoding="utf-8").read()
     i = app.index("async function renderLeagueDesk(")
     body = app[i:app.index("\n}", i)]

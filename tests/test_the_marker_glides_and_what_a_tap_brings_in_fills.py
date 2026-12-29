@@ -107,6 +107,30 @@ def test_nothing_moves_by_layout():
     assert "transition:" not in (WEB / "css" / "motion.css").read_text(encoding="utf-8")
 
 
+def test_a_tap_asks_nothing_of_the_pages_it_is_not_for():
+    """29 December 2026. Each tap marked every bar and ring on every page the visit had drawn: 68,000 elements by the
+    tenth page. What a tap brought in is what was added since it; an old piece moved elsewhere is still old."""
+    import subprocess
+    js = (WEB / "js" / "motion.js").read_text(encoding="utf-8")
+    cut = lambda a: js[js.index(a):js.index("\n}\n", js.index(a)) + 3]
+    r = subprocess.run(["node", "-e", """
+let SWEPT = 0, DROPPED = 0;
+const MV_OPEN_MS = 1000, setTimeout = () => 0, clearTimeout = () => {}, mvHush = () => {};
+const main = { querySelectorAll: () => { SWEPT++; return []; } }, document = { body: main, querySelector: () => main, querySelectorAll: () => { SWEPT++; return []; } };
+class MutationObserver { constructor(f) { this.f = f; } observe() {} takeRecords() { DROPPED++; return []; } }
+let _mvOpen = 0, _mvSeen = new Map(), _mvWatch = null, _mvShut = 0, _mvNew = new WeakSet(); const mvFill = () => {};
+""" + js[js.index("const mvIsNew"):js.index("function mvBrought")] + cut("function mvBrought") + cut("function mvAsk") + """
+const el = (parentElement) => ({ nodeType: 1, parentElement }), page = el(null), old = el(page), oldBar = el(old), rec = (added, removed) => ({ addedNodes: added || [], removedNodes: removed || [] });
+mvAsk();
+const card = el(page), bar = el(el(card)), late = el(page), lateBar = el(late);
+mvBrought([rec([card]), rec([], [old]), rec([old]), rec([late]), rec([], [late]), rec([late])]);
+const first = [bar, oldBar, lateBar].map(mvIsNew);
+mvAsk();
+console.log(JSON.stringify([first, mvIsNew(bar), SWEPT, DROPPED]));"""], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-900:]
+    assert json.loads(r.stdout) == [[True, False, True], False, 0, 1], r.stdout
+
+
 def _page(pw, motion="no-preference", width=390):
     import rendercheck
     C = __import__("test_a_parlay_card_shows_its_players_and_its_chance")

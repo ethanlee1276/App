@@ -42,6 +42,25 @@ def test_the_buttons_are_answered_and_open_the_report():
     assert 'class="btn ghost rpk-open" data-gid="${escapeAttr(gameId(g))}">Open the report</button>' in RP
 
 
+def test_it_goes_down_to_the_report_once_what_stands_above_it_is_in():
+    """29 December 2026: the page set off for the report, and the two teams' table then landed above it."""
+    import subprocess
+    r = subprocess.run(["node", "-e", """
+let NOW = 0, Q = [], WENT = []; Date.now = () => NOW;
+const setTimeout = (f, ms) => Q.push([NOW + ms, f]), state = { sport: "nfl" }, _standingsCache = {}, openGame = () => { state.view = "game"; };
+const report = { scrollIntoView: () => WENT.push(NOW) }; let DRAWN = 300;
+const document = { getElementById: () => (NOW >= DRAWN ? report : null) };
+""" + _fn(APP, "openGameReport") + """
+const run = (lands) => { NOW = 0; Q = []; WENT = []; delete _standingsCache.nfl; openGameReport("x");
+  while (Q.length) { const [at, f] = Q.shift(); NOW = at; if (NOW >= lands) _standingsCache.nfl = null; f(); } return WENT; };
+console.log(JSON.stringify([run(0), run(700), run(1e9)]));"""], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-800:]
+    here, late, never = json.loads(r.stdout)
+    assert here == [300], "nothing to wait for: it goes as the page is drawn, as before"
+    assert len(late) == 1 and 700 <= late[0] < 800, late
+    assert len(never) == 1 and 1500 <= never[0] < 1600, "a table that never comes holds nobody"
+
+
 def _board():
     from engine import gameparlays as GP
     EG = __import__("test_each_game_gets_its_parlays")
