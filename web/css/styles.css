@@ -1446,14 +1446,13 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.12); }
    broke it. It is a column LABEL, not a headline, so it takes the sans. */
 .trend-col h3 { font-family: var(--font-sans); font-weight: 700; font-size: var(--fs-lg); display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .trend-col .colsub { color: var(--text-mute); font-size: var(--fs-sm); margin-bottom: 12px; }
-.trow { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 0; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+.trow { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-radius: 0; cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
 .trow:hover { background: var(--fill-hover); }
 .trow + .trow { border-top: var(--hairline) solid var(--border-soft); }
-.trank { width: 22px; text-align: center; font-weight: 800; color: var(--text-mute); font-size: var(--fs-md); }
 .trow .who { flex: 1; min-width: 0; }
 .trow .who .nm { font-weight: 700; font-size: var(--fs-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* `overflow-wrap: anywhere` because the row's other three columns are
-   fixed (rank 22px, sparkline 78px, value 62px) and `.who` gets what is
+   fixed (face 36px, sparkline 78px, value 50px) and `.who` gets what is
    left — 48px on a 320px phone. A market label with no break opportunity
    ("Total Bases" is fine; a long team-plus-market string is not) then
    spilled 12px across the sparkline beside it. The name above it already
@@ -1461,7 +1460,7 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.12); }
 .trow .who .mk { color: var(--text-mute); font-size: var(--fs-xs);
   overflow-wrap: anywhere; }
 .trow .mini { width: 78px; flex-shrink: 0; }
-.trow .val { font-weight: 800; font-size: var(--fs-lg); min-width: 62px; text-align: right; }
+.trow .val { font-weight: 800; font-size: var(--fs-lg); min-width: 50px; text-align: right; }
 .val.pos { color: var(--good); } .val.neg { color: var(--bad); } .val.cyan { color: var(--cyan); }
 
 /* ---------------- Players page ---------------- */

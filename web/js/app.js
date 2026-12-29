@@ -14362,19 +14362,19 @@ function renderTrending() {
   host.innerHTML = cols.map((c) => `
     <div class="trend-col">
       <h3>${c.title}</h3><div class="colsub">${c.sub}</div>
-      ${c.rows.length ? c.rows.map((r, i) => trendRow(r, i, c)).join("") : panelEmpty("No movers on tonight’s board.", "signal")}
+      ${c.rows.length ? c.rows.map((r) => trendRow(r, c)).join("") : panelEmpty("No movers on tonight’s board.", "signal")}
     </div>`).join("");
   revealChildren(host);
 }
 
-function trendRow(r, i, col) {
-  const vals = (r.logs || []).map((l) => l.value);
+function trendRow(r, col) {
+  const vals = (r.recent_values || []).length ? r.recent_values : (r.logs || []).map((l) => l.value);
   return `
     <div class="trow" data-act="openPlayer" data-arg="${escapeAttr(r.player)}">
-      <div class="trank">${i + 1}</div>
+      ${playerAvatar(r.player, r.team, { size: 36, headshot: r.headshot })}
       <div class="who"><div class="nm">${escapeHtml(r.player)}</div>
-        <div class="mk">${escapeHtml(r.team)} · ${escapeHtml(r.market_label)}${col.tag ? ` · ${col.tag(r)}` : ""}</div></div>
-      <div class="mini">${gamelogBars(vals, { w: 78, h: 30, stroke: col.stroke })}</div>
+        <div class="mk">${escapeHtml(r.team)} · ${escapeHtml(r.market_label)}${col.tag ? `<br>${col.tag(r)}` : ""}</div></div>
+      ${vals.length ? `<div class="mini">${gamelogBars(vals, { w: 78, h: 30, line: r.line, side: r.side, stroke: col.stroke })}</div>` : ""}
       ${col.metric(r)}
     </div>`;
 }
