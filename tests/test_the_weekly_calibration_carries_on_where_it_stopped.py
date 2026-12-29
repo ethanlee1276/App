@@ -9,6 +9,8 @@ from 6 January. What these hold:
   * the round hands calibrate.py its first day: a market fitted since then is kept, the others are fitted, the oldest
     first, and two nights of a slow box fit all eleven, each once;
   * a market fitted before the round, or on another curve than this run prices, is fitted again;
+  * so is one whose recency dial or player memory has changed since: a dial that is cut off goes last, and the
+    temperatures fitted before it finished corrected the old one for the week;
   * a market whose correction comes from the books' own lines is not walked: that fit was never stored;
   * a market no run can finish goes last, so the others get theirs; two whole runs with nothing finished set it aside;
   * while a switch waits on the refit the league is fitted in one run, as before, and says nothing of waiting after;
@@ -35,7 +37,8 @@ for _k in ("QB_NBA_COUNT_SPREAD", "QB_CBB_COUNT_SPREAD", "QB_NBA_SPREAD"):
     os.environ.pop(_k, None)
 
 import calibrate as CLI                                            # noqa: E402
-from engine import calibrate as cal, deepfit as D                  # noqa: E402
+from engine import calibrate as cal, deepfit as D, formfit as FF, playerfit as PF  # noqa: E402
+from engine.form import WINDOW_WEIGHTS                             # noqa: E402
 from engine.nba import prob as P, switches as W                    # noqa: E402
 
 D.resting_pieces = lambda pieces, today: []
@@ -130,10 +133,23 @@ class _Box:
                 if k.startswith(sport + ":")}
 
 
-def _round(start=WED):
+def _round(start=WED, sport="nba"):
     path = Path(tempfile.mkdtemp()) / "deepfit_state.json"
-    path.write_text(json.dumps({"round": start.isoformat(), "left": ["nba"], "pieces": {}}))
+    path.write_text(json.dumps({"round": start.isoformat(), "left": [sport], "pieces": {}}))
     return path
+
+
+def _settings(dial=None, memory=None, basis=None):
+    """What the two fitters before this one leave behind: ``dial`` a recency setting for each NFL market, ``memory``
+    one man's correction for each."""
+    rows = {f"nfl:{m}": {"sport": "nfl", "market": m, "adopted": True, "samples": 9000, "r": r,
+                         "weights": FF.family(WINDOW_WEIGHTS, r)} for m, r in (dial or {}).items()}
+    Path(FF.DEFAULT_PATH).write_text(json.dumps(rows))
+    rows = {f"nfl:{m}": dict({"sport": "nfl", "market": m, "adopted": True, "samples": 9000,
+                              "players": {"a back": {"mult": x, "games": 40}}}, **({"basis": basis} if basis else {}))
+            for m, x in (memory or {}).items()}
+    Path(PF.DEFAULT_PATH).write_text(json.dumps(rows))
+    FF._cache.clear(), PF._cache.clear()
 
 
 def _switches(count=True):
@@ -186,6 +202,57 @@ def test_only_a_market_fitted_this_round_on_the_same_curve_is_kept():
         assert len(box.walked) == 11, "a run by hand fits every market"
     finally:
         os.environ.pop("QB_NBA_COUNT_SPREAD", None)
+
+
+def test_a_market_whose_dial_or_memory_changed_since_is_fitted_again():
+    nfl = CLI.SPORT_MARKETS["nfl"]
+    box = _Box(_store("nfl", {}), cost=1)
+    box.until = 1e9
+
+    def walked(**kw):
+        _settings(**kw)
+        box.walked = []
+        box.calibrate(["--from-db", "unused", "--sport", "nfl", "--resume-after", WED.isoformat()])
+        return box.walked
+    try:
+        first = dict(dial={"rush_yds": 1.0, "rec_yds": 1.0}, memory={"receptions": 1.05})
+        assert walked(**first) == list(nfl) and walked(**first) == [], "fitted once, and kept"
+        later = dict(dial={"rush_yds": 0.8, "rec_yds": 1.0}, memory={"receptions": 1.09})
+        assert sorted(walked(**later)) == ["receptions", "rush_yds"], box.walked
+        assert walked(**later) == [], "and those two are kept in their turn"
+        assert walked(dial=later["dial"]) == ["receptions"], "a memory that is no longer adopted is a change too"
+        # A memory the picks' own results keep is written again as they settle: no market is begun again for it.
+        assert walked(dial=later["dial"], memory={"receptions": 1.07}, basis="journal-mae") == [], box.walked
+        assert "shaped_by" not in json.loads(box.store.read_text())["nfl:pass_yds"], "nothing shapes it: no mark"
+    finally:
+        _settings()
+
+
+def test_the_round_that_finishes_its_dial_last_fits_what_the_dial_changed_again():
+    class _LateDial(_Box):
+        def __call__(self, cmd, **kw):
+            script = Path(cmd[1]).name
+            if script == "formfit.py" and self.day == WED:
+                self.now += kw["timeout"]
+                raise subprocess.TimeoutExpired(cmd, kw["timeout"], output=b"")
+            if script == "formfit.py":
+                _settings(dial={"rush_yds": 0.8, "rec_yds": 1.0})
+            if script == "calibrate.py":
+                return super().__call__(cmd, **kw)
+            self.now += 30.0
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+    try:
+        _settings(dial={"rush_yds": 1.0, "rec_yds": 1.0})
+        box, path = _LateDial(_store("nfl", {}), cost=0.2), _round(sport="nfl")
+        box.night(path, WED, sport="nfl")
+        assert sorted(box.walked) == sorted(CLI.SPORT_MARKETS["nfl"]), ("on the old dial, while it is owed", box.walked)
+        assert json.loads(path.read_text())["left"] == ["nfl"]
+        lines = box.night(path, WED + dt.timedelta(days=1), sport="nfl")
+        assert box.walked == ["rush_yds"], ("only the market the dial changed", box.walked)
+        assert json.loads(path.read_text())["left"] == [], lines
+        assert json.loads(box.store.read_text())["nfl:rush_yds"]["shaped_by"] == CLI._shaped_by("nfl", "rush_yds")
+    finally:
+        _settings()
 
 
 def test_a_market_the_books_lines_decide_is_not_walked():

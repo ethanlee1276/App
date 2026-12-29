@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import hashlib
 import json
 import os
 
@@ -112,6 +113,18 @@ def _count_share(sport: str, market: str) -> float:
         return 0.0
 
 
+def _shaped_by(sport: str, market: str) -> str:
+    """A short mark of what shapes ``market``'s raw chances on this run: its recency curve (`formfit.weights_for`) and
+    its player memory (engine/playerfit), the two the weekly refit fits before this one; "" for neither. A memory the
+    picks' own results keep (engine/journalfit, written again as they settle) is left out: it moves between two nights
+    of one round, and every market would be begun again on each."""
+    from engine import formfit, playerfit
+    d = playerfit._load().get(f"{sport}:{market}")
+    own = isinstance(d, dict) and d.get("adopted") and d.get("basis") != "journal-mae"
+    made = [formfit.weights_for(sport, market), (d.get("players") or None) if own else None]
+    return hashlib.sha1(json.dumps(made, sort_keys=True).encode()).hexdigest()[:12] if any(made) else ""
+
+
 def _entry(stored: dict, sport: str, market: str) -> dict:
     e = stored.get(f"{sport}:{market}")
     return e if isinstance(e, dict) else {}
@@ -131,13 +144,15 @@ def _oldest_first(sport: str, markets: list, stored: dict, begun=()) -> list:
 
 def _kept(sport: str, market: str, e: dict, since: str) -> str:
     """Why the refit's round has nothing to fit in ``market``, whose stored calibration is ``e``, or "": it was fitted
-    on or after ``since``, the round's first day, on the curve this run prices (`_count_share`), or the books' own
-    lines have the last word on it, so this fit would not be stored (`cal.save`)."""
+    on or after ``since``, the round's first day, on the curve this run prices (`_count_share`) and the settings it
+    reads (`_shaped_by`), or the books' own lines have the last word on it, so this fit would not be stored
+    (`cal.save`)."""
     if e.get("basis") == cal.BASIS_BOOK:
         return "the books' own lines have the last word on it"
     day = str(e.get("fitted_at") or "")[:10]
     if (day >= since[:10] and e.get("basis") == cal.BASIS_HISTORY
-            and (e.get("count_share") or 0.0) == _count_share(sport, market)):
+            and (e.get("count_share") or 0.0) == _count_share(sport, market)
+            and (e.get("shaped_by") or "") == _shaped_by(sport, market)):
         return f"fitted {day}, earlier this round"
     return ""
 
@@ -248,6 +263,7 @@ def main() -> None:
                 kept += 1
                 continue
             _note_begun(sport, args.resume_after, [m for m in begun if m != market] + [market])
+        shaped = _shaped_by(sport, market)                   # as the walk begins
         got, err = fit_market(conn, market, args.min_history,
                               args.min_samples, sport=sport)
         if args.resume_after:
@@ -265,6 +281,8 @@ def main() -> None:
         c.fitted_at = _dt.date.today().isoformat()
         # Which count curve the walk priced (step AKN): the board's count switch follows only a store that says so.
         c.count_share = _count_share(sport, market)
+        # And the recency curve and player memory it walked: a dial that finishes later in the round asks for it again.
+        c.shaped_by = shaped
         mine = {f"{sport}:{market}": c}
         # Said once it is saved: a run that is stopped leaves this output behind, and the weekly refit reads it.
         said = [f"  {label:16} {c.samples:>5} settled   "
@@ -296,6 +314,7 @@ def main() -> None:
             lc.basis = cal.BASIS_HISTORY
             lc.fitted_at = c.fitted_at
             lc.count_share = c.count_share
+            lc.shaped_by = c.shaped_by
             said.append(f"  {'':16} alternate rungs: {lc.samples:>6} priced   "
                         f"Brier {lc.brier_before:.4f} → {lc.brier_after:.4f}   "
                         f"T = {lc.temperature}  bias = {lc.intercept:+.2f}")

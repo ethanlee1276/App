@@ -16,6 +16,8 @@ one run could never finish. What these hold:
   * a finished sport clears its part-way record and keeps each fitter's
     running time;
   * a new round starts every fitter again;
+  * the temperatures, which correct the chances the dial and the memory
+    make, are run once more after either of them finishes (29 December 2026);
   * a fitter that failed earlier in the round still keeps the NBA's
     spread switch from being thrown.
 
@@ -89,7 +91,7 @@ def test_the_next_run_starts_at_the_first_fitter_not_done_and_finishes_the_sport
     _round(tmp, THU, _Fitters(cut={"playerfit.py"}))
     f = _Fitters()
     lines, st = _round(tmp, FRI, f)
-    assert f.ran == ["playerfit.py"], f.ran
+    assert f.ran == ["playerfit.py", "calibrate.py"], ("the temperatures were fitted on the old memory", f.ran)
     assert any("nfl recency dial — done earlier this round" in ln for ln in lines), lines
     nfl = st["pieces"]["nfl"]
     assert nfl["done"] == FRI.isoformat() and "fitters_done" not in nfl and "cut_off" not in nfl, nfl
@@ -121,7 +123,7 @@ def test_a_fitter_that_outgrew_a_run_goes_last_so_the_others_get_theirs():
         lines, st = _round(tmp, FRI, g)
     finally:
         _t.monotonic = real
-    assert g.ran == ["playerfit.py", "formfit.py"], g.ran
+    assert g.ran == ["playerfit.py", "formfit.py", "calibrate.py"], ("one more run of them, after both", g.ran)
     assert st["pieces"]["nfl"]["done"] == FRI.isoformat()
 
 
@@ -131,7 +133,8 @@ def test_the_cut_off_fitter_is_taken_last_the_next_time():
                                "round": "2026-11-04"}}}
     f = _Fitters()
     _round(tmp, FRI, f, pieces=cut)
-    assert f.ran == ["playerfit.py", "calibrate.py", "formfit.py"], f.ran
+    assert f.ran == ["playerfit.py", "calibrate.py", "formfit.py", "calibrate.py"], \
+        ("the dial last, the temperatures before it and again on what it changed", f.ran)
     tmp2 = Path(tempfile.mkdtemp())
     old = {"nfl": {"cut_off": {"fitter": "recency dial", "after_s": 2700, "on": "2026-10-29",
                                "round": "2026-10-28"}}}

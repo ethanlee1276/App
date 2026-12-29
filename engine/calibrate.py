@@ -275,6 +275,10 @@ class Calibration:
     #: fitted spread itself. Stored only when set: the count switch follows a
     #: refit only once the store says its corrections were fitted on it.
     count_share: float = 0.0
+    #: A mark of the recency curve and the player memory the walk priced on
+    #: (calibrate._shaped_by), "" for neither; stored only when set. The weekly
+    #: refit fits the market again when it reads other ones.
+    shaped_by: str = ""
 
     @property
     def at_boundary(self) -> bool:
@@ -347,6 +351,7 @@ class Calibration:
             "fitted_at": self.fitted_at, "basis": self.basis,
             "curve": self.curve, "bake_off": self.bake_off,
             **({"count_share": self.count_share} if self.count_share else {}),
+            **({"shaped_by": self.shaped_by} if self.shaped_by else {}),
         }
 
 
