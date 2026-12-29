@@ -204,8 +204,19 @@ function mvBar() {
 }
 
 /* ---- bars and rings ---- */
-let _mvOpen = 0, _mvSeen = new Map(), _mvWatch = null, _mvShut = 0;
-function mvFill() {
+//: What the tap brought in: the elements added since it. A bar outside them was there before and stays as it is. (Every bar
+//: on every page used to be marked at each tap: 12 ms of a tap by the tenth page, 50 on a slow phone, 29 December 2026.)
+let _mvOpen = 0, _mvSeen = new Map(), _mvWatch = null, _mvShut = 0, _mvNew = new WeakSet();
+const mvIsNew = (el) => { for (let n = el; n; n = n.parentElement) if (_mvNew.has(n)) return true; return false; };
+function mvBrought(changes) {
+  const moved = new Set();                                           // taken from its place first: an old piece put elsewhere
+  for (const c of changes || []) {
+    for (const n of c.removedNodes) if (!_mvNew.has(n)) moved.add(n);
+    for (const n of c.addedNodes) if (n.nodeType === 1 && !moved.has(n)) _mvNew.add(n);
+  }
+}
+function mvFill(changes) {
+  mvBrought(changes);
   const now = performance.now();
   if (now > _mvOpen || mvStill()) return;
   const page = document.querySelector(".view.active") || document.body;
@@ -214,7 +225,7 @@ function mvFill() {
     const all = page.querySelectorAll(sel);
     for (let i = 0; i < all.length; i++) {
       const el = all[i];
-      if (el._mv) continue;
+      if (el._mv || !mvIsNew(el)) continue;
       const box = el.getBoundingClientRect();
       if (box.top > foot) break;                                   // the rest of this kind is below the fold
       el._mv = 1;
@@ -235,9 +246,10 @@ function mvFill() {
 function mvAsk() {
   _mvOpen = performance.now() + MV_OPEN_MS;
   _mvSeen = new Map();
+  _mvNew = new WeakSet();                                            // what is there already stays
   const main = document.querySelector("main") || document.body;
-  main.querySelectorAll(MV_FILLS.map((f) => f[0]).join(",")).forEach((el) => { el._mv = 1; });   // what is there already stays
-  if (!_mvWatch) {
+  if (_mvWatch) _mvWatch.takeRecords();
+  else {
     _mvWatch = new MutationObserver(mvFill);
     _mvWatch.observe(main, { childList: true, subtree: true });
   }

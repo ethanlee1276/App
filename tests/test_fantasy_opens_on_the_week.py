@@ -102,6 +102,32 @@ def _field(html):
             "total": float(re.search(r'class="fff-sum"><b>([^<]+)<', card).group(1))}
 
 
+def test_show_all_answers_the_tap_with_forty_and_the_rest_follow():
+    """29 December 2026: the week's 421 players at once were 52,000 elements, and the tap showed nothing for 1.7 s on a
+    slow phone. The same men, in the same order, on the same scale; a filter tapped meanwhile stops the old list."""
+    w = _week()
+    w["players"] = [_man(f"Man {i:03d}", "QB" if i % 4 else "WR", 30 - i / 10) for i in range(150)]
+    got = _node("""(() => {
+      const TASKS = [], realTimeout = setTimeout; globalThis.setTimeout = (f) => { TASKS.push(f); return 0; };
+      let click = null; const list = { isConnected: true, html: "", insertAdjacentHTML(_, h) { this.html += h; } };
+      const host = { dataset: {}, innerHTML: "", addEventListener: (k, f) => { if (k === "click") click = f; }, querySelector: () => list };
+      QBWeek.bind({ querySelector: () => host });
+      const tap = (sel, data) => click({ target: { closest: (s) => s === sel ? { dataset: data || {} } : null } });
+      const men = (h) => [...h.matchAll(/data-dossier="(Man \\d+)"[^>]*tabindex="0">\\s*<span class="ffr-face"/g)].map((m) => m[1]);
+      const button = (QBWeek.room(_ffWeek).match(/Show all [^<]*/) || [""])[0];
+      tap("[data-ffwmore]"); const first = men(host.innerHTML);
+      let tasks = 0; while (TASKS.length) { TASKS.shift()(); tasks++; }
+      const all = first.concat(men(list.html)), bars = new Set((host.innerHTML + list.html).match(/0–\\d+/g));
+      list.html = ""; tap("[data-ffwmore]"); TASKS.shift()(); const one = men(list.html).length;
+      list.isConnected = false; while (TASKS.length) TASKS.shift()();
+      return { button, first: first.length, tasks, all, one, stopped: men(list.html).length };
+    })()""".replace("\\\\", "\\"), week=w)
+    assert got["button"] == "Show all 150 players ▾", got["button"]
+    assert got["first"] == 40 and got["tasks"] == 4, (got["first"], got["tasks"])
+    assert got["all"] == [f"Man {i:03d}" for i in range(150)], len(got["all"])
+    assert got["one"] == got["stopped"] == 40, "a list that is gone is not added to"
+
+
 def test_the_best_nine_are_our_top_projections_still_to_play():
     f = _field(_node("QBWeek.room(_ffWeek)"))
     line, behind, back = f["rows"]

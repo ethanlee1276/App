@@ -28,6 +28,9 @@
   let showAll = false;              // past the first SHOWN rows
 
   const SHOWN = 30;
+  // "Show all": the first of them answer the tap and the rest follow a slice a task. 421 rows at once were 52,000
+  // elements, 1.7 s of a phone's processor before the tap showed anything (29 December 2026, four times slowed).
+  const SLICE = 40;
 
   /* Still this week's? The same rule the server applies (fantasyweek
      .current): its last game is today or later on the Eastern clock,
@@ -347,7 +350,8 @@
       players ruled out, which only this week reads, are not in those numbers.</p>`;
   }
 
-  function room(w) {
+  // `first`: write no more rows than this now (the tap on "Show all"); the rest are drip()'s.
+  function room(w, first) {
     if (!w) {
       return `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
         <div class="es-title">This week’s projections are not built yet</div>
@@ -393,10 +397,10 @@
             aria-pressed="${p === want ? "true" : "false"}">${p === "ALL" ? "All" : p === "DEF" ? "D/ST" : p}</button>`).join("")}</div>
         <span class="ffr-scale">Bars: 8 weeks in 10, on one 0–${top} scale</span>
       </div>
-      <div class="card ffw-list ffr-list">${shown.map((r) => rowHTML(r, top)).join("")
+      <div class="card ffw-list ffr-list">${shown.slice(0, first || shown.length).map((r) => rowHTML(r, top)).join("")
         || panelEmpty("No players at this position on this week’s board.")}</div>
       ${rows.length > shown.length ? `<button type="button" class="btn ghost" data-ffwmore>Show all ${
-        rows.length} ${want === "ALL" ? "players" : want === "DEF" ? "defense" : want}s ▾</button>` : ""}
+        rows.length} ${want === "ALL" ? "player" : want === "DEF" ? "defense" : want}s ▾</button>` : ""}
       ${parts ? `<p class="ffr-key"><sup class="ffr-part">•</sup> Part of the number is the player’s season average: the
         board has no line on it. Tap the name for which part.</p>` : ""}
       <details class="ffr-how"><summary>How these numbers are built</summary>
@@ -407,6 +411,21 @@
           league’s own scoring.</p>
         ${byesNote(w)}${measuredHTML(w.measured, w.measured_live)}
       </details>`;
+  }
+
+  /* The rows after the first slice, in the same order on the same scale. A list drawn again since is another list. */
+  function drip(host) {
+    const list = host.querySelector(".ffw-list");
+    const rows = ((_ffWeek || {}).players || []).filter((r) => wantPos === "ALL" || r.position === wantPos);
+    const top = rangeTop(rows);
+    let at = SLICE;
+    const next = () => {
+      if (!list || !list.isConnected || at >= rows.length) return;
+      list.insertAdjacentHTML("beforeend", rows.slice(at, at + SLICE).map((r) => rowHTML(r, top)).join(""));
+      at += SLICE;
+      setTimeout(next, 0);
+    };
+    setTimeout(next, 0);
   }
 
   /* The byes, said once more inside the fold for a reader who opened the
@@ -439,7 +458,8 @@
       if (!pos && !more) return;
       if (pos) { wantPos = pos.dataset.ffwpos; showAll = false; }
       if (more) showAll = true;
-      host.innerHTML = room(_ffWeek);
+      host.innerHTML = room(_ffWeek, more ? SLICE : 0);
+      if (more) drip(host);
     });
     // A name picked from the list adds at once; Enter takes the one name
     // that holds what was typed.
