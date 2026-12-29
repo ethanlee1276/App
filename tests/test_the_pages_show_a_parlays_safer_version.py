@@ -117,6 +117,12 @@ def test_no_safer_version_no_panel_and_no_words_about_one():
     assert "afer version" not in _panels(_game(twos=[], scorers=[_ticket(safer=None)]))[1]
 
 
+def test_the_bar_and_the_number_round_as_the_engine_does():
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=_safer(joint=.467), joint=.417)]))
+    assert 'style="width:47%"' in panel and "<b>47%</b>" in panel and "<b>42%</b>" in panel, panel
+    assert SL.text(_safer(joint=.467))[0].startswith("Safer version, 47%:")
+
+
 def test_a_man_ruled_out_takes_the_safer_version_with_him():
     """The card says "Don't bet this one as written: Malik Nabers is out", and the same man at an easier number stood under
     it at 46% with a price to take it at, until the book took his numbers down."""

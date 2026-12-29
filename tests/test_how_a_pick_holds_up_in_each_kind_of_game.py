@@ -229,6 +229,27 @@ def test_who_wins_big_is_our_simulations_and_the_favorite_leads():
                                           "NYR winning by 3 or more", "a game of 4 goals or fewer", "a game of 8 goals or more"], cols
 
 
+def test_where_the_kinds_part_and_how_often_each_comes():
+    """Five careless changes that no test noticed: the cuts moved by a point, hockey's goals left as a plain Poisson, a
+    passer's 2 touchdowns read as his 1, the other meeting of the two clubs, and half a card said to be most of it."""
+    from statistics import NormalDist
+    sh, line = K.shares("nfl", LIONS), NormalDist(7.0, K.MARGIN_SD["nfl"])
+    wins = [1 - line.cdf(14.5), line.cdf(14.5) - line.cdf(7.5), line.cdf(7.5) - line.cdf(0.0)]
+    assert all(abs(a - b) < 1e-9 for a, b in zip(sh["margin"], wins)), ("a win by 14 is no win by 15", sh, wins)
+    # 3,410 games since October 2024: 23.4 in 100 had 4 goals or fewer and 24.9 had 8 or more; a plain Poisson says 25.9 and 28.4.
+    few, _usual, many = K.shares("nhl", dict(GAMES["nhl"], total=6.2))["total"]
+    assert abs(few - .233) < .002 and abs(many - .247) < .002, (few, many)
+    one, two = (K.steps("nfl", "pass_td", line, "QB") for line in (.5, 1.5))
+    assert one == K.FOOTBALL_STEPS[("QB", "pass_td 1+")] != two == K.FOOTBALL_STEPS[("QB", "pass_td 2+")]
+    twice = {"games": [dict(LIONS, date="2026-12-28"), dict(LIONS, date="2027-01-04", spread=3.0)]}
+    assert [K._game(twice, dict(home="DET", away="NYG", date=d))["spread"] for d in ("2026-12-28", "2027-01-04")] == [-7.0, 3.0]
+    tackles = [(_bet(who, t, "tackles_ast", 5.5, "LB"), .62, f"{who} over 5.5 tackles") for who, t in (("A Lion", "DET"), ("A Giant", "NYG"))]
+    half = _section("nfl", LIONS, [CARD[1], CARD[3], *tackles])
+    assert half["hint"] == "no one danger" and half["blocks"][0]["items"][0].startswith("No one danger"), half["blocks"][0]["items"]
+    most = _section("nfl", LIONS, [CARD[1], CARD[3], tackles[0]])["blocks"][0]["items"]
+    assert most[0].startswith("The danger: a low-scoring game. 2 of the 3 player picks land less often then"), most
+
+
 def test_how_far_it_moves_is_read_for_a_bet_of_its_size():
     assert K.falls(.62, .66) and not K.falls(.645, .66)
     # A touchdown parlay at 5% that falls to 3% has lost two fifths of itself, and says so; 5% to 4.5% has not.
@@ -491,6 +512,7 @@ def test_a_finished_game_outlines_the_kind_it_was():
     assert was(41, 30) == ([1, 7], "What it turned out to be: Lions by 11 and high-scoring, 71 in all. The outlined columns are that kind of game.")
     assert was(24, 24) == ([], ""), "a tie at the usual total was none of them"
     assert was(20, 20)[0] == [6] and was(None, None) == ([], "")
+    assert [was(*x)[0] for x in ((30, 15), (29, 15), (31, 23), (30, 23), (24, 23))] == [[0], [1], [1], [2], [2]], "each cut's own margin"
     # Hockey counts goals.
     nhl = [({"player": "Jesper Bratt", "team": "NJD", "market": "points", "side": "OVER", "line": .5, "position": "LW"}, .62, "Bratt over .5")]
     html = _draw(_section("nhl", GAMES["nhl"], nhl), {"sport": "nhl", "home": "NJD", "away": "NYR", "final": {"home": 1, "away": 3}})[0]

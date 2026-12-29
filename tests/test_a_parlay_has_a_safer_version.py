@@ -352,6 +352,17 @@ def test_the_journal_keeps_it_once_and_reads_how_it_did():
         assert abs(s["net"] - sum(t["safer"]["dec"] - 1 for t in x[key])) < 0.02, (kind, s)
         assert abs(s["chance"] - sum(t["safer"]["joint"] for t in x[key]) / 3) < 2e-3, (kind, s)
         assert rec[kind]["wins"] == 0 and rec[kind]["net_units"] == -3.0, "the record itself is ours alone"
+    # Everyone well past our number: both land, each at its own legs' prices multiplied.
+    _grade(conn, {p: l["line"] + 20 if l["side"].upper() == "OVER" else 0 for p, l in easy.items()})
+    rec = PL.game_parlay_record(conn)["nfl"]
+    for kind, key in (("three", "threes"), ("two", "twos")):
+        s, own = rec[kind]["safer"], 0.0
+        for t in x[key]:
+            dec = 1.0
+            for l in t["legs"]:
+                dec *= GP._dec(l["odds"])
+            own += dec - 1.0
+        assert (s["won"], s["posted_won"]) == (3, 3) and abs(s["posted_net"] - own) < 0.01 < own - s["net"], (kind, s, own)
     assert "safer" not in (rec.get("scorers") or {})
 
 
