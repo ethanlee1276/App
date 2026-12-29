@@ -1,7 +1,9 @@
-"""A GAME'S NBA PARLAYS FROM EVERY KIND OF BET THE BOX SCORES BACK (29 December 2026). OFF until the owner says so.
+"""A GAME'S NBA PARLAYS FROM EVERY KIND OF BET THE BOX SCORES BACK (29 December 2026). ON since that day's evening.
 
 The owner: "It seems like we're only cycling through like the same 3 picks for NBA, so we need to expand more if
-possible. If we know it'll make money if the data's correct."
+possible. If we know it'll make money if the data's correct." It was built switched off, replayed twice by two readers
+(below), and turned on on those words: it made money in both replays, level with the rules without it at any book's prices
+and ahead of them at FanDuel's and DraftKings', never by more than luck could give.
 
 WHY THERE WERE THREE KINDS. From 14 to 27 December 52% of the NBA's parlay legs were rebounds overs and 33% assists
 overs (33% and 25% before), and a report's picks are its parlays' legs. Three rules did it together:
@@ -46,7 +48,7 @@ site's own build, switch off and on:
 NEVER FEWER PARLAYS. Where this leaves a place empty, the game's own next ticket takes it, and a night with no look, or
 a game it cannot fill at all, posts what it would have posted.
 
-SWITCH: QB_NBA_WIDER=on. Hooks: two marked lines in engine/gameparlays (`legs_for`, `from_report`). A ticket already
+SWITCH: on; QB_NBA_WIDER=off on the box takes it back to the rules in force without it. Hooks: two marked lines in engine/gameparlays (`legs_for`, `from_report`). A ticket already
 posted never changes (gameparlays.hold_posted).
 
 Standard library only.
@@ -89,8 +91,8 @@ EMPTY = ((4, 1), (6, 1), (6, 2))
 
 
 def on(sport: str) -> bool:
-    """Is it in force for this league: the NBA's alone, and off unless the box's switch is on."""
-    return str(sport or "").lower() == "nba" and os.environ.get(ENV, "off").strip().lower() in ("on", "1", "yes", "true")
+    """Is it in force for this league: the NBA's alone, and on unless the box's switch says off."""
+    return str(sport or "").lower() == "nba" and os.environ.get(ENV, "on").strip().lower() not in ("off", "0", "no", "false")
 
 
 def kind(leg: dict) -> tuple:

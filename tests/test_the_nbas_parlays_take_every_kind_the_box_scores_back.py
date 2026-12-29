@@ -4,7 +4,7 @@ The owner: "It seems like we're only cycling through like the same 3 picks for N
 possible." From 14 to 27 December 85% of the NBA's parlay legs were rebounds or assists overs. What these hold, on a
 made-up game with ten men priced on five kinds of bet:
 
-  * off unless QB_NBA_WIDER is on, and then in the NBA alone: with it off a game posts exactly what it posted;
+  * on in the NBA alone, and one word turns it off (QB_NBA_WIDER=off): then a game posts exactly what it posted;
   * on, the game still posts three and three, of more kinds of bet, and no leg rides more than two of the six;
   * steals, blocks and rebounds-plus-assists unders ride again where the look backs them, and only there;
   * no over on points rides, and nothing one play settles;
@@ -95,9 +95,13 @@ def _legs(x):
     return {l for t in _tickets(x) for l in t}
 
 
-def test_off_unless_the_switch_is_on_and_the_nbas_alone():
+def test_on_in_the_nba_alone_and_one_word_turns_it_off():
     with _wider(None):
-        assert not W.on("nba")
+        assert W.on("nba") and W.on("NBA") and not any(W.on(s) for s in ("cbb", "wnba", "nhl", "nfl", "", None))
+    for word in ("off", "OFF ", "0", "no", "false"):
+        with _wider(word):
+            assert not W.on("nba"), word
+    with _wider("off"):
         off = _tickets(_posted(_board()))
         whole, W.choose_wider = W.choose_wider, lambda *a, **k: 1 / 0
         try:
@@ -110,7 +114,7 @@ def test_off_unless_the_switch_is_on_and_the_nbas_alone():
 
 
 def test_a_game_posts_three_and_three_of_more_kinds():
-    with _wider(None):
+    with _wider("off"):
         was = _posted(_board())
     with _wider():
         x = _posted(_board())
@@ -136,7 +140,7 @@ def test_an_under_the_record_took_off_rides_where_the_look_backs_it():
         assert not W.rides("nba", leg("Fay Stl", "stl", "Under", 1.5, -200), None), "no look, no exception"
         assert not W.rides("cbb", leg("Fay Stl", "stl", "Under", 1.5, -200), look)
         assert not W.may_ride(look, leg("Jon Pts", "pts", "Over", 14.5, -180))
-    with _wider(None):
+    with _wider("off"):
         assert not W.rides("nba", leg("Fay Stl", "stl", "Under", 1.5, -200), look)
 
 
@@ -184,7 +188,7 @@ def test_a_posted_parlay_stays_and_takes_its_place():
 
 
 def test_what_it_cannot_do_posts_what_was_posted():
-    with _wider(None):
+    with _wider("off"):
         no_look, thin = _tickets(_posted(_board(look=False))), _tickets(_posted(_board(PRICED[:2])))
         whole = _tickets(_posted(_board()))
     with _wider():
@@ -213,7 +217,7 @@ def test_a_thin_game_still_ends_with_three_and_three():
             ("Tam Reb", "NYK", "reb", "Over", 5.5, -130, True), ("Rae All", "NYK", "stl", "Over", 0.5, -205, True),
             ("Rae All", "NYK", "ast", "Over", 1.5, -235, True), ("Rae All", "NYK", "reb_ast", "Under", 5.5, -128, True),
             ("Vee Stl", "NYK", "stl", "Under", 1.5, -220, True)]
-    with _wider(None):
+    with _wider("off"):
         off = _posted(_board(rows))
     with _wider():
         x = _posted(_board(rows))
@@ -282,7 +286,7 @@ def test_the_hooks_are_two_marked_lines():
     src = (ROOT / "engine" / "gameparlays.py").read_text(encoding="utf-8")
     assert src.count("NBA WIDER HOOK") == 2 and src.count("_nba_wider.") == 3
     doc = " ".join((W.__doc__ or "").split())
-    for said in ("OFF until the owner says so", "1,634, 35.1% against 33.0%, +75 (+97, then -22)", "SWITCH: QB_NBA_WIDER=on"):
+    for said in ("ON since that day's evening", "1,634, 35.1% against 33.0%, +75 (+97, then -22)", "QB_NBA_WIDER=off on the box takes it back"):
         assert said in doc, said
 
 
