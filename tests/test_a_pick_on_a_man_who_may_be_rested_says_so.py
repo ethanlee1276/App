@@ -109,6 +109,16 @@ def test_the_pick_of_the_day_is_not_an_over_the_rule_leaves():
     assert pick(board) == "Lead Back", "his under may be the pick"
 
 
+def test_ask_reads_the_rest_with_no_stray_space():
+    from engine import askbot as AB
+    rows = [{"player": "Starters", "team": "BUF", "position": "", "status": "May be rested", "text": "a."},
+            {"player": "Lead Back", "team": "BUF", "position": "RB", "status": "Questionable", "text": "b."},
+            {"text": "Rain."}]
+    got = AB.plan_facts({"game_plans": [{"game": "NYJ@BUF", "steps": [{"key": "watch", "rows": rows}]}]},
+                        {"home": "BUF", "away": "NYJ"})["watch"]
+    assert got == ["Starters (BUF, may be rested): a.", "Lead Back (BUF RB, questionable): b.", "Weather: Rain."], got
+
+
 def test_the_build_asks():
     src = (ROOT / "nfl_build.py").read_text(encoding="utf-8")
     assert src.index("_lb.harmonize(result)") < src.index("_lgw.warn_picks(result)") < src.index("gate.publish(result, args.out)")
