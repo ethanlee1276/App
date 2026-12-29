@@ -654,7 +654,7 @@ def test_injury_rows_are_lines_not_columns():
     # share ONE row layout, not that both are typed in the same function.
     team_block = js[js.index("function injTeamBlock("):]
     team_block = team_block[:team_block.index("\n}\n")]
-    assert body.count('class="card inj-list"') == 1, \
+    assert body.count('class="card inj-list inj-cols"') == 1, \
         "fresh-this-week lost the shared row layout"
     assert team_block.count('class="card inj-list"') == 1, \
         "the by-team list no longer shares the one row layout"
