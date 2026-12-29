@@ -247,14 +247,20 @@
 .gr-parlay-odds.mid { --tone: var(--gold); }
 .gr-parlay-odds.lo { --tone: var(--warn); }
 .gr-parlay-odds b { font-size: 1.5em; line-height: 1; color: var(--tone); font-variant-numeric: tabular-nums; }
-.gr-parlay-meter { flex: 1 1 60px; max-width: 220px; height: 6px; border-radius: 999px; overflow: hidden;
+.gr-parlay-meter { display: flex; flex: 1 1 60px; max-width: 220px; height: 6px; border-radius: 999px; overflow: hidden;
   background: color-mix(in oklab, var(--text) 10%, transparent); }
-.gr-parlay-meter i { display: block; height: 100%; border-radius: inherit; transform-origin: left;
+.gr-parlay-meter i { flex: none; height: 100%; border-radius: inherit; transform-origin: left;
   background: linear-gradient(90deg, color-mix(in oklab, var(--tone) 55%, transparent), var(--tone));
   animation: gr-meter-in .7s cubic-bezier(.2, .7, .2, 1) both; }
 /* The bar fills as its card is drawn (a scale, the compositor's work); still for a reader who asked for less motion. */
 @keyframes gr-meter-in { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .gr-parlay-meter i { animation: none; } }
+/* …and past it how often one leg alone loses it, on the same bar; the Parlays page's cards wear a bar of their own
+   (js/report.js outOf, 29 December 2026). */
+.gr-parlay-meter i.one, .of100-bar i.one { border-radius: 0; background: color-mix(in oklab, var(--text) 30%, transparent); }
+.gr-parlay-of { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.of100-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in oklab, var(--text) 10%, transparent); }
+.of100-bar i { flex: none; background: var(--tone, var(--good)); }
 /* A leg's face stays beside its name: the two wrap as one, the price and our chance after them. */
 .gr-parlay-who { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
 .gr-parlay-who b { min-width: 0; align-self: baseline; }      /* the list's number sits on the name's first line */
