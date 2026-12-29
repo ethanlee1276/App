@@ -11,6 +11,9 @@
 
    WHO HE PLAYS AND WHEN, BESIDE THE NAME. The page sorts by kickoff and no card said when that was.
 
+   THE PICK OF THE DAY WEARS ITS NAME. The league's pick of the day is one of these cards (engine/potd build_likely)
+   and nothing on the page said which.
+
    WHAT WE EXPECT, WHERE THE CARD HAD NO REASON. A pick whose matchup says nothing read "the model has no matchup step
    for this market" on its card. It says what we project and what the bet needs instead, and nothing when our projection
    sits on the wrong side of the line (the chance is then the market's as much as ours). */
@@ -78,6 +81,14 @@
     return tzTime(t, day.format(t) === day.format(Date.now()) ? undefined : { weekday: "short", hour: "numeric", minute: "2-digit" });
   }
 
+  // Is this card the league's Pick of the Day: the same man, bet, side and number, on a day the card calls a bet.
+  function isPotd(r) {
+    const d = ((state || {}).data || {}).pick_of_the_day || {}, p = d.pick;
+    if (!p || p.below_bar || (d.verdict && d.verdict.call !== "bet")) return false;
+    const key = (x) => [x.player || x.team, x.market, String(x.side || "").toLowerCase(), x.line == null ? "" : Number(x.line)].join("|");
+    return key(p) === key(r);
+  }
+
   const ring = obRingHTML, card = obCardHTML, why = obWhyLine, page = renderLikely;
   window.obRingHTML = (r) => (on ? ring(r).replace("</svg>", `${markSVG(r)}</svg>`) : ring(r));
   window.obWhyLine = (r) => {
@@ -90,13 +101,14 @@
     const html = card(r, rank, opts);
     if (!on) return html;
     const when = whenText(r);
+    const day = isPotd(r) ? `<span class="ml-tag lkt-day">${icon("star", 11)} Pick of the Day</span>` : "";
     return html.replace(/<\/span>(\s*<button class="ob-door")/, (m, door) => `${underHTML(r)}</span>${door}`)
-      .replace(/(<span class="ob-what"><b>[^<]*)<\/b>/, (m, name) => (when ? `${name} <small class="lkt-when">${escapeHtml(when)}</small></b>` : m));
+      .replace(/(<span class="ob-what"><b>[^<]*)<\/b>/, (m, name) => `${when ? `${name} <small class="lkt-when">${escapeHtml(when)}</small></b>` : m}${day}`);
   };
   window.renderLikely = function (...a) {
     on = true;
     try { return page(...a); } finally { on = false; }
   };
-  window.QBLikelyTop = { needs, tenHTML, expectText, whenText };
+  window.QBLikelyTop = { needs, tenHTML, expectText, whenText, isPotd };
   if (state.view === "likely") window.renderLikely();
 })();

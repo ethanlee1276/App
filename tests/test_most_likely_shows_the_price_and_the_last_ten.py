@@ -4,11 +4,11 @@
 On a phone the page's first pick began 670 px down, under a legend and a count its own chips repeat, and a card that
 ends the reason for its pick on "the model has no matchup step for this market". It begins at 535 now. The ring wears
 a mark at the chance the price needs, ten small bars stand under it with tonight's line across them, the start is
-beside the name, and a card with no reason of its own says what we expect and what the bet needs.
+beside the name, the league's pick of the day wears its name, and a card with no reason of its own says what we expect and what the bet needs.
 
 CONTROL: on the code before it every test fails (no such file, the legend shown, the sentence printed); broken by
-hand, the mark left at our chance, the bars newest first, an under's bars green over the line, and the words kept
-when our projection is on the wrong side each fail the test that names them.
+hand, the mark left at our chance, the bars newest first, an under's bars green over the line, the words kept
+when our projection is on the wrong side, and the pick of the day named by the man alone each fail the test that names them.
 With QB_BROWSER_TESTS=1 the last test draws the real page as a member, on a phone, an iPad and a computer."""
 import json
 import os
@@ -35,6 +35,7 @@ CSS = re.sub(r"/\*.*?\*/", "", _read("css", "styles.css"), flags=re.S)
 STUBS = r"""
 const window = globalThis, state = {view: "home", data: {games: [{away: "ATL", home: "CHI", kickoff: "2026-12-30T01:00:00Z", date: "2026-12-29"}]}};
 const escapeHtml = (s) => String(s), escapeAttr = escapeHtml, american = (o) => (o > 0 ? "+" + o : "" + o);
+const icon = () => "";
 const obImplied = (o) => { o = Number(o); return !o ? null : o < 0 ? -o / (-o + 100) : 100 / (o + 100); };
 const tzOpts = (o) => Object.assign({timeZone: "America/New_York"}, o);
 const tzTime = (t, o) => new Intl.DateTimeFormat("en-US", tzOpts(o || {hour: "numeric", minute: "2-digit"})).format(new Date(t));
@@ -109,6 +110,16 @@ def test_who_he_plays_and_when_is_beside_the_name_and_only_on_this_page():
     assert '<b>A <small class="lkt-when">at CHI 8:00 PM</small></b>' in page.replace("\u202f", " ")
     assert "lkt-" not in elsewhere, "a card drawn on another page is as it was"
     assert later.replace("\u202f", " ") == "at CHI Wed 8:00 PM" and home.startswith("vs ATL")
+
+
+def test_the_leagues_pick_of_the_day_wears_its_name_on_its_card():
+    got = _node(f"""const r = {json.dumps(ROW)}; rows = [r, {{...r, line: 3.5}}, {{...r, side: "under"}}, {{...r, player: "B"}}];
+      const say = (d) => {{ state.data.pick_of_the_day = d; return renderLikely().split("|").map((h) => h.includes("Pick of the Day")); }};
+      const pick = {{...r, side: "OVER"}};
+      console.log(JSON.stringify([say({{pick, verdict: {{call: "bet"}}}}), say({{pick, verdict: {{call: "no bet"}}}}), say({{pick: {{...pick, below_bar: "x"}}}}), say(null)]))""")
+    if got is None:
+        return
+    assert got == [[True, False, False, False]] + [[False] * 4] * 3, got
 
 
 def test_the_pages_inner_words_never_stand_as_a_reason():
