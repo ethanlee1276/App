@@ -104,8 +104,11 @@ CALL
     move = _cut("function _switchViewNow(")
     assert 'if (!booting && name !== "signup" && window.QB_ROOM_FIRST) dispatchEvent(new Event("qb:simple-drawn"));' in move, \
         "a reader who moves on takes the board with him"
-    assert 'window.QB_ROOM_FIRST = 2;' in BOOT and """    if (!walled && !door) {
-      if (window.QB_ROOM_FIRST === 2) dispatchEvent(new Event("qb:simple-drawn"));""" in APP, \
+    # …but the Simplified View's board still waits for its feed: a device that was only guessed to be at the sign-up asked
+    # for the board 0.2 s in, beside a feed that landed at 0.9 (the browser half of tests/test_the_simplified_view_feed.py).
+    assert 'window.QB_ROOM_FIRST = 2;' in BOOT and """
+      if (window.QB_ROOM_FIRST === 2 && state.view !== "simple") dispatchEvent(new Event("qb:simple-drawn"));
+      return;""" in APP[APP.index("if (!walled && !door) {"):], \
         "a sign-up guessed for a device that is not walled holds nothing once the server has said so"
     assert "setTimeout(go, FEED_FIRST_MS);" in _cut("function boardAfterFeed()"), "and it never waits longer than that"
 

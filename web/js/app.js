@@ -31114,7 +31114,8 @@ function buzzOnSettle(rows) {
     pushAskTick();
     const door = acctWallUp();
     if (!walled && !door) {
-      if (window.QB_ROOM_FIRST === 2) dispatchEvent(new Event("qb:simple-drawn"));   // no sign-up after all: the board
+      // No sign-up after all: the board, unless the Simplified View is the page, whose board waits for its feed.
+      if (window.QB_ROOM_FIRST === 2 && state.view !== "simple") dispatchEvent(new Event("qb:simple-drawn"));
       return;
     }
     if (walled) {
