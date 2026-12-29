@@ -31,7 +31,7 @@ import math
 from dataclasses import replace
 
 from . import teamrates
-from .hoops import LEAGUES, SUMS as _SUMS, LeagueTuning
+from .hoops import SUMS as _SUMS, LeagueTuning, for_league
 
 # Below these, a fit is noise dressed as a measurement and the inherited
 # number is the better answer. A season is ~44 WNBA games a team; 200
@@ -231,7 +231,7 @@ def fitted_tuning(conn, league: str, seasons: list[int] | None = None
     inherited number and a fitted one must never be indistinguishable on
     the page.
     """
-    base = LEAGUES.get(league, LEAGUES["nba"])
+    base = for_league(league)           # the league as its switches leave it: the build prices off what this returns
     report: dict = {"league": league, "fitted": [], "inherited": [],
                     "games": 0, "stat_rows": {}}
 

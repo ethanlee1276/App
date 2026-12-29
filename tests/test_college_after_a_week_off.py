@@ -59,6 +59,18 @@ def test_on_he_keeps_his_minutes_after_a_week_off():
         assert _with("on", lambda: _night("cbb", rest)) == _with(None, lambda: _night("cbb", rest)), rest
 
 
+def test_the_build_prices_off_the_switched_table():
+    """The build takes its tuning from `hoops_fit.fitted_tuning`, which once began from the table itself: the switch then
+    moved the replays and no pick."""
+    from engine import db
+    from engine.hoops_fit import fitted_tuning
+    conn = db.connect(":memory:")
+    was = dict(H.CBB.rest_mult)
+    assert _with(None, lambda: fitted_tuning(conn, "cbb")[0]).rest_mult == was
+    assert _with("on", lambda: fitted_tuning(conn, "cbb")[0]).rest_mult == {**was, "2plus": 1.0}
+    assert _with("on", lambda: fitted_tuning(conn, "nba")[0]).rest_mult == H.NBA.rest_mult
+
+
 def test_the_professionals_never_move():
     for lg in ("nba", "wnba"):
         assert _with("on", lambda: H.for_league(lg)) is H.LEAGUES[lg]
