@@ -319,13 +319,6 @@
     "engine/welcome.py",
     "tests/test_the_welcome_emails.py"
   ],
-  "claude/which-leg": [
-    "engine/slipwatch.py",
-    "tests/test_my_bets_says_which_leg_lost_it.py",
-    "web/css/extras.css",
-    "web/js/extras.js",
-    "web/js/slip.js"
-  ],
   "codex/campaign-pipeline": [
     "docs/REPORT_REELS.md",
     "tests/test_report_reels.py",
