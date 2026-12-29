@@ -76,8 +76,8 @@ class _Swap:
 
 
 def test_the_nfl_asks_for_the_three_ladders_and_college_does_not():
-    assert set(NEW) == set(oa.NFL_ALT_ODDS_KEYS)
-    assert oa.NFL_ALT_ODDS_KEYS == {"player_pass_attempts_alternate": PASS_ATT,
+    assert set(NEW) < set(oa.NFL_ALT_ODDS_KEYS)      # and a back's carries, 2026-12-29
+    assert {k: v for k, v in oa.NFL_ALT_ODDS_KEYS.items() if k in NEW} == {"player_pass_attempts_alternate": PASS_ATT,
                                     "player_pass_completions_alternate": PASS_CMP,
                                     "player_rush_reception_yds_alternate": RUSH_REC_YDS}
     nfl = oa.SPORT_CONFIG["nfl"]
@@ -88,7 +88,7 @@ def test_the_nfl_asks_for_the_three_ladders_and_college_does_not():
     # The price the pacer meters is what the call asks for: one credit per
     # market per region per event — 22 until today, 25 now.
     n = len(nfl["markets"]) + len(nfl["scorers"]) + len(nfl["alternates"]) + 3
-    assert n == B.credits_per_event("nfl") == B.EVENT_CREDITS["nfl"] == 26  # first touchdown, 2026-10-31
+    assert n == B.credits_per_event("nfl") == B.EVENT_CREDITS["nfl"] == 27  # first touchdown, 2026-10-31; carries, 2026-12-29
     asked = {}
 
     def fake_fetch(eid, key, markets=None, books=None, ttl=300, sport="nfl", cache_only=False):
@@ -98,7 +98,7 @@ def test_the_nfl_asks_for_the_three_ladders_and_college_does_not():
     with _Swap(oa, "list_events", lambda key, ttl=300, sport="nfl", cache_only=False: [EVENT]), \
             _Swap(oa, "fetch_event_odds", fake_fetch):
         res = oa.apply_odds_to_slate(slate, api_key="k")
-    assert set(NEW) <= set(asked["markets"]) and len(asked["markets"]) == 26, asked   # + first touchdown
+    assert set(NEW) <= set(asked["markets"]) and len(asked["markets"]) == 27, asked   # + first touchdown, + the carries ladder
     prop = slate.props[0]
     assert res.matched == 1 and res.alt_matched == 1
     assert [ln.line for ln in prop.lines] == [34.5], "the shopped field stays the main number"

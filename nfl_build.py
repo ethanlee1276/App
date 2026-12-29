@@ -1317,6 +1317,18 @@ def main() -> None:
         print(f"  ⚠️  the last week's rest not read: {_exc}")
     # WHOSE INACTIVES ARE IN (step ACB): an NFL game's picks and parlays post at 75 minutes only once both clubs'
     # lists are on ESPN's board (engine/gameparlays.post_due), and only when this build read the board at all.
+    # THE SECOND LOOK (engine/nfl/secondlook, 29 December 2026; off until QB_NFL_LOOK): each man's numbers from the box
+    # scores alone, for the reports' parlays to ask (engine/secondlooks). It moves no number and never costs a build.
+    from engine.nfl import secondlook as _second
+    if _second.on():
+        from engine.db import connect as _look_connect
+        _ruled_out = {_second._name(i.player) for g in slate.games for i in g.injuries
+                      if str(i.status or "").strip().lower() in ("out", "doubtful", "ir")}
+        result[_second.KEY] = _look = _second.build(
+            _look_connect(), args.season, args.week, [{"home": g.home, "away": g.away} for g in slate.games],
+            _ruled_out if injury_status.get("applied") else None)
+        print(f"  Second look: {len(_look.get('men') or {})} men read from the box scores"
+              + (f" (⚠️ {_look['error']})" if _look.get("error") else ""))
     if locals().get("_inactives_read"):
         from engine.gameparlays import INACTIVES_IN_KEY as _iik
         result[_iik] = sorted(locals().get("_inactives") or {})
@@ -1479,6 +1491,8 @@ def main() -> None:
             _rec = _lb.record_table(_lb_ledger.connect(), "nfl")
         except Exception:                                    # noqa: BLE001
             _rec = {}
+        from engine import likelyrules as _lrules
+        _lrules.remember(result, "nfl", args.out, slate.date)
         result["likely_board"] = _lb.build(result, record=_rec, trends=snap_trends)
         if result["likely_board"].get("trend_held"):
             print(f"  Most Likely: {result['likely_board']['trend_held']} carries pick(s) held against a back's "

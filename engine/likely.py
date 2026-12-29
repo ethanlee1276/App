@@ -1611,7 +1611,9 @@ def rungs(row: dict, market: str, fits=None, floor=None,
     probability wins.
     """
     from .odds import devig_two_way, is_sharp_book, takes_main
-    alts = row.get("alt_lines") or []
+    from .sources.oddsapi import WATCHED_LADDERS
+    # A LADDER BOUGHT TO BE READ, NOT PICKED FROM (a back's carries, 29 December 2026): the main line alone.
+    alts = [] if market in WATCHED_LADDERS else row.get("alt_lines") or []
     # NO LADDER IS NOT NO CANDIDATES: the main line's other side is one
     # (see the end of this function) — passing touchdowns have no
     # alternate ladder at any book, and returning here hid their over.
@@ -3010,8 +3012,11 @@ def bigger_lines(prop: dict, pick: dict, fits=None) -> list:
     from .bookvig import pair_overround
     from .odds import american_to_decimal, devig_two_way, expected_value, is_sharp_book, takes_main
     from .potd import MIN_EV
+    from .sources.oddsapi import WATCHED_LADDERS
     side = _side(pick.get("side"))
     market = str(pick.get("market") or prop.get("market") or "")
+    if market in WATCHED_LADDERS:                            # read for the shadow book, never offered (`rungs`)
+        return []
     try:
         base, last = float(pick["line"]), float(pick["model_prob"])
     except (KeyError, TypeError, ValueError):
@@ -3082,12 +3087,15 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
           cut: list | None = None, previous=None,
           turnover: dict | None = None, now: str | None = None,
           leans: dict | None = None, lean_report: dict | None = None,
-          past_cap: list | None = None, spares=None) -> list:
+           past_cap: list | None = None, spares=None, look: dict | None = None) -> list:
     """The likelihood board: every rankable market, ordered by probability.
 
     ``spares`` (a row -> yes or no): a second opinion on a pick our own
     number calls too dear (`too_dear`); a yes keeps it (hockey's box-score
     look, engine/nhl/secondlook.spares). None: the price rule stands alone.
+
+    ``look`` is tonight's box-score table (engine/secondlooks.tonight), read
+    only by a rule of engine/likelyrules that is switched on.
 
     ``past_cap`` is filled in place with the likely legs the price cap
     keeps off (`past_cap_rows`) — never rows of the board itself.
@@ -3379,6 +3387,17 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
             _refuse(funnel[r.get("kind") or "prop"]["refused"], DEAR_WORDS)
         if cut is not None:
             cut.extend(dear)
+    # …AND THE RULES THAT WAIT FOR THE OWNER'S WORD (engine/likelyrules; every one off). THE SEAT STAYS EMPTY: they are
+    # asked here and act once the seats are given out (`ruled_off`, below), as each was replayed. Taken out before the
+    # cut, the 41st likeliest pick took the seat of the one refused, and nobody has measured those.
+    from . import likelyrules
+    ruled_off: set = set()
+    if likelyrules.any_on(sport):
+        for r in out:
+            why = None if hold_key(r) in held else likelyrules.refusal(r, sport, look)
+            if why:
+                ruled_off.add(id(r))
+                _refuse(funnel[r.get("kind") or "prop"]["refused"], why)
     out.sort(key=lambda r: -float(r["model_prob"] or 0.0))
     # TWO CAPS, ONE ORDER. Player rows keep LIMIT; game rows keep
     # GAME_LIMIT; the survivors are one list in probability order, so a
@@ -3419,6 +3438,8 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
     # The same rule for the game shelf (HELD_SEATS).
     games += [r for r in game_rows[GAME_LIMIT:] if _posted(r, held)][
         :GAME_LIMIT * (HELD_SEATS - 1)]
+    # …AND THE SEATS A RULE EMPTIED (no rule reads a game's own line). Each still goes to `cut` with the rest unseated.
+    players = [r for r in players if id(r) not in ruled_off]
     # WHAT THE MARGIN ALONE DECIDED: held rows seated here that the same
     # cut without it would have dropped. Counted so the margin is judged
     # on the box, not argued (HOLD_MARGIN).

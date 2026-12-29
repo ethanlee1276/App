@@ -73,7 +73,7 @@ def test_the_four_ladders_are_on_the_call_and_priced_into_the_pull():
     nfl_alts = oa.SPORT_CONFIG["nfl"]["alternates"]
     assert nfl_alts is oa.NFL_ALT_ODDS_TO_MARKET
     assert set(nfl_alts) - set(oa.ALT_ODDS_TO_MARKET) == set(oa.NFL_ALT_ODDS_KEYS)
-    assert set(oa.NFL_ALT_ODDS_KEYS.values()) == {PASS_ATT, PASS_CMP, RUSH_REC_YDS}
+    assert set(oa.NFL_ALT_ODDS_KEYS.values()) == {PASS_ATT, PASS_CMP, RUSH_REC_YDS, "rush_att"}   # carries: 2026-12-29
     # Baseball bought its own three on 2026-09-15 (tests/test_mlb_ladder.py)
     # and both hoops leagues their five (tests/test_hoops_ladder.py); MMA
     # has no player markets to ladder.

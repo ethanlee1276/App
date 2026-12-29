@@ -211,7 +211,14 @@ ALT_ODDS_TO_MARKET = {
 #: ride the drop-and-retry guard with the newest keys.
 NFL_ALT_ODDS_KEYS = {"player_pass_attempts_alternate": PASS_ATT,
                      "player_pass_completions_alternate": PASS_CMP,
-                     "player_rush_reception_yds_alternate": RUSH_REC_YDS}
+                     "player_rush_reception_yds_alternate": RUSH_REC_YDS,
+                     # …and a back's carries (29 December 2026): the likeliest leg of the owner's own winning research
+                     # ("18+ carries"; he had 25) was a number we did not buy. WATCHED (`WATCHED_LADDERS`).
+                     "player_rush_attempts_alternate": RUSH_ATT}
+#: LADDERS BOUGHT TO BE READ, NOT PICKED FROM: no pick takes its number from one (`likely.rungs`) and no card lists its
+#: bigger lines. The safer version of a parlay shows them (engine/saferlines, which posts nothing) and the shadow book
+#: keeps one a back a week (engine/shadowbook CARRY_CATEGORY), so their record can say whether a pick ever should.
+WATCHED_LADDERS = frozenset({RUSH_ATT})
 NFL_ALT_ODDS_TO_MARKET = {**ALT_ODDS_TO_MARKET, **NFL_ALT_ODDS_KEYS}
 UNPROVEN_MARKETS = UNPROVEN_MARKETS | frozenset(NFL_ALT_ODDS_KEYS) | frozenset({"player_1st_td"})
 #: The keys an unnamed refusal is presumed to be about: the newest on the

@@ -223,11 +223,13 @@ def census(t, sport: str) -> list[dict]:
     # Alternate ladders, as this league's config names them (the NFL buys
     # three more than college since 2026-10-12: oddsapi.NFL_ALT_ODDS_KEYS).
     for key, market in sorted((t["O"].SPORT_CONFIG[sport].get("alternates") or {}).items()):
+        watched = market in getattr(t["O"], "WATCHED_LADDERS", ())    # bought to be read, never picked from
         rows.append({"key": key, "what": f"{t['MARKET_LABELS'].get(market, market)} ladder", "market": market,
                      "label": t["MARKET_LABELS"].get(market, market),
                      "bought": "yes" + (" (guarded)" if key in t["O"].UNPROVEN_MARKETS else ""),
                      "built": "rungs on the main prop", "priced": "the main prop's distribution at each rung",
-                     "edge": "Most Likely rungs only", "most_likely": "with the main market", "settles": "yes",
+                     "edge": "none: the safer parlays and the shadow book read it" if watched else "Most Likely rungs only",
+                     "most_likely": "no rung is picked" if watched else "with the main market", "settles": "yes",
                      "measured": "with the main market"})
     return rows
 

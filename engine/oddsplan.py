@@ -185,7 +185,10 @@ LIVE_PULLS_PER_HOUR = 3
 #: games (`launch._tonight_args`: the rest of the week's board is read from
 #: the cache), at 26 credits a game (`oddsbudget.EVENT_CREDITS`; 25 until
 #: the first-touchdown market joined on 2026-10-31, which took Thursday's
-#: one game past 400 — six pulls of two events at 26 and the lines, 402).
+#: one game past 400 — six pulls of two events at 26 and the lines, 402;
+#: 27 since the ladder on a back's carries, 29 December 2026: 414, so
+#: Thursday's 410 is 420. The other days' ceilings stand, so a month grows
+#: by about forty credits and the NFL's pulls share the rest between them).
 #:
 #:   Sunday   the ceiling the day runs up to: the four windows (7am, 12, 3pm,
 #:            6pm ET), a readiness and an inactives pull for each wave (1pm,
@@ -198,7 +201,7 @@ LIVE_PULLS_PER_HOUR = 3
 #:   other    nothing — no game tonight. A game night the table does not
 #:            hold (Thanksgiving's Friday, December's Saturdays, Christmas)
 #:            is priced by the game (`NFL_FLOOR_PULLS`).
-NFL_REGULAR = (600, 0, 0, 410, 0, 0, 3500)
+NFL_REGULAR = (600, 0, 0, 420, 0, 0, 3500)
 #: The playoffs: wild-card weekend's Saturday, Sunday and Monday, two games
 #: each weekend day of the next two rounds, one on Super Bowl Sunday.
 NFL_PLAYOFFS = (400, 0, 0, 0, 0, 1600, 1600)

@@ -1,0 +1,11 @@
+/* MOST LIKELY'S CARDS (js/likelytop.js): what the price needs, marked on the ring and said under it, and the last ten
+   games against tonight's line. All of it under the ring, where a card has room, so no card grows. */
+.lkt-need { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.lkt-under { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: var(--fs-2xs);
+  color: var(--text-mute); white-space: nowrap; }
+.lkt-ten { display: block; overflow: visible; }
+.lkt-ten rect { fill: var(--text-mute); }
+.lkt-ten .lkt-hit { fill: var(--good); }
+.lkt-ten line { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 2 2; }
+.lkt-when { font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim); white-space: nowrap; }
+.lkt-day { color: var(--brand); background: color-mix(in oklab, var(--brand) 14%, transparent); font-weight: 700; }
