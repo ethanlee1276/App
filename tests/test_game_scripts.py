@@ -69,7 +69,7 @@ def _league(sport):
 # --- the board ---------------------------------------------------------------------------------------
 
 def test_every_league_with_a_table_says_what_each_kind_of_game_does_to_its_picks():
-    for sport in ("nfl", "cfb", "nba", "cbb", "nhl"):
+    for sport in ("nfl", "cfb", "nba", "cbb", "nhl", "mlb"):
         b = _league(sport)
         assert K.stamp(b, sport) == 2, sport
         g, n = b["games"][0]["kinds"], len(b["games"][0]["kinds"]["words"])
@@ -88,8 +88,8 @@ def test_every_league_with_a_table_says_what_each_kind_of_game_does_to_its_picks
                 assert (t > 0) == (t != 0 and x > p) and abs(t) <= 2, (sport, x, t)
 
 
-def test_the_two_leagues_with_no_table_a_game_under_way_and_the_switch_say_nothing():
-    for sport in ("mlb", "wnba", "ufc"):
+def test_a_league_with_no_table_a_game_under_way_and_the_switch_say_nothing():
+    for sport in ("wnba", "ufc"):
         b = _league("mlb" if sport == "ufc" else sport)
         assert K.stamp(b, sport) == 0 and "kinds" not in json.dumps(b), sport
     b = _nfl()
@@ -210,6 +210,18 @@ def test_a_picks_page_says_where_it_does_best_worst_and_in_a_close_game():
     assert flat[1].startswith("Much the same in every kind of game: never under 70%."), flat[1][:90]
     assert dip[1].startswith("Much the same in every kind of game likely here: never under 70%."), dip[1][:90]
     assert none == [None, None, None], "nothing measured, nothing said"
+
+
+def test_hockey_and_baseball_count_their_goals_and_runs_on_a_picks_page():
+    for sport, few, many, close in (("nhl", "0–4 goals", "8+ goals", "A game decided by 1 or 2, about "), ("mlb", "0–5 runs", "12+ runs", "A one-run game, about ")):
+        b = _league(sport)
+        assert K.stamp(b, sport) == 2
+        line = b["games"][0]["kinds"]["lines"][0]
+        assert f"{few[2:]} or fewer " in line and f"{many.split('+')[0]} or more " in line, line
+        got = _node(_fn("scriptGameOf") + "\n" + _fn("scriptWhyItem") + "\nconsole.log(JSON.stringify(scriptWhyItem(state.data.most_likely[0], .64)));", b)
+        if got is None:
+            return
+        assert f"<span>{few}</span>" in got[1] and f"<span>{many}</span>" in got[1] and close in got[1] and "-scoring" not in got[1], got[1]
 
 
 def test_a_game_folds_to_its_picks_and_its_danger_and_opens_as_it_was_left():

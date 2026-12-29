@@ -9,7 +9,8 @@ scored: nothing on the report said the whole card hung on one thing. This module
 
 WHERE THE NUMBERS COME FROM. Every player-game on file: each man's over at 60, 75, 90 and 105% of his own recent form,
 in each kind of game against all his games, as a step on the log-odds scale. Ten NFL seasons (2015 to 2026), five NBA
-seasons (108,747 player-games), this college basketball season (26,070) and three NHL seasons (115,967).
+seasons (108,747 player-games), this college basketball season (26,070), three NHL seasons (115,967) and twelve of
+baseball (464,755 hitters' games and 51,553 starts, each against what he should do that night).
 
 DO THEY HOLD? The steps from the seasons before were tried on THIS season's graded bets (every one we priced, the near
 misses that never posted among them) at the prices they were taken at, told only what kind of game it turned out to be
@@ -18,10 +19,12 @@ misses that never posted among them) at the prices they were taken at, told only
     NFL     7,183 picks    as priced .6704    with the steps .6510
     NBA    12,442 picks    as priced .6719    with the steps .6619
     NHL     8,295 picks    as priced .6516    with the steps .6162
+    MLB     9,358 picks    as priced .5764    with the steps .5615  (last season's, 25 July to 27 September)
 
 NFL backs' rushing overs landed 40.3% of the time when their team lost by 15 or more, where the price said 56.6 and the
 steps say 35.3. NBA starters' overs landed 42.2% when theirs did, where the price said 57.4 and the steps say 43.0.
 Hockey points overs landed 33.2% in games of four goals or fewer, where the price said 56.3 and the steps say 37.8.
+Baseball hitters' overs landed 51.3% when their side lost by five or more, where the price said 60.4 and the steps 50.7.
 
 CHECKED BY ANOTHER HAND the same day, each distinct bet once, its game read off the box scores: NFL 10,521 bets .6547 to
 .6323, NBA 15,848 .6717 to .6614 (the 8,383 we posted .6601 to .6498), NHL 9,279 .6445 to .6079, college basketball 824
@@ -45,14 +48,19 @@ SWITCH = "QB_KINDS_OF_GAME"
 
 FOOTBALL = ("nfl", "cfb")
 HOOPS = ("nba", "cbb")
-#: The leagues with a measured table. (Baseball's is the off-season's job; UFC has no such games.)
-SPORTS = FOOTBALL + HOOPS + ("nhl",)
+#: The leagues with a measured table. (UFC has no such games.)
+SPORTS = FOOTBALL + HOOPS + ("nhl", "mlb")
+#: Hockey's and baseball's spread is a fixed line, never a margin, and their low- and high-scoring games are a count.
+COUNTED = ("nhl", "mlb")
 
 #: Where the winning margins are cut, from a rout to a close one.
-MARGIN_CUTS = {**{s: (15, 8, 1) for s in FOOTBALL + HOOPS}, "nhl": (3, 1)}
+MARGIN_CUTS = {**{s: (15, 8, 1) for s in FOOTBALL + HOOPS}, "nhl": (3, 1), "mlb": (5, 2, 1)}
 #: How far under or over the line a total has to land to be a low- or a high-scoring game; hockey's are goals.
 TOTAL_CUT = {"nfl": 10, "cfb": 10, "nba": 14, "cbb": 14}
 GOALS_LOW, GOALS_HIGH = 4, 8
+RUNS_LOW, RUNS_HIGH = 5, 12
+#: (low, high, what is counted) of each such league.
+COUNTS = {"nhl": (GOALS_LOW, GOALS_HIGH, "goals"), "mlb": (RUNS_LOW, RUNS_HIGH, "runs")}
 #: How often each happens (low, high). NFL: of 3,267 games since 2015, 21.9% landed 10 or more under the closing total
 #: and 22.7% 10 or more over, and the same at a low, a middling and a high total. College football: its totals land
 #: 15.75 points off their closing total: of 4,590 games of 2021 to 2025, 26.1% landed 10 or more under and 26.1% 10 or
@@ -66,11 +74,15 @@ CFB_TOTALS = ((46, (0.207, 0.255)), (52, (0.243, 0.295)), (58, (0.254, 0.262)), 
 #: Hockey's go with its line. 3,188 games: 23.3% had four goals or fewer and 24.8% eight or more, a little less at each
 #: end than goals falling at random would give at their average of 6.2 (25.9% and 28.4%): those two ratios.
 GOALS_TIGHTER = (0.90, 0.87)
+#: Baseball's runs come in bunches: they vary 2.15 times as much as their average (27,622 games, 2015 to 2026: 24.2% had
+#: five runs or fewer and 25.7% twelve or more; this says 24.1% and 25.7% at their average of 9.0, 10.4% and 45.3% for
+#: Colorado's games, where it was 11.9% and 45.8%). A total's line is the middle game, and the average is .45 above it.
+RUNS_WIDE, RUNS_SKEW, RUNS_LOW_FIT = 2.15, 0.45, 1.07
 #: How far a margin lands from its line, for a game our own simulation has not played (the NFL's is gamebets', college
 #: football's 15.3 off the closing spread in 4,590 games of 2021 to 2025, 15.0 to 15.6 a season; our own ratings miss by
 #: 16.5). Hockey's is what gives an even game a three-goal margin 39.5% of the time, as 3,188
-#: games had.
-MARGIN_SD = {"nfl": 13.5, "cfb": 15.3, "nba": 13.0, "cbb": 12.0, "nhl": 2.94}
+#: games had. Baseball's gives an even game 28% one-run finals and 28% by five or more: 28.0% and 27.9% of 27,622.
+MARGIN_SD = {"nfl": 13.5, "cfb": 15.3, "nba": 13.0, "cbb": 12.0, "nhl": 2.94, "mlb": 4.2}
 
 #: THE TABLES. {(who, market): (margins, totals)}. Margins from his own team's side: won by 15 or more, by 8 to 14, by
 #: 1 to 7, lost by 1 to 7, by 8 to 14, by 15 or more. Totals: low-scoring, the usual, high-scoring. Each number is what
@@ -200,7 +212,29 @@ NHL_STEPS = {
     ("D", "blocks"): ((+0.07, +0.13, -0.06, -0.16), (+0.02, +0.02, -0.06)),
     ("G", "saves"): ((+0.41, +0.34, -0.06, -0.60), (+0.23, +0.10, -0.35)),
 }
-STEPS = {"nfl": FOOTBALL_STEPS, "cfb": CFB_STEPS, "nba": NBA_STEPS, "cbb": CBB_STEPS, "nhl": NHL_STEPS}
+#: BASEBALL (Retrosheet's play-by-play box scores through the Chadwick Bureau, 2015 to 2026). H every hitter in the starting
+#: lineup, SP the starting pitcher. Margins: won by 5 or more, by 2 to 4, by 1, lost by 1, by 2 to 4, by 5 or more. Totals:
+#: five runs or fewer, six to eleven, twelve or more. Against what each man should do that night (his own last seasons, his
+#: spot in the order, the starter, the bullpen and the park he meets). Hitters' numbers are 2015 to 2023's (333,000
+#: man-games), starters' 2021 to 2023's (13,500 starts, both his usual line and one under it: starters go shorter now).
+#: On 2024 to 2026, which they never saw, every hitters' number came out within .06 of these, and knowing the kind of game
+#: made the chance better every time (a hit .6607 to .6449, two total bases .6442 to .6254, a homer .3509 to .3429, a
+#: starter's strikeouts .6646 to .6531, his outs .5771 to .5443; lower is better). At home or away, high or low in the
+#: order: the same steps to .1. What stands out: a starter's outs die in his own side's rout (-1.30), and a hitter's bases
+#: want his side to win big far more than they want runs from both.
+MLB_STEPS = {
+    ("H", "hits 1+"): ((+0.78, +0.20, -0.01, -0.18, -0.32, -0.42), (-0.46, -0.02, +0.46)),
+    ("H", "hits 2+"): ((+0.86, +0.21, 0.0, -0.18, -0.35, -0.47), (-0.60, -0.02, +0.58)),
+    ("H", "total_bases 1+"): ((+0.78, +0.20, -0.01, -0.18, -0.31, -0.41), (-0.46, -0.02, +0.46)),
+    ("H", "total_bases 2+"): ((+0.80, +0.22, -0.01, -0.17, -0.33, -0.45), (-0.55, 0.0, +0.51)),
+    ("H", "total_bases 3+"): ((+0.84, +0.26, +0.02, -0.19, -0.36, -0.52), (-0.66, +0.01, +0.59)),
+    ("H", "home_runs"): ((+0.72, +0.28, +0.03, -0.18, -0.32, -0.51), (-0.69, +0.05, +0.54)),
+    ("H", "rbis"): ((+0.98, +0.34, +0.06, -0.23, -0.45, -0.65), (-0.78, +0.03, +0.65)),
+    ("H", "runs"): ((+1.30, +0.42, 0.0, -0.31, -0.55, -0.79), (-0.95, +0.03, +0.81)),
+    ("SP", "strikeouts"): ((+0.35, +0.24, +0.20, +0.07, -0.21, -0.70), (+0.38, +0.03, -0.42)),
+    ("SP", "outs"): ((+0.62, +0.49, +0.31, +0.07, -0.34, -1.30), (+0.82, +0.01, -0.82)),
+}
+STEPS = {"nfl": FOOTBALL_STEPS, "cfb": CFB_STEPS, "nba": NBA_STEPS, "cbb": CBB_STEPS, "nhl": NHL_STEPS, "mlb": MLB_STEPS}
 STARTER_MIN = 28.0
 
 #: The same bet under another name.
@@ -254,7 +288,7 @@ def home_chance(sport: str, game: dict) -> float | None:
     if p is not None and 0.0 < p < 1.0:
         return p
     sp = _f((game or {}).get("spread"))
-    if sp is None or sport == "nhl":                         # (hockey's spread is a fixed line, never a margin)
+    if sp is None or sport in COUNTED:                       # (a puck line or a run line is a fixed line, never a margin)
         return None
     return NormalDist().cdf(-sp / MARGIN_SD[sport])
 
@@ -299,10 +333,10 @@ def shares(sport, game: dict | None) -> dict | None:
         if p is None:
             return None
         ours = _f((g.get("sim") or {}).get("margin_sd"))
-        if sport != "nhl" and ours and 8.0 <= ours <= 20.0:
+        if sport not in COUNTED and ours and 8.0 <= ours <= 20.0:
             sd = ours
         sp = _f(g.get("spread"))
-        mean = -sp if sp is not None and sport != "nhl" else sd * NormalDist().inv_cdf(min(max(p, 0.02), 0.98))
+        mean = -sp if sp is not None and sport not in COUNTED else sd * NormalDist().inv_cdf(min(max(p, 0.02), 0.98))
         m = _curve(sport, mean, sd)
     n = sum(m)
     m = [x / n for x in m]
@@ -310,6 +344,8 @@ def shares(sport, game: dict | None) -> dict | None:
     at_home = sum(m[:half]) >= sum(m[half:])
     if sport == "nhl":
         t = _goals(_f(g.get("total")))
+    elif sport == "mlb":
+        t = _runs(_f(g.get("total")))
     else:
         t = TOTAL_SHARES[sport]
         line = _f(g.get("total"))
@@ -324,6 +360,15 @@ def _goals(total: float | None) -> tuple:
     mean = total if total and 4.0 <= total <= 9.0 else 6.2
     at = [math.exp(-mean) * mean ** k / math.factorial(k) for k in range(GOALS_HIGH)]
     return (GOALS_TIGHTER[0] * sum(at[:GOALS_LOW + 1]), GOALS_TIGHTER[1] * (1.0 - sum(at)))
+
+
+def _runs(total: float | None) -> tuple:
+    """How often a baseball game has RUNS_LOW runs or fewer, and RUNS_HIGH or more, at this line: a negative binomial."""
+    mean = (total if total and 5.0 <= total <= 16.0 else 8.5) + RUNS_SKEW
+    size, q = mean / (RUNS_WIDE - 1.0), 1.0 - 1.0 / RUNS_WIDE
+    at = [math.exp(math.lgamma(size + k) - math.lgamma(size) - math.lgamma(k + 1) + k * math.log(q) + size * math.log(1.0 - q))
+          for k in range(RUNS_HIGH)]
+    return (RUNS_LOW_FIT * sum(at[:RUNS_LOW + 1]), 1.0 - sum(at))
 
 
 # --- one pick --------------------------------------------------------------------------------------
@@ -342,6 +387,10 @@ def steps(sport, market, line=None, pos=None, minutes=None) -> tuple | None:
         return table.get((who, m)) or table.get((_USUAL_ROLE.get(m), m))
     if sport == "nhl":
         return table.get(("G" if m == "saves" else "D" if pos in ("D", "LD", "RD") else "F", m))
+    if sport == "mlb":
+        if m in ("hits", "total_bases"):
+            m = f"{m} {min(int(_f(line) or 0.0) + 1, 3 if m == 'total_bases' else 2)}+"
+        return table.get(("SP" if m in ("strikeouts", "outs") else "H", m))
     mins = _f(minutes)
     if mins is not None:
         return table.get(("starter" if mins >= STARTER_MIN else "role", m))
@@ -412,16 +461,18 @@ def columns(sport, sh: dict) -> list:
         for lo, hi in order:
             far = hi is None
             out.append({"key": f"{'fav' if team == fav else 'dog'}{lo}", "group": f"{team} by",
-                        "short": f"{lo}+" if far else f"{lo}–{hi}",
-                        "words": f"{team} winning by " + (f"{lo} or more" if far else f"{lo} {'or' if hi == lo + 1 else 'to'} {hi}")})
+                        "short": f"{lo}+" if far else f"{lo}–{hi}" if hi > lo else f"{lo}",
+                        "words": f"{team} winning by " + (f"{lo} or more" if far else f"{lo}" if hi == lo
+                                                          else f"{lo} {'or' if hi == lo + 1 else 'to'} {hi}")})
     for c, w in zip(out, sh["margin"]):
         c["share"] = w
-    low = (f"a game of {GOALS_LOW} goals or fewer", f"a game of {GOALS_HIGH} goals or more") if sport == "nhl" else (
+    few, many, what = COUNTS.get(sport) or (0, 0, "")
+    low = (f"a game of {few} {what} or fewer", f"a game of {many} {what} or more") if what else (
         "a low-scoring game", "a high-scoring game")
-    out.append({"key": "low", "group": "Goals" if sport == "nhl" else "Scoring",
-                "short": f"0–{GOALS_LOW}" if sport == "nhl" else "Low", "words": low[0], "share": sh["total"][0]})
-    out.append({"key": "high", "group": "Goals" if sport == "nhl" else "Scoring",
-                "short": f"{GOALS_HIGH}+" if sport == "nhl" else "High", "words": low[1], "share": sh["total"][2]})
+    out.append({"key": "low", "group": what.capitalize() or "Scoring",
+                "short": f"0–{few}" if what else "Low", "words": low[0], "share": sh["total"][0]})
+    out.append({"key": "high", "group": what.capitalize() or "Scoring",
+                "short": f"{many}+" if what else "High", "words": low[1], "share": sh["total"][2]})
     return out
 
 
@@ -489,10 +540,11 @@ def hurts_words(chances: list, base: float, cols: list) -> str:
 #: Where each league's numbers come from, under every grid of them. (Checked on every bet we priced, not only the ones we
 #: posted: 26 in 100 of the NBA's, 20 of hockey's and 5 of the NFL's were near misses that never went up.)
 FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 bets we priced this season",
-        "cfb": "Measured on ten seasons of NFL games: college football's own are not measured yet",
+        "cfb": "Measured on six college seasons, with ten NFL ones where college’s said no more, then checked on 6,909 bets we priced this season",
         "nba": "Measured on five NBA seasons, then checked on 12,442 bets we priced this season",
         "cbb": "Measured on the 1,398 college games played so far this season",
-        "nhl": "Measured on three NHL seasons, then checked on 8,295 bets we priced this season"}
+        "nhl": "Measured on three NHL seasons, then checked on 8,295 bets we priced this season",
+        "mlb": "Measured on the 2015 to 2023 baseball seasons, then checked on the three after and on 9,358 bets we priced last season"}
 
 
 def then(w: str) -> str:
@@ -554,13 +606,13 @@ def head(sport, game: dict, sh: dict, cols: list) -> dict:
     return {"groups": [[sh["fav"], m // 2], [sh["dog"], m // 2], [cols[m]["group"], len(cols) - m]],
             "sub": [x["short"] for x in cols], "often": [round(x["share"], 3) for x in cols],
             "fav": sh["fav"], "dog": sh["dog"], "cuts": list(MARGIN_CUTS[sport]),
-            "low": GOALS_LOW if cut is None else total - cut if total is not None else None,
-            "high": GOALS_HIGH if cut is None else total + cut if total is not None else None}
+            "low": COUNTS[sport][0] if cut is None else total - cut if total is not None else None,
+            "high": COUNTS[sport][1] if cut is None else total + cut if total is not None else None}
 
 
 #: What a game that stays close is called in each league: its last column of the favorite's wins and first of the underdog's.
 CLOSE = {"nfl": "a one-score game", "cfb": "a one-score game", "nba": "a game decided by 7 or fewer",
-         "cbb": "a game decided by 7 or fewer", "nhl": "a game decided by 1 or 2"}
+         "cbb": "a game decided by 7 or fewer", "nhl": "a game decided by 1 or 2", "mlb": "a one-run game"}
 
 
 def could(sport, sh: dict) -> str:
@@ -568,7 +620,8 @@ def could(sport, sh: dict) -> str:
     high-scoring 23%". The owner, 4 October 2026: "we never show if it could be a back and forth game"."""
     sport = str(sport or "").lower()
     m, k, cut, t = sh["margin"], len(sh["margin"]) // 2, MARGIN_CUTS[sport][-2], sh["total"]
-    low, high = (f"{GOALS_LOW} goals or fewer", f"{GOALS_HIGH} or more") if sport == "nhl" else ("low-scoring", "high-scoring")
+    few, many, what = COUNTS.get(sport) or (0, 0, "")
+    low, high = (f"{few} {what} or fewer", f"{many} or more") if what else ("low-scoring", "high-scoring")
     return (f"How this game could go: {sh['fav']} by {cut} or more {_pc(sum(m[:k - 1]))}, {CLOSE[sport]} {_pc(m[k - 1] + m[k])}, "
             f"{sh['dog']} by {cut} or more {_pc(sum(m[k + 1:]))}; {low} {_pc(t[0])}, {high} {_pc(t[2])}")
 

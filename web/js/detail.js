@@ -1159,9 +1159,9 @@ function scriptWhyItem(r, p) {
     ? `${past ? "Of the games likely here: best" : "Best"} ${at(hi)}: ${k.p[hi]}%. ${past ? "Worst of them" : "Worst"} ${at(lo)}: ${k.p[lo]}%.`
     : `Much the same in every kind of game${least < k.p[lo] ? " likely here" : ""}: never under ${k.p[lo]}%.`;
   const cls = { 2: "u2", 1: "u1", "-1": "d1", "-2": "d2" }, own = Math.round(100 * p);
-  // "DET by 8–14", "Low-scoring"; hockey's "0–4 goals".
+  // "DET by 8–14", "Low-scoring"; hockey's "0–4 goals" and baseball's "0–5 runs".
   const name = h.groups.flatMap(([t, m]) => Array(Number(m)).fill(t)).map((t, i) => (t === h.fav || t === h.dog ? `${t} by ${h.sub[i]}`
-    : t === "Goals" ? `${h.sub[i]} goals` : `${h.sub[i]}-scoring`));
+    : /^(Goals|Runs)$/.test(t) ? `${h.sub[i]} ${t.toLowerCase()}` : `${h.sub[i]}-scoring`));
   const row = (x, i) => `<div class="pk-kinds-r ${cls[k.t[i]] || ""}${often[i] < 0.07 ? " rare" : ""}${i === half || i === 2 * half ? " new" : ""}"><span>${
     escapeHtml(name[i])}</span><i style="--p:${Number(x)}"></i><b>${Number(x)}%</b></div>`;
   return ["Each kind of game", `${said}${close != null && h.close ? ` ${escapeHtml(h.close[0].toUpperCase() + h.close.slice(1))}, about ${

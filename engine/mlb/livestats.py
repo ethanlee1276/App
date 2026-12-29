@@ -150,6 +150,12 @@ def parse_live_stats(boxscore: dict) -> dict[str, dict]:
                            total_bases=float(h + d2 + 2 * t3 + 3 * hr))
             if pit.get("strikeOuts") is not None or pit.get("inningsPitched"):
                 row["strikeouts"] = float(pit.get("strikeOuts") or 0)
+                # HIS OUTS, off his innings ("5.2" is seventeen): a bet on them had no number on the Live tab, in play
+                # or at the final (29 December 2026; 233 were written down last season from 25 July).
+                from .fulllines import _outs
+                got = _outs(pit.get("inningsPitched"))
+                if got is not None:
+                    row["outs"] = float(got)
             # WHERE HE BATS AND HOW OFTEN HE HAS BATTED. Neither is a
             # market, so neither belongs in the bar-vs-line display — they
             # are what `liveprops` needs to work out how many more cracks

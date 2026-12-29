@@ -44,10 +44,11 @@ LIONS = {"home": "DET", "away": "NYG", "date": "2026-12-28", "spread": -7.0, "to
 GAMES = {"nfl": LIONS, "cfb": {"home": "ORE", "away": "OSU", "spread": 4.5, "total": 52.5},
          "nba": {"home": "BOS", "away": "MIA", "spread": -6.5, "total": 228.5},
          "cbb": {"home": "DUKE", "away": "UNC", "spread": -9.5, "total": 151.5},
-         "nhl": {"home": "NJD", "away": "NYR", "home_ml": -150, "away_ml": 130, "total": 6.0}}
+         "nhl": {"home": "NJD", "away": "NYR", "home_ml": -150, "away_ml": 130, "total": 6.0},
+         "mlb": {"home": "CHC", "away": "PHI", "home_ml": 130, "away_ml": -150, "spread": 1.5, "total": 8.5}}
 #: A role in the tables, as a leg says it.
 ROLE = {"WT": {"pos": "WR"}, "DB": {"pos": "CB"}, "starter": {"minutes": 34.0}, "role": {"minutes": 19.0},
-        "F": {"pos": "LW"}, "D": {"pos": "D"}, "G": {"pos": "G"}}
+        "F": {"pos": "LW"}, "D": {"pos": "D"}, "G": {"pos": "G"}, "H": {"pos": "2B"}, "SP": {"pos": "SP"}}
 
 
 def _bet(player, team, market, line, pos="", side="OVER"):

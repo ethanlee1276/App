@@ -203,8 +203,7 @@ def slate_rows(slate, date: str, fetch=None, done=frozenset()) -> list[dict]:
     doubleheader's clubs are read whole each time (their games key together)."""
     from collections import Counter
     from ..ingest import _game_state
-    if fetch is None:
-        from .sources.statslogs import fetch_boxscore as fetch
+    fetch = fetch or final_box
     finals = sorted((g for g in getattr(slate, "games", []) or []
                      if str(_game_state(g)).lower() == "final" and getattr(g, "game_pk", 0)),
                     key=lambda g: int(getattr(g, "game_number", 1) or 1))
@@ -228,6 +227,21 @@ def box_uncached(game_pk: int, timeout: int = 30) -> dict:
     req = urllib.request.Request(f"{STATS_BASE}/game/{int(game_pk)}/boxscore", headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def final_box(game_pk: int, read=None) -> dict:
+    """A FINISHED game's box score, read now, never a kept copy (29 December 2026).
+
+    The Live tab's reader (statslogs.fetch_boxscore) keeps a box score five minutes, and gives back the old copy, however
+    old, when the site does not answer. Both are right for a page that is drawn again in a minute. Here the numbers are
+    filed for good: a final read a minute after the last out could take a copy from the top of the ninth, and `write`
+    never touches a number it holds, so a starter's or a hitter's page kept the short line all season. A box score that
+    cannot be read is DataUnavailable, and its day is left for the next read, as `slate_rows` says."""
+    from ..sources.fetch import DataUnavailable
+    try:
+        return (read or box_uncached)(int(game_pk))
+    except Exception as exc:                                  # noqa: BLE001 (said by the caller: engine/ingest "skipped")
+        raise DataUnavailable(f"the final box score of game {game_pk} could not be read: {type(exc).__name__}: {exc}") from exc
 
 
 def _by_day(games: list[dict]) -> dict:

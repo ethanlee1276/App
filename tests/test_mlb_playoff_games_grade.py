@@ -71,13 +71,14 @@ def test_a_playoff_prop_settles():
     ledger.configure_bankroll(L, starting=1000, unit_pct=1)
     slate = types.SimpleNamespace(games=[_game("NYY", "BOS", 7771)], props=[], date=DAY)
     import engine.mlb.sources.statslogs as SL
-    saved = (SL.build_live_slate, SL.fetch_boxscore)
+    from engine.mlb import fulllines as FL                   # a final's box is read now (fulllines.final_box)
+    saved = (SL.build_live_slate, FL.box_uncached)
     SL.build_live_slate = lambda date, **k: slate
-    SL.fetch_boxscore = lambda pk: _box()
+    FL.box_uncached = lambda pk: _box()
     try:
         res = ingest.ingest_mlb_date(H, DAY)
     finally:
-        SL.build_live_slate, SL.fetch_boxscore = saved
+        SL.build_live_slate, FL.box_uncached = saved
     assert res["box_rows"] == 6, res
     # The final score arrives from the schedule's results pass (every game type).
     H.execute("UPDATE games SET home_score=5, away_score=3, date=? WHERE sport='mlb' AND period=? "

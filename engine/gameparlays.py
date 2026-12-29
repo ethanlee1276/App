@@ -110,6 +110,7 @@ import itertools
 import os
 import re
 
+from .mlb import unrelated as _mlb_mixed
 from .nba import wider as _nba_wider
 
 #: The leagues this runs for: every board with player props.
@@ -4032,12 +4033,25 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
                 if len(got) >= n_min:
                     break
             late = {ident(t) for t in got} - had
+        mixed: set = set()
+        if len(got) < n_min and _mlb_mixed.on(sport):         # BASEBALL HOOK 1 of 2 (engine/mlb/unrelated, off by default)
+            seen_ = {_leg_id(l) for l in wider}
+            deep_ = (wider + sorted((l for l in last or [] if _leg_id(l) not in seen_), key=lambda l: -float(l["p"])))[:LAST_POOL]
+            free = _mlb_mixed.memo(deep_, game, memo)
+            more_ = [_mlb_mixed.say(t, game) for t in (ticket(sport, list(c), game, free)
+                                                       for c in itertools.combinations(deep_, size)) if t and placeable(t)]
+            for t in sorted((t for t in more_ if float(t["joint"]) >= long_floor), key=rank):
+                if len(got) < n_min and _fits_beside(got, t, LAST_USES):
+                    got = got + [t]
+                    mixed.add(ident(t))
         if len(got) > len(chosen):
             chosen = got
             for t in chosen:
                 said = _fill_caveats(t, own, size, sport)
                 if ident(t) in late:
                     said += _third_ride(t, chosen, spec["kind"])
+                if ident(t) in mixed:
+                    said = [_mlb_mixed.said(t)] + said
                 if said:
                     t["caveats"] = list(t.get("caveats") or []) + said
                     t["filled"] = True
@@ -4055,6 +4069,8 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
                         t["fill"] = "one"
                     if ident(t) in late:
                         t["fill"] = "last"
+                    if ident(t) in mixed:                      # BASEBALL HOOK 2 of 2 (engine/mlb/unrelated)
+                        t["fill"] = "mixed"
     for t in chosen:
         # A backup is a leg to take in another's place: one a book lists now.
         t["backups"] = [{"for": b["for"], "leg": slim(b["leg"])}
@@ -4080,7 +4096,7 @@ def tickets_of(sport: str, game: dict, legs: list[dict], memo: dict | None = Non
 #: ("props"), a short game's last step ("last", LAST_USES), and a scorer pair with a stand-in scorer ("stand_in"). A ticket
 #: of the report's own picks carries none, unless it rides a pick from a deeper card's fifth or sixth seat
 #: ("deep", `mark_deep`).
-FILL_KINDS = ("one", "board", "props", "last", "stand_in", "deep")
+FILL_KINDS = ("one", "board", "props", "last", "stand_in", "deep", "mixed")
 
 #: A TICKET ON A DEEPER CARD'S PICK, READ APART (15 December 2026). Every game's card ranks six picks since
 #: 15 December, where a featured game's alone did (engine/gamereport.card_deep_on), so a game's tickets take more of
