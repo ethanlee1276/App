@@ -169,10 +169,12 @@
     "web/sw.js"
   ],
   "claude/touchdown-total": [
+    "engine/devig.py",
     "engine/tdbacktest.py",
     "engine/tdscale.py",
     "engine/touchdowns.py",
-    "tests/test_touchdown_chances_follow_the_game_total.py"
+    "tests/test_touchdown_chances_follow_the_game_total.py",
+    "tests/test_touchdown_parlays_follow_the_game_total.py"
   ],
   "claude/welcome-emails": [
     "docs/CHATS.md",
