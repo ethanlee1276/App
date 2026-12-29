@@ -2996,11 +2996,14 @@
     const x = String(status || "").trim().toLowerCase();
     return OUT_NOW.some((w) => x === w || x.startsWith(`${w} `));
   };
-  // [[player as the file names him, status]] for each of the file's players the report now has out
+  /* [[player as the file names him, status]] for each of the file's players the report now has out. A name another
+     club's man carries too (the file's `others`, simgameboard.others_of) is read without that club's rows: the Browns'
+     linebacker Justin Jefferson was out on 27 December 2026, the Vikings' receiver was not. */
   function ruledOutNow(doc, board, league) {
-    const out = new Map();
+    const out = new Map(), others = (doc && doc.others) || {};
     for (const r of ((((board || {}).sports || {})[league]) || [])) {
-      if (r && r.player && outWord(r.status)) out.set(normName(r.player), r.status);
+      const k = r && outWord(r.status) ? normName(r.player) : "";
+      if (k && !(others[k] || []).includes(r.team)) out.set(k, r.status);
     }
     if (!out.size) return [];
     const seen = new Set(), got = [];

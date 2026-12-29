@@ -182,9 +182,10 @@ def projections(board: dict) -> dict:
     return out
 
 
-def out_players(game: dict, injuries: dict | None, league: str = "nba") -> set:
-    """The game's players who will not play: the tape's injuries and the injury report's (normalised names)."""
-    out = set(SB.out_players(injuries, league))
+def out_players(game: dict, injuries: dict | None, league: str = "nba", two: dict | None = None) -> set:
+    """The game's players who will not play: the tape's injuries and the injury report's (normalised names; a name two
+    clubs carry, ``two``, at its own club: simgameboard.out_players)."""
+    out = set(SB.out_players(injuries, league, two))
     for side in (game.get("tape") or {}).values():
         for r in (side or {}).get("injuries") or []:
             # every league's out words (simgameboard.OUT_WORDS), the tape's as the injury report's
@@ -404,7 +405,7 @@ def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set, league
     its tape (pace, ball security, the glass, the defence) and the board's projections for its players."""
     r = rates.get(code) or {}
     tape = (game.get("tape") or {}).get(code) or {}
-    myproj = (proj or {}).get(code) or {}
+    myproj, out = (proj or {}).get(code) or {}, SB.out_at(out, code)
     players = {}
     for name, row in r.items():
         if _norm(name) in out:

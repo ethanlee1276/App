@@ -109,13 +109,87 @@ def _norm(name) -> str:
     return "".join(words)
 
 
-def out_players(injuries: dict | None, league: str = "nfl") -> set:
+#: TWO MEN, ONE NAME (29 December 2026). The list of who is out was a list of names, with no club: the Browns'
+#: linebacker Justin Jefferson was listed out on 27 December, and the Vikings' receiver, healthy, was left out of the
+#: Vikings' sims with nothing on the page to say so. Ten names were on two NFL clubs that week. A name men of two clubs
+#: carry on the league's own rosters (`two_clubs`, web/data/rosters_<league>.json) is now out only at the club the
+#: report lists it for, kept in the list as "name@CLUB"; `out_at` reads one club's part. Every other name is out
+#: wherever he is, as before: a man traded while hurt is listed at his new club and still in his old one's games.
+def club_code(code) -> str:
+    """A club's code as the roster file spells it (_CLUB)."""
+    code = str(code or "").upper()
+    return _CLUB.get(code, code)
+
+
+def at_club(name, code) -> str:
+    """How an out list keeps a man who is out at one club only."""
+    return f"{_norm(name)}@{club_code(code)}"
+
+
+def out_at(out, code) -> set:
+    """One club's part of an out list: the names out wherever they are, and the ones out at this club alone."""
+    end = "@" + club_code(code)
+    return {n for n in out or () if "@" not in n} | {n[:-len(end)] for n in out or () if n.endswith(end)}
+
+
+def two_clubs(rosters: dict | None) -> dict:
+    """``{name: {club, ...}}``: each name that men of two clubs carry on the league's rosters file, {} without one."""
+    seen: dict = {}
+    for code, club in ((rosters or {}).get("teams") or {}).items():
+        for p in (club or {}).get("players") or []:
+            k = _norm((p or {}).get("player"))
+            if k:
+                seen.setdefault(k, set()).add(club_code(code))
+    return {k: clubs for k, clubs in seen.items() if len(clubs) > 1}
+
+
+def club_names(league: str) -> dict:
+    """``{club's full name: code}``: the injury report's spelling of a club to the boards' (engine/teamdex)."""
+    from .teamdex import name_map
+    return {full: club_code(code) for full, code in name_map(league_of(league)).items()}
+
+
+def players_in(doc: dict | None, two: dict | None = None) -> list:
+    """The players a game's file plays, as an out list names them: by normalised name, a name two clubs share with his
+    own club's code beside it (`at_club`), so launch._sim_out_pending never takes him for the other man."""
+    codes, got = ((doc or {}).get("away"), (doc or {}).get("home")), set()
+    for r in (doc or {}).get("roster") or []:
+        if isinstance(r, (list, tuple)) and r and r[0]:
+            k, side = _norm(r[0]), r[1] if len(r) > 1 and r[1] in (0, 1) else None
+            got.add(at_club(k, codes[side]) if side is not None and codes[side] and k in (two or {}) else k)
+    return sorted(got)
+
+
+def others_of(doc: dict | None, two: dict | None, league: str = "nfl") -> dict:
+    """``{name: [club, ...]}`` for the file's players whose name another club's man carries too: his clubs, by the full
+    names the injury report uses. The page checks the file against the report as it stands (web/js/simgame.js
+    ruledOutNow) and leaves those clubs' rows alone."""
+    mine: dict = {}
+    for key in players_in(doc, two):
+        k, _at, club = key.partition("@")
+        if club:
+            mine.setdefault(k, set()).add(club)
+    full = club_names(league) if mine else {}
+    return {k: sorted(n for n, code in full.items() if code in two[k] - clubs) for k, clubs in mine.items()}
+
+
+def out_players(injuries: dict | None, league: str = "nfl", two: dict | None = None) -> set:
     """The league's players the injury report says will not play, by normalised name: every word OUT_WORDS holds
     (2026-12-02: the NFL's words alone missed hockey's "Long-Term Injured Reserve", baseball's "10-Day IL" and
-    "60-Day IL" and ESPN's "Suspension")."""
+    "60-Day IL" and ESPN's "Suspension"). ``two`` (`two_clubs`): a name in it is out at the club its row names, "name@
+    CLUB". Not handed in (the launcher's own look at the report), each man is written both ways, so a file's players
+    are found however `players_in` wrote them."""
     rows = ((injuries or {}).get("sports") or {}).get(league_of(league)) or []
-    return {_norm(r.get("player")) for r in rows if isinstance(r, dict) and r.get("player")
-            and _status_in(r.get("status"), OUT_WORDS)}
+    codes, out = club_names(league) if rows else {}, set()
+    for r in rows:
+        if not isinstance(r, dict) or not r.get("player") or not _status_in(r.get("status"), OUT_WORDS):
+            continue
+        k, club = _norm(r["player"]), codes.get(str(r.get("team") or ""))
+        if club and (two is None or club in (two.get(k) or ())):
+            out.add(at_club(k, club))
+        if two is None or not club or club not in (two.get(k) or ()):
+            out.add(k)
+    return out
 
 
 def ruled_out(doc: dict | None, out: set) -> list:
@@ -124,8 +198,9 @@ def ruled_out(doc: dict | None, out: set) -> list:
     page says so until it has."""
     if not out:
         return []
-    return sorted({str(r[0]) for r in (doc or {}).get("roster") or []
-                   if isinstance(r, (list, tuple)) and r and _norm(r[0]) in out})
+    sides = [out_at(out, (doc or {}).get(side)) for side in ("away", "home")]
+    return sorted({str(r[0]) for r in (doc or {}).get("roster") or [] if isinstance(r, (list, tuple)) and r
+                   and _norm(r[0]) in (sides[r[1]] if len(r) > 1 and r[1] in (0, 1) else out)})
 
 
 #: THE GAME'S WEATHER (2026-12-02; Ethan: "if there's rain reported for that day or heavy wind or snow or whatever, we
@@ -243,20 +318,25 @@ def injury_rows(raw: dict | None) -> list:
     return rows
 
 
-def injury_note(raw: dict | None, roster: list | None, codes: tuple, extra: list | None = None) -> dict:
+def injury_note(raw: dict | None, roster: list | None, codes: tuple, extra: list | None = None,
+                two: dict | None = None) -> dict:
     """``{"out": [[player, team, status]], "in": [[player, team, status]]}``: each listed man the game's sims play
     without (out, doubtful, on injured reserve, suspended), and each listed man they play (questionable, probable,
     day-to-day, or active after the inactives: "active"), off `injury_rows`. ``roster``: the file's ([name, side, ...],
-    side 0 the away club, 1 the home), ``codes``: (away, home)."""
+    side 0 the away club, 1 the home), ``codes``: (away, home). ``two`` (`two_clubs`): a name in it is each club's own
+    man, so one side's row is never read as the other side's man."""
+    def key(name, club):
+        k = _norm(name)
+        return at_club(k, club) if club_code(club) in ((two or {}).get(k) or ()) else k
     in_game = {}
     for r in roster or []:
         try:
-            in_game[_norm(r[0])] = codes[int(r[1])]
+            in_game[key(r[0], codes[int(r[1])])] = codes[int(r[1])]
         except (TypeError, ValueError, IndexError):
             continue
     out, listed, seen = [], [], set()
     for r in injury_rows(raw) + list(extra or []):           # extra: reserve_rows, the reserve lists' men
-        k = _norm(r["player"])
+        k = key(r["player"], r["team"])
         if not k or k in seen:
             continue
         seen.add(k)
@@ -653,7 +733,7 @@ def team_inputs(code: str, logs: dict, proj: dict, out: set, qb_changes: list | 
     line against 26.4; read this way, 35 of 40 and 19.5 against 25.9 (nearer, still short). The same rows kept
     receivers and backs in the game who had stopped playing (`_in_the_game`). Switched by CFB_BOOKED_ONLY."""
     from . import playsim
-    games = logs.get("games") or []
+    games, out = logs.get("games") or [], out_at(out, code)
     prof = playsim.profile(games)
     if not prof:
         return None
@@ -798,11 +878,12 @@ def game_inputs(game: dict, logs: dict, proj: dict, tds: dict, out: set, board: 
         if t is None:
             return None
         teams[code] = t
-    keep_proj = {c: {p: v for p, v in (proj.get(c) or {}).items() if _norm(p) not in out} for c in teams}
+    gone = {c: out_at(out, c) for c in teams}
+    keep_proj = {c: {p: v for p, v in (proj.get(c) or {}).items() if _norm(p) not in gone[c]} for c in teams}
     if books is not None:
         keep_proj = {c: _in_the_game(keep_proj[c], teams[c], books.get(c) or {}, (logs.get(c) or {}).get("games") or [])
                      for c in teams}
-    keep_td = {c: {p: v for p, v in (tds.get(c) or {}).items() if _norm(p) not in out} for c in teams}
+    keep_td = {c: {p: v for p, v in (tds.get(c) or {}).items() if _norm(p) not in gone[c]} for c in teams}
     doc = {"home": game["home"], "away": game["away"], "spread": game["spread"], "total": game["total"],
            "teams": teams, "proj": keep_proj, "td": keep_td}
     if game.get("weather"):

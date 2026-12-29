@@ -149,9 +149,10 @@ def projections(board: dict) -> dict:
     return out
 
 
-def out_players(game: dict, injuries: dict | None) -> set:
-    """The game's players who will not play: the tape's injuries and the injury report's (normalised names)."""
-    out = set(SB.out_players(injuries, "nhl"))
+def out_players(game: dict, injuries: dict | None, two: dict | None = None) -> set:
+    """The game's players who will not play: the tape's injuries and the injury report's (normalised names; a name two
+    clubs carry, ``two``, at its own club: simgameboard.out_players)."""
+    out = set(SB.out_players(injuries, "nhl", two))
     for side in (game.get("tape") or {}).values():
         for r in (side or {}).get("injuries") or []:
             # every league's out words (simgameboard.OUT_WORDS: long-term injured reserve too), the tape's as the
@@ -368,7 +369,7 @@ def _dressed(rates: dict, lines: dict, out: set) -> tuple:
 def team_inputs(code: str, game: dict, board: dict, rates: dict, proj: dict, out: set, league_sog=None) -> dict:
     """The engine's team: its dressed skaters with their rates, its goalies, lines, pairs and power-play units, its
     shots for and against, its penalties and back-to-back, and the board's projections for its players."""
-    r = rates.get(code) or {"skaters": {}, "goalies": {}, "pp": {}}
+    r, out = rates.get(code) or {"skaters": {}, "goalies": {}, "pp": {}}, SB.out_at(out, code)
     tape = (game.get("tape") or {}).get(code) or {}
     lines = ((board or {}).get("lines") or {}).get(code) or {}
     names, F, D = _dressed(r, lines, out)

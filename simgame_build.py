@@ -557,14 +557,14 @@ def fight_main(args, t0: float, full_dir: Path, state) -> int:
 
 
 def note_players(path, rosters: dict) -> None:
-    """``{file: [player, ...]}`` as normalised names (simgameboard.players_path), atomically. Never raises."""
-    from engine import simgameboard as SB
+    """``{file: [player, ...]}``, each file's players as simgameboard.players_in names them (simgameboard.players_path),
+    atomically. Never raises."""
     try:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps({"at": dt.datetime.now().isoformat(timespec="seconds"),
-                                   "files": {f: sorted({SB._norm(n) for n in names}) for f, names in rosters.items()}}))
+                                   "files": {f: sorted(set(names)) for f, names in rosters.items()}}))
         os.replace(tmp, path)
     except OSError:
         pass
@@ -759,6 +759,10 @@ def main(argv=None) -> int:
     learned = SF.widths(learned_fit) if learned_fit.get("version") == ver else {}
     trials = args.trials or engine.TRIALS
     injuries = _load(ROOT / "web" / "data" / "injuries.json") or {}
+    # the names men of two clubs carry, off the league's rosters: each is out at his own club only (simgameboard
+    # .two_clubs; a league the report lists nobody for needs none)
+    two = (SB.two_clubs(_load(ROOT / "web" / "data" / f"rosters_{league}.json"))
+           if (injuries.get("sports") or {}).get(league) else {})
     conn = _db.connect()
     try:
         # baseball's games are played off its play-by-play (mlb_pa), the other leagues' off their game logs
@@ -811,10 +815,10 @@ def main(argv=None) -> int:
         xgf = RB.xg_fn(xg_model)
 
         def make_inputs(g):
-            return RB.game_inputs(g, board, rates, proj, RB.out_players(g, injuries), rmap=rmap)
+            return RB.game_inputs(g, board, rates, proj, outs_of(g), rmap=rmap)
 
         def outs_of(g):
-            return RB.out_players(g, injuries)
+            return RB.out_players(g, injuries, two)
 
         def key_of(inputs):
             return RB.inputs_key(inputs, R.VERSION, trials)
@@ -826,10 +830,10 @@ def main(argv=None) -> int:
         proj = CB.projections(board)
 
         def make_inputs(g):
-            return CB.game_inputs(g, board, rates, proj, CB.out_players(g, injuries, league), league, dzone=dzone)
+            return CB.game_inputs(g, board, rates, proj, outs_of(g), league, dzone=dzone)
 
         def outs_of(g):
-            return CB.out_players(g, injuries, league)
+            return CB.out_players(g, injuries, league, two)
 
         def key_of(inputs):
             return CB.inputs_key(inputs, C.league_version(league), trials)
@@ -840,15 +844,14 @@ def main(argv=None) -> int:
 
         def short_sides(g):
             # the side (or sides) with fewer than eight players on file: the game cannot be played without them
-            out_ = CB.out_players(g, injuries, league)
             return [c for c in (g["away"], g["home"])
-                    if len(CB.team_inputs(c, g, rates, proj, out_, league)["players"]) < 8]
+                    if len(CB.team_inputs(c, g, rates, proj, outs_of(g), league)["players"]) < 8]
     elif diamond:
         def make_inputs(g):
             return DMB.game_inputs(g, data)
 
         def outs_of(g):
-            return SB.out_players(injuries, league)
+            return SB.out_players(injuries, league, two)
 
         def key_of(inputs):
             return DMB.inputs_key(inputs, Dm.VERSION, trials)
@@ -861,7 +864,7 @@ def main(argv=None) -> int:
             # the side (or sides) with no nine on file or no probable starter
             return DMB.short_sides(g, data)
     else:
-        out = SB.out_players(injuries, league)
+        out = SB.out_players(injuries, league, two)
         proj, tds = SB.projections(board), SB.td_chances(board)
         # the NFL's reserve lists (the weekly injury report never carries them): each club's men on one are out
         reserve = SB.reserve_list(league, latest)
@@ -894,7 +897,7 @@ def main(argv=None) -> int:
             "-fit:" + SF.key(learned) if learned else "") + LEGS_KEY + SHOWN_KEY + KINDS_KEY.get(league, "")
         have = _load(kept[fname]) if fname in kept else None
         if have:
-            rosters[fname] = [r[0] for r in have.get("roster") or [] if isinstance(r, (list, tuple)) and r]
+            rosters[fname] = SB.players_in(have, two)
         # our picks on it (every engine counts simgameboard.game_props'): one the file does not count plays it again
         picks_of[fname] = SB.game_props(board, g)
         slate.append((g, fname, inputs, tickets, key, have))
@@ -985,7 +988,12 @@ def main(argv=None) -> int:
         doc["pair_legs"] = S.pair_legs(doc.get("legs"), doc.get("pairs"))
         # who the game's sims play without and who they play through a tag (the page says so, beside its warning)
         doc["injuries"] = SB.injury_note(raw_game(board, g), doc.get("roster"), (g["away"], g["home"]),
-                                         SB.reserve_rows(reserve, logs, (g["away"], g["home"])) if reserve else None)
+                                         SB.reserve_rows(reserve, logs, (g["away"], g["home"])) if reserve else None,
+                                         two)
+        # a name another club's man carries too, with that club: the page never reads his injury as this man's
+        others = SB.others_of(doc, two, league)
+        if others:
+            doc["others"] = others
         doc.update({"key": key, "date": g["date"], "kickoff": g["kickoff"],
                     "built_at": dt.datetime.now().isoformat(timespec="seconds"),
                     "picks_seen": sorted(set(map(pick_id, picks_of[fname]))),
@@ -997,7 +1005,7 @@ def main(argv=None) -> int:
         # never in the page's file
         story = doc.pop("story", None)
         write(full_dir, fname, doc)
-        rosters[fname] = [r[0] for r in doc.get("roster") or [] if isinstance(r, (list, tuple)) and r]
+        rosters[fname] = SB.players_in(doc, two)
         if pregame:
             SR.save_pregame(full_dir, dict(doc, story=story) if story else doc, inputs, league)
         game_s.append(time.monotonic() - t1)
