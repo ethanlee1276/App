@@ -118,7 +118,41 @@ function rcGo(host, team) {
   void row.offsetWidth;
   row.classList.add("rc-lit");
 }
+/* A division under a club's name: hockey's longest by the league's own short word, since "Metropolitan" is cut on a
+   phone and a tablet. */
+function rcDiv(name) { return name === "Metropolitan" ? "Metro" : String(name || ""); }
+/* A NAME IS WHOLE OR IT IS THE CLUB'S LETTERS (29 December 2026: "Seahawk…", "SE… 41", "Golden K…" on a laptop). What
+   fits hangs on the screen, the score beside it and the name itself, so it is measured on the page: a name that is cut
+   loses its star, then is set smaller, twice, then gives way to its letters, and letters that are cut lose the seed
+   (race.css): one step at a time, for every tile at once. Again when the bracket's width changes, and once when the
+   fonts are in. */
+const RC_FIT = ["rc-bk-lean", "rc-bk-snug", "rc-bk-small", "rc-bk-short", "rc-bk-bare"];
+function rcFitNames(host) {
+  const names = [...host.querySelectorAll(".rc-bk-side[data-rc-go] .rc-bk-who b")];
+  names.forEach((b) => b.closest(".rc-bk-side").classList.remove(...RC_FIT));
+  let cut = names;
+  RC_FIT.forEach((step) => {
+    // by its pieces' own edges: a cut of under a pixel still ends a name in dots, and scrollWidth rounds it away
+    cut = cut.filter((b) => Math.max(...[...b.children].map((x) => x.getBoundingClientRect().right)) > b.getBoundingClientRect().right);
+    cut.forEach((b) => b.closest(".rc-bk-side").classList.add(step));
+  });
+}
+function rcFitOn(host) {
+  const bracket = host.querySelector(".rc-bk-wrap");
+  if (!bracket) return;
+  rcFitNames(host);
+  if (document.fonts && document.fonts.status === "loading") document.fonts.ready.then(() => rcFitNames(host));
+  if (typeof ResizeObserver !== "function") return;
+  let wide = bracket.clientWidth;
+  new ResizeObserver(() => {
+    if (bracket.clientWidth === wide) return;
+    wide = bracket.clientWidth;
+    rcFitNames(host);
+  }).observe(bracket);
+}
+
 function rcWire(host) {
+  rcFitOn(host);
   host.querySelectorAll("[data-rc-go]").forEach((b) => {
     if (!rcRowOf(host, b.dataset.rcGo)) b.disabled = true;
     else b.addEventListener("click", () => rcGo(host, b.dataset.rcGo));
@@ -1058,7 +1092,7 @@ function rcNhlBracketHTML(d) {
       return `<section class="rc-bk-conf rc-bk-${i ? "r" : "l"}"><div class="rc-bk-k">${escapeHtml(c)}</div>
         <p class="rc-note">Not every division has three clubs with a game played yet.</p></section>`;
     }
-    const div = (x) => (x.division === "Metropolitan" ? "Metro" : x.division);     // the league's own short word: the long one is cut on a tablet
+    const div = (x) => rcDiv(x.division);
     const rounds = [
       { title: "First round", groups: fr.map((x) => x.games.map(([a, b]) => ({ sides: [side(a), side(b)] }))) },
       { title: "Second round", groups: [fr.map((x) => ({ sides: [{ tbd: "1 v WC winner", meta: div(x) },
@@ -1159,7 +1193,7 @@ function rcSeasonTeamsHTML(sport, d, c) {
         <summary class="rc-row rc-sr">
           <span class="rc-who">${teamMarkIn(sport, r.team, 26)}<span><b>${escapeHtml(rcName(sport, r.team))}</b>
             <small>${escapeHtml(r.record)}${state ? ` · <em class="rc-st${state === "in" ? "" : " rc-st-gold"}">${RC_STATE[state]}</em>`
-              : `<span class="rc-dv"> · ${escapeHtml(r.division)}</span>`}</small></span></span>
+              : `<span class="rc-dv"> · ${escapeHtml(rcDiv(r.division))}</span>`}</small></span></span>
           ${cell(x.playoffs, true)}${cell(nba ? x.playin : x.division)}${cell(x.conference)}${cell(x.title)}</summary>
         <div class="rc-games"><div class="rc-minis">${mini("Playoffs", x.playoffs)}${mini("Division", x.division)}${
           mini("Conference", x.conference)}${mini(nba ? "NBA title" : "Stanley Cup", x.title)}</div>

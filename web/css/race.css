@@ -9,6 +9,7 @@
 .rc-card { padding: 12px 14px; border-radius: var(--radius); background: var(--panel); min-width: 0; margin-bottom: 12px; }
 .rc-grid > .rc-card { margin-bottom: 0; }
 .rc-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.rc-groups > .rc-card { container-type: inline-size; }
 .rc-flush { padding: 0; overflow: hidden; }
 .rc-row { display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); grid-auto-columns: 48px;
   align-items: center; gap: 6px; padding: 8px 14px; border-bottom: var(--hairline) solid var(--border-soft); }
@@ -19,6 +20,8 @@
 .rc-head > span:not(:first-child) { text-align: right; }
 .rc-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rc-who > span { min-width: 0; overflow-wrap: anywhere; }
+/* The mark keeps its size, so every name in a table starts in one line. */
+.rc-who > :not(:last-child) { flex: none; }
 .rc-who small { display: block; color: var(--text-mute); font-size: var(--fs-2xs); }
 .rc-who small.pos { color: var(--good); }
 /* "Can clinch Sunday": quiet, and never the green of a place that is won. */
@@ -80,8 +83,9 @@
   .rc-row.rc-sw { grid-auto-columns: 74px; padding: 6px 0; }
   .rc-p { font-size: var(--fs-xs); }
 }
-/* The smallest phones, and two groups across an upright iPad: "Timberwolves" on one line beside its five numbers. */
-@media (max-width: 374px), (min-width: 700px) and (max-width: 800px) {
+/* A group's card at its narrowest (the smallest phones, two across an upright iPad, three across a laptop):
+   "Timberwolves" on one line beside its five numbers. */
+@container (max-width: 365.98px) {
   .rc-row.rc-cup { grid-auto-columns: 33px; gap: 4px; }
   .rc-cup .rc-who { font-size: var(--fs-sm); }
 }
@@ -104,6 +108,7 @@
   --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--text)) 20%, var(--panel)), var(--panel) 70%);
   position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--rc-tile); }
 .rc-tw-t > span { display: grid; min-width: 0; }
+@container (max-width: 340px) { .rc-tw-t { column-gap: 7px; padding: 8px; } }
 .rc-tw-t b { overflow: hidden; color: var(--text); font-size: var(--fs-md); text-overflow: ellipsis; white-space: nowrap; }
 .rc-tw-t small { color: var(--text-mute); font-size: var(--fs-2xs); line-height: var(--lh-tight); }
 i.rc-bk-seed { font-style: normal; }
@@ -112,7 +117,8 @@ i.rc-bk-seed { font-style: normal; }
 .rc-tw7 > section + section { margin-top: 12px; }
 @container (min-width: 540px) { .rc-tw7 .rc-tw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 720px) { .rc-tw7 .rc-tw { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@container (min-width: 1040px) { .rc-tw7 .rc-tw { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@container (min-width: 1040px) { .rc-tw7 .rc-tw { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 1180px) { .rc-tw7 .rc-tw { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 /* THE NCAA TOURNAMENT'S PROJECTED REGIONS (ncFieldHTML): a card a region, a line a first-round game, its two schools'
    tiles meeting in the middle; the last four's stage, under the cup, between the first two regions and the last two. */
 .rc-rgs { display: grid; gap: 12px; }
@@ -285,8 +291,21 @@ i.rc-bk-seed { font-style: normal; }
 .rc-bk-ab { display: none; }
 .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-ab { display: inline; }
 .rc-bk-fit .rc-bk-col:not(:first-child) .rc-bk-nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A NAME THE TILE HAS NO ROOM FOR (race.js rcFitNames, which measures it): the star goes first, since the tile is lit
+   already; then the name is set a little smaller, then smaller again; then the club goes by its letters, with its seed
+   while there is room. Never half a name. Nothing in a bracket moves by a transition: for a reader who asked for less
+   movement the site makes every change one of a hundredth of a millisecond, and a name measured in it has its old size. */
+.rc-bk, .rc-bk * { transition-property: none; }
+.rc-bk-side.rc-bk-lean .rc-bk-star { display: none; }
+.rc-bk-side.rc-bk-snug .rc-bk-nm, .rc-bk-side.rc-bk-snug .rc-bk-ab { font-size: .92em; letter-spacing: -.02em; }
+.rc-bk-side.rc-bk-snug .rc-bk-seed { margin-right: 3px; }
+.rc-bk-side.rc-bk-small .rc-bk-nm { font-size: .84em; }
+.rc-bk-short .rc-bk-nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rc-bk-short .rc-bk-ab { display: inline; }
+.rc-bk-side.rc-bk-bare .rc-bk-seed { display: none; }
 /* Who is not known yet is said in words; they wrap rather than lose their end. */
 .rc-bk-tbd b { color: var(--text-mute); font-size: var(--fs-sm); font-weight: 600; line-height: var(--lh-tight); white-space: normal; }
+.rc-bk-tbd small { line-height: var(--lh-tight); white-space: normal; }
 .rc-bk-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--fill-tone-2); }
 /* A team you follow, lit wherever the bracket draws it. */
 .rc-bk-mine {
@@ -332,6 +351,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-bk-live .rc-bk-rounds { min-width: 0; }
 .rc-bk-live .rc-bk-col, .rc-bk-live .rc-bk-col:first-child { flex: 1 1 0; min-width: 0; }
 .rc-bk-live .rc-bk-colh { height: 15px; line-height: 15px; }
+.rc-bk-live .rc-bk-c .rc-bk-colh { letter-spacing: .02em; }
 .rc-bk-live .rc-bk-side { min-height: 42px; padding: 4px 10px; }
 .rc-bk-live .rc-bk-who b { font-size: var(--fs-lg); }
 .rc-bk-live .rc-bk-tbd .rc-bk-who b { font-size: var(--fs-sm); }
@@ -431,6 +451,19 @@ i.rc-bk-seed { font-style: normal; }
   /* A score, and a later round's tile beside it has no room for a name: its letters. */
   .rc-bk-last .rc-bk-conf .rc-bk-col:not(:first-child) .rc-bk-ab { display: inline; }
   .rc-bk-last .rc-bk-conf .rc-bk-col:not(:first-child) .rc-bk-nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* The first round and the last game have a name AND a score: they get the room, and letters need less. */
+  .rc-bk-last.rc-bk:not(.rc-bk-solo) { grid-template-columns: minmax(0, 1fr) minmax(166px, .36fr) minmax(0, 1fr); }
+  .rc-bk-last.rc-bk:not(.rc-bk-solo) .rc-bk-conf .rc-bk-col:first-child { flex-grow: 1.45; }
+  .rc-bk-last.rc-bk:not(.rc-bk-solo) .rc-bk-conf .rc-bk-col:not(:first-child):has(.rc-bk-odds) { flex-grow: 1.12; }
+}
+/* A laptop: the same bracket with smaller marks and scores, and the first round of "if the season ended today" with room
+   for "11-4 · South leader". */
+@container (min-width: 980px) and (max-width: 1139.98px) {
+  .rc-bk-last { --bk-gap: 14px; }
+  .rc-bk-last .rc-bk-mark > span { width: 20px !important; height: 20px !important; }
+  .rc-bk-last .rc-bk-score { font-size: var(--fs-xl); }
+  .rc-bk-last.rc-bk:not(.rc-bk-solo) .rc-bk-side { column-gap: 5px; padding: 4px 6px; }
+  .rc-bk:not(.rc-bk-solo, .rc-bk-pi, .rc-bk-last) .rc-bk-conf .rc-bk-col:first-child { flex-grow: 1.45; }
 }
 /* THE WHOLE FIELD ON ONE SCREEN, whatever the screen (.rc-bk-fit, under 980px): the two sides face each other
    across the cup, the first round in full and each later round a narrow column. */
@@ -481,6 +514,7 @@ i.rc-bk-seed { font-style: normal; }
   .rc-bk-fit .rc-bk-side { column-gap: 6px; padding: 4px 6px; }
   .rc-bk-fit .rc-bk-col:first-child .rc-bk-who b { letter-spacing: -.01em; }
   .rc-bk-fit .rc-bk-col:not(:first-child) { flex-basis: 66px; }
+  .rc-bk-fit .rc-bk-colh { letter-spacing: -.01em; }
 }
 @container (max-width: 619.98px) {
   .rc-bk-fit { --bk-gap: 7px; }
@@ -578,6 +612,8 @@ i.rc-bk-seed { font-style: normal; }
 .rc-sn .rc-sv b { color: var(--text); font-weight: 700; }
 .rc-sn .rc-sv .rc-bar > i { background: var(--c, var(--brand)); }
 .rc-sn.rc-head { align-items: end; }
+@container (max-width: 340px) { .rc-row.rc-sn { gap: 9px; padding: 6.5px 10px; } .rc-sn .rc-who { gap: 6px; } }
+@container (max-width: 330px) { .rc-sn .rc-who b { font-size: var(--fs-sm); } }
 /* Three rounds still open: narrower columns, so the longest name stays clear of its first bar. */
 .rc-sn3 .rc-row.rc-sn { grid-template-columns: minmax(0, 1fr) repeat(3, minmax(64px, 20%)); }
 @container (max-width: 480px) {
@@ -585,13 +621,14 @@ i.rc-bk-seed { font-style: normal; }
   .rc-sn3 .rc-sn .rc-who b { font-size: var(--fs-sm); }
   .rc-sn3 .rc-sn.rc-head > span { letter-spacing: 0; text-transform: none; }
 }
-@container (max-width: 312px) {
+@container (max-width: 330px) {
   .rc-sn3 .rc-row.rc-sn { grid-template-columns: minmax(0, 1fr) repeat(3, 46px); gap: 6px; }
   .rc-sn3 .rc-sn .rc-who { gap: 5px; }
   .rc-sn3 .rc-sn .rc-who b { font-size: var(--fs-xs); }
   .rc-sn3 .rc-sn .rc-who > span:first-child { width: 20px !important; height: 20px !important; }
 }
 @container (max-width: 372px) { .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) repeat(4, 40px); gap: 6px; } }
+@container (max-width: 330px) { .rc-row.rc-sr { grid-template-columns: minmax(0, 1fr) repeat(4, 38px); gap: 4px; padding: 7px 10px; } .rc-sr .rc-who { gap: 6px; } .rc-sr .rc-who b { font-size: var(--fs-sm); } }
 @container (max-width: 340px) { .rc-sr .rc-dv { display: none; } }
 /* Where its season is headed: what it has, and the band it ends in. */
 .rc-span { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; }
@@ -616,12 +653,13 @@ i.rc-bk-seed { font-style: normal; }
 /* Who wins it all. */
 .rc-title .rc-conf-h { display: flex; align-items: center; gap: 8px; }
 .rc-title .rc-cup-art { width: 18px; height: 22px; }
-.rc-tt { display: grid; grid-template-columns: 30px 96px minmax(0, 1fr) 40px; gap: 8px; align-items: center; width: 100%; padding: 6px 12px; border: none;
+.rc-tt { display: grid; grid-template-columns: 30px 112px minmax(0, 1fr) 40px; gap: 8px; align-items: center; width: 100%; padding: 6px 12px; border: none;
   background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: start; cursor: pointer; }
 .rc-tt:last-child { padding-bottom: 12px; }
 @media (max-width: 899px) { .rc-tt:nth-child(n+10) { display: none; } }
 .rc-tt-1 { padding-top: 12px; font-size: var(--fs-lg); font-weight: 700; }
 .rc-tt-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-tt-1 > .rc-tt-n { letter-spacing: -.015em; }
 .rc-tt > b { text-align: right; font-variant-numeric: tabular-nums; }
 /* The race: a conference to a column, and who wins it all beside them where there is a third, under them where not. */
 .rc-races { grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); }
@@ -633,6 +671,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-grid > .rc-swing:only-child { grid-column: 1 / -1; }
 .rc-sw-in { display: grid; gap: 0 32px; }
 @container (min-width: 620px) { .rc-sw-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } }
+@container (min-width: 620px) and (max-width: 719.98px) { .rc-sw-in { gap: 0 22px; } .rc-row.rc-sw { grid-auto-columns: 78px; } }
 .rc-split { display: flex; gap: 3px; height: 8px; margin: 8px 0 4px; }
 .rc-split > i { border-radius: 4px; background: var(--c, var(--brand)); }
 .rc-sw-n { display: flex; justify-content: space-between; margin: 0 0 6px; color: var(--text-mute); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
@@ -652,6 +691,8 @@ i.rc-bk-seed { font-style: normal; }
 .rc-drow.rc-head { letter-spacing: 0; }
 .rc-drow .rc-who { gap: 7px; color: var(--text); font-size: var(--fs-sm); }
 .rc-drow .rc-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Four across a laptop: "Commanders" beside its record, its two smaller ones and its points. */
+@container (max-width: 289.98px) { .rc-row.rc-drow, .rc-drow .rc-who { gap: 5px; } }
 .rc-first {
   --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--good)) 22%, transparent), transparent 85%);
   background: var(--rc-tile); }
@@ -678,7 +719,7 @@ i.rc-bk-seed { font-style: normal; }
 }
 .rc-row.rc-srow { grid-auto-flow: row; gap: 10px; padding: 6px 12px; }
 .rc-row.rc-srow-nba { grid-template-columns: minmax(0, 1fr) 40px 36px 44px 42px 38px; }
-.rc-row.rc-srow-nhl { grid-template-columns: minmax(0, 1fr) 54px 26px 24px 44px 42px 34px; }
+.rc-row.rc-srow-nhl { grid-template-columns: minmax(0, 1fr) 54px 26px 24px 44px 42px 34px; gap: 8px; }
 .rc-srow .rc-p { white-space: nowrap; }
 .rc-srow .rc-who { color: var(--text); font-size: var(--fs-sm); }
 .rc-srow .rc-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -690,6 +731,9 @@ i.rc-bk-seed { font-style: normal; }
   .rc-row.rc-srow-nba { grid-template-columns: minmax(0, 1fr) 44px 38px 44px; }
   .rc-row.rc-srow-nhl { grid-template-columns: minmax(0, 1fr) 56px 28px 26px 34px; gap: 8px; }
 }
+/* The smallest phones: "Golden Knights" whole. */
+@container (max-width: 345px) { .rc-row.rc-srow-nhl { gap: 5px; } .rc-srow-nhl .rc-who { gap: 4px; } }
+@container (max-width: 330px) { .rc-row.rc-srow-nhl { gap: 5px; padding: 6px 9px; } .rc-srow-nhl .rc-who { font-size: var(--fs-xs); } }
 .rc-full-b { display: none; margin: 10px 0 0; padding: 9px 14px; border: none; border-radius: 999px; background: var(--fill-tone); color: var(--text-dim); font: inherit;
   font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 @container (max-width: 268px) {
@@ -697,7 +741,8 @@ i.rc-bk-seed { font-style: normal; }
   .rc-row.rc-drow { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 9px; }
   .rc-drow .rc-who { gap: 6px; }
 }
-@container (max-width: 168px) { .rc-drow .rc-who { gap: 5px; font-size: var(--fs-xs); } }
+@container (max-width: 168px) { .rc-row.rc-drow { gap: 5px; padding: 6px 8px; } .rc-drow .rc-who { gap: 5px; font-size: var(--fs-xs); } }
+@container (max-width: 158px) { .rc-row.rc-drow { gap: 4px; padding: 6px; } .rc-drow .rc-who { gap: 4px; letter-spacing: -.02em; } }
 @media (max-width: 640px) {
   .rc-full-b { display: block; }
   .rc-divs.rc-full { grid-template-columns: minmax(0, 1fr); }
