@@ -5831,6 +5831,34 @@ def _game_bet_team(b) -> str | None:
     return p
 
 
+def _day_men(hist_conn, sport: str, day: str) -> list:
+    """Every ``(player, club)`` with a stat row one sport filed on one day, each once, in the clubs' order; kept for
+    the length of a name index.
+
+    WITH THE SEASONS NAMED (29 December 2026). No index of the history file starts with a sport and a day, so asked
+    without a season a day's rows were a walk of every row of the sport: 16.9 and 6.9 seconds of every settle pass on
+    the box, for the clubs of ten open baseball picks of a season gone by, and most of the no-show sweep's 23.0 and
+    23.5. Every season on file is named (one seek each, engine/logcache.stored_seasons), so a day's rows are found
+    whatever season they were filed under, and by the table's own key. The two plus signs keep the question off the
+    indexes that start with a man or a club, which walk the sport again to list either."""
+    from . import logcache
+    index = _name_index_now()
+    key = ("day_men", id(hist_conn), sport, str(day))
+    got = index.get(key) if index is not None else None
+    if got is None:
+        seasons, unnamed = logcache.stored_seasons(hist_conn, sport)
+        got = []
+        if seasons or unnamed:
+            # A row filed under no season is found by asking for the day alone.
+            among, named = ("", []) if unnamed else (f"AND season IN ({','.join('?' * len(seasons))}) ", seasons)
+            got = sorted(((r[0], r[1]) for r in hist_conn.execute(
+                f"SELECT DISTINCT +player, +team FROM player_game_logs WHERE sport=? {among}AND period=?",
+                (sport, *named, day))), key=lambda m: str(m[1] or ""))
+        if index is not None:
+            index[key] = got
+    return got
+
+
 def _bet_team(hist_conn, b, cache: dict | None = None) -> str | None:
     """Which team the bet's player was on, from the results themselves.
 
@@ -5853,25 +5881,18 @@ def _bet_team(hist_conn, b, cache: dict | None = None) -> str | None:
         return None
     for off in (0, -1, 1):
         d = (d0 + _dt.timedelta(days=off)).isoformat()
-        if cache is not None:
-            # One pass per (sport, day), first team per name as before.
-            key = (b["sport"], d)
-            if key not in cache:
-                m: dict = {}
-                for r in hist_conn.execute(
-                        "SELECT player, team FROM player_game_logs "
-                        "WHERE sport=? AND period=?", (b["sport"], d)):
-                    if r[1]:
-                        m.setdefault(normalize_name(r[0]), r[1])
+        # One pass per (sport, day), first team per name as before.
+        key = (b["sport"], d)
+        m = cache.get(key) if cache is not None else None
+        if m is None:
+            m = {}
+            for man, club in _day_men(hist_conn, b["sport"], d):
+                if club:
+                    m.setdefault(normalize_name(man), club)
+            if cache is not None:
                 cache[key] = m
-            if want in cache[key]:
-                return cache[key][want]
-            continue
-        for r in hist_conn.execute(
-                "SELECT player, team FROM player_game_logs "
-                "WHERE sport=? AND period=?", (b["sport"], d)):
-            if normalize_name(r[0]) == want and r[1]:
-                return r[1]
+        if want in m:
+            return m[want]
     return None
 
 
@@ -6090,8 +6111,7 @@ def _sat_out_and_graded(hist_conn, b, where: str, wargs: list) -> bool:
         return False
     if not _team_day_final(hist_conn, where, wargs, rows[0]):
         return False
-    box = {normalize_name(r[0]) for r in hist_conn.execute(
-        f"SELECT DISTINCT player FROM player_game_logs WHERE {where} AND team=?", (*wargs, rows[0]["team"]))}
+    box = {normalize_name(man) for man, club in _day_men(hist_conn, b["sport"], b["date"]) if club == rows[0]["team"]}
     return len(box) >= SAT_OUT_BOX and normalize_name(b["player"] or "") not in box
 
 
@@ -6915,8 +6935,7 @@ def _box_filed(hist_conn, b, cache: dict, where: str, wargs: list) -> bool:
     that names none)? Cached per (sport, date) in ``cache``."""
     key = (b["sport"], b["date"])
     if key not in cache:
-        cache[key] = {str(r[0] or "").upper() for r in hist_conn.execute(
-            f"SELECT DISTINCT team FROM player_game_logs WHERE {where}", wargs)}
+        cache[key] = {str(club or "").upper() for _man, club in _day_men(hist_conn, *key)}
     teams = cache[key]
     # by his own team only where the bets and the box file a club under one code (the NBA's, engine/divisions);
     # elsewhere any box filed that day says the day's boxes are being read
@@ -7328,9 +7347,7 @@ def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
         if not tot or fin < tot:
             continue
         if key not in day_players:
-            day_players[key] = {normalize_name(p["player"]) for p in hist_conn.execute(
-                f"SELECT DISTINCT player FROM player_game_logs "
-                f"WHERE {where}", wargs)}
+            day_players[key] = {normalize_name(man) for man, _club in _day_men(hist_conn, *key)}
         if normalize_name(b["player"]) in day_players[key]:
             continue            # he played — the normal settle path owns him
         if not _box_filed(hist_conn, b, day_teams, where, wargs):
