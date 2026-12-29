@@ -93,7 +93,16 @@ FILES = ("js/app.js", "js/visuals.js", "css/styles.css", "index.html",
          "js/here.js",
          # The owner's desk and the notice to everybody (2026-11-02,
          # engine/ownerdesk, engine/sitenotice).
-         "js/owner.js", "css/owner.css", "js/notice.js", "css/notice.css")
+         "js/owner.js", "css/owner.css", "js/notice.js", "css/notice.css",
+         # Everything else over a kilobyte lighter trimmed (29 December 2026, the speed pass): the report, the charts,
+         # the slip, the social tabs, fantasy's week, and every league's play tracker and sim field. 445 KB together
+         # on the wire as written, 331 KB trimmed; an NFL game page alone 40 KB less.
+         "js/report.js", "css/report.css", "js/carrychart.js", "css/carrychart.css", "js/chart-mlb.js",
+         "js/chart-hoops.js", "js/chart-kicks.js", "js/chart-nhl.js", "js/chart-role.js", "js/chart-ufc.js",
+         "js/extras.js", "js/slip.js", "css/social.css", "js/fantasyweek.js", "css/fantasy.css",
+         "js/hoopscast.js", "css/hoopscast.css", "js/rinkcast.js", "css/rinkcast.css", "js/simcourt.js",
+         "js/simdiamond.js", "js/simfight.js", "js/simrink.js", "js/karma.js", "css/karma.css", "css/memes.css",
+         "js/preview-nightform.js")
 
 #: HTML comments that are not commentary: `engine/routes.document` splices
 #: an entity's preview tags between these two markers, so they stay.

@@ -244,6 +244,28 @@ def test_the_updater_clears_before_new_code_and_builds_after():
     assert "restarted" in state["note"] and trimmed.read_text() == "const a = 2;  \n", state
 
 
+#: Files that would lose over a kilobyte trimmed and are served as written: js/social.js keeps nine tenths of itself.
+AS_WRITTEN = {"js/social.js"}
+
+
+def test_a_file_worth_trimming_is_trimmed():
+    """29 December 2026: 27 files had grown outside the list, a game page's report and charts among them: 445 KB on the
+    wire together as written, 331 KB trimmed. A new file over the line fails here until it joins shrink.FILES and
+    deploy/Caddyfile."""
+    import gzip
+    size = lambda t: len(gzip.compress(t.encode("utf-8"), 9))                                    # noqa: E731
+    web, missed = ROOT / "web", []
+    for path in sorted([*(web / "js").glob("*.js"), *(web / "css").glob("*.css")]):
+        rel = path.relative_to(web).as_posix()
+        if rel in shrink.FILES or rel in AS_WRITTEN:
+            continue
+        src = path.read_text(encoding="utf-8")
+        saved = size(src) - size(shrink.trimmed(rel, src))
+        if saved > 1000:
+            missed.append((rel, saved))
+    assert not missed, missed
+
+
 def test_caddy_serves_the_trimmed_copy_only_when_it_exists():
     conf = (ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
     i = conf.index("@trimmed {")
