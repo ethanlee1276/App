@@ -1433,6 +1433,7 @@ def run_slate(slate: Slate | str | Path, config: RuleConfig | None = None,
         _matchups = _match_picks(_games, _partial.get("scan_reads") or {}, ls_watch, results)
         for _m in _matchups if _final else ():                # (the last week's rule, on this shelf too)
             _m["td"], _m["props"] = _stakes.clear(_m.get("td"), _final), _stakes.clear(_m.get("props"), _final)
+        _stakes.reads(_partial.get("scan_reads"), _final)     # (…and the same pick on the read's own card)
     except Exception as _exc:                                 # noqa: BLE001
         print(f"  ⚠️  matchup picks skipped: {_exc}")
         _matchups = []
