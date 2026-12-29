@@ -123,14 +123,15 @@ def _lines(conn, season: int) -> list:
 
 
 def second_passer(depth_rows, week: int) -> dict:
-    """{club: the man this week's depth chart lists second at quarterback}."""
-    from .sources.depthcharts import index_for_week
+    """{club: the man this week's depth chart lists second at quarterback}, as the chart prints his name."""
+    from .sources.depthcharts import team_charts
     try:
-        chart = index_for_week(depth_rows or [], week)
+        chart = team_charts(depth_rows or [], week)["teams"]
     except Exception as exc:                                  # noqa: BLE001
         print(f"  ⚠️  the depth chart's second quarterbacks not read ({type(exc).__name__}: {exc})")
         return {}
-    return {club: name for (club, name), (pos, rank) in chart.items() if pos == "QB" and rank == 2}
+    return {club: men[1] for club, rows in chart.items() for men in [r["players"] for r in rows if r["position"] == "QB"]
+            if len(men) > 1}
 
 
 def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=None, out=(), news=(),
@@ -139,8 +140,9 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
     other week. ``games`` are the board's (home, away, spread, whether a book has posted it); ``race`` the playoff
     page's proofs (`stakes.raced`). Each: ``chance``, ``announced``, ``why`` it is in, ``seed`` where that is settled,
     ``said`` {word, title, source} where a headline in ``news`` settles it (engine/restnews; ``listed`` the men on the
-    injury report, whose absence is no rest), ``open`` while the week off is still there to win, ``gap`` points short of its earlier lines, ``men`` [{player,
-    pos}] and ``next`` [{player, role, volume, yards}] in order of the ball they got in such games."""
+    injury report, whose absence is no rest), ``open`` while the week off is still there to win, ``gap`` points short of
+    its earlier lines, ``men`` [{player, pos}] and ``next`` [{player, role, volume, yards}] in order of the ball they
+    got in such games."""
     from . import stakes
     final = (picture or {}).get("final_week") or {}
     if not final:

@@ -68,6 +68,14 @@ def test_the_chance_moves_the_way_eleven_seasons_say():
     assert LG.chance(False, True, -3.0, announced=True) == LG.ANNOUNCED
 
 
+def test_the_depth_charts_second_passer_keeps_his_printed_name():
+    """The walk through week 18 (29 December 2026): every report said the ball would go to "kyle allen"."""
+    chart = [{"week": "18", "club_code": "BUF", "full_name": n, "depth_position": "QB", "depth_team": r}
+             for n, r in (("Ace Thrower", "1"), ("Kid McBackup Jr.", "2"), ("Old Backup", "3"))]
+    got = LG.read(_conn(), _picture(), [], {"BUF": {"seed": 1}}, chart)["BUF"]
+    assert got["next"][0]["player"] == "Kid McBackup Jr." and "Kid McBackup Jr." in " ".join(LG.say(got, "The Bills"))
+
+
 def test_the_lines_give_back_each_clubs_strength():
     power, home = LG.ratings(LG._lines(_conn(), 2026), 18)
     assert len(power) == 4 and abs((power["BUF"] - power["NYJ"]) - 13.0) < 1.5 and abs(home - 1.5) < 0.5, (power, home)
