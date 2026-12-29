@@ -9775,8 +9775,9 @@ def newest_settled(conn, sport: str | None = None) -> dict | None:
     where, args = _settled_where(sport)
     ask = (f"SELECT id, {day_expr()} AS day, date, sport, player, market, side, line, odds, book, grade, status, "
            "pnl_units, hit_prob FROM bets " + where)
-    # One league's rows are all filed one way, so its last label holds its newest; the day settles it inside a week.
-    last = f" ORDER BY date DESC, {day_expr()} DESC, id DESC LIMIT 1"
+    # One league's rows are all filed one way, so its last label holds its newest; the day settles it inside a week (a row
+    # with no day of its own after the dated ones, as on the page: its label would sort above them).
+    last = f" ORDER BY date DESC, {newest_first()} LIMIT 1"
     # A LEAGUE AT A TIME (29 December 2026, the speed pass). `bets_pick_key` starts with the league and its date, so
     # one league's newest is a step from the end of its rows; over every league at once SQLite reads the whole table
     # and sorts it. The live site still said 746 ms for this one row; on a made ledger of 102,006 bets, 60 to 4 ms.
