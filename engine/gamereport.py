@@ -3028,7 +3028,7 @@ def script_blocks(c: Ctx) -> list:
 
     WHO GAINS, MEASURED (29 December 2026, engine/scriptodds: every man's own games of 2015 to 2026 against what he usually
     did). What stood here was a rule of thumb, and half of it was backwards. A favorite's back is not "at risk on overs"
-    in a blowout: his rushing yards beat his usual in 61% of games won by 15 or more, 45% in all (2,777). The side behind
+    in a blowout: his rushing yards beat his usual in 61% of games won by 15 or more, 42% in all (2,777). The side behind
     gets no garbage-time catches: its receivers' yards beat their usual in 31% of games lost by 15 or more, 40% in all
     (5,327). And nobody throws more in a rout: an attempts over lands in 26% of them, 61% of losses by a score. The list
     of picks that "hold up in the most scripts" went with it: it was built on the same rule, and it named the report's
