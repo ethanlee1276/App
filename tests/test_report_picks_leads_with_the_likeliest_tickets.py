@@ -135,8 +135,10 @@ def test_each_card_is_a_door_to_its_game_and_the_strip_is_the_members_only():
     # Drawn inside the Today tab's own HTML, which a locked board never builds (its lock card stands instead).
     j = PAGE.index("const today = locked")
     assert PAGE.index("memberLockHTML(", j) < PAGE.index(": rpTodayHTML(d, byGame, keys);", j)
+    # The words turn to the gold for WORDS (--brand-2) since 29 December 2026: --gold is a shape's gold and reads 2.8
+    # to 1 as small words in the light look (tests/test_words_on_gold_can_be_read_in_both_looks.py).
     for rule in (".rpk-top {", ".rpk-top-rows {", ".rpk-top-row {",
-                 ".rpk-top-row:hover .rpk-top-legs, .rpk-top-row:focus-visible .rpk-top-legs { color: var(--gold); }"):
+                 ".rpk-top-row:hover .rpk-top-legs, .rpk-top-row:focus-visible .rpk-top-legs { color: var(--brand-2); }"):
         assert rule in CSS, rule
 
 
