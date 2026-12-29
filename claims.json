@@ -197,8 +197,10 @@
   ],
   "claude/site-page-fixes": [
     "deploy/Caddyfile",
+    "engine/clvboard.py",
     "engine/featured.py",
     "engine/lineopen.py",
+    "engine/prose.py",
     "engine/shrink.py",
     "engine/simplefeed.py",
     "engine/standings.py",
