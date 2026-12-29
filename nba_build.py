@@ -1877,6 +1877,23 @@ def main() -> None:
         # chart with every book on it reads it back (engine/linebooks).
         from engine.proptape import note_for as _tape_note
         print(_tape_note(args.league, slate))
+        # WHO THE SPORTSBOOKS TOOK DOWN (engine/hoopsdown): football's and hockey's builds read the mark, this one never
+        # did, and college has no other word on who sits. Said in the report; the board reads it only when switched on.
+        _down: dict = {}
+        if args.league in ("nba", "cbb"):
+            try:
+                from engine import hoopsdown as _hd
+                _down = _hd.tonight(slate.games, hist, listed)
+                _hd.note(args.league, args.date, _down)
+                if _hd.on() and any(r["down"] for r in _down.values()):
+                    injuries = _hd.overlay(injuries, _down)
+                    listed = {p: injuries[_nn(p)] for p in hist if _nn(p) in injuries}
+                    gone = absences(hist, injuries)
+                out["availability"]["taken_down"] = {k: sum(len(r[k]) for r in _down.values()) for k in ("down", "bare")}
+                print(f"  Taken down by every book: {sum(len(r['down']) for r in _down.values())} regular(s); no price "
+                      f"though team-mates have one: {sum(len(r['bare']) for r in _down.values())}")
+            except Exception as exc:                        # noqa: BLE001
+                print(f"  ⚠️  who the books took down skipped: {type(exc).__name__}: {exc}")
         _ot = _clock.lap("slate + odds + line ledger", "prop tape", _ot)
 
         spread_by_team: dict = {}
@@ -2515,6 +2532,9 @@ def main() -> None:
                             ({"player": p, "status": i.get("status") or "", "injury": i.get("injury") or ""}
                              for p, i in (listed or {}).items() if (hist.get(p) or {}).get("team") == _side),
                             key=lambda r: r["player"])
+                    _dn = sorted((_down.get(f"{_gd['away']}@{_gd['home']}") or {}).get("down") or {})
+                    if _dn:
+                        _tp["pulled"] = _dn
                     _gd["nba_tape"] = _tp
             _nba_leans = _nleans_of(out["scan_reads"])
             _nr = sum(len(v.get("players") or []) for v in _ns["reads"].values())

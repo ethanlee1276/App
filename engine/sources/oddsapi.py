@@ -3376,6 +3376,9 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                     _who |= set(parse_event_players(payload, scorer_map).values())
                 _gone = _priced.see(ev.get("id") or "", sorted(_who), _age)
                 _mark_pulled(ev, game, _gone, home, away)
+                if game is not None and _age is not None:       # who has a price, and as of when (engine/hoopsdown)
+                    import time as _tm
+                    game.priced_players, game.priced_at = sorted(_who), _tm.time() - float(_age)
             except Exception:                                # noqa: BLE001
                 pass
         elif _prop_leg:

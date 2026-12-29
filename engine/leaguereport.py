@@ -1400,7 +1400,9 @@ def nba_doubles(c: Ctx) -> dict | None:
 def nba_injuries(c: Ctx) -> dict | None:
     inj = [i for i in c.meta.get("injuries") or [] if isinstance(i, dict) and i.get("player")
            and i.get("team") in c.teams]
-    if not inj:
+    from .hoopsdown import words as _down_words
+    down = _down_words((c.g.get("nba_tape") or {}).get("pulled"))
+    if not inj and not down:
         return None
 
     def puts_up(i):
@@ -1414,7 +1416,8 @@ def nba_injuries(c: Ctx) -> dict | None:
                  if newest_word(c, i["team"], i["player"], designations=False) else "")
               + (f", {str(i['injury']).lower()}" if i.get("injury") else "") + puts_up(i),
               injury_claim(i["player"], i["team"], i.get("status"))) for i in inj]
-    return _section("injuries", "Injuries and availability", [_claimed_list(items)])
+    return _section("injuries", "Injuries and availability",
+                    ([_claimed_list(items)] if items else []) + ([_p(down)] if down else []))
 
 
 def nba_before(c: Ctx) -> dict | None:
@@ -1518,7 +1521,8 @@ def nba_more(g: dict, meta: dict | None) -> dict:
     if not (meta or {}).get("injuries_read"):
         return {}
     return {"injuries": {str(i["player"]): str(i.get("status") or "").lower() for i in inj},
-            "who": {str(i["player"]): str(i.get("team") or "") for i in inj}}
+            "who": {str(i["player"]): str(i.get("team") or "") for i in inj},
+            "pulled": sorted(str(p) for p in (g.get("nba_tape") or {}).get("pulled") or [] if p)}
 
 
 def nba_meta(games: list, hist: dict, listed: dict, dvp: dict | None = None, dvp_last: bool = False,
