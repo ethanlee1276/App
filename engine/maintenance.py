@@ -2035,8 +2035,11 @@ def settle_open(log=print, state_path: Path | None = None,
         parlays_moved = 0
         try:
             from . import parlayledger
-            pr = parlayledger.settle(lconn)
-            rp = parlayledger.resettle(lconn)
+            # The tickets of the days whose bets moved since the last pass, and every ticket on the first pass of a day
+            # (29 December 2026: 31.7 seconds of a pass went on every ticket ever graded, with nothing changed).
+            with parlayledger.only_what_moved(lconn):
+                pr = parlayledger.settle(lconn)
+                rp = parlayledger.resettle(lconn)
             parlays_moved = pr["settled"] + len(rp["fixed"]) + rp["reopened"]
             if pr["settled"]:
                 log(f"  parlays: graded {pr['settled']} ticket(s)")
