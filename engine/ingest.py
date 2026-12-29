@@ -799,8 +799,8 @@ def mlb_box_rows(slate, date: str, prows: list, fetch=None) -> list[dict]:
     """
     from .mlb.livestats import box_rows
     from .mlb.openers import _outs
-    if fetch is None:
-        from .mlb.sources.statslogs import fetch_boxscore as fetch
+    if fetch is None:                       # read now: a kept copy can be from the ninth inning (fulllines.final_box)
+        from .mlb.fulllines import final_box as fetch
     covered = {r["team"] for r in prows if r.get("period") == date}
     season = int(date[:4])
     out: list[dict] = []
