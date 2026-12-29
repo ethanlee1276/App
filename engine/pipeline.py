@@ -677,7 +677,18 @@ def _playoff_picture(slate) -> dict:
         try:
             out = [i.player for g in slate.games for i in g.injuries
                    if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")]
-            return restwatch.picture(conn, out_men=out)
+            pic = restwatch.picture(conn, out_men=out)
+            # A REST READ OFF THE HEADLINES (engine/restnews), treated as one in the hand-kept file: off until the owner
+            # has said so (QB_REST_NEWS=on), because it takes that club's picks off.
+            from . import restnews
+            if pic.get("final_week") and restnews.on():
+                hurt = {str(i.player).lower() for g in slate.games for i in g.injuries if i.status}
+                told = restnews.said(restnews.headlines(), {c: [n for n in f["names"] if n.lower() not in hurt]
+                                                            for c, f in pic["final_week"].items()})
+                rests = [{"team": c, "week": pic["week"], "note": h["title"]} for c, h in told.items() if h["word"] == "rest"]
+                if rests:
+                    pic = restwatch.picture(conn, out_men=out, told=rests)
+            return pic
         finally:
             conn.close()
     except Exception as exc:                                  # noqa: BLE001

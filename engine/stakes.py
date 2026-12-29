@@ -131,13 +131,15 @@ def first_men(conn, season: int, clubs, out=()) -> dict:
 
 
 def final_week(conn, season: int, teams: dict, sure: dict, race: dict | None = None, announced=(), out=()) -> dict:
-    """{club: {"why": "division" or "berth", "men": {name key: position}, "settled": bool}} for the clubs in ``sure``
+    """{club: {"why": "division" or "berth", "men": {name key: position}, "names": [as printed], "settled": bool}} for the clubs in ``sure``
     with one regular game left. ``settled``: its seed cannot move (the race's proof) or its coach has said they sit."""
     if not on():
         return {}
     last = {t: w for t, w in (sure or {}).items() if (teams.get(t) or {}).get("remaining") == 1}
-    men = first_men(conn, season, last, out)
-    return {t: {"why": w, "men": men[t],
+    men, names = first_men(conn, season, last, out), {}
+    for t, room in order(conn, season, last, out, MIN_GAMES).items():
+        names[t] = [rows[0][1] for rows in room.values() if rows[0][0] > 0]
+    return {t: {"why": w, "men": men[t], "names": names.get(t) or [],
                 "settled": bool(t in announced or ((race or {}).get(t) or {}).get("seed"))}
             for t, w in last.items() if men.get(t)}
 

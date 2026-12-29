@@ -37,6 +37,9 @@ GAP_RANGE = (-6.0, 14.0)
 #: His coach has said they sit: every one of the study's clubs whose first men were announced out sat them, but news can
 #: name one man of four.
 ANNOUNCED = 0.95
+#: …or that they play: read no higher than this. Not measured (no season's headlines are on file), and still a chance:
+#: a coach who says so in the week has taken his men off at half time.
+PLAYS = 0.15
 #: A club's earlier lines count half as much every four weeks, and lean this much toward level.
 HALF_LIFE, LEAN = 4.0, 0.6
 #: What a first man gets when his club rests him, against an ordinary game of his (33 clubs; both halves of the seasons
@@ -130,11 +133,13 @@ def second_passer(depth_rows, week: int) -> dict:
     return {club: name for (club, name), (pos, rank) in chart.items() if pos == "QB" and rank == 2}
 
 
-def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=None, out=()) -> dict:
+def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=None, out=(), news=(),
+         listed=()) -> dict:
     """{club: what its last game holds} for the clubs in ``picture``'s ``final_week`` (engine/restwatch), {} in every
     other week. ``games`` are the board's (home, away, spread, whether a book has posted it); ``race`` the playoff
     page's proofs (`stakes.raced`). Each: ``chance``, ``announced``, ``why`` it is in, ``seed`` where that is settled,
-    ``open`` while the week off is still there to win, ``gap`` points short of its earlier lines, ``men`` [{player,
+    ``said`` {word, title, source} where a headline in ``news`` settles it (engine/restnews; ``listed`` the men on the
+    injury report, whose absence is no rest), ``open`` while the week off is still there to win, ``gap`` points short of its earlier lines, ``men`` [{player,
     pos}] and ``next`` [{player, role, volume, yards}] in order of the ball they got in such games."""
     from . import stakes
     final = (picture or {}).get("final_week") or {}
@@ -144,6 +149,12 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
     rated = ratings(_lines(conn, season), week)
     rooms = stakes.order(conn, season, final, out)
     second, gone = second_passer(depth_rows, week) if depth_rows else {}, {stakes._name(n) for n in out}
+    hurt = {stakes._name(n) for n in listed} | gone
+    heard = {}
+    if news:
+        from . import restnews
+        heard = restnews.said(news, {c: [n for n in f.get("names") or [] if stakes._name(n) not in hurt]
+                                     for c, f in final.items()})
     got = {}
     for club, f in final.items():
         proved = (race or {}).get(club) or {}
@@ -151,7 +162,11 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
         still = not seed and not proved.get("top") and not proved.get("no_top")
         gap = next((shortfall(rated, club, g["home"], g["away"], g["spread"]) for g in games or []
                     if club in (g.get("home"), g.get("away")) and g.get("posted") and g.get("spread") is not None), None)
-        announced = club in (picture.get("announced") or [])
+        told = heard.get(club) or {}
+        announced = club in (picture.get("announced") or []) or told.get("word") == "rest"
+        p = chance(bool(seed), still, gap, announced)
+        if told.get("word") == "plays":
+            p = min(p, PLAYS)
         men, behind = [], []
         for pos, rows in (rooms.get(club) or {}).items():
             men += [{"player": name, "pos": pos} for _u, name, key in rows if key in f["men"]]
@@ -162,7 +177,7 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
             behind += [{"player": name, "role": f"{pos}{n}", "volume": AFTER[f"{pos}{n}"][0], "yards": AFTER[f"{pos}{n}"][1]}
                        for n, (name, _k) in enumerate(rest, first) if f"{pos}{n}" in AFTER]
         slot = ("QB", "RB", "WR", "TE")
-        got[club] = {"chance": round(chance(bool(seed), still, gap, announced), 3), "announced": announced,
+        got[club] = {"chance": round(p, 3), "announced": announced, "said": told or None,
                      "why": f["why"], "seed": seed, "open": still, "gap": None if gap is None else round(gap, 1),
                      "men": sorted(men, key=lambda m: slot.index(m["pos"])),
                      "next": sorted(behind, key=lambda m: slot.index(m["role"][:2]))}
@@ -209,8 +224,12 @@ def say(row: dict, name: str) -> list:
     if gap is not None and gap >= 3.0:
         why.append(f"the betting line rates them {gap:.0f} points below what their earlier games say")
     head = f"{name} {IN[row['why']]}, and this is their last game before the playoffs. "
+    told = row.get("said") or {}
+    by = f" ({told['source'] + ': ' if told.get('source') else ''}{chr(8220)}{told['title']}{chr(8221)})" if told else ""
     if row.get("announced"):
-        head += "They have said they will rest first-choice players"
+        head += f"They have said they will rest first-choice players{by}"
+    elif told.get("word") == "plays":
+        head += f"They have said their first-choice players will play{by}, though a team can still take them off early"
     else:
         word = ("We expect them to rest their first-choice players" if row["chance"] >= HIGH else
                 "They may rest their first-choice players" if row["chance"] >= LOW else

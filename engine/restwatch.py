@@ -133,10 +133,12 @@ def standings(hconn, season: int) -> dict:
 
 
 def picture(hconn, season: int | None = None,
-            rest_path: Path | str | None = None, out_men=(), race_path: Path | str | None = None) -> dict:
+            rest_path: Path | str | None = None, out_men=(), race_path: Path | str | None = None,
+            told=()) -> dict:
     """Every team's status, under the certainty rules stated above, and in
     ``final_week`` the first men no over is taken on (engine/stakes):
-    ``out_men`` are the players already ruled out."""
+    ``out_men`` are the players already ruled out, ``told`` rests read off the
+    news, in the hand-kept file's form (engine/restnews, behind its switch)."""
     from . import stakes
     from .seasons import season_of
     season = int(season or season_of("nfl", _dt.date.today().isoformat()))
@@ -168,7 +170,7 @@ def picture(hconn, season: int | None = None,
                                        "remaining")},
                   "status": status, "risk": risk, "note": ""}
     announced = []
-    for e in load_rest_watch(rest_path)["entries"]:
+    for e in [*load_rest_watch(rest_path)["entries"], *told]:
         team = str(e.get("team") or "").upper()
         wk = e.get("week")
         if team in out and (wk is None or int(wk) == week):
