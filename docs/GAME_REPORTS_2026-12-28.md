@@ -240,7 +240,9 @@ same money, 5.8 a game where 3.7 were posted. Not "makes more". The first graded
 - **College backs:** once form and defense are counted the spread still adds .65% of rushing yards a point, up to ten points (five of
   five seasons held out). In the NFL it adds nothing (+.07%, error .13). Written into docs/NEXT.md; not built.
 - **A bowl's missing price is the news:** 28 of 31 healthy leaders no sportsbook had a price on did not play. An ordinary bowl loses
-  23.1% of first men, a late-season week 12.1%, a playoff game 7.1%.
+  23.1% of first men, a late-season week 12.1%, a playoff game 7.1%. (Corrected 29 December, evening: the fair count is about 24
+  of 27, because a bet on a man who does not play is voided and leaves no price in our file. The report now says "about nine in
+  ten", which both are.)
 - **Hockey goalies:** 11 of the 14 we called confirmed on 28 December were only listed as probable. When the first
   goalie started the night before, the other one plays 81% of the time.
 - **College basketball's injury list is empty**: all 826 settled college picks were made without knowing who was out.

@@ -53,9 +53,18 @@ def test_a_leader_no_book_has_a_price_on_is_named():
     assert [x["player"] for x in r["unpriced"]] == ["Reed Harris"], r
     said = B.say(r)
     assert said == ["Most likely not playing: Reed Harris (second receiver). No sportsbook we read has a price on him so far, "
-                    "with prices up on 5 of the team's players. In this season's bowls 28 of 31 leaders left off like "
-                    "that did not play"], said
+                    "with prices up on 5 of the team's players. In this season's bowls about nine in ten leaders left "
+                    "off like that did not play"], said
     assert B.short(r, "Arizona State").startswith("Arizona State most likely plays this bowl without Reed Harris")
+
+
+def test_when_every_leader_has_a_price_it_says_so_with_the_fair_count():
+    """The study first counted 28 of 31 and 139 of 151. A bet on a man who does not play is voided and leaves no price in our
+    file, so four of the 28 most likely had one: nine in ten, both ways round, is what can be said."""
+    r = B.read(BOWL, _team(), DAYS, ["Sam Passer", "Al Runner", "Camron Lacy", "Bo Runner", "Reed Harris"])
+    assert r["unpriced"] == [], r
+    assert B.say(r) == ["The sportsbooks have a price on every one of the season's leaders not already listed out. In this "
+                        "season's bowls about nine in ten men like that played"], B.say(r)
 
 
 def test_a_man_the_school_already_lists_out_is_not_said_twice():
