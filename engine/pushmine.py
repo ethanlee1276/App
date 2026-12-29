@@ -489,6 +489,31 @@ def bet_close_game(conn, user_id, bet_id: str, game: str, where: str, now: float
                 "Final minutes, within one score — and you have a bet on it.", "/#live", ttl="closegame", now=now)
 
 
+def _missed(bet: dict, done: dict) -> str:
+    """The leg that lost a parlay, by name and with the number it was at: "The leg that missed: Cam Skattebo over 11.5
+    rush attempts, at 9. My Bets has every leg." Two or more are named while they fit a phone's line, else counted;
+    "" for a straight bet, whose one leg is the bet (engine/slipwatch.legs_end)."""
+    from . import slipgrade as SG
+    legs, ends = bet.get("legs") or [], done.get("legs_end") or []
+    if len(legs) < 2 or len(ends) != len(legs):
+        return ""
+    names = []
+    for l, (r, at) in zip(legs, ends):
+        if r != "lost":
+            continue
+        try:
+            name = SG._name(l)
+        except (KeyError, TypeError, ValueError):
+            name = str(l.get("text") or l.get("player") or l.get("team") or "a leg")
+        names.append(name + (f", at {float(at):g}" if isinstance(at, (int, float)) else ""))
+    if not names:
+        return ""
+    if len(names) == 1:
+        return f"The leg that missed: {names[0]}. My Bets has every leg."
+    said = f"{len(names)} of {len(legs)} legs missed: {'; '.join(names)}."
+    return f"{said if len(said) <= 170 else f'{len(names)} of {len(legs)} legs missed.'} My Bets has every leg."
+
+
 def bet_settled(conn, user_id, bet: dict, done: dict, now: float | None = None) -> bool:
     """Won (and what it pays back), lost, or pushed — the result slipwatch
     just wrote to the member's My Bets — and, where every leg's close was
@@ -505,7 +530,7 @@ def bet_settled(conn, user_id, bet: dict, done: dict, now: float | None = None) 
             body = "My Bets has it graded."
         title = f"Your {noun} won"
     elif res == "loss":
-        title, body = f"Your {noun} lost", "Graded off the box score. My Bets has it."
+        title, body = f"Your {noun} lost", _missed(bet, done) or "Graded off the box score. My Bets has it."
     elif res == "push":
         title, body = f"Your {noun} pushed", f"Your {_money(stake)} comes back. My Bets has it."
     else:

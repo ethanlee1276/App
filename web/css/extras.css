@@ -242,3 +242,14 @@
 .xt-band-area { fill: var(--brand); opacity: .16; }
 .xt-band-mid { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; }
 .xt-band-start { stroke: var(--text-mute); stroke-width: 1; stroke-dasharray: 4 4; }
+/* HOW EACH LEG ENDED on a settled slip's card in My Bets (js/extras.js legsEnded): the leg, then its mark and the number
+   it was at; the one that missed stands out. */
+.mbc-legs:has(.xt-leg) { padding-left: 0; list-style: none; }
+.mbc-legs .xt-leg { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+.mbc-legs .xt-leg > span { min-width: 0; overflow-wrap: anywhere; }
+.mbc-legs .xt-leg b { flex: none; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+.mbc-legs .xt-leg b svg { vertical-align: -2px; }
+.mbc-legs .xt-leg.won b { color: var(--good); }
+.mbc-legs .xt-leg.lost b { color: var(--bad); }
+.mbc-legs .xt-leg.lost > span { color: var(--text); font-weight: 600; }
+.xt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

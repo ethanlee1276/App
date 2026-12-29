@@ -1368,8 +1368,40 @@
       <h4 class="xt-sub">Closing-line value</h4>${clvBlock}${ask}<div class="xt-rc-msg" aria-live="polite"></div>
     </section>`;
   }
+  /* HOW EACH LEG ENDED, ON THE BET'S CARD (29 December 2026): My Bets drew a settled parlay as its legs' names and
+     "Lost". A slip the box score settled keeps how each leg stood (js/slip.js settleOne, engine/slipwatch.legs_end): each
+     leg says so with its number (none for a leg still to play when another lost the ticket), and the table names the ones
+     that missed. Every saved slip's legs are drawn from the slip, not cut out of its one-line name, which put "3-leg
+     parlay:" in front of the first and stopped at 160 characters. The cards are My Bets' own (js/account.js); this runs
+     once they are drawn. */
+  function legsOnCards(bets) {
+    const slips = bets.filter((b) => b && b.src === "slip" && (b.legs || []).length > 1);
+    if (!slips.length || typeof loadSlip !== "function") return;
+    loadSlip().then(() => {
+      const Q = window.QBSlip, root = document.getElementById("mybets-body"), by = new Map(slips.map((b) => [String(b.id), b]));
+      if (!root || !Q) return;
+      root.querySelectorAll("[data-mbid]").forEach((el) => {
+        const b = by.get(el.dataset.mbid);
+        if (!b) return;
+        const ends = b.result !== "pending" && (b.legs_end || []).length === b.legs.length ? b.legs_end : null;
+        const list = el.querySelector(".mbc-legs"), pick = el.querySelector(".mbt-pick"), name = (l) => escapeHtml(Q.legName(l));
+        if (list) {
+          el.querySelector(".mbc-title").textContent = `${b.legs.length}-leg parlay`;
+          list.innerHTML = b.legs.map((l, i) => {
+            if (!ends) return `<li>${name(l)}</li>`;
+            const [r, at] = ends[i], word = { won: "Won", lost: "Missed", push: "Pushed" }[r] || "Still to play then";
+            return `<li class="xt-leg ${{ won: "won", lost: "lost" }[r] || "even"}"><span>${name(l)}</span><b>${
+              icon(r === "won" ? "check" : r === "lost" ? "cross" : "dash", 13)}${!r || at == null ? "" : ` ${escapeHtml(String(at))}`}<i class="xt-sr"> ${word}</i></b></li>`;
+          }).join("");
+        }
+        const said = pick && ends && Q.missedWords(b);
+        if (said) pick.insertAdjacentHTML("beforeend", `<span class="mbt-book">${escapeHtml(said)}</span>`);
+      });
+    }).catch(() => {});
+  }
   function reportCard(host) {
     if (!host || typeof mbLoad !== "function") return;
+    legsOnCards(mbLoad());
     host.innerHTML = reportHTML(mbLoad(), loadCloses());
   }
   async function askCloses(btn) {
@@ -1428,6 +1460,7 @@
     if (!host) return;
     const bets = openBets();
     if (!bets.length) { host.innerHTML = ""; return; }
+    legsOnCards(mbLoad());
     try {
       const res = await fetch("/api/mybets/risk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bets }) });
       host.innerHTML = res.ok ? riskHTML(await res.json()) : "";

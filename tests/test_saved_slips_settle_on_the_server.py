@@ -138,10 +138,13 @@ def test_each_way_a_ticket_settles_is_the_pages_own():
     got = {name: SW.settled(dict({"result": "pending"}, **bet), card) for name, card, bet in CASES}
     assert got["lost"] == {"result": "loss"}
     assert got["won"] == {"result": "win"}
-    assert got["all pushed"] == {"result": "push"}
-    assert got["won, a leg pushed"] == {"result": "win", "paid_odds": -174}, \
+    # …and how each leg stood, where the card has its legs (test_my_bets_says_which_leg_lost_it).
+    ends = lambda *r: {"legs_end": [[x, None] for x in r]}                          # noqa: E731
+    assert got["all pushed"] == {"result": "push", **ends("push", "push")}
+    assert got["won, a leg pushed"] == {"result": "win", "paid_odds": -174, **ends("push", "won")}, \
         "+170 without a -140 leg: 2.7 / 1.714 = 1.575, -174"
-    assert got["won, a plus-money leg pushed"] == {"result": "win", "paid_odds": 100}, "7.0 / 3.5 = 2.0, +100"
+    assert got["won, a plus-money leg pushed"] == {"result": "win", "paid_odds": 100, **ends("push", "won")}, \
+        "7.0 / 3.5 = 2.0, +100"
     for name in ("won, the pushed leg's price unknown", "won, the ticket's price unknown", "open",
                  "not started", "already settled"):
         assert got[name] is None, (name, got[name])
@@ -176,6 +179,7 @@ def test_the_server_and_the_page_settle_every_case_alike():
             continue
         assert ours is not None, (name, page)
         assert page["result"] == ours["result"] and page.get("paid_odds") == ours.get("paid_odds"), (name, page, ours)
+        assert page.get("legs_end") == ours.get("legs_end"), (name, page, ours)
 
 
 # ---- the box writes it --------------------------------------------------------------

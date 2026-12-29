@@ -242,7 +242,8 @@ def test_a_saved_fight_slip_settles_off_the_feed():
     card = SG.grade(dict(slip, total_odds=200, stake=10), {}, live=live, brief=True)
     assert card["now"]["status"] == "won" and card["now"]["won"] == 2
     from engine import slipwatch as SW
-    assert SW.settled({"result": "pending", "odds": 200}, card) == {"result": "win"}
+    assert SW.settled({"result": "pending", "odds": 200}, card) == {
+        "result": "win", "legs_end": [["won", None], ["won", None]]}
 
 
 def test_the_live_feed_keeps_how_a_bout_ended():

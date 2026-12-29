@@ -730,6 +730,8 @@
       b.result = "win";
       b.paid_odds = american(whole / pushed.reduce((x, y) => x * y, 1));
     }
+    // How each leg stood, in the ticket's order (engine/slipwatch.legs_end, field for field).
+    if ((c.legs || []).length) b.legs_end = c.legs.map((l) => [(l.live || {}).result || "", (l.live || {}).current ?? null]);
     b.settled_by = "box";
     b.settled_at = new Date().toISOString();
     return true;
@@ -834,6 +836,16 @@
         ? `<path class="pgr-sw-fill" d="M14 58A46 46 0 0 1 ${x} ${y}"/>` : ""}<line class="pgr-sw-needle" x1="60" y1="58" x2="${x}" y2="${y}"/><circle class="pgr-sw-hub" cx="60" cy="58" r="4"/></svg>
       <div class="pgr-sw-t"><b>${pct(p)}</b><span>${word}</span>${moved}</div></div>`;
   }
+  /* WHICH LEG LOST IT (29 December 2026): the legs that missed on a ticket the box score settled, by name and with the
+     number each was at: "Cam Skattebo Over 11.5 rush attempts, at 9". */
+  function missed(b) {
+    return ((b && b.legs_end) || []).map(([r, at], i) => (r === "lost" && (b.legs || [])[i]
+      ? `${legName(b.legs[i])}${at == null ? "" : `, at ${num(at)}`}` : "")).filter(Boolean);
+  }
+  function missedWords(b) {
+    const m = b && b.result === "loss" && (b.legs || []).length > 1 ? missed(b) : [];
+    return m.length ? `${m.length === 1 ? "The leg that missed" : `${m.length} of ${b.legs.length} legs missed`}: ${m.join("; ")}.` : "";
+  }
   function trackCardHTML(b, got) {
     const pay = dec(b.paid_odds || b.odds);
     const head = `<div class="pgr-track-h"><b>${esc(b.desc)}</b><span>${esc(b.book || "")} · ${money(b.stake)} at ${esc(price(b.odds))}${
@@ -841,7 +853,7 @@
     const c = got && got.slip;
     const done = b.result !== "pending" && b.settled_by === "box"
       ? `<div class="pgr-now s-${b.result === "win" ? "won" : b.result === "loss" ? "lost" : "open"}">Settled in My Bets from the box score: <b>${
-        b.result === "win" ? "Won" : b.result === "loss" ? "Lost" : "Push"}</b>${b.paid_odds ? ` at ${esc(price(b.paid_odds))} (a leg pushed)` : ""}. If your book graded it differently, change it on My Bets.</div>`
+        b.result === "win" ? "Won" : b.result === "loss" ? "Lost" : "Push"}</b>${b.paid_odds ? ` at ${esc(price(b.paid_odds))} (a leg pushed)` : ""}. ${esc(missedWords(b))} If your book graded it differently, change it on My Bets.</div>`
       : b.settle_note ? `<div class="pgr-now s-open">${esc(b.settle_note)} on My Bets.</div>` : "";
     if (!c) {
       return `<div class="pgr-card pgr-track-card">${head}${done}<p class="pgr-foot">${got && got.error ? esc(got.error) : "Reading the live line…"}</p></div>`;
@@ -990,5 +1002,5 @@
     });
   }
 
-  window.QBSlip = { send, card, shrink, track, hedgeOut, cashOut, slipKey, entryOf, settleOne, lastLeg, lastHTML, sweatHTML };
+  window.QBSlip = { send, card, shrink, track, hedgeOut, cashOut, slipKey, entryOf, settleOne, legName, missedWords, lastLeg, lastHTML, sweatHTML };
 })();

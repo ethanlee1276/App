@@ -265,6 +265,15 @@ def _american(d: float) -> int:
     return -int(math.floor(100 / (d - 1) + 0.5))
 
 
+def legs_end(card: dict) -> list:
+    """How each leg stood when its ticket was settled, in the ticket's order: [won, lost, push or "" for one not
+    decided yet, his number then or None]. My Bets draws it beside the leg (web/js/extras.js) and the phone's line
+    names the one that missed (engine/pushmine.bet_settled): 65.8% of our own lost parlays from 16 November to
+    27 December 2026 missed by one leg, and "lost" alone does not say which."""
+    return [[(l.get("live") or {}).get("result") or "", (l.get("live") or {}).get("current")]
+            for l in (card or {}).get("legs") or []]
+
+
 def settled(bet: dict, card: dict) -> dict | None:
     """What the Live tab writes on a ticket the box score has settled
     (web/js/slip.js `settleOne`), field for field, or None while it is
@@ -275,20 +284,22 @@ def settled(bet: dict, card: dict) -> dict | None:
     if str(bet.get("result") or "pending") != "pending":
         return None
     n = (card or {}).get("now") or {}
+    ends = legs_end(card)
+    ends = {"legs_end": ends} if ends else {}
     if n.get("status") == "lost":
-        return {"result": "loss"}
+        return {"result": "loss", **ends}
     if n.get("status") != "won":
         return None
     if not n.get("push"):
-        return {"result": "win"}
+        return {"result": "win", **ends}
     if not n.get("won"):
-        return {"result": "push"}
+        return {"result": "push", **ends}
     pushed = [_dec(l.get("odds")) for l in card.get("legs") or []
               if (l.get("live") or {}).get("result") == "push"]
     whole = _dec(bet.get("odds"))
     if not whole or not pushed or not all(pushed):
         return None
-    return {"result": "win", "paid_odds": _american(whole / math.prod(pushed))}
+    return {"result": "win", "paid_odds": _american(whole / math.prod(pushed)), **ends}
 
 
 def _stamp(t: float) -> str:
