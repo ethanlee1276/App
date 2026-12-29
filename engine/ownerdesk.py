@@ -613,6 +613,7 @@ SEC_LINES = (("login", "ok", "Sign-ins"), ("login", "fail", "Failed sign-ins"),
              ("owner_token", "refused", "Owner doors refused"), ("founder", "refused", "Founder doors refused"),
              ("webhook", "bad_signature", "Stripe messages failing their signature"),
              ("webhook", "failed", "Stripe messages not applied (Stripe sends them again)"),
+             ("webhook", "no_account", "Payments for an account that was deleted"),
              ("redeem", "refused", "Codes refused"),
              ("phone_check", "unavailable", "Phone codes the text service could not check"),
              ("account_delete", "wrong_password", "Deletes with a wrong password"))
@@ -632,6 +633,7 @@ SEC_NOTES = {
     ("redeem", "refused"): "A code that did not work, typed by somebody signed in.",
     ("account_delete", "wrong_password"): "The account was kept.",
     ("webhook", "failed"): "Stripe sends each of these again until it is taken.",
+    ("webhook", "no_account"): "Somebody paid after deleting their account. Refund it in Stripe: nothing here can use it.",
 }
 #: The rate limit's counters (server.RATE_*), in words.
 RATE_WORDS = {"read": "opening pages very fast", "build": "opening pages very fast", "auth": "tries at signing in or up",
@@ -785,7 +787,8 @@ def security(now: float | None = None, path: Path | None = None, conn=None) -> d
                               ("the reset emails being held", held),
                               ("the reset emails that failed", counts.get(("password_reset_mail", "failed"), [0, 0])[0]),
                               ("the text service", counts.get(("phone_check", "unavailable"), [0, 0])[0]),
-                              ("the Stripe messages not applied", counts.get(("webhook", "failed"), [0, 0])[0])) if hit]
+                              ("the Stripe messages not applied", counts.get(("webhook", "failed"), [0, 0])[0]),
+                              ("the payment with no account", counts.get(("webhook", "no_account"), [0, 0])[0])) if hit]
     return {"lines": lines, "stripe": stripe, "needs": needs,
             "fails_hour": hours.get(0, 0), "fails_worst_hour": max(hours.values(), default=0),
             "fails_one_network": max(nets.values(), default=0), "networks_failing": len(nets),

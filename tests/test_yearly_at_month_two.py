@@ -66,6 +66,7 @@ def _db():
     c = sqlite3.connect(":memory:")
     c.row_factory = sqlite3.Row
     c.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)")
+    c.execute("INSERT INTO users (id, email) VALUES (1, 'member@x.invalid')")
     BI.init.__wrapped__(c)
     return c
 
