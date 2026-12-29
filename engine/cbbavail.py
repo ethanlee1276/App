@@ -42,8 +42,18 @@ from .sources import cfbavail as _CA
 ENV = "QB_CBB_AVAIL"
 SPORT_ENV = "QB_CBB_AVAIL_SPORT"
 HOST = "app.hdintelligence.com"
-#: Conferences whose public page holds the report's address (their men's basketball pages, December 2026).
+#: The conferences' public pages, each to be asked for the report's address in it. Found by search, 29 December 2026. The
+#: Big Ten's is this season's; the SEC's has no year in it; the ACC's and the Big 12's opened in August 2025 for every sport
+#: and are still the ones their search results lead to; the Big East's, the Atlantic 10's and the Missouri Valley's are last
+#: season's, and no newer one was found. A page that has moved is said so by `find`, and costs only its own conference: the
+#: word for the sport found on any one page serves all. WHEN EACH POSTS, in its own words: the SEC by 8 p.m. Eastern the
+#: evening before and again on the day; the ACC the night before and two hours before the tip; the Big 12 the night before
+#: and 90 minutes before; the Big East three hours before; the Big Ten on the day. Conference games only.
 PAGES = {
+    "SEC": "https://www.secsports.com/mbbreports",
+    "B10": "https://bigten.org/sports/2026/11/24/MBB_1124263447.aspx",
+    "B12": "https://big12sports.com/sports/2025/8/21/availability-reporting.aspx",
+    "ACC": "https://theacc.com/sports/2025/8/28/availability-reporting.aspx",
     "BigEast": "https://www.bigeast.com/sports/2025/11/26/2526_mbb_availability_reports.aspx",
     "A10": "https://atlantic10.com/sports/2025/12/3/availability-reporting-mbb-current",
     "MVC": "https://mvc-sports.com/sports/2025/12/27/MBB_1227251036.aspx",

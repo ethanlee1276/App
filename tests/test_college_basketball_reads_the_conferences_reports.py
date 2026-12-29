@@ -25,6 +25,12 @@ PAGE = ('<iframe src="https://app.hdintelligence.com/?source=BE&amp;sport=Hoops%
         '<script>{"u":"https:\\/\\/app.hdintelligence.com\\/?source=BE\\u0026sport=Football\\u0026conf=BE"}</script>')
 
 
+def _page(url):
+    """Each conference's page, holding its own report's address."""
+    own = next(c for c, u in A.PAGES.items() if u == url)
+    return "ok", "text/html", PAGE.replace("=BE", "=" + own).encode()
+
+
 def _side(school, *men):
     return {"teamName": school, "rows": [{"name": f" #{i + 1} {n}", "status": w} for i, (n, w) in enumerate(men)]}
 
@@ -56,6 +62,16 @@ def test_the_word_for_the_sport_is_read_off_a_conference_page_and_never_guessed(
     assert got["SEC"] == {"source": "SEC", "sport": "Hoops Basketball", "conf": "SEC"} and len(got) == 5
 
 
+def test_one_page_that_answers_is_enough_for_the_big_four():
+    """Their own pages are asked too, and a page that moved costs nothing while any one still carries the sport's word."""
+    assert set(A.CONFS) <= set(A.PAGES), "each of the big four has its page"
+    for only in A.PAGES:
+        state = A.find({}, NOW, lambda url: ("ok", "text/html", PAGE.encode() if url == A.PAGES[only] else b""))
+        got = A.asks(state)
+        assert set(A.CONFS) <= set(got) and {e["sport"] for e in got.values()} == {"Hoops Basketball"}, (only, got)
+        assert [c for c, w in state["pages"].items() if w == "found"] == [only], state["pages"]
+
+
 def test_a_read_asks_each_conference_once_and_keeps_what_the_schools_said():
     _reset()
     asked = []
@@ -69,9 +85,9 @@ def test_a_read_asks_each_conference_once_and_keeps_what_the_schools_said():
 
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "x.json"
-        assert A.read_once(NOW, post, lambda url: ("ok", "text/html", PAGE.encode()), out) == A.IDLE_S
+        assert A.read_once(NOW, post, _page, out) == A.IDLE_S
         first = len(asked)
-        assert first == 4 + len(A.PAGES) and {b["sport"] for b in asked} == {"Hoops Basketball"}
+        assert first == len(set(A.PAGES) | set(A.CONFS)) == 7 and {b["sport"] for b in asked} == {"Hoops Basketball"}
         A.read_once(NOW + 60, post, lambda url: ("ok", "", b""), out)
         assert len(asked) == first, "a minute later nothing is due"
         state = A.load(out)
@@ -105,7 +121,7 @@ def test_a_failed_read_is_asked_again_soon_and_a_good_one_is_left_alone():
 
     def page(url):
         pages.append(url)
-        return "ok", "text/html", PAGE.encode() if ok["on"] else b""
+        return _page(url) if ok["on"] else ("ok", "text/html", b"")
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "x.json"
         A.read_once(NOW, post, page, out)
