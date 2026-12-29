@@ -154,7 +154,7 @@ import json
 import os
 from pathlib import Path
 
-from .parlayplan import day_kinds
+from .parlayplan import day_kinds, on as rule_on
 
 SPORTS = ("nfl", "cfb", "nba", "cbb", "wnba", "nhl", "mlb")
 #: A league's scorer on its scorer tickets' cards (gameparlays.SCORER_MARKETS): touchdowns in football, goals in hockey.
@@ -166,6 +166,9 @@ EARLY_WINDOW_SPORTS = ("nba",)
 EARLY_ENV = "QB_SGPX_EARLY"
 #: New day tickets from the games still to start, once the day's first have (`later_tickets`, 24 December 2026).
 LATER_ENV = "QB_SGPX_LATER"
+#: The most tickets of a kind a day posts in all, its own and the later ones together, while engine/parlayplan's
+#: ``late_cap`` is on (29 December 2026).
+LATER_DAY_MAX = 9
 #: A ticket posts no nearer its first game's start than this: BUILD_GAP_MIN, so a game half an hour after the one that
 #: started always gets its chance (at 20, five of twenty build phases missed it, replayed).
 LATER_LEAD_MIN = 15
@@ -768,12 +771,15 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
         return _fair_share(kept, lambda leg: (window[leg["sgpx_game"]], bool(leg.get("sgpx_early"))))
 
     out: dict = {}
+    full: dict = {}                                          # has each kind posted all a day may (LATER_DAY_MAX)?
     for kind in day_kinds(KINDS, sport):
         mine_ = list(day.get(kind) or [])
         open_ = [t for t in mine_ if not _is_begun(t, starts, now)]
         beside = open_ + [t for e in others for t in e.get(kind) or [] if not _is_begun(t, starts, now)]
         got: list = []
         need = PER_KIND - max(len(open_), sum(1 for t in mine_ if t.get("later") == after))
+        if rule_on("late_cap"):
+            need = min(need, LATER_DAY_MAX - len(mine_))
         # The games that have posted their picks first, then beside one that has not; and each of those first with
         # time to bet it, then with less.
         for near, early in ((False, False), (False, True), (True, False), (True, True)):
@@ -798,8 +804,10 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
             for t in got:
                 t["later"], t["posted_at"] = after, now.strftime("%Y-%m-%dT%H:%M:%SZ")
             out[kind] = got
+        if mine_ or got:
+            full[kind] = rule_on("late_cap") and len(mine_ + got) >= LATER_DAY_MAX
     # What the page says until then: only of a wait with tickets at the end of it.
-    if ready is not None and len({window[g] for g in window if start[g] - lead >= ready}) >= DAY_MIN_WINDOWS:
+    if ready is not None and not (full and all(full.values())) and len({window[g] for g in window if start[g] - lead >= ready}) >= DAY_MIN_WINDOWS:
         return out, _next_note(_day_name(nxt["start"]), nxt, ready)
     return out, ""
 

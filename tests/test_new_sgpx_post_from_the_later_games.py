@@ -377,6 +377,31 @@ def test_one_window():
     assert not e.tickets(later=True)
 
 
+def test_a_day_stops_at_nine_of_a_kind_where_the_owner_says_so():
+    """New ones went up at every start with no end to it: 18 of a kind on one NBA Saturday (29 December 2026)."""
+    from engine import parlayplan as PP
+    env, default, _w = PP.RULES["late_cap"]
+    assert default is False and S.LATER_DAY_MAX == 9, "off until the owner says so"
+    slate = [(f"{w}{i}", f"{w}H{i}", t) for w, t in zip("ABCDEF", ("12:00", "14:00", "16:00", "18:00", "20:00", "22:00"))
+             for i in range(3)]
+
+    def most():
+        d = Day("nba", slate)
+        for clock in ("11:05", "12:05", "13:05", "14:05", "15:05", "16:05", "17:05", "18:05", "19:05", "20:05"):
+            d.build(clock)
+            notes.append(d.day.get("next_note"))
+        return max(len(d.day.get(k) or []) for k in S.KINDS)
+    notes: list = []
+    assert most() > 9, "the day is long enough to pass nine"
+    os.environ[env] = "on"
+    try:
+        notes.clear()
+        assert most() == 9
+        assert not any(notes[-3:]), ("no more promised once the day has all it will have", notes)
+    finally:
+        os.environ.pop(env, None)
+
+
 def test_off_and_on_the_record():
     os.environ["QB_SGPX_LATER"] = "off"
     try:

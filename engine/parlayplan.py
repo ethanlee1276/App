@@ -80,6 +80,11 @@ RULES = {
     #: at the legs' prices (+106.8 to +110.0 to 8 December, +96.6 to +98.7 after), where chance alone moves the total
     #: by 124. No more money, a truer chance: off until the owner says so.
     "league_links": ("QB_LEAGUE_LINKS", False, "each league's links between legs count as its own record measured them"),
+    #: A CEILING ON THE DAY'S SGPX PARLAYS (engine/sgpx.later_tickets, 29 December 2026). As games start, new ones from
+    #: the later games take their place, up to three of a kind at a time and with no end to it: one NBA Saturday posted
+    #: 18 of a kind. The tenth of a kind and on, 32 parlays on 26 and 27 December, won 8 (25.0% where their prices
+    #: needed 40.5%), -13.1 units; the fourth to the ninth, 83 parlays, +4.7. Two days: too few to be sure of.
+    "late_cap": ("QB_SGPX_LATE_CAP", False, "at most nine SGPX parlays of a kind a day"),
 }
 
 
