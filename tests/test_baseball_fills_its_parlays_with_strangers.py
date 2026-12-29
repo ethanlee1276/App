@@ -62,6 +62,27 @@ def test_off_is_off_and_no_other_league_is_touched():
     assert [G.ident(t) for t in _made("nba", legs=hoops)] == [G.ident(t) for t in _made("nba", on="off", legs=hoops)]
 
 
+def test_no_more_than_three_and_each_one_named():
+    """More unrelated pairs and trios than a game has places for, some from the fill's lower shelf: three parlays, never
+    more, and each one this step added is filed as its kind."""
+    from engine.mlb import unrelated as U
+    f = _leg("F", "MIN", "total_bases", "UNDER", 1.5, .62)
+    cards = ((2, "twos", [LEGS[0], LEGS[2]], [LEGS[1], LEGS[3]]), (3, "threes", LEGS, [f]))
+    was = os.environ.get(ENV)
+    os.environ[ENV] = "on"
+    try:
+        assert U.on("mlb") and not U.on("nba") and not U.on("nhl"), "baseball alone"
+        for size, key, main, last in cards:
+            got = G.tickets_of("mlb", GAME, [dict(l) for l in main], size=size, extra=[], last=[dict(l) for l in last])[key]
+            both = [t for t in got if U.mixed(t, GAME)]
+            assert len(got) == 3 and both, (size, len(got))
+            assert all(t["fill"] == "mixed" for t in both), [t.get("fill") for t in got]
+        pairs = U.memo(LEGS, GAME)
+        assert pairs and all(v[:2] == (True, 0.0) for v in pairs.values()), "strangers carry no link"
+    finally:
+        os.environ.pop(ENV) if was is None else os.environ.__setitem__(ENV, was)
+
+
 def test_only_strangers_pair():
     from engine.mlb.unrelated import strangers
     k = _leg("Ace", "MIN", "strikeouts", "OVER", 5.5, .6)

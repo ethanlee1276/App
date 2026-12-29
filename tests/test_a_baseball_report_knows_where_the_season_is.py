@@ -80,7 +80,7 @@ def test_the_reports_words_come_off_the_leagues_table():
     assert set(got) == {"SF@LAD"}, "a game between two clubs still in it says nothing"
     s = got["SF@LAD"]["stakes"]
     assert (s["LAD"]["state"], s["SF"]["state"], s["LAD"]["left"]) == ("first", "out", 4), s
-    assert _said("2027-08-15", games, _rows(37, _wins())) == {}, "37 games left is not the last week"
+    assert _said("2027-09-16", games, _rows(8, _wins())) == {}, "the division is won, but eight games left is not the last week"
     assert _said("2027-09-20", games, _rows(4, _wins())[:29]) == {}, "a table short of a club proves nothing"
 
 

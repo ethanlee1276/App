@@ -52,6 +52,7 @@ def test_a_starter_still_pitching_has_no_chance_and_one_who_left_is_decided():
     out = _rows(17.5, "UNDER", ids=(1, 2))
     assert out["live_prob"] == 1.0 and out["still_in"] is False, out
     assert _rows(17.5, "OVER", ids=(1, 2))["live_prob"] == 0.0
+    assert (_rows(16.5, "OVER", ids=(1, 2))["live_prob"], _rows(16.5, "UNDER", ids=(1, 2))["live_prob"]) == (1.0, 0.0)
 
 
 def test_a_man_who_has_not_taken_the_mound_is_not_out_of_the_game():
