@@ -790,9 +790,11 @@ def test_the_first_screen_reads_a_slim_record_beside_the_full_one():
         "the slim record carries a Record-page-only section"
     # Everything else is the same, value for value: the slim copy is a
     # subset, never a second version of the numbers.
+    # (The pooled book is there without its rows: tests/test_the_first_record_is_a_small_file.py.)
     for k, v in head.items():
-        assert full.get(k) == v, f"record_head.json disagrees with record.json on {k}"
-    assert set(full) - set(head) <= set(ledger.RECORD_PAGE_ONLY)
+        mine = {x: full["pooled"].get(x) for x in v} if k == "pooled" else full.get(k)
+        assert mine == v, f"record_head.json disagrees with record.json on {k}"
+    assert set(full) - set(head) <= set(ledger.RECORD_PAGE_ONLY) | set(ledger.HEAD_ALSO_LEAVES_OUT)
     fn = _fn("loadRecordOnce", kind="async function")
     assert fn.index('"data/record_head.json"') < fn.index('"data/record.json"'), \
         "the first screen no longer asks for the slim copy first"
