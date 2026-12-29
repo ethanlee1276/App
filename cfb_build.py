@@ -2897,7 +2897,8 @@ def main() -> None:
             out["board_shelves"] = _boards.shelves("cfb", out["most_likely"])
             # THE ONE MOST LIKELY BOARD, as the NFL's (engine/likelyboard):
             # the same checks, tiers and cards on the college page.
-            from engine import likelyboard as _lb
+            from engine import likelyboard as _lb, likelyrules as _lrules
+            _lrules.remember(out, "cfb", args.out, out.get("date"))
             print(f"  {_lb.attach(out, 'cfb')}")
             # THE GAME PLAN, as the NFL's (engine/gameplan; nfl_build).
             from engine import gameplan as _gplan

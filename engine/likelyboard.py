@@ -211,6 +211,9 @@ def held_reason(r: dict, checks: dict) -> str | None:
         return r["paper_hold"]
     if r.get("idea_hold"):
         return r["idea_hold"]
+    # A RULE THE OWNER SWITCHED ON (engine/likelyrules), on a pick the main list did not make.
+    if r.get("rule_hold"):
+        return r["rule_hold"]
     # A BACK'S ROLE, MOVING (engine/roletrend, step AJD): a carries pick against a snap share that just jumped.
     if r.get("trend_hold"):
         return r["trend_hold"]
@@ -1481,6 +1484,10 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
         paper_held = _paper.stamp([pool[k] for k in order], sport, result)
     except Exception as exc:                                 # noqa: BLE001
         paper_error = f"{type(exc).__name__}: {exc}"
+    # THE RULES THAT WAIT FOR THE OWNER'S WORD (engine/likelyrules; every one off), for the picks the main list did not
+    # make: held back and graded the same way.
+    from . import likelyrules
+    rule_held = likelyrules.stamp([pool[k] for k in order], result, sport)
     # A BACK'S ROLE, MOVING (engine/roletrend, step AJD; Ethan, 29 November: "create new ideas that could help select
     # better picks"): a carries pick against a snap share that just jumped comes off as a held-back pick does, so
     # the record keeps grading it. Only where the build hands the backs' moves over (the NFL's).
@@ -1617,6 +1624,8 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
     out = {"rows": rows, "tiers": tiers, "lanes": lanes, "matchup_source": source,
            "capped": capped, "held": held, "price_trust": trust_stats, "paper_held": paper_held,
            "trend_held": trend_held}
+    if rule_held:
+        out["rule_held"] = rule_held
     if off_main:
         out["off_main"] = off_main
     if ceiling_stats.get("on") or ceiling_stats.get("error") or ceiling_stats.get("nfl_cap"):

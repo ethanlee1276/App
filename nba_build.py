@@ -2575,11 +2575,14 @@ def main() -> None:
             _ml_turn: dict = {}
             # The likely legs the −250 cap keeps off — see cfb_build.
             _ml_past_cap: list = []
+            # Tonight's box-score table, for the rule that asks it (engine/likelyrules, QB_NBA_LOOK_LIKELY, off).
+            from engine import secondlooks as _looks
             out["most_likely"] = _likely_build(
                 out.get("recommendations") or [], sport=args.league,
                 census=_ml_census, census_by_kind=_ml_kinds, cut=_ml_cut,
                 previous=_likely_prev(args.out, args.date), turnover=_ml_turn,
-                leans=_nba_leans, lean_report=_nba_lean_report, past_cap=_ml_past_cap)
+                leans=_nba_leans, lean_report=_nba_lean_report, past_cap=_ml_past_cap,
+                look=_looks.tonight(out, args.league))
             _mt = _clock.lap("most likely board", "likely board", _mt)
             out["likely_past_cap"] = _ml_past_cap
             # EVERY READ SAYS WHAT THE BOARD DID WITH IT (engine/gamescan
@@ -2681,7 +2684,8 @@ def main() -> None:
         # the same cards on every sport's page. Basketball's matchup check
         # reads the projection's measured Matchup step (engine/hoopsdvp,
         # published on each row's chain), as baseball's reads its own.
-        from engine import likelyboard as _lb
+        from engine import likelyboard as _lb, likelyrules as _lrules
+        _lrules.remember(out, args.league, args.out, args.date)
         print(f"  {_lb.attach(out, args.league)}")
         _clock.lap("most likely board", "one board", _mt)
         _clock.mark("most likely board")

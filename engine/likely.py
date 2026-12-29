@@ -3082,8 +3082,11 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
           cut: list | None = None, previous=None,
           turnover: dict | None = None, now: str | None = None,
           leans: dict | None = None, lean_report: dict | None = None,
-          past_cap: list | None = None) -> list:
+          past_cap: list | None = None, look: dict | None = None) -> list:
     """The likelihood board: every rankable market, ordered by probability.
+
+    ``look`` is tonight's box-score table (engine/secondlooks.tonight), read
+    only by a rule of engine/likelyrules that is switched on.
 
     ``past_cap`` is filled in place with the likely legs the price cap
     keeps off (`past_cap_rows`) — never rows of the board itself.
@@ -3374,6 +3377,17 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
             _refuse(funnel[r.get("kind") or "prop"]["refused"], DEAR_WORDS)
         if cut is not None:
             cut.extend(dear)
+    # …AND THE RULES THAT WAIT FOR THE OWNER'S WORD (engine/likelyrules; every one off): asked the same way.
+    from . import likelyrules
+    if likelyrules.any_on(sport):
+        ruled = [(r, likelyrules.refusal(r, sport, look)) for r in out if hold_key(r) not in held]
+        off = {id(r) for r, why in ruled if why}
+        out = [r for r in out if id(r) not in off]
+        for r, why in ruled:
+            if why:
+                _refuse(funnel[r.get("kind") or "prop"]["refused"], why)
+                if cut is not None:
+                    cut.append(r)
     out.sort(key=lambda r: -float(r["model_prob"] or 0.0))
     # TWO CAPS, ONE ORDER. Player rows keep LIMIT; game rows keep
     # GAME_LIMIT; the survivors are one list in probability order, so a

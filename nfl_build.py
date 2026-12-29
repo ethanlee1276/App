@@ -1491,6 +1491,8 @@ def main() -> None:
             _rec = _lb.record_table(_lb_ledger.connect(), "nfl")
         except Exception:                                    # noqa: BLE001
             _rec = {}
+        from engine import likelyrules as _lrules
+        _lrules.remember(result, "nfl", args.out, slate.date)
         result["likely_board"] = _lb.build(result, record=_rec, trends=snap_trends)
         if result["likely_board"].get("trend_held"):
             print(f"  Most Likely: {result['likely_board']['trend_held']} carries pick(s) held against a back's "
