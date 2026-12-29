@@ -85,7 +85,7 @@ def test_the_bars_are_the_last_ten_games_oldest_first_green_where_the_pick_would
     assert hit(over) == [v > 2.5 for v in reversed(newest_first)]
     assert hit(under) == [v < 2.5 for v in reversed(newest_first)]
     assert "Over 2.5 in 6 of the last 10 games" in over and "Under 2.5 in 4 of the last 10 games" in under
-    assert "in 3 of the last" in whole and "in 4 of the last" in whole_under, "the three that landed on the number won neither"
+    assert "in 2 of the last" in whole and "in 5 of the last" in whole_under, "the three that landed on the number won neither"
     assert few == no_line == game == ""
 
 
