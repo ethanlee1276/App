@@ -374,6 +374,7 @@
     "engine/standings.py",
     "standings_build.py",
     "tests/test_a_back_from_the_record_lands_where_you_were.py",
+    "tests/test_a_breakout_outranks_a_good_matchup.py",
     "tests/test_a_busy_moment_is_not_signed_out.py",
     "tests/test_a_clubs_letters_read_on_its_tile.py",
     "tests/test_a_game_page_goes_straight_to_our_picks.py",
