@@ -4301,12 +4301,11 @@ body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
 }
 .wind.dome path { fill: none; stroke: var(--text-mute); stroke-width: 1.2; }
 
-/* Team identity badges — §6.13. A white monogram on a filled colour chip
-   is the one shape this palette does not have. The colour survives as a
-   block; the letters go bone so they read at any tint. */
+/* Team identity badges — §6.13. The colour survives as a block. Its letters' colour is the drawing's own
+   (visuals.js idealText): the page's ink stood here, which the light look makes dark, on 117 of 145 clubs'
+   colours at under 3 to 1 (29 December 2026). */
 .team-mark rect, .team-mark circle { rx: 0; }
-.team-mark text { fill: var(--text); font-family: var(--font-mono);
-  font-weight: 500; }
+.team-mark text { font-family: var(--font-mono); font-weight: 500; }
 
 
 /* [old masthead / standing / masthead-brief — removed 2026-08-11] */

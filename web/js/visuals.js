@@ -244,10 +244,12 @@ function initials(name) {
 }
 
 // Readable text color for a given background hex.
+//: White or ink on a club's colour, whichever reads better. They read alike at a luminance of .196 (WCAG's contrast);
+//: the old test, a brightness of 150, put white on seven clubs' mid colours at 2.3 to 2.8 to 1.
 function idealText(hex) {
   const h = (hex || "#000").replace("#", "");
-  const r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
-  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#10152a" : "#ffffff";
+  const at = (i) => (parseInt(h.substr(i, 2), 16) / 255) ** 2.2;
+  return .2126 * at(0) + .7152 * at(2) + .0722 * at(4) > .196 ? "#10152a" : "#ffffff";
 }
 
 /* ---------------- Player avatar (cartoony helmet headshot) --------------- */
