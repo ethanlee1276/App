@@ -147,6 +147,56 @@ def test_the_hero_and_projection_tile_carry_the_render_details():
     assert ".ffp-proj-trend {" in css
 
 
+def test_a_positions_ranks_are_counted_once_until_a_box_score_lands():
+    """29 December 2026: each player's panel counted the whole position again, and read every season's schedule: 5.3 s
+    for one player on the live site, 1.1 s when asked again at once."""
+    import pathlib
+    from engine.sources import fetch, nflverse
+    path = _fixture()
+    asked, reads = [], []
+    was, was_load, was_dir = _db.connect, nflverse.load_schedules, fetch.CACHE_DIR
+    fetch.CACHE_DIR = pathlib.Path(tempfile.mkdtemp())
+    (fetch.CACHE_DIR / "games.csv").write_text("season")
+
+    def connect(p):
+        conn = was(p)
+        conn.set_trace_callback(asked.append)
+        return conn
+
+    def games():
+        reads.append(1)
+        return [{"season": "2025", "week": "7", "home_team": "T1", "away_team": "D2", "home_score": ""},
+                {"season": "2025", "week": "6", "home_team": "T1", "away_team": "D3", "home_score": "20"}]
+
+    _db.connect, nflverse.load_schedules = connect, games
+    try:
+        def whole():
+            n = sum("HAVING" in q or "SUM(value) AS fp" in q for q in asked)
+            asked.clear()
+            return n
+        first = ffprofile.profile("QB Hero", db_path=path)
+        n = whole()
+        assert n > 2 and len(reads) == 1, (n, reads)
+        other = ffprofile.profile("QB Peer 5", db_path=path)
+        assert whole() == 0, "the same position, counted again"
+        assert ffprofile.profile("QB Hero", db_path=path) == first and whole() == 0 and len(reads) == 1, reads
+        assert first["season_stats"][0]["rank"] == 1 and other["season_stats"][0]["rank"] == 5
+        # A box score lands: the last man now leads, and the page says so at its next opening.
+        conn = was(path)
+        _db.upsert_player_logs(conn, [dict(sport="nfl", season=2025, period="007", game_id="G57", player="QB Peer 5",
+                                           team="T5", opponent="D1", position="QB", home=1, market="pass_yds",
+                                           value=5000.0)])
+        conn.commit()
+        conn.close()
+        assert ffprofile.profile("QB Hero", db_path=path)["season_stats"][0]["rank"] == 2 and whole() == n
+        # The schedule moves: read again.
+        (fetch.CACHE_DIR / "games.csv").write_text("season,week")
+        ffprofile.profile("QB Hero", db_path=path)
+        assert len(reads) == 2, reads
+    finally:
+        _db.connect, nflverse.load_schedules, fetch.CACHE_DIR = was, was_load, was_dir
+
+
 def test_the_server_serves_it_ungated():
     src = open(os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))), "server.py"), encoding="utf-8").read()
