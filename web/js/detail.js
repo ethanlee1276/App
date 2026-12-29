@@ -2725,6 +2725,8 @@ function renderGamePage() {
 
     ${gpResultsHTML(g, [...likelies, ...shown, ...betsShown, ...shots, ...obRowsFor(g)])}
     ${gpJumpHTML([
+      // The picks first: they are inside the report, two screens under this row on a phone.
+      String(reportHTML).includes('id="gr-card"') ? ["gr-card", "Our picks"] : null,
       simOn ? ["gp-sec-sim", "Sim game"] : null,
       linesCard || notesCard ? ["gp-sec-lines", "Lines & insights"] : null,
       reportHTML ? ["gp-sec-report", "Game report"] : null,
