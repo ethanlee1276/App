@@ -1063,6 +1063,9 @@ async function renderReportPicks() {
       .concat(sgpxPosted.flatMap((e) => ["props", "props2", "tds", "tds2"].flatMap((k) => (e[k] || []).flatMap((t) => [Date.parse(t.starts_at), Date.parse(t.leaves_at)])))),
     renderReportPicks);
     if (R.newsWatch) R.newsWatch("reportpicks", news, () => rpNewsKey(byGame, sgpxPosted), renderReportPicks);
+    // The games the reader has open are opened first (app.js), so theirs are here when the page is put back in its place:
+    // opened after, theirs came a moment later and the page under the reader jumped.
+    if (typeof foldsApply === "function") foldsApply(host);
     host.querySelectorAll("[data-rpk-tix]").forEach((el) => {
       const x = byGame.get(el.dataset.rpkTix);
       if (!x || !x.tix) return;

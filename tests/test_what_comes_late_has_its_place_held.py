@@ -85,6 +85,27 @@ console.log(JSON.stringify(out));""")
     assert "rpWhenOpen(el, () => { el.innerHTML = R.gameTickets(" in page, "every folded game's parlays are drawn with the page"
 
 
+def test_a_game_the_reader_has_open_is_drawn_whole_when_the_page_is_drawn_again():
+    """As the next game starts the page is drawn again and put back in its place (js/report.js redraw). The games the
+    reader had opened were folded then, and their parlays came once the page had been put back."""
+    page = _cut(RP, "async function renderReportPicks() {")
+    then = page[page.index("  loadReport().then((R) => {"):page.rindex("}")]
+    got = _node("""
+const game = { open: false, addEventListener: () => {}, querySelector: () => ({ addEventListener: () => {} }) };
+const slot = { dataset: { rpkTix: "A@B" }, innerHTML: "", closest: () => game };
+const host = { querySelectorAll: (s) => (s === "[data-rpk-tix]" ? [slot] : []) };
+const byGame = new Map([["A@B", { tix: {} }]]), sgpxSlots = [], sgpxPosted = [], locked = false, news = "", d = { games: [] };
+const state = { sport: "nfl" }, revealChildren = () => {}, renderReportPicks = () => {}, rpNewsKey = () => "";
+const loadReport = async () => ({ gameTickets: () => "PARLAYS" });
+let memo = true; const foldsApply = (root) => { if (root === host && memo) game.open = true; };
+""" + _cut(RP, "function rpWhenOpen(el, draw) {") + """
+const go = async (m) => { memo = m; game.open = false; slot.innerHTML = "";
+""" + then + """
+  await loadReport(); await null; return slot.innerHTML; };      // where redraw() measures the page
+go(true).then(async (a) => console.log(JSON.stringify([a, await go(false)])));""")
+    assert got == ["PARLAYS", ""], (got, "an opened game's parlays wait for its own event, after the place was kept")
+
+
 def test_the_door_to_the_record_has_its_place():
     css = (ROOT / "web" / "css" / "reportpicks.css").read_text()
     assert 'class="rpk-rec wait"' in RP and "button.rpk-rec.wait:empty { display: block; min-height: 73px; }" in css

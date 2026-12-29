@@ -41,8 +41,38 @@ def test_the_loader_reloads_a_stale_page_and_says_when_a_room_failed():
     assert "rooms.delete(js)" in fn, "a failed load can be tried again"
     assert fn.index("const style") < fn.index('s.src = js;'), "the styles are asked for first"
     call = APP[APP.index("function roomCall("):APP.index("function roomFailed(")]
-    assert "window[name] !== stub" in call and "roomFailed()" in call
+    assert "window[name] !== stub" in call and "roomFailed(js)" in call
     assert 'class="room-failed empty"' in APP
+
+
+def test_what_said_a_page_could_not_load_goes_once_it_has():
+    """29 December 2026. The server stopped, a page opened and the server came back: opened again, the whole Record was
+    there under "This page could not load. Check your connection and open it again.", for the rest of the visit."""
+    import json
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        return
+    fn = APP[APP.index("function roomCall("):APP.index("function renderMemes(...a)")]
+    js = """
+      let notes = [], ok = false, drawn = 0;
+      const view = { querySelector: (s) => (s === ".room-failed" ? notes.find((n) => n.on === view) || null : null),
+        insertAdjacentHTML: (w, h) => { const m = /data-room="([^"]+)"/.exec(h);
+          const n = { on: view, room: m && m[1], remove: () => { notes = notes.filter((x) => x !== n); } }; notes.push(n); } };
+      const document = { querySelector: () => view, querySelectorAll: (q) => { const m = /data-room="([^"]+)"/.exec(q);
+        return notes.filter((n) => m && n.room === m[1]); } };
+      const window = {}, ROOM_WAIT_MS = 1e6, loadRoom = async () => ok, stub = () => {}, real = () => { drawn++; };
+      window.a = stub;
+      """ + fn + """
+      (async () => { const out = [];
+        await roomCall(stub, "a", "js/a.js", "", []); out.push(notes.length);
+        ok = true; await roomCall(stub, "b", "js/b.js", "", []); out.push(notes.length);      // another page's code: it stays
+        window.a = real; await roomCall(stub, "a", "js/a.js", "", []); out.push(notes.length, drawn);
+        console.log(JSON.stringify(out)); process.exit(0); })();"""
+    r = subprocess.run(["node", "-e", js.replace('window[name](...args)', '(window[name] || stub)(...args)')],
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert json.loads(r.stdout) == [1, 1, 0, 1], r.stdout
 
 
 def test_only_an_update_marks_the_page_stale():

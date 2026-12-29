@@ -134,7 +134,7 @@ def test_a_cold_page_shows_a_shimmer_after_a_moment_and_loses_it_when_drawn():
     assert "const cold = !(window._qbRooms && window._qbRooms.has(js));" in call
     assert "setTimeout(() => { wait = roomWait(); }, ROOM_WAIT_MS)" in call
     assert call.index("clearTimeout(timer);") < call.index("const drawn = window[name](...args)"), "gone before the page draws"
-    assert call.index("if (wait) wait.remove();") < call.index("roomFailed();"), "gone before the failure note"
+    assert call.index("if (wait) wait.remove();") < call.index("roomFailed(js);"), "gone before the failure note"
     wait = _fn("roomWait")
     assert 'document.querySelector(".view.active")' in wait and 'role="status"' in wait
     assert ".room-wait { height: min(60vh, 520px);" in CSS
