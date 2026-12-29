@@ -37,8 +37,13 @@ of our 10,000 seasons a club got in on is a chance, and a chance is not a
 clinch: only a club no way the games left can go keeps out reads 100%, and
 only one no way gets in reads 0%.
 
-OURS AND NOT OURS. The standings and the seeds if it ended today are facts
-off the schedule's results, and free. The chances, each game left at our
+WHAT CLINCHES THIS WEEK (`clinching`, 29 December 2026) is the same proof
+asked of the coming week's games: which results settle a place for a club
+whatever else happens, at most three of them to a way and three ways to a
+club. A club the search could not settle in its allowance is not named.
+
+OURS AND NOT OURS. The standings, the seeds if it ended today and what
+clinches this week are facts off the schedule's results, and free. The chances, each game left at our
 price and the games that swing the race are the model's, and paid
 (gate.PAID_KEYS_BY_FILE). Every game left is one draw at `futures.win_prob`
 on the ratings the futures board plays the season with
@@ -353,6 +358,91 @@ def seed(tb, members) -> dict:
     return out
 
 
+# --- what clinches this week ----------------------------------------------------------
+#: What a week can settle for a club, the best first, and what in its facts says it can no longer have it.
+PRIZES = (("top", ("no_top",)), ("division", ("no_division",)), ("in", ("in", "out")), ("out", ("in", "out")))
+#: The ways shown for one club, over every place it can settle.
+WAYS_SHOWN = 3
+
+
+def clinching(race, facts, rem, clubs, order) -> list:
+    """WHAT CLINCHES THIS WEEK (29 December 2026): each club the coming week's games can settle something for, and the
+    results that do it, each proved (engine/clinch `Race.week`) over every way the rest of the season can go. Facts off
+    the schedule and the rules, not our chances: every reader gets them.
+
+    A row for each club and place, the clubs in ``order``: {"team", "prize": "top", "division", "in" or "out", "ways":
+    [{"all": [results it needs], "any": [results it needs one of]}]}, the ways to a lower place left out where they give
+    a better one, and those that differ only in which club loses said as one ("a win and a loss by the Browns or the
+    Patriots"). A result is {"team", "win", "opp", "date"}: the one of the two clubs the race for that place is about,
+    since a reader watches the Browns lose, not the Colts win; "vs" where it is about both. {"tie": False} is a game that
+    may go either way but not end level. "more" counts ways left out."""
+    week = min((g["week"] for _h, _a, _p, g in rem if g["week"]), default=None)
+    ix = [k for k, x in enumerate(rem) if x[3]["week"] == week]
+    got = race.week(facts, ix) if ix else {}
+    teams, conf, div = [t for t, _c, _d in clubs], [c for _t, c, _d in clubs], [(c, d) for _t, c, d in clubs]
+    at = {i: n for n, i in enumerate(order)}
+    shut = dict(PRIZES)
+
+    def after(j, i, prize):
+        """2: club ``j`` is still after the place ``i`` is; 1: it is not, but is of the same conference; else 0."""
+        if conf[j] != conf[i]:
+            return 0
+        return 1 if (prize == "division" and div[j] != div[i]) or any(facts[j][x] for x in shut[prize]) else 2
+
+    def result(x, i, prize):
+        k, r = x
+        h, a, _p, g = rem[k]
+        if r == "x":
+            return {"team": teams[a], "opp": teams[h], "tie": False, "date": g["date"]}
+        won, lost = (h, a) if r == "h" else (a, h)
+        if i in (won, lost):
+            who, other = i, lost if i == won else won
+            both = after(other, i, prize) == 2
+        else:
+            who, other = (won, lost) if after(won, i, prize) >= after(lost, i, prize) else (lost, won)
+            both = after(who, i, prize) == after(other, i, prize)
+        return {"team": teams[who], "win": who == won, "opp": teams[other], "date": g["date"], **({"vs": True} if both else {})}
+
+    def said(i, prize, better):
+        """The ways to one place that give no ``better`` one, shortest first, as they are said."""
+        ways = [frozenset(w.items()) for w in got[i, prize] if w not in better]
+        # Ties are not counted in the words, so a way that is only longer to be safe from one is not a way of its own.
+        bare = {w: frozenset(x for x in w if x[1] != "x") for w in ways}
+        ways = [w for w in ways if not any(bare[v] < bare[w] for v in ways)]
+        name = {x: result(x, i, prize) for w in ways for x in w}
+        own = {x for x in name if i in rem[x[0]][:2]}
+        spot = lambda x: (x not in own, x[1] == "x", at[teams.index(name[x]["team"])], x)            # noqa: E731
+        one = {x: name[x]["win"] for x in name if x[1] != "x" and x not in own and not name[x].get("vs")}
+        ways.sort(key=lambda w: (len(bare[w]), sorted(spot(x) for x in w)))
+        out = []
+        while ways:
+            need, any_ = ways[0], []
+            for x in ways[0]:
+                rest = ways[0] - {x}
+                like = [y for w in ways if rest < w and len(w) == len(ways[0]) for y in w - rest if x in one and one.get(y) == one[x]]
+                if len(like) > max(1, len(any_)):
+                    need, any_ = rest, like
+            ways = [w for w in ways if w != need and w - need not in [{y} for y in any_]]
+            out.append({"all": [name[x] for x in sorted(need, key=spot)], "any": [name[x] for x in sorted(any_, key=spot)]})
+        return out
+
+    out = []
+    for i in order:
+        rows, better = [], []
+        for prize, _shut in PRIZES:
+            if got.get((i, prize)):
+                rows.append([prize, said(i, prize, better), 0])
+                better += got[i, prize]
+        # The first way to each place, then the second, until there are as many as are shown.
+        for n in range(WAYS_SHOWN):
+            for row in rows:
+                if len(row[1]) > n and sum(r[2] for r in rows) < WAYS_SHOWN:
+                    row[2] = n + 1
+        out += [{"team": teams[i], "prize": prize, "ways": ways[:n], **({"more": len(ways) - n} if len(ways) > n else {})}
+                for prize, ways, n in rows if n]
+    return out
+
+
 def _bracket(seeds, net, rng):
     """One conference's playoffs: its champion."""
     s = {k + 1: t for k, t in enumerate(seeds)}
@@ -370,10 +460,11 @@ def _bracket(seeds, net, rng):
 
 
 def build(rows: list, ratings: dict, today: str, season: int | None = None,
-          sims: int = SIMS, seed_=None) -> dict:
-    """The race: the seeds if it ended today, the standings, every club's
-    chances, its games left at our price, and the coming week's games that
-    move the field most."""
+          sims: int = SIMS, seed_=None, clinch: dict | None = None) -> dict:
+    """The race: the seeds if it ended today, the standings, what the coming
+    week can settle, every club's chances, its games left at our price, and
+    the coming week's games that move the field most. ``clinch`` is what the
+    week can settle where it is already proved off these same results."""
     rng = random.Random(seed_)
     season = int(season if season is not None else today[:4])
     clubs = league()
@@ -545,6 +636,9 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
                 "conf": base.record(i, "c"), "pf": int(base.pf[i]), "pa": int(base.pa[i]),
             } for i in divs[d]]
 
+    if clinch is None:
+        clinch = {"week": week, "rows": clinching(race, facts, rem, clubs, [i for c in CONFERENCES for i in now[c][0] + now[c][2]])}
+
     rows_out = sorted(({"team": t, "conference": conf[i], "division": div[i], "record": base.record(i)}
                        for i, t in enumerate(teams)),
                       key=lambda r: (-chances[r["team"]]["playoffs"], r["team"]))
@@ -555,6 +649,7 @@ def build(rows: list, ratings: dict, today: str, season: int | None = None,
         "standings": standings,
         "teams": rows_out,
         "settled": {t: {k: v for k, v in facts[i].items() if v} for i, t in enumerate(teams)},
+        "clinch": clinch,
         "games_played": len(played),
         "games_left": len(rem),
         "tiebreakers": ("win percentage, then the league's own steps: head-to-head, division record (in a "
@@ -601,7 +696,12 @@ def publish(day: _dt.date, out_path: str = "web/data/nfl_race.json") -> str:
         return (f"NFL playoff race: no score, game left or rating has moved since "
                 f"{str(held['generated_at'])[:16].replace('T', ' ')} — kept "
                 f"({int(held.get('sims') or SIMS):,} seasons)")
-    out = build(rows, ratings, day.isoformat(), season=season)
+    # What clinches this week is a proof off the results alone: a new day or a moved rating keeps it.
+    proved = racecache.key("nfl clinch", season, [(g["week"], g["home"], g["away"], g["home_score"] - g["away_score"]) for g in played],
+                           left, racecache.source_of(__file__), racecache.source_of(CL.__file__))
+    last = racecache.last(p).get("clinch") or {}
+    out = build(rows, ratings, day.isoformat(), season=season, clinch=last if last.get("key") == proved else None)
+    out["clinch"]["key"] = proved
     out["prior_share"] = prior_share
     out["inputs"] = inputs
     out["generated_at"] = _dt.datetime.now().isoformat(timespec="seconds")

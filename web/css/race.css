@@ -203,6 +203,29 @@ i.rc-bk-seed { font-style: normal; }
   .rc-bd-t > .team-mark-wrap { transform: none; }
 }
 
+/* WHAT CLINCHES THIS WEEK (rcNflClinchHTML): a club to a row on its own colour, a plain sentence to a place, the place in
+   the colour it wears on the rest of the page and each club in it by its mark. */
+.rc-cls { display: grid; gap: 12px; }
+.rc-cls > .rc-card { margin-bottom: 0; }
+@container (min-width: 700px) { .rc-cls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.rc-cl-l { display: grid; gap: 2px; margin: 0; padding: 6px; list-style: none; }
+.rc-cl-l > li {
+  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--text)) 20%, transparent), color-mix(in oklab, var(--c, var(--text)) 4%, transparent) 60%);
+  display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 11px; align-items: center; padding: 8px 10px; border-radius: 4px; background: var(--rc-tile); }
+.rc-cl-l > li:first-child { border-radius: var(--radius-sm) var(--radius-sm) 4px 4px; }
+.rc-cl-l > li:last-child { border-radius: 4px 4px var(--radius-sm) var(--radius-sm); }
+.rc-cl-m { display: block; width: 34px; height: 34px; padding: 0; border: none; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.rc-cl-m:disabled { cursor: default; }
+.rc-cl-l p { margin: 0; color: var(--text-dim); font-size: var(--fs-md); line-height: var(--lh-snug); }
+.rc-cl-l p + p { margin-top: 3px; }
+.rc-cl-l b { color: var(--text); }
+.rc-cl-l em { font-style: normal; font-weight: 700; }
+.rc-cl-won { color: var(--brand); }
+.rc-cl-in { color: var(--good); }
+.rc-cl-out { color: var(--bad); }
+.rc-cl-t { color: var(--text); white-space: nowrap; }
+.rc-cl-t > .team-mark-wrap { margin-right: 3px; vertical-align: -3px; }
+
 /* A BRACKET, DRAWN AS ONE (race.js rcBkRoundsHTML; BRACKET1, 2026-11-17; Ethan: "the playoff page should be
    layed out as a bracket and not this chart"). The rounds left to right; every column as tall as the first,
    each group of games sharing it equally, so a game sits level with the middle of the two that feed it. The

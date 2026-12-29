@@ -41,6 +41,17 @@ CHAMPS = 4              # the division winners' seeds
 NODES = 1_500
 FAR = 48
 RACE_NODES = 12_000
+#: WHAT CLINCHES THIS WEEK (`Race.week`): the results one way may ask for, and how far it may look, in nodes: one
+#: search, one question (every one with the small allowance, then those still open with the large one), and all of them
+#: together. Seeding a conference costs a search about TOLL steps. Looked for once a club has less than a quarter of its
+#: games left; with more than FAR left, only as far as the small allowance goes. Measured over 2019 to 2025 with one, two
+#: and three weeks left, and since 2021 with four: 166 of 166 questions answered, 314 of 328, 467 of 517 and 415 of 476,
+#: in 10 seconds at the most.
+WAY = 3
+TOLL = 12
+WAY_NODES = 30_000
+ASK_NODES = (15_000, 100_000)
+WEEK_NODES = 600_000
 #: What a chance that is not settled is held to: the page prints these as ">99%" and "<1%".
 NEAR = 0.999
 FAINT = 0.001
@@ -77,16 +88,21 @@ class Race:
         for (c, _d), ids in members.items():
             self.conf.setdefault(c, []).extend(ids)
         self.memo: dict = {}
+        self.case: dict = {}
+        self.toll = 1               # what seeding a conference costs a search, in nodes
         self.spent = 0
 
     # -- the question ------------------------------------------------------------------
     def can(self, team: int, seed: int, worse: bool, fixed: dict | None = None):
         """Can ``team`` still finish at ``seed`` or lower down (``worse``), or at ``seed`` or higher up (not worse)?
         True, False (proved it cannot), or None (the search ran out). ``fixed`` pins games of ``left`` by index to
-        "h", "a" or "t"."""
+        "h", "a" or "t", or to "x": either side, but no tie."""
         key = (team, seed, worse, tuple(sorted((fixed or {}).items())))
         if key not in self.memo:
-            self.memo[key] = self._search(team, seed, worse, dict(fixed or {}))
+            room = min(NODES if len(self.left) <= FAR else NODES // 4, max(NODES // 15, RACE_NODES - self.spent))
+            budget = [room]
+            self.memo[key] = self._search(team, seed, worse, dict(fixed or {}), budget)
+            self.spent += room - max(0, budget[0])
         return self.memo[key]
 
     def facts(self, seen: list) -> list:
@@ -116,8 +132,94 @@ class Race:
         return {"in": inside, "division": division, "top": top, "out": out, "no_division": no_division,
                 "no_top": no_top, "seed": seed}
 
+    # -- what settles it this week ----------------------------------------------------
+    def week(self, facts: list, ix) -> dict:
+        """WHAT CAN BE SETTLED BY THE GAMES IN ``ix`` (indexes of ``left``: the coming week's), and by which results:
+        {(club, "top", "division", "in" or "out"): `ways`}, for every place ``facts`` (`settled`, a club each) leaves
+        open. A question the search could not settle is not in it: the page says nothing of that club rather than
+        guess."""
+        if max(self.rest) * 4 >= max(self.games):
+            return {}
+        # A way the season can go that keeps a club out also costs it its division and the top seed: ``held`` are the
+        # questions whose cases answer this one too.
+        asks = (("in", "out", OUT, True, ()), ("division", "no_division", CHAMPS + 1, True, ("in",)),
+                ("top", "no_top", 2, True, ("in", "division")), ("out", "in", OUT - 1, False, ()))
+        got, left, ix, cases = {}, WEEK_NODES, frozenset(ix), {}
+        self.toll = TOLL
+        for room in ASK_NODES[:1 if len(self.left) > FAR else 2]:
+            for i in range(self.n):
+                for name, shut, seed, worse, held in asks:
+                    if (i, name) in got or facts[i][name] or facts[i][shut] or left < ASK_NODES[0]:
+                        continue
+                    known = [c for x in (*held, name) for c in cases.get((i, x), ())]
+                    purse, n = [min(room, left)], len(known)
+                    left -= purse[0]
+                    ways = self.ways(i, seed, worse, ix, purse, known)
+                    left += max(0, purse[0])
+                    cases.setdefault((i, name), []).extend(known[n:])
+                    # [{}]: settled already, further in than `facts` had the allowance to see. Nothing has to happen.
+                    if ways is not None:
+                        got[i, name] = [w for w in ways if w]
+        self.toll = 1
+        return got
+
+    def ways(self, team: int, seed: int, worse: bool, week, purse: list, cases: list | None = None):
+        """THE LEAST RESULTS OF THE GAMES IN ``week`` THAT SETTLE IT: with them in, ``team`` cannot finish at ``seed`` or
+        lower down (``worse``), or at ``seed`` or higher up, whatever every other game left does, ties included. A list
+        of {game: "h", "a" or "x"}, fewest results first, each of WAY results at most ("x", no tie in that game, is no
+        result, and a way holds one of those at most); empty when no such results do it; None when ``purse`` (nodes, a
+        list of one number) runs out first, since half a list would read as the whole of it.
+
+        FROM THE CASES AGAINST IT. Where some results do not settle it the search has a case: a way the season can go in
+        which it fails. Every set of results that does settle it has to turn over at least one of that case's, so only
+        those are tried next, and ``cases``, kept, answers most of them without a search. What holds for a set of
+        results holds for any larger one, so the shortest are asked first and nothing longer is kept."""
+        cases = cases if cases is not None else []
+        found: list = []
+        queue, been = {(0, 0): [()]}, {()}
+
+        def covers(way, by):
+            """Every result ``way`` asks for is one ``by`` gives."""
+            return all(by.get(k) == r or (r == "x" and k in by) for k, r in way.items())
+
+        def fits(case, way):
+            """The case can still happen with the results of ``way`` in."""
+            return all(case.get(k) != "t" if r == "x" else case.get(k, r) == r for k, r in way.items())
+        for size in range(WAY + 1):
+            for level in (0, 1):
+                for key in queue.pop((size, level), []):
+                    way = dict(key)
+                    if any(covers(f, way) for f in found):
+                        continue
+                    case = next((c for c in cases if fits(c, way)), None)
+                    if case is None:
+                        room = min(WAY_NODES, purse[0])
+                        budget = [room]
+                        got = self._search(team, seed, worse, way, budget)
+                        purse[0] -= room - max(0, budget[0])
+                        if got is None:
+                            return None
+                        if not got:
+                            found.append(way)
+                            continue
+                        case = self.case
+                        cases.append(case)
+                    for k, r in case.items():
+                        if k not in week or way.get(k) == r:
+                            continue
+                        for new in ("h", "a", "x") if r == "t" else ("a" if r == "h" else "h",):
+                            more = {**way, k: new}
+                            ties = sum(1 for v in more.values() if v == "x")
+                            at, key2 = (len(more) - ties, ties), tuple(sorted(more.items()))
+                            if at[0] <= WAY and ties <= 1 and key2 not in been:
+                                been.add(key2)
+                                queue.setdefault(at, []).append(key2)
+        return found
+
     # -- the search --------------------------------------------------------------------
-    def _search(self, team, seed, worse, fixed):
+    def _search(self, team, seed, worse, fixed, budget):
+        """The answer to one question, out of ``budget`` (a list of one number). Where it is True, ``self.case`` is a way
+        it can happen: {game: result} for the games that had to be set to know."""
         pts, rest = list(self.pts), list(self.rest)
         out: dict = {}
 
@@ -138,15 +240,14 @@ class Race:
             pts[a] -= 2 if r == "a" else 1 if r == "t" else 0
 
         for k, r in fixed.items():
-            put(k, r)
+            if r != "x":
+                put(k, r)
         for k, (h, a) in enumerate(self.left):
             if k not in out and team in (h, a):
                 put(k, ("a" if h == team else "h") if worse else ("h" if h == team else "a"))
         mine = pts[team] / (2.0 * self.games[team]) if self.games[team] else 0.0
         div = self.base.div
         rivals = [i for i in self.conf[self.base.conf[team]] if i != team]
-        room = min(NODES if len(self.left) <= FAR else NODES // 4, max(NODES // 15, RACE_NODES - self.spent))
-        budget = [room]
 
         def span():
             """(best, worst) place the records alone still allow, and the clubs that can still finish level."""
@@ -170,16 +271,11 @@ class Race:
             if budget[0] < 0:
                 return None
             best, worst, open_ = span()
-            if worse:
-                if worst < seed:
-                    return False
-                if best >= seed:
-                    return True
-            else:
-                if best > seed:
-                    return False
-                if worst <= seed:
-                    return True
+            if (worst < seed) if worse else (best > seed):
+                return False
+            if (best >= seed) if worse else (worst <= seed):
+                self.case = dict(out)
+                return True
             live = set(open_)
             pick, both = None, -1
             for k, (h, a) in enumerate(self.left):
@@ -191,13 +287,18 @@ class Race:
                     if m == 2:
                         break
             if pick is None:
-                return self._leaf(team, seed, worse, out, pts, rest, budget)
+                got = self._leaf(team, seed, worse, out, pts, rest, budget)
+                if got:
+                    self.case = dict(out)
+                return got
             h, a = self.left[pick]
             # The result that helps what is being looked for goes first: the open club up when a miss is looked for.
             up = "h" if (h in live and (a not in live or pts[h] >= pts[a])) else "a"
             down = "a" if up == "h" else "h"
             unknown = False
             for r in ((up, down, "t") if worse else (down, up, "t")):
+                if r == "t" and fixed.get(pick) == "x":
+                    continue
                 put(pick, r)
                 got = walk()
                 take(pick)
@@ -209,9 +310,7 @@ class Race:
                         break
             return None if unknown else False
 
-        got = walk()
-        self.spent += room - max(0, budget[0])
-        return got
+        return walk()
 
     def _leaf(self, team, seed, worse, out, pts, rest, budget):
         """Every game that could matter to it is played: seed the conference by the league's steps, once for every way
@@ -225,7 +324,21 @@ class Race:
             else:
                 tb.win(h, a) if r == "h" else tb.win(a, h)
         todo = [g for k, g in enumerate(self.left) if k not in out]
+        gaps: dict = {}
         picks: list = []
+
+        def share(src, i):
+            """The part of ``i``'s strength each club's points are."""
+            n = 2.0 * sum(src.get((i, j), 0) * self.games[j] for j in range(self.n)) or 1.0
+            return [src.get((i, j), 0) / n for j in range(self.n)]
+
+        def most(src, i, j):
+            """The most ``i`` can still end ahead of ``j`` by."""
+            if (id(src), i, j) not in gaps:
+                d = [x - y for x, y in zip(share(src, i), share(src, j))]
+                gaps[id(src), i, j] = (sum(x * p for x, p in zip(d, pts))
+                                       + sum(2 * max(d[h], d[a]) for h, a in todo))
+            return gaps[id(src), i, j]
 
         def level(pool):
             """The clubs of ``pool`` that go on: by strength of victory, then of schedule, where no result still to
@@ -235,16 +348,7 @@ class Race:
             game between a club one of them beat and a club the other beat could be won by both: with a week of 2024 left
             the Rams, whom the league had crowned that Sunday, still read as racing Seattle."""
             for src in (tb.beat, tb.met):
-                share = {}
-                for i in pool:
-                    n = 2.0 * sum(src.get((i, j), 0) * self.games[j] for j in range(self.n)) or 1.0
-                    share[i] = [src.get((i, j), 0) / n for j in range(self.n)]
-
-                def most(i, j):
-                    """The most ``i`` can still end ahead of ``j`` by."""
-                    d = [x - y for x, y in zip(share[i], share[j])]
-                    return sum(x * p for x, p in zip(d, pts)) + sum(2 * max(d[h], d[a]) for h, a in todo)
-                gap = {(i, j): most(i, j) for i in pool for j in pool if i != j}
+                gap = {(i, j): most(src, i, j) for i in pool for j in pool if i != j}
                 may = [i for i in pool if all(gap[i, j] >= -1e-9 for j in pool if j != i)]
                 settled = all(abs(gap[i, j] + gap[j, i]) < 1e-9 for i, j in gap)
                 if len(may) == 1 or (settled and len(may) < len(pool)):
@@ -259,7 +363,7 @@ class Race:
 
         tb.level = level
         while True:
-            budget[0] -= 1
+            budget[0] -= self.toll
             if budget[0] < 0:
                 return None
             asked: list = []

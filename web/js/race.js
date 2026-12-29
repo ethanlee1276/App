@@ -603,6 +603,64 @@ function rcNflSeedsHTML(d) {
     ${hunt}`;
 }
 
+/* WHAT CLINCHES THIS WEEK (29 December 2026): for each club the coming week can settle a place for, the results that
+   do it, a plain sentence to a place ("The Broncos take the AFC West with a win, or a Chiefs loss"). The engine proves
+   each one over every way the rest of the season can go (nflrace.clinching), so they are facts and every reader gets
+   them; a club it could not settle is not named. */
+const RC_PRIZE = {
+  top: (r) => `<em class="rc-cl-won">take the ${escapeHtml(r.conference || "")}’s top seed</em>`,
+  division: (r) => `<em class="rc-cl-won">take the ${escapeHtml(r.division || "division")}</em>`,
+  in: () => `<em class="rc-cl-in">are in</em>`,
+  out: () => `<em class="rc-cl-out">are out</em>`,
+};
+/* "a", "a and b", "a, b and c". */
+function rcListed(xs, word) {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${word} ${xs[xs.length - 1]}`;
+}
+/* One way to it, as its pieces: the club's own game, then the others that have to be lost and won. */
+function rcWayBits(w, me) {
+  const club = (t) => `<span class="rc-cl-t">${teamMarkIn("nfl", t, 16)}${escapeHtml(rcNflName(t))}</span>`;
+  const an = (t) => `${/^[AEIOU]/.test(rcNflName(t)) ? "an" : "a"} ${club(t)}`;
+  const the = (rs, word) => rcListed(rs.map((r) => `the ${club(r.team)}`), word);
+  const all = (w.all || []).filter((r) => r.tie !== false), others = all.filter((r) => r.team !== me);
+  const bits = all.filter((r) => r.team === me).map((r) => `a ${r.win ? "win" : "loss"}${
+    r.vs ? ` ${r.win ? "over" : "to"} the ${club(r.opp)}` : ""}`);
+  [false, true].forEach((win) => {
+    const some = others.filter((r) => r.win === win && !r.vs);
+    if (some.length === 1) bits.push(`${an(some[0].team)} ${win ? "win" : "loss"}`);
+    else if (some.length) bits.push(`${win ? "wins" : "losses"} by ${the(some, "and")}`);
+  });
+  others.filter((r) => r.vs).forEach((r) => bits.push(`${an(r.team)} ${r.win ? "win over" : "loss to"} the ${club(r.opp)}`));
+  if ((w.any || []).length) bits.push(`a ${w.any[0].win ? "win" : "loss"} by ${the(w.any, "or")}`);
+  const level = (w.all || []).filter((r) => r.tie === false).map((r) => ` (if ${club(r.team)} at ${club(r.opp)} is not a tie)`);
+  return [rcListed(bits, "and") + level.join(""), bits.length < 2 && !level.length];
+}
+function rcNflClinchHTML(d) {
+  const rows = ((d.clinch || {}).rows || []).filter((r) => (r.ways || []).length && RC_PRIZE[r.prize]);
+  if (!rows.length) return "";
+  const of = {};
+  (d.teams || []).forEach((r) => { of[r.team] = r; });
+  const said = (r, first) => {
+    const ways = r.ways.map((w) => rcWayBits(w, r.team));
+    // Single results read as a list; a way of more than one result keeps its own "or".
+    const short = ways.every(([, one]) => one), last = ways.length - 1;
+    return `<p>${first ? `<b>The ${escapeHtml(rcNflName(r.team))}</b>` : "They"} ${RC_PRIZE[r.prize](of[r.team] || {})} with ${
+      ways.map(([x], i) => (i && (!short || i === last) ? `or ${x}` : x)).join(", ")}.</p>`;
+  };
+  const confs = RC_NFL_CONFS.map((c) => {
+    const mine = rows.filter((r) => (of[r.team] || {}).conference === c), teams = [...new Set(mine.map((r) => r.team))];
+    return teams.length ? `<section class="rc-card rc-flush rc-cl" aria-label="What clinches this week in the ${c}"><div class="rc-conf-h">${c}</div>
+      <ul class="rc-cl-l">${teams.map((t) => `<li style="${rcTone(t)}"><button type="button" class="rc-cl-m" data-rc-go="${escapeHtml(t)}" title="${
+        escapeHtml(rcNflName(t))}">${teamMarkIn("nfl", t, 34)}</button><div>${
+        mine.filter((r) => r.team === t).map((r, i) => said(r, !i)).join("")}</div></li>`).join("")}</ul></section>` : "";
+  }).join("");
+  return `<div class="section-title">What clinches this week
+      <span class="sub">— week ${escapeHtml(String((d.clinch || {}).week || ""))}’s results that settle a place, whatever else happens.</span></div>
+    <div class="rc-cq"><div class="rc-cls">${confs}</div></div>
+    <p class="rc-note">Each is proved over every way the rest of the season can go. Ties are not counted${
+      rows.some((r) => r.more) ? ", and a club with more ways than fit is shown its shortest" : ""}.</p>`;
+}
+
 /* A CLUB'S CHANCE AT EACH SEED (2026-12-28): seven cells, 1 to 7, each as bright as its chance; seeds 1 to 4 are
    the division winners' and 5 to 7 the wild cards', so one strip says the division, the bye and the place at once.
    The numbers are printed where a cell has room for them, and read out in full. */
@@ -727,6 +785,7 @@ function nflHTML(d) {
     ${rcNflMineHTML(d)}
     ${rcNflBoardHTML(d)}
     ${rcNflSeedsHTML(d)}
+    ${rcNflClinchHTML(d)}
     ${locked ? memberLockHTML("Our chances are for members",
       "Every club’s chance to make the playoffs, win its division, take the 1 seed and win the Super Bowl — each game it has left at our price, and the week’s games that swing the field.")
       : `<div class="section-title">The race
