@@ -529,6 +529,8 @@ NIGHTLY_DBS = ("accounts", "ledger", "zeno", "history")
 NIGHTLY_DIRS = (Path("/var/backups/qellys"),)
 #: A nightly copy of the accounts or the journal older than this needs the owner.
 NIGHTLY_LATE_H = 36
+#: The newest copy of the odds history (whole, or the tables that cannot be fetched again) older than this.
+HISTORY_LATE_D = 8
 #: And a weekly zip (engine/maintenance) older than this.
 WEEKLY_LATE_D = 9
 
@@ -562,7 +564,9 @@ def backups(now: float | None = None, nightly: Path | None = None, weekly: Path 
     if out["found"]:
         for name in NIGHTLY_DBS:
             got = []
-            for f in d.glob(f"{name}-*.db.gz"):
+            # History is copied whole, or, when the disk cannot hold that, as
+            # the tables that cannot be fetched again (deploy/historykeep.py).
+            for f in (*d.glob(f"{name}-*.db.gz"), *d.glob(f"{name}-keep-*.jsonl.gz")):
                 try:
                     st = f.stat()
                 except OSError:
@@ -571,6 +575,9 @@ def backups(now: float | None = None, nightly: Path | None = None, weekly: Path 
             if got:
                 m, size = max(got)
                 out["dbs"][name] = {"age_h": round((t - m) / 3600, 1), "mb": round(size / 1e6, 1), "kept": len(got)}
+        # A history file here and no copy of it anywhere: never backed up.
+        if "history" not in out["dbs"] and out["dbs"] and (ROOT / "data" / "history.db").exists():
+            out["no_history"] = True
         try:
             run = json.loads((d / "last_run.json").read_text(encoding="utf-8"))
             out["run"] = {"age_h": round((t - float(run["at"])) / 3600, 1), "offsite": str(run.get("offsite") or "")}

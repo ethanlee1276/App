@@ -20,6 +20,7 @@ puts the same list at its top under "Needs you":
             own record (engine/bugscan.record_server)
   backup    the newest nightly copy of the accounts or the journal is
             ownerdesk.NIGHTLY_LATE_H hours old (deploy/backup.sh, 4am)
+  history   no copy of the odds history in ownerdesk.HISTORY_LATE_D days
   offsite   last night's run made its copy but not the offsite one
   weekly-zip  no weekly zip of the small files in ownerdesk.WEEKLY_LATE_D days
   signins   ownerdesk.SPRAY_HOUR failed sign-ins in the last hour
@@ -173,6 +174,12 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
         out.append({"key": "backup", "title": f"The nightly backup is {_hours(max(late) * 3600)} hours old",
                     "body": "The newest copy of the accounts or the bet journal. deploy/backup.sh runs at 4am "
                             "from root's cron; the desk has each database's age."})
+    hist = (b.get("dbs") or {}).get("history") or {}
+    if b.get("no_history") or float(hist.get("age_h") or 0) >= OD.HISTORY_LATE_D * 24:
+        out.append({"key": "history", "title": ("The odds history has no backup" if b.get("no_history") else
+                                                f"The odds history was last backed up {int(float(hist['age_h']) // 24)} days ago"),
+                    "body": "Every sportsbook price we stored is in it, and none can be bought again. deploy/backup.sh "
+                            "packs it nightly when the disk has room; its log says why it did not."})
     run = b.get("run") or {}
     try:
         recent = float(run.get("age_h")) < 30

@@ -19,6 +19,14 @@
 #                  bought or caught once and are gone with the disk. Fewer
 #                  copies kept (QB_BACKUP_KEEP_HISTORY, default 3), and
 #                  QB_BACKUP_HISTORY=0 turns it off on a disk too small.
+#                  WHEN IT IS TOO BIG FOR THE DISK (every night by December
+#                  2026: 11.8 GB, 9.4 GB free) the four tables that cannot
+#                  be fetched again are packed instead, straight into
+#                  history-keep-<stamp>.jsonl.gz (deploy/historykeep.py).
+#   witness.db, crowd.db, memeledger.db, kalshi_trades.db, analytics.db —
+#                  BACKED UP nightly since 29 December 2026 (witness.db holds
+#                  the outside proof that each pick was written down before
+#                  its game). The last four keep as few copies as history.
 #   the evidence files — the free line history (every close the site has
 #                  graded CLV against), the odds budget, the feed state and
 #                  the daily chain heads (engine/ledger.record_heads), as
@@ -45,6 +53,11 @@ KEEP="${QB_BACKUP_KEEP:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DBS=("data/accounts.db" "data/ledger.db" "data/zeno.db")
 if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then DBS+=("data/history.db"); fi
+# The small stores nothing else keeps; not at every deploy, like history.
+FEW=("crowd" "memeledger" "kalshi_trades" "analytics")
+if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then
+  DBS+=("data/witness.db"); for _n in "${FEW[@]}"; do DBS+=("data/${_n}.db"); done; unset _n
+fi
 FILES=("data/cache/line_history.jsonl" "data/cache/odds_budget.json"
        "data/forecast_heads.jsonl" "data/feedstate")
 
@@ -341,6 +354,23 @@ if [[ "${1:-}" == "--check" ]]; then
     if [[ -z "$newest" && ! -f "$ROOT/$db" ]]; then
       echo "skip (never here): $db"; continue
     fi
+    # HISTORY MAY BE THE PACKED TABLES INSTEAD of a whole copy: the newer of
+    # the two is what stands for it, and eight days old is too old for either.
+    if [[ "$name" == "history" ]]; then
+      packed="$(ls -1t "$DEST"/history-keep-*.jsonl.gz 2>/dev/null | head -1 || true)"
+      best="$newest"
+      if [[ -n "$packed" && ( -z "$newest" || "$packed" -nt "$newest" ) ]]; then best="$packed"; fi
+      if [[ -n "$best" ]]; then
+        age="$(( ($(date +%s) - $(stat -c %Y "$best" 2>/dev/null || stat -f %m "$best")) / 3600 ))"
+        if [[ "$age" -gt 192 ]]; then echo "STALE: the newest copy of history is ${age}h old"; fail=1; fi
+      fi
+      if [[ -n "$packed" && "$best" == "$packed" ]]; then
+        if python3 "$ROOT/deploy/historykeep.py" check "$packed" "$ROOT/$db"; then
+          echo "ok: history, the tables that cannot be fetched again  (${age}h old, $(basename "$packed"))"
+        else echo "CORRUPT OR EMPTY: $packed"; fail=1; fi
+        continue
+      fi
+    fi
     if [[ -z "$newest" ]]; then
       echo "MISSING: no backup of $name"; fail=1; continue
     fi
@@ -471,6 +501,32 @@ PYCHECK
   exit "$fail"
 fi
 
+# The tables of history.db that cannot be fetched again, when the whole file
+# does not fit. It needs only its packed size: twice the last one's, and never
+# less than PACK_ROOM_MB, must be free. A failure is said and stops nothing.
+PACK_ROOM_MB="${QB_BACKUP_PACK_ROOM_MB:-2048}"
+pack_history() {
+  local out="$DEST/history-keep-${STAMP}.jsonl.gz" last free_mb want
+  last="$(ls -1t "$DEST"/history-keep-*.jsonl.gz 2>/dev/null | head -1 || true)"
+  want="$PACK_ROOM_MB"
+  if [[ -n "$last" ]]; then
+    last=$(( $(stat -c %s "$last" 2>/dev/null || stat -f %z "$last") * 2 / 1048576 ))
+    [[ "$last" -gt "$want" ]] && want="$last"
+  fi
+  free_mb=$(df -Pm "$DEST" | awk 'NR==2 {print $4}')
+  if [[ "${free_mb:-0}" -lt "$want" ]]; then
+    echo "SKIPPED: the tables of history.db that cannot be fetched again need ${want} MB free and there are ${free_mb} MB"
+    return 0
+  fi
+  rm -f "$DEST"/history-keep-*.partial 2>/dev/null || true    # a killed run's
+  if nice -n 19 python3 "$ROOT/deploy/historykeep.py" save "$ROOT/data/history.db" "$out"; then
+    echo "backed up: the tables of history.db that cannot be fetched again -> $out ($(du -h "$out" | cut -f1))"
+    ls -1t "$DEST"/history-keep-*.jsonl.gz 2>/dev/null | tail -n "+$((KEEP_BIG + 1))" | xargs -r rm -f || true
+  else
+    echo "FAILED: the tables of history.db that cannot be fetched again were not packed"
+  fi
+}
+
 for db in "${DBS[@]}"; do
   [[ -f "$ROOT/$db" ]] || { echo "skip (absent): $db"; continue; }
   name="$(basename "$db" .db)"
@@ -490,6 +546,7 @@ for db in "${DBS[@]}"; do
     if [[ "${free_mb:-0}" -lt $(( size_mb * 3 / 2 )) ]] || \
        [[ $(( ${free_mb:-0} - size_mb * 3 / 2 )) -lt $(( ${total_mb:-0} * FLOOR_PCT / 100 )) ]]; then
       echo "SKIPPED: $db is ${size_mb} MB and only ${free_mb} MB is free — the disk must keep ${FLOOR_PCT}% free after a backup; free some space first"
+      [[ "$name" == "history" ]] && pack_history
       continue
     fi
     echo "backing up $db (${size_mb} MB — this takes a few minutes, nothing prints until it is done)"
@@ -527,7 +584,7 @@ done
 # Keep the last N of each, drop the rest.
 for db in "${DBS[@]}"; do
   name="$(basename "$db" .db)"
-  keep="$KEEP"; [[ "$name" == "history" ]] && keep="$KEEP_BIG"
+  keep="$KEEP"; [[ " history ${FEW[*]} " == *" $name "* ]] && keep="$KEEP_BIG"
   # `|| true` BECAUSE OF `pipefail`. When a database has no backups yet —
   # a fresh install, or the first run after adding one — the glob matches
   # nothing, `ls` exits non-zero, pipefail propagates it and `set -e`
@@ -544,7 +601,7 @@ done
 # script has ever backed up, whether or not this run covers it, and
 # stamped names only: a hand-made `ledger-before-void-….db` is someone's,
 # and stays.
-for name in accounts ledger zeno history; do
+for name in accounts ledger zeno history witness "${FEW[@]}"; do
   rm -f "$DEST/${name}-"20[0-9][0-9][01][0-9][0-3][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.db 2>/dev/null || true
 done
 
