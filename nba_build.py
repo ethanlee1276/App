@@ -1559,6 +1559,14 @@ def main() -> None:
         roster, roster_missed = (current_teams(args.league, team_ids=cbb_ids) if cbb_ids is not None
                                  else current_teams(args.league))
         _ht = _clock.lap("history + rosters + injuries", "rosters", _ht)
+        # TONIGHT'S FIVES (engine/nbafives): off; in look mode, whether ESPN's page names them before the tip. Kept only.
+        if args.league == "nba":
+            from engine import nbafives as _fives
+            if _fives.on():
+                try:
+                    print(f"  Starting fives looked for: {_fives.look(args.date)}")
+                except Exception as exc:                    # noqa: BLE001
+                    print(f"  ⚠️  starting fives not looked for: {type(exc).__name__}: {exc}")
         injuries = hoops_injuries(args.league)
         # COLLEGE'S OWN WORDS ON WHO PLAYS (engine/cbbavail): the conferences' reports for tonight's games over
         # ESPN's list, which names nobody. Off until QB_CBB_AVAIL=on; a report that cannot be read costs nothing.
