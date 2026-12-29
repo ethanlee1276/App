@@ -1504,8 +1504,9 @@ def main() -> None:
 
     # THE SEASON, NOT THE CALENDAR YEAR (29 December 2026). The playoff's last three rounds are played in January, and a
     # build that asked for "2027" then found no games of that season: every scorer read as a man on last season's role
-    # with nothing behind him this year, his own two seasons were no longer weighed together, and the talent, returning
-    # and transfer layers were next year's. The season is labelled by the year it starts, as every table here keys it.
+    # with nothing behind him this year, his own two seasons were no longer weighed together, his opponent's defence was
+    # blank, and the talent, returning and transfer layers were next year's. (The team ratings and the quarterbacks fall
+    # back a season by themselves and came out the same.) A season is labelled by the year it starts, as every table here.
     from engine.seasons import season_of as _season_named
     season = _season_named("cfb", args.date)
 
