@@ -5214,6 +5214,9 @@ function renderAll() {
   if (state.view === "standings") renderStandings();
   if (state.view === "futures") renderFutures();
   if (state.view === "sim") renderSim();
+  // Weather was drawn when its page was opened and never again: from its own link, or after a reload, it said "No
+  // conditions to report" over a rainy card, and kept one league's games when another was chosen (29 December 2026).
+  if (state.view === "weather") renderWeather();
   placeKeep(_place);
 }
 
