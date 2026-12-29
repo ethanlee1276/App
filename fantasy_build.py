@@ -150,6 +150,10 @@ def main() -> None:
     ap.add_argument("--out", default="web/data/fantasy.json")
     args = ap.parse_args()
 
+    # ONE LINE A STAGE (engine/stageclock), as the boards' builds print: this step was 59 and 44 seconds of the round
+    # on 28 December 2026 with nothing to say where. The loop reads the lines back beside the step's run.
+    from engine import stageclock as _clock
+    _clock.start()
     conn = connect()
     blob = None
     season = fantasy.latest_season(conn)
@@ -168,7 +172,9 @@ def main() -> None:
         # Still optional — None means Sleeper was unreachable and the
         # board is exactly what it was before.
         blob = offseason.load_sleeper_players()
+        _clock.mark("players feed")
         kit = fantasy_draft.build_draft_kit(conn, season, sleeper=blob)
+        _clock.mark("draft kit")
         try:
             from engine.sources.nflverse import load_schedules
             sched = load_schedules()
@@ -182,8 +188,10 @@ def main() -> None:
         trending = ({"adds": adds or [], "drops": drops or [],
                      "lookback_hours": 24}
                     if adds is not None or drops is not None else None)
+        _clock.mark("schedule + moves")
         usage = fantasy.usage_board(conn, season)
         buy_sell = fantasy.buy_sell_board(conn, season)
+        _clock.mark("usage + buy and sell")
         # Faces ride along from the roster file already on disk — the DB
         # rows these boards are built from carry stats, not photographs.
         # The UI falls back to the helmet avatar wherever the map is empty,
@@ -232,6 +240,7 @@ def main() -> None:
               + (": " + ", ".join(f"{m['player']} ({m['from']}→{m['to']})"
                                   for m in mv[:6])
                  + ("…" if len(mv) > 6 else "") if mv else ""))
+        _clock.mark("faces + team stamps")
         # Camp signals: snapshot today's depth charts, diff across the
         # preseason window. The chart is the coaching staff's own verdict
         # — tracked daily, it says who WON a job before Week 1 lines and
@@ -247,6 +256,7 @@ def main() -> None:
                       f"{r['player']} ({r['team']} {r['position']}1"
                       + (", rookie" if r.get("rookie") else "") + ")"
                       for r in ns[:5]) if ns else ""))
+        _clock.mark("camp watch")
         weekly = fantasy._weekly(conn, season)
         through = fantasy.games_through(weekly)
         out = {
@@ -308,6 +318,7 @@ def main() -> None:
                      (out.get("ranks") or {}).get("rows") or []):
             for r in rows:
                 r.setdefault("headshot", faces.get(r.get("player") or "", ""))
+        _clock.mark("the page")
     conn.close()
 
     p = Path(args.out)
@@ -330,6 +341,7 @@ def main() -> None:
     # second fetch. Written to its own file so the NFL page never has to
     # load the whole fantasy payload to answer "who is on this team".
     _write_rosters(p.parent / "rosters_nfl.json", blob)
+    _clock.mark("publish")
     mk = ((out.get("draft_kit") or {}).get("market") or {})
     if mk.get("placed"):
         print(f"Draft board: {mk['placed']} player(s) placed at the market\u2019s "
