@@ -71,7 +71,8 @@ RIDES = (("stl", "UNDER"), ("blk", "UNDER"), ("reb_ast", "UNDER"))
 #: DOES AN OVER NEED ANOTHER GAME THAN AN UNDER DOES? Not in the NBA. Each man's result against a line near his own
 #: number, paired with every other man's of the same game, 2023-24 to December 2026: 155,864 pairs of teammates and
 #: 175,595 of opponents. The two go over together no more often than by chance: the correlation is within 0.016 of
-#: nothing for every pair of rebounds, assists, threes, steals and blocks (points with a teammate's assists, 0.036). So
+#: nothing for every pair of rebounds, assists, threes, steals and blocks (points with a teammate's assists, 0.036). A
+#: second reader's count, 162,353 and 182,375 pairs, had the same but for a man's assists with a teammate's threes, 0.04. So
 #: such a pair is counted as unrelated.
 NO_CLASH = 0.0
 #: What a ticket gives up, in the score `tickets` counts in (PRICE times the log of what its legs' prices need): a second
