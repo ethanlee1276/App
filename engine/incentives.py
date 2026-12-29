@@ -100,6 +100,28 @@ def _team_games_played(hconn, team: str, season: int) -> int:
     return int(r[0] or 0)
 
 
+def _by_player(hconn, season: int, stat: str) -> dict:
+    """{his name as the feeds spell it: (his total, the weeks he played, the club on his last row)} in one stat this
+    season."""
+    from .sources.oddsapi import normalize_name
+    logs: dict = {}
+    for r in hconn.execute(
+            "SELECT player, value, period, team FROM player_game_logs "
+            "WHERE sport='nfl' AND season=? AND market=?", (season, stat)):
+        logs.setdefault(normalize_name(r["player"]), []).append(r)
+    return {who: (round(sum(float(r["value"] or 0) for r in rows), 1), len({r["period"] for r in rows}),
+                  rows[-1]["team"]) for who, rows in logs.items()}
+
+
+def _kept(hconn, name: str, season: int, read, extra=None):
+    """``read()``, kept between builds until that season's logs change (engine/logcache, 29 December 2026): the round
+    numbers and the bonuses took 9.9 and 5.4 seconds of the NFL build on the box, every build, off totals that move
+    when a game is ingested. The games left are counted afresh each time: a final can land before its stat lines."""
+    from . import logcache
+    from .sources import oddsapi
+    return logcache.memo(hconn, name, "nfl", (int(season),), read, code=(__file__, oddsapi.__file__), extra=extra)
+
+
 def report(hconn, season: int | None = None,
            path: Path | str | None = None) -> dict:
     """The tracker: each entry measured against the ingested season.
@@ -117,7 +139,7 @@ def report(hconn, season: int | None = None,
     tbl = load(path)
     season = int(season or tbl.get("season")
                  or season_of("nfl", _dt.date.today().isoformat()))
-    rows, dropped = [], []
+    rows, dropped, logged = [], [], {}
     for e in tbl["entries"]:
         if e.get("season") and int(e["season"]) != season:
             continue                       # last season's money, kept on file
@@ -127,13 +149,10 @@ def report(hconn, season: int | None = None,
                             "why": "not a market our ingest carries"})
             continue
         want = normalize_name(str(e.get("player") or ""))
-        logs = [r for r in hconn.execute(
-            "SELECT player, value, period, team FROM player_game_logs "
-            "WHERE sport='nfl' AND season=? AND market=?", (season, stat))
-            if normalize_name(r["player"]) == want]
-        total = round(sum(float(r["value"] or 0) for r in logs), 1)
-        played = len({r["period"] for r in logs})
-        team = str(e.get("team") or (logs[-1]["team"] if logs else ""))
+        if stat not in logged:
+            logged[stat] = _kept(hconn, f"incentive_{stat}", season, lambda: _by_player(hconn, season, stat))
+        total, played, club = logged[stat].get(want) or (0, 0, "")
+        team = str(e.get("team") or club)
         team_played = _team_games_played(hconn, team, season) if team else 0
         remaining = max(0, REGULAR_SEASON_GAMES - max(team_played, played))
         threshold = float(e.get("threshold") or 0)
@@ -224,6 +243,19 @@ def card_notes(rows: list[dict], entries: list[dict]) -> int:
     return n
 
 
+def _milestone_logs(hconn, season: int, marks: list) -> dict:
+    """{(player, market): {"team": his club, "values": [each game's]}} in the round numbers' markets this season."""
+    vals: dict = {}
+    for r in hconn.execute(
+            "SELECT player, team, market, value FROM player_game_logs WHERE sport='nfl' AND season=? "
+            f"AND market IN ({','.join('?' * len(marks))})", (season, *marks)):
+        if r["value"] is not None:
+            d = vals.setdefault((r["player"], r["market"]), {"team": r["team"], "values": []})
+            d["values"].append(float(r["value"]))
+            d["team"] = r["team"] or d["team"]
+    return vals
+
+
 def milestones(hconn, season: int | None = None, limit: int = 40) -> list[dict]:
     """Every player chasing a round number down the stretch (engine/spots'
     milestones: 1,000 yards, 100 catches, 4,000 passing yards, 30
@@ -233,14 +265,7 @@ def milestones(hconn, season: int | None = None, limit: int = 40) -> list[dict]:
     from .seasons import season_of
     season = int(season or season_of("nfl", _dt.date.today().isoformat()))
     marks = list(SP.MILESTONES)
-    vals: dict = {}
-    for r in hconn.execute(
-            "SELECT player, team, market, value FROM player_game_logs WHERE sport='nfl' AND season=? "
-            f"AND market IN ({','.join('?' * len(marks))})", (season, *marks)):
-        if r["value"] is not None:
-            d = vals.setdefault((r["player"], r["market"]), {"team": r["team"], "values": []})
-            d["values"].append(float(r["value"]))
-            d["team"] = r["team"] or d["team"]
+    vals = _kept(hconn, "milestone_logs", season, lambda: _milestone_logs(hconn, season, marks), extra=marks)
     played: dict = {}
     out = []
     for (player, market), d in vals.items():

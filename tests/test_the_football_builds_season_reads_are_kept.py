@@ -6,13 +6,15 @@ between builds now (engine/logcache.memo), and each is held here the same way: t
 once and say the same, word for word, as a fresh read; a new row of that season, another week or new code reads them
 again; another season's row does not; and a read that failed is not kept.
 
-  * the report's angles (engine/angles.nfl_tables): 17.8 and 13.3 seconds.
+  * the report's angles (engine/angles.nfl_tables): 17.8 and 13.3 seconds;
+  * the round numbers a player is chasing and the bonuses on file (engine/incentives.milestones and report): 9.9 and 5.4.
 
     python3 tests/test_the_football_builds_season_reads_are_kept.py
 """
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import random
 import sqlite3
@@ -164,6 +166,58 @@ def test_angles_that_could_not_be_read_are_not_kept():
         from engine import angles
         assert angles.nfl_tables(_Locked(site.conn), SEASON, before_week=16) == {}, "nothing said, as before"
         assert angles.nfl_tables(site.conn, SEASON, before_week=16)["wr1"], "and read as soon as it can be"
+
+
+def test_the_round_numbers_are_read_once_and_the_games_left_counted_every_time():
+    with _Site() as site:
+        _held(site, "incentives", lambda m: m.milestones(site.conn, SEASON))
+        chase = site.build("incentives", lambda m: m.milestones(site.conn, SEASON))[0]
+        assert {"rec_yds", "rush_yds"} & {x["stat"] for x in chase}, chase
+        # A final is on file before its stat lines are: a game fewer is left, off the same kept totals.
+        left = {x["player"]: x["games_left"] for x in chase}
+        site.conn.execute("INSERT INTO games (sport, season, period, game_id, home, away, home_score, away_score) "
+                          "VALUES ('nfl',?,'014','late','BUF','MIA',20,17)", (SEASON,))
+        site.conn.commit()
+        after, n = site.build("incentives", lambda m: m.milestones(site.conn, SEASON))
+        now = {x["player"]: x["games_left"] for x in after}
+        assert n == 0 and repr(after) == repr(site.build("incentives", lambda m: m.milestones(site.conn, SEASON),
+                                                         kept=False)[0])
+        fewer = {p: left[p] - now[p] for p in left if p in now}
+        assert {v for p, v in fewer.items() if p.startswith("BUF RB")} == {1}, fewer
+        assert {v for p, v in fewer.items() if p.startswith("KC")} <= {0}, fewer
+
+
+def test_the_bonuses_are_measured_off_kept_totals():
+    with _Site() as site:
+        table = Path(site.tmp.name) / "incentives.json"
+        rows = [("KC WR3 Smith", "rec_yds", 1500, "KC"), ("KC WR3 Smith", "receptions", 60, ""),
+                ("NE RB1 Smith", "rush_yds", 5000, ""), ("nyj te5  smith", "receptions", 45, "NYJ"),
+                ("Nobody At All", "rec_yds", 500, "DEN"), ("BUF WR4 Smith", "rec_yds", 900, "")]
+        table.write_text(json.dumps({"season": SEASON, "entries": [
+            {"player": p, "stat": stat, "threshold": t, "team": club, "bonus_usd": 1e5 * i, "source": "https://a.b/c"}
+            for i, (p, stat, t, club) in enumerate(rows)]}), encoding="utf-8")
+        # Six entries name three stats: each stat is read once.
+        ask = lambda m: m.report(site.conn, SEASON, path=table)                          # noqa: E731
+        assert site.build("incentives", ask, kept=False)[1] == 3, "each stat read once, however many entries name it"
+        _held(site, "incentives", ask, most=1)
+        # Each man's own numbers, as the tracker always measured them: his rows under his name, however it is spelled.
+        from engine.sources.oddsapi import normalize_name
+        got = {(r["player"], r["stat"]): r for r in site.build("incentives", ask)[0]["entries"]}
+        for name, stat, target, club in rows:
+            his = [r for r in site.conn.execute("SELECT player, value, period, team FROM player_game_logs WHERE sport='nfl' "
+                                                "AND season=? AND market=?", (SEASON, stat))
+                   if normalize_name(r["player"]) == normalize_name(name)]
+            r = got[(name, stat)]
+            total, played = round(sum(float(x["value"]) for x in his), 1), len({x["period"] for x in his})
+            assert (repr(r["total"]), r["games_played"]) == (repr(total), played), (name, stat, r)
+            assert r["team"] == (club or his[-1]["team"]) and r["need"] == max(0.0, round(target - total, 1)), r
+        assert got[("Nobody At All", "rec_yds")]["status"] == "collecting" and len(got) == 6
+        # The table itself is read every time: a bonus added now is measured now, off the same totals.
+        was = json.loads(table.read_text(encoding="utf-8"))
+        was["entries"].append({"player": "KC TE5 Smith", "stat": "receptions", "threshold": 50, "team": "KC"})
+        table.write_text(json.dumps(was), encoding="utf-8")
+        more, n = site.build("incentives", ask)
+        assert n == 0 and len(more["entries"]) == 7
 
 
 if __name__ == "__main__":
