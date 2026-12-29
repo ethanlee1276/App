@@ -4379,6 +4379,7 @@ async function renderRecord() {
   /* The summary (app.js recordTableHTML) above the tabs, so every tab reads under the same number; the week moved
      into Overview, and who Zeno is into Zeno’s own row (8 December 2026). */
   host.innerHTML = scopeBar + winBar
+    + recLastDayHTML(src, likelyCal, reportCal)
     + (ribbons ? `<div class="hd-stats rec-ribbons">${ribbons}</div>` : "")
     + ownNote
     + winNote
@@ -4414,6 +4415,12 @@ async function renderRecord() {
     }));
   if (_recCalDay && host.querySelector(`.rc-day[data-date="${_recCalDay}"]`))
     recCalDayOpen(_recCalDay, calCurve, calRecent, calBook);
+  // The last day's tiles open that day on its own calendar, where every bet of it is listed.
+  host.querySelectorAll("[data-rc-last]").forEach((b) => b.addEventListener("click", async () => {
+    _subtab.record = "receipts"; _recCalBook = b.dataset.rcLast; _recCalDay = b.dataset.date; _recCalMonth = _recCalDay.slice(0, 7);
+    await renderRecord();
+    document.getElementById("rc-day")?.scrollIntoView({ block: "start" });
+  }));
 }
 
 /* THE SIMS' RECORD ON THE RECORD PAGE (3 December 2026; Ethan: "make sure the sims record has its own spot on our
@@ -5503,6 +5510,28 @@ function recCalBookIn(src, likely, report) {
   if (keys.length < 2) return "edge";
   if (keys.includes(_recCalBook)) return _recCalBook;
   return keys.find((k) => recCalMonths(cals[k][0]).length) || "edge";
+}
+
+/* HOW DID WE DO LAST NIGHT (29 December 2026). The page opened on the whole record; the last day stood behind a
+   scroll and a tap, on whichever calendar was showing. The last settled day leads it now, a tile a book, as the
+   calendars keep them (two books never share a number), and a tile opens that day. A day over a week old is not news. */
+function recLastDayHTML(src, likely, report, now) {
+  const at = now || Date.now(), today = etToday(at), back = (n) => etToday(at - n * 864e5);
+  const last = ["report", "likely", "edge"].map((k) => {
+    const c = recCalBooks(src, likely, report)[k];
+    return [k, ((c && c[0]) || []).filter((p) => p && p.n && String(p.date) <= today).slice(-1)[0]];
+  }).filter(([, p]) => p);
+  const day = last.map(([, p]) => p.date).sort().pop();
+  if (!day || day < back(7)) return "";
+  const said = new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const units = (p) => Math.round((Number(p.day_u) || 0) * 100) / 100, two = (u) => `${u > 0 ? "+" : u < 0 ? "−" : ""}${Math.abs(u).toFixed(2)}u`;
+  const name = day === today ? "Today so far" : day === back(1) ? "Last night" : "The last day settled";
+  const word = { report: "Game reports", likely: "Most Likely", edge: "Edge bets" };
+  const tiles = last.filter(([, p]) => p.date === day);
+  return `<section class="rec-lastday" aria-label="${name}"><h3>${name}<span>${escapeHtml(said)}${
+    tiles.some(([k, p]) => k === "report" && p.parts && ((p.parts.parlays || {}).n || (p.parts.sgpx || {}).n)) ? " · parlays at our take price" : ""}</span></h3>
+    <div>${tiles.map(([k, p]) => `<button type="button" data-rc-last="${k}" data-date="${day}"><i>${word[k]}</i><b class="${
+      toneOf(units(p))}">${two(units(p))}</b><i>${p.w || 0}-${p.l || 0}</i></button>`).join("")}</div></section>`;
 }
 
 function recCalendarsHTML(src, likely, report) {

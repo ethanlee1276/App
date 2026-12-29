@@ -615,3 +615,16 @@
   .rec-scopes ~ .subnav-wrap .subnav-btn { flex: 1 0 auto; min-height: 36px; padding: 6px 2px; font-size: min(3.1vw, var(--fs-sm)); text-align: center; }
   .rec-scopes ~ .subnav-wrap .subnav-hint { display: none; }
 }
+
+/* The last settled day over the record (record.js recLastDayHTML): a tile a book, each a door to that day. */
+.rec-lastday { margin: 0 0 12px; }
+.rec-lastday h3 { margin: 0 0 8px; font-size: var(--fs-md); }
+.rec-lastday h3 span { margin-left: 8px; font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim); }
+.rec-lastday div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.rec-lastday button { display: grid; align-content: space-between; gap: 2px; padding: 10px 12px; border: 0; border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rec-lastday i { font-style: normal; font-size: var(--fs-xs); color: var(--text-dim); }
+.rec-lastday b { font-size: var(--fs-lg); }
+.rec-lastday b.pos { color: var(--good); }
+.rec-lastday b.neg { color: var(--bad); }
+.rec-cal #rc-day { scroll-margin-top: calc(var(--topbar-h) + 64px); }
