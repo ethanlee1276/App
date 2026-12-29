@@ -26,6 +26,7 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .fetch import CACHE_DIR, USER_AGENT
 from ..secrets import load_local_secrets
@@ -1138,6 +1139,7 @@ def _request(url: str, cache_name: str, ttl: int = 300,
         from .. import betlinks
         body = betlinks.bank(body, cache_name, cache_dir=CACHE_DIR)
     path.write_text(body)
+    _name_pull(cache_name)
     # Record what the API says is left so the budgeter schedules against the
     # real account rather than an assumption.
     #
@@ -1445,6 +1447,82 @@ def event_cache_name(event_id: str, markets: list[str] | None = None,
     return f"{head}_{sport}_{event_id}_{tag}.json"
 
 
+#: THE EVENT PULLS' NAMES, IN A FOLDER OF THEIR OWN (29 December 2026). data/cache holds every odds file ever bought
+#: and every other page ever fetched, so finding one league's event pulls there lists all of it: the college
+#: basketball board spent 33 seconds on it on the morning of 28 December to say what the books had posted for a few
+#: games. The bet links had the same trouble (engine/betlinks, 14 December). `_request` leaves an empty file of the
+#: same name in data/cache/pulls/ after each event pull it writes, and a reader lists those (`event_pulls`). The pulls
+#: are kept for good (they are paid for), so their names are too.
+EVENT_PULL = "odds_event_"
+PULLS_DIR = "pulls"
+#: Left once the pulls bought before the folder was there have their names in it.
+PULLS_NAMED = ".named"
+
+
+def _name_pull(cache_name: str) -> None:
+    """Leave an event pull's name where `event_pulls` looks. Where it cannot be left, the word that every pull has its
+    name goes too, so the next reader lists the whole cache again rather than miss the pull. Never raises."""
+    if not cache_name.startswith(EVENT_PULL):
+        return
+    folder = CACHE_DIR / PULLS_DIR
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / cache_name).touch()
+    except OSError:
+        try:
+            (folder / PULLS_NAMED).unlink()
+        except OSError:
+            pass
+
+
+def _name_every_pull(root) -> bool:
+    """List the whole cache once and leave a name, dated as the pull is, for every event pull in it. True when all of
+    them have one. Safe beside a pull landing at the same time: a name already there is the newer one, and stays."""
+    folder = root / PULLS_DIR
+    try:
+        folder.mkdir(exist_ok=True)
+        with os.scandir(root) as it:
+            for e in it:
+                if not (e.name.startswith(EVENT_PULL) and e.name.endswith(".json")):
+                    continue
+                try:
+                    when = e.stat()
+                    os.close(os.open(folder / e.name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+                except (FileExistsError, FileNotFoundError):
+                    continue
+                os.utime(folder / e.name, ns=(when.st_atime_ns, when.st_mtime_ns))
+        (folder / PULLS_NAMED).touch()
+        return True
+    except OSError:
+        return False
+
+
+def event_pulls(sport: str, since: float | None = None, cache_dir=None, event_id: str = "") -> list:
+    """The paths of a league's cached event pulls (``event_id``: that event's), off their names' own folder; with
+    ``since`` (epoch seconds), those named at or after it (a pull is never newer than its name). The whole cache is
+    listed on the first call on a box, and on every call only where the names cannot be kept. A folder given by hand
+    is listed as it stands: only `_request` leaves names, and it writes to the fetch cache alone."""
+    root = Path(cache_dir) if cache_dir else CACHE_DIR
+    folder = root / PULLS_DIR
+    head = f"{EVENT_PULL}{sport}_" + (f"{event_id}_" if event_id else "")
+    out = []
+    try:
+        named = not cache_dir and (((folder / PULLS_NAMED).exists() and os.access(folder, os.W_OK))
+                                   or _name_every_pull(root))
+        with os.scandir(folder if named else root) as it:
+            for e in it:
+                if not (e.name.startswith(head) and e.name.endswith(".json")):
+                    continue
+                try:
+                    if since is None or e.stat().st_mtime >= since:
+                        out.append(root / e.name)
+                except OSError:                              # gone between the listing and the look
+                    continue
+    except OSError:
+        pass
+    return out
+
+
 def newest_event_cache(event_id: str, sport: str = "nfl"):
     """The newest cached payload for this event under ANY market list, as
     ``(path, payload)``, or ``(None, None)``.
@@ -1465,13 +1543,13 @@ def newest_event_cache(event_id: str, sport: str = "nfl"):
     for the markets it carries. Serve the newest one; the markets it
     lacks stay unpriced until the next paid pull, and the file's own
     age dates it (see `apply_odds_to_slate`).
+
+    FOUND BY NAME (29 December 2026, `event_pulls`). A cached rebuild asks this for every game on its slate it never
+    bought, and each ask listed the whole paid cache to say there was nothing: on a night with most of the games
+    unbought, once a game, every build.
     """
     best = None
-    try:
-        candidates = list(CACHE_DIR.glob(f"odds_event_{sport}_{event_id}_*.json"))
-    except OSError:
-        candidates = []
-    for path in candidates:
+    for path in event_pulls(sport, event_id=event_id):
         try:
             mtime = path.stat().st_mtime
         except OSError:

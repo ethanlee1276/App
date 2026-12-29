@@ -44,6 +44,7 @@ and a zero real stake so the account does not move.
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import itertools
 import json
@@ -1435,8 +1436,9 @@ def settle(conn) -> dict:
     # settle grades it off the box on its next pass (`journal_missing_legs`).
     journal_missing_legs(conn)
     graded, waiting = [], 0
-    for p in conn.execute("SELECT * FROM parlays WHERE status='open' "
-                          "ORDER BY date, id").fetchall():
+    on, days = _on_moved_days(conn)
+    for p in conn.execute(f"SELECT * FROM parlays WHERE status='open'{on} "
+                          "ORDER BY date, id", days).fetchall():
         legs = conn.execute("SELECT * FROM parlay_legs WHERE parlay_id=? "
                             "ORDER BY leg_no", (p["id"],)).fetchall()
         if not legs:
@@ -1464,6 +1466,7 @@ def settle(conn) -> dict:
                  _bet_clv(b), leg["id"]))
 
         graded.append(_grade_ticket(conn, p, resolved))
+        _wrote(conn, p, -1)
     conn.commit()
     return {"settled": len(graded), "waiting": waiting, "tickets": graded}
 
@@ -1488,8 +1491,9 @@ def resettle(conn) -> dict:
     ensure_schema(conn)
     from .ledger import _bet_clv
     fixed, reopened = [], 0
+    on, days = _on_moved_days(conn)
     for p in conn.execute("SELECT * FROM parlays WHERE status IN "
-                          "('won','lost','void') ORDER BY date, id").fetchall():
+                          f"('won','lost','void'){on} ORDER BY date, id", days).fetchall():
         legs = conn.execute("SELECT * FROM parlay_legs WHERE parlay_id=? "
                             "ORDER BY leg_no", (p["id"],)).fetchall()
         if not legs:
@@ -1522,6 +1526,7 @@ def resettle(conn) -> dict:
                          "closing_line=NULL, clv=NULL WHERE parlay_id=?",
                          (p["id"],))
             reopened += 1
+            _wrote(conn, p, 1)
             continue
         moved = [leg for leg, b in resolved
                  if (leg["status"] or "open") != b["status"]]
@@ -1535,10 +1540,132 @@ def resettle(conn) -> dict:
                  _bet_clv(b), leg["id"]))
         was = p["status"]
         out = _grade_ticket(conn, p, resolved)
+        _wrote(conn, p)
         if out["status"] != was:
             fixed.append({**out, "was": was})
     conn.commit()
     return {"fixed": fixed, "reopened": reopened}
+
+
+#: WHAT MOVED SINCE THE LAST LOOK (29 December 2026). The settle pass ran `settle` and `resettle` over every ticket ever
+#: graded, every five minutes: 31.7 and 22.9 seconds of a pass in the two heartbeats of 28 December, 33,279 queries on a
+#: journal of 9,333 tickets, to find that nothing had changed. A ticket reads nothing but the singles journal's rows of
+#: its own league and day (`_matching_bet`, `_game_line_bet`, `_other_book_bet`, `journal_missing_legs` all ask for
+#: both), and that journal says what moved: a new row has a higher id, and every change to what a verdict is made of,
+#: and every row taken away, is a line in `bets_audit` (ledger.AUDIT_FIELDS, written by the database itself). So a pass
+#: looks at the tickets of the days that moved, the new ones, and the days it wrote a ticket of last time (a ticket graded
+#: with a leg voided for want of a row gets that row on the next pass). Kept in the ledger's own `config`.
+LOOK_KEY = "parlay_look"
+#: More days than this moved: read every ticket.
+MAX_MOVED_DAYS = 200
+_LOOK: dict = {}
+
+
+def _open_set(conn, upto: int) -> list:
+    """[how many tickets up to that id are open, the sum of their ids]: one settled or reopened by anybody shows."""
+    return [int(x) for x in conn.execute("SELECT COUNT(*), COALESCE(SUM(id), 0) FROM parlays WHERE status='open' "
+                                         "AND id <= ?", (int(upto),)).fetchone()]
+
+
+def _look(conn) -> dict | None:
+    """What `settle` and `resettle` read, as it stands: the newest row of the singles journal, of its log of changes and
+    of the tickets, the tickets open, the day (the first pass of a day reads every ticket) and the code. None when the
+    journal does not log its changes."""
+    from . import ledger, logcache, odds
+    logged = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='bets' "
+                          "AND name IN ('bets_audit_update', 'bets_audit_delete')").fetchone()[0]
+    if logged != 2:
+        return None
+    top = [int(conn.execute(f"SELECT COALESCE(MAX({k}), 0) FROM {t}").fetchone()[0])
+           for t, k in (("bets", "id"), ("bets_audit", "seq"), ("parlays", "id"))]
+    return {"code": logcache.code_hash([__file__, ledger.__file__, odds.__file__]),
+            "day": datetime.date.today().isoformat(), "bets": top[0], "audit": top[1], "parlays": top[2],
+            "open": _open_set(conn, top[2])}
+
+
+def _kept_look(conn) -> dict:
+    """The last look kept, {} when there is none to go by."""
+    row = conn.execute("SELECT value FROM config WHERE key=?", (LOOK_KEY,)).fetchone()
+    try:
+        was = json.loads(row[0]) if row else {}
+    except (TypeError, ValueError):
+        return {}
+    return was if isinstance(was, dict) else {}
+
+
+def _moved_days(conn, was: dict, now: dict | None):
+    """{(league, day)} whose rows or tickets moved since the look ``was``; None when every ticket is to be read: no
+    look kept, a new day, new code, or a ticket opened or closed by anyone but the settle (a recorded quote reopens
+    one, `record_quote`)."""
+    if not now or not was or any(was.get(k) != now[k] for k in ("code", "day")):
+        return None
+    if any(int(was.get(k) or 0) > now[k] for k in ("bets", "audit", "parlays")):
+        return None
+    if _open_set(conn, was["parlays"]) != was.get("open"):
+        return None
+    days = {tuple(r) for r in conn.execute("SELECT DISTINCT sport, date FROM bets WHERE id > ?", (was["bets"],))}
+    for side in ("old", "new"):
+        days |= {tuple(r) for r in conn.execute(
+            f"SELECT DISTINCT json_extract({side}, '$.sport'), json_extract({side}, '$.date') FROM bets_audit "
+            f"WHERE seq > ? AND {side} IS NOT NULL", (was["audit"],))}
+    days |= {tuple(r) for r in conn.execute("SELECT DISTINCT sport, date FROM parlays WHERE id > ?", (was["parlays"],))}
+    days |= {tuple(d) for d in was.get("again") or []}
+    days = {d for d in days if None not in d}
+    return days if len(days) <= MAX_MOVED_DAYS else None
+
+
+@contextlib.contextmanager
+def only_what_moved(conn):
+    """Inside it, `settle` and `resettle` on this connection read the tickets of the days that moved since the last
+    look, and the look is kept once both are done. The first pass of a day reads every ticket, and so do they outside
+    it (the --settle command). What a pass changes itself is in the next one's look: it is taken before."""
+    ensure_schema(conn)
+    try:
+        was, now = _kept_look(conn), _look(conn)
+        days = _moved_days(conn, was, now)
+    except (sqlite3.Error, KeyError, TypeError, ValueError) as exc:
+        print(f"  ⚠️  what moved for the parlays not read ({type(exc).__name__}: {exc}): every ticket read")
+        was, now, days = {}, None, None
+    work = _LOOK[id(conn)] = {"days": days, "again": set(), "open": list(now["open"]) if now else [0, 0],
+                              "upto": now["parlays"] if now else 0}
+    try:
+        yield days
+    finally:
+        _LOOK.pop(id(conn), None)
+    if not now:
+        return
+    now = {**now, "open": work["open"], "again": [list(d) for d in sorted(work["again"])]}
+    if now != was:
+        try:
+            conn.execute("INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)",
+                         (LOOK_KEY, json.dumps(now, sort_keys=True)))
+            conn.commit()
+        except sqlite3.Error as exc:
+            conn.rollback()                 # the tickets are graded and kept; only the look is not
+            print(f"  ⚠️  what the parlays were last read on not kept ({exc}): the next pass reads these days again")
+
+
+def _wrote(conn, p, opened: int = 0) -> None:
+    """A ticket this pass graded or opened itself (``opened``: -1 it closed it, 1 it opened it, 0 it stayed settled): the
+    next pass reads its day again, and tells it from a ticket anybody else opened or closed."""
+    work = _LOOK.get(id(conn))
+    if work is None:
+        return
+    work["again"].add((p["sport"], p["date"]))
+    if p["id"] <= work["upto"]:
+        work["open"] = [work["open"][0] + opened, work["open"][1] + opened * int(p["id"])]
+
+
+def _on_moved_days(conn) -> tuple[str, tuple]:
+    """The words that keep a question about `parlays` to the days that moved, and what fills them; ("", ()) outside
+    `only_what_moved`, and when every ticket is to be read."""
+    days = (_LOOK.get(id(conn)) or {}).get("days")
+    if days is None:
+        return "", ()
+    if not days:
+        return " AND 0", ()
+    return (f" AND (sport, date) IN (VALUES {','.join(['(?,?)'] * len(days))})",
+            tuple(x for d in sorted(days) for x in d))
 
 
 #: The singles books a two-leg ticket's legs were taken from (engine/twoleg),
@@ -1693,9 +1820,10 @@ def journal_missing_legs(conn, days: int = 21, today=None) -> int:
     marks = ",".join("?" * len(NO_ROW_VOID_SOURCES))
     shut = ",".join("?" * len(GRADED_ELSEWHERE))
     added = 0
+    on, moved = _on_moved_days(conn)
     for p in conn.execute(f"SELECT * FROM parlays WHERE source IN ({marks}) AND COALESCE(ts,'') >= ? "
-                          f"AND (status='open' OR COALESCE(legs_void,0) > 0) ORDER BY id",
-                          (*NO_ROW_VOID_SOURCES, since)).fetchall():
+                          f"AND (status='open' OR COALESCE(legs_void,0) > 0){on} ORDER BY id",
+                          (*NO_ROW_VOID_SOURCES, since, *moved)).fetchall():
         lost, seen = [], []
         for leg in conn.execute("SELECT * FROM parlay_legs WHERE parlay_id=? ORDER BY leg_no",
                                 (p["id"],)).fetchall():

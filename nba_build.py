@@ -159,10 +159,32 @@ def player_history(conn, teams: set[str], sport: str = "nba",
     the roster does not name keeps his history's team: a spelling the two
     feeds disagree on must never cost a player his board. ``moved``
     collects the names whose games for another club were set aside.
+
+    KEPT UNTIL A GAME IS ADDED (engine/logcache, 29 December 2026): two seasons of tonight's clubs were read and built
+    again on every build, 19.0 and 6.0 seconds of the NBA's on the box and 9.5 and 7.2 of college's. The answer is
+    made from those seasons' rows, tonight's clubs, the rosters and the overtime switch, and each is part of what it
+    is kept on.
     """
+    import hashlib
+    from engine import divisions, hoops, logcache, seasons as _seasons
+    from engine.sources import oddsapi
+    rosters = hashlib.sha1(json.dumps(sorted((roster or {}).items())).encode()).hexdigest()
+    hist, gone = logcache.memo(
+        conn, "hoops_history", sport, seasons or None,
+        lambda: _read_history(conn, teams, sport, seasons, roster),
+        code=(__file__, divisions.__file__, hoops.__file__, _seasons.__file__, oddsapi.__file__),
+        extra=[sorted(teams), rosters, overtime_on()])
+    if moved is not None:
+        moved.update(gone)
+    return hist
+
+
+def _read_history(conn, teams: set[str], sport: str, seasons: list[int] | None, roster: dict | None) -> tuple:
+    """`player_history` off the table: ``(history, the names whose games for another club were set aside)``."""
     from engine import divisions
     from engine.sources.oddsapi import normalize_name
     hist: dict = {}
+    moved: set = set()
     # BOTH SPELLINGS OF A CLUB (2026-10-20). ESPN files six NBA clubs its own
     # way (GS, NY, NO, SA, UTAH, WSH) and the ingest wrote those until
     # 2026-10-14, when it moved to the league's codes — the codes tonight's
@@ -194,8 +216,7 @@ def player_history(conn, teams: set[str], sport: str = "nba",
                 now_at[r["player"]] = roster.get(normalize_name(r["player"]))
             club = now_at[r["player"]]
             if club and divisions.canonical(sport, r["team"]) != club:
-                if moved is not None:
-                    moved.add(r["player"])
+                moved.add(r["player"])
                 continue
         p = hist.setdefault(r["player"], {"team": canon(r["team"]), "starter": None,
                                           "by_week": {}, "faced": {}, "club": {}})
@@ -262,7 +283,7 @@ def player_history(conn, teams: set[str], sport: str = "nba",
                 n = min(carried(games, part) for part in parts)
                 p[summed] = [round(sum(games[i][part] for part in parts), 1) for i in range(n)]
         p["season_means"] = season_means(sport, p["by_week"], max(seasons) if seasons else None)
-    return hist
+    return hist, sorted(moved)
 
 
 def season_means(sport: str, by_week: dict, season: int | None) -> dict:

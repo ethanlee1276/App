@@ -503,6 +503,13 @@ def recent_tape(conn, hours: int = 24, now: float | None = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def feed_wallets(trades: list[dict]) -> list[str]:
+    """The wallets the flow feed can score: those with a trade of FEED_FLOOR_USD or more, as `score_trade` passes every
+    smaller one by. The build asked `wallet_history` for every wallet on the day's tape to score a few (29 December
+    2026: 45 of 5,069 on a tape of 1.2 million trades; the step took 47 and 25 seconds on the box)."""
+    return sorted({t["wallet"] for t in trades if t["usd"] >= FEED_FLOOR_USD})
+
+
 def wallet_history(conn, wallets=None) -> dict[str, dict]:
     """{wallet: {"first_ts": int, "n": int, "usd": float}} from OUR tape.
 

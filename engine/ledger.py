@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib as _contextlib
 import datetime
+import hashlib
 import json
 import functools as _functools
 import math
@@ -29,6 +30,7 @@ import sqlite3
 import statistics
 import threading as _threading
 import time as _time
+from operator import itemgetter as _itemgetter
 from pathlib import Path
 
 from . import markets as _markets
@@ -1001,6 +1003,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     # The pick key (audit A2-5) — after every column exists, before the
     # audit triggers, which the one-time rebuild drops and this re-installs.
     _ensure_pick_key(conn, path)
+    conn.execute(POTD_INDEX_SQL)         # it names `game_day`, so after that column too
     # The audit trail and the forecast log's version-2 columns — AFTER
     # every column the triggers name exists, BEFORE the first sweep below
     # writes, so that sweep's changes are logged like any other.
@@ -2398,12 +2401,22 @@ def log_pick_of_the_day(conn, payload: dict) -> int:
 #: expression, so they cannot disagree about which day a row is.
 POTD_DAY_SQL = "(CASE WHEN COALESCE(game_day, '') <> '' THEN game_day ELSE substr(ts, 1, 10) END)"
 
+#: THE PICK OF THE DAY ROWS OF ONE DAY, the question the lock and its readers ask, and the index that answers it: a
+#: few hundred rows of the journal's hundred thousand, filed by their day. Every build and page that asked read the
+#: whole journal for them, off the disk when it was not in memory (29 December 2026: 30.6 MB for a journal of 102,006
+#: rows, a page or two with the index; the football board's look took 11.8 and 4.2 seconds on the box, some of which
+#: its next read of the journal, for the open bets, now waits for instead). The category is written out, not bound, so
+#: that the question names the part of the table the index covers.
+POTD_ON_DAY_SQL = f"category='{POTD_CATEGORY}' AND {POTD_DAY_SQL}=?"
+POTD_INDEX_SQL = (f"CREATE INDEX IF NOT EXISTS bets_potd_day ON bets ({POTD_DAY_SQL}, ts) "
+                  f"WHERE category='{POTD_CATEGORY}'")
+
 
 def potd_day_taken(conn, sport: str, day: str) -> bool:
     """Has ``sport`` already journaled its Pick of the Day for ``day`` (its game's day, Eastern)?"""
     return conn.execute(
-        f"SELECT 1 FROM bets WHERE category=? AND sport=? AND {POTD_DAY_SQL}=? LIMIT 1",
-        (POTD_CATEGORY, sport, str(day or "")[:10])).fetchone() is not None
+        f"SELECT 1 FROM bets WHERE {POTD_ON_DAY_SQL} AND sport=? LIMIT 1",
+        (str(day or "")[:10], sport)).fetchone() is not None
 
 
 def journal_potd(card: dict, conn=None,
@@ -2707,8 +2720,8 @@ def potd_results(conn, day: str) -> dict:
         # The day is the lock's own (`POTD_DAY_SQL`): the game's day, not the UTC date it was journaled on.
         rows = conn.execute(
             "SELECT sport, player, market, side, line, status, pnl_units FROM bets "
-            f"WHERE category=? AND {POTD_DAY_SQL}=? ORDER BY ts",
-            (POTD_CATEGORY, str(day or "")[:10])).fetchall()
+            f"WHERE {POTD_ON_DAY_SQL} ORDER BY ts",
+            (str(day or "")[:10],)).fetchall()
     except Exception:                                         # noqa: BLE001
         return {}
     out: dict = {}
@@ -2765,8 +2778,8 @@ def locked_potd_picks(conn, day: str, strict: bool = False) -> dict:
         rows = conn.execute(
             "SELECT sport, player, market, side, line, book, odds, "
             "hit_prob, edge, projection, date, ts, game_day, grade FROM bets "
-            f"WHERE category=? AND {POTD_DAY_SQL}=? ORDER BY ts",
-            (POTD_CATEGORY, str(day or "")[:10])).fetchall()
+            f"WHERE {POTD_ON_DAY_SQL} ORDER BY ts",
+            (str(day or "")[:10],)).fetchall()
     except Exception:                                         # noqa: BLE001
         # A ledger from before `game_day` existed: the same query without it.
         try:
@@ -5079,9 +5092,9 @@ def _week_day_for(hist_conn, b, season: int, period: str) -> tuple:
             r = hist_conn.execute(
                 "SELECT DISTINCT g.date FROM games g WHERE g.sport='nfl' "
                 "AND g.season=? AND g.period=? AND g.date IS NOT NULL "
-                "AND (g.home IN (SELECT DISTINCT team FROM player_game_logs "
+                "AND (g.home IN (SELECT DISTINCT +team FROM player_game_logs "
                 "                WHERE sport='nfl' AND player=?) "
-                " OR  g.away IN (SELECT DISTINCT team FROM player_game_logs "
+                " OR  g.away IN (SELECT DISTINCT +team FROM player_game_logs "
                 "                WHERE sport='nfl' AND player=?))",
                 (season, period, player, player)).fetchall()
             if len(r) == 1:
@@ -5832,6 +5845,34 @@ def _game_bet_team(b) -> str | None:
     return p
 
 
+def _day_men(hist_conn, sport: str, day: str) -> list:
+    """Every ``(player, club)`` with a stat row one sport filed on one day, each once, in the clubs' order; kept for
+    the length of a name index.
+
+    WITH THE SEASONS NAMED (29 December 2026). No index of the history file starts with a sport and a day, so asked
+    without a season a day's rows were a walk of every row of the sport: 16.9 and 6.9 seconds of every settle pass on
+    the box, for the clubs of ten open baseball picks of a season gone by, and most of the no-show sweep's 23.0 and
+    23.5. Every season on file is named (one seek each, engine/logcache.stored_seasons), so a day's rows are found
+    whatever season they were filed under, and by the table's own key. The two plus signs keep the question off the
+    indexes that start with a man or a club, which walk the sport again to list either."""
+    from . import logcache
+    index = _name_index_now()
+    key = ("day_men", id(hist_conn), sport, str(day))
+    got = index.get(key) if index is not None else None
+    if got is None:
+        seasons, unnamed = logcache.stored_seasons(hist_conn, sport)
+        got = []
+        if seasons or unnamed:
+            # A row filed under no season is found by asking for the day alone.
+            among, named = ("", []) if unnamed else (f"AND season IN ({','.join('?' * len(seasons))}) ", seasons)
+            got = sorted(((r[0], r[1]) for r in hist_conn.execute(
+                f"SELECT DISTINCT +player, +team FROM player_game_logs WHERE sport=? {among}AND period=?",
+                (sport, *named, day))), key=lambda m: str(m[1] or ""))
+        if index is not None:
+            index[key] = got
+    return got
+
+
 def _bet_team(hist_conn, b, cache: dict | None = None) -> str | None:
     """Which team the bet's player was on, from the results themselves.
 
@@ -5854,25 +5895,18 @@ def _bet_team(hist_conn, b, cache: dict | None = None) -> str | None:
         return None
     for off in (0, -1, 1):
         d = (d0 + _dt.timedelta(days=off)).isoformat()
-        if cache is not None:
-            # One pass per (sport, day), first team per name as before.
-            key = (b["sport"], d)
-            if key not in cache:
-                m: dict = {}
-                for r in hist_conn.execute(
-                        "SELECT player, team FROM player_game_logs "
-                        "WHERE sport=? AND period=?", (b["sport"], d)):
-                    if r[1]:
-                        m.setdefault(normalize_name(r[0]), r[1])
+        # One pass per (sport, day), first team per name as before.
+        key = (b["sport"], d)
+        m = cache.get(key) if cache is not None else None
+        if m is None:
+            m = {}
+            for man, club in _day_men(hist_conn, b["sport"], d):
+                if club:
+                    m.setdefault(normalize_name(man), club)
+            if cache is not None:
                 cache[key] = m
-            if want in cache[key]:
-                return cache[key][want]
-            continue
-        for r in hist_conn.execute(
-                "SELECT player, team FROM player_game_logs "
-                "WHERE sport=? AND period=?", (b["sport"], d)):
-            if normalize_name(r[0]) == want and r[1]:
-                return r[1]
+        if want in m:
+            return m[want]
     return None
 
 
@@ -6091,8 +6125,7 @@ def _sat_out_and_graded(hist_conn, b, where: str, wargs: list) -> bool:
         return False
     if not _team_day_final(hist_conn, where, wargs, rows[0]):
         return False
-    box = {normalize_name(r[0]) for r in hist_conn.execute(
-        f"SELECT DISTINCT player FROM player_game_logs WHERE {where} AND team=?", (*wargs, rows[0]["team"]))}
+    box = {normalize_name(man) for man, club in _day_men(hist_conn, b["sport"], b["date"]) if club == rows[0]["team"]}
     return len(box) >= SAT_OUT_BOX and normalize_name(b["player"] or "") not in box
 
 
@@ -6124,6 +6157,33 @@ ABSENT_RULE_SPORTS = ("nfl", "cfb")
 #: lost and push only).
 PLAY_FILE_MARKETS = ("receptions", "rec_yds", "rec_td", "anytime_td")
 PLAY_FILE_DAYS = 5
+
+
+def _nfl_week_files(hist_conn, season: int, period: str) -> tuple:
+    """``(filed, on the snap file, had snaps)`` for one NFL week: the clubs with a row of the official file (a game
+    id without ``-box``), the clubs on the snap file, and the normalized names of the men with a snap. Read once for
+    the length of a name index (the settle pass), as `_cfb_day_files` reads a college day's.
+
+    THE WALK THIS SAVES (29 December 2026). The absent-player rule asked both files again for every waiting pick,
+    and since 25 November a question for the distinct clubs of a week has been answered off the club index
+    (db.TEAM_INDEX): every NFL row of every season, to list 32 clubs. 33.0 and 21.5 seconds of a grading pass on the
+    box, for 122 and 138 picks. ``+team`` leaves the question to the table's own key (sport, season, period), here
+    and wherever else one names a season, a day or a man."""
+    from .sources.oddsapi import normalize_name
+    index = _name_index_now()
+    key = ("nfl_week_files", id(hist_conn), int(season), str(period))
+    got = index.get(key) if index is not None else None
+    if got is None:
+        filed = {r[0] for r in hist_conn.execute(
+            "SELECT DISTINCT +team FROM player_game_logs WHERE sport='nfl' "
+            "AND season=? AND period=? AND game_id NOT LIKE '%-box'", (season, period))}
+        snaps = hist_conn.execute(
+            "SELECT player, team, value FROM player_game_logs WHERE sport='nfl' "
+            "AND season=? AND period=? AND market='snap_pct'", (season, period)).fetchall()
+        got = (filed, {r[1] for r in snaps}, {normalize_name(r[0]) for r in snaps if (r[2] or 0) > 0})
+        if index is not None:
+            index[key] = got
+    return got
 
 
 def _absent_player_verdict(hist_conn, b):
@@ -6186,25 +6246,15 @@ def _absent_player_verdict(hist_conn, b):
                             for g in games):
             return None
         played = {t for g in games for t in (g["home"], g["away"])}
-        filed = {r[0] for r in hist_conn.execute(
-            "SELECT DISTINCT team FROM player_game_logs WHERE sport='nfl' "
-            "AND season=? AND period=? AND game_id NOT LIKE '%-box'",
-            (season, period))}
+        filed, on_snaps, had_snaps = _nfl_week_files(hist_conn, season, period)
         if not played <= filed:
             return None
-        snaps = hist_conn.execute(
-            "SELECT player, team, value FROM player_game_logs WHERE sport='nfl' "
-            "AND season=? AND period=? AND market='snap_pct'",
-            (season, period)).fetchall()
         # The snap file lands separately from the stat file and can land
         # in part: every team that played that day must be on it, or a
         # whole team's starters would read as scratches.
-        if not played <= {r["team"] for r in snaps}:
+        if not played <= on_snaps:
             return None
-        mine = [r for r in snaps if normalize_name(r["player"]) == target]
-        if any((r["value"] or 0) > 0 for r in mine):
-            return "zero"
-        return "void"
+        return "zero" if target in had_snaps else "void"
     # College from here.
     return _college_absent(hist_conn, b, target)[0]
 
@@ -6354,7 +6404,8 @@ def _cfb_day_files(hist_conn, periods) -> tuple | None:
     got = index.get(key)
     if got is None:
         seasons = sorted(years | {y - 1 for y in years})
-        q = ("SELECT DISTINCT team, game_id NOT LIKE '%-box', market='first_td' "
+        # +team: off the club index, which walks every college row (`_nfl_week_files`).
+        q = ("SELECT DISTINCT +team, game_id NOT LIKE '%-box', market='first_td' "
              "FROM player_game_logs WHERE sport='cfb' "
              f"AND season IN ({','.join('?' * len(seasons))}) "
              f"AND period IN ({','.join('?' * len(periods))})")
@@ -6898,8 +6949,7 @@ def _box_filed(hist_conn, b, cache: dict, where: str, wargs: list) -> bool:
     that names none)? Cached per (sport, date) in ``cache``."""
     key = (b["sport"], b["date"])
     if key not in cache:
-        cache[key] = {str(r[0] or "").upper() for r in hist_conn.execute(
-            f"SELECT DISTINCT team FROM player_game_logs WHERE {where}", wargs)}
+        cache[key] = {str(club or "").upper() for _man, club in _day_men(hist_conn, *key)}
     teams = cache[key]
     # by his own team only where the bets and the box file a club under one code (the NBA's, engine/divisions);
     # elsewhere any box filed that day says the day's boxes are being read
@@ -7311,9 +7361,7 @@ def settle_from_history(conn, hist_conn, sport: str | None = None) -> int:
         if not tot or fin < tot:
             continue
         if key not in day_players:
-            day_players[key] = {normalize_name(p["player"]) for p in hist_conn.execute(
-                f"SELECT DISTINCT player FROM player_game_logs "
-                f"WHERE {where}", wargs)}
+            day_players[key] = {normalize_name(man) for man, _club in _day_men(hist_conn, *key)}
         if normalize_name(b["player"]) in day_players[key]:
             continue            # he played — the normal settle path owns him
         if not _box_filed(hist_conn, b, day_teams, where, wargs):
@@ -8236,7 +8284,11 @@ def process_grade(b) -> str | None:
     beat the close was a good bet that didn't land. Judging bets by result
     alone is how people talk themselves into bad process — this column is
     the antidote. None when no closing line is known."""
-    clv = _bet_clv(b)
+    return _clv_grade(_bet_clv(b))
+
+
+def _clv_grade(clv: float | None) -> str | None:
+    """`process_grade` of a bet whose closing-line value (`_bet_clv`) is already worked out."""
     if clv is None:
         return None
     if clv > 0:
@@ -8876,6 +8928,13 @@ def record_split(conn, split: str, sport: str | None = None, market: str | tuple
             "buckets": out}
 
 
+#: The columns `performance` and what it calls read, and no others: it runs about ninety times an export, over up to
+#: every settled bet, and SQLite hands back each column of each row it is asked for (59 of them for a bet).
+PERFORMANCE_COLUMNS = (
+    "id", "date", "status", "side", "line", "odds", "book", "grade", "market", "category", "hit_prob", "stake_units",
+    "pnl_units", "pnl_dollars", "closing_line", "closing_odds", "closing_fair", "fair_consensus")
+
+
 def performance(conn, sport: str | None = None,
                 category: str | tuple[str, ...] = BOOK,
                 since: str | None = None,
@@ -8890,7 +8949,10 @@ def performance(conn, sport: str | None = None,
     # have won a unit on. They're reported separately as ``unstaked``.
     cats = (category,) if isinstance(category, str) else tuple(category)
     books, bargs = books_sql(cats)
-    q = (f"SELECT * FROM bets WHERE status IN ('won','lost','push') "
+    # A journal from before one of the columns is read as it was: without it.
+    have = {r[1] for r in conn.execute("PRAGMA table_info(bets)")}
+    cols = ", ".join(c for c in PERFORMANCE_COLUMNS if c in have)
+    q = (f"SELECT {cols} FROM bets WHERE status IN ('won','lost','push') "
          f"AND {books} AND stake_units > 0")
     args: list = list(bargs)
     if sport:
@@ -8952,7 +9014,10 @@ def performance(conn, sport: str | None = None,
     staked_u = sum(b["stake_units"] for b in bets if b["status"] != "push")
     net_u = sum(b["pnl_units"] or 0 for b in bets)
     net_d = sum(b["pnl_dollars"] or 0 for b in bets)
-    clvs = [c for c in (_bet_clv(b) for b in bets) if c is not None]
+    # EACH BET'S CLV, WORKED OUT ONCE (29 December 2026): the average, the process record and the five splits below
+    # each worked it out again for every bet, seven times over.
+    each_clv = [_bet_clv(b) for b in bets]
+    clvs = [c for c in each_clv if c is not None]
     pclvs = [c for c in (_bet_price_clv(b) for b in bets) if c is not None]
     mclvs = [c for c in (_bet_clv_matched(b) for b in bets) if c is not None]
     # Process record: of the bets where we know the close, how many were
@@ -8960,8 +9025,8 @@ def performance(conn, sport: str | None = None,
     # (wins that got lucky, losses that were still good bets).
     process = {"good": 0, "flat": 0, "bad": 0,
                "lucky_wins": 0, "unlucky_losses": 0}
-    for b in bets:
-        g = process_grade(b)
+    for b, clv in zip(bets, each_clv):
+        g = _clv_grade(clv)
         if g is None:
             continue
         process[g] += 1
@@ -9005,13 +9070,12 @@ def performance(conn, sport: str | None = None,
     def bucket(field):
         out: dict[str, dict] = {}
         clv_lists: dict[str, list] = {}
-        for b in bets:
+        for b, c in zip(bets, each_clv):
             k = (field(b) if callable(field) else b[field]) or "?"
             d = out.setdefault(k, {"w": 0, "l": 0, "net_u": 0.0})
             if b["status"] == "won": d["w"] += 1
             elif b["status"] == "lost": d["l"] += 1
             d["net_u"] += b["pnl_units"] or 0
-            c = _bet_clv(b)
             if c is not None:
                 clv_lists.setdefault(k, []).append(c)
         # CLV per bucket — the spec's "which module is actually earning"
@@ -9935,19 +9999,36 @@ DRIFT_FIELDS = ("sport", "date", "player", "market", "side", "line", "odds",
                 "hit_prob", "category")
 
 
-def _fmt_hash_value(v) -> str:
-    return "" if v is None else (f"{v:.6f}" if isinstance(v, float) else str(v))
+def _link(prev: str, values) -> str:
+    """One link of a chain: the link before it and the row's values, hashed.
+    Values are rendered with repr-free, locale-free formatting (nothing for
+    a missing one, six decimals for a float, the rest as written) so the
+    same row hashes identically on any machine.
+
+    BOTH CHAINS ARE SEALED AND WALKED THROUGH HERE (29 December 2026). Every
+    cycle walks the two of them whole, inside the web server, and so does
+    every export. A walk called a function for each value of each row, 1.4
+    million calls over 102,006 forecasts, with the whole table in memory (108
+    MB, and 148 of the change log). Every link is still worked out again and
+    compared, with one call a row and one row in hand (`_plain`)."""
+    return hashlib.sha256("\x1f".join([prev, *[
+        "" if v is None else v if v.__class__ is str else f"{v:.6f}" if isinstance(v, float) else str(v)
+        for v in values]]).encode("utf-8")).hexdigest()
+
+
+def _plain(conn, sql: str):
+    """A query's rows one at a time as plain tuples, and the place of each
+    column in them. A read can fail part way through the rows, too."""
+    cur = conn.cursor()
+    cur.row_factory = None
+    cur.execute(sql)
+    return cur, {c[0]: i for i, c in enumerate(cur.description)}
 
 
 def _forecast_hash(prev_hash: str, row: dict, v: int = 1) -> str:
-    """One row's link. Values are rendered with repr-free, locale-free
-    formatting so the same forecast hashes identically on any machine."""
-    import hashlib
+    """One forecast's link (`_link`), off a row by its fields' names."""
     fields = FORECAST_FIELDS_V2 if int(v or 1) >= 2 else FORECAST_FIELDS
-    parts = [prev_hash or GENESIS_HASH]
-    for f in fields:
-        parts.append(_fmt_hash_value(row.get(f)))
-    return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+    return _link(prev_hash or GENESIS_HASH, [row.get(f) for f in fields])
 
 
 def _utc_now_iso() -> str:
@@ -10024,56 +10105,68 @@ def verify_forecast_log(conn, drift: bool = True) -> dict:
     (2026-11-09). The daily heads, the record export, the nightly
     integrity report and the doctor all still ask for it.
     """
+    nothing = {"ok": True, "n": 0, "head": None, "broken_at": None,
+               "drifted": 0, "unexplained": 0, "missing": 0}
     try:
-        rows = conn.execute(
-            "SELECT * FROM forecast_log ORDER BY seq").fetchall()
+        rows, at = _plain(conn, "SELECT * FROM forecast_log ORDER BY seq")
     except Exception:                                  # noqa: BLE001
-        return {"ok": True, "n": 0, "head": None, "broken_at": None,
-                "drifted": 0, "unexplained": 0, "missing": 0}
-    prev = GENESIS_HASH
-    keys = rows[0].keys() if rows else []
-    for r in rows:
-        v = (r["v"] if "v" in keys else None) or 1
-        fields = FORECAST_FIELDS_V2 if v >= 2 else FORECAST_FIELDS
-        d = {f: r[f] for f in fields}
-        if r["prev_hash"] != prev or _forecast_hash(prev, d, v) != r["hash"]:
-            return {"ok": False, "n": len(rows), "head": None,
-                    "broken_at": r["seq"], "verified_through": r["seq"] - 1}
-        prev = r["hash"]
-    out = {"ok": True, "n": len(rows), "head": prev if rows else None,
-           "broken_at": None, "verified_through": len(rows)}
+        return nothing
+    # A log from before version 2 has no column for a row's version.
+    was, link, v = at["prev_hash"], at["hash"], at.get("v")
+    v1, v2 = (_itemgetter(*[at[f] for f in fields if f in at])
+              for fields in (FORECAST_FIELDS, FORECAST_FIELDS_V2))
+    prev, n = GENESIS_HASH, 0
+    try:
+        for r in rows:
+            n += 1
+            said = v2 if v is not None and (r[v] or 1) >= 2 else v1
+            if r[was] != prev or _link(prev, said(r)) != r[link]:
+                seq = r[at["seq"]]
+                return {"ok": False, "n": n + sum(1 for _ in rows), "head": None,
+                        "broken_at": seq, "verified_through": seq - 1}
+            prev = r[link]
+    except sqlite3.DatabaseError:                      # the read failed part way
+        return nothing
+    out = {"ok": True, "n": n, "head": prev if n else None,
+           "broken_at": None, "verified_through": n}
     if drift:
-        out.update(_forecast_drift(conn, rows))
+        out.update(_forecast_drift(conn))
     return out
 
 
-def _forecast_drift(conn, rows) -> dict:
-    cur = {r["id"]: r for r in conn.execute(
-        "SELECT id, " + ", ".join(DRIFT_FIELDS) + " FROM bets")}
+def _forecast_drift(conn) -> dict:
+    """The sealed forecasts the journal no longer matches. The database puts
+    each beside its bet and hands over the pairs that are not alike to the
+    letter, a few hundred of 102,000; `_same` judges those, as it judged
+    every pair when both tables were read out for it."""
+    n = len(DRIFT_FIELDS)
+    pairs = _plain(
+        conn, "SELECT f.bet_id, b.id, " + ", ".join(f"{t}.{c}" for t in "fb" for c in DRIFT_FIELDS)
+        + " FROM forecast_log f LEFT JOIN bets b ON b.id = f.bet_id WHERE b.id IS NULL OR NOT ("
+        + " AND ".join(f"f.{c} IS b.{c}" for c in DRIFT_FIELDS) + ")")[0].fetchall()
     try:
         audited = {r[0] for r in conn.execute(
-            "SELECT DISTINCT bet_id FROM bets_audit")}
+            "SELECT DISTINCT bet_id FROM bets_audit")} if pairs else set()
     except sqlite3.OperationalError:
         audited = set()
     drifted = unexplained = missing = 0
-    for r in rows:
-        b = cur.get(r["bet_id"])
-        if b is None:
+    for bet_id, bet, *both in pairs:
+        if bet is None:
             missing += 1
-        elif all(_same(r[f], b[f]) for f in DRIFT_FIELDS):
+        elif all(_same(a, b) for a, b in zip(both[:n], both[n:])):
             continue
         drifted += 1
-        if r["bet_id"] not in audited:
+        if bet_id not in audited:
             unexplained += 1
     return {"drifted": drifted, "unexplained": unexplained, "missing": missing}
 
 
+#: What a change-log link covers, in the order it is hashed.
+AUDIT_LINK_FIELDS = ("seq", "bet_id", "ts", "action", "reason", "old", "new")
+
+
 def _audit_hash(prev_hash: str, r) -> str:
-    import hashlib
-    parts = [prev_hash or AUDIT_GENESIS] + [
-        _fmt_hash_value(r[k]) for k in ("seq", "bet_id", "ts", "action",
-                                        "reason", "old", "new")]
-    return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+    return _link(prev_hash or AUDIT_GENESIS, [r[k] for k in AUDIT_LINK_FIELDS])
 
 
 def seal_audit(conn) -> int:
@@ -10098,21 +10191,27 @@ def seal_audit(conn) -> int:
 def verify_audit_log(conn) -> dict:
     """Recompute the audit chain; report the first break and how many rows
     are still waiting to be sealed."""
+    nothing = {"ok": True, "n": 0, "head": None, "broken_at": None, "pending": 0}
     try:
-        rows = conn.execute("SELECT * FROM bets_audit ORDER BY seq").fetchall()
+        rows, at = _plain(conn, "SELECT * FROM bets_audit ORDER BY seq")
     except sqlite3.OperationalError:
-        return {"ok": True, "n": 0, "head": None, "broken_at": None, "pending": 0}
+        return nothing
+    was, link = at["prev_hash"], at["hash"]
+    said = _itemgetter(*[at[f] for f in AUDIT_LINK_FIELDS])
     prev = AUDIT_GENESIS
     n = pending = 0
-    for r in rows:
-        if r["hash"] is None:
-            pending += 1
-            continue
-        if pending or r["prev_hash"] != prev or _audit_hash(prev, r) != r["hash"]:
-            return {"ok": False, "n": len(rows), "head": None,
-                    "broken_at": r["seq"], "verified_through": n, "pending": pending}
-        prev = r["hash"]
-        n += 1
+    try:
+        for r in rows:
+            if r[link] is None:
+                pending += 1
+                continue
+            if pending or r[was] != prev or _link(prev, said(r)) != r[link]:
+                return {"ok": False, "n": n + pending + 1 + sum(1 for _ in rows), "head": None,
+                        "broken_at": r[at["seq"]], "verified_through": n, "pending": pending}
+            prev = r[link]
+            n += 1
+    except sqlite3.OperationalError:                   # the read failed part way
+        return nothing
     return {"ok": True, "n": n, "head": prev if n else None, "broken_at": None,
             "verified_through": n, "pending": pending}
 

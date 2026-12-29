@@ -5,7 +5,7 @@ back to the Vikings ... So we need to implement a feature or data that uses that
 QB or another player is back with the team they used to be on." The quarterback is engine/qblean.reunion (his
 starts, off the play-by-play); this is every other player, off the box's game logs (player_game_logs):
 
-  * his games are read club by club, season by season, in one pass a build (`stints`);
+  * his games are read club by club, season by season, in one pass, kept until the logs change (`stints`);
   * a player whose club now is one he played for before playing for another (`returning`: MIN_GAMES games there
     or more) has those games added up, market by market (`line`);
   * the game's report says it, one line a man (`words`): "[he] is back with the Vikings: in his [N] games for them
@@ -26,19 +26,42 @@ POSITIONS = ("WR", "TE", "RB", "FB")
 _STINTS: dict = {}
 
 
+def _as_of(conn, sport: str) -> tuple:
+    """What `stints` was read at: the league's count of game-log changes (engine/logcache.generations, one small
+    query). A file with no such count is asked its newest season and how many rows it holds, as every call once was."""
+    from . import logcache
+    gens = logcache.generations(conn, sport, None)
+    if gens is not None:
+        return ("changes", gens)
+    row = conn.execute("SELECT MAX(season), COUNT(*) FROM player_game_logs WHERE sport=?", (sport,)).fetchone()
+    return ("rows", tuple(row) if row else None)
+
+
+def _read_stints(conn, sport: str) -> dict:
+    """`stints` off the logs: the whole league, grouped once."""
+    out: dict = {}
+    for player, team, season, games, pos in conn.execute(
+            "SELECT player, team, season, COUNT(DISTINCT game_id), MAX(position) FROM player_game_logs "
+            "WHERE sport=? AND team IS NOT NULL AND team != '' GROUP BY player, team, season", (sport,)):
+        out.setdefault(player, {}).setdefault(int(season), {})[team] = (int(games), str(pos or ""))
+    return out
+
+
 def stints(conn, sport: str = "nfl") -> dict:
-    """{player: {season: {club: (games, position)}}} for every player in the logs, one pass, kept for the life of the
-    process by the logs' newest season and row count (a new week's rows read it again). {} when it cannot be read."""
+    """{player: {season: {club: (games, position)}}} for every player in the logs, one pass, kept until the logs
+    change. {} when it cannot be read.
+
+    KEPT FROM BUILD TO BUILD, AND NEVER COUNTED (29 December 2026). Each game's report asks for this, and each ask
+    counted every row the league has to learn that none was new; then each build, a process of its own, grouped the
+    whole league again: 16 counts and a grouping for a 16-game Sunday. The reports took the NFL board 5 seconds on
+    the box before these lines were written and 83 on 28 December. The logs count their own changes
+    (engine/logcache), so an ask is one small query, and the grouping is made again only when a row has moved."""
     try:
-        key = conn.execute("SELECT MAX(season), COUNT(*) FROM player_game_logs WHERE sport=?", (sport,)).fetchone()
-        key = (sport, tuple(key) if key else None)
+        from . import logcache
+        key = (sport, _as_of(conn, sport))
         if key in _STINTS:
             return _STINTS[key]
-        out: dict = {}
-        for player, team, season, games, pos in conn.execute(
-                "SELECT player, team, season, COUNT(DISTINCT game_id), MAX(position) FROM player_game_logs "
-                "WHERE sport=? AND team IS NOT NULL AND team != '' GROUP BY player, team, season", (sport,)):
-            out.setdefault(player, {}).setdefault(int(season), {})[team] = (int(games), str(pos or ""))
+        out = logcache.memo(conn, "reunion_stints", sport, None, lambda: _read_stints(conn, sport), code=__file__)
         _STINTS.clear()
         _STINTS[key] = out
         return out

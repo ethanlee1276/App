@@ -92,7 +92,10 @@ _cache: dict = {}
 #: them here, the biggest of the six, with nothing to say which league or
 #: which read; the settle pass puts this on its phases (`maintenance.
 #: _learn_sampled`, ``learn_gamecal``) and keeps the last one, so a cut is
-#: chosen on the box's own numbers. Timing only: no fit reads it.
+#: chosen on the box's own numbers. ``tape`` says what each market's last
+#: look at the tape did (engine/keptcloses) and ``mornings`` how many of
+#: college basketball's ratings were fitted and how many kept
+#: (engine/hoopscal). Telling only: no fit reads it.
 LAST: dict = {}
 _PARTS: dict = {}
 
@@ -138,6 +141,27 @@ class Fit:
                        f"{self.decided} = {self.hit_rate:.1%}")
 
 
+def _harvested(conn, sport: str, market: str) -> dict:
+    """The tape's closes for one market: `gamebacktest.game_line_closes`'s answer, or `moneyline_closes`'s, made of
+    the rows kept from the last look and the ones filed since (engine/keptcloses, 29 December 2026: reading every
+    row of the market again was most of a refresh on the box). A file that is not the box's is read as it was."""
+    from . import keptcloses as K
+    from .gamebacktest import game_line_closes, moneyline_closes
+    if market == "moneyline":
+        rows = K.rows(conn, K.DAY_PRICE, sport, market, "best")
+        if rows is None:
+            return moneyline_closes(conn, sport)
+        out: dict = {}
+        for r in rows:
+            day, home, away, player = K.DAY_PRICE.of(r)
+            out.setdefault((day, home, away), {})[player] = r[K.OVER]
+        return out
+    rows = K.rows(conn, K.DAY_LINE, sport, market, "best")
+    if rows is None:
+        return game_line_closes(conn, sport, market)
+    return {K.DAY_LINE.of(r): (float(r[K.LINE]), int(r[K.OVER]), int(r[K.UNDER])) for r in rows}
+
+
 def observations(conn, sport: str, market: str,
                  min_team_games: int = MIN_TEAM_GAMES) -> list[tuple]:
     """``[(model − close, actual − close)]``, walked forward in time.
@@ -147,8 +171,7 @@ def observations(conn, sport: str, market: str,
     measures the model as it would actually have been run — not a model
     fitted on the games it is being graded against.
     """
-    from .gamebacktest import (schedule_closes, game_line_closes, close_for,
-                               _split)
+    from .gamebacktest import schedule_closes, close_for, _split
     from .gamebets import project_total, game_margin, SCORING_BASELINE, _sd
 
     if market not in ("total", "spread", "moneyline"):
@@ -206,7 +229,7 @@ def observations(conn, sport: str, market: str,
     schedule = schedule_closes(conn, sport, market, require_prices=False)
     _timed("schedule closes", t0)
     t0 = time.monotonic()
-    harvested = game_line_closes(conn, sport, market)
+    harvested = _harvested(conn, sport, market)
     _timed("harvested closes", t0)
     if not schedule and not harvested:
         return []
@@ -263,8 +286,7 @@ def _moneyline_observations(conn, sport: str, min_team_games: int) -> list[tuple
     which is the whole point of doing it this way rather than regressing
     points and hoping the mapping holds.
     """
-    from .gamebacktest import (moneyline_closes, schedule_moneylines, close_for,
-                               _rating)
+    from .gamebacktest import schedule_moneylines, close_for, _rating
     from .gamebets import (SCORING_BASELINE, cfb_win_prob, mlb_win_prob,
                            nfl_win_prob)
     from .odds import devig_two_way
@@ -292,7 +314,7 @@ def _moneyline_observations(conn, sport: str, min_team_games: int) -> list[tuple
                 for k, (h, a) in schedule_moneylines(conn, sport).items()}
     _timed("schedule closes", t0)
     t0 = time.monotonic()
-    harvested = moneyline_closes(conn, sport)
+    harvested = _harvested(conn, sport, "moneyline")
     _timed("harvested closes", t0)
     if not schedule and not harvested:
         return []
@@ -415,8 +437,11 @@ def refresh(db="data/history.db", sport: str | None = None,
     reason, because a calibration that quietly declines to adopt is the
     same invisibility this module exists to remove.
     """
+    from . import hoopscal as _hoops, keptcloses as _kept
     LAST.clear()
     _PARTS.clear()
+    _kept.LAST.clear()
+    _hoops.MORNINGS.clear()
     began = time.monotonic()
     conn = db if hasattr(db, "execute") else sqlite3.connect(db)
     own = conn is not db
@@ -441,6 +466,10 @@ def refresh(db="data/history.db", sport: str | None = None,
                     fits=dict(sorted(by_fit.items(), key=lambda kv: -kv[1])),
                     parts={k: round(v, 1) for k, v in
                            sorted(_PARTS.items(), key=lambda kv: -kv[1])})
+        if _kept.LAST:
+            LAST["tape"] = _kept.told()
+        if _hoops.MORNINGS:
+            LAST["mornings"] = dict(_hoops.MORNINGS)
     state = _read_state()
     adopted, held, measured = [], [], []
     for f in fits:

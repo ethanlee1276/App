@@ -323,7 +323,7 @@ process.stdout.write(recLongshotMarkets({home_runs: {w: 58, l: 337, net_u: -5.06
 def test_the_settle_pass_asks_espn_first_and_the_file_after():
     src = (ROOT / "engine" / "maintenance.py").read_text(encoding="utf-8")
     i = src.index("n_ftd += _ftd.settle_espn(lconn)")
-    assert i < src.index("n_ftd += _ftd.settle(lconn)", i), "ESPN first, the overnight file as the backstop"
+    assert i < src.index("n_ftd += _ftd.settle(lconn, ", i), "ESPN first, the overnight file as the backstop"
     assert "first-touchdown ESPN grade skipped" in src, "an ESPN failure never stops the file's grade"
 
 

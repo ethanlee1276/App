@@ -166,7 +166,7 @@ class _CountingFiles:
     def execute(self, sql, args=()):
         if sql.startswith("SELECT 1 FROM player_game_logs WHERE sport='cfb' AND period IN"):
             self.per_team += 1
-        if sql.startswith("SELECT DISTINCT team, game_id NOT LIKE"):
+        if sql.startswith("SELECT DISTINCT +team, game_id NOT LIKE"):
             self.per_day += 1
         return self.conn.execute(sql, args)
 

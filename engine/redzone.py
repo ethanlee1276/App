@@ -50,10 +50,11 @@ def _season_games(conn, yr: int, upto: int | None) -> list:
     """[(week, offence, defence, red-zone plays)] for one season, weeks
     before ``upto``."""
     plays: dict = {}
+    # +team: off the club index, which walks every NFL row (ledger._nfl_week_files).
     for r in conn.execute(
             "SELECT team, period, SUM(value) v FROM player_game_logs "
             "WHERE sport='nfl' AND season=? AND market IN ('rz_tgt','rz_car') "
-            "GROUP BY team, period", (yr,)):
+            "GROUP BY +team, period", (yr,)):
         wk = _week(r["period"])
         if wk is None or (upto is not None and wk >= upto):
             continue

@@ -1266,8 +1266,9 @@ def _nfl_day_wanted(hconn, day: str) -> bool:
     if not finals:
         return False
     played = {t for g in finals for t in (g["home"], g["away"])}
+    # +team: off the club index, which walks every NFL row (ledger._nfl_week_files).
     filed = {r[0] for r in hconn.execute(
-        "SELECT DISTINCT team FROM player_game_logs WHERE sport='nfl' "
+        "SELECT DISTINCT +team FROM player_game_logs WHERE sport='nfl' "
         "AND season=? AND period=? AND game_id NOT LIKE '%-box'",
         (int(finals[0]["season"]), str(finals[0]["period"])))}
     return not played <= filed
@@ -1944,7 +1945,7 @@ def settle_open(log=print, state_path: Path | None = None,
                 n_ftd += _ftd.settle_espn(lconn)
             except Exception as exc:                         # noqa: BLE001
                 log(f"  ⚠️  first-touchdown ESPN grade skipped: {exc}")
-            n_ftd += _ftd.settle(lconn)
+            n_ftd += _ftd.settle(lconn, kept=state.setdefault("first_td_file", {}))
             if n_ftd:
                 log(f"  First-touchdown bets graded: {n_ftd}")
                 settled += n_ftd
@@ -2035,8 +2036,11 @@ def settle_open(log=print, state_path: Path | None = None,
         parlays_moved = 0
         try:
             from . import parlayledger
-            pr = parlayledger.settle(lconn)
-            rp = parlayledger.resettle(lconn)
+            # The tickets of the days whose bets moved since the last pass, and every ticket on the first pass of a day
+            # (29 December 2026: 31.7 seconds of a pass went on every ticket ever graded, with nothing changed).
+            with parlayledger.only_what_moved(lconn):
+                pr = parlayledger.settle(lconn)
+                rp = parlayledger.resettle(lconn)
             parlays_moved = pr["settled"] + len(rp["fixed"]) + rp["reopened"]
             if pr["settled"]:
                 log(f"  parlays: graded {pr['settled']} ticket(s)")

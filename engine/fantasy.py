@@ -65,7 +65,17 @@ def usage_freshness(season: int, today: str | None = None) -> dict | None:
 
 def _weekly(conn, season: int) -> dict:
     """{player: {"team", "position", "weeks": {wk: {market: value}}}} plus
-    {(team, wk): {market: team total}} in one pass."""
+    {(team, wk): {market: team total}} in one pass.
+
+    READ ONCE, AND KEPT UNTIL A GAME OF THE SEASON IS ADDED (engine/logcache). One build of the page asked for these
+    rows seven times and for `_pbp_weekly`'s three (29 December 2026: 3.3 of the build's 4.2 seconds here, on a history
+    of 3.2 million rows; the step took 59.0 and 44.2 seconds on the box)."""
+    from . import logcache
+    return logcache.memo(conn, "fantasy_weekly", "nfl", (season,), lambda: _read_weekly(conn, season), code=__file__)
+
+
+def _read_weekly(conn, season: int) -> dict:
+    """`_weekly`'s rows, read off the log."""
     players: dict[str, dict] = {}
     teams: dict[tuple, dict] = {}
     for r in conn.execute(
@@ -212,7 +222,14 @@ def _short_key(name: str, team: str) -> tuple:
 
 def _pbp_weekly(conn, season: int) -> dict:
     """{short_key: {week: {"xfp"|"rz_tgt"|"i5_car": value}}} from ingested
-    play-by-play aggregates (empty dict when pbp was never ingested)."""
+    play-by-play aggregates (empty dict when pbp was never ingested). Kept
+    as `_weekly` is."""
+    from . import logcache
+    return logcache.memo(conn, "fantasy_pbp", "nfl", (season,), lambda: _read_pbp_weekly(conn, season), code=__file__)
+
+
+def _read_pbp_weekly(conn, season: int) -> dict:
+    """`_pbp_weekly`'s rows, read off the log."""
     out: dict = {}
     for r in conn.execute(
             "SELECT player, team, period, market, value FROM player_game_logs "

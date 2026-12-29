@@ -282,7 +282,11 @@ def ideas_section(props, games, board, sport, conn=None):
             latest = None                                     # a database with no logs table reads empty
         if latest is None:
             return {"players": {}}
-        series = series_from(load_rows(conn, sport, (int(latest),)))
+        # KEPT UNTIL THAT SEASON'S LOGS CHANGE (engine/logcache, 29 December 2026: 8.2 and 3.2 seconds of the NFL
+        # build on the box, every build, for shares that move when a game is ingested).
+        from . import logcache
+        series = logcache.memo(conn, "role_shares", sport, (int(latest),),
+                               lambda: series_from(load_rows(conn, sport, (int(latest),))), code=__file__)
     finally:
         if own:
             conn.close()

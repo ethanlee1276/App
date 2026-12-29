@@ -18,7 +18,6 @@ league's morning pull buys anything.
 from __future__ import annotations
 
 import datetime as _dt
-import glob
 import json
 import os
 import time
@@ -31,11 +30,6 @@ PAST_TIP_H = 6
 MAX_ROWS = 12
 
 
-def _cache_dir() -> str:
-    from .sources.fetch import CACHE_DIR
-    return str(CACHE_DIR)
-
-
 def _tip(raw) -> _dt.datetime | None:
     try:
         return _dt.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
@@ -46,10 +40,13 @@ def _tip(raw) -> _dt.datetime | None:
 def census(sport: str, now: float | None = None, cache_dir: str | None = None) -> list[dict]:
     """One row per game bought in the last MAX_AGE_H hours whose tip is not
     long past, newest pull per game, soonest tip first."""
+    from .sources.oddsapi import event_pulls
     now = time.time() if now is None else float(now)
-    folder = cache_dir or _cache_dir()
     newest: dict = {}
-    for path in glob.glob(os.path.join(folder, f"odds_event_{sport}_*.json")):
+    # Off the pulls' names (`oddsapi.event_pulls`), never a listing of the paid cache: that listing was nearly all of
+    # the 33 seconds the college board spent here on the morning of 28 December. A second's room on the age, which is
+    # judged below on the pull's own.
+    for path in event_pulls(sport, since=now - MAX_AGE_H * 3600 - 1, cache_dir=cache_dir):
         try:
             mtime = os.path.getmtime(path)
         except OSError:

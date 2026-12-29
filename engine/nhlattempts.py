@@ -52,21 +52,40 @@ def _model():
 
 def counts(conn, since: str | None = None) -> dict:
     """``{(shooter, date): (attempts, on net)}`` off nhl_shots, every attempt of every game from ``since`` on (the
-    shooter's name as the play-by-play gives it; empty names left out)."""
+    shooter's name as the play-by-play gives it; empty names left out).
+
+    ``+shooter`` keeps the count off the shooters' index: grouping by it, SQLite fetched every attempt of every
+    season one man at a time (0.8 seconds against 0.17 for two of six seasons here, on the box's SQLite)."""
     q = ("SELECT shooter, date, COUNT(*), SUM(CASE WHEN kind IN ('goal', 'sog') THEN 1 ELSE 0 END) "
-         "FROM nhl_shots WHERE shooter != ''")
+         "FROM nhl_shots WHERE +shooter != ''")
     args: list = []
     if since:
         q += " AND date >= ?"
         args.append(since)
-    return {(r[0], r[1]): (int(r[2] or 0), int(r[3] or 0)) for r in conn.execute(q + " GROUP BY shooter, date", args)}
+    return {(r[0], r[1]): (int(r[2] or 0), int(r[3] or 0)) for r in conn.execute(q + " GROUP BY +shooter, date", args)}
+
+
+def _stands_on(conn) -> list:
+    """What `counts` is made from, in a few seeks: the highest rowid of nhl_shots (an attempt added or read again is
+    filed above every other, engine/db.upsert_nhl_shots) and every shooter's name (an attempt handed to another man
+    where it stands keeps its rowid)."""
+    names = [r[0] for r in conn.execute(
+        "WITH RECURSIVE n(who) AS (SELECT MIN(shooter) FROM nhl_shots WHERE shooter > '' UNION ALL "
+        "SELECT (SELECT MIN(shooter) FROM nhl_shots WHERE shooter > n.who) FROM n WHERE n.who IS NOT NULL) "
+        "SELECT who FROM n WHERE who IS NOT NULL")]
+    return [conn.execute("SELECT MAX(rowid) FROM nhl_shots").fetchone()[0], names]
 
 
 def attach(conn, players: dict) -> int:
     """Each skater's games (engine/nhl/model.player_games) take ``att`` and ``onnet`` where nhl_shots holds his
-    attempts that night; a game with none on file is left as it is. Returns the games that took them."""
+    attempts that night; a game with none on file is left as it is. Returns the games that took them.
+
+    KEPT UNTIL AN ATTEMPT IS ADDED OR CHANGED (engine/logcache, 29 December 2026): the count was 26.5 and 19.1
+    seconds of the hockey build on the box, every build, for attempts that arrive with a game's play-by-play."""
+    from . import logcache
     since = min((g.get("date") or "" for p in players.values() for g in p.get("games") or []), default="")
-    got = counts(conn, since or None)
+    got = logcache.memo(conn, "nhl_attempts", "nhl", None, lambda: counts(conn, since or None), code=__file__,
+                        extra=[since, *_stands_on(conn)])
     n = 0
     for name, p in players.items():
         if p.get("position") == "G":

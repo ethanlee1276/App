@@ -1270,7 +1270,6 @@ def remap_cfb_team_keys(conn, id_to_abbr: dict | None = None) -> dict:
     out = {"games": 0, "player_logs": 0, "teams": 0, "unmapped": []}
     if not mapping:
         return out
-    present = set()
     # ONE WALK A TABLE, BOTH COLUMNS (2026-11-08). No index leads with a
     # team column, so each `SELECT DISTINCT … LIKE` walked every college
     # row of its table, and there were four of them a build ("teams +
@@ -1278,16 +1277,26 @@ def remap_cfb_team_keys(conn, id_to_abbr: dict | None = None) -> dict:
     # now walked once and gives both columns' keys, matched by the same
     # LIKE, so the keys found are the same.
     like = ESPN_KEY_PREFIX + "%"
-    for table, (first, second) in (("games", ("home", "away")),
-                                   ("player_game_logs", ("team", "opponent"))):
+
+    def keys_in(table: str, first: str, second: str) -> list:
+        found = set()
         for a, b in conn.execute(
                 f"SELECT CASE WHEN {first} LIKE ? THEN {first} END, "
                 f"CASE WHEN {second} LIKE ? THEN {second} END FROM {table} "
                 f"WHERE sport='cfb' AND ({first} LIKE ? OR {second} LIKE ?)",
                 (like, like, like, like)):
-            for value in (a, b):
-                if value is not None:
-                    present.add(str(value))
+            found.update(str(value) for value in (a, b) if value is not None)
+        return sorted(found)
+    # THE LOGS ARE WALKED AGAIN ONLY ONCE A COLLEGE ROW OF THEM HAS CHANGED
+    # (29 December 2026, engine/logcache): the hourly look walked every
+    # college row ever stored to find the same visiting schools, 29.1 and
+    # 20.0 seconds of the college build, on a table nothing had touched in
+    # nine hours. The games are a small table with no such count, and are
+    # walked every time.
+    from . import logcache
+    present = {*keys_in("games", "home", "away"),
+               *logcache.memo(conn, "cfb_id_keys", "cfb", None,
+                              lambda: keys_in("player_game_logs", "team", "opponent"), code=__file__)}
     if not present:
         return out
     for key in sorted(present):

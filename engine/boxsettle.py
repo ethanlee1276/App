@@ -42,6 +42,7 @@ costs that game, not the pass.
 from __future__ import annotations
 
 import datetime as _dt
+import sqlite3 as _sqlite3
 
 #: The mark on a provisional row's game id.
 BOX_SUFFIX = "-box"
@@ -282,9 +283,97 @@ def purge_provisional(hconn, league: str, g: dict) -> int:
 BOX_GRADES = ("cfb",)
 
 
-#: The day each box-graded league's kept numbers were last re-applied in full
-#: (`ingest_for_open`).
-_REAPPLIED: dict = {}
+#: THE RE-APPLY LEAVES ITS NOTE IN THE HISTORY FILE (29 December 2026). Every kept number was to be put back once a
+#: day, and the day it was last done was kept in this module's memory; every settle pass is a process of its own, so
+#: the note was always empty and all of it ran every pass, every five minutes. In the heartbeat of 28 December that
+#: was 43.8 of the college box-score pull's 48.4 seconds, with 4.4 more listing the provisional games: nothing to put
+#: back, and the history file's write lock held throughout. The note is now an `ingest_log` row of this kind, written
+#: after the work and in its transaction. It holds what the work was made from (`_box_state`), so a pass where none of
+#: that moved does nothing, and one where a row, a kept number or this code moved does it again at once.
+REAPPLY_KIND = "box_reapply"
+
+
+def _box_state(hconn, league: str) -> dict | None:
+    """What putting a box-graded league's kept numbers in place is made from, as it stands: this code, the league's
+    count of game-log changes (`logcache.generations`), and its kept numbers (how many, and their highest rowid, which
+    every INSERT OR REPLACE raises). ``top`` is the logs' highest rowid, for `_carry_box_note`. None when the changes
+    cannot be counted (a history file without the triggers): the caller then does the work, as it always did."""
+    from . import logcache
+    gens = logcache.generations(hconn, league, None)
+    if gens is None:
+        return None
+    kept = hconn.execute("SELECT COUNT(*), MAX(rowid) FROM box_values WHERE sport=?", (league,)).fetchone()
+    top = hconn.execute("SELECT MAX(rowid) FROM player_game_logs").fetchone()[0]
+    return {"code": logcache.code_hash(__file__), "epoch": gens[0], "gens": {str(s): n for s, n in gens[1]},
+            "kept": [int(kept[0] or 0), int(kept[1] or 0)], "top": int(top or 0)}
+
+
+def _box_note(hconn, league: str) -> dict:
+    """The league's note (REAPPLY_KIND), {} when there is none or it cannot be read."""
+    import json as _json
+    row = hconn.execute("SELECT detail FROM ingest_log WHERE sport=? AND kind=? ORDER BY id DESC LIMIT 1",
+                        (league, REAPPLY_KIND)).fetchone()
+    try:
+        got = _json.loads(row[0]) if row else {}
+    except (TypeError, ValueError):
+        got = {}
+    return got if isinstance(got, dict) else {}
+
+
+def _keep_box_note(hconn, league: str, day: str, applied: int) -> None:
+    """Every provisional game with official rows is settled and every kept number is in place, as of now: note what
+    that was made from. One note a league; it commits, with the work it speaks for."""
+    import json as _json
+    from . import db as _db
+    state = _box_state(hconn, league)
+    if state is None:
+        return
+    hconn.execute("DELETE FROM ingest_log WHERE sport=? AND kind=?", (league, REAPPLY_KIND))
+    _db.log_ingest(hconn, league, REAPPLY_KIND, _json.dumps({**state, "day": day}, sort_keys=True), applied)
+
+
+#: What the note must match for the kept numbers to be where it left them, the logs' changes apart.
+_BOX_KEYS = ("code", "epoch", "kept")
+
+
+def _box_in_place(hconn, league: str, day: str) -> bool:
+    """Has nothing the note speaks for moved since? A pass about an earlier day than the note's looks further back
+    than it did (LOOKBACK_DAYS), so it does the work."""
+    was = _box_note(hconn, league)
+    if not was or str(was.get("day") or "9999") > day:
+        return False
+    now = _box_state(hconn, league)
+    return now is not None and was.get("gens") == now["gens"] and all(was.get(k) == now[k] for k in _BOX_KEYS)
+
+
+def _carry_box_note(hconn, league: str, day: str) -> bool:
+    """The box copies this pass has just filed, counted into the note, when they are all that moved since it.
+
+    THE NIGHT'S OWN BOX SCORES DO NOT WAKE THE RE-APPLY. On a college Saturday nearly every pass files a finished
+    game's rows, and each would have had the next pass put the whole season's numbers back again. Those rows end in
+    BOX_SUFFIX, no kept number is ever written onto one (`apply_box_values`), and a pass that filed a game beside its
+    official rows does not ask for this. A row filed goes in above every rowid there was and counts one change, so when the changes since
+    the note are exactly the league's rows above its ``top``, and every one of them is a copy, nothing else moved; a
+    row taken away, changed in place or written twice makes the two counts differ, and the next pass does the work."""
+    ours = not hconn.in_transaction
+    if ours:
+        hconn.execute("BEGIN IMMEDIATE")                       # nobody writes between the count and the note
+    try:
+        was, now = _box_note(hconn, league), _box_state(hconn, league)
+        same = bool(was) and now is not None and all(was.get(k) == now[k] for k in _BOX_KEYS)
+        if same:
+            before = was.get("gens") or {}
+            moved = sum(n - int(before.get(s) or 0) for s, n in now["gens"].items())
+            filed, copies = hconn.execute(
+                f"SELECT COUNT(*), COALESCE(SUM(game_id LIKE '%{BOX_SUFFIX}'), 0) FROM player_game_logs "
+                f"WHERE rowid > ? AND +sport=?", (int(was.get("top") or 0), league)).fetchone()
+            same = moved == filed == copies
+        if same and moved:
+            _keep_box_note(hconn, league, day, 0)
+    finally:
+        if ours and hconn.in_transaction:
+            hconn.rollback()                                   # nothing was written
+    return same
 
 
 def keep_box_values(hconn, league: str, g: dict) -> int:
@@ -472,8 +561,9 @@ def _official_codes(hconn, league: str, g: dict) -> dict:
     if not nt or not _by_teams(league, g):
         return g
     terms, targs = _season_terms(league, g)
+    # +team: off the club index, which walks every college row (ledger._nfl_week_files).
     codes = {str(c) for row in hconn.execute(
-        f"SELECT DISTINCT team, opponent FROM player_game_logs WHERE sport=?{terms}{nt}",
+        f"SELECT DISTINCT +team, opponent FROM player_game_logs WHERE sport=?{terms}{nt}",
         (league, *targs, *nargs)).fetchall() for c in row if c}
     box = {str(g["home"]), str(g["away"])}
     only_box, only_official = box - codes, codes - box
@@ -743,21 +833,31 @@ def ingest_for_open(lconn, hconn, league: str, log=print,
     # beside the official ones: Ethan's cleanup removed 130,078 such rows.
     # And the box score's numbers are the ones college grades on (BOX_GRADES).
     box = {"kept": 0, "applied": 0, "unmatched": 0}
-    if league in BOX_GRADES:
-        got = settle_box_copies(hconn, league, today=today)
-        res["purged"] += got["purged"]
-        for k in box:
-            box[k] += got[k]
-        # EVERY KEPT BOX NUMBER AGAIN, ONCE A DAY (2026-11-16). Until now only a
-        # play-file backfill re-applied them, weekly in season, so a box line
-        # lost between two backfills (Jeremiah Smith's 14 November, step TT)
-        # stayed lost for a week. Idempotent: a number already in place
-        # changes nothing. `apply_box_values` counts its own unmatched lines;
-        # only what moved is said here.
-        day = (today or _dt.date.today()).isoformat()
-        if _REAPPLIED.get(league) != day:
-            _REAPPLIED[league] = day
+    day = (today or _dt.date.today()).isoformat()
+    if league in BOX_GRADES and not _box_in_place(hconn, league, day):
+        # Something moved. From here to the note nobody else writes the file (the work below takes this lock at its
+        # first write anyway), so the note speaks for exactly what was read.
+        ours = not hconn.in_transaction
+        if ours:
+            hconn.execute("BEGIN IMMEDIATE")
+        try:
+            got = settle_box_copies(hconn, league, today=today)
+            res["purged"] += got["purged"]
+            for k in box:
+                box[k] += got[k]
+            # EVERY KEPT BOX NUMBER AGAIN, WHENEVER A ROW MOVED (2026-11-16;
+            # the note since 2026-12-29, REAPPLY_KIND). Until then only a
+            # play-file backfill re-applied them, weekly in season, so a box
+            # line lost between two backfills (Jeremiah Smith's 14 November,
+            # step TT) stayed lost for a week. Idempotent: a number already
+            # in place changes nothing. `apply_box_values` counts its own
+            # unmatched lines; only what moved is said here.
             box["applied"] += apply_box_values(hconn, league)["applied"]
+            _keep_box_note(hconn, league, day, box["applied"])
+        except Exception:
+            if ours:
+                hconn.rollback()                 # never leave the file's one write lock behind (the caller says why)
+            raise
         if any(box.values()):
             res["box_values"] = box
         hconn.commit()
@@ -804,6 +904,7 @@ def ingest_for_open(lconn, hconn, league: str, log=print,
             ids = {(r["away"], r["home"]): r["event_id"] for r in fetch_rows(league)}
         except Exception as exc:                          # noqa: BLE001
             res["skipped"].append(f"{league} scoreboard unreachable: {exc}")
+    beside = False                                             # a copy filed next to its game's official rows
     for g in need_ids:
         eid = _event_id(league, g, ids)
         if not eid:
@@ -847,7 +948,18 @@ def ingest_for_open(lconn, hconn, league: str, log=print,
             continue
         res["rows"] += _db.upsert_player_logs(hconn, rows)
         res["games"] += 1
+        # ONE SCHOOL UNDER TWO CODES (29 December 2026, the same split as step AJP's: the play file's AF, the
+        # schedule's AFA). The schedule's row carries no ESPN number, so the look at the top of this pass could not
+        # see that the play file is in; the number is known here. The note must not say all is in place then: the
+        # next pass takes the copy away and puts its numbers on the official row.
+        beside = beside or has_official_rows(hconn, league, {**dict(g), "box_ids": [f"{eid}{BOX_SUFFIX}"]})
     hconn.commit()
+    if res["games"] and not beside and league in BOX_GRADES:
+        try:
+            _carry_box_note(hconn, league, day)
+        except _sqlite3.OperationalError as exc:
+            res["skipped"].append(f"{league}: the box scores just filed not counted into the note ({exc}); the next "
+                                  "pass puts every kept number back once more")
     return res
 
 
