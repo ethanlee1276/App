@@ -646,7 +646,8 @@ SEC_NOTES = {
 RATE_WORDS = {"read": "opening pages very fast", "build": "opening pages very fast", "auth": "tries at signing in or up",
               "push": "alert settings", "calendar": "calendars and widgets", "pace": "calendars and widgets",
               "split": "calendars and widgets", "widget": "calendars and widgets", "ticket": "calendars and widgets",
-              "leagueseason": "a fantasy league’s season", "crypto": "coin look-ups", "wallet": "wallet look-ups",
+              "leagueseason": "a fantasy league’s season", "leaguedesk": "a fantasy league’s desk",
+              "share": "too many pages at one moment", "crypto": "coin look-ups", "wallet": "wallet look-ups",
               "explain": "questions to Ask", "ask": "questions to Ask", "track": "following bets",
               "activity": "the site’s own visit counts", "here": "the site’s own visit counts",
               "clienterror": "a page reporting its errors"}
