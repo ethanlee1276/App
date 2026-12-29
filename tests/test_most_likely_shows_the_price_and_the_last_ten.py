@@ -1,0 +1,214 @@
+"""A Most Likely card says what its price needs, who he plays and when, and how his last ten games went
+(web/js/likelytop.js, fetched with the page's own line; 29 December 2026).
+
+On a phone the page's first pick began 670 px down, under a legend and a count its own chips repeat, and a card that
+ends the reason for its pick on "the model has no matchup step for this market". It begins at 535 now. The ring wears
+a mark at the chance the price needs, ten small bars stand under it with tonight's line across them, the start is
+beside the name, and a card with no reason of its own says what we expect and what the bet needs.
+
+CONTROL: on the code before it every test fails (no such file, the legend shown, the sentence printed); broken by
+hand, the mark left at our chance, the bars newest first, an under's bars green over the line, and the words kept
+when our projection is on the wrong side each fail the test that names them.
+With QB_BROWSER_TESTS=1 the last test draws the real page as a member, on a phone, an iPad and a computer."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
+WEB = ROOT / "web"
+APP = (WEB / "js" / "app.js").read_text(encoding="utf-8")
+
+
+def _read(*p):
+    f = WEB.joinpath(*p)
+    return f.read_text(encoding="utf-8") if f.exists() else ""
+
+
+JS = _read("js", "likelytop.js")
+CSS = re.sub(r"/\*.*?\*/", "", _read("css", "styles.css"), flags=re.S)
+
+STUBS = r"""
+const window = globalThis, state = {view: "home", data: {games: [{away: "ATL", home: "CHI", kickoff: "2026-12-30T01:00:00Z", date: "2026-12-29"}]}};
+const escapeHtml = (s) => String(s), escapeAttr = escapeHtml, american = (o) => (o > 0 ? "+" + o : "" + o);
+const obImplied = (o) => { o = Number(o); return !o ? null : o < 0 ? -o / (-o + 100) : 100 / (o + 100); };
+const tzOpts = (o) => Object.assign({timeZone: "America/New_York"}, o);
+const tzTime = (t, o) => new Intl.DateTimeFormat("en-US", tzOpts(o || {hour: "numeric", minute: "2-digit"})).format(new Date(t));
+const gameStartMs = (g) => { const t = Date.parse(g.kickoff || ""); return Number.isFinite(t) ? t : null; };
+Date.now = () => Date.parse("2026-12-29T20:00:00Z");
+function obRingHTML(r) { return "<svg><circle/></svg>"; }
+function obWhyLine(r) { return r.why || ""; }
+function obCardHTML(r) { return `<span class="ob-what"><b>${r.player}</b>${obWhyLine(r)}</span><span class="ob-ringcol">${obRingHTML(r)}</span>
+    <button class="ob-door" type="button">`; }
+let rows = [];
+function renderLikely() { return rows.map((r) => obCardHTML(r)).join("|"); }
+"""
+
+
+def _node(tail):
+    if not shutil.which("node"):
+        print("      (skipped: node is not installed here)")
+        return None
+    out = subprocess.run(["node", "-"], input=STUBS + JS + "\n" + tail, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-600:]
+    return json.loads(out.stdout)
+
+
+ROW = {"player": "A", "team": "ATL", "opponent": "CHI", "game": "ATL@CHI", "market": "ast", "side": "over", "line": 2.5,
+       "odds": -187, "model_prob": .62, "projection": 3.39, "recent_values": [1, 4, 5, 2, 6, 4, 3, 2, 4, 2, 9, 9]}
+
+
+def test_the_ring_is_marked_at_the_chance_the_price_needs():
+    got = _node(f"rows = [{json.dumps(ROW)}, {json.dumps(dict(ROW, odds=None))}]; console.log(JSON.stringify(renderLikely()))")
+    if got is None:
+        return
+    priced, bare = got.split("|")
+    turn = float(re.search(r'class="lkt-need"[^>]*rotate\(([\d.]+) ', priced).group(1))
+    assert abs(turn - 360 * 187 / 287) < .1, "the mark stands at the price's own chance"
+    assert ">needs 65%<" in priced
+    assert "lkt-need" not in bare and "needs" not in bare.split("lkt-ten")[0].split("ob-ringcol")[1], "no price, no mark"
+
+
+def test_the_bars_are_the_last_ten_games_oldest_first_green_where_the_pick_would_have_won():
+    got = _node(f"""const r = {json.dumps(ROW)}, T = window.QBLikelyTop.tenHTML;
+      console.log(JSON.stringify([T(r), T({{...r, side: "under"}}), T({{...r, recent_values: [1, 2, 3, 4]}}), T({{...r, line: null}}), T({{...r, kind: "game"}})]))""")
+    if got is None:
+        return
+    over, under, few, no_line, game = got
+    hit = lambda svg: [("lkt-hit" in b) for b in re.findall(r"<rect[^>]*>", svg)]  # noqa: E731
+    newest_first = ROW["recent_values"][:10]
+    assert hit(over) == [v > 2.5 for v in reversed(newest_first)]
+    assert hit(under) == [v < 2.5 for v in reversed(newest_first)]
+    assert "Over 2.5 in 6 of his last 10 games" in over and "Under 2.5 in 4 of his last 10 games" in under
+    assert few == no_line == game == ""
+
+
+def test_a_card_with_no_reason_says_what_we_expect_and_what_the_bet_needs():
+    got = _node(f"""const r = {json.dumps(ROW)}, E = window.QBLikelyTop.expectText;
+      console.log(JSON.stringify([E(r), E({{...r, side: "under", projection: 1.2}}), E({{...r, side: "under", line: 0.5, projection: 0.3}}),
+        E({{...r, line: 3, projection: 4}}), E({{...r, projection: 2.1}}), E({{...r, lane: "td"}}), E({{...r, projection: null}})]))""")
+    if got is None:
+        return
+    assert got == ["We expect 3.4. This needs 3 or more.", "We expect 1.2. This needs 2 or fewer.", "We expect 0.3. This needs none.",
+                   "We expect 4.0. This needs 4 or more.", "", "", ""]
+    kept = _node(f"rows = [{json.dumps(dict(ROW, why='His own reason'))}]; console.log(JSON.stringify(renderLikely()))")
+    assert "His own reason" in kept and "We expect" not in kept, "a card's own reason stands"
+
+
+def test_who_he_plays_and_when_is_beside_the_name_and_only_on_this_page():
+    got = _node(f"""const r = {json.dumps(ROW)}; rows = [r];
+      const W = window.QBLikelyTop.whenText;
+      console.log(JSON.stringify([renderLikely(), obCardHTML(r), W({{...r, kickoff: "2026-12-31T01:00:00Z"}}), W({{...r, team: "CHI", opponent: "ATL"}})]))""")
+    if got is None:
+        return
+    page, elsewhere, later, home = got
+    assert '<b>A <small class="lkt-when">at CHI 8:00 PM</small></b>' in page.replace("\u202f", " ")
+    assert "lkt-" not in elsewhere, "a card drawn on another page is as it was"
+    assert later.replace("\u202f", " ") == "at CHI Wed 8:00 PM" and home.startswith("vs ATL")
+
+
+def test_the_pages_inner_words_never_stand_as_a_reason():
+    i = APP.index("function obWhyLine(r)")
+    fn = APP[i:APP.index("\n}", i) + 2]
+    notes = ["the model has no matchup step for this market", "the matchup scan has no read on this market",
+             "no matchup read for this sport yet", "no matchup read for the player", "the matchup does not move our number (x)"]
+    if not shutil.which("node"):
+        return
+    out = subprocess.run(["node", "-"], input="const escapeHtml = String;\n" + fn + "\nconsole.log(JSON.stringify("
+                         + json.dumps(notes + ["matchup read: Good spot"]) + ".map((t) => obWhyLine({check_notes: {matchup: t}}))))",
+                         capture_output=True, text=True, timeout=60)
+    got = json.loads(out.stdout)
+    assert got[:-1] == [""] * len(notes) and "Good spot" in got[-1], got
+
+
+def test_it_comes_after_the_first_paint_and_the_phone_starts_with_the_picks():
+    line = _read("js", "prodline.js")
+    assert 'if (view === "likely" && typeof loadRoom === "function") loadRoom("js/likelytop.js", "css/likelytop.css");' in line
+    assert "likelytop" not in APP and "likelytop" not in _read("index.html")
+    assert '"/js/likelytop.js", "/css/likelytop.css"' in _read("sw.js")
+    assert '"js/likelytop.js", "css/likelytop.css"' in (ROOT / "engine" / "shrink.py").read_text(encoding="utf-8")
+    assert ".ob-showing, .ob-on > .board-legend:not(.prodline) { display: none; }" in CSS
+
+
+MEASURE = r"""() => {
+  const v = document.querySelector('.view.active'), c = [...v.querySelectorAll('.ob-card')], a = c[0].getBoundingClientRect();
+  const box = (s) => c[0].querySelector(s).getBoundingClientRect();
+  return {first: a.top + scrollY, tall: a.height, marks: v.querySelectorAll('.lkt-need').length, cards: c.length,
+    tens: v.querySelectorAll('.lkt-ten').length, inside: box('.lkt-under').bottom <= a.bottom && box('.lkt-under').right <= a.right,
+    when: box('.lkt-when').height > 0, wide: document.documentElement.scrollWidth - innerWidth, cls: window.__cls};
+}"""
+
+
+def test_in_a_browser_the_first_pick_is_in_the_first_screen_with_its_price_marked():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    from playwright.sync_api import sync_playwright
+    import _sweep_boards as SB
+    import rendercheck as RC
+    member = json.dumps({"signed_in": True, "email": "member@example.com", "handle": "Member", "name": "Member"})
+    from engine import lightboard as LB
+    board = SB.nba()
+    boards = {"nba.json": json.dumps(board), f"nba{LB.SUFFIX}.json": json.dumps(LB.light(board))}
+    srv, port = RC._serve()
+    base = f"http://127.0.0.1:{port}"
+
+    def api(route):
+        path = route.request.url[len(base):].split("?")[0]
+        if path.startswith("/api/billing/status"):
+            body = json.dumps(RC.SWEEP_MEMBER)
+        elif path.startswith("/api/account/me"):
+            body = member
+        else:
+            m = re.fullmatch(r"/api/(\w+)/recommendations", path)
+            body = boards.get(path.rsplit("/", 1)[-1]) or (boards.get(f"{m.group(1)}.json") if m else None) or "{}"
+        route.fulfill(status=200, content_type="application/json", body=body)
+
+    def data(route):
+        body = boards.get(route.request.url.split("?")[0].rsplit("/", 1)[-1])
+        route.fulfill(status=200, content_type="application/json", body=body) if body else route.continue_()
+
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            for w, h in ((390, 844), (820, 1180), (1440, 900)):
+                ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=w < 900, has_touch=w < 900, service_workers="block")
+                page = ctx.new_page()
+                errs = []
+                page.on("pageerror", lambda e: errs.append(str(e)))
+                page.add_init_script(RC.SWEEP_INIT)
+                page.route(base + "/api/**", api)
+                page.route(base + "/data/**", data)
+                page.goto(f"{base}/?sport=nba#likely")
+                page.wait_for_selector(".view.active .ob-card .lkt-need", state="attached", timeout=15000)
+                page.wait_for_timeout(900)
+                m = page.evaluate(MEASURE)
+                assert not errs, errs
+                assert m["marks"] == m["cards"] > 3 and m["tens"] and m["inside"] and m["when"], (w, m)
+                assert m["wide"] <= 0, (w, m)
+                if w == 390:
+                    assert m["first"] < 844 * .66, m
+                if w == 820:
+                    assert m["tall"] < 270, m
+                ctx.close()
+            b.close()
+    finally:
+        srv.shutdown()
+
+
+if __name__ == "__main__":
+    ran = fails = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            ran += 1
+            try:
+                fn()
+            except (AssertionError, AttributeError, IndexError, ValueError) as e:
+                fails += 1
+                print("FAIL", name, str(e)[:300])
+    print(f"{ran} tests, {fails} failed" if fails else f"{ran} tests passed.")
+    raise SystemExit(1 if fails else 0)

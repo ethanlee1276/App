@@ -13,11 +13,13 @@ CSS = (Path(__file__).resolve().parents[1] / "web" / "css" / "styles.css").read_
 NC = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
 
 
-def test_the_price_never_sets_the_ranks_width():
-    rule = next(m for m in re.findall(r"@media \(max-width: 900px\) \{(.*?)\n\}", NC, flags=re.S) if ".ob-card {" in m)
-    assert "grid-template-columns: max-content minmax(0, 1fr) auto auto;" in rule
-    assert '"odds odds ring door"' in rule and '"odds ring door ."' not in rule
-    assert ".ob-odds { justify-self: start; }" in rule
+def test_an_upright_ipad_wears_the_wide_screens_card():
+    """29 December 2026: the price and the ring stood on a third row of their own there, 336 px a card at 820 px wide
+    where a 1,000 px screen's card was 209. The wide card's two rows start at an iPad's width now; a phone on its side
+    (under 501 px tall) keeps the phone's."""
+    wide = re.search(r"@media \(min-width: 901px\), \(min-width: 761px\) and \(min-height: 501px\) \{\s*\.ob-card \{([^}]*)\}", NC).group(1)
+    assert '"rank who odds ring door view" "rank checks odds ring door view"' in wide
+    assert "odds odds ring door" not in NC, "the price on a third row"
 
 
 def test_the_ring_centres_its_two_lines_and_a_tag_fits_its_words():

@@ -62,6 +62,8 @@
   window.prodLineFill = async function (view) {
     const products = PL_VIEWS[view];
     const sec = typeof document !== "undefined" ? document.getElementById(`view-${view}`) : null;
+    // Most Likely's cards wear the price on the ring and the last ten games (js/likelytop.js), fetched with this line.
+    if (view === "likely" && typeof loadRoom === "function") loadRoom("js/likelytop.js", "css/likelytop.css");
     if (!products || !sec || typeof loadRecordOnce !== "function") return;
     let rec = null;
     try { rec = await loadRecordOnce(); } catch (e) { if (view !== "likely") return; }

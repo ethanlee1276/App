@@ -9738,13 +9738,6 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
 .ob-bigger-row b { color: var(--text); min-width: 3.5em; }
 .ob-bigger-mark { display: inline-flex; align-items: center; gap: 4px; color: var(--good); font-weight: 700; }
 .ob-bigger-note { margin: 4px 0 0; font-size: var(--fs-2xs); }
-@media (max-width: 900px) {
-  /* The price spans the rank's column (28 December 2026): alone in it, the price made the column 129 px wide on an upright
-     iPad, so the rank stood by itself and his face began 113 px on. */
-  .ob-card { grid-template-columns: max-content minmax(0, 1fr) auto auto;
-    grid-template-areas: "rank who who who" "checks checks checks checks" "odds odds ring door"; }
-  .ob-odds { justify-self: start; }
-}
 @media (max-width: 760px), (orientation: landscape) and (max-height: 500px) {
   /* The picks come first on a phone: the pills, tiers and lanes are one
      row each that scrolls sideways, not three screens of wrapped chips. */
@@ -9770,12 +9763,14 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
   .ob-tier-chip, .ob-view-btn { padding: 6px 10px; font-size: var(--fs-sm); gap: 6px; }
   .ob-filters { gap: 6px; margin-bottom: 12px; }
   .ob-filter { padding: 5px 12px; font-size: var(--fs-sm); }
-  .ob-showing { margin: -6px 0 8px; font-size: var(--fs-xs); }
+  /* What the chips and "How it's ranked" already say steps aside, and the order sits beside the title: the first pick
+     began 670 px down a phone's 844 (29 December 2026; tests/test_most_likely_shows_the_price_and_the_last_ten.py). */
+  .ob-showing, .ob-on > .board-legend:not(.prodline) { display: none; }
   .ob-sec-head { margin: 4px 0 6px; gap: 4px 10px; }
   .ob-sec-title { font-size: var(--fs-xl); }
   .ob-sec-sub { display: none; }
-  .ob-sort { font-size: var(--fs-xs); }
-  .ob-sort select { font-size: var(--fs-sm); padding: 2px 6px; }
+  .ob-sort { font-size: 0; margin-left: auto; }
+  .ob-sort select { font-size: var(--fs-sm); padding: 2px 6px; max-width: 190px; }
   .one-board .ob-tier { margin: 0 0 14px; padding: 0; }
   .ob-cards { gap: 6px; }
   .ob-card { position: relative; padding: 10px 10px 8px 12px; gap: 6px 8px;
@@ -9919,7 +9914,6 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
   .ob-bar .ob-summary, .ob-bar .ob-controls { flex: none; }
   .ob-view-btn { flex: none; white-space: nowrap; }
   .ob-filters { margin-bottom: 4px; }
-  .ob-showing { margin: 2px 0 8px; }
   .ob-tierword { font-size: var(--fs-2xs); letter-spacing: -.01em; }
 }
 
@@ -10915,7 +10909,7 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
 .ob-view { border-color: transparent; background: color-mix(in oklab, var(--brand) 14%, transparent); letter-spacing: .04em; }
 /* A pick on a wide screen keeps its name on one line: the four checks run
    under it, and the price, the chance and the doors stand at the right. */
-@media (min-width: 901px) {
+@media (min-width: 901px), (min-width: 761px) and (min-height: 501px) {
   .ob-card { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
     grid-template-areas: "rank who odds ring door view" "rank checks odds ring door view"; }
   .ob-checkcol { flex-direction: row; flex-wrap: wrap; gap: 2px 12px; }

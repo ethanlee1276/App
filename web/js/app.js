@@ -12283,7 +12283,7 @@ function obScalpyHTML(r) {
    matchup check's sentence. */
 function obWhyLine(r) {
   const t = String((r.lane === "td" && r.goal_line_text) || (r.case_lines || [])[0]
-    || (r.check_notes || {}).matchup || "").replace(/^(the matchup does not|matchup moved our number [+-]0%).*/, "");
+    || (r.check_notes || {}).matchup || "").replace(/^(the (model|matchup( scan)?) (has no|does not)|no matchup read|matchup moved our number [+-]0%).*/, "");
   return t ? `<span class="ob-plain ob-why1">${escapeHtml(t.length > 96 ? `${t.slice(0, 93)}…` : t)}</span>` : "";
 }
 /* KEPT, AND SAID (Ethan, 2026-10-06: "keep 3 with the warning"). A pick
