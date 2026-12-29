@@ -31,7 +31,7 @@ The chance is honest. What loses is where we bet it.
   puts above their price: 713 to 24 November hit 27.1% against 24.8% needed, +68.7 units; 260 since, 24.6% against 21.0%,
   +84.6. The rest: -148.6 and -37.5. Same number of bets drawn at random in the same price bands never did as well in 1,000
   tries. But at FanDuel and DraftKings alone it is +7.2% (error 8.7) and +25.3% (26.8), about ten versions were looked at,
-  and it only read bets our own chance had already picked. Six college games are left this season. Ask it again in October.
+  and it only read bets our own chance had already picked. Few college games are left this season. Ask it again in October.
 
 ## Read this first: verification is INCOMPLETE
 
