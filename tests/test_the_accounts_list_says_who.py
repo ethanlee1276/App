@@ -145,6 +145,17 @@ def test_the_names_wait_for_the_policy():
     assert OA.names_ready() == ("lists every account by who it is" in priv), "names show only under words that say so"
 
 
+def test_the_sites_own_policy_says_the_list_is_by_name():
+    """The owner approved the words on 29 December 2026: the page the site serves says who the list shows, so it shows them."""
+    OA.POLICY = ROOT / "web" / "privacy.html"
+    assert OA.names_ready() is True, "the desk would go back to account numbers"
+    priv = " ".join(READ("web", "privacy.html").split())
+    said = priv[priv.index("lists every account by who it is"):][:900]
+    for part in ("username, display name, email or phone number and account number", "when it joined", "when it was last here",
+                 "on how many days", "membership", "free access", "verified badge", "suspended", "alerts", "spreadsheet"):
+        assert part in said, f"a row shows it and the page does not say so: {part}"
+
+
 def test_the_days_here_come_from_what_is_kept_already():
     from engine import karma as K
     from engine import seendays as SD
