@@ -2001,6 +2001,27 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
 
+    def parse_request(self):
+        """The base's, and the caller's share of the places (`_share_take`): over it, a "busy" and no more."""
+        if not super().parse_request():
+            return False
+        if self.path.startswith("/api/billing/webhook"):    # a payment message is never turned away for this
+            return True
+        who = self._client_ip()
+        if _share_take(who):
+            self._share_of = who
+            return True
+        self.close_connection = True                        # any body goes unread
+        _seclog("rate_limit", "blocked", who, bucket="share", path=urlparse(self.path).path)
+        self._send(503, _BUSY_ONE, ".json", headers=[("Retry-After", "2")])
+        return False
+
+    def finish(self):
+        who, self._share_of = getattr(self, "_share_of", None), None
+        if who:
+            _share_give(who)
+        super().finish()
+
     def _rate_limited(self, limit: int, bucket: str = "read") -> bool:
         """True when this caller is over the ceiling.
 
@@ -8506,6 +8527,36 @@ def _lan_ip():
 #: serves every static file, so the only things reaching Python are API
 #: calls, and each is a sqlite read measured in milliseconds.
 MAX_INFLIGHT = max(4, int(os.environ.get("QB_MAX_INFLIGHT", "") or 64))
+
+#: ONE ADDRESS MAY HOLD HALF THE PLACES AT ONCE, NOT ALL OF THEM (29 December 2026). The ceiling counts the crowd and
+#: never whose it is, so one slow caller could leave nobody else a place. Half: a page asks for some twenty things and
+#: each is answered in milliseconds, so a household, a dorm or a phone carrier's shared address is never near 32 at
+#: one moment. This machine itself (the checks, a site run at home) is not counted.
+SHARE_EACH = max(2, MAX_INFLIGHT // 2)
+_SHARE: dict = {}
+_SHARE_LOCK = threading.Lock()
+_BUSY_ONE = b'{"error":"The site is busy for a moment. Try that again in a couple of seconds."}'
+
+
+def _share_take(who: str) -> bool:
+    if who in ("127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"):
+        return True
+    with _SHARE_LOCK:
+        n = _SHARE.get(who, 0)
+        if n >= SHARE_EACH:
+            return False
+        _SHARE[who] = n + 1
+        return True
+
+
+def _share_give(who: str) -> None:
+    with _SHARE_LOCK:
+        n = _SHARE.get(who, 0) - 1
+        if n > 0:
+            _SHARE[who] = n
+        else:
+            _SHARE.pop(who, None)
+
 
 def _busy_response() -> bytes:
     """The 503, assembled so the length is COUNTED rather than typed.

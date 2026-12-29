@@ -328,6 +328,58 @@ def test_unfinished_posts_from_one_caller_leave_the_site_to_everybody_else():
     assert left == {}, "a caller that hangs up is let go of at once"
 
 
+def test_slow_answers_to_one_caller_leave_the_site_to_everybody_else():
+    """29 December 2026: the ceiling counted the crowd and never whose it was. One address now holds half the places."""
+    port, go, inside = _free_port(), threading.Event(), []
+
+    class Slow(S.Handler):
+        def do_GET(self):
+            if self.path == "/slow":
+                inside.append(1)
+                go.wait(20)
+            return self._send(200, b"{}", ".json")
+    srv = S.BoundedHTTPServer(("127.0.0.1", port), Slow)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def ask(path, frm):
+        s = socket.create_connection(("127.0.0.1", port), timeout=5)
+        s.sendall(f"GET {path} HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: {frm}\r\n\r\n".encode())
+        return s
+
+    def code(s):
+        s.settimeout(10)
+        said = s.recv(200).split(b" ")
+        s.close()
+        return int(said[1])
+    held = []
+    try:
+        for _ in range(S.MAX_INFLIGHT + 2):
+            held.append(ask("/slow", "203.0.113.9"))
+            time.sleep(0.01)
+        end = time.time() + 5
+        while len(inside) < S.MAX_INFLIGHT // 2 and time.time() < end:
+            time.sleep(0.02)
+        assert code(ask("/quick", "198.51.100.7")) == 200, "one caller's slow answers kept somebody else out"
+        assert len(inside) == S.MAX_INFLIGHT // 2, len(inside)
+        assert code(ask("/quick", "203.0.113.9")) == 503
+        # A payment message, and this machine's own checks, are never counted out.
+        assert code(ask("/api/billing/webhook", "203.0.113.9")) == 200
+        assert code(ask("/quick", "127.0.0.1")) == 200
+        go.set()
+        assert sorted(code(s) for s in held) == [200] * (S.MAX_INFLIGHT // 2) + [503] * (S.MAX_INFLIGHT // 2 + 2)
+        held = []
+        end = time.time() + 5
+        while S._SHARE and time.time() < end:
+            time.sleep(0.02)
+        assert S._SHARE == {} and code(ask("/quick", "203.0.113.9")) == 200
+    finally:
+        go.set()
+        for s in held:
+            s.close()
+        srv.shutdown()
+        srv.server_close()
+
+
 def test_a_body_that_comes_in_pieces_still_arrives():
     """A phone on a bad line: pieces with gaps past the first half second, read whole; and one cut off is not."""
     a, b = socket.socketpair()
