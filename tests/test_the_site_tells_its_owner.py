@@ -170,6 +170,18 @@ def test_the_minutes_push_pass_runs_it():
     assert 'needs=_section(_needs, h, t)' in od and '"alerts": _section(_alerts, conn)' in od
 
 
+def test_a_rush_of_new_accounts_is_said_and_a_good_day_is_not():
+    import sqlite3
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, created_at REAL)")
+    c.executemany("INSERT INTO users (created_at) VALUES (?)", [(T - 10 * i,) for i in range(OA.SIGNUPS_HOUR - 1)])
+    c.executemany("INSERT INTO users (created_at) VALUES (?)", [(T - 7200,)] * 900)
+    assert OA.signups_rush(c, T) == []
+    c.execute("INSERT INTO users (created_at) VALUES (?)", (T - 5,))
+    got = OA.signups_rush(c, T)
+    assert [p["key"] for p in got] == ["signups"] and "200 new accounts" in got[0]["title"], got
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

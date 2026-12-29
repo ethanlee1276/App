@@ -71,6 +71,9 @@ OWNER_EVERY_S = 15 * 60
 #: hour (engine/redeem), so either is a dozen accounts at it: a code misprinted in a post, or somebody guessing.
 CODE_GUESSES = 100
 CODE_GUESSERS = 12
+#: New accounts in an hour before the owner hears. One network may make only a few an hour (server.SIGNUPS_PER_HOUR),
+#: so this many is a crowd, or a machine with many addresses.
+SIGNUPS_HOUR = 200
 LABELS = {"nfl": "NFL", "cfb": "college football", "nba": "NBA", "wnba": "WNBA", "nhl": "NHL", "mlb": "MLB",
           "ufc": "UFC", "cbb": "college basketball"}
 
@@ -335,6 +338,16 @@ def codes_tried(conn, now: float) -> list[dict]:
                      "somebody guessing. Each account gets eight tries an hour and twenty a day."}]
 
 
+def signups_rush(conn, now: float) -> list[dict]:
+    """Many more new accounts in an hour than a good post brings, or nothing."""
+    n = int(conn.execute("SELECT COUNT(*) FROM users WHERE created_at > ?", (now - 3600,)).fetchone()[0])
+    if n < SIGNUPS_HOUR:
+        return []
+    return [{"key": "signups", "title": f"{n:,} new accounts in the last hour",
+             "body": "A post doing very well, or somebody making accounts by machine. The desk's account list shows the "
+                     "newest first: real people pick names and look at picks."}]
+
+
 def alerts_pass(conn, now: float | None = None, health: dict | None = None, data_dir: Path | None = None) -> int:
     """Queue today's alert for each problem not yet told today; how many."""
     from . import ownerdesk as OD
@@ -361,7 +374,7 @@ def alerts_pass(conn, now: float | None = None, health: dict | None = None, data
     except Exception:                                        # noqa: BLE001 — the box's own problems still go
         room = []
     try:
-        room += codes_tried(conn, t)
+        room += codes_tried(conn, t) + signups_rush(conn, t)
     except Exception:                                        # noqa: BLE001 — as above
         pass
     for p in problems(h, data_dir, t) + room:
