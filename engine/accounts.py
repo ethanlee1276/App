@@ -160,6 +160,21 @@ _OBVIOUS = {
 
 _fails: dict[str, list] = {}
 
+#: Wrong passwords for one account in an hour, from everywhere together,
+#: before a network it has not signed in from is held (29 December 2026).
+#: One network's own eight per fifteen minutes is at most 32 an hour, so a
+#: member who has forgotten theirs never reaches 40 alone.
+ACCOUNT_FAILS = 40
+ACCOUNT_S = 3600.0
+#: The networks each account signed in from lately, never held by the count
+#: above: address → {network: when}. Memory only, gone with a restart; at
+#: most KNOWN_NETS each and KNOWN_MAX accounts, the oldest out first.
+_known: dict[str, dict] = {}
+KNOWN_NETS = 8
+KNOWN_MAX = 4096
+HELD_MSG = ("Too many wrong passwords for this account in the last hour. Use “Forgot password?” to sign in "
+            "with an emailed link, or your passkey if you have one.")
+
 
 # --- the two strings we accept from a stranger -------------------------------
 def normalize_email(email) -> str:
@@ -554,6 +569,32 @@ def _note_fail(key: str) -> None:
         _evict()
 
 
+def _held(e: str, where: str) -> bool:
+    """Is this account's password not to be tried from this network now?"""
+    if where in _known.get(e, {}):
+        return False
+    key = f"{e}|"
+    now = time.time()
+    hits = [t for t in _fails.get(key, []) if now - t < ACCOUNT_S]
+    if hits:
+        _fails[key] = hits
+    else:
+        _fails.pop(key, None)
+    return len(hits) >= ACCOUNT_FAILS
+
+
+def _know(e: str, where: str) -> None:
+    """This account signed in from this network."""
+    nets = _known.pop(e, {})                         # popped and put back: the newest are last
+    nets.pop(where, None)
+    nets[where] = time.time()
+    while len(nets) > KNOWN_NETS:
+        nets.pop(next(iter(nets)))
+    _known[e] = nets
+    while len(_known) > KNOWN_MAX:
+        _known.pop(next(iter(_known)), None)
+
+
 def _evict() -> None:
     """Make room WITHOUT forgiving a target (audit 2026-09-30, E-3).
 
@@ -584,6 +625,11 @@ def authenticate(conn, email, password, where: str | None = None) -> tuple[int, 
     Now the guesses lock out the network they came from; the owner signing
     in from their own network is never refused. The per-IP auth bucket in
     the server still caps how fast any one network can guess.
+
+    AND THE ACCOUNT'S OWN COUNT (`_held`, 29 December 2026), for guesses
+    spread over many networks: past it, a network the account has not
+    signed in from is told to use the emailed link instead. An address with
+    no account counts and is answered the same way.
     """
     e = normalize_email(email)
     key = f"{e}|{where}" if where else e
@@ -592,16 +638,20 @@ def authenticate(conn, email, password, where: str | None = None) -> tuple[int, 
         mins = max(1, wait // 60)
         return 429, {"error": f"Too many attempts. Try again in "
                               f"{mins} minute{'' if mins == 1 else 's'}."}
+    if where and _held(e, where):
+        return 429, {"error": HELD_MSG}
     row = conn.execute("SELECT id, verifier FROM users WHERE email=?",
                        (e,)).fetchone()
     if row is None:
         _equalize(str(password or ""))
+    if row is None or not verify_password(row["verifier"], str(password or "")):
         _note_fail(key)
-        return 403, {"error": "Wrong email or password."}
-    if not verify_password(row["verifier"], str(password or "")):
-        _note_fail(key)
+        if where:
+            _note_fail(f"{e}|")
         return 403, {"error": "Wrong email or password."}
     _fails.pop(key, None)
+    if where:
+        _know(e, where)
     # Said only to the right password: a wrong one learns nothing new.
     if suspended(conn, row["id"]):
         return 403, {"error": SUSPENDED_MSG, "suspended": True}
@@ -645,7 +695,14 @@ def change_password(conn, user_id: int, old: str, new: str) -> tuple[int, dict]:
                        (int(user_id),)).fetchone()
     if row is None:
         return 404, {"error": "No such account."}
+    # The same eight tries as signing in: a phone left signed in is not a
+    # place to guess the password from.
+    key = f"change|{int(user_id)}"
+    if _throttled(key):
+        return 429, {"error": "Too many attempts. Try again in 15 minutes, or sign out and use "
+                              "“Forgot password?”."}
     if not verify_password(row["verifier"], str(old or "")):
+        _note_fail(key)
         return 403, {"error": "That is not your current password."}
     why = password_problem(new)
     if why:
@@ -661,6 +718,7 @@ def change_password(conn, user_id: int, old: str, new: str) -> tuple[int, dict]:
     conn.execute("DELETE FROM password_resets WHERE user_id=?", (int(user_id),))
     gone = _drop_other_ways_in(conn, user_id)
     conn.commit()
+    _fails.pop(key, None)
     return 200, dict({"ok": True}, **({"removed": gone} if gone else {}))
 
 
@@ -744,7 +802,7 @@ def finish_reset(conn, token, new_password) -> tuple[int, dict]:
     # owner of the address just proved it, and a lockout left standing
     # would refuse their new password on their next sign-in.
     e = str(row["email"])
-    for k in [k for k in _fails if k == e or k.startswith(e + "|")]:
+    for k in [k for k in _fails if k in (e, f"change|{uid}") or k.startswith(e + "|")]:
         _fails.pop(k, None)
     return 200, dict({"id": uid, "email": e}, **({"removed": gone} if gone else {}))
 
