@@ -32,7 +32,7 @@ from engine import owneralerts as OA    # noqa: E402
 from engine import redeem as RD         # noqa: E402
 
 NOW = 1_800_000_000.0
-ENV = {"QB_CODES": "MADEUPCODE:12:5"}
+ENV = {"QB_CODES": "SOMECODE:12:5"}
 
 
 def _db(n):
@@ -90,9 +90,9 @@ def test_wrong_codes_sent_together_get_eight_tries():
 def test_a_code_good_for_five_goes_to_five():
     d, path, conn = _db(40)
     try:
-        got = _together(path, [lambda k, u=u: RD.redeem(k, u, "MADEUPCODE", now=NOW, env=ENV)
+        got = _together(path, [lambda k, u=u: RD.redeem(k, u, "SOMECODE", now=NOW, env=ENV)
                                for u in range(1, 41)])
-        assert got["in"] == 5 and RD.uses(conn, "MADEUPCODE") == 5, got
+        assert got["in"] == 5 and RD.uses(conn, "SOMECODE") == 5, got
         assert got["That code is not valid."] == 35, got
     finally:
         conn.close()
@@ -111,7 +111,7 @@ def test_twenty_wrong_tries_is_the_most_in_a_day():
         assert said["That code is not valid."] == RD.MAX_ATTEMPTS_DAY, said
         assert said["Too many attempts today. Try again tomorrow."] == 48 - RD.MAX_ATTEMPTS_DAY, said
         # The day after, the account's own code goes in.
-        assert RD.redeem(conn, 1, "MADEUPCODE", now=NOW + 48 * 1790 + RD.DAY_S, env=ENV)["months"] == 12
+        assert RD.redeem(conn, 1, "SOMECODE", now=NOW + 48 * 1790 + RD.DAY_S, env=ENV)["months"] == 12
     finally:
         conn.close()
         shutil.rmtree(d)
@@ -120,13 +120,13 @@ def test_twenty_wrong_tries_is_the_most_in_a_day():
 def test_a_member_who_mistypes_twice_still_gets_in():
     d, path, conn = _db(1)
     try:
-        for wrong in ("MADEUPCODF", "MADEUPCOD"):
+        for wrong in ("SOMECODF", "SOMECOD"):
             try:
                 RD.redeem(conn, 1, wrong, now=NOW, env=ENV)
                 raise AssertionError("a wrong code went in")
             except RD.RedeemError as exc:
                 assert str(exc) == "That code is not valid."
-        assert RD.redeem(conn, 1, " madeupcode ", now=NOW, env=ENV)["months"] == 12
+        assert RD.redeem(conn, 1, " somecode ", now=NOW, env=ENV)["months"] == 12
         assert RD.active(conn, 1, NOW)
     finally:
         conn.close()
