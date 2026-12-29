@@ -142,7 +142,7 @@ def test_every_league_reads_its_own_sim_games_in_its_own_words():
 
 def test_every_build_quotes_them_before_its_reports_and_keeps_them_a_members():
     for build, before in (("nba_build.py", "_lgr.attach(out, args.league, meta=_gr_meta, out=args.out)"),
-                          ("mlb_build.py", "_lgr.attach(result, 'mlb', out=args.out)"),
+                          ("mlb_build.py", "_lgr.attach(result, 'mlb', meta=_when, out=args.out)"),
                           ("cfb_build.py", "_gr_line = _greport.attach(out, season=")):
         src = (ROOT / build).read_text(encoding="utf-8")
         assert "_report_sims(" in src and src.index("_report_sims(") < src.index(before), build

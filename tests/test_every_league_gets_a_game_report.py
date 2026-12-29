@@ -351,7 +351,7 @@ def test_what_changed_sees_a_scratched_starter_a_confirmed_goalie_and_the_lineup
 
 def test_every_build_hangs_it_last_of_the_game_hooks_and_the_paywall_takes_it():
     mlb = _src("mlb_build.py")
-    assert mlb.index('_lo.attach_to_board(result, "mlb")') < mlb.index("_lgr.attach(result, 'mlb', out=args.out)") \
+    assert mlb.index('_lo.attach_to_board(result, "mlb")') < mlb.index("_lgr.attach(result, 'mlb', meta=_when, out=args.out)") \
         < mlb.index('_potd.attach(result, "mlb")')
     nhl = _src("nhl_build.py")
     assert nhl.index('("opening lines"') < nhl.index('("game reports"') < nhl.index('("pick of the day"')

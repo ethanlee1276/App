@@ -426,6 +426,13 @@ def _weather_said(text: str) -> str:
     return _sentence(cap(t))
 
 
+def mlb_when(c: Ctx) -> list:
+    """What this point of the season does to starters and bats (engine/mlb/stakes): the playoffs, the last week for a
+    team that has clinched or is out of it, the first ten games. Words alone; no pick is moved by it."""
+    from .mlb.stakes import lines
+    return lines(c.meta.get("stakes"), lambda t: team_np(c, t), lambda t: team_be(c, t) == "are")
+
+
 def mlb_short(c: Ctx, built: dict) -> dict | None:
     """The short version, in sentences (gamereport's note above
     `POS_WORDS`: Ethan, 2026-10-22, "It's very blunt")."""
@@ -440,6 +447,7 @@ def mlb_short(c: Ctx, built: dict) -> dict | None:
         if tired is not None and tired >= PEN_TIRED:
             items.append(_sentence(f"{cap(team_owner(c, t))} bullpen is tired: it threw {_num(tired)} relief "
                                    "innings over the last two days"))
+    items += mlb_when(c)
     items += _shine_short(c, _reads(c, not_pos={"SP", "P", "RP"}))
     if c.g.get("lineups_confirmed") is False:
         items.append("The lineups are not out yet; they post two to four hours before first pitch.")

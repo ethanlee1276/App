@@ -1008,7 +1008,18 @@ def main() -> None:
         except Exception as _rsx:                                 # noqa: BLE001
             print(f"  ⚠️  Sim Games numbers skipped: {_rsx}")
         from engine import leaguereport as _lgr
-        print(f"  {_lgr.attach(result, 'mlb', out=args.out)}")
+        # WHERE THE SEASON IS (engine/mlb/stakes): the playoffs, a team that has clinched or is out in its last week, the
+        # first ten games. Words for the reports alone; no number and no pick moves.
+        _when = {}
+        try:
+            from engine import db as _sdb
+            from engine.mlb import stakes as _stk
+            _sc = _sdb.connect()
+            _when = _stk.report(_sc, args.date, result.get("games") or [])
+            _sc.close()
+        except Exception as _skx:                                 # noqa: BLE001
+            print(f"  ⚠️  the reports' season words skipped: {_skx}")
+        print(f"  {_lgr.attach(result, 'mlb', meta=_when, out=args.out)}")
         _pn = _potd.attach(result, "mlb")
         if _pn:
             print(_pn)
