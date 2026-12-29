@@ -58,6 +58,13 @@ def test_no_pick_takes_its_number_from_it():
     assert likely.bigger_lines(_row(), pick, fits={}) == []
 
 
+def test_the_market_census_says_nothing_is_picked_from_it():
+    line = {k: next(l for l in (ROOT / "docs" / "MARKET_CENSUS.md").read_text(encoding="utf-8").splitlines() if f"| {k} |" in l)
+            for k in (KEY, "player_reception_yds_alternate")}
+    assert "no rung is picked" in line[KEY] and "Most Likely rungs only" not in line[KEY], line[KEY]
+    assert "Most Likely rungs only" in line["player_reception_yds_alternate"]
+
+
 def test_the_safer_version_of_a_parlay_finds_it():
     board = {"recommendations": [_row(), _row("rush_yds", line=89.5, all_lines=[
         {"book": "DraftKings", "line": 89.5, "over_odds": -115, "under_odds": -105}], alt_lines=[
