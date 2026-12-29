@@ -2987,7 +2987,7 @@ async function _loadNow(quiet = false) {
       const res = await fetch(`${meta.fallback}?_=${Date.now()}`,
                               { cache: "no-store" });
       if (overtaken()) return;
-      if (!res.ok) throw new Error(BOARD_RETRY_CODES.has(res.status) ? "gateway" : "fallback");
+      if (!res.ok) throw new Error(res.status === 404 ? "fallback" : "server");
       const slate = normalizeSlate(await res.json());
       if (overtaken()) return;
       if (!(_boardFor === meta.api && locksAwayWhatWeHold(slate, state.data))) {
@@ -3415,8 +3415,12 @@ async function boardFetch(url, opts) {
         thrown = new Error(`gateway ${res.status}`);
         break;
       }
-      _wire.set(key, true);
-      return res;
+      // Nor does a server's own error: fourteen pages read a 500 or a 522 as a quiet night (29 December 2026).
+      _wire.set(key, !(res.status >= 500));
+      // THE HOME PAGE FOR AN ANSWER is a file that is not there. The live site sends it, with a 200, until its new Caddy
+      // settings are in (read there on 29 December: /data/futures_wnba.json), and it was called an outage.
+      return res.ok && res.headers && /^text\/html/.test(res.headers.get("Content-Type") || "")
+        ? new Response(null, { status: 404 }) : res;
     } catch (e) {
       thrown = e;
     }

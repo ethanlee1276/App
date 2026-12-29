@@ -257,7 +257,7 @@ def test_most_likely_says_it_could_not_load_the_picks():
         return
     assert got[0] == "COULD NOT LOAD the picks" and "Nothing to rank yet" in got[1], got
     load = _fn("_loadNow")
-    assert 'state.data.unread = e2.message !== "fallback";' in load and '"gateway" : "fallback"' in load
+    assert 'state.data.unread = e2.message !== "fallback";' in load and 'res.status === 404 ? "fallback"' in load
 
 
 def test_report_picks_and_parlays_say_they_could_not_load():

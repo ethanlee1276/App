@@ -78,9 +78,10 @@ def test_a_404_is_not_counted_as_the_wire_refusing_us():
     over every feature the user has simply not enabled yet."""
     i = APP.index("async function boardFetch(")
     fn = APP[i:APP.index("\n}", i)]
-    assert "_wire.set(key, true)" in fn, "a response no longer clears the flag"
+    # (a server's own error is not an answer either, 29 December 2026: tests/test_a_league_comes_back_after_an_outage.py)
+    assert "_wire.set(key, !(res.status >= 500))" in fn, "a response no longer clears the flag"
     # the success path must run for ANY response, not only res.ok
-    assert not re.search(r"if\s*\(\s*res\.ok\s*\)\s*_wire\.set\(key, true\)", fn), \
+    assert not re.search(r"if\s*\(\s*res\.ok\s*\)\s*_wire\.set\(key,", fn), \
         "only 2xx clears the flag now — a 404 would read as an outage"
 
 
