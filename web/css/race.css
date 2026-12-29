@@ -331,8 +331,9 @@ i.rc-bk-seed { font-style: normal; }
   --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--text-mute)) 9%, var(--panel-2)), var(--panel-2) 72%); }
 .rc-bk-lost.rc-bk-mine {
   --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--brand) 18%, var(--panel-2)), color-mix(in oklab, var(--brand) 5%, var(--panel-2))); }
-/* A small word on a club's colour, or on yours, is one step stronger than on the plain panel. */
-:root[data-theme="light"] :is(.rc-bk-side:not(.rc-bk-tbd, .rc-bk-lost), .rc-rg-t, .rc-tw-t:not(.rc-gone)), .rc-bk-mine:not(.rc-bk-lost), .rc-rg-t .rc-tag { --text-mute: var(--text-dim); }
+/* A small word on a club's colour, or on yours, is one step stronger than on the plain panel. Never on a quiet tile: that
+   points --text-dim at --text-mute, and the two pointing at each other leave its words no colour at all. */
+:root[data-theme="light"] :is(.rc-bk-side:not(.rc-bk-tbd, .rc-bk-lost), .rc-rg-t:not(.rc-bub-far *), .rc-tw-t:not(.rc-gone)), .rc-bk-mine:not(.rc-bk-lost), .rc-rg-t .rc-tag { --text-mute: var(--text-dim); }
 .rc-bk-mine:not(.rc-bk-lost) .rc-bk-seed { color: var(--text); }
 /* A game still to play: our chance of each side winning it, where its score will go. */
 .rc-bk-odds { color: var(--text-dim); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -77,6 +77,17 @@ def test_what_is_out_goes_quiet_by_colour_and_never_by_fading():
     assert faded and [s for s in faded if not s.endswith(marks)] == [], [s for s in faded if not s.endswith(marks)]
 
 
+def test_a_quiet_tile_never_loses_its_colours():
+    """Quiet points --text-dim at --text-mute, and a small word on a club's colour points --text-mute at --text-dim. A tile
+    under both has neither: college basketball's "Next four out" printed in full ink on paper, as loud as who is in."""
+    louder = [s.strip() for sel in re.findall(r"([^{}]+)\{[^{}]*--text-mute: var\(--text-dim\)", CSS) for s in re.split(r",\s*(?![^(]*\))", sel)]
+    assert louder, "nothing is a step stronger on a club's colour"
+    for sel in louder:
+        for tile, quiet in ((".rc-bk-side", ".rc-bk-lost"), (".rc-bk-mine", ".rc-bk-lost"), (".rc-tw-t", ".rc-gone"), (".rc-rg-t", ".rc-bub-far *")):
+            for after in re.findall(re.escape(tile) + r"(?![-\w])(?! \.)((?::not\([^)]*\))?)", sel):
+                assert quiet in after, (tile, "quiet and louder at once", sel)
+
+
 def test_a_gold_word_wears_the_gold_each_theme_has_for_words():
     assert not re.search(r"(?<![-\w])color: var\(--gold\)", CSS), "the gold of a shape"
     paper, card = _token("panel", "light"), _token("panel", "dark")
@@ -135,6 +146,9 @@ WORDS = r"""() => {
   document.head.append(st);
   return out;
 }"""
+#: A box that has lost one of the page's colours for words.
+LOST = """() => [...new Set([...document.querySelectorAll('#race-body *')].filter((e) => { const s = getComputedStyle(e);
+  return ['--text', '--text-dim', '--text-mute', '--good', '--bad'].some((k) => !s.getPropertyValue(k).trim()); }).map((e) => String(e.className.baseVal ?? e.className)))]"""
 #: The picture of the page without its words, and each word's worst spot on it.
 WORST = r"""async ({ png, words }) => {
   document.querySelector('#see-through').remove();
@@ -161,7 +175,7 @@ def _measured():
     from playwright.sync_api import sync_playwright
     import rendercheck
     import test_nothing_on_a_race_page_is_cut as cut
-    pages, got, errs = cut._pages(), {}, []
+    pages, got, errs, lost = cut._pages(), {}, [], set()
     srv, port = rendercheck._serve()
     base = f"http://127.0.0.1:{port}/"
     try:
@@ -195,6 +209,7 @@ def _measured():
                             await document.fonts.ready; await renderRace();
                             for (let i = 0; i < 2; i += 1) await new Promise((r) => requestAnimationFrame(r)); }""",
                                       {"half": half, "mine": {"nfl": ["nfl:WAS", "nfl:SEA"], "nba": ["nba:MIN", "nba:ORL"], "nhl": ["nhl:VGK"]}.get(sport, [])})
+                        lost.update((what, theme, k) for k in page.evaluate(LOST))
                         words = page.evaluate(WORDS)
                         png = base64.b64encode(page.screenshot(full_page=True)).decode()
                         got[(what, theme, width)] = page.evaluate(WORST, {"png": png, "words": words})
@@ -203,15 +218,16 @@ def _measured():
                 browser.close()
     finally:
         srv.shutdown()
-    return got, errs
+    return got, errs, lost
 
 
 def test_in_a_browser_every_word_can_be_read_in_both_themes():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("skip: set QB_BROWSER_TESTS=1")
         return
-    got, errs = _measured()
+    got, errs, lost = _measured()
     assert not errs, errs[:3]
+    assert not lost, ("a box whose colours point at each other has none", sorted(lost)[:5])
     assert len(got) == 2 * 12 and all(len(v) > 60 for v in got.values()), {k: len(v) for k, v in got.items() if len(v) <= 60}
     faint = {}
     for (what, theme, width), words in got.items():
