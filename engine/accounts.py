@@ -60,6 +60,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sqlite3
 import threading
 import time
@@ -972,6 +973,27 @@ def one_writer(conn):
         conn.commit()
 
 
+#: ON A NEARLY FULL DISK NO SAVED SECTION GROWS PAST AN ORDINARY ONE (29
+#: December 2026). A full disk stops every account, the picks and the record
+#: at once (1 November). With less than LOW_ROOM_MB free, a section over
+#: ORDINARY_BYTES may shrink or stand and not grow; under it, about 250 logged
+#: bets, everybody saves as always. Looked at every ROOM_LOOK_S.
+LOW_ROOM_MB = 1024
+ORDINARY_BYTES = 64_000
+ROOM_LOOK_S = 30
+_room_seen = [0.0, False]
+
+
+def _short_of_room(now=None) -> bool:
+    t = time.time() if now is None else now
+    if t - _room_seen[0] >= ROOM_LOOK_S or t < _room_seen[0]:
+        try:
+            _room_seen[:] = [t, shutil.disk_usage(str(Path(DB_PATH).parent)).free < LOW_ROOM_MB * 1_000_000]
+        except OSError:
+            _room_seen[:] = [t, False]
+    return _room_seen[1]
+
+
 def save_sections(conn, user_id: int, sections: dict) -> list:
     """Whole sections, already merged by the caller. Returns the names of
     any too big to keep, whose saved copy stays as it was.
@@ -990,6 +1012,12 @@ def save_sections(conn, user_id: int, sections: dict) -> list:
         if len(blob) > (MAX_SECTION_BYTES if name == "mybets" else MAX_OTHER_BYTES):
             over.append(name)
             continue
+        if len(blob) > ORDINARY_BYTES and _short_of_room():
+            had = conn.execute("SELECT LENGTH(payload) FROM user_data WHERE user_id=? AND section=?",
+                               (int(user_id), name)).fetchone()
+            if len(blob) > int((had or (0,))[0] or 0):
+                over.append(name)
+                continue
         conn.execute(
             "INSERT INTO user_data (user_id, section, ts, payload) "
             "VALUES (?,?,?,?) ON CONFLICT(user_id, section) DO UPDATE SET "

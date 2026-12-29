@@ -210,6 +210,32 @@ def test_an_account_keeps_its_bets_and_not_five_megabytes_of_anything():
         S._seclog = real
 
 
+def test_a_nearly_full_disk_stops_growth_and_never_an_ordinary_save():
+    conn = A.connect()
+    uid = A.create_user(conn, "room@example.com", "a long enough password", confirmed=True)[1]["id"]
+    save = lambda n, name="mybets": A.save_sections(conn, uid, {name: {"ts": 1, "data": "x" * n}})      # noqa: E731
+    kept = lambda name="mybets": conn.execute("SELECT LENGTH(payload) FROM user_data WHERE user_id=? AND section=?",   # noqa: E731
+                                              (uid, name)).fetchone()[0]
+    real = A.shutil.disk_usage
+    free = [50_000_000_000]
+    A.shutil.disk_usage = lambda p: type("U", (), {"free": free[0]})()
+    try:
+        A._room_seen[:] = [0.0, False]
+        assert save(200_000) == [] and kept() == 200_002
+        free[0], A._room_seen[0] = 500_000_000, 0.0
+        assert save(200_100) == ["mybets"] and kept() == 200_002, "it grew on a full disk"
+        assert save(150_000) == [] and kept() == 150_002, "smaller is always kept"
+        assert save(60_000, "settings") == [] and save(63_000, "settings") == [] and kept("settings") == 63_002, \
+            "an ordinary save was refused"
+        assert save(70_000, "fantasy") == ["fantasy"]
+        free[0], A._room_seen[0] = 50_000_000_000, 0.0
+        assert save(200_100) == [], "room again"
+    finally:
+        A.shutil.disk_usage = real
+        A._room_seen[:] = [0.0, False]
+        conn.close()
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:
