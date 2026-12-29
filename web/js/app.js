@@ -20414,7 +20414,7 @@ window.acctSignOut = async function () {
     const out = () => fetch("/api/account/logout", { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.ok, () => false);
     if (!await out() && !await out()) {
-      _acctNote = "We could not reach the site, so you are still signed in here. Try again in a moment.";
+      _acctNote = "You are still signed in: the site did not answer. Try again.";
       acctPaintNote();
       return tfToast(_acctNote);
     }
