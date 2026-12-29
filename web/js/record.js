@@ -224,7 +224,7 @@ function recCurveChart(curve, opts = {}) {
       <span class="sub">— every settled pick, by slate date</span></div>`;
   return `
     ${opts.head === false ? "" : head}
-    <div class="card rec-chart">
+    <div class="card rec-chart" data-mv-line>
       <div class="rc-head">
         <div class="rc-net ${toneOf(net)}">${net >= 0 ? "+" : ""}${net.toFixed(2)}u</div>
         <div class="rc-span">${escapeHtml(recDay(curve[0].date))} → ${escapeHtml(recDay(last.date))}
@@ -2902,7 +2902,7 @@ function recPrereg(pr) {
         <span class="pr-claim">${escapeHtml(t.claim)}
           <span class="sub">registered ${escapeHtml(t.registered)} · deciding at
           ${t.min_n} bets, and not before</span></span>
-        <span class="pr-prog"><i style="width:${pct}%"></i></span>
+        <span class="pr-prog" data-mv-bar><i style="width:${pct}%"></i></span>
         <span class="pr-n">${t.n} / ${t.min_n}</span></div>`;
     }
     const tone = t.supported ? "down" : "";

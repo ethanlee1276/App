@@ -377,6 +377,10 @@ function plrChartsInto(page, d) {
   const html = r ? chartSlot(r) : "";
   if (slot._html === html) return;
   slot._html = html;
+  // THE CHART'S ROOM, KEPT FROM THE FIRST DRAW (29 December 2026): its waiting picture is drawn only once its script
+  // is in, half a second after the page's own numbers, and then pushed everything under it down (a layout shift of
+  // 0.17 on an iPad). Only for a role with a chart: a defender's slot is hidden once the module says there is none.
+  slot.classList.toggle("plr-chart-room", !!html && !!PLR_CHART_MKT[d.role]);
   slot.innerHTML = html;
   // The page's own slot: the chart draws no second header card under this page's, nor the score of the
   // game in the Previous game card above it (carrychart.js `own`, `last`).
@@ -387,7 +391,10 @@ function plrChartsInto(page, d) {
     // and the card's numbers, which the chart's tiles for that game do not say again (walk 11)
     el.dataset.said = g && !g.dnp && !g.pending ? (g.tiles || []).map((t) => t.id).join(",") : "";
   }
-  if (html) mountCharts(slot);
+  if (!html) return;
+  mountCharts(slot);
+  // ...and given back when the script cannot be had, so the page is not left with a hole.
+  if (typeof ccLoad === "function") ccLoad().then((m) => { if (!m) slot.classList.remove("plr-chart-room"); });
 }
 
 /* ---------------- News ---------------- */

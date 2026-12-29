@@ -17,10 +17,11 @@ const MV_MS = 260, MV_FILL_MS = 620, MV_LINE_MS = 900, MV_OPEN_MS = 2500, MV_WAI
 const MV_EASE = "cubic-bezier(.3, .75, .2, 1)";
 const MV_CHOSEN = '.active, .on, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"]';
 //: What fills, and how: "x" grows from its left edge, "ring" is a stroke of its own share of 100, "line" is drawn
-//: from left to right.
-const MV_FILLS = [[".bp-ring > circle + circle", "ring"], [".gr-ring > circle + circle", "ring"], [".gr-winner-bar > i", "x"], [".pr-prog > i", "x"],
+//: from left to right. The Record marks its own two (data-mv-line, data-mv-bar): its classes are its sheet's alone
+//: (tests/test_a_rooms_styles_are_its_own.py).
+const MV_FILLS = [[".bp-ring > circle + circle", "ring"], [".gr-ring > circle + circle", "ring"], [".gr-winner-bar > i", "x"], ["[data-mv-bar] > i", "x"],
                   [".rb-bar > i", "x"], [".mk-prog > i", "x"], [".mk-svbar > i", "x"], [".ffp-mbar > i", "x"], [".cp-bar > i", "x"],
-                  [".rec-chart > svg", "line"]];
+                  ["[data-mv-line] > svg", "line"]];
 const mvStill = () => document.visibilityState !== "visible"
   || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 

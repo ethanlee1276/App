@@ -27,7 +27,9 @@ def test_the_style_sheet_hides_a_hidden_jump_chip():
     css = _src("web/css/crypto.css")
     rule = re.search(r"\n\.cx-jump \.chip\[hidden\] \{([^}]*)\}", css)
     assert rule and "display: none" in rule.group(1), "a hidden jump chip must not be drawn"
-    assert "b.hidden = !el || !el.innerHTML.trim();" in _src("web/js/crypto.js")    # what sets it
+    # What sets it: an empty section's, once the coin's own file has come (29 December 2026: while it is on its way
+    # every chip stands, tests/test_a_page_holds_still_while_it_fills.py).
+    assert "b.hidden = !coming && (!el || !el.innerHTML.trim());" in _src("web/js/crypto.js")
 
 
 def test_in_a_browser_a_hidden_chip_takes_no_room():

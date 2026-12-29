@@ -1457,6 +1457,9 @@ input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.12); }
 .val.pos { color: var(--good); } .val.neg { color: var(--bad); } .val.cyan { color: var(--cyan); }
 
 /* ---------------- Players page ---------------- */
+/* A player's address being looked up: the page is the player's from the first draw (playerpage.css .plr-view), so the
+   search's head does not stand here half a second and then drop away. Any other answer brings it back. */
+#view-players:has(.plr-soon) > :not(#players-board) { display: none; }
 .search-wrap { position: relative; margin-bottom: 22px; max-width: 520px; }
 .search-wrap input {
   width: 100%; padding: 14px 16px 14px 44px; font-size: var(--fs-lg); font-family: inherit;
