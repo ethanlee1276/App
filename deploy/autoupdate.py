@@ -45,6 +45,7 @@ Run by deploy/qellys-update.timer; by hand for a one-off:
 
 import argparse
 import datetime
+import http.client
 import json
 import os
 import subprocess
@@ -446,12 +447,93 @@ def _restart_or_wait(repo, service, before, after, wanted, stray, trim):
         _record(repo, False, f"{pulled} but the restart failed: {exc}")
 
 
+#: AN APP THAT STOPPED OR WENT SILENT IS STARTED AGAIN (29 December 2026).
+#: systemd gives up on the app after five crashes in a minute, and never
+#: notices one that runs and answers nobody: either way the site stayed down
+#: until somebody looked. This timer is root and runs every five minutes.
+#: Silent means no answer of any kind in PROBE_S, on SILENT_RUNS runs in a
+#: row, from an app up at least UP_S (a start warms its boards first). At most
+#: once in REVIVE_EVERY_S, so an app that cannot start is not hammered. One
+#: stopped by hand is `inactive`, not `failed`, and is left alone.
+PROBE_S = 20
+SILENT_RUNS = 3
+UP_S = 10 * 60
+REVIVE_EVERY_S = 3600
+REVIVE_STATE = ("data", "cache", "revive.json")
+
+
+def _unit(service) -> tuple:
+    """(systemd's word for the app's state, seconds it has been up); ("", 0)
+    where there is no systemd to ask."""
+    try:
+        out = subprocess.run(("systemctl", "show", service, "-p", "ActiveState", "-p", "ActiveEnterTimestampMonotonic"),
+                             capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return "", 0.0
+    got = dict(ln.split("=", 1) for ln in out.splitlines() if "=" in ln)
+    since = int(got.get("ActiveEnterTimestampMonotonic") or 0) / 1e6
+    return got.get("ActiveState", ""), time.clock_gettime(time.CLOCK_MONOTONIC) - since
+
+
+def _answers(port=8000) -> bool:
+    """Any answer at all from the app, a refusal included."""
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=PROBE_S)
+    try:
+        conn.request("GET", "/robots.txt")
+        conn.getresponse()
+        return True
+    except Exception:                           # noqa: BLE001 — refused, reset, timed out: silence
+        return False
+    finally:
+        conn.close()
+
+
+def _revive(repo, service, now=None, unit=_unit, answers=_answers) -> str:
+    """Start the app again when it has stopped for good or gone silent.
+    Returns words for this run's note, for a day after it acts. Never raises."""
+    now = time.time() if now is None else now
+    path = os.path.join(repo, *REVIVE_STATE)
+    st = _read_json(path) or {}
+    was = dict(st)
+    try:
+        state, up = unit(service)
+        did = ""
+        if state == "active":
+            quiet = 0 if up < UP_S or answers() else int(st.pop("silent", 0)) + 1
+            st.pop("silent", None)
+            if quiet:
+                st["silent"] = quiet
+            if quiet >= SILENT_RUNS:
+                did = f"it had answered nobody for {SILENT_RUNS} checks in a row"
+        elif state == "failed":
+            did = "it had stopped"
+        if did and now - float(st.get("at") or 0) >= REVIVE_EVERY_S:
+            subprocess.run(("systemctl", "reset-failed", service), timeout=60)
+            subprocess.run(("systemctl", "restart", service), check=True, timeout=120)
+            st = {"at": round(now), "why": did}
+    except Exception as exc:                    # noqa: BLE001 — the update still runs
+        st.update(at=round(now), why=f"starting it again failed: {exc}")
+    if st != was:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".tmp", "w", encoding="utf-8") as fh:
+                json.dump(st, fh)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
+    if not st.get("why") or now - float(st.get("at") or 0) > 86400:
+        return ""
+    at = datetime.datetime.fromtimestamp(float(st["at"])).strftime("%H:%M")
+    return f" · the app was started again at {at}: {st['why']}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="/srv/qellys")
     ap.add_argument("--service", default="qellys")
     args = ap.parse_args()
     repo = args.repo
+    revived = _revive(repo, args.service)
 
     ok, porcelain = _git(repo, "status", "--porcelain")
     if not ok:
@@ -475,7 +557,7 @@ def main() -> int:
     # fast-forward cannot touch them (git refuses the pull if it would),
     # and each one is a .gitignore hole worth seeing on --boards.
     stray = (f" · {_named(untracked)} untracked and not ignored — "
-             "a .gitignore hole" if untracked else "")
+             "a .gitignore hole" if untracked else "") + revived
     ok, branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
     if not ok or not branch or branch == "HEAD":
         _record(repo, False, f"not on a branch: {branch}")
