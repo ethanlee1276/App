@@ -77,18 +77,56 @@ def _p(r: dict):
     return _f(r.get("model_prob") if r.get("model_prob") is not None else r.get("hit_prob"))
 
 
+#: How a report's card and a ticket say that a pick goes against our read on its player (gameparlays.
+#: read_against_words: "... goes against this report's tough matchup for Diggs", "our report's" on an SGPX ticket).
+SAID_AGAINST = " goes against "
+
+
+def _said_on_ticket(leg: dict, t: dict) -> bool:
+    """Does the ticket say that this leg of it goes against our read on the player?"""
+    from .gameparlays import pick_words
+    words = pick_words(leg) + SAID_AGAINST
+    return any(str(c).startswith(words) for c in t.get("caveats") or [])
+
+
+def _said_on_cards(d: dict) -> set:
+    """{(game, pick)}: each report pick whose card says that it goes against our read on the player
+    (gamereport.card_why), by the report's game and the pick's key (reportbets.key)."""
+    from .reportbets import key
+    out = set()
+    for r in d.get("game_reports") or []:
+        for s in (r.get("sections") or []) if isinstance(r, dict) else []:
+            for b in (s.get("blocks") or []) if isinstance(s, dict) else []:
+                for it in (b.get("items") or []) if isinstance(b, dict) else []:
+                    if isinstance(it, dict) and isinstance(it.get("bet"), dict) and any(
+                            SAID_AGAINST in str(w) for w in it.get("why") or []):
+                        out.add((r.get("game") or f"{r.get('away')}@{r.get('home')}", key(it["bet"])))
+    return out
+
+
+def under_way(d: dict, now: _dt.datetime) -> set:
+    """The board's games that have started ("AWAY@HOME"): a report, its picks and its tickets are then the ones from
+    before the start (engine/reportkeep), beside reads the board has made again since."""
+    from .reportkeep import started
+    stamp = now.isoformat(timespec="seconds")
+    kept = list(d.get("game_reports") or []) + list((d.get("game_parlays") or {}).get("games") or [])
+    return {f"{g.get('away')}@{g.get('home')}" for g in d.get("games") or [] if started(g, stamp)} | {
+        f"{x.get('away')}@{x.get('home')}" for x in kept if isinstance(x, dict) and x.get("kept")}
+
+
 def entries(d: dict) -> list[dict]:
     """Every posted player pick on the board, from every maker, in one shape:
-    {board, player, team, market, side, line, prob, projection, row}."""
+    {board, player, team, market, side, line, prob, projection, row}, a report's pick and a ticket's leg with its game
+    ("AWAY@HOME") and whether the page says there that it goes against our read (``said``)."""
     out = []
 
-    def add(board, r, prob=None):
+    def add(board, r, prob=None, game="", said=False):
         if not isinstance(r, dict) or not r.get("player") or r.get("kind") == "game":
             return
         out.append({"board": board, "player": r.get("player"), "team": r.get("team"),
                     "market": r.get("market"), "side": _side(r.get("side")), "line": _f(r.get("line")),
                     "prob": _p(r) if prob is None else prob, "projection": _f(r.get("projection")),
-                    "row": r})
+                    "row": r, "game": game, "said": said})
 
     for r in d.get("recommendations") or []:
         if r.get("recommended"):
@@ -109,22 +147,27 @@ def entries(d: dict) -> list[dict]:
     # check that the report's picks, its parlays and the sim never disagree inside one game"). A leg's chance can be
     # held to the book's by design (gameparlays book_capped), so a leg carries no chance here: it is checked for its
     # side, its line and its player, never for a second number.
+    from .reportbets import key
+    cards = _said_on_cards(d)
     for r in d.get("report_bets") or []:
-        add("Report picks", r)
+        if isinstance(r, dict):
+            game = r.get("game") or f"{r.get('away')}@{r.get('home')}"
+            add("Report picks", r, game=game, said=(game, key(r)) in cards)
     for g in ((d.get("game_parlays") or {}).get("games")) or []:
         if not isinstance(g, dict):
             continue
-        for key in ("twos", "threes", "scorers"):
-            for t in g.get(key) or []:
+        for kind in ("twos", "threes", "scorers"):
+            for t in g.get(kind) or []:
                 for leg in (t or {}).get("legs") or []:
-                    add("Report parlays", dict(leg, game_away=g.get("away"), game_home=g.get("home")))
+                    add("Report parlays", dict(leg, game_away=g.get("away"), game_home=g.get("home")),
+                        game=f"{g.get('away')}@{g.get('home')}", said=_said_on_ticket(leg, t))
     for e in ((d.get("sgpx") or {}).get("slots")) or []:
         if not isinstance(e, dict) or not e.get("posted_at"):
             continue
         for kind in ("props", "tds", "props2", "tds2"):
             for t in e.get(kind) or []:
                 for leg in (t or {}).get("legs") or []:
-                    add("SGPX", leg)
+                    add("SGPX", leg, game=str(leg.get("sgpx_game") or ""), said=_said_on_ticket(leg, t))
     return out
 
 
@@ -324,21 +367,34 @@ def scan(d: dict, now: _dt.datetime | None = None, sims=None) -> list[dict]:
 
     # 9. THE READ AGAINST THE PICKS. A could-shine read with an under on
     #    the same player (or a could-struggle read with an over), on any
-    #    board, where the read's card does not already say so.
-    lean_side = {"breakout": "over", "good": "over", "tough": "under", "avoid": "under"}
+    #    board, where the pick's own card or ticket does not already say so.
+    #
+    #    EACH BET ONCE, AND NONE FROM BEFORE A START (29 December 2026). The NFL's count read 27 on a Monday with one
+    #    game left to play: a bet was counted again for its card and for every ticket it rode, cards and tickets that
+    #    say it were counted too, and so were a started game's, kept from before the start (`under_way`). What is left
+    #    is a bet to look at.
+    from .gamescan import _NO_LEAN_MARKETS, LEAN_SIDE
+    begun, against = under_way(d, now), {}
     for x in reads(d):
-        want = lean_side.get(x.get("read"))
+        want = LEAN_SIDE.get(x.get("read"))
         if not want:
             continue
-        markets = set(x.get("lean") or [])
+        # A read leans no touchdown and no interception (gamescan.leans_from_reads), so nothing goes against it there.
+        markets = set(x.get("lean") or []) - set(_NO_LEAN_MARKETS)
         for e in es:
-            if e["player"] != x.get("player") or e["market"] not in markets or e["market"] == "anytime_td":
+            if e["player"] != x.get("player") or e["market"] not in markets or not e["side"] or e["side"] == want:
                 continue
-            if e["row"].get("matchup_warning"):
-                continue                        # kept, and its card says so (Ethan, 2026-10-06)
-            if e["side"] and e["side"] != want:
-                flag("READ vs PICK", e["player"],
-                     f"read “{x.get('label')}” ({want}s) but {_desc(e)}")
+            if x.get("team") and e["team"] and x["team"] != e["team"]:
+                continue                        # another club's man with his name
+            if e["row"].get("matchup_warning") or e["said"]:
+                continue                        # kept, and its card or its ticket says so (the owner, 6 October 2026)
+            if e["game"] in begun:
+                continue
+            bet = (e["player"], x.get("team"), e["market"], e["side"], e["line"])
+            against.setdefault(bet, (x, want, []))[2].append(e)
+    for x, want, where in against.values():
+        flag("READ vs PICK", where[0]["player"], f"read “{x.get('label')}” ({want}s) but {_desc(where[0])}"
+             + (f" ({len(where)} places on the board)" if len(where) > 1 else ""))
 
     # 10. THE GAME'S OWN SIM AGAINST A REPORT PICK, A REPORT PARLAY'S LEG OR AN SGPX LEG.
     if sims is not None:

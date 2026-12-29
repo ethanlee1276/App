@@ -126,6 +126,34 @@ def test_beside_live_games_a_few_a_pass_and_a_failure_costs_only_itself():
     assert final == ended[1:], "the rest the next pass; the failed one waits for its feed"
 
 
+def test_a_copy_from_before_the_end_is_never_filed_as_the_final_one():
+    """29 December 2026. The feed was down as the game ended: the ask handed back the third quarter's copy, it was
+    filed as final and never read again, and the man who came on after it had "did not play" on his leg."""
+    from engine.sources import fetch as F
+    name = E.summary_name("nba", "401910024")
+
+    def says(state):
+        return dict(_summary(), header={"id": "401910024", "competitions": [{"status": {"type": {"state": state}}}]})
+
+    def left(fn):
+        pbp = Path(tempfile.mkdtemp())
+        _left_behind(pbp)
+        note = _with_fetch(fn, [_game("final")], "nba", pbp)
+        return json.loads((pbp / "nba_401910024.json").read_text())["live"]["state"], "written final" in note
+
+    def refused(lg, eid, ttl=30):                       # what fetch_text does when an ask fails beside a kept copy
+        F.STALE_SERVED[name] = {"at": 0.0, "status": 503, "error": "HTTP 503"}
+        return _summary()
+    try:
+        assert left(refused) == ("live", False), "an old copy, filed as the final one"
+        F.STALE_SERVED.pop(name)
+        assert left(lambda lg, eid, ttl=30: says("in")) == ("live", False), "the summary still has the game on"
+        assert left(lambda lg, eid, ttl=30: says("post")) == ("final", True)
+        assert left(lambda lg, eid, ttl=30: _summary()) == ("final", True), "one that does not say is taken as it is"
+    finally:
+        F.STALE_SERVED.pop(name, None)
+
+
 def test_a_football_final_is_written_from_its_drives():
     pbp = Path(tempfile.mkdtemp())
     _left_behind(pbp, league="nfl")

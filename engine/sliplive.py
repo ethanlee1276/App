@@ -382,9 +382,24 @@ _FILES: dict = {}
 #: box file was then parsed again on the next read of the Live tab's report bets (engine/reportlive), the finished
 #: games' too, while the member waited ("it takes forever for the parlays too actually load up on the screen").
 FILES_KEPT = 240
-#: What a game's deep file is kept for here: its box rows, and baseball's man at the plate (`_mlb_situation`). The
-#: plays, drives and team box it also carries are the game page's, and are not held in memory for this.
-DEEP_KEYS = ("players", "current")
+#: What a game's deep file is kept for here: its box rows, whether they were written after the game ended
+#: (`_whole_box`), and baseball's man at the plate (`_mlb_situation`). The plays, drives and team box it also carries
+#: are the game page's, and are not held in memory for this.
+DEEP_KEYS = ("players", "current", "live")
+
+#: HE DID NOT PLAY (29 December 2026). A finished game's absent man read "not in the box score" and his ticket went on
+#: waiting for the official result with every other leg of it in. These leagues' box scores list every man who played,
+#: so one in nobody's line sat out: his leg comes off the ticket, as the record takes it off (engine/ledger's no-show
+#: sweep, parlayledger._grade_ticket) and a book does. Our spelling of a man is his box score's (his games are read off
+#: the same feed): so it was for all 268 NBA, NHL and college players in the record of 28 December.
+SAT_OUT_LEAGUES = ("nba", "wnba", "cbb", "nhl", "mlb")
+SAT_OUT_NOTE = "did not play: leg removed"
+#: A side with fewer men than this in the box score is one still landing (engine/ledger.SAT_OUT_BOX, the record's bar).
+BOX_SIDE = 5
+#: Football's box score lists only the men with a stat, so an absent one may have played: the record waits for the file
+#: that says (engine/ledger._absent_player_verdict), and the leg says what it waits for.
+NO_STAT_NOTE = {"nfl": "no stat line: settles when the snap counts are in",
+                "cfb": "no stat line: settles when the official stats are in"}
 
 
 def _read(path: Path, keep: tuple | None = None):
@@ -485,13 +500,14 @@ def live_state(leg: dict, fast_dir=None, now: float | None = None) -> dict | Non
     teams = _teams(leg)
     if not teams:
         return None
-    game = None
+    game, same = None, 0
     for g in doc.get("games") or []:
         sides = {str(g.get("home") or ""), str(g.get("away") or "")}
         # Both teams where the leg names two or more, its one team where it
         # names one — a name the scoreboard does not use (the slip's own
         # "Rams") is one of several, never the only one asked for.
         if len(teams & sides) >= min(2, len(teams)):
+            same += 1
             # A doubleheader names the same pair twice: the one being
             # played (or the later final) is the leg's.
             if game is None or (g.get("live") or {}).get("state") == "live":
@@ -520,17 +536,26 @@ def live_state(leg: dict, fast_dir=None, now: float | None = None) -> dict | Non
     keys = BOX_STAT.get(market)
     if not keys:
         return out
+    # The box's own spelling of him, or a slip's words for a man we could not name (engine/slipgrade's row has ours).
+    ours = league in SAT_OUT_LEAGUES and bool((leg.get("row") or {}).get("player"))
     if league == "nhl":
-        stats = _player_stats(_nhl_box(base, game, now), leg.get("player"))
+        deep = _nhl_box(base, game, now)
     else:
         key = game.get("game_pk") if league == "mlb" else game.get("event_id")
         deep = _read(base / "pbp" / f"{league}_{key}.json", DEEP_KEYS)
-        stats = _player_stats(deep, leg.get("player"))
-        if league == "mlb" and stats is not None:
-            out["situation"] = _mlb_situation(deep, leg, game, live)
-    if stats is None:
+    row, maybe = _player_row(deep, leg.get("player"), ours)
+    if row is None:
         out["note"] = "not in the box score yet" if state == "live" else "not in the box score"
+        # One game of the pair on the scoreboard: a man who sat out a doubleheader's first may play its second.
+        if state == "final" and same == 1 and not maybe and _whole_box(deep):
+            if ours:
+                out.update(result="void", note=SAT_OUT_NOTE)
+            elif league in NO_STAT_NOTE:
+                out["note"] = NO_STAT_NOTE[league]
         return out
+    stats = row.get("stats") or {}
+    if league == "mlb":
+        out["situation"] = _mlb_situation(deep, leg, game, live)
     if "outs" in keys and "outs" not in stats:
         stats = dict(stats, outs=_ip_outs(stats.get("ip")))
     cur = sum(_num(stats.get(k), 0.0) for k in keys)
@@ -567,7 +592,7 @@ def room_tickets(tickets, league: str, home: str, away: str, fast_dir=None,
             legs.append({"player": str(leg.get("player") or leg.get("team") or "")[:60],
                          "market": str(leg.get("market") or "")[:24], "side": str(leg.get("side") or "")[:8],
                          "line": _num(leg.get("line")), "current": st.get("current"),
-                         "result": st.get("result"), "state": st.get("state") or ""})
+                         "result": st.get("result"), "state": st.get("state") or "", "note": st.get("note") or ""})
         if legs:
             out.append({"id": str(t.get("id") or "")[:40], "desc": str(t.get("desc") or "")[:160],
                         "legs": legs, "of": len(all_legs)})
@@ -640,32 +665,83 @@ def _mlb_situation(deep, leg: dict, game: dict, live: dict) -> dict:
     return out
 
 
-def _player_stats(deep, player) -> dict | None:
-    """His row of the deep file's box score, by name as the odds feed
-    writes names (oddsapi.normalize_name: accents, suffixes, punctuation).
+#: Short names that share fewer than three letters with the long one (`_one_first_name`).
+SHORT_NAMES = {("mike", "michael"), ("jake", "jacob"), ("joe", "joseph"), ("joey", "joseph"), ("jack", "john"),
+               ("jimmy", "james"), ("tom", "thomas"), ("tommy", "thomas"), ("teddy", "theodore"), ("chuck", "charles")}
+
+
+def _one_first_name(a: str, b: str) -> bool:
+    """Whether two first names with one initial can be one man's: an initial alone, one that starts the other ("Nic",
+    "Nicolas"), three letters in common ("Nick", "Nicholas"), or a pair of SHORT_NAMES.
+
+    29 December 2026: a slip's leg on Jalen Williams was read off Jaylin Williams' line on a night he sat out. On that
+    week's rosters 55 pairs of team mates share a surname and an initial (one each in the NBA, the NHL and MLB, 18 in
+    the NFL, 34 in college basketball): all 55 passed for one man, and five do now, none of them the first three
+    leagues'. Of the 451 lines of two NFL rosters where a man goes by another first name than his legal one with the
+    same initial, 422 are still known for his."""
+    lead = os.path.commonprefix([a, b])
+    return len(lead) >= min(3, len(a), len(b)) or (a, b) in SHORT_NAMES or (b, a) in SHORT_NAMES
+
+
+def _player_row(deep, player, ours: bool = False) -> tuple:
+    """``(his row of the deep file's box score or None, whether a row there
+    might still be his)``, by name as the odds feed writes names
+    (oddsapi.normalize_name: accents, suffixes, punctuation).
 
     A box that writes the short form ("C. McDavid" — the league's own
     hockey box, when the roster file that names him in full is missing)
     is matched on the first initial and the surname, and only when exactly
-    one player in the box fits: two Smiths with one initial is a guess."""
+    one player in the box fits: two Smiths with one initial is a guess.
+    Two first names written out have to be able to be one man's
+    (`_one_first_name`).
+
+    ``ours``: the name is the box's own spelling of him, so a first name
+    the box writes out that is not his is somebody else's (29 December
+    2026). Jalen Williams' leg was read off Jaylin Williams' line on any
+    night he sat out and Jaylin played, nine of this season's games."""
     if not isinstance(deep, dict) or not player:
-        return None
+        return None, False
     from .sources.oddsapi import normalize_name
     want = normalize_name(player)
     rows = [p for p in deep.get("players") or [] if isinstance(p, dict)]
     for p in rows:
         if normalize_name(p.get("player") or "") == want:
-            return p.get("stats") or {}
+            return p, False
     parts = want.split()
+    # Our own mark on the second of two men with one name ("Elias Pettersson (D)", engine/nhlnames): the short form does
+    # not say which of them it is.
+    marked = ours and parts[-1:] != [] and parts[-1].startswith("(")
+    if marked:
+        parts = parts[:-1]
     if len(parts) < 2:
-        return None
+        return None, False
     first, last = parts[0][:1], parts[-1]
     fits = []
     for p in rows:
         got = normalize_name(p.get("player") or "").split()
-        if len(got) >= 2 and got[-1] == last and got[0][:1] == first:
+        if len(got) >= 2 and got[-1] == last and got[0][:1] == first and (
+                len(got[0]) == 1 if ours else _one_first_name(parts[0], got[0])):
             fits.append(p)
-    return (fits[0].get("stats") or {}) if len(fits) == 1 else None
+    return (fits[0], False) if len(fits) == 1 and not marked else (None, bool(fits))
+
+
+def _player_stats(deep, player) -> dict | None:
+    """The numbers on his row (`_player_row`), or None when no one row is his."""
+    row, _maybe = _player_row(deep, player)
+    return None if row is None else row.get("stats") or {}
+
+
+def _whole_box(box) -> bool:
+    """A finished game's whole box score: written after the game ended (a copy from its last minutes misses the man who
+    came on in them) and with at least BOX_SIDE men on each side."""
+    if not isinstance(box, dict) or (box.get("state") or (box.get("live") or {}).get("state")) != "final":
+        return False
+    sides: dict = {}
+    for p in box.get("players") or []:
+        side = str(p.get("side") or p.get("team") or "") if isinstance(p, dict) else ""
+        if side:
+            sides[side] = sides.get(side, 0) + 1
+    return sum(n >= BOX_SIDE for n in sides.values()) >= 2
 
 
 def _prop_result(side, line: float, cur: float, state: str) -> str | None:

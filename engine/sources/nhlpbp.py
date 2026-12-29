@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import math
 
+from ..nhlnames import own_name
 from .fetch import DataUnavailable, fetch_json
 
 API = "https://api-web.nhle.com/v1"
@@ -101,7 +102,8 @@ def parse_shots(payload: dict, date: str = "", season: int | None = None) -> lis
     names = {}
     for r in p.get("rosterSpots") or []:
         if isinstance(r, dict) and r.get("playerId"):
-            names[str(r["playerId"])] = f"{_txt(r.get('firstName'))} {_txt(r.get('lastName'))}".strip()
+            names[str(r["playerId"])] = own_name(
+                r["playerId"], f"{_txt(r.get('firstName'))} {_txt(r.get('lastName'))}".strip())
     out: list[dict] = []
     last_attempt: dict = {}          # team -> seconds of its last unblocked attempt
     last_play = None                 # (seconds, x)

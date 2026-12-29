@@ -333,7 +333,9 @@ def test_the_weekly_refit_hands_the_dial_its_rounds_first_day():
         D._row_counts, subprocess.run = keep_rows, keep_run
     by = {Path(c[1]).name: c for c in f.cmds}
     assert by["formfit.py"][-2:] == ["--resume-after", "2026-11-04"], by["formfit.py"]
-    assert "--resume-after" not in by["playerfit.py"] and "--resume-after" not in by["calibrate.py"]
+    assert "--resume-after" not in by["playerfit.py"]
+    # The temperatures too, from 29 December 2026 (tests/test_the_weekly_calibration_carries_on_where_it_stopped.py).
+    assert by["calibrate.py"][-2:] == ["--resume-after", "2026-11-04"], by["calibrate.py"]
     g = _Fitters()
     keep_run = subprocess.run
     subprocess.run = g
@@ -341,7 +343,7 @@ def test_the_weekly_refit_hands_the_dial_its_rounds_first_day():
         D.refit_sport("nfl", db="unused")
     finally:
         subprocess.run = keep_run
-    assert "--resume-after" not in g.cmds[0], "a refit by hand fits every market"
+    assert not any("--resume-after" in c for c in g.cmds), "a refit by hand fits every market"
 
 
 def test_the_refits_line_says_which_markets_were_kept():

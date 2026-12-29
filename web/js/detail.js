@@ -3098,8 +3098,9 @@ function pbpActionMine() {
 }
 function pbpLegLine(l) {
   const word = typeof marketWord === "function" ? marketWord(l.market) : l.market;
-  const cur = Number(l.current), line = Number(l.line), side = String(l.side || "").toUpperCase();
-  let now = l.state === "scheduled" || !l.state ? "not started" : "";
+  const num = (v) => (v == null || v === "" ? NaN : Number(v));      // null is no number, and Number(null) is 0
+  const cur = num(l.current), line = num(l.line), side = String(l.side || "").toUpperCase();
+  let now = l.state === "scheduled" || !l.state ? "not started" : l.note ? (l.state === "final" ? "no stat line" : "no stats yet") : "";
   if (Number.isFinite(cur)) {
     const go = side === "OVER" && Number.isFinite(line) && !l.result ? `, ${Math.max(0, Math.floor(line) + 1 - cur)} to go`
       : side === "UNDER" && Number.isFinite(line) && !l.result ? `, ${Math.max(0, Math.floor(line) - cur)} to spare` : "";
@@ -3107,7 +3108,7 @@ function pbpLegLine(l) {
   }
   const res = l.result === "won" ? "✓" : l.result === "lost" ? "✗" : l.result ? "push" : "";
   return `<li class="pbp-act-leg${l.result === "won" ? " r-won" : l.result === "lost" ? " r-lost" : ""}"><b>${escapeHtml(l.player || "")}</b>
-    ${escapeHtml(side ? side[0].toLowerCase() : "")}${Number.isFinite(line) ? escapeHtml(line) : ""} ${escapeHtml(word || "")}
+    ${escapeHtml(side && Number.isFinite(line) ? side[0].toLowerCase() : "")}${Number.isFinite(line) ? escapeHtml(line) : ""} ${escapeHtml(word || "")}
     <span class="pbp-act-now">${escapeHtml(now)}${res ? ` ${res}` : ""}</span></li>`;
 }
 function pbpActionHTML() {

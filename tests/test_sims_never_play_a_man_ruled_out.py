@@ -13,7 +13,11 @@ issues like that and make sure we never run into that issue again for any sport"
   - a file playing a man now out is played again before any other change (why "out", tier 0); a file the inputs
     still play him in is counted on the heartbeat, never replayed for it;
   - the lane never sits a league out while one of its files plays a man now out;
-  - the page names him in red until the game is played again; the heartbeat carries counts, never names.
+  - the page names him in red until the game is played again; the heartbeat carries counts, never names;
+  - and only that man: with the Browns' linebacker Justin Jefferson out (27 December 2026), the Vikings' receiver of
+    the same name plays in the Vikings' sims, and the page does not call him ruled out;
+  - every seat reads the list, the quarterback's, the kicker's and the defence's too: with nobody named to start or to
+    kick, the game seats a man with no name before it seats one who is out.
 
     python3 tests/test_sims_never_play_a_man_ruled_out.py
 """
@@ -238,9 +242,290 @@ def test_an_nfl_man_on_his_clubs_reserve_list_sits_and_is_listed_out():
     assert SB.reserve_list("nba", 2025) == {} and SB.reserve_list("nfl", None) == {}
     src = (ROOT / "simgame_build.py").read_text()
     assert "reserve = SB.reserve_list(league, latest)" in src
-    assert 'return out | {SB._norm(r["player"]) for r in SB.reserve_rows(reserve, logs, (g["away"], g["home"]))}' in src
+    assert 'return out | {SB.at_club(r["player"], r["team"])' in src
+    assert 'for r in SB.reserve_rows(reserve, logs, (g["away"], g["home"]))}' in src
     assert "return SB.game_inputs(g, logs, proj, tds, outs_of(g), board, routes, league)" in src
-    assert "SB.reserve_rows(reserve, logs, (g[\"away\"], g[\"home\"])) if reserve else None)" in src
+    assert "SB.reserve_rows(reserve, logs, (g[\"away\"], g[\"home\"])) if reserve else None," in src
+
+
+# ---- two men, one name (29 December 2026) ----------------------------------------------------------------------------
+
+JJ = "Justin Jefferson"
+REPORT = {"sports": {"nfl": [
+    {"team": "Cleveland Browns", "player": JJ, "pos": "LB", "status": "Out"},
+    {"team": "Minnesota Vikings", "player": "MIN Wide", "pos": "WR", "status": "Out"},
+    # traded while hurt: the report has him at his new club, his old one's games still carry him
+    {"team": "Dallas Cowboys", "player": "MIN Traded", "pos": "WR", "status": "Out"}]}}
+ROSTERS = {"teams": {"CLE": {"players": [{"player": JJ, "position": "LB"}]},
+                     "MIN": {"players": [{"player": JJ, "position": "WR"}, {"player": "MIN Wide", "position": "WR"}]},
+                     "DAL": {"players": [{"player": "MIN Traded", "position": "WR"}]}}}
+
+
+def _two():
+    from engine import simgameboard as SB
+    return SB.two_clubs(ROSTERS)
+
+
+def _club_logs(code: str, star: str = "", tackler: str = "") -> dict:
+    """Eight games of one club as simgameboard.team_logs hands them: ``star`` its best receiver, ``tackler`` a
+    linebacker."""
+    from engine import simgameboard as SB
+    names = [star or f"{code} Star", f"{code} Wide", f"{code} Traded"]
+    games = []
+    for week in range(9, 17):
+        g = {f"{code} Passer": {"pass_att": 34.0, "pass_yds": 250.0, "rush_att": 3.0, "rush_yds": 12.0},
+             f"{code} Back": {"rush_att": 17.0, "rush_yds": 75.0, "targets": 3.0, "receptions": 2.0, "rec_yds": 15.0},
+             f"{code} End": {"targets": 6.0, "receptions": 4.0, "rec_yds": 40.0}}
+        for i, n in enumerate(names):
+            g[n] = {"targets": 9.0 - i, "receptions": 6.0 - i, "rec_yds": 80.0 - 15 * i}
+        games.append((2026, week, g))
+    pos = dict({n: "WR" for n in names}, **{f"{code} Passer": "QB", f"{code} Back": "RB", f"{code} End": "TE"})
+    line = dict({m: 1.0 for m in SB.DEF_MARKETS.values()}, tk=9.0, recent=True)
+    return {"games": games, "positions": pos, "kicker": f"{code} Kicker", "kick_rate": 0.86,
+            "defenders": {n: dict(line) for n in (tackler or f"{code} Tackler", f"{code} Safety")}}
+
+
+def _game(away: str, home: str) -> dict:
+    return {"away": away, "home": home, "spread": -3.0, "total": 45.0, "date": "2027-01-03", "kickoff": "13:00",
+            "state": "pre"}
+
+
+def test_another_clubs_man_with_his_name_never_sits_him():
+    from engine import simgameboard as SB
+    out = SB.out_players(REPORT, "nfl", _two())
+    logs = {"MIN": _club_logs("MIN", star=JJ), "GB": _club_logs("GB"), "CLE": _club_logs("CLE", tackler=JJ),
+            "PIT": _club_logs("PIT")}
+    proj, tds = {"MIN": {JJ: {"rec_yds": 74.0}}}, {"MIN": {JJ: 0.41}}
+    vikings = SB.game_inputs(_game("MIN", "GB"), logs, proj, tds, out, {})
+    assert JJ in vikings["teams"]["MIN"]["receivers"], "the Browns' linebacker is out; the Vikings' receiver plays"
+    assert vikings["proj"]["MIN"] == {JJ: {"rec_yds": 74.0}} and vikings["td"]["MIN"] == {JJ: 0.41}
+    # his club's own man listed out sits, and so does the one traded while hurt (one man, wherever he is listed)
+    assert not {"MIN Wide", "MIN Traded"} & set(vikings["teams"]["MIN"]["receivers"])
+    browns = SB.game_inputs(_game("PIT", "CLE"), logs, {}, {}, out, {})
+    assert JJ not in browns["teams"]["CLE"]["defenders"] and "CLE Safety" in browns["teams"]["CLE"]["defenders"]
+    # and when the two clubs meet, each man is read on his own side
+    both = SB.game_inputs(_game("CLE", "MIN"), logs, proj, tds, out, {})
+    assert JJ in both["teams"]["MIN"]["receivers"] and JJ not in both["teams"]["CLE"]["defenders"]
+    note = SB.injury_note({"scan": {"injuries": [{"player": JJ, "team": "CLE", "status": "Out"}]}},
+                          [[JJ, 1, "WR"]], ("CLE", "MIN"), None, _two())
+    assert note == {"out": [[JJ, "CLE", "out"]], "in": []}, note
+
+
+def test_a_shared_name_is_told_by_the_rosters_or_not_at_all():
+    from engine import simgameboard as SB
+    assert _two() == {"justinjefferson": {"CLE", "MIN"}}
+    assert SB.two_clubs(None) == {} == SB.two_clubs({"teams": {}})
+    # no rosters to tell them apart, or a club the map does not know: out wherever he is, the safe way round
+    for out in (SB.out_players(REPORT, "nfl", {}),
+                SB.out_players({"sports": {"nfl": [{"team": "Browns", "player": JJ, "status": "Out"}]}}, "nfl",
+                               _two())):
+        assert "justinjefferson" in SB.out_at(out, "MIN") and "justinjefferson" in SB.out_at(out, "CLE")
+    # the Rams are "LA" on the rosters and "LAR" on some boards: one club
+    rams = {"teams": {"LA": {"players": [{"player": "Byron Young"}]}, "PHI": {"players": [{"player": "Byron Young"}]}}}
+    out = SB.out_players({"sports": {"nfl": [{"team": "Los Angeles Rams", "player": "Byron Young", "status": "Out"}]}},
+                         "nfl", SB.two_clubs(rams))
+    assert "byronyoung" in SB.out_at(out, "LAR") and "byronyoung" not in SB.out_at(out, "PHI")
+
+
+def test_basketball_and_hockey_read_a_shared_name_by_club_too():
+    from engine import simcourtboard as CB, simrinkboard as RB
+    inj = {"sports": {"nba": [{"team": "Utah Jazz", "player": "Same Name", "status": "Out"}],
+                      "nhl": [{"team": "Utah Mammoth", "player": "Same Name", "status": "Injured Reserve"}]}}
+    two = {"samename": {"UTA", "DEN"}, "other": {"COL", "UTA"}}
+    man = {"min": 30.0, "missed": 0, "pts": 0.6, "minutes": 900.0}
+    rates = {c: {"Same Name": dict(man), "Mate": dict(man)} for c in ("UTA", "DEN")}
+    got = {c: set(CB.team_inputs(c, {}, rates, {}, CB.out_players({}, inj, "nba", two))["players"])
+           for c in ("UTA", "DEN")}
+    assert got == {"UTA": {"Mate"}, "DEN": {"Same Name", "Mate"}}, got
+    two = {"samename": {"UTA", "COL"}}
+    skater = {"pos": "C", "toi": 17.0, "att60": 9.0, "a60": 1.0, "missed": 0}
+    side = {"skaters": {n: dict(skater) for n in ("Same Name", "Mate")}, "goalies": {"Same Name": {}, "Goalie": {}},
+            "pp": {}}
+    out = RB.out_players({}, inj, two)
+    t = {c: RB.team_inputs(c, {}, {}, {c: side}, {}, out) for c in ("UTA", "COL")}
+    assert "Same Name" in t["COL"]["skaters"] and "Same Name" in t["COL"]["goalies"]
+    assert "Same Name" not in t["UTA"]["skaters"] and "Same Name" not in t["UTA"]["goalies"]
+
+
+def test_the_lane_and_the_page_never_take_him_for_the_other_man():
+    import launch
+    import simgame_build as B
+    from engine import simgameboard as SB
+    two = _two()
+    vikings = {"away": "MIN", "home": "GB", "roster": [[JJ, 0, "WR"], ["GB Passer", 1, "QB"]]}
+    browns = {"away": "PIT", "home": "CLE", "roster": [[JJ, 1, "LB"]]}
+    out = SB.out_players(REPORT, "nfl", two)
+    assert SB.ruled_out(vikings, out) == [] and SB.ruled_out(browns, out) == [JJ]
+    # between passes the launcher reads the files' players against the report: his file never holds the lane
+    keep_path, keep_pub = SB.players_path, launch._simgame_public
+    with tempfile.TemporaryDirectory() as d:
+        players, inj = Path(d) / "simplayers_nfl.json", Path(d) / "injuries.json"
+        inj.write_text(json.dumps(REPORT))
+        try:
+            SB.players_path = lambda league="nfl": players
+            launch._simgame_public = lambda league="nfl": {}
+            for doc, waits in ((vikings, False), (browns, True)):
+                B.note_players(players, {"nfl_sim_x.json": SB.players_in(doc, two)})
+                assert launch._sim_out_pending("nfl", injuries_path=inj) is waits, (doc, players.read_text())
+        finally:
+            SB.players_path, launch._simgame_public = keep_path, keep_pub
+    # the file says whose name else it is, and the page leaves that club's row alone
+    assert SB.others_of(vikings, two, "nfl") == {"justinjefferson": ["Cleveland Browns"]}
+    assert SB.others_of({"away": "GB", "home": "CHI", "roster": [["GB Passer", 0, "QB"]]}, two, "nfl") == {}
+    if not _node():
+        print("      (page check skipped: no node)")
+        return
+    prog = ("const I = JSON.parse(fs.readFileSync(0, 'utf8'));\n"
+            "process.stdout.write(JSON.stringify(I.docs.map((d) => T.ruledOutNow(d, I.b, 'nfl'))));")
+    his = {"sports": {"nfl": REPORT["sports"]["nfl"]
+                      + [{"team": "Minnesota Vikings", "player": JJ, "status": "Doubtful"}]}}
+    doc = dict(vikings, others=SB.others_of(vikings, two, "nfl"))
+    assert _js(prog, {"docs": [doc, browns], "b": REPORT}) == [[], [[JJ, "Out"]]], "the page called a healthy man out"
+    assert _js(prog, {"docs": [doc], "b": his}) == [[[JJ, "Doubtful"]]], "and names him when it is really him"
+
+
+def test_the_nightly_pass_plays_him_and_says_so_in_the_file():
+    """End to end (simgame_build.main): the Vikings' game on the board, the Browns' man on the report."""
+    import sqlite3
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "web" / "data").mkdir(parents=True)
+        (d / "web" / "data" / "injuries.json").write_text(json.dumps(REPORT))
+        (d / "web" / "data" / "rosters_nfl.json").write_text(json.dumps(ROSTERS))
+        conn = sqlite3.connect(d / "h.db")
+        conn.execute("CREATE TABLE player_game_logs (sport TEXT, season INTEGER, period TEXT, game_id TEXT,"
+                     " player TEXT, team TEXT, opponent TEXT, position TEXT, home INTEGER, market TEXT, value REAL)")
+        for code, star in (("MIN", JJ), ("GB", "")):
+            club = _club_logs(code, star=star)
+            conn.executemany("INSERT INTO player_game_logs VALUES ('nfl',2026,?,?,?,?,'OPP',?,1,?,?)",
+                             [(str(week), f"{code}{week}", p, code, club["positions"][p], m, v)
+                              for _s, week, g in club["games"] for p, line in g.items() for m, v in line.items()])
+        conn.commit()
+        conn.close()
+        (d / "board.json").write_text(json.dumps({"games": [dict(_game("MIN", "GB"), date="2099-01-01")]}))
+        code = ("import sys; sys.path.insert(0, %r)\n"
+                "from pathlib import Path\n"
+                "import engine.db as D\n"
+                "o = D.connect\n"
+                "D.connect = lambda path=None: o(%r)\n"
+                "import engine.simgameboard as SB\n"
+                "SB.reserve_list = lambda league, season: {}\n"
+                "import engine.simgame as S\n"
+                "real = S.run\n"
+                "S.run = lambda inputs, **kw: real(inputs, **dict(kw, cal_rounds=1, cal_trials=100))\n"
+                "import simgame_build as B\n"
+                "B.ROOT = Path(%r)\n"
+                "sys.exit(B.main(['--board', %r, '--out', %r, '--trials', '200', '--state', %r]))\n") % (
+            str(ROOT), str(d / "h.db"), str(d), str(d / "board.json"), str(d / "built"), str(d / "state.json"))
+        for said in ("1 game(s) played", "0 game(s) played"):
+            r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+            assert r.returncode == 0 and said in r.stdout, r.stdout + r.stderr
+        doc = json.loads((d / "built" / "nfl_sim_2099-01-01_MIN_GB.json").read_text())
+        names = [r[0] for r in doc["roster"] if r[1] == 0]
+        assert JJ in names and "MIN Wide" not in names, names
+        assert doc["others"] == {"justinjefferson": ["Cleveland Browns"]}
+        noted = json.loads((d / "state.json").read_text())
+        assert noted["outs"] == noted["out_kept_n"] == 0, noted
+        files = json.loads((d / "simplayers_nfl.json").read_text())["files"]
+        assert "justinjefferson@MIN" in files["nfl_sim_2099-01-01_MIN_GB.json"], files
+
+
+# ---- every seat reads the list (29 December 2026) --------------------------------------------------------------------
+
+def _seat(gone=(), relief: dict | None = None, kickers=None, **kw):
+    """The home club's seats with ``gone`` out: ``relief`` {week: {passer: attempts}} throws beside its starter."""
+    from engine import simgameboard as SB
+    logs = _club_logs("HOM")
+    for week, line in (relief or {}).items():
+        for p, n in line.items():
+            logs["games"][week - 9][2][p] = {"pass_att": float(n)}
+    if kickers:
+        logs["kickers"] = kickers
+    return SB.team_inputs("HOM", logs, kw.pop("proj", {}), {SB._norm(n) for n in gone}, **kw)
+
+
+def test_no_quarterback_who_is_ruled_out_is_seated():
+    from engine import simgame as S, simgameboard as SB
+    assert _seat()["qb"] == "HOM Passer"
+    # he threw every pass of the newest game, and nothing says who starts: the newest man who threw before him
+    out = ["HOM Passer"]
+    assert _seat(out, {10: {"HOM Older": 30.0}, 13: {"HOM Second": 22.0, "HOM Third": 4.0}})["qb"] == "HOM Second"
+    # the man who relieved him is out as well, and a receiver's one trick throw makes nobody a passer
+    both = out + ["HOM Second"]
+    t = _seat(both, {16: {"HOM Second": 9.0}, 15: {"HOM Wide": 1.0}, 12: {"HOM Older": 18.0}})
+    assert t["qb"] == "HOM Older", t["qb"]
+    # a book still pricing him alone, a replacement who is out himself: nobody by name
+    change = [{"team": "HOM", "starter": "HOM Passer", "replacement": "HOM Second"}]
+    for t in (_seat(out), _seat(out, proj={"HOM Passer": {"pass_yds": 245.0}}), _seat(both, qb_changes=change)):
+        assert t["qb"] is None and "HOM Passer" not in t["rushers"], t
+    assert _seat(out, qb_changes=change)["qb"] == "HOM Second", "the depth chart's man, when he plays"
+    assert _seat(out, proj={"HOM Passer": {"pass_yds": 245.0}, "HOM Second": {"pass_yds": 190.0}})["qb"] == "HOM Second"
+    # the game is still played, under names nobody has
+    logs = {"HOM": _club_logs("HOM"), "AWY": _club_logs("AWY")}
+    gone = {SB._norm("HOM Passer"), SB._norm("AWY Kicker")}
+    doc = S.run(SB.game_inputs(_game("AWY", "HOM"), logs, {}, {}, gone, {}), trials=60, cal_rounds=1, cal_trials=60,
+                date="2027-01-03")
+    names = [r[0] for r in doc["roster"]]
+    assert "HOM QB" in names and "HOM Passer" not in names, names
+    assert SB.ruled_out(doc, gone - {"awykicker"}) == []
+
+
+def test_no_kicker_who_is_ruled_out_is_seated():
+    import sqlite3
+    from engine import simgameboard as SB
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE player_game_logs (sport TEXT, season INTEGER, period TEXT, game_id TEXT, player TEXT,"
+                 " team TEXT, opponent TEXT, position TEXT, home INTEGER, market TEXT, value REAL)")
+    club = _club_logs("KC")
+    rows = [(week, p, m, v) for _s, week, g in club["games"] for p, line in g.items() for m, v in line.items()]
+    # the regular through week 15, a man signed for week 16, one who filled in during week 10, one cut in week 3
+    for week, who, tries, made in [(w, "Regular", 3, 3) for w in range(9, 16) if w != 10] + [
+            (16, "Signed", 2, 1), (10, "Fill In", 2, 2), (3, "Cut Early", 4, 1)]:
+        rows += [(week, who, "fg_att", tries), (week, who, "fg_made", made)]
+    conn.executemany("INSERT INTO player_game_logs VALUES ('nfl',2026,?,'g',?,'KC','OPP','',1,?,?)",
+                     [(str(w), p, m, v) for w, p, m, v in rows])
+    logs = SB.team_logs(conn, ["KC"], (2025, 2026))["KC"]
+    assert [k for k, _r in logs["kickers"]] == ["Signed", "Regular", "Fill In"], logs["kickers"]
+    assert (logs["kicker"], logs["kick_rate"]) == logs["kickers"][0], "the kicker with nobody out is who it was"
+    assert abs(logs["kick_rate"] - (1 + 0.845 * 20) / 22) < 1e-9
+
+    def seat(*gone):
+        t = SB.team_inputs("KC", logs, {}, set(map(SB._norm, gone)))
+        return t["kicker"], t["kick_rate"]
+    assert seat() == logs["kickers"][0] and seat("Signed") == logs["kickers"][1]
+    assert seat("Signed", "Regular") == logs["kickers"][2]
+    assert seat("Signed", "Regular", "Fill In") == (None, None), "a man cut in September never kicks for him"
+
+
+def test_the_reserve_list_finds_the_defence_and_the_kicker():
+    from engine import simgameboard as SB
+    logs = {"LAR": _club_logs("LAR"), "PHI": _club_logs("PHI", tackler="Byron Young")}
+    logs["LAR"]["defenders"]["Byron Young"] = dict(logs["LAR"]["defenders"]["LAR Safety"])
+    logs["PHI"]["defenders"]["Long Gone"] = dict(logs["PHI"]["defenders"]["PHI Safety"], recent=False)
+    res = {("PHI", "byron young"): "on injured reserve", ("PHI", "long gone"): "on injured reserve",
+           ("LA", "lar kicker"): "on injured reserve", ("LA", "lar wide"): "on the PUP list"}
+    rows = SB.reserve_rows(res, logs, ("LAR", "PHI"))
+    assert [(r["player"], r["team"]) for r in rows] == [("LAR Wide", "LAR"), ("LAR Kicker", "LAR"),
+                                                        ("Byron Young", "PHI")], rows
+    # each club's own man: the Eagles' Byron Young sits, the Rams' plays, in the same game
+    out = {SB.at_club(r["player"], r["team"]) for r in rows}
+    teams = SB.game_inputs(_game("LAR", "PHI"), logs, {}, {}, out, {})["teams"]
+    assert "Byron Young" in teams["LAR"]["defenders"] and "Byron Young" not in teams["PHI"]["defenders"]
+    assert teams["LAR"]["kicker"] is None and teams["PHI"]["kicker"] == "PHI Kicker"
+    assert "LAR Wide" not in teams["LAR"]["receivers"]
+
+
+def test_the_if_he_sits_version_leaves_the_reserve_list_out_too():
+    from engine import simgameboard as SB
+    logs = {"HOM": _club_logs("HOM"), "AWY": _club_logs("AWY")}
+    scen = {"team": "HOM", "starter": "HOM Passer", "replacement": "HOM Second", "tier": "downgrade"}
+    rows = SB.reserve_rows({("HOM", "hom wide"): "on injured reserve"}, logs, ("AWY", "HOM"))
+    inputs, meta = SB.sits_inputs(_game("AWY", "HOM"), scen, logs, {}, {}, {SB.at_club(r["player"], r["team"])
+                                                                          for r in rows})
+    assert "HOM Wide" not in inputs["teams"]["HOM"]["receivers"] and inputs["teams"]["HOM"]["qb"] == "HOM Second"
+    assert meta["starter"] == "HOM Passer"
+    src = (ROOT / "simgame_build.py").read_text(encoding="utf-8")
+    assert "got = SB.sits_inputs(g, scen, logs, proj, tds, outs_of(g), board, routes)" in src, "the build hands it them"
 
 
 if __name__ == "__main__":

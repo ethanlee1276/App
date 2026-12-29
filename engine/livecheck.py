@@ -86,6 +86,9 @@ INJURY_MAX_H = 6.0
 NEWS_MAX_H = 24.0
 #: A league's sim pass older than this has not been reached by the sim lane (hours).
 SIM_MAX_H = 12.0
+#: The men whose simulated lines run off their own games before the page says so: luck alone names about one in a
+#: league (engine/simrecord.off_bar).
+OFF_MEN = 3
 #: The Over/Under page and the Live tab's report bets are made every cycle (hours).
 PAGE_MAX_H = 3.0
 #: A BOARD WITH NO SLATE, IN ITS OWN WORD (`launch._board_counts` carries the builds' `status`). A quiet date and a
@@ -479,13 +482,15 @@ def _sims(hb, now, ctx):
                                 "engine/maintenance.maybe_sim_maps, engine/inventionfit"))
         # WHO THE SIMS RUN OFF HIS OWN NIGHTS (14 December 2026; the owner, of a Lions passer the sims ran six times a
         # game: "figure out where any other issues like that could be popping up for all sports"): the record's
-        # counts (engine/simrecord.off_counts), the names on the members' Sim Games record.
+        # counts (engine/simrecord.off_counts), the names on the members' Sim Games record. Luck alone names about one
+        # man a league (simrecord.off_bar), so a man or two is the record's to show and not a fault to look for.
         off = v.get("off") if isinstance(v.get("off"), dict) else {}
-        if off.get("players") or off.get("roles"):
+        named = int(off.get("players") or 0) >= OFF_MEN
+        if named or off.get("roles"):
             bits = []
-            if off.get("players"):
-                bits.append(f"{off['players']} player{'s' if off['players'] != 1 else ''}' lines run off their own "
-                            "games over three or more of them")
+            if named:
+                bits.append(f"{off['players']} players' lines run off their own games over three or more of them, "
+                            "where luck gives about one")
                 # which stats, the most first (simrecord.off_by_stat): under = the sims' line below the real one
                 by = off.get("by_stat") if isinstance(off.get("by_stat"), dict) else {}
                 most = sorted(((st, d) for st, d in by.items() if isinstance(d, dict)),

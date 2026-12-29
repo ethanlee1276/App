@@ -290,12 +290,13 @@ def settled(bet: dict, card: dict) -> dict | None:
         return {"result": "loss", **ends}
     if n.get("status") != "won":
         return None
-    if not n.get("push"):
+    if not (n.get("push") or n.get("void")):
         return {"result": "win", **ends}
     if not n.get("won"):
         return {"result": "push", **ends}
+    from .slipgrade import OFF                       # a leg pushed, or whose man did not play: paid the same way
     pushed = [_dec(l.get("odds")) for l in card.get("legs") or []
-              if (l.get("live") or {}).get("result") == "push"]
+              if (l.get("live") or {}).get("result") in OFF]
     whole = _dec(bet.get("odds"))
     if not whole or not pushed or not all(pushed):
         return None

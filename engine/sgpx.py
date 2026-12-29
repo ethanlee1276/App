@@ -353,10 +353,24 @@ def slots(games: list) -> list[dict]:
     return out
 
 
+#: Where ``memo`` holds the players' reads (gameparlays.leans_by_key), beside the pairs' links.
+READS = "reads"
+
+
+def _against(leg: dict, leans: dict) -> str:
+    """What a ticket says of a leg that goes against its player's read, as its game's own ticket says it (gameparlays.
+    read_against_words; "" for a leg that agrees). An SGPX ticket said nothing until 29 December 2026: a game's posted
+    leg does not carry the mark (gameparlays.LEG_KEYS), so it is read off the board's reads (``leans``) here."""
+    from .gameparlays import read_against, read_against_words
+    mark = leg.get("read_against") or read_against(leg, leans)
+    said = read_against_words(dict(leg, read_against=mark)) if mark else ""
+    return said.replace("against this report's", "against our report's")
+
+
 def ticket(sport: str, legs: list[dict], by_game: dict, memo: dict | None = None) -> dict | None:
     """One SGPX ticket of ``legs`` (each with its ``sgpx_game``), or None: fewer than MIN_GAMES games, more than
     MAX_PER_GAME legs of one game, or a same-game pair that conflicts (gameparlays.ticket). ``by_game``: each
-    game's board entry by "AWAY@HOME", for the same-game pieces' links."""
+    game's board entry by "AWAY@HOME", for the same-game pieces' links; ``memo``: those links, and the reads (READS)."""
     from . import parlays as P
     from .gameparlays import TAKE_EDGE, _dec, _price_words
     from .gameparlays import ticket as same_game
@@ -407,6 +421,7 @@ def ticket(sport: str, legs: list[dict], by_game: dict, memo: dict | None = None
         st = str(leg.get("injury_status") or leg.get("own_status") or "").upper()
         if st in ("QUESTIONABLE", "GTD", "DAY-TO-DAY"):
             caveats.append(f"{leg.get('player')} is listed questionable — confirm they play before you bet it")
+    caveats += [w for w in (_against(leg, (memo or {}).get(READS) or {}) for leg in legs) if w]
     held = [leg for leg in legs if leg.get("p_own") is not None]
     if held:
         caveats.append("Each leg counts at the lower of our chance and the book's: " + "; ".join(
@@ -950,7 +965,8 @@ def attach(result: dict, sport: str, out=None, now=None) -> str:
             from .gate import _full_dir_for
             path = path_for(sp, _full_dir_for(out))
         kept = read_kept(path) if path else {}
-        memo: dict = {}
+        from .gameparlays import leans_by_key
+        memo: dict = {READS: leans_by_key(result)}
         books = _books(result, sp)
         entries, made = [], 0
         # The windows from the day's whole slate, a game under way holding its place (16 December 2026, `_tipped`).

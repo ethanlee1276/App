@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import re
 
+from ..nhlnames import own_name
 from . import nhlpbp
 from .nhldata import _saves
 
@@ -124,7 +125,7 @@ def players_of(payload: dict) -> dict:
             continue
         face = str(r.get("headshot") or "")
         out[str(r["playerId"])] = {
-            "name": f"{_txt(r.get('firstName'))} {_txt(r.get('lastName'))}".strip(),
+            "name": own_name(r["playerId"], f"{_txt(r.get('firstName'))} {_txt(r.get('lastName'))}".strip()),
             "team_id": r.get("teamId"), "num": _int(r.get("sweaterNumber")),
             "pos": str(r.get("positionCode") or "")[:2],
             "face": face if face.startswith("https://") else "",

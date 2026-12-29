@@ -36,6 +36,7 @@ from __future__ import annotations
 import math
 import re
 
+from . import collegenames as CN
 from . import simgameboard as SB
 
 #: Each league's game: (regulation minutes, periods). The tape's pace is a pace per 48 in every league
@@ -66,9 +67,10 @@ CURVE_SMOOTH = 1
 CURVE_CAP = 0.98
 OUT_STATUSES = ("out", "doubtful", "suspended", "inactive", "not with team", "g league", "injured reserve")
 #: The club's newest games each man's absence is counted in (``missed``), and what the kept rates are read by: a slate's
-#: rates kept from before ``missed`` was counted are read again (simgame_build.rates_stamp).
+#: rates kept from before ``missed`` was counted are read again (simgame_build.rates_stamp). 5: two men with one name
+#: (`player_games`, 29 December 2026).
 MISSED_CAP = 10
-RATES_VERSION = 4
+RATES_VERSION = 5
 #: WHO SITS TONIGHT (8 December 2026). A man's minutes are the mean of the games he PLAYED (`player_rates`), and a
 #: side's 200 (240) are shared out over every man listed; so a reserve who plays 3 minutes in four games of ten is given
 #: 3 every night, and the men who play give up what he never plays. College's sim record ran its graded men over their
@@ -182,9 +184,10 @@ def projections(board: dict) -> dict:
     return out
 
 
-def out_players(game: dict, injuries: dict | None, league: str = "nba") -> set:
-    """The game's players who will not play: the tape's injuries and the injury report's (normalised names)."""
-    out = set(SB.out_players(injuries, league))
+def out_players(game: dict, injuries: dict | None, league: str = "nba", two: dict | None = None) -> set:
+    """The game's players who will not play: the tape's injuries and the injury report's (normalised names; a name two
+    clubs carry, ``two``, at its own club: simgameboard.out_players)."""
+    out = set(SB.out_players(injuries, league, two))
     for side in (game.get("tape") or {}).values():
         for r in (side or {}).get("injuries") or []:
             # every league's out words (simgameboard.OUT_WORDS), the tape's as the injury report's
@@ -199,7 +202,15 @@ def player_games(conn, teams, seasons, league: str = "nba") -> dict:
     """``{player: {"team", "games": [{date, game_id, starter, min, pts, ...}, newest first]}}`` for every player whose
     newest game was for one of ``teams`` (his games for that club only, newest GAMES). Read by club (the logs' team
     index); a man whose newest game anywhere is for another club has been traded away (or, in college, has
-    transferred) and is left out."""
+    transferred) and is left out.
+
+    TWO MEN WITH ONE NAME (29 December 2026, college's; engine/collegenames). The logs name a man and carry no
+    number for him, so the second student with a name looked like the first one transferred, and whoever had played
+    less recently was left out of his own school's sims: 23 men with four games or more on 28 December, Auburn's
+    Caleb Williams among them for Georgetown's. A name in two schools' games of one season is two men, each read at
+    his own school; where two are in ``teams`` the rest ride under the first's ``others``, ``[{"team", "games"}]``.
+    A pro does change clubs within a season (the NBA's 1,611 such pairs since 2022-23 are each one man), and the
+    pros' are read as before."""
     if not teams:
         return {}
     teams = list(teams)
@@ -219,15 +230,27 @@ def player_games(conn, teams, seasons, league: str = "nba") -> dict:
              f"({','.join('?' * len(chunk))}) AND season IN ({','.join('?' * len(seasons))}) GROUP BY player")
         for player, day in conn.execute(q, [sport] + chunk + list(seasons)):
             newest[player] = str(day or "")
-    out = {}
+    out, shared = {}, {}
     for player, by in games.items():
         rows = sorted(by.values(), key=lambda g: g["date"], reverse=True)
+        if sport == "cbb" and (newest.get(player, "") > rows[0]["date"] or len({g["team"] for g in rows}) > 1):
+            shared[player] = rows                       # more than one school has the name: read apart below
+            continue
         if not rows or newest.get(player, rows[0]["date"]) > rows[0]["date"]:
             continue
         team = rows[0]["team"]
         mine = [g for g in rows if g["team"] == team and (g.get("min") or 0.0) > 0][:GAMES]
         if mine:
             out[player] = {"team": team, "games": mine}
+    schools = CN.schools(conn, shared, seasons) if shared else {}
+    for player, rows in shared.items():
+        men = []
+        for team in dict.fromkeys(g["team"] for g in rows):
+            mine = [g for g in rows if g["team"] == team and (g.get("min") or 0.0) > 0][:GAMES]
+            if mine and not CN.transferred(schools.get(player) or {}, team):
+                men.append({"team": team, "games": mine})
+        if men:
+            out[player] = dict(men[0], others=men[1:]) if len(men) > 1 else men[0]
     return out
 
 
@@ -294,6 +317,8 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
     and ``shots`` may be handed in (tests, a slate read once)."""
     if games_by_player is None:
         games_by_player = player_games(conn, teams, seasons, league)
+    # each man under his name, two who share one apart (`player_games`' ``others``)
+    men = [(name, q) for name, p in (games_by_player or {}).items() for q in [p, *(p.get("others") or [])]]
     if shots is None:
         shots = shot_rows(conn, teams, seasons, league)
     nmin = _game(league)[0]
@@ -309,11 +334,11 @@ def player_rates(conn, teams, seasons, games_by_player=None, shots=None, league:
     # his newest, of its newest MISSED_CAP (team_inputs leaves him out from simgameboard.ABSENT_GAMES, as the NFL's
     # reader does, unless the board prices him tonight)
     team_days: dict = {}
-    for p in (games_by_player or {}).values():
+    for _name, p in men:
         if p.get("team") in out:
             team_days.setdefault(p["team"], set()).update(str(g.get("date") or "") for g in p.get("games") or [])
     newest = {t: sorted(d, reverse=True)[:MISSED_CAP] for t, d in team_days.items()}
-    for name, p in (games_by_player or {}).items():
+    for name, p in men:
         team = p.get("team")
         if team not in out:
             continue
@@ -404,7 +429,7 @@ def team_inputs(code: str, game: dict, rates: dict, proj: dict, out: set, league
     its tape (pace, ball security, the glass, the defence) and the board's projections for its players."""
     r = rates.get(code) or {}
     tape = (game.get("tape") or {}).get(code) or {}
-    myproj = (proj or {}).get(code) or {}
+    myproj, out = (proj or {}).get(code) or {}, SB.out_at(out, code)
     players = {}
     for name, row in r.items():
         if _norm(name) in out:

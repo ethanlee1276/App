@@ -114,7 +114,7 @@ def refit_sport(sport: str, db: str = "data/history.db", say=None) -> list[str]:
 def _refit_sport(sport: str, db: str = "data/history.db", say=None,
                  deadline: float | None = None, skip=(), on_done=None,
                  clean_before: bool = True, last: str | None = None,
-                 round_of: str | None = None) -> tuple[list[str], bool]:
+                 round_of: str | None = None, aside=()) -> tuple[list[str], bool]:
     """`refit_sport`, and whether all three fitters ran to an answer.
 
     ``deadline`` (a time.monotonic() reading) bounds every fitter by what
@@ -131,18 +131,29 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
     a sport whose three fitters outgrow one run could never finish.
     ``skip`` names the fitters already done this round, which are not run
     again; ``on_done(label, seconds, status)`` hears each fitter as it ends
-    ("ok", "failed" or "cut_off"), so the round writes it down at once (the
-    reaper may stop the job before this returns). ``clean_before`` is
+    ("ok", "failed", "cut_off", or "cut_short" for one that had only the
+    last minutes of a run and kept nothing new in them), so the round
+    writes it down at once (the reaper may stop the job before this
+    returns). ``clean_before`` is
     False when a fitter failed in an earlier run of the round, so the
     NBA's switch still waits for a clean refit. ``last`` is a fitter cut
     off earlier in the round: it goes last, so one fitter that outgrows a
     run cannot keep the other two from theirs (the board keeps reading its
     previous fit meanwhile).
 
-    ``round_of`` is the round's first day. The recency dial is handed it
-    (``--resume-after``): the dial writes each market as it is fitted and
-    keeps the ones fitted since then, so a run cut off inside the dial
-    loses only the market it was walking."""
+    ``round_of`` is the round's first day. The recency dial and the
+    temperatures are handed it (``--resume-after``): each writes a market
+    as it is fitted and keeps the ones fitted since then, so a run cut off
+    inside one loses only the market it was walking.
+
+    THE TEMPERATURES AFTER WHATEVER THEY WERE MEASURED ON (29 December 2026).
+    They correct the chances the dial and the player memory make. With the
+    dial cut off and taken last, a round fitted them on the old dial, then
+    finished the dial, and the board read that pair until the next week. When
+    the dial or the memory finishes in a round whose temperatures are done,
+    they are run once more, and each market whose settings did not change is
+    kept (calibrate._kept). ``aside``: the fitters of ``skip`` that were set
+    aside for the round, which stay so."""
     import time as _time
     lines = []
     finished = True
@@ -177,14 +188,26 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
         if want is not None:
             env = dict(env or os.environ, **{switches.ENV[count]: "1" if want else "0"})
             held.append(count)
+    # ON A CURVE THE BOARD IS NOT ON YET, ALL OR NOTHING (29 December 2026). calibrate.py saves each market as it is
+    # fitted. While a switch this refit decides is still to be thrown (`switches.apply_target`, after a clean refit) the
+    # board prices on the old curve, and a market saved early would correct it for the new one for as long as the refit
+    # takes; those markets are saved together at the end, as they always were, in the one run that throws the switch.
+    waiting = [n for n in held if switches.is_on(n) != switches.target(n)]
     order = [f for f in REFIT_ORDER if f[0] != last] + [f for f in REFIT_ORDER if f[0] == last]
-    for label, script in order:
-        if label in skip:
+    #: done this round, before this run or in it
+    done = set(skip)
+    while order:
+        label, script = order.pop(0)
+        if label in done:
             lines.append(f"deep refit: {sport} {label} — done earlier this round")
             continue
         cmd = [sys.executable, script, "--from-db", db, "--sport", sport]
-        if round_of and script == "formfit.py":
+        at_end = bool(waiting) and script == "calibrate.py"
+        resumes = label in RESUMES and not at_end
+        if round_of and resumes:
             cmd += ["--resume-after", round_of]
+        if at_end:
+            cmd += ["--save-at-end"]
         t0 = _time.monotonic()
         bound = TIMEOUT_S if deadline is None else min(TIMEOUT_S, deadline - t0)
         if bound < 1:
@@ -193,36 +216,39 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
             finished = False
             break
         note(f"  {sport} {label}: running {script} (up to {bound / 60:.0f} min)…")
-        kept_before = _dial_kept(sport, round_of) if label in RESUMES else None
+        kept_before = _dial_kept(sport, round_of) if script == "formfit.py" else None
         try:
             r = subprocess.run(cmd, cwd=ROOT, capture_output=True,
                                text=True, timeout=bound, env=env)
         except subprocess.TimeoutExpired as exc:
             ran = _time.monotonic() - t0
             whole = bound >= TOO_LONG_SHARE * TIMEOUT_S and ran >= TOO_LONG_SHARE * TIMEOUT_S
-            kept_after = _dial_kept(sport, round_of) if label in RESUMES else None
-            if label in RESUMES:
-                # How far it got before the cut, in its own words (formfit.py
-                # says each setting as it is kept, flushed): the log then
-                # shows how long one setting takes on the box.
-                said = [ln.strip() for ln in _timed_out_text(exc).splitlines() if " scored — " in ln]
-                if said:
-                    lines.append(f"deep refit: {sport} {label} — {len(said)} setting(s) scored before "
-                                 f"the cut; the last: {said[-1]}")
-                    note(lines[-1])
-            if label in RESUMES and whole and kept_before is not None \
-                    and (kept_after is None or kept_after <= kept_before):
-                # Its whole time, and not one setting more kept (a market's
-                # grid it had to start afresh counts as none): it did not
-                # move. The round counts the stall (STALLS_TO_SET_ASIDE).
+            # How far it got before the cut, in its own words (formfit.py
+            # says each setting as it is kept, calibrate.py each market, both
+            # flushed): the log then shows how long one takes on the box.
+            text, said, what, stuck = _timed_out_text(exc), [], "", False
+            if script == "formfit.py":
+                said, what = [ln.strip() for ln in text.splitlines() if " scored — " in ln], "setting(s) scored"
+                kept_after = _dial_kept(sport, round_of)
+                stuck = kept_before is not None and (kept_after is None or kept_after <= kept_before)
+            elif resumes:
+                said, what = _fitted_lines(text), "market(s) fitted and saved"
+                stuck = not said
+            if said:
+                lines.append(f"deep refit: {sport} {label} — {len(said)} {what} before "
+                             f"the cut; the last: {said[-1]}")
+                note(lines[-1])
+            if resumes and whole and stuck:
+                # Its whole time, and not one setting or market more kept (a
+                # market's grid it had to start afresh counts as none): it did
+                # not move. The round counts the stall (STALLS_TO_SET_ASIDE).
                 lines.append(f"⚠️  {sport} {label}: ran the whole {bound / 60:.0f} min a fitter may "
                              f"have and kept no market it had not kept before — stalled")
                 note(lines[-1])
                 finished = False
                 tell(label, ran, "stalled")
                 continue
-            if (label not in RESUMES and bound >= TOO_LONG_SHARE * TIMEOUT_S
-                    and ran >= TOO_LONG_SHARE * TIMEOUT_S):
+            if whole and not resumes:
                 # The whole of a fitter's time, and still not done: no run
                 # can finish it. Set aside for the round so the sport's
                 # other fitters, and what waits on the sport, go ahead; the
@@ -240,7 +266,7 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
                          f"{bound:.0f}s — skipped")
             note(lines[-1])
             finished = False
-            tell(label, _time.monotonic() - t0, "cut_off")
+            tell(label, _time.monotonic() - t0, "cut_short" if resumes and stuck else "cut_off")
             continue
         note(f"  {sport} {label}: done in {_time.monotonic() - t0:.0f}s")
         if r.returncode != 0:
@@ -252,6 +278,11 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
             tell(label, _time.monotonic() - t0, "failed")
             continue
         tell(label, _time.monotonic() - t0, "ok")
+        done.add(label)
+        if round_of and not waiting and label in SHAPES and "temperatures" in done - set(aside):
+            # Fitted earlier in the round, on what this one has just changed: once more, when the rest have had theirs.
+            done.discard("temperatures")
+            order = [f for f in order if f[0] != "temperatures"] + [f for f in REFIT_ORDER if f[0] == "temperatures"]
         # A fit the sport's board has nothing for (formfit.NO_DIAL: the
         # basketball projection has no recency dial) says so, not "nothing
         # adopted" as if the record had been asked and said no.
@@ -265,9 +296,9 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
         # nightly log. What matters is which markets MOVED.
         moved = [ln.strip() for ln in (r.stdout or "").splitlines()
                  if "the record moved" in ln or "adopted" in ln.lower()]
-        # The dial's markets fitted in an earlier run of the round, kept.
+        # The markets fitted in an earlier run of the round, kept.
         kept = [ln for ln in (r.stdout or "").splitlines() if " kept — fitted " in ln]
-        fitted_now = [ln for ln in (r.stdout or "").splitlines() if " settled " in ln and "Brier" in ln]
+        fitted_now = _fitted_lines(r.stdout or "")
         if kept:
             lines.append(f"deep refit: {sport} {label} — {len(kept)} market(s) fitted earlier "
                          f"this round, kept")
@@ -276,12 +307,16 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
                          f"market(s) moved")
             for m in moved[:4]:
                 lines.append(f"    {m}")
+        elif script == "calibrate.py":
+            # It stores what it measured for every market it walks: nothing here is adopted or refused.
+            if fitted_now or not kept:
+                lines.append(f"deep refit: {sport} {label} — {len(fitted_now)} market(s) fitted and saved")
         elif fitted_now or not kept:
             lines.append(f"deep refit: {sport} {label} — nothing adopted "
                          f"(the record did not beat the default)")
     if env is not None and finished and clean:
         for name in held:
-            if name != "spread":
+            if name != "spread" and name in waiting:
                 # Only a run that fitted the count markets' calibration itself, on the narrow curve, throws the
                 # count switch: not one whose calibration was fitted earlier in the round (maybe on the wide
                 # curve, before a deploy), nor one whose store does not show each of them fitted today.
@@ -303,7 +338,7 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
         # The refit's own log is written over every night, and a run that was cut off or not clean said nothing of
         # the switch at all. Each wait is now kept beside the switch (switches.note_wait) and shown on the heartbeat.
         for name in held:
-            if name == "spread":
+            if name == "spread" or name not in waiting:
                 continue
             why = ("the refit was cut off before its fitters were done; the next run resumes it" if not finished
                    else "not a clean refit: " + ("; ".join(bad) if bad else
@@ -311,6 +346,11 @@ def _refit_sport(sport: str, db: str = "data/history.db", say=None,
             lines.append(f"deep refit: {sport} {name} switch waits — {why}")
             _count_waits(switches, name, why)
     return lines, finished
+
+
+def _fitted_lines(text: str) -> list:
+    """A fitter's own line for each market it fitted, out of what it printed."""
+    return [ln.strip() for ln in text.splitlines() if " settled " in ln and "Brier" in ln]
 
 
 def _count_waits(switches, name: str, why: str) -> None:
@@ -791,7 +831,17 @@ TOO_LONG_SHARE = 0.9
 #: dial writes each market as it goes, ``--resume-after``): one cut off by
 #: its whole time has still moved, so it is tried again. The others start
 #: over each time and are the ones a run can be too short for.
-RESUMES = ("recency dial",)
+#:
+#: THE TEMPERATURES TOO (29 December 2026). calibrate.py wrote a league's
+#: markets once, after the last, so the NBA's eleven and college
+#: basketball's five, which take longer than a fitter may have, were set
+#: aside every round with nothing kept. The pieces that fit one market at a
+#: time (COUNT_FITS) take only the markets still off the narrow curve: once
+#: each was on it (20 December) nothing refitted any of them again. Now each
+#: market is written as it is fitted, the oldest first, and the round's next
+#: run fits the ones it has not reached. Not while a switch waits on this
+#: refit: `_refit_sport`.
+RESUMES = ("recency dial", "temperatures")
 
 #: A RESUMING FITTER THAT KEEPS NOTHING HAS STALLED (2026-11-06). The dial is
 #: tried again after a cut on the belief that a cut-off run "has still
@@ -801,8 +851,27 @@ RESUMES = ("recency dial",)
 #: second stall sets the dial aside like a fitter no run can finish (its last
 #: fit stands), so one market that outgrows a run cannot keep the sport's
 #: other two fitters, and with them the round, waiting for ever. One stall
-#: alone is a busy night and is tried again.
+#: alone is a busy night and is tried again. The temperatures the same way:
+#: a whole run in which calibrate.py finished no market is a stall.
+#: Each fitter has its own count (29 December 2026): with one between them, a
+#: league whose dial and temperatures both stall takes them in turn (the one
+#: cut off last goes last), each started the other's count over, and the
+#: round, and every other league with it, waited on that league for ever.
 STALLS_TO_SET_ASIDE = 2
+
+
+def _stalls(entry: dict, start: str) -> dict:
+    """``{fitter: [its stalls in a row, the last one's day]}`` in the round of ``start``."""
+    s = entry.get("stalled") or {}
+    if s.get("round") != start:
+        return {}
+    if "runs" not in s:                                        # one count for them all, before 29 December 2026
+        return {s["fitter"]: [int(s.get("n") or 0), s.get("on")]} if s.get("fitter") else {}
+    return {k: list(v) for k, v in s["runs"].items()}
+
+
+#: The fitters whose answer changes the raw chances the temperatures correct (calibrate._shaped_by).
+SHAPES = ("recency dial", "player memory")
 
 #: AN UNFINISHED ROUND CARRIES OVER (2026-11-06). Each Wednesday began a new
 #: round whatever the last one still owed, and with it went the dial's kept
@@ -1274,10 +1343,10 @@ def _run_check(piece: str, deadline: float | None = None, say=None) -> tuple[lis
 
 def _run_piece(piece: str, db: str, deadline: float, say=None, skip=(), on_done=None,
                clean_before: bool = True, last: str | None = None,
-               round_of: str | None = None) -> tuple[list[str], bool]:
+               round_of: str | None = None, aside=()) -> tuple[list[str], bool]:
     """One piece: (its log lines, whether it ran to an answer). ``skip``,
-    ``on_done``, ``clean_before``, ``last`` and ``round_of`` reach a sport's
-    fitters (`_refit_sport`)."""
+    ``on_done``, ``clean_before``, ``last``, ``round_of`` and ``aside``
+    reach a sport's fitters (`_refit_sport`)."""
     if piece in NBA_CHECKS:
         return _run_check(piece, deadline, say)
     if piece in COUNT_FITS:
@@ -1288,7 +1357,7 @@ def _run_piece(piece: str, db: str, deadline: float, say=None, skip=(), on_done=
         except Exception as exc:                          # noqa: BLE001
             return [f"⚠️  {piece} failed: {type(exc).__name__}: {exc}"], True
     return _refit_sport(piece, db, say=say, deadline=deadline, skip=skip, on_done=on_done,
-                        clean_before=clean_before, last=last, round_of=round_of)
+                        clean_before=clean_before, last=last, round_of=round_of, aside=aside)
 
 
 def _part_way(pieces: dict, left: list, start: str, today: str) -> list[str]:
@@ -1307,12 +1376,9 @@ def _part_way(pieces: dict, left: list, start: str, today: str) -> list[str]:
         if aside:
             bits.append(f"{', '.join(aside)} set aside")
         if cut.get("on") == today and cut.get("fitter"):
-            stall = e.get("stalled") or {}
-            stalled = (stall.get("round") == start and stall.get("on") == today
-                       and stall.get("fitter") == cut["fitter"])
+            n, on = _stalls(e, start).get(cut["fitter"]) or (0, None)
             bits.append(f"{cut['fitter']} cut off after {max(1, round(cut.get('after_s', 0) / 60))} min"
-                        + (f", nothing new kept (stall {stall.get('n')} of {STALLS_TO_SET_ASIDE})"
-                           if stalled else ""))
+                        + (f", nothing new kept (stall {n} of {STALLS_TO_SET_ASIDE})" if on == today else ""))
         if bits:
             out.append(f"{p} ({'; '.join(bits)})")
     return out
@@ -1396,16 +1462,26 @@ def run_round(db: str = "data/history.db", state_path=None, today: _dt.date | No
             if cur.get("round") != start:
                 cur = {"round": start, "done": []}
             e.setdefault("fitter_seconds", {})[label] = round(secs)
-            s = e.get("stalled") or {}
+            runs = _stalls(e, start)
             if status == "stalled":
-                # A dial run that kept nothing new in its whole time: counted
+                # A run that kept nothing new in a fitter's whole time: counted
                 # for the round, in a row; the STALLS_TO_SET_ASIDE-th sets it
                 # aside (its last fit stands), the ones before are a cut.
-                n = (int(s.get("n") or 0) if s.get("round") == start and s.get("fitter") == label else 0) + 1
-                e["stalled"] = {"round": start, "n": n, "fitter": label, "on": today.isoformat()}
+                n = (runs.get(label) or [0])[0] + 1
+                runs[label] = [n, today.isoformat()]
                 status = "too_long" if n >= STALLS_TO_SET_ASIDE else "cut_off"
-            elif s.get("fitter") == label:
-                e.pop("stalled", None)        # it moved, or finished: the count starts again
+            elif status == "cut_short":
+                status = "cut_off"            # only the last minutes of a run: no stall, and no sign that it moves
+            else:
+                runs.pop(label, None)         # it moved, or finished: its count starts again
+            if runs:
+                e["stalled"] = {"round": start, "runs": runs}
+            else:
+                e.pop("stalled", None)
+            if status == "ok" and label in SHAPES and "temperatures" not in (cur.get("too_long") or []):
+                # What the temperatures were measured on may have changed: they are owed again, and keep every market
+                # it did not change for (calibrate._kept).
+                cur["done"] = [f for f in cur["done"] if f != "temperatures"]
             if status == "cut_off":
                 # The longest cut today names the fitter that outgrew the
                 # run; one cut a few minutes later, only because the run's
@@ -1431,7 +1507,7 @@ def run_round(db: str = "data/history.db", state_path=None, today: _dt.date | No
         return _run_piece(p, db_, deadline_, say_, skip=skip, on_done=on_done,
                           clean_before=not (mine and fd.get("failed")),
                           last=cut.get("fitter") if cut.get("round") == start else None,
-                          round_of=start)
+                          round_of=start, aside=set(fd.get("too_long") or []) if mine else set())
     def need_of(p):
         # ITS OWN TIME (2026-11-06): its last full run, its guess before it
         # has one, and never less than it has already been seen to run

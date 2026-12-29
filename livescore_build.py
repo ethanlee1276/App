@@ -1089,11 +1089,24 @@ def left_live(games: list, league: str, pbp_dir, key: str = "event_id") -> list:
     return out
 
 
+def _after_the_end(league: str, g: dict, payload: dict) -> bool:
+    """Whether a finished game's summary was written after it ended (29 December 2026). A failed ask hands back the
+    last copy on disk (fetch.STALE_SERVED), and a summary can lag its scoreboard (its own header still says "in").
+    Filed as final, a copy from the third quarter was never read again: its page went without the end of the game, and
+    a man who came on after it read "did not play", his leg taken off a saved slip (engine/sliplive._whole_box)."""
+    from engine.sources import espnplays, fetch
+    if fetch.STALE_SERVED.get(espnplays.summary_name(league, g["event_id"])):
+        return False
+    comp = ((payload.get("header") or {}).get("competitions") or [None])[0] or {}
+    return ((comp.get("status") or {}).get("type") or {}).get("state") not in ("pre", "in")
+
+
 def rewrite_finals(league: str, games: list, pbp_dir) -> int:
     """Write once more, as final, the play file of each game just ended whose file still says live (at most
     FINAL_REWRITES_PER_PASS a pass, after the live games). Only the file: the game's card on the Live tab is
-    left as the scoreboard drew it. A summary that fails, or a hoops or hockey one with no play list, costs
-    that game this pass and nothing else; the next pass tries it again."""
+    left as the scoreboard drew it. A summary that fails or was written before the end (`_after_the_end`), or a
+    hoops or hockey one with no play list, costs that game this pass and nothing else; the next pass tries it
+    again."""
     from engine.sources import espnplays
     ended = left_live(games, league, pbp_dir)[:FINAL_REWRITES_PER_PASS]
     if not ended:
@@ -1106,6 +1119,8 @@ def rewrite_finals(league: str, games: list, pbp_dir) -> int:
             if isinstance(payload, Exception) or not isinstance(payload, dict):
                 continue
             if league not in espnplays.FOOTBALL and not isinstance(payload.get("plays"), list):
+                continue
+            if not _after_the_end(league, g, payload):
                 continue
             sides = {str(g.get("home_id") or ""): g["home"], str(g.get("away_id") or ""): g["away"]}
             sides.pop("", None)
@@ -1292,7 +1307,8 @@ def _nhl_names(path: Path | None = None) -> dict:
         doc = json.loads(p.read_text())
     except (OSError, ValueError):
         return {}
-    return {str(pl.get("pid")): str(pl.get("name") or "")
+    from engine.nhlnames import own_name
+    return {str(pl.get("pid")): own_name(pl.get("pid"), str(pl.get("name") or ""))
             for players in (doc.get("teams") or {}).values() for pl in players or []
             if isinstance(pl, dict) and pl.get("pid") and pl.get("name")}
 

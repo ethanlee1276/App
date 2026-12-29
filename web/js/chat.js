@@ -1212,8 +1212,10 @@ function chatTixMine() {
 }
 function chatTixLegHTML(l) {
   const word = typeof marketWord === "function" ? marketWord(l.market) : l.market;
-  const side = l.side ? `${String(l.side)[0].toLowerCase()}` : "";
-  const cur = Number(l.current), line = Number(l.line);
+  // No number yet, or a leg with no line, is null: Number(null) is 0 ("0, 6 to go" on a game that had not begun).
+  const num = (v) => (v == null || v === "" ? NaN : Number(v));
+  const cur = num(l.current), line = num(l.line);
+  const side = l.side && Number.isFinite(line) ? `${String(l.side)[0].toLowerCase()}` : "";
   let now = "";
   if (Number.isFinite(cur)) {
     const over = String(l.side).toUpperCase() === "OVER", under = String(l.side).toUpperCase() === "UNDER";
@@ -1221,6 +1223,7 @@ function chatTixLegHTML(l) {
       : under && Number.isFinite(line) && !l.result ? `, ${Math.max(0, Math.floor(line) - cur)} to spare` : "";
     now = `<span class="gch-tik-now">${chEsc(cur)}${chEsc(go)}</span>`;
   } else if (l.state === "scheduled" || !l.state) now = `<span class="gch-tik-now">not started</span>`;
+  else if (l.note) now = `<span class="gch-tik-now">${l.state === "final" ? "no stat line" : "no stats yet"}</span>`;
   const res = l.result === "won" ? " r-won" : l.result === "lost" ? " r-lost" : "";
   return `<li class="gch-tik-leg${res}"><b>${chEsc(l.player)}</b> ${chEsc(side)}${Number.isFinite(line) ? chEsc(line) : ""} ${
     chEsc(word || "")}${now}${l.result ? `<span class="gch-tik-res">${l.result === "won" ? "✓" : l.result === "lost" ? "✗" : "push"}</span>` : ""}</li>`;

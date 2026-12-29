@@ -175,7 +175,7 @@ def test_a_dial_that_kept_a_market_or_was_cut_short_has_not():
     _lines, _f, told, _r = _dial_cut(kept_after=3)
     assert ("recency dial", "cut_off") in told and ("recency dial", "stalled") not in told, told
     _lines, _f, told, _r = _dial_cut(kept_after=2, deadline_s=0.5 * D.TIMEOUT_S)
-    assert ("recency dial", "cut_off") in told and ("recency dial", "stalled") not in told, \
+    assert ("recency dial", "cut_short") in told and ("recency dial", "stalled") not in told, \
         ("a run that gave it half its time proves nothing", told)
 
 
@@ -198,6 +198,10 @@ def _fake_sport(statuses):
     return fake, seen
 
 
+def _stalls(entry):
+    return {label: n for label, (n, _on) in (entry.get("stalled") or {}).get("runs", {}).items()}
+
+
 def _round_with(path, today, fake):
     keep_rows, keep_sport, keep_extras = D._row_counts, D._refit_sport, D.EXTRAS
     D._row_counts = lambda db="data/history.db": {"nfl": 330_000}
@@ -215,7 +219,7 @@ def test_the_second_stall_in_a_row_sets_the_dial_aside_and_the_sport_finishes():
     fake, seen = _fake_sport(["stalled", "stalled"])
     lines, st = _round_with(path, THU, fake)
     e = st["pieces"]["nfl"]
-    assert e["stalled"]["n"] == 1 and "recency dial" not in e["fitters_done"]["done"], e
+    assert _stalls(e) == {"recency dial": 1} and "recency dial" not in e["fitters_done"]["done"], e
     assert "stall 1 of 2" in lines[-1], lines[-1]
     lines, st = _round_with(path, FRI, fake)
     e = st["pieces"]["nfl"]
@@ -234,8 +238,60 @@ def test_a_run_that_moved_starts_the_count_again():
     _l, st = _round_with(path, FRI, fake)
     assert "stalled" not in st["pieces"]["nfl"], "it kept a market: not stuck"
     _l, st = _round_with(path, FRI + dt.timedelta(days=1), fake)
-    assert st["pieces"]["nfl"]["stalled"]["n"] == 1, st["pieces"]["nfl"]
+    assert _stalls(st["pieces"]["nfl"]) == {"recency dial": 1}, st["pieces"]["nfl"]
     assert "recency dial" not in (st["pieces"]["nfl"]["fitters_done"].get("too_long") or [])
+
+
+def test_a_run_that_had_only_the_last_minutes_neither_adds_a_stall_nor_clears_one():
+    path = Path(tempfile.mkdtemp()) / "deepfit_state.json"
+    _write(path, WED, ["nfl"])
+    fake, _seen = _fake_sport(["stalled", "cut_short", "stalled"])
+    _round_with(path, THU, fake)
+    lines, st = _round_with(path, FRI, fake)
+    e = st["pieces"]["nfl"]
+    assert _stalls(e) == {"recency dial": 1} and e["cut_off"]["on"] == FRI.isoformat(), e
+    assert "stall" not in lines[-1], ("the stall was the night before", lines[-1])
+    _l, st = _round_with(path, FRI + dt.timedelta(days=1), fake)
+    assert "recency dial" in st["pieces"]["nfl"]["fitters_done"]["too_long"], st["pieces"]["nfl"]
+
+
+def test_a_league_whose_dial_and_temperatures_both_stall_lets_the_round_end():
+    """29 December 2026. The one cut off last goes last, so the two take whole nights in turn. With one count between
+    them each started the other's over: neither was ever set aside, the round never ended, and no other league's refit
+    came round again. The NFL alone still owes the round, neither fitter able to finish; the clock moves as they run."""
+    now = [10_000.0]
+    ran = []
+
+    def fake_run(cmd, **kw):
+        script = Path(cmd[1]).name
+        need = 1e9 if script != "playerfit.py" else 300
+        ran.append(script)
+        if need > kw["timeout"]:
+            now[0] += kw["timeout"]
+            raise subprocess.TimeoutExpired(cmd, kw["timeout"], output=b"")
+        now[0] += need
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    path = Path(tempfile.mkdtemp()) / "deepfit_state.json"
+    _write(path, WED, ["nfl"])
+    keep = (subprocess.run, _t.monotonic, D._row_counts, D._dial_kept, D.EXTRAS, D._late_checks, D._late_count_fits)
+    subprocess.run, _t.monotonic = fake_run, (lambda: now[0])
+    D._row_counts = lambda db="data/history.db": {"nfl": 330_000}
+    D._dial_kept = lambda sport, round_of, path=None: 5              # the dial keeps nothing it had not kept
+    D.EXTRAS = {}
+    D._late_checks = D._late_count_fits = lambda st, start: False
+    nights = 0
+    try:
+        while nights < 12:
+            nights += 1
+            D.run_round(db="unused", state_path=path, today=WED + dt.timedelta(days=nights), clock=_t.monotonic)
+            st = json.loads(path.read_text())
+            if st["round"] != WED.isoformat() or not st["left"]:
+                break
+    finally:
+        (subprocess.run, _t.monotonic, D._row_counts, D._dial_kept, D.EXTRAS, D._late_checks,
+         D._late_count_fits) = keep
+    assert not st["left"] and nights <= 7, ("the round ends inside its week", nights, st["left"], st["pieces"]["nfl"])
+    assert ran.count("playerfit.py") == 1, ("the one that finished is not run again", ran)
 
 
 # --- the Lab and the refit take turns --------------------------------------------

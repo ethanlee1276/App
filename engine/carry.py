@@ -556,6 +556,19 @@ def shrunk_mean(carry: dict) -> float:
     return w * own + (1.0 - w) * anchor
 
 
+def his_key(player: str, club: str = "") -> str:
+    """Where a man's entry goes in a report keyed by name: his name, or
+    "Name (CLUB)" when ``club`` is given because two men share the name
+    (sources/nflverse.shared_names). Whoever looks up the bare name then
+    finds neither man, never the wrong one."""
+    return f"{player} ({club})" if club else player
+
+
+def entry_for(bucket: dict, player: str, team: str) -> dict | None:
+    """His entry in such a report, never the other man's."""
+    return bucket.get(his_key(player, team)) or bucket.get(player)
+
+
 def decorate(recommendations: list[dict], report: dict) -> int:
     """Say on the card that this number came from last season, and why.
 
@@ -566,7 +579,7 @@ def decorate(recommendations: list[dict], report: dict) -> int:
     carried = report.get("carried") or {}
     n = 0
     for r in recommendations:
-        entry = carried.get(r.get("player"))
+        entry = entry_for(carried, r.get("player"), r.get("team"))
         # ONCE PER ROW: nfl_build stamps the board before the Most Likely
         # check reads it (engine/boldcheck needs the team change) and again
         # after, for the rows built later.
@@ -600,7 +613,7 @@ def decorate(recommendations: list[dict], report: dict) -> int:
         n += 1
     thin = report.get("thin") or {}
     for r in recommendations:
-        entry = thin.get(r.get("player"))
+        entry = entry_for(thin, r.get("player"), r.get("team"))
         if not entry:
             continue
         games, pg = entry.get("games", 0), entry.get("prior_games", 0)

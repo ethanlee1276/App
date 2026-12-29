@@ -30,6 +30,7 @@ import datetime as dt
 import re
 import time
 
+from ..nhlnames import by_position
 from .fetch import CACHE_DIR, DEFAULT_AGENT, fetch_json
 
 ROOT = "https://site.api.espn.com/apis/site/v2/sports"
@@ -429,11 +430,11 @@ def parse_injuries(payload) -> list[dict]:
             if kind and more and str(more).strip().lower() in str(kind).strip().lower():
                 more = None
             what = " ".join(str(s) for s in (kind, more) if s) or None
+            pos = (ath.get("position") or {}).get("abbreviation") or None
             rows.append({
                 "team": team_name,
-                "player": player,
-                "pos": ((ath.get("position") or {}).get("abbreviation")
-                        or None),
+                "player": by_position(player, pos),        # hockey's two men with one name (engine/nhlnames)
+                "pos": pos,
                 "status": status,
                 "date": inj.get("date"),
                 "injury": what,

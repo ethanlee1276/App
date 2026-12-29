@@ -1449,9 +1449,15 @@ def _same_game(legs: list[dict]) -> bool:
     return len(keys) != len(set(keys))
 
 
+#: A leg that has come off its ticket: it landed on its number, or its man did not play (engine/sliplive
+#: SAT_OUT_LEAGUES, 29 December 2026). A book pays the ticket on the other legs, at its price without this one.
+OFF = ("push", "void")
+
+
 def standing(legs: list[dict]) -> dict | None:
     """Where the ticket stands once its games are on (engine/sliplive):
-    legs won, lost and pushed off the box score, legs in play, and our
+    legs won, lost and pushed off the box score (and ``void``, when there
+    is one: his man did not play), legs in play, and our
     chance for what is left — the legs still to play at our pre-game
     numbers, a moneyline in play at the live win probability, a prop in
     play at its live race (engine/proplive). A leg in play with no live
@@ -1462,13 +1468,16 @@ def standing(legs: list[dict]) -> dict | None:
     won = [l for r, l in res if r == "won"]
     lost = [l for r, l in res if r == "lost"]
     push = [l for r, l in res if r == "push"]
+    void = [l for r, l in res if r == "void"]
     in_play = [l for r, l in res if r is None and (l.get("live") or {}).get("state") == "live"]
-    if not (won or lost or push or in_play):
+    if not (won or lost or push or void or in_play):
         return None
     out = {"won": len(won), "lost": len(lost), "push": len(push), "live": len(in_play)}
+    if void:
+        out["void"] = len(void)
     if lost:
         return dict(out, status="lost", left=0, start=0, chance=0.0, lost_leg=_name(lost[0]))
-    rest = [l for r, l in res if r not in ("won", "push")]
+    rest = [l for r, l in res if r != "won" and r not in OFF]
     if not rest:
         return dict(out, status="won", left=0, start=0, chance=1.0)
     chance = None
@@ -1891,7 +1900,7 @@ def hedge(legs: list[dict], slip: dict, payout) -> dict | None:
     res = [((l.get("live") or {}).get("result"), l) for l in legs]
     if any(r == "lost" for r, _ in res):
         return None
-    open_ = [l for r, l in res if r not in ("won", "push")]
+    open_ = [l for r, l in res if r != "won" and r not in OFF]
     started = any((l.get("live") or {}).get("state") in ("live", "final") for l in legs)
     plan = False
     if len(open_) == 1:
@@ -1905,7 +1914,7 @@ def hedge(legs: list[dict], slip: dict, payout) -> dict | None:
         return None
     dec = payout
     approx = _same_game(legs)
-    pushed = [l for r, l in res if r == "push"]
+    pushed = [l for r, l in res if r in OFF]
     if pushed and dec:
         ds = [to_decimal(l.get("odds")) for l in pushed]
         if all(ds):
@@ -1969,7 +1978,7 @@ def cashout(legs: list[dict], slip: dict, payout, now: dict | None, chance) -> d
         p, src = float(chance), "ours"
     dec = payout
     approx = _same_game(legs)
-    pushed = [l for l in legs if (l.get("live") or {}).get("result") == "push"]
+    pushed = [l for l in legs if (l.get("live") or {}).get("result") in OFF]
     if pushed and dec:
         ds = [to_decimal(l.get("odds")) for l in pushed]
         if all(ds):
@@ -2150,10 +2159,12 @@ def summary(card: dict) -> str:
     if now.get("status") == "lost":
         parts.append(f"Live: this ticket has already lost — {now.get('lost_leg')} missed.")
     elif now.get("status") == "won":
-        parts.append("Live: every leg has won.")
+        off = [f"{now[k]} {w}" for k, w in (("push", "pushed"), ("void", "did not play")) if now.get(k)]
+        parts.append(f"Live: no leg left to decide: {', '.join([str(now.get('won') or 0) + ' won'] + off)}."
+                     if off else "Live: every leg has won.")
     elif now.get("status") == "open":
-        bits = [f"{now[k]} {w}" for k, w in (("won", "won"), ("push", "pushed"), ("live", "in play"),
-                                              ("start", "yet to start")) if now.get(k)]
+        bits = [f"{now[k]} {w}" for k, w in (("won", "won"), ("push", "pushed"), ("void", "did not play"),
+                                              ("live", "in play"), ("start", "yet to start")) if now.get(k)]
         parts.append("Live: " + ", ".join(bits)
                      + (f"; our chance for the rest {now['chance']:.0%}" if now.get("chance") is not None else "")
                      + ".")

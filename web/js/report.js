@@ -1416,8 +1416,9 @@
      (`words`, `need`, `pick`); this draws them, for a member: a reader without the membership never loads this
      script for it (app.js reportLiveLockHTML draws their lock card), and a game saved for later keeps its
      numbers to itself (opts.spoiled, app.js). */
-  const LIVE_LEG = { won: "In", lost: "Missed", push: "Push" };
-  const LIVE_TICKET = { won: "Won", lost: "Lost", push: "Push", alive: "Alive" };
+  // "void": the game is over and he was not in it, so his leg came off (engine/sliplive SAT_OUT_LEAGUES).
+  const LIVE_LEG = { won: "In", lost: "Missed", push: "Push", void: "Void" };
+  const LIVE_TICKET = { won: "Won", lost: "Lost", push: "Push", void: "Void", alive: "Alive" };
   /* A bet before its game (engine/reportlive UPCOMING, 9 December 2026: every bet on the Live tab from its posting):
      when it starts, in the reader's own time, with the day when it is not today ("Starts 7:30 PM", "Starts Thu 1:00 PM"). */
   function startWords(iso, lead = "Starts") {
@@ -1438,7 +1439,7 @@
     const chip = mark ? `<span class="grl-chip ${escapeAttr(l.result)}">${mark}</span>` : "";
     // An SGPX leg not started says when its own game does (each of its legs is from its own game).
     const say = l.need || l.note || (l.start && l.game ? startWords(l.start) : "");
-    const need = mark || !say ? ""
+    const need = (mark && l.result !== "void") || !say ? ""
       : `<span class="grl-need${l.need ? "" : " quiet"}">${escapeHtml(say)}</span>`;
     const line = Number(l.line), cur = Number(l.current);
     // The number so far ticks to its new value on the next read (visuals.js mountLiveTicks): red when an under's climbs.
@@ -1474,19 +1475,21 @@
   function pickTally(picks, over) {
     const n = (r) => picks.filter((p) => p.result === r).length;
     const left = picks.filter((p) => !LIVE_LEG[p.result]).length;
-    return [[n("won"), "in"], [n("lost"), "missed"], [n("push"), "pushed"], [left, over ? "unsettled" : "to go"]]
+    return [[n("won"), "in"], [n("lost"), "missed"], [n("push"), "pushed"], [n("void"), "didn’t play"],
+      [left, over ? "unsettled" : "to go"]]
       .filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(" · ");
   }
   // How a game's tickets stand: "1 won · 2 alive · 3 lost"; one whose games are over with a leg undecided (``over``,
   // engine/reportlive.standing) is "unsettled", not alive.
   function ticketTally(tickets) {
     const at = (t) => (t.over ? "over" : t.state);
-    return ["won", "alive", "over", "lost", "push"].map((s) => [tickets.filter((t) => at(t) === s).length, s])
+    return ["won", "alive", "over", "lost", "push", "void"].map((s) => [tickets.filter((t) => at(t) === s).length, s])
       .filter(([k]) => k).map(([k, s]) => `${k} ${s === "over" ? "unsettled" : LIVE_TICKET[s].toLowerCase()}`).join(" · ");
   }
   function liveTicketHTML(t, key) {
     const state = LIVE_TICKET[t.state] ? t.state : "alive";
-    const dots = (t.legs || []).map((l) => `<i${l.result ? ` class="${escapeAttr(l.result)}"` : ""}></i>`).join("");
+    const dots = (t.legs || []).map((l) => `<i${l.result ? ` class="${escapeAttr(l.result)}${
+      l.result === "void" ? " push" : ""}"` : ""}></i>`).join("");
     // An SGPX ticket none of whose games has started says when its first one does.
     const words = t.phase === "upcoming" && t.start ? startWords(t.start, "First game") : t.words || LIVE_TICKET[state];
     return `<div class="grl-t s-${state}">

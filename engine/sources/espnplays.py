@@ -156,6 +156,11 @@ HOCKEY = ("nhl",)
 LIVE_TTL = 4
 
 
+def summary_name(league: str, event_id: str) -> str:
+    """The name one game's summary is cached under (and noted under in fetch.STALE_SERVED when an ask fails)."""
+    return f"espn_{league}_live_{event_id}.json"
+
+
 def fetch_summary(league: str, event_id: str, ttl: int = LIVE_TTL) -> dict:
     """One game's summary, cached under its own live name.
 
@@ -166,7 +171,7 @@ def fetch_summary(league: str, event_id: str, ttl: int = LIVE_TTL) -> dict:
     accepts and what a custom string gets a 403 for.
     """
     url = f"{ESPN_SUMMARY[league]}?event={event_id}"
-    text = fetch_espn_text(url, f"espn_{league}_live_{event_id}.json", ttl=ttl,
+    text = fetch_espn_text(url, summary_name(league, event_id), ttl=ttl,
                            user_agent=DEFAULT_AGENT, fetch=fetch_text)
     return json.loads(text)
 

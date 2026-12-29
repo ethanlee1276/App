@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 
+from ..nhlnames import own_name
 from .fetch import fetch_json, DataUnavailable, copy_is_early
 
 API = "https://api-web.nhle.com/v1"
@@ -219,7 +220,7 @@ def parse_roster(payload: dict, team: str) -> list[dict]:
     out = []
     for group in ("forwards", "defensemen", "goalies"):
         for p in (payload or {}).get(group) or []:
-            name = f"{_txt(p.get('firstName'))} {_txt(p.get('lastName'))}".strip()
+            name = own_name(p.get("id"), f"{_txt(p.get('firstName'))} {_txt(p.get('lastName'))}".strip())
             if not name or not p.get("id"):
                 continue
             inches, pounds = p.get("heightInInches"), p.get("weightInPounds")
@@ -286,7 +287,12 @@ def refresh_rosters(conn, date: str, teams=TEAMS, fetch=fetch_roster, out_dir=No
             pass
         old.update(roster)
         path.write_text(_json.dumps({"date": date, "teams": old}))
-    return {"teams": len(roster), "players": len(rows), "faces_changed": changed, "failed": failed}
+    # Two men on today's rosters under one name: each needs his own (engine/nhlnames.OWN_NAME).
+    ids: dict = {}
+    for r in rows:
+        ids.setdefault(r["player"], set()).add(r["espn_id"])
+    return {"teams": len(roster), "players": len(rows), "faces_changed": changed, "failed": failed,
+            "shared": sorted(name for name, who in ids.items() if len(who) > 1)}
 
 
 def load_rosters(max_age_days: int = 3, path=None) -> dict:
@@ -303,7 +309,8 @@ def load_rosters(max_age_days: int = 3, path=None) -> dict:
         return {}
     if age > max_age_days:
         return {}
-    return {pl["name"]: team for team, players in (d.get("teams") or {}).items() for pl in players}
+    return {own_name(pl.get("pid"), pl["name"]): team for team, players in (d.get("teams") or {}).items()
+            for pl in players}
 
 
 def full_names(conn, pids: set, fetch=fetch_player) -> dict:
@@ -317,7 +324,7 @@ def full_names(conn, pids: set, fetch=fetch_player) -> dict:
     try:
         for r in conn.execute(f"SELECT espn_id, player, headshot FROM player_assets WHERE sport='nhl' "
                               f"AND espn_id IN ({marks})", tuple(want)):
-            out[str(r[0])] = (r[1], r[2])
+            out[str(r[0])] = (own_name(r[0], r[1]), r[2])
     except Exception:                                    # noqa: BLE001
         pass
     for pid in want - set(out):
@@ -326,7 +333,7 @@ def full_names(conn, pids: set, fetch=fetch_player) -> dict:
         except DataUnavailable:
             continue
         if info["name"]:
-            out[pid] = (info["name"], info["headshot"])
+            out[pid] = (own_name(pid, info["name"]), info["headshot"])
     return out
 
 

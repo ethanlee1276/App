@@ -316,7 +316,7 @@
       x.ticket_ev != null ? `, return <b class="${x.ticket_ev >= 0 ? "pos" : "neg"}">${signed(x.ticket_ev)}</b>` : ""}</li>`).join("")}</ul></div>`;
   }
 
-  const RESULT = { won: "Won", lost: "Lost", push: "Push" };
+  const RESULT = { won: "Won", lost: "Lost", push: "Push", void: "Did not play" };
 
   /* What the books show for the leg now, at its own number (sliplive.leg_prices). */
   function priceHTML(l) {
@@ -530,8 +530,10 @@
   function nowHTML(n, key = "") {
     if (!n) return "";
     if (n.status === "lost") return `<div class="pgr-now s-lost"><b>Lost</b> — ${esc(n.lost_leg)} missed.</div>`;
-    if (n.status === "won") return `<div class="pgr-now s-won"><b>Every leg has won.</b></div>`;
-    const bits = [["won", "won"], ["push", "pushed"], ["live", "in play"], ["start", "yet to start"]]
+    // A leg pushed, or whose man did not play, is off the ticket: it is paid on the rest, or given back with none left.
+    if (n.status === "won") return `<div class="pgr-now s-won"><b>${!(n.push || n.void) ? "Every leg has won."
+      : n.won ? "Won: every leg left on the ticket." : "No leg left on the ticket: your stake comes back."}</b></div>`;
+    const bits = [["won", "won"], ["push", "pushed"], ["void", "did not play"], ["live", "in play"], ["start", "yet to start"]]
       .filter(([k]) => n[k]).map(([k, w]) => `${n[k]} ${w}`);
     // The ticket's chance ticks too, on a saved slip the Live tab follows.
     const tick = key && n.chance != null ? ` data-tick="sn:${esc(key)}" data-tick-v="${Math.round(n.chance * 100)}"` : "";
@@ -721,12 +723,16 @@
     if (!n || b.result !== "pending") return false;
     if (n.status === "lost") b.result = "loss";
     else if (n.status !== "won") return false;
-    else if (!n.push) b.result = "win";
+    else if (!n.push && !n.void) b.result = "win";
     else if (!n.won) b.result = "push";
     else {
-      const pushed = (c.legs || []).filter((l) => (l.live || {}).result === "push").map((l) => dec(l.odds));
+      // A leg whose man did not play ("void") comes off as a pushed one does.
+      const pushed = (c.legs || []).filter((l) => ["push", "void"].includes((l.live || {}).result)).map((l) => dec(l.odds));
       const whole = dec(b.odds);
-      if (!whole || !pushed.length || !pushed.every(Boolean)) { b.settle_note = "won with a leg pushed — set the price your book paid"; return true; }
+      if (!whole || !pushed.length || !pushed.every(Boolean)) {
+        b.settle_note = `won with a leg ${n.void ? "taken off" : "pushed"}: set the price your book paid`;
+        return true;
+      }
       b.result = "win";
       b.paid_odds = american(whole / pushed.reduce((x, y) => x * y, 1));
     }
@@ -853,7 +859,7 @@
     const c = got && got.slip;
     const done = b.result !== "pending" && b.settled_by === "box"
       ? `<div class="pgr-now s-${b.result === "win" ? "won" : b.result === "loss" ? "lost" : "open"}">Settled in My Bets from the box score: <b>${
-        b.result === "win" ? "Won" : b.result === "loss" ? "Lost" : "Push"}</b>${b.paid_odds ? ` at ${esc(price(b.paid_odds))} (a leg pushed)` : ""}. ${esc(missedWords(b))} If your book graded it differently, change it on My Bets.</div>`
+        b.result === "win" ? "Won" : b.result === "loss" ? "Lost" : "Push"}</b>${b.paid_odds ? ` at ${esc(price(b.paid_odds))} (a leg pushed or did not play)` : ""}. ${esc(missedWords(b))} If your book graded it differently, change it on My Bets.</div>`
       : b.settle_note ? `<div class="pgr-now s-open">${esc(b.settle_note)} on My Bets.</div>` : "";
     if (!c) {
       return `<div class="pgr-card pgr-track-card">${head}${done}<p class="pgr-foot">${got && got.error ? esc(got.error) : "Reading the live line…"}</p></div>`;

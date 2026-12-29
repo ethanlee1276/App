@@ -17,6 +17,7 @@ Pure parser, read by key name. This sandbox cannot reach the host;
 """
 from __future__ import annotations
 
+from ..nhlnames import own_name
 from .fetch import fetch_json
 
 STATS_API = "https://api.nhle.com/stats/rest/en"
@@ -47,7 +48,7 @@ def parse_shifts(payload: dict) -> dict:
         code = r.get("typeCode")
         if code not in (None, SHIFT_CODE) and str(code) != str(SHIFT_CODE):
             continue
-        name = f"{r.get('firstName') or ''} {r.get('lastName') or ''}".strip()
+        name = own_name(r.get("playerId"), f"{r.get('firstName') or ''} {r.get('lastName') or ''}".strip())
         team = str(r.get("teamAbbrev") or "")
         start, end = _clock(r.get("startTime")), _clock(r.get("endTime"))
         try:

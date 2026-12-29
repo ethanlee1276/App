@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -274,6 +275,10 @@ class Calibration:
     #: fitted spread itself. Stored only when set: the count switch follows a
     #: refit only once the store says its corrections were fitted on it.
     count_share: float = 0.0
+    #: A mark of the recency curve and the player memory the walk priced on
+    #: (calibrate._shaped_by), "" for neither; stored only when set. The weekly
+    #: refit fits the market again when it reads other ones.
+    shaped_by: str = ""
 
     @property
     def at_boundary(self) -> bool:
@@ -346,6 +351,7 @@ class Calibration:
             "fitted_at": self.fitted_at, "basis": self.basis,
             "curve": self.curve, "bake_off": self.bake_off,
             **({"count_share": self.count_share} if self.count_share else {}),
+            **({"shaped_by": self.shaped_by} if self.shaped_by else {}),
         }
 
 
@@ -512,6 +518,27 @@ def fit(pairs: list[tuple[float, int]], sport: str = "", market: str = "",
 
 
 # --- persistence ------------------------------------------------------------
+def read_store(path: Path | str | None = None) -> dict:
+    """The store as it is written, ``{"<sport>:<market>": its entry}``; {} for a file missing or unreadable.
+    ``path=None`` resolves DEFAULT_PATH at call time."""
+    path = Path(DEFAULT_PATH if path is None else path)
+    try:
+        stored = json.loads(path.read_text()) if path.is_file() else {}
+    except (ValueError, OSError):
+        return {}
+    return stored if isinstance(stored, dict) else {}
+
+
+def _write_store(stored: dict, path: Path) -> None:
+    """The store, whole or not at all: written beside itself and moved into place. A stop in the middle of the old
+    write left a broken file, and the next save read that as empty and lost every league's corrections (29 December
+    2026; the weekly refit kills a fitter that has run its time)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(stored, indent=2))
+    os.replace(tmp, path)
+
+
 def save(calibrations: dict[str, Calibration], path: Path | str = DEFAULT_PATH) -> Path:
     """Merge ``{"<sport>:<market>": Calibration}`` into the JSON store.
 
@@ -528,20 +555,14 @@ def save(calibrations: dict[str, Calibration], path: Path | str = DEFAULT_PATH) 
     is a correction that could only ever name the under.
     """
     path = Path(path)
-    try:
-        stored = json.loads(path.read_text()) if path.is_file() else {}
-        if not isinstance(stored, dict):
-            stored = {}
-    except (ValueError, OSError):
-        stored = {}
+    stored = read_store(path)
     for key, c in calibrations.items():
         was = stored.get(key)
         if (isinstance(was, dict) and was.get("basis") == BASIS_BOOK
                 and c.basis != BASIS_BOOK):
             continue
         stored[key] = c.to_dict()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(stored, indent=2))
+    _write_store(stored, path)
     return path
 
 
@@ -555,20 +576,13 @@ def drop(keys, path: Path | str = DEFAULT_PATH) -> list:
     entry makes that claim while saying nothing.
     """
     path = Path(path)
-    if not path.is_file():
-        return []
-    try:
-        stored = json.loads(path.read_text())
-        if not isinstance(stored, dict):
-            return []
-    except (ValueError, OSError):
-        return []
+    stored = read_store(path)
     gone = [k for k in keys if k in stored]
     if not gone:
         return []
     for k in gone:
         stored.pop(k, None)
-    path.write_text(json.dumps(stored, indent=2))
+    _write_store(stored, path)
     return gone
 
 
