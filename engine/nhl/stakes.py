@@ -64,7 +64,7 @@ def words(stand: dict | None) -> str:
     n, state = int(stand.get("left") or 0), stand.get("state")
     if not 0 < n <= SAID:
         return ""
-    when = "this is its last game of the season" if n == 1 else f"{n} games left, tonight's counted"
+    when = "this is its last game of the regular season" if n == 1 else f"{n} games left, tonight's counted"
     if state == "in":
         if n == 1:
             return (f"already in the playoffs, and {when}. Clubs in that spot sat about 3 in 10 of their top forwards and "

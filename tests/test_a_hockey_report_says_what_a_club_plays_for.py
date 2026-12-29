@@ -102,6 +102,7 @@ def test_the_report_says_it_in_plain_words():
         for n in (1, 2, 7):
             w = ST.words({"state": s, "left": n})
             assert w and "—" not in w and not w.endswith("."), w
+            assert ("last game of the regular season" in w) == (n == 1), "a club already in still has the playoffs to play"
     assert ST.words({"state": "in", "left": 11}) == ST.words(None) == ""
 
 
