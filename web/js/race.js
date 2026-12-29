@@ -689,6 +689,27 @@ function rcNflClinchHTML(d) {
       rows.some((r) => r.more) ? ", and a club with more ways than fit is shown its shortest" : ""}.</p>`;
 }
 
+/* ON A CLUB'S ROW, THE DAY ITS PLACE CAN BE SETTLED (29 December 2026): "Can clinch Sunday", off the same proved ways as
+   the list above, which says how. Its own win comes before anybody else's help, and the most that win can bring; a club
+   that can only fall out says that. The day is the last of that way's games. */
+const RC_WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function rcNflSoonHTML(d, team) {
+  const rank = ["top", "division", "in", "out"];
+  const best = ((d.clinch || {}).rows || []).filter((r) => r.team === team && rank.includes(r.prize)).flatMap((r) => (r.ways || []).map((w) => {
+    const all = w.all || [], one = (w.any || []).map((x) => x.date).sort().slice(0, 1);      // any one of them will do
+    return { prize: r.prize, own: all.some((x) => x.team === team && x.tie !== false), n: all.length + one.length,
+             day: all.map((x) => x.date).concat(one).sort().pop() };
+  })).sort((x, y) => (x.prize === "out") - (y.prize === "out") || y.own - x.own || x.n - y.n || rank.indexOf(x.prize) - rank.indexOf(y.prize))[0];
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((best || {}).day || "");
+  if (!m) return "";
+  const day = RC_WEEKDAY[new Date(+m[1], +m[2] - 1, +m[3]).getDay()], club = (d.teams || []).find((x) => x.team === team) || {};
+  const said = best.prize === "out" ? (best.own && best.n === 1 ? "Out with a loss" : "Could be out")
+    : best.prize === "top" ? "Can take the 1 seed"
+    : best.prize === "division" && ((d.settled || {})[team] || {}).in ? `Can win the ${String(club.division || "division").replace(/^(AFC|NFC)\s+/, "")}`
+    : "Can clinch";
+  return `<small class="rc-soon">${escapeHtml(said)} ${day}</small>`;
+}
+
 /* A CLUB'S CHANCE AT EACH SEED (2026-12-28): seven cells, 1 to 7, each as bright as its chance; seeds 1 to 4 are
    the division winners' and 5 to 7 the wild cards', so one strip says the division, the bye and the place at once.
    The numbers are printed where a cell has room for them, and read out in full. */
@@ -723,7 +744,7 @@ function rcNflTeamsHTML(d, c) {
           <span class="rc-who">${teamMarkIn("nfl", r.team, 26)}<span><b>${escapeHtml(rcNflName(r.team))}</b>
             <small>${escapeHtml(r.record)}${state === "division" ? ` <em class="rc-st rc-st-gold">Won <span class="rc-dv">the </span>${escapeHtml(div(r))}</em>`
               : state ? `<span class="rc-dv"> · ${escapeHtml(div(r))}</span> <em class="rc-st${state === "top" ? " rc-st-gold" : ""}">${RC_STATE[state]}</em>`
-              : ` · ${escapeHtml(div(r))}`}</small></span></span>
+              : ` · ${escapeHtml(div(r))}`}</small>${rcNflSoonHTML(d, r.team)}</span></span>
           ${rcSeedsHTML(x.seeds)}
           <span class="rc-p rc-lead${x.playoffs >= 1 ? " rc-sure" : ""}">${x.playoffs >= 1 ? "In" : rcPct(x.playoffs)}</span></summary>
         <div class="rc-games">
@@ -798,7 +819,7 @@ function rcNflStandingsHTML(d) {
       ${st[k].map((r, i) => {
         const diff = (r.pf || 0) - (r.pa || 0), state = rcStateOf(d, r.team);
         return `<div class="rc-row rc-drow${i === 0 ? " rc-first" : ""}${state === "out" ? " rc-gone" : ""}" data-rc-row="${escapeHtml(r.team)}" style="${rcTone(r.team)}"><span class="rc-who"><span class="rc-bk-mark">${
-          teamMarkIn("nfl", r.team, 20)}${rcTick(state)}</span><span>${escapeHtml(rcNflName(r.team))}</span></span>
+          teamMarkIn("nfl", r.team, 20)}${rcTick(state)}</span><span>${escapeHtml(rcNflName(r.team))}${rcNflSoonHTML(d, r.team)}</span></span>
           <span class="rc-p">${escapeHtml(r.record)}</span><span class="rc-p rc-x">${escapeHtml(r.div)}</span>
           <span class="rc-p rc-x">${escapeHtml(r.conf)}</span>
           <span class="rc-p rc-x rc-pd ${diff > 0 ? "pos" : diff < 0 ? "neg" : ""}">${diff > 0 ? "+" : ""}${diff}</span></div>`;

@@ -21,6 +21,8 @@
 .rc-who > span { min-width: 0; overflow-wrap: anywhere; }
 .rc-who small { display: block; color: var(--text-mute); font-size: var(--fs-2xs); }
 .rc-who small.pos { color: var(--good); }
+/* "Can clinch Sunday": quiet, and never the green of a place that is won. */
+.rc-row .rc-who small.rc-soon { color: var(--text-dim); font-weight: 600; white-space: normal; }
 .rc-p { text-align: right; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .rc-lead { color: var(--text); font-weight: 800; }
 .rc-pd { font-weight: 800; }

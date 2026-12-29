@@ -13,7 +13,8 @@ way the rest of the season can go, so it is worked out by the same proof that sa
   * a club the search could not settle in its allowance is not on the page at all;
   * at most three results to a way and three ways to a club, the shortest first;
   * it is worked out again only when a result comes in, not when a rating or the date moves;
-  * every reader sees it, in plain sentences, and it is gone when there is nothing to say.
+  * every reader sees it, in plain sentences, and it is gone when there is nothing to say;
+  * a club's own row says the day its place can be settled ("Can clinch Sunday"), and never what the week cannot do.
 
 Run directly: `python3 tests/test_what_clinches_this_week.py`
 """
@@ -320,6 +321,53 @@ def test_every_reader_sees_it_in_plain_sentences():
     # Nothing to say, and a file from before it was built: no heading over an empty box.
     for clinch in ({"week": 17, "rows": []}, None):
         assert "What clinches this week" not in _page({**d, "clinch": clinch})
+
+
+def _soon(html):
+    """{club: the small line on its row of the divisions}, {club: the same on its row of the chances}."""
+    top, low = html[:html.index("The divisions")], html[html.index("The divisions"):]
+    row = lambda part, end: {t: re.sub(r"<[^>]+>", "", x.group(0)) for t, body in re.findall(                      # noqa: E731
+        r'data-rc-row="(\w+)"(.*?)' + end, part, re.S) for x in [re.search(r'<small class="rc-soon">.*?</small>', body)] if x}
+    return row(low, r'<span class="rc-p">'), row(top, "</summary>")
+
+
+def test_a_clubs_row_says_the_day_its_place_can_be_settled():
+    """The rest of the week is as the schedule has it: Baltimore at Cincinnati on Thursday, Kansas City and Washington on
+    Saturday, Green Bay on Monday, the others on Sunday."""
+    day = {"CIN": "2026-12-31", "KC": "2027-01-02", "LAC": "2027-01-02", "WAS": "2027-01-02", "JAX": "2027-01-02", "GB": "2027-01-04", "HOU": "2027-01-04"}
+    rows = [{"season": "2026", "game_type": "REG", "week": str(w), "gameday": day.get(h, day.get(a, "2027-01-03")) if w == 17 else "2027-01-10",
+             "home_team": h, "away_team": a, "location": "Home", "home_score": "" if hs is None else str(hs), "away_score": "" if as_ is None else str(as_)}
+            for w, h, a, hs, as_ in _games(2026, DET=(30, 20))]
+    d = R.build(rows, {}, "2026-12-29", season=2026, sims=200, seed_=1)
+    want = {"BUF": "Can take the 1 seed Sunday",            # its own win on Sunday, before a Jaguars loss on Saturday
+            "DEN": "Can win the West Saturday",             # in already, and only a Chiefs loss does it
+            "CIN": "Can clinch Thursday", "KC": "Can clinch Saturday", "PIT": "Can clinch Sunday", "NE": "Can clinch Sunday",
+            "CLE": "Could be out Sunday",                   # a loss alone does not do it
+            "CHI": "Can win the North Sunday", "DET": "Can win the North Sunday",
+            "NYG": "Can clinch Sunday",                     # a win on Sunday and a Commanders loss on Saturday
+            "MIN": "Can clinch Sunday", "SEA": "Can clinch Sunday",
+            "LA": "Out with a loss Sunday", "GB": "Out with a loss Monday", "WAS": "Could be out Sunday"}
+    low, top = _soon(_page(d))
+    assert low == want, {t: (low.get(t), want.get(t)) for t in set(low) | set(want) if low.get(t) != want.get(t)}
+    assert top == want, "and beside its chances"
+    seen, locked = _soon(_page(gate.redact(d, "nfl_race.json")))
+    assert seen == want and not locked, "a fact, so every reader's"
+    # Never on a club the week cannot settle, and never off a file from before it was worked out.
+    assert set(low) == {r["team"] for r in d["clinch"]["rows"]}
+    for clinch in ({"week": 17, "rows": []}, None):
+        assert "rc-soon" not in _page({**d, "clinch": clinch})
+    # Its own game comes first, even where somebody else's alone would do it two days sooner, and what it can win comes
+    # before what it can lose, though a loss alone would put it out.
+    lost = lambda team, opp, date: {"team": team, "win": False, "opp": opp, "date": date}                              # noqa: E731
+    help_or_win = [{"all": [lost("JAX", "WAS", "2027-01-02")], "any": []},
+                   {"all": [{"team": "HOU", "win": True, "opp": "GB", "date": "2027-01-04"}, lost("IND", "CLE", "2027-01-03")], "any": []}]
+    for ways, said in ((help_or_win, "Can clinch Monday"), (help_or_win[:1], "Can clinch Saturday")):
+        made = {"week": 17, "rows": [{"team": "HOU", "prize": "division", "ways": ways},
+                                     {"team": "HOU", "prize": "out", "ways": [{"all": [lost("HOU", "GB", "2027-01-04")], "any": []}]}]}
+        assert _soon(_page({**d, "clinch": made}))[0] == {"HOU": said}, said
+    css = (ROOT / "web" / "css" / "race.css").read_text(encoding="utf-8")
+    rule = css[css.index(".rc-soon {"):css.index("}", css.index(".rc-soon {"))]
+    assert "--good" not in rule, "never the green of a place that is won"
 
 
 def test_the_harder_sentences_read_as_english():
