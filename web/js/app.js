@@ -7065,15 +7065,11 @@ function renderLivePicks() {
     `No ${escapeHtml(leagueNow)} SGPX parlays posted on today’s card.`,
     `${plural(sg.n, "SGPX parlay")} on today’s card, graded on the Record page.`, sg.html, sg.live, "sgpx") : "")
   + panel(likely, "Open Most Likely bets",
-    likelyStaked
-      ? `the likelihood board’s rows, tracked the same way — a read on who hits,
-      staked with real money on this league and graded on its own book.`
-      : `the likelihood board’s rows, tracked the same way — a read on who hits,
-      journaled at a flat stake with no dollar exposure, graded on its own book.`,
+    `our likeliest picks on today’s card, each followed live to the final, ${likelyStaked ? "staked with real money on this league"
+      : "tracked on paper at a flat stake"} and graded on their own book.`,
     `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card — rows journal from the Most Likely board when it publishes.`,
-    `${plural(likely.length, "Most Likely row")} on today’s card. These are ranked by measured
-        likelihood, not by edge against the price, and settle on the likelihood book
-        the Record page keeps separately.`, "", 0, "likely")
+    `${plural(likely.length, "Most Likely row")} on today’s card, ranked by how likely each is, not by its price, and
+        graded on their own book on the Record page.`, "", 0, "likely")
   + panel(ouRows, "Over/Under picks",
     `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
       each followed live to the final and tracked on paper at a flat stake.`,
@@ -7094,10 +7090,8 @@ function renderLivePicks() {
           ? ` · ${elsewhere} open on other boards — a different sport, or a week that has not been played yet.`
             + ` This tab tracks THIS league’s card; the Record page counts them all`
           : ""}. A bet journals the moment it’s recommended and stays here until it
-        settles — even if the pick later drops off Tonight’s Picks because prices moved.
-        Stat lines and scores update every few seconds while a game runs, from the
-        same feed the game cards read; every bet settles officially against ingested
-        final results overnight.`, "", 0, "edge");
+        settles, even if the pick later leaves the board because prices moved. Scores
+        update every few seconds while a game runs; every bet settles on the official results overnight.`, "", 0, "edge");
   /* FOLDED AS IT IS DRAWN (9 December 2026, the visual audit's layout shift on the Live tab). The page folds a long
      heading's line behind "why?" and a long note behind "more" in its settle pass, on the next animation frame; this
      panel is drawn again whenever a board, the scoreboard or the report read lands, and a draw that came in a frame's
@@ -29962,7 +29956,7 @@ async function renderLiveBoard() {
     : `<div class="lb-grid">${shown.map(liveCardHTML).join("")}</div>`;
   host.innerHTML = `
     <div class="section-title">Live now</div><div class="yp-host"></div>
-    ${leagueChipsHTML([{ key: "games", label: "Games" }, { key: "feed", label: "Play feed" }],
+    ${leagueChipsHTML([{ key: "games", label: "Games" }, { key: "feed", label: "Play feed" }, { key: "bets", label: "Our bets ↓" }],
                       { group: "pf-view", attr: "data-live-view", active: _liveView, label: "How the live games are shown" })}
     ${leagueChipsHTML(chips.map((s) => ({ key: s, label: s === "all" ? "All" : lgCode(s),
                                           n: s === "all" ? games.length : (bySport[s] || 0) })),
@@ -29971,6 +29965,8 @@ async function renderLiveBoard() {
   bets();
   host.querySelectorAll("[data-live-view]").forEach((b) =>
     b.addEventListener("click", () => {
+      // The bets begin under every game on now, five screens down on a full night: straight to them.
+      if (b.dataset.liveView === "bets") return document.getElementById("live-report").scrollIntoView(state.quiet ? {} : { behavior: "smooth" });
       _liveView = b.dataset.liveView === "feed" ? "feed" : "games";
       try { localStorage.setItem(LIVE_VIEW_KEY, _liveView); } catch (e) {}
       renderLiveBoard();
