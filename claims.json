@@ -505,6 +505,7 @@
     "tests/test_the_week_is_summed_up_on_the_record_page.py",
     "tests/test_trust.py",
     "tests/test_typography.py",
+    "tests/test_weather_draws_when_its_board_arrives.py",
     "tests/test_what_comes_late_has_its_place_held.py",
     "tests/test_words_on_gold_can_be_read_in_both_looks.py",
     "tests/test_yahoofantasy.py",
