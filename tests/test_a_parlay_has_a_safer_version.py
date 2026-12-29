@@ -9,6 +9,7 @@ What these hold:
   * every leg at one book, moved to the number that book prices nearest -400, -250 to -700, half points only; a leg with
     none keeps its own number if that book lists it, or that book makes none;
   * the chance is never more than the book's own price less its cut, and a leg we like less than the book stays so;
+  * an easier number is never said to land less often than the leg's own, nor a version than the parlay it stands under;
   * a posted ticket keeps the version it went up with, and one posted without gets none later;
   * our own tickets are the same with it on and off;
   * the journal keeps it once and grades it off each man's real number, apart from the record.
@@ -153,6 +154,23 @@ def test_nothing_easier_or_nothing_near_it_makes_none():
     # A number barely likelier than the leg's own is not another ticket, nor is one we could have picked ourselves.
     assert two(-255, -258, own=-240) is None and two(-249, -250) is None
     assert two(-251, -300)["moved"] == 2
+
+
+def test_it_is_never_less_likely_than_what_it_stands_under():
+    """Hockey's and college basketball's legs are not held to the book's chance, so ours can stand well over it: a goalie
+    at 78% for 25 saves, whose 24 saves the book prices at -300, was said to make those 73% of the time."""
+    saves = _row("Igor Shesterkin", "saves", [("FanDuel", 24.5, -245, 190)], [("FanDuel", 23.5, -300, 0)])
+    shots = _row("Artemi Panarin", "sog", [("FanDuel", 2.5, -230, 180)], [("FanDuel", 1.5, -650, 0)])
+    near = _row("Artemi Panarin", "sog", [("FanDuel", 2.5, -230, 180)], [("FanDuel", 1.5, -290, 0)])
+    legs = [_leg("Igor Shesterkin", "NYR", "saves", "OVER", 24.5, -245, 0.78),
+            _leg("Artemi Panarin", "NYR", "sog", "OVER", 2.5, -230, 0.74)]
+    v = SL.version(legs, _index(saves, shots), 0.577, 0.577)
+    assert [(m["line"], m["p"], m["moved"]) for m in v["legs"]] == [(24.5, 0.78, False), (1.5, 0.8414, True)], v
+    assert all(m["p"] >= l["p"] for m, l in zip(v["legs"], legs)) and v["joint"] > 0.577, v
+    assert SL.version(legs, _index(saves, near), 0.577, 0.577) is None, "neither man has an easier number"
+    # A pair whose link lifts it: what helped is not counted again, so the two easier numbers can come out under it.
+    assert SL.version(_legs(), _index(GIBBS, NABERS), 0.55, 0.442)["joint"] > 0.55
+    assert SL.version(_legs(), _index(GIBBS, NABERS), 0.63, 0.442) is None, "no more likely than the parlay itself"
 
 
 def _board():

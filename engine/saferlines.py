@@ -110,7 +110,11 @@ def _easier(leg: dict, book: str, quotes: list) -> dict | None:
         return None
     _key, line, odds, q = best
     ours = 1.0 / (1.0 + math.exp(-(_logit(p) + _logit(q) - _logit(own))))
-    return {"line": line, "odds": int(odds), "p": round(min(ours, q / EASIER_HOLD), 4), "moved": True}
+    easier = round(min(ours, q / EASIER_HOLD), 4)
+    # A goalie we give 78% at his own number, whose easier one the book prices at -300: held to the book that one is 73%,
+    # and an easier number is never less likely than the one it stands for. (Hockey's and college basketball's legs are
+    # not held to the book's chance, gameparlays.BOOK_AGREE_SPORTS.)
+    return {"line": line, "odds": int(odds), "p": easier, "moved": True} if easier > p else None
 
 
 def version(legs: list, index: dict | None, joint=None, independent=None) -> dict | None:
@@ -158,6 +162,8 @@ def version(legs: list, index: dict | None, joint=None, independent=None) -> dic
         chance *= m["p"]
     try:
         chance *= min(1.0, float(joint) / float(independent))
+        if chance <= float(joint):
+            return None                                      # it would land no more often than the parlay it stands under
     except (TypeError, ValueError, ZeroDivisionError):
         pass
     return {"book": name, "joint": round(chance, 4), "dec": round(dec, 4), "pays": _price_words(dec), "moved": moved,
