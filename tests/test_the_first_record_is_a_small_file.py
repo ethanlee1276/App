@@ -27,7 +27,7 @@ READERS = {
     "app.js": ("renderPickOfTheDay", "renderBestBets", "renderTeamForm", "renderStandingRecord", "deckRecordHTML",
                "recordRibbonsHTML", "zenoWhoHTML", "zenoLockedHTML"),
     "more.js": ("labFreeHTML", "renderZeno", "renderMethodology"),
-    "account.js": ("paywallHTML", "storePaywallHTML", "pwResultsHTML", "paywallProofHTML", "pwLapseHTML", "introHTML"),
+    "account.js": ("paywallHTML", "storePaywallHTML", "pwResultsHTML", "paywallProofHTML", "pwLapseHTML", "introHTML", "introSteps"),
     "potd.js": ("renderPotd",),
 }
 
@@ -106,6 +106,27 @@ console.log(JSON.stringify(P.map(([a, b]) => [pick(a), pick(b)])));"""
         assert a == b, f"the small copy shows a different record:\n{a[:400]}\n{b[:400]}"
 
 
+def test_the_sign_up_tour_still_counts_every_graded_pick():
+    """The tour a stranger sees before the form (js/account.js introSteps) says "6,226-4,414, 10,641 picks graded since
+    August 6" on its last step, off the small copy. Leaving ``all_time`` out whole took the numbers away and drew the
+    words "The Record" alone, and the look below did not see it: the page reads it behind ``(_introRecord || {})``."""
+    node = shutil.which("node")
+    if not node:
+        print("  SKIP node not installed")
+        return
+    rec = dict(_record(), all_time={"overall": dict(_book(10641), by_market={"pts": [1] * 200}), "curve_from": 1},
+               record_epoch="2026-08-06")
+    head = ledger.head_copy(rec)
+    assert head["all_time"] == {"overall": {"settled": 10641, "wins": 10639, "losses": 2}}, head["all_time"]
+    fn = _fn((JS / "account.js").read_text(encoding="utf-8"), "introSteps")
+    js = ("const INTRO_CARD = ''; let _introRecord;\n" + fn + "\nconst P = " + json.dumps([rec, head]) +
+          ";\nconsole.log(JSON.stringify(P.map((r) => { _introRecord = r; return introSteps()[3].art; })));")
+    r = subprocess.run([node, "-"], input=js, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-800:]
+    whole, small = json.loads(r.stdout)
+    assert "10,641 picks graded since" in small and small == whole, small
+
+
 def test_no_page_that_is_handed_the_small_copy_reads_a_part_it_lacks():
     """RECORD_PAGE_ONLY is held to every file by tests/test_the_site_feels_quick.py. The four left out by
     HEAD_ALSO_LEAVES_OUT are ordinary words, so they are looked for as a part of the record, in the functions that
@@ -119,7 +140,9 @@ def test_no_page_that_is_handed_the_small_copy_reads_a_part_it_lacks():
                 continue
             seen += 1
             for k in ledger.HEAD_ALSO_LEAVES_OUT:
-                hit = re.search(r"(?:\brec|\bd|_introRecord|\(rec \|\| \{\}\)|\(d \|\| \{\}\))\??\." + k + r"\b", body)
+                hit = re.search(r"(?:\b(?:rec|d|_introRecord)|\((?:rec|d|_introRecord) \|\| \{\}\))\??\." + k + r"\b", body)
+                if (fn, k) == ("introSteps", "all_time"):       # the counts it reads are kept (the test above)
+                    continue
                 assert not hit, f"{name} {fn} reads {hit.group(0)}, which record_head.json does not carry"
     assert seen >= 12, f"only {seen} readers were found: were they renamed?"
     calls = {n.name for n in JS.glob("*.js") if "loadRecordOnce()" in _code(n.name)}

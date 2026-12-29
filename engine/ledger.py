@@ -13217,7 +13217,8 @@ RECORD_PAGE_ONLY = (
 
 #: The same, for the sections whose names are ordinary words (the page's code says "parlays" and "likely" about other
 #: things, so the check on RECORD_PAGE_ONLY cannot read them). tests/test_the_first_record_is_a_small_file.py holds
-#: these to every function that is handed the slim copy.
+#: these to every function that is handed the slim copy. The sign-up tour's last step still says how many picks are graded
+#: (js/account.js introSteps), so ``all_time`` keeps those three counts.
 HEAD_ALSO_LEAVES_OUT = ("by_sport", "parlays", "likely", "all_time")
 
 
@@ -13229,6 +13230,8 @@ def head_copy(rec: dict) -> dict:
     The pooled book keeps its three totals. Its own days and rows go with the days and rows of the picks we stake where
     those exist, because js/app.js adoptPooledRecord then shows those (``staked``) and never looks at the others."""
     head = {k: v for k, v in rec.items() if k not in RECORD_PAGE_ONLY and k not in HEAD_ALSO_LEAVES_OUT}
+    ever = (rec.get("all_time") or {}).get("overall") or {}
+    head["all_time"] = {"overall": {k: ever[k] for k in ("settled", "wins", "losses") if k in ever}}
     pooled = head.get("pooled")
     if isinstance(pooled, dict) and pooled.get("overall"):
         st = head.get("staked") if isinstance(head.get("staked"), dict) else {}
