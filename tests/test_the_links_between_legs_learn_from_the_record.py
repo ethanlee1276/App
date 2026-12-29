@@ -46,9 +46,10 @@ class _Models:
         GP._LINK.clear()
 
 
-def _record(both, n=400, sport="nfl", copies=1):
+def _record(both, n=400, sport="nfl", copies=1, clubs="AA"):
     """``n`` games, each with one parlay of a passer's yards and his receiver's catches, each hitting 60 times in 100
-    and both together ``both`` of the time; the parlay's chance is the legs' alone, as it has been since 19 November."""
+    and both together ``both`` of the time; the parlay's chance is the legs' alone, as it has been since 19 November.
+    ``clubs``: whose men they are ("AB": one from each side)."""
     c = sqlite3.connect(":memory:")
     c.row_factory = sqlite3.Row
     PL.ensure_schema(c)
@@ -66,7 +67,7 @@ def _record(both, n=400, sport="nfl", copies=1):
                                                              ("Receiver", "receptions", 4.5, fate[1]))):
                 c.execute("INSERT INTO parlay_legs (parlay_id, leg_no, player, team, market, side, line, p_final, status)"
                           " VALUES (?,?,?,?,?,'OVER',?,.60,?)",
-                          (cur.lastrowid, i, player, f"A{g}", market, line, "won" if hit else "lost"))
+                          (cur.lastrowid, i, player, f"{clubs[i]}{g}", market, line, "won" if hit else "lost"))
     c.commit()
     return c
 
@@ -105,6 +106,17 @@ def test_it_stays_at_nothing_when_the_record_shows_nothing():
 def test_a_pair_on_three_parlays_is_one_pair():
     one, three = GP.link_pairs(_record(.45, n=120)), GP.link_pairs(_record(.45, n=120, copies=3))
     assert len(one) == len(three) == 120, (len(one), len(three))
+
+
+def test_two_men_on_opposite_sides_of_a_game_are_a_pair():
+    """A leg journals its own club and not its opponent: read without the game's two clubs, such a pair was two men of two
+    games, and seven linked pairs in ten were left out (2,285 read of 7,445, 16 November to 27 December)."""
+    across = GP.link_pairs(_record(.45, n=120, clubs="AB"))
+    assert len(across) == 120, len(across)
+    a, b = dict(_legs()[0], home="B", away="A"), dict(_legs()[1], team="B", home="B", away="A")
+    want = GP.pair_link("nfl", a, b, {"home": "B", "away": "A"})[1]
+    from engine import parlays as P
+    assert want > 0 and abs(across[0][2] - (P.joint_two(.6, .6, want) - .36)) < 1e-9, "the link the parlay itself is given"
 
 
 def test_each_league_is_read_apart():

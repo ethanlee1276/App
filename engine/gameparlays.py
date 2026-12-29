@@ -327,11 +327,12 @@ SIDE_BAR_FILE = "side_bar.json"
 LINK_FILE = "gameparlays_link.json"
 LINK_WEIGHT_DEFAULT = 0.0
 #: EACH LEAGUE'S OWN, READ OFF THE PAIRS OF LEGS (29 December 2026, `fit_link_weight`). The graded parlays of 16
-#: November to 27 December, how much of the link we say each league's pairs showed: the NFL .47 of it (217 pairs, error
-#: .23: a passer's yards beside his receiver's catches, .50 on 94 pairs), college football .39 (120, .63), hockey .52
-#: (1,038, .41), the NBA none (-.63 on 807, .51), college basketball none (-1.80 on 103, 1.64). A league's weight is
-#: what its pairs showed less one error, once LINK_MIN_PAIRS have settled. On links that are nothing that still lifts
-#: one 16-18 times in 100, by .02 to .05 on average.
+#: November to 27 December, how much of the link we say each league's pairs showed: the NFL .42 of it (576 pairs, error
+#: .20; a passer's yards beside his receiver's catches, .50 on 94), college football .74 (528, .54), hockey .35 (3,213,
+#: .27), the NBA none (-.27 on 2,870, .28), college basketball none (-1.39 on 258, .91). Only the NFL's was there in both
+#: halves (.40, .44; hockey .66 and -.03, college 1.16 and -.29), and goal or touchdown pairs showed none (hockey -.11 on
+#: 804, college .02 on 159). A league's weight is what its pairs showed less one error, once LINK_MIN_PAIRS have settled.
+#: On links that are nothing that still lifts one 16-18 times in 100, by .02 to .05 on average.
 LINK_MIN_PAIRS = 100
 #: TWO TEAMMATES ON ONE TICKET, priced at the same-game floor for catches
 #: and at none for touchdowns. The doctrine's possession-pie number
@@ -2389,10 +2390,13 @@ def link_pairs(conn) -> list:
         "AND l.status IN ('won', 'lost') AND l.p_final > 0 AND l.p_final < 1 ORDER BY p.id, l.leg_no", kinds).fetchall()
     tickets: dict = {}
     for pid, sport, date, grade, player, team, market, side, line, p, status in rows:
+        # THE GAME'S TWO CLUBS, off its own name ("AWAY@HOME"): a leg journals its player's club alone, and without them
+        # two men on opposite sides read as men of two games, with no link (parlays.game_key). Seven linked pairs in ten.
+        away, _at, home = str(grade or "").partition("@")
         tickets.setdefault(pid, []).append({
             "sport": str(sport or "").lower(), "game": (str(sport or "").lower(), str(date), str(grade)),
-            "player": player, "team": team, "market": market, "side": side, "line": line, "p": float(p),
-            "won": status == "won"})
+            "player": player, "team": team, "home": home, "away": away, "market": market, "side": side, "line": line,
+            "p": float(p), "won": status == "won"})
     seen, out = set(), []
     for legs in tickets.values():
         for a, b in itertools.combinations(legs, 2):
