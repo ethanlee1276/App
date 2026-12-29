@@ -618,8 +618,11 @@ function leagueCrests() {
    a screen reader reads after the name; every one still opens its page,
    and nothing about the tap changes. A heartbeat without the list (an
    older server, a file that would not load) changes nothing. */
+/* …AND STANDS LAST (29 December 2026): baseball's grey button stood third in December, between two leagues with games
+   on. The list is kept, so the next visit's row is drawn in its order at once and never moves under a thumb. */
 function markSeasons(seasons) {
   if (!seasons || !Array.isArray(seasons.over)) return;
+  try { localStorage.setItem("qb_over", JSON.stringify(seasons)); } catch (e) {}
   const out = new Set(seasons.over.map((s) => String(s).toLowerCase()));
   document.querySelectorAll('.sportbar-in .sport-btn[data-kind="league"]').forEach((b) => {
     if (b.dataset.titleBase === undefined) b.dataset.titleBase = b.getAttribute("title") || "";
@@ -628,6 +631,10 @@ function markSeasons(seasons) {
     const base = b.dataset.titleBase;
     b.title = off ? (base ? `Season over — ${base}` : "Season over") : base;
   });
+  const row = [...document.querySelectorAll('.sportbar-in .sport-btn[data-kind="league"]')];
+  row.forEach((b, i) => { b._at = b._at || i + 1; });
+  const want = [...row].sort((a, b) => out.has(a.dataset.sport) - out.has(b.dataset.sport) || a._at - b._at);
+  if (want.some((b, i) => b !== row[i])) want.forEach((b) => b.parentNode.append(b));
 }
 
 function initMoreMenu() {
@@ -7043,19 +7050,15 @@ function renderLivePicks() {
          style="padding:0;--tone:${potdEdge};margin-bottom:14px">
       ${potdRows.map(rowHTML).join("")}
       <p style="padding:8px 14px;margin:0;font-size:var(--fs-xs);color:var(--text-mute)">
-        One pick a day per league, journaled to its own book the moment it clears
-        the bar and graded there alone — it is not counted in the edge or Most Likely
-        records below. A day when nothing cleared has no row here.</p>
+        One pick a league a day, graded on a record of its own, apart from the Edge and Most Likely picks below.</p>
     </div>`;
 
   /* THE ORDER (9 December 2026; Ethan: "game report bets, same game parlay X bets, most likely bets, over under picks,
      edge bets ... the long shot bets ... at the bottom right before the edge bets. The edge bets should always be at
      the bottom"): the day's pick, the game reports' bets, SGPX, Most Likely, Over/Under, long shots, Edge. */
   host.innerHTML = potdPanel + panel(reportLeft, "Game report bets",
-    `every bet a game report posted on today’s card, game by game: its card’s picks,
-      its matchup reads’, its breakout and fade picks, and its parlays leg by leg, each
-      followed live from kickoff to the final. A game not started yet lists its bets as
-      posted.`,
+    `every bet a game report posted on today’s card, game by game: its picks, then its parlays leg by leg, each
+      followed live to the final.`,
     `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
     `${rlHTML ? rl.foot(reportLeft.filter((r) => r.phase !== "final").length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
         card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
@@ -7074,9 +7077,8 @@ function renderLivePicks() {
     `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
       each followed live to the final and tracked on paper at a flat stake.`,
     `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card — a pick journals when the page posts it.`,
-    `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on the page’s own book on the Record page. A
-        line the page takes can be a Most Likely or game report pick too, always on the same side, so it may be in
-        those panels as well.`, "", 0, "props")
+    `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on their own book on the Record page. A
+        pick can be a Most Likely or game report pick too, always on the same side.`, "", 0, "props")
   + panel(shots, "Long shots",
     `the Long Shots board’s picks on today’s card, followed live to the final at a flat stake on their own book.`,
     `No open ${escapeHtml(leagueNow)} long shots on today’s card.`,
@@ -27377,6 +27379,7 @@ watchSectionSubs();
 // Back where the reader was if this load replaced the page they put away (FOLDKEEP1).
 placeRestore();
 leagueCrests();
+try { markSeasons(JSON.parse(localStorage.getItem("qb_over"))); } catch (e) {}
 initMobileMenu();
 initSidebarGrip();
 initMoreMenu();
