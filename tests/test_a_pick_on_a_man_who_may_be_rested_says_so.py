@@ -92,6 +92,23 @@ def test_the_plan_names_the_rest_under_what_changes_the_read():
     assert GP.watch_items(g, {}, []) == [] == GP.watch_items(g, {}, [], {"BUF": dict(ROW, chance=0.1)})
 
 
+def test_the_pick_of_the_day_is_not_an_over_the_rule_leaves():
+    """The board keeps a posted touchdown up; the day's one pick, chosen after the team was in, is the next row."""
+    from datetime import datetime
+    from engine import shadowbook as SB
+    from engine import stakes
+    row = lambda p, side: {"player": p, "team": "BUF", "market": "rush_yds", "side": side, "line": 60.5, "odds": -115,      # noqa: E731
+                           "book": "FanDuel", "tier": "top", "model_prob": 0.62, "game_date": "2027-01-10"}
+    board = {"likely_board": {"rows": [row("Lead Back", "OVER"), row("Next Back", "OVER")]}, "games": [],
+             "playoff_picture": {"final_week": {"BUF": {"why": "division", "settled": True,
+                                                        "men": {stakes._name("Lead Back"): "RB"}}}}}
+    pick = lambda b: (SB.likely_pick(b, "nfl", datetime(2027, 1, 10, 15, 0))[0] or {}).get("player")      # noqa: E731
+    assert pick(board) == "Next Back"
+    assert pick(dict(board, playoff_picture={})) == "Lead Back", "in every other week the first row"
+    board["likely_board"]["rows"][0]["side"] = "UNDER"
+    assert pick(board) == "Lead Back", "his under may be the pick"
+
+
 def test_the_build_asks():
     src = (ROOT / "nfl_build.py").read_text(encoding="utf-8")
     assert src.index("_lb.harmonize(result)") < src.index("_lgw.warn_picks(result)") < src.index("gate.publish(result, args.out)")

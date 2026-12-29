@@ -334,8 +334,11 @@ def likely_pick(result: dict, sport: str, now=None) -> tuple:
     rows = [r for r in (result.get("likely_board") or {}).get("rows") or [] if isinstance(r, dict)]
     if not rows:
         return None, "the one board is empty"
-    kick = ledger._kickoff_map(result)
+    from . import stakes
+    kick, final = ledger._kickoff_map(result), stakes.of_board(result) if sport == "nfl" else {}
     for r in rows:
+        if final and stakes.no_over(final, r):                 # posted before his team was in: it stays up, and is not today's
+            continue
         try:
             odds = int(r.get("odds"))
         except (TypeError, ValueError):
