@@ -258,7 +258,7 @@ def say(row: dict, name: str) -> list:
     men = [m["player"] for m in row.get("men") or []]
     if row["chance"] < LOW or not men:
         return out
-    out.append(f"A rest would take {_and(men)} out early or altogether. In the 33 games since 2015 in which a team did "
+    out.append(f"If they rest them, {_and(men)} would leave early or not play. In the 33 games since 2015 in which a team did "
                "this, its quarterback threw 3 passes on average and its first running back had 1 carry")
     parts: dict = {}
     for m in row.get("next") or []:
