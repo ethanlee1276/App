@@ -292,7 +292,7 @@ def test_each_card_wears_the_reports_bet_it_button():
     report = (ROOT / "web" / "js" / "report.js").read_text(encoding="utf-8")
     assert "liveTickets, liveGame, liveLeague, livePanel, liveSgpx,\n    parlayBet };" in report
     assert '<span class="bp-bet" data-bp-bet="${_bpBet.push({ legs: t.legs || [],' in PAGE
-    assert "if (_bpBet.length && typeof loadReport === \"function\") loadReport().then((R) => {" in PAGE
+    assert "if ((_bpBet.length || host.querySelector(\"[data-bp-of]:empty\")) && typeof loadReport === \"function\") loadReport().then((R) => {" in PAGE
     # …given the ticket's FanDuel and DraftKings word, so a book that won't take it is not offered (8 December 2026)
     assert "el.outerHTML = b ? R.parlayBet(b.legs, b.what, b.mains) || \"\" : \"\";" in PAGE
 

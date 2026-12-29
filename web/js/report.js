@@ -568,6 +568,49 @@
         <p class="betit-fine">${tile2.length ? "A tile tagged by leg carries that leg only; add each one and they stack on the same slip as a parlay. " : ""}A same-game parlay is priced by the book, and pays less than the legs' own prices multiplied. Opens the book in a new tab; you place the bet there. Prices move — check before you place. 21+ · Gambling problem? 1-800-GAMBLER</p></template></span>`;
   }
 
+  /* WHAT ONE MISS COSTS (29 December 2026). A card said how likely each leg is and how likely all of them are, and not
+     what happens the rest of the time: the usual parlay that loses, loses by a single leg, and one leg is the whole bet.
+     Of 100 parlays like it, how many miss by one leg and how many by more: with the chance printed on the card (``pct``),
+     which is not said again, they make the hundred. From the legs' own chances and our chance of the lot. */
+  function outOf(ps, joint, pct) {
+    const p = (ps || []).map(Number), all = Number(joint);
+    if (![2, 3].includes(p.length) || !p.every((x) => x > 0 && x < 1) || !(all > 0 && all < 1)) return null;
+    const apart = p.reduce((a, x) => a * x, 1);
+    const one = p.reduce((a, x) => a + (apart / x) * (1 - x), 0);
+    // Two legs: exact whatever ties them. Three: what is left once all three land, shared as legs taken apart share it.
+    const near = p.length === 2 ? p[0] + p[1] - 2 * all : (one * (1 - all)) / (1 - apart);
+    const win = pct == null ? Math.round(100 * all) : pct;
+    const miss = Math.max(0, Math.min(100 - win, Math.round(100 * near)));
+    return { win, one: miss, more: 100 - win - miss, words: `${miss} in 100 miss by one leg, ${100 - win - miss} by ${
+      p.length === 2 ? "both" : "more"}. One miss loses it.` };
+  }
+  const outOfHTML = (x) => (x ? `<span class="of100-bar" aria-hidden="true"><i style="width:${x.win}%"></i><i class="one" style="width:${
+    x.one}%"></i></span><span>${escapeHtml(x.words)}</span>` : "");
+
+  /* …AND WHAT IT COSTS A READER WHO BETS MORE THAN ONE OF THEM (29 December 2026). A game's three lean on the same few legs:
+     of the 666 games that posted two three-leg tickets or more, 16 November to 28 December, every one had a leg on two of
+     them, and 65% of the 839 tickets one leg lost were lost by a leg another of the game's tickets wore too (45% of 971
+     two-leg ones). Said once above them, for the legs on the most of them. ``ts``: a ticket each, its legs as [who, the
+     leg's own words]; ``gone``: how many more stand there with a man ruled out, not to be bet and not counted. */
+  function sharedLegs(ts, gone) {
+    const by = new Map(), n = (ts || []).length;
+    (ts || []).forEach((legs) => new Map(legs.map((l) => [l[1] || l[0], l])).forEach((l, k) => {
+      by.set(k, { who: l[0] || l[1], pick: k, n: (by.get(k) || { n: 0 }).n + 1 });
+    }));
+    const most = Math.max(0, ...[...by.values()].map((x) => x.n));
+    if (n < 2) return "";
+    const these = (k) => (gone ? `the ${k} you can still bet` : `these ${k}`);
+    if (most < 2) return `No leg is on two of ${these(n)}, so one miss costs one parlay.`;
+    const top = [...by.values()].filter((x) => x.n === most);
+    // Two of one player's legs are told apart by their numbers.
+    const named = top.slice(0, 3).map((x) => ([...by.values()].filter((y) => y.who === x.who).length > 1 ? x.pick : x.who));
+    if (top.length > 3) named.push(`${top.length - 3} more`);
+    const who = named.length < 3 ? named.join(" and ") : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+    const all = most === n;
+    return `If you bet more than one: ${who} ${top.length > 1 ? "are each" : "is"} on ${all ? `${n === 2 ? `both${gone ? "" : " of these"}` : `all ${n}`}${gone ? " you can still bet" : ""}`
+      : `${most} of ${these(n)}`}, so one miss there loses ${n === 2 ? "both" : all ? "every one" : `${most} of them`}.`;
+  }
+
   /* WHAT THE GAME'S TOTAL SAYS, above its touchdown parlays (29 December 2026; engine/gameparlays.td_outlook): each side's
      expected points and touchdowns off the over/under and the spread, a football for each touchdown and a part of one for
      the rest, then how often scorers have landed together at a total like it. */
@@ -789,8 +832,10 @@
         const m = /^(\d{1,3})% by our numbers\s*/.exec(line);
         if (!m) return line ? `<p class="gr-parlay-price">${escapeHtml(line)}</p>` : "";
         const pct = Math.min(100, Number(m[1])), rest = line.slice(m[0].length).replace(/^·\s*/, "");
+        const of = CLOSED || (cross && sgpxGoing(t)) ? null : outOf((t.legs || []).map((l) => l.chance), pct / 100, pct);
         return `<div class="gr-parlay-odds ${pct >= 40 ? "hi" : pct >= 25 ? "mid" : "lo"}"><b>${pct}%</b>
-          <span class="gr-parlay-meter" aria-hidden="true"><i style="width:${pct}%"></i></span><span>by our numbers</span></div>
+          <span class="gr-parlay-meter" aria-hidden="true"><i style="width:${pct}%"></i>${of ? `<i class="one" style="width:${of.one}%"></i>` : ""}</span><span>by our numbers</span></div>
+          ${of ? `<p class="gr-parlay-of">${escapeHtml(of.words)}</p>` : ""}
           ${rest ? `<p class="gr-parlay-price">${escapeHtml(rest)}</p>` : ""}`;
       };
       // Each leg wears its player's face (the club's helmet where the board has none), as the picks above do, in the
@@ -843,7 +888,10 @@
         ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}${
           l.early ? ` · ${escapeHtml(typeof l.early === "string" ? l.early : "picked before its inactives")}` : ""}</span>`
         : "");
-      return `<div class="gr-parlays">${(b.items || []).map(goodSpares).map((t) => {
+      const bettable = (b.items || []).filter((t) => !(t.legs || []).some((l) => (newsOn(l, t) || {}).out));
+      const both = CLOSED || cross ? "" : sharedLegs(bettable.map((t) => (t.legs || []).map((l) => [l.player, l.pick])),
+        (b.items || []).length - bettable.length);
+      return `${both ? `<p class="gr-parlay-both">${escapeHtml(both)}</p>` : ""}<div class="gr-parlays">${(b.items || []).map(goodSpares).map((t) => {
         const done = !cross && settled(t);
         if (done) return done;
         const news = (t.legs || []).map((l) => newsOn(l, t)), outs = news.filter((n) => n && n.out);
@@ -1713,5 +1761,5 @@
   // …and an SGPX set as Report Picks draws it, only what a book still takes; ``startWatch``: a page's own clock.
   Object.assign(window.QBReport, { sgpxBlocks, startWatch });
   // …and the news on a posted leg, for the pages with cards of their own (Parlays, Simple, Report Picks).
-  Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch });
+  Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch, outOf, outOfHTML, sharedLegs });
 })();

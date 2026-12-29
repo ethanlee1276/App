@@ -19,6 +19,7 @@ data keeps a line a leg: the watch card finds a player's backup by it.
     python3 tests/test_a_parlay_card_says_each_thing_once.py
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -102,7 +103,9 @@ def test_the_tickets_chance_is_drawn_and_each_leg_wears_its_face():
     assert len(cards) == 3, len(cards)
     for card, (tone, pct) in zip(cards, (("mid", 34), ("hi", 49), ("lo", 20))):
         assert f'<div class="gr-parlay-odds {tone}"><b>{pct}%</b>' in card, card[:300]
-        assert f'<i style="width:{pct}%"></i></span><span>by our numbers</span>' in card
+        # …the bar filled to it, then how often one leg alone loses the ticket (report.js outOf, 29 December 2026).
+        assert re.search(rf'<i style="width:{pct}%"></i><i class="one" style="width:\d+%"></i></span><span>by our numbers</span>', card)
+        assert card.count("in 100 miss by one leg") == 1 and card.count("One miss loses it.") == 1, card[:700]
         assert card.count("by our numbers") == 1, "the number is drawn, not said again under itself"
         # the least price to take it at stands in its own box since 22 December, and is not said in the line too
         assert '<p class="gr-parlay-price">fair +191</p>' in card, card[:500]

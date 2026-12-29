@@ -199,7 +199,9 @@ def test_the_owners_word_of_28_december_three_of_each_from_the_likeliest_legs():
     of each: "there should always be 3 2leg td parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg
     player prop parlays in the game reports". So no rule posts fewer; the ones that choose the legs stay on."""
     with _Owner():
-        assert set(PP.RULES) == {"one_pair", "fewer", "no_day_td", "no_bowl_td", "likeliest", "no_argued"}
+        assert set(PP.RULES) == {"one_pair", "fewer", "no_day_td", "no_bowl_td", "likeliest", "no_argued",
+                                 # asked of the owner on 29 December, each off until the answer:
+                                 "league_links", "late_cap"}
         assert {k for k in PP.RULES if PP.on(k)} == {"no_day_td", "likeliest", "no_argued"}, PP.in_force()
         for sport in GP.SPORTS:
             assert [GP.places(k, sport) for k in GP.LOCK_KINDS] == [3, 3, 3], sport

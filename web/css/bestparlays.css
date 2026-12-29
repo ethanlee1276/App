@@ -26,6 +26,7 @@
 .bp-tier-words { margin: 2px 0 10px; color: var(--text-dim); font-size: var(--fs-sm); }
 .bp-game-sec { margin: 16px 0 6px; }
 .bp-game-h { margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.bp-shared { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text-dim); max-width: var(--measure-wide); }
 .bp-game-h span { margin-left: 6px; font-weight: 500; color: var(--text-dim); }
 /* One card a row on a phone, two where the page is wide enough to read them side by side (28 December 2026): a card's
    words ended a third of the way across a desk. */
@@ -105,6 +106,9 @@
 .bp-leg-news.down { color: var(--bad); }
 .bp-leg-news.up { color: var(--good); }
 .bp-out { margin: 8px 0 0; color: var(--bad); font-size: var(--fs-sm); font-weight: 600; }
+/* What one leg alone loses (js/bestparlays.js bpOfHTML; the bar is css/report.css's). */
+.bp-of { display: grid; align-content: start; gap: 5px; min-height: 30px; margin: 0 0 6px; font-size: var(--fs-sm); color: var(--text-dim); }
+@media (max-width: 389px) { .bp-of { min-height: 48px; } }      /* its words take two lines there */
 .bp-line, .bp-book, .bp-why { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-mute); }
 .bp-line b { color: var(--text); }
 .bp-book.has { color: var(--good); }

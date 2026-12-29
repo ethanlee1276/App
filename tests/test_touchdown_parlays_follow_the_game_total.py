@@ -103,7 +103,7 @@ def test_two_scorers_are_linked_as_they_were_measured():
     was = GP.link_weight
     try:
         for w in (0.0, 1.0):                                  # what the record says a positive link is worth
-            GP.link_weight = lambda: w
+            GP.link_weight = lambda *_league: w
             mates, across = GP.ticket("nfl", [back, end], game), GP.ticket("nfl", [back, other], game)
             assert abs(across["joint"] - .45 * .45) < .0006, (w, across["joint"])
             assert abs(mates["joint"] - P.joint_two(.45, .40, -0.06)) < .0002 and mates["joint"] < .45 * .40 - .005, mates["joint"]

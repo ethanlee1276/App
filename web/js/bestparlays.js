@@ -221,6 +221,12 @@ function bpPostedHTML(at) {
    an <img>, not visuals.js's drawn helmet): a busy night's page holds hundreds of legs
    over its five lists, and this is some 900 characters where the helmet and its photo are 2,100. */
 const bpRing = (p) => chanceRing(p, "bp-ring");
+/* WHAT ONE MISS COSTS (js/report.js outOf, 29 December 2026): of 100 parlays like it, how many win, miss by one leg, miss
+   by more. Its place is held until that file is in, so nothing under it moves. */
+const bpOfHTML = (t) => {
+  const x = [(t.legs || []).map((l) => l.p), t.joint], R = window.QBReport, own = R ? R.outOfHTML(R.outOf(...x)) : "";
+  return R && !own ? "" : `<div class="bp-of" data-bp-of="${escapeAttr(JSON.stringify(x))}">${own}</div>`;
+};
 function bpDisc(cls, word, club, img) {
   return `<span class="${cls}${img && img.up ? " art-on" : ""}" data-i="${escapeAttr(word)}" style="--club:${
     escapeAttr(club.primary)};--ink:${idealText(club.primary)}">${img ? `<img alt="" ${img.attrs} data-onload="art-on" data-onerr="${
@@ -272,6 +278,7 @@ function bpCardHTML(row, n, kind, sport) {
       <span class="bp-leg-what">${bpLegWords(l)}${bpNewsHTML(news[i])}${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span></li>`).join("")}</ol>
+    ${bpOfHTML(t)}
     <p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
@@ -487,7 +494,7 @@ function bpSgpxCardHTML(row, n) {
           ? ` · ${escapeHtml(l.sgpx_early_words || "picked before its inactives")}` : ""}</span>${bpNewsHTML(news[i])}${bpLegGoneHTML(l)}</span>
       ${bpLegPriceHTML(l)}
       <span class="bp-leg-p">${bpPct(l.p)}</span>${going ? `<span class="bp-live" data-bp-live="${at[i]}"></span>` : ""}</li>`).join("")}</ol>
-    ${going ? `<p class="bp-stands" data-bp-stands="${at.join(",")}"></p>${bpGoingHTML(state.data, t)}${bpWhyHTML(t)}</article>` : `<p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
+    ${going ? `<p class="bp-stands" data-bp-stands="${at.join(",")}"></p>${bpGoingHTML(state.data, t)}${bpWhyHTML(t)}</article>` : `${bpOfHTML(t)}<p class="bp-line">${t.take_words ? `Only at <b>${escapeHtml(t.take_words)}</b> or better: pass if your book pays less` : ""}${
       t.fair_words ? `${t.take_words ? " · " : ""}fair ${escapeHtml(t.fair_words)}` : ""}</p>
     ${ob.words ? `<p class="bp-book${ob.book ? " has" : ""}">${escapeHtml(ob.words)}</p>` : bpRefusedHTML(t)}
     ${bpWayHTML(t)}
@@ -543,6 +550,13 @@ function bpGameRows(d) {
 let _bpHow = false;
 const bpHowHTML = (words) => `<details class="bp-how"${_bpHow ? " open" : ""}><summary>How these are built</summary>
     <p class="bp-lead">${words}</p></details>`;
+/* The leg on the most of a game's parlays, and what its miss costs a reader on more than one (js/report.js sharedLegs, 29
+   December 2026). Written once that file is in: this tab is never the one the page opens on. */
+const bpSharedHTML = (rows) => {
+  const x = rows.filter((y) => !y.r.out).map((y) => (y.r.t.legs || []).map((l) => [l.player, bpLegText(l)])), R = window.QBReport;
+  const at = [x, rows.length - x.length];                     // …and how many have a man ruled out: shown last, not counted
+  return x.length < 2 ? "" : `<p class="bp-shared" data-bp-shared="${escapeAttr(JSON.stringify(at))}">${R ? escapeHtml(R.sharedLegs(...at)) : ""}</p>`;
+};
 function bpByGameHTML(d, sport) {
   const games = bpGameRows(d);
   if (!games.length) return "";
@@ -554,6 +568,7 @@ function bpByGameHTML(d, sport) {
       const when = x.g ? whenLabel(x.g.date, x.g.kickoff) : "";
       return `<section class="bp-game-sec" aria-label="${escapeAttr(name)}">
         <h3 class="bp-game-h">${escapeHtml(name)} <span>${escapeHtml([when, plural(x.rows.length, "parlay")].filter(Boolean).join(" · "))}</span></h3>
+        ${bpSharedHTML(x.rows)}
         <div class="bp-grid">${x.rows.map((y, i) => bpCardHTML(y.r, i + 1, y.kind, sport)).join("")}</div>
       </section>`;
     }).join("")}`;
@@ -713,8 +728,13 @@ async function renderBestParlays() {
   bpWhyBind(host);
   if (typeof revealChildren === "function") revealChildren(host);
   // Each card's Bet it button, the report's own (js/report.js parlayBet), once that file is in.
-  if (_bpBet.length && typeof loadReport === "function") loadReport().then((R) => {
+  if ((_bpBet.length || host.querySelector("[data-bp-of]:empty")) && typeof loadReport === "function") loadReport().then((R) => {
     if (!R || typeof R.parlayBet !== "function") return;
+    host.querySelectorAll("[data-bp-shared]:empty").forEach((el) => { el.textContent = R.sharedLegs(...JSON.parse(el.dataset.bpShared)); });
+    host.querySelectorAll("[data-bp-of]:empty").forEach((el) => {
+      el.innerHTML = R.outOfHTML(R.outOf(...JSON.parse(el.dataset.bpOf)));
+      if (!el.innerHTML) el.remove();
+    });
     host.querySelectorAll("[data-bp-bet]").forEach((el) => {
       const b = _bpBet[Number(el.dataset.bpBet)];
       el.outerHTML = b ? R.parlayBet(b.legs, b.what, b.mains) || "" : "";
