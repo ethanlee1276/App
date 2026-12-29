@@ -373,10 +373,11 @@ def alerts_pass(conn, now: float | None = None, health: dict | None = None, data
         room = flagged(conn)
     except Exception:                                        # noqa: BLE001 — the box's own problems still go
         room = []
-    try:
-        room += codes_tried(conn, t) + signups_rush(conn, t)
-    except Exception:                                        # noqa: BLE001 — as above
-        pass
+    for ask in (codes_tried, signups_rush):
+        try:
+            room += ask(conn, t)
+        except Exception:                                    # noqa: BLE001 — as above, each on its own
+            pass
     for p in problems(h, data_dir, t) + room:
         for uid in uids:
             told += bool(PM.tell(conn, uid, f"owner:{p['key']}:{day}", PA.ACCOUNT, p["title"], p["body"],

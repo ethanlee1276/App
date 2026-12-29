@@ -127,6 +127,16 @@ def test_the_alerts_reach_the_site_accounts_phones_once_a_day():
         assert OA.alerts_pass(conn, now=T + 900, health=h, data_dir=boards) == 0, "once a day each"
         assert OA.alerts_pass(conn, now=T + 86400, health=h, data_dir=boards) == 1, \
             "the next day the disk is still full (the board's game was yesterday)"
+        # A rush of new accounts reaches the phone too, and is not kept from it by the wrong codes' count failing.
+        conn.executemany("INSERT INTO users (email, verifier, created_at) VALUES (?,?,?)",
+                         [(f"r{i}@example.com", "v", T + 86400) for i in range(OA.SIGNUPS_HOUR)])
+        conn.commit()
+        real, OA.codes_tried = OA.codes_tried, lambda *a: 1 / 0
+        try:
+            assert OA.alerts_pass(conn, now=T + 86500, health=h, data_dir=boards) == 1
+        finally:
+            OA.codes_tried = real
+        assert conn.execute("SELECT 1 FROM push_mine WHERE id LIKE 'owner:signups:%'").fetchone()
     finally:
         conn.close()
         shutil.rmtree(d, ignore_errors=True)
