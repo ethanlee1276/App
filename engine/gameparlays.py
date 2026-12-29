@@ -1569,7 +1569,7 @@ def research(leg: dict, read: dict | None, game: dict | None, sport: str) -> dic
             script, why = 1, (f"{team} favored by {margin:g} — a leading team runs the ball, at the goal "
                               f"line too")
         elif margin <= -SCRIPT_BIG_DOG:
-            script, why = -1, f"{team} a {abs(margin):g}-point underdog — a trailing team runs less"
+            script, why = -1, f"{team} underdogs by {abs(margin):g} — a trailing team runs less"
     elif pos in ("WR", "TE") and total is not None and total >= HIGH_TOTAL.get(sport, 47.0):
         script, why = 1, f"a {total:g}-point total — a shootout, and both sides throw to score"
     pts["script"] = script

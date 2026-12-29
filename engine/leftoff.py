@@ -17,6 +17,13 @@ says the answer in words. A line a man, men on none of our picks:
     the Most Likely page) and the one thing that kept it off: a market we stopped betting, the weather, a rule of ours,
     our own Edge pick on the other side, box scores that do not back the price, too heavy a price.
 
+  * LEFT OFF, a football game's scorers (`SCORERS` at most): one the books rate likelier than a man on its touchdown
+    parlays, and which of our touchdown checks kept him off them (gameparlays.research), our own chance beside the price's.
+    The same research again: "Avoid Skattebo TDs, because Jameis Winston takes the short goal-line carries." NOT A BAD BET
+    FOR IT: our Most Likely page's football scorers on days with touchdown parlays, to 28 December: the ones a parlay used
+    scored 49.0 times in 100 where their prices needed 52.3 (453), the ones left off 45.3 against 44.5 (139). So the line
+    says why and what the price asks, and nothing more.
+
 A bet with no reason worth a line is not listed: most of a board's props are only less likely than the legs that went.
 
 DOES THE CHOICE MEAN ANYTHING? Yes, and it is worth saying what was passed on. The player props of our Most Likely lists
@@ -35,7 +42,7 @@ import os
 
 SWITCH = "QB_LEFT_OFF"
 #: The section's length: a reader wants the few that nearly rode, not the board again.
-SPARES, LEFT = 2, 4
+SPARES, LEFT, SCORERS = 2, 4, 2
 #: Our own number from which a bet we left off is worth explaining: a parlay leg's bar (gameparlays.LEG_FLOOR).
 TEMPTING = 0.60
 #: Lines at most for one reason, so four men of one rule do not fill the list.
@@ -172,6 +179,76 @@ def reason(got: dict, row: dict, look: dict | None = None, listed: bool = False,
     return "On our Most Likely page, but it does not fit beside our picks." if fate == "strong" and listed and apart else ""
 
 
+def _needs(odds) -> float | None:
+    """How often a bet at this price has to win to break even."""
+    from .twoleg import _dec
+    dec = _dec(odds)
+    return 1.0 / dec if dec else None
+
+
+def scorer_reason(leg: dict, read: dict | None, game: dict, sport: str, used: list) -> str:
+    """Which of our touchdown checks kept this scorer off the game's touchdown parlays, in the order they are asked
+    (gameparlays.research_scorers); "" for one that passes them all, or that we have no read on."""
+    from . import gameparlays as G
+    from .matchpicks import RED_ZONE_CHANCES
+    if not read:
+        return ""
+    if read.get("read") == "avoid":
+        return "Our matchup scan says to avoid this one."
+    got = G.research(leg, read, game, sport)
+    if not got:
+        return ""
+    if not got["red_zone"]:
+        rz, bar = (read.get("td") or {}).get("rz_chances"), min(RED_ZONE_CHANCES)
+        rz = leg.get("rz_chances") if rz is None else rz
+        return "" if rz is None else (f"About {float(rz):.1f} chances in the red zone expected. Our touchdown parlays ask for "
+                                      f"{bar:g}.")
+    if got["score"] < G.RESEARCH_MIN:
+        # The one thing against him, where there is one: a side that trails, a strong defence at his position.
+        pts = got["points"]
+        against = next((x for x in got["head"] if pts.get("script", 0) < 0 and "underdog" in x), "") \
+            or next((x for x in got["head"] if not pts.get("defense") and "defense ranks" in x), "")
+        return (f"{got['score']} of {G.RESEARCH_MAX} points on our touchdown checks, and a parlay asks for {G.RESEARCH_MIN}."
+                + (f" {_stop(against[:1].upper() + against[1:])}" if against else ""))
+    floor = G.SCORER_FLOOR.get(sport, 0.25)
+    if float(leg.get("p") or 0.0) < floor:
+        return f"A longer shot by our own number. Our touchdown parlays start at {_pc(floor)} in 100."
+    least = min((int(l["research"]) for l in used if l.get("research") is not None), default=None)
+    return (f"{got['score']} of {G.RESEARCH_MAX} points on our touchdown checks, and every scorer we used has more."
+            if least is not None and got["score"] < least else "")
+
+
+def scorers(board: dict, sport: str, game: dict, x: dict, told=(), now=None) -> list:
+    """The likely scorers this game's touchdown parlays leave off and why, the books' likeliest first. Football only:
+    hockey's goal scorers are taken by their chance alone. ``told``: the men who have a line already."""
+    from . import gameparlays as G
+    from .gameresults import bet_of, norm
+    from .gamereport import _odds_word
+    used = [l for t in x.get("scorers") or [] if isinstance(t, dict) for l in t.get("legs") or [] if isinstance(l, dict)]
+    if sport not in G.RESEARCH_SPORTS or not used:
+        return []
+    asks = [n for n in (_needs(l.get("odds")) for l in used) if n]
+    seen, reads = set(told) | {norm(str(l.get("player") or "")) for l in used}, G.reads_by_player(board)
+    mine = {k: [r for r in board.get(k) or [] if isinstance(r, dict) and G._game_of(r, [game])]      # (this game's rows alone:
+            for k in ("td_field", "longshot_watch", "most_likely", "recommendations")}               #  a Saturday has 60 games)
+    legs = [(l, _needs(l.get("odds"))) for l in G.scorer_legs(dict(board, **mine), sport, now, floor=0.0)]
+    out = []
+    for leg, need in sorted(legs, key=lambda v: (-(v[1] or 0.0), str(v[0].get("player")))):
+        if len(out) == SCORERS or not asks or not need or need <= min(asks):
+            break
+        man = norm(str(leg.get("player") or ""))
+        why = "" if man in seen else scorer_reason(leg, reads.get((G._key(leg.get("player")), leg.get("team") or "")), game, sport,
+                                                   used)
+        if not why:
+            continue
+        seen.add(man)
+        out.append({"player": str(leg.get("player") or ""), "team": str(leg.get("team") or ""), "pos": str(leg.get("position") or ""),
+                    "headshot": str(leg.get("headshot") or ""), "title": G.pick_words(leg),
+                    "price": " ".join(w for w in (str(leg.get("book") or ""), _odds_word(leg.get("odds"))) if w), "label": "Left off",
+                    "why": f"{why} We say {_pc(leg['p'])} in 100, and the price needs {_pc(need)}.", "off": bet_of(leg)})
+    return out
+
+
 def items(board: dict, sport: str, game: dict, seated=(), now=None) -> list:
     """The section's lines, who stands in first; ``seated`` names the men on the report's card. [] with none, for a game
     without a parlay, before its parlays have posted, or once it is under way."""
@@ -188,7 +265,7 @@ def items(board: dict, sport: str, game: dict, seated=(), now=None) -> list:
     taken = {norm(str(n or "")) for n in seated} | {norm(str(l.get("player") or "")) for legs in tickets for l in legs}
     rows = {k: r for k, r in rows_of(board, game).items() if k[0] and k[0] not in taken} if tickets else {}
     if not rows:
-        return []
+        return scorers(board, sport, game, x, (), now)
     each: dict = {}
     G._picks_census(board, sport, game, list(rows.values()), now=now, each=each)
     legs = {G._pick_key(l): l for l in G._board_legs(board, sport, now) if G._game_of(l, [game])}
@@ -244,7 +321,7 @@ def items(board: dict, sport: str, game: dict, seated=(), now=None) -> list:
         men.add(k[0])
         told[fate] = told.get(fate, 0) + 1
         left.append(line(r, "Left off", why))
-    return out + left
+    return out + left + scorers(board, sport, game, x, men, now)
 
 
 NOTE = "These are not picks: none of them is on this report's parlays or counts in its record."
