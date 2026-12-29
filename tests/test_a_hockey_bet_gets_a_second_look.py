@@ -100,6 +100,17 @@ def test_it_reads_the_box_and_the_shots_of_the_days_before_only():
     assert _look(conn, "2026-11-10")["men"] == early["men"] and early["men"], early
 
 
+def test_a_try_the_other_club_blocked_is_still_his():
+    """The league files a blocked try under the club that blocked it: read by club alone, a man lost a quarter of his."""
+    conn = _history()
+    day, base = START.isoformat(), {"game_id": 2026020000, "date": START.isoformat(), "season": 2026, "shooter": "Plain Man",
+                                    "is_goal": 0, "dist": 20., "angle": 0., "empty_net": 0, "strength": "EV", "kind": "block"}
+    db.upsert_nhl_shots(conn, [dict(base, event_id=901, team="NYR", opponent="BOS"), dict(base, event_id=902, team="NYR", opponent="BOS"),
+                               dict(base, event_id=903, team="BOS", opponent="NYR")])       # the last by his own team-mate
+    man = SL.shot_days(conn, 2026)[day, "plain man", "BOS"]
+    assert man["tries"] == 6.0 and abs(man["xg"] - 3 * SL.XG[7, 0, 0]) < 1e-6, man
+
+
 def test_the_power_play_the_shots_and_the_goalie_move_the_number():
     look = _look(_history(), "2026-12-01")
     a, b = look["men"]["power man"], look["men"]["plain man"]

@@ -336,17 +336,25 @@ def _xg_sql() -> str:
 
 def shot_days(conn, season: int, before: str = "") -> dict:
     """{(day, a man, club): {"tries", "xg", "pp"}} of one season's stored shots: every try at the net, what his unblocked
-    ones were worth from where they were taken, and his points on the power play. {"games"} counts the (day, club)s."""
+    ones were worth from where they were taken, and his points on the power play. {"games"} counts the (day, club)s.
+
+    A BLOCKED TRY IS STORED UNDER THE CLUB THAT BLOCKED IT, the way the league files it (16,957 of this season's 18,500; a
+    team-mate's block is under the shooter's own), so it is counted for its shooter on either side of the game."""
     where, args = "season=?", [int(season)]
     if before:
         where, args = where + " AND date<?", args + [str(before)[:10]]
     out: dict = {"games": set()}
-    q = (f"SELECT date, shooter, team, COUNT(*), SUM(CASE WHEN kind IN ('goal','sog','miss') AND "
-         f"COALESCE(empty_net,0)=0 THEN {_xg_sql()} ELSE 0 END) FROM nhl_shots WHERE {where} GROUP BY date, shooter, team")
-    for day, who, team, n, xg in conn.execute(q, args):
+    q = (f"SELECT date, shooter, team, opponent, COUNT(*), SUM(CASE WHEN kind='block' THEN 1 ELSE 0 END), "
+         f"SUM(CASE WHEN kind IN ('goal','sog','miss') AND COALESCE(empty_net,0)=0 THEN {_xg_sql()} ELSE 0 END) "
+         f"FROM nhl_shots WHERE {where} GROUP BY date, shooter, team, opponent")
+    for day, who, team, opp, n, blocked, xg in conn.execute(q, args):
         out["games"].add((str(day)[:10], team))
         if who:
-            out[str(day)[:10], _name(who), team] = {"tries": float(n), "xg": float(xg or 0.), "pp": 0.}
+            for club, more in ((team, n), (opp, blocked)):
+                if club and more:
+                    m = out.setdefault((str(day)[:10], _name(who), club), {"tries": 0., "xg": 0., "pp": 0.})
+                    m["tries"] += float(more)
+                    m["xg"] += float(xg or 0.) if club == team else 0.
     q = (f"SELECT date, team, shooter, assist1, assist2 FROM nhl_shots WHERE {where} AND is_goal=1 AND strength='PP' "
          "AND COALESCE(empty_net,0)=0")
     for day, team, *who in conn.execute(q, args):
