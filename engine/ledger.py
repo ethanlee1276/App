@@ -8281,7 +8281,11 @@ def process_grade(b) -> str | None:
     beat the close was a good bet that didn't land. Judging bets by result
     alone is how people talk themselves into bad process — this column is
     the antidote. None when no closing line is known."""
-    clv = _bet_clv(b)
+    return _clv_grade(_bet_clv(b))
+
+
+def _clv_grade(clv: float | None) -> str | None:
+    """`process_grade` of a bet whose closing-line value (`_bet_clv`) is already worked out."""
     if clv is None:
         return None
     if clv > 0:
@@ -8921,6 +8925,13 @@ def record_split(conn, split: str, sport: str | None = None, market: str | tuple
             "buckets": out}
 
 
+#: The columns `performance` and what it calls read, and no others: it runs about ninety times an export, over up to
+#: every settled bet, and SQLite hands back each column of each row it is asked for (59 of them for a bet).
+PERFORMANCE_COLUMNS = (
+    "id", "date", "status", "side", "line", "odds", "book", "grade", "market", "category", "hit_prob", "stake_units",
+    "pnl_units", "pnl_dollars", "closing_line", "closing_odds", "closing_fair", "fair_consensus")
+
+
 def performance(conn, sport: str | None = None,
                 category: str | tuple[str, ...] = BOOK,
                 since: str | None = None,
@@ -8935,7 +8946,10 @@ def performance(conn, sport: str | None = None,
     # have won a unit on. They're reported separately as ``unstaked``.
     cats = (category,) if isinstance(category, str) else tuple(category)
     books, bargs = books_sql(cats)
-    q = (f"SELECT * FROM bets WHERE status IN ('won','lost','push') "
+    # A journal from before one of the columns is read as it was: without it.
+    have = {r[1] for r in conn.execute("PRAGMA table_info(bets)")}
+    cols = ", ".join(c for c in PERFORMANCE_COLUMNS if c in have)
+    q = (f"SELECT {cols} FROM bets WHERE status IN ('won','lost','push') "
          f"AND {books} AND stake_units > 0")
     args: list = list(bargs)
     if sport:
@@ -8997,7 +9011,10 @@ def performance(conn, sport: str | None = None,
     staked_u = sum(b["stake_units"] for b in bets if b["status"] != "push")
     net_u = sum(b["pnl_units"] or 0 for b in bets)
     net_d = sum(b["pnl_dollars"] or 0 for b in bets)
-    clvs = [c for c in (_bet_clv(b) for b in bets) if c is not None]
+    # EACH BET'S CLV, WORKED OUT ONCE (29 December 2026): the average, the process record and the five splits below
+    # each worked it out again for every bet, seven times over.
+    each_clv = [_bet_clv(b) for b in bets]
+    clvs = [c for c in each_clv if c is not None]
     pclvs = [c for c in (_bet_price_clv(b) for b in bets) if c is not None]
     mclvs = [c for c in (_bet_clv_matched(b) for b in bets) if c is not None]
     # Process record: of the bets where we know the close, how many were
@@ -9005,8 +9022,8 @@ def performance(conn, sport: str | None = None,
     # (wins that got lucky, losses that were still good bets).
     process = {"good": 0, "flat": 0, "bad": 0,
                "lucky_wins": 0, "unlucky_losses": 0}
-    for b in bets:
-        g = process_grade(b)
+    for b, clv in zip(bets, each_clv):
+        g = _clv_grade(clv)
         if g is None:
             continue
         process[g] += 1
@@ -9050,13 +9067,12 @@ def performance(conn, sport: str | None = None,
     def bucket(field):
         out: dict[str, dict] = {}
         clv_lists: dict[str, list] = {}
-        for b in bets:
+        for b, c in zip(bets, each_clv):
             k = (field(b) if callable(field) else b[field]) or "?"
             d = out.setdefault(k, {"w": 0, "l": 0, "net_u": 0.0})
             if b["status"] == "won": d["w"] += 1
             elif b["status"] == "lost": d["l"] += 1
             d["net_u"] += b["pnl_units"] or 0
-            c = _bet_clv(b)
             if c is not None:
                 clv_lists.setdefault(k, []).append(c)
         # CLV per bucket — the spec's "which module is actually earning"
