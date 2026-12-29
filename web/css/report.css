@@ -245,8 +245,14 @@
 .gr-parlay-face { flex: none; display: inline-flex; }
 /* A ticket's backups and caveats are its small print, not the report's prose (.gr-list is the report's size). */
 .gr-parlay .gr-list { margin: 2px 0 0; gap: 4px; font-size: .88em; }
-.gr-parlay-legs { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
-.gr-parlay-legs > li { cursor: pointer; }
+.gr-parlay-legs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.gr-parlay-legs > li { position: relative; display: grid; align-content: center; min-height: 44px; padding-left: 54px; cursor: pointer; }
+.gr-parlay-legs > li.bare { min-height: 0; padding-left: 0; }
+/* The face stands at the leg's left in the ring that fills to its chance, its words beside it (js/report.js face). */
+.gr-parlay-legs .gr-parlay-face { position: absolute; left: 0; top: 0; width: 44px; height: 44px; place-items: center; display: grid; }
+.gr-ring { position: absolute; inset: 0; transform: rotate(-90deg); fill: none; stroke-width: 3; stroke-linecap: round;
+  stroke: color-mix(in oklab, var(--text) 12%, transparent); }
+.gr-ring circle + circle { stroke: var(--good); }
 .gr-parlay-pick { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
 .gr-parlay-px { font-size: .86em; color: var(--text-mute); font-variant-numeric: tabular-nums; }
 /* A posted leg at the book's price now: the price it posted at beside it; a number the books moved off, under it. */

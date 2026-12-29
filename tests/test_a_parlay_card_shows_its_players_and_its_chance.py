@@ -27,8 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
-#: One leg's picture, the most it may weigh in the page's markup (measured 28 December 2026: 1,013 characters with a face and a
-#: mark, where the drawn helmet the reports use is 2,500 before its photo).
+#: One leg's picture, the most it may weigh in the page's markup (measured 29 December 2026 on this page's 17 legs: 626 to 905
+#: characters, 909 with a real photo's address, where the drawn helmet the reports use is 1,626, and 2,116 with its photo).
 PICTURE_MAX = 1300
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
 
