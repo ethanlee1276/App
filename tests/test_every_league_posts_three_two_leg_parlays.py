@@ -193,9 +193,10 @@ def test_every_page_draws_them_beside_the_others():
     for name in ("more", "account"):
         copy = (ROOT / "web" / "js" / f"{name}.js").read_text(encoding="utf-8")
         assert "in basketball, three two-leg" not in copy, name
-    # One of each since 28 December 2026 (engine/parlayplan), and the list of everything we do says so.
+    # Three of each on every report again since 29 December 2026 (the owner), and the list of everything we do says so.
     more = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
-    assert "one of three legs, one of two and, in football and hockey, one touchdown or goal-scorer pair" in more
+    assert "three of two legs, three of three and, in football and hockey, touchdown or goal-scorer parlays too" in more
+    assert "one of three legs, one of two" not in more
     assert "three-leg parlays, three two-leg" not in more and "three touchdown or goal-scorer pairs" not in more
 
 

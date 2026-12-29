@@ -314,8 +314,14 @@ function pdPageHTML(top, rec, walled) {
     .sort((a, b) => rank(a) - rank(b) || PD_ORDER.indexOf(a) - PD_ORDER.indexOf(b));
   const all = (rec || {}).potd, days = (rec || {}).potd_days || {};
   const head = pdTally(all);
-  const lede = `<p class="pd-lede">One bet a day per league — priced against a sharp book’s fair, never our model alone —
-    and every one of them graded on the Record, the misses with the wins.${
+  // WHOSE NUMBER IT IS (29 December 2026). The line said "priced against a sharp book’s fair, never our model alone" for
+  // thirteen days after the pick became the likeliest row on each league's own board (engine/likelypotd, 16 December).
+  const byPrice = shown.filter((s) => pdIsBet(leagues[s]) && leagues[s].source !== "likely"
+    && (leagues[s].pick || {}).source !== "likely");
+  const lede = `<p class="pd-lede">One bet a day per league: the pick on its board we think is likeliest to hit, at −200 to
+    +120, by our own numbers. Every one of them is graded on the Record, the misses with the wins.${
+    byPrice.length ? ` Today’s ${escapeHtml(byPrice.map(pdName).join(" and "))} ${byPrice.length > 1 ? "picks are" : "pick is"}
+    chosen by the price instead: the one furthest off a sharp book’s.` : ""}${
     head ? ` <b>So far: ${head}</b>${all.open ? ` (${all.open} riding)` : ""}.` : ""}${
     days.slates ? ` It named a pick on ${days.picked} of the last ${plural(days.slates, "slate day")}; the rest it sat out.` : ""}</p>`;
   const ctx = { rec, locked, walled, topSport };

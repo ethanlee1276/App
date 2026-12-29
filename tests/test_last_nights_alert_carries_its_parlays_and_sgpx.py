@@ -109,8 +109,8 @@ def test_the_alert_puts_the_nights_parlays_and_sgpx_under_the_picks_line():
     try:
         (m,) = _due(web)
         assert m["title"] == "Last night: 30–19, +0.9u", m["title"]
-        assert m["body"] == ("Game parlays 31–90, +24.6u · SGPX 10–32, −14.1u. Every bet graded at the price we "
-                             "took it."), m["body"]
+        assert m["body"] == ("Game parlays 31–90, +24.6u · SGPX 10–32, −14.1u. Picks at the price we took, "
+                             "parlays at the price we said to take."), m["body"]
         assert "Secret Player" not in json.dumps(m), "a pick's name never reaches a lock screen"
     finally:
         _done(web)

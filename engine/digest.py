@@ -462,17 +462,16 @@ def nightly(web: Path = WEB, token: str = "") -> dict | None:
     subject = f"Last night: {line}, {sign}{net}u"
     # …and the night's game parlays and SGPX tickets, off the Record (night_parts)
     parts = parts_words(night_parts(rec["date"], web))
+    # A parlay has no closing price to be graded against, and its price is the one we said to take (29 December 2026).
+    ours = ("Every pick is journaled at the price it was published at and graded against the close as well as the result; "
+            "every parlay at the price we said to take, not a book's quote. The ones that lost are in it."
+            if parts else "Every one of those is journaled at the price it was published at and graded against the close "
+            "as well as the result, including the ones that lost.")
     text = (f"{line}, {sign}{net}u.\n"
-            + (f"{parts}.\n" if parts else "") + "\n"
-            "Every one of those is journaled at the price it was published "
-            "at, graded against the close as well as the result — including "
-            f"the ones that lost.\n\n{SITE}/record\n")
+            + (f"{parts}.\n" if parts else "") + f"\n{ours}\n\n{SITE}/record\n")
     body = (f'<p style="font-size:22px"><b>{_esc(line)}</b> '
             f'<b>{_esc(sign + str(net))}u</b></p>'
-            + (f"<p><b>{_esc(parts)}</b></p>" if parts else "") +
-            "<p>Every one of those is journaled at the price it was published "
-            "at and graded against the close as well as the result — "
-            "including the ones that lost.</p>"
+            + (f"<p><b>{_esc(parts)}</b></p>" if parts else "") + f"<p>{_esc(ours)}</p>"
             f'<p><a href="{SITE}/record">The whole record →</a></p>')
     return _wrap(subject, text, body, token)
 

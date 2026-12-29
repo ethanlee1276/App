@@ -382,7 +382,9 @@ def due(state: dict, web: Path = WEB, today: _dt.date | None = None) -> list[dic
             parts = digest.parts_words(digest.night_parts(night["date"], web))
             out.append({"id": key, "kind": "settled", "league": "",
                         "title": f"Last night: {night['w']}–{night['l']}{push}, {'+' if u >= 0 else '−'}{abs(u):.1f}u",
-                        "body": (f"{parts}. Every bet graded at the price we took it." if parts
+                        # A pick is graded at a book's price; a parlay at the price we said to take (parlayledger), so
+                        # the line says both (29 December 2026: it said "every bet … at the price we took it").
+                        "body": (f"{parts}. Picks at the price we took, parlays at the price we said to take." if parts
                                  else "Every pick graded at the price we took it. The record is free to read."),
                         "url": "/#record"})
     pick = potd_due(sent, web, today)
