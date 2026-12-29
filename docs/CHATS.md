@@ -54,6 +54,49 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 17:20 UTC · The main chat · Most Likely says what each price needs and what kind of game each pick wants; hockey, college and baseball reports know more; a second reading's corrections
+
+The owner's word of this morning, for every league: "dive deeper with agents on the game reports ... on the most likely page". Four
+builders and four checkers, and an independent second reading of the two parts that went live at 15:00. 75 commits. **No switch in
+it is on that changes which picks or parlays post.**
+
+**What a user sees**
+- **Most Likely, every card:** who he plays and when, what the price needs beside our chance (a mark on the ring, "needs 65%"), his
+  last ten games as bars with tonight's number across them, and the league's Pick of the Day wears its name. The first pick starts
+  135 px higher on a phone, and an upright iPad's cards are about 40% shorter. A Pick of the Day whose price has moved says the
+  price it was posted at, the one the record counts.
+- **"How each pick holds up" is on three more pages.** On Most Likely, a game with two or more picks folds to one row that names the
+  danger they share; "By kind of game", at the top, goes there. A game's page has the same grid, and a pick's own page a bar for
+  each kind of game. They stand where a rule of thumb stood ("the game that cashes one is the game that sinks the other").
+- **What a game's script does, in the NFL's and in college's own numbers.** A big favorite's backs run for about 6% more than usual
+  and a big underdog's about 5% less (college: 9% more, 13% less), and nobody gains more in the air because his team is expected to
+  lose big. A college game was called high-scoring from 47 points, where the middle college game is 53.5: now from 56. A pick no
+  longer names the script as a reason when the script says nothing about that kind of bet.
+- **A safer version of a parlay** says the least price to take it at, shows today's payout, says so when one of its numbers has gone,
+  and is not shown once a man on the parlay is ruled out. For an NFL back it can use easier carries lines (18 or more).
+- **Hockey reports:** a goalie is "confirmed" only when his club has said so (on 28 December 11 of our 14 were only probable), the
+  second night of a back-to-back names the other goalie, each side's first power play is listed, and from late March what each club
+  still plays for.
+- **College football reports:** a bowl's names the season's leaders no sportsbook has a price on, who most likely sit out (28 of 31
+  so named did not play), and a playoff game's says the starters play. The grid reads college's own six seasons. Playoff games from
+  1 January are read as this season's: they would have been given next season's empty tables.
+- **Baseball, ready for spring:** the grid, what the last week and the playoffs do to a bet, a starter's outs followed on the Live
+  tab, and finished games filed from a box score read after the last out.
+
+**Corrections to the 15:10 entry below**
+- "for about the same money" was too kind to the safer versions. Both kinds lost money on those 2,218, and the easier prices were
+  worked out, not quoted. A second count has the safer kind landing 48 to 52 in 100 where ours landed 34 to 36, and losing somewhat
+  more at worked-out prices everywhere but the NBA (and college basketball, on too few). The journal keeps their real prices now;
+  those will say.
+- "(45% in all)" is 42%: a favorite's back beats his usual rushing yards in 42% of all games, and in 61% of those won by 15 or more.
+
+**Built and switched off, for the owner to decide on** (what each would have done is in its own file's note): `QB_NBA_LOOK_LIKELY`
+(the NBA box-score check for Most Likely), `QB_NHL_LOOK`, `QB_NHL_LIKELY_LOOK`, `QB_NHL_LONG_PRICE`, `QB_NFL_LOOK`,
+`QB_NFL_LIKELY_PRICE`, `QB_CFB_TD_PRICE`, `QB_CBB_LOOK`, `QB_MLB_MIXED_BATS`. `QB_CBB_AVAIL` waits for a line in launch.py.
+
+**For the owner to run:** nothing. When the web server's settings are next installed, js/likelytop.js and css/likelytop.css are on
+the list with motion and emptyart (the site works without).
+
 ### 2026-12-29, 15:10 UTC · The main chat · how each pick holds up in each kind of game; a safer version beside a parlay; wider NBA parlays; the NFL's last weeks
 
 The owner, with the research behind a Lions parlay that hit: "Our game reports is not doing stuff like that ... use this example
