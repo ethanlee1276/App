@@ -183,12 +183,18 @@ function mvHush() {
 
 function mvStart() {
   if (typeof Element === "undefined" || typeof Element.prototype.animate !== "function") return;
+  let mine = false;                                                // a tap on a strip, being answered now
   const onTap = (e) => {
     const tab = e.target && e.target.closest ? e.target.closest("button, a") : null;
-    if (!tab || mvStill()) return;
+    // What the page presses while it answers that tap is not the reader's: a league on Players presses the league bar
+    // too, and the marker belongs to the row under the finger.
+    if (mine || !tab || mvStill()) return;
     const s = tab.parentElement ? mvNote(tab) : null;
     mvAsk();
-    if (s) mvFollow(s);
+    if (!s) return;
+    mine = true;
+    setTimeout(() => { mine = false; }, 0);
+    mvFollow(s);
   };
   document.addEventListener("click", onTap, true);
   document.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") onTap(e); }, true);

@@ -78,6 +78,14 @@ TWICE = """async ([one, two]) => {
   await new Promise((r) => setTimeout(r, 60));
   return { most, made, path, left: document.querySelectorAll('.mv-mark, .mv-row, .mv-held').length };
 }"""
+#: Taps a tab: the row its marker went along.
+ROW = """async (sel) => {
+  document.querySelector(sel).click();
+  let row = null;
+  for (let i = 0; i < 40; i++) { await new Promise(requestAnimationFrame); const m = document.querySelector('.mv-mark'); if (m && row == null) row = m.parentElement.id || m.parentElement.className; }
+  await new Promise((r) => setTimeout(r, 60));
+  return { row, left: document.querySelectorAll('.mv-mark, .mv-row, .mv-held').length };
+}"""
 #: The rings filling at this moment, by their place on the page.
 RINGS = "() => [...document.querySelectorAll('.view.active .bp-ring > circle + circle')].flatMap((e, i) => e.getAnimations().length ? [i] : [])"
 
@@ -177,6 +185,12 @@ def test_the_marker_glides_from_the_old_choice_to_the_new():
             assert got["before"] is not None and got["cut"] is None, got
             assert got["after"] is not None and got["after"] >= got["before"], ("the strip was drawn again and the marker did not carry on", got)
             assert got["left"] == 0, got
+            # A league tapped on Players presses the league bar at the top as well: the marker is the tapped row's.
+            page.evaluate("location.hash = '#players'")
+            page.wait_for_function("() => document.querySelectorAll('.view.active .scope-chip').length > 1", timeout=9000)
+            page.wait_for_timeout(300)
+            got = page.evaluate(ROW, '.view.active .scope-chip[data-scope="cfb"]')
+            assert got == {"row": "search-scope", "left": 0}, got
             assert not page.errors, page.errors
         finally:
             browser.close()
