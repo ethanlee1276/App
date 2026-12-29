@@ -37,7 +37,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-APP = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+APP = "".join(open(os.path.join(ROOT, "web", "js", f), encoding="utf-8").read() for f in ("app.js", "fantasy.js"))
 
 
 def _fn(name):

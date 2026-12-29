@@ -32,7 +32,8 @@ sys.path.insert(0, str(ROOT))
 from engine import fantasy_season as S                           # noqa: E402
 
 WEEK_JS = (ROOT / "web" / "js" / "fantasyweek.js").read_text(encoding="utf-8")
-APP_JS = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+APP_JS = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8") + \
+    (ROOT / "web" / "js" / "fantasy.js").read_text(encoding="utf-8")
 CSS = (ROOT / "web" / "css" / "fantasy.css").read_text(encoding="utf-8")
 
 FOUR = {1: {"wins": 5, "losses": 3, "pf": 900.0}, 2: {"wins": 4, "losses": 4, "pf": 880.0},

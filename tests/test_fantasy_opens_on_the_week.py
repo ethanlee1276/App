@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 WEEK = (WEB / "js" / "fantasyweek.js").read_text(encoding="utf-8")
-APP = (WEB / "js" / "app.js").read_text(encoding="utf-8")
+APP = "".join((WEB / "js" / f).read_text(encoding="utf-8") for f in ("app.js", "fantasy.js"))
 CSS = (WEB / "css" / "fantasy.css").read_text(encoding="utf-8")
 #: Thursday noon, Eastern: one game on Thursday night, one on Sunday, one played on Wednesday.
 NOW = "2026-12-24T17:00:00Z"

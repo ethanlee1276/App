@@ -179,7 +179,7 @@ def test_the_starters_and_the_total_are_untouched_by_all_of_this():
 
 # ------------------------------------------- and the three states, drawn
 
-_APP = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+_APP = open(os.path.join(ROOT, "web", "js", "fantasy.js"), encoding="utf-8").read()
 
 
 def _fn(name):

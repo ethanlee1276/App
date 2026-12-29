@@ -117,6 +117,17 @@ def test_zenos_receipts_say_their_size():
     assert "height: auto" in css[i:css.index("}", i)], "the size is a shape to hold, not a height"
 
 
+def test_the_league_desk_comes_with_the_pages_that_draw_it():
+    """29 December 2026: 600 lines (5 KB on the wire of every visit) that only Fantasy and a Yahoo league on Account
+    draw. app.js keeps the door, which fetches the room; the room has every part once."""
+    app, room = ((ROOT / "web" / "js" / f).read_text(encoding="utf-8") for f in ("app.js", "fantasy.js"))
+    assert ('function renderLeagueDesk(...a) { return roomCall(renderLeagueDesk, "renderLeagueDesk", "js/fantasy.js", '
+            '"css/fantasy.css", a); }') in app
+    for name in ("ffH2HHTML", "ffLineupHTML", "ffTradesHTML", "ffStandingsHTML", "ffTeamsHTML", "ffRosterCalendarHTML", "paintMyCalendar"):
+        assert f"function {name}(" not in app and room.count(f"\nfunction {name}(") == 1, name
+    assert room.count("\nasync function renderLeagueDesk(") == 1
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for t in tests:

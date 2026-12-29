@@ -34,7 +34,8 @@ from engine import fantasy_live as FL                            # noqa: E402
 from engine import fantasyweek as FW                             # noqa: E402
 
 WEEK_JS = (ROOT / "web" / "js" / "fantasyweek.js").read_text(encoding="utf-8")
-APP_JS = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+APP_JS = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8") + \
+    (ROOT / "web" / "js" / "fantasy.js").read_text(encoding="utf-8")
 DETAIL = (ROOT / "web" / "js" / "detail.js").read_text(encoding="utf-8")
 SERVER = (ROOT / "server.py").read_text(encoding="utf-8")
 CSS = (ROOT / "web" / "css" / "fantasy.css").read_text(encoding="utf-8")

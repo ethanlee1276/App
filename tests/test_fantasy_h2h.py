@@ -278,7 +278,7 @@ def test_the_desk_asks_the_league_which_week_it_is():
 
 
 def test_the_panel_repeats_the_two_assumptions_rather_than_hiding_them():
-    app = _read("web", "js", "app.js")
+    app = _read("web", "js", "fantasy.js")
     i = app.index("function ffH2HHTML(")
     body = app[i:app.index("\nfunction ffStandingsHTML(", i)]
     assert "normally" in body and "independent" in body, \

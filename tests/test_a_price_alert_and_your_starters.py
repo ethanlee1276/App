@@ -1,6 +1,6 @@
 """A price alert from Ask, and your starters on tonight's board (engine/alerts
 the "price" shape; engine/feed's events carry the market; web/js/ask.js the
-price card's Price alert; app.js ffStartersBoardHTML on the league desk).
+price card's Price alert; fantasy.js ffStartersBoardHTML on the league desk).
 
 Ethan, 2026-10-27: "make sure you do all the idea and inventions ... and
 make sure its al pushed to the site." The last two of docs/IDEAS.md's
@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 from engine import feed as F                                   # noqa: E402
 
 ASK_JS = (ROOT / "web" / "js" / "ask.js").read_text(encoding="utf-8")
-APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8") + (ROOT / "web" / "js" / "fantasy.js").read_text(encoding="utf-8")
 ASK_CSS = (ROOT / "web" / "css" / "ask.css").read_text(encoding="utf-8")
 
 

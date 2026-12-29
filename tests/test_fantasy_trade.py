@@ -215,7 +215,7 @@ def test_an_ungraded_proposal_is_not_counted_as_a_rejection():
 def test_the_page_shows_their_gain_beside_ours():
     """A trade panel that only shows what YOU gain is a wishlist. The
     other side's number is the one that decides whether it gets sent."""
-    app = open(os.path.join(ROOT, "web", "js", "app.js"),
+    app = open(os.path.join(ROOT, "web", "js", "fantasy.js"),
                encoding="utf-8").read()
     i = app.index("function ffTradesHTML(")
     body = app[i:app.index("\n}", i)]
@@ -224,7 +224,7 @@ def test_the_page_shows_their_gain_beside_ours():
 
 
 def test_the_page_prints_no_acceptance_percentage():
-    app = open(os.path.join(ROOT, "web", "js", "app.js"),
+    app = open(os.path.join(ROOT, "web", "js", "fantasy.js"),
                encoding="utf-8").read()
     i = app.index("function ffTradesHTML(")
     body = app[i:app.index("\n}", i)]
@@ -235,7 +235,7 @@ def test_the_page_prints_no_acceptance_percentage():
 
 def test_the_page_can_log_a_proposal():
     """The step that makes the refused half answerable later."""
-    app = open(os.path.join(ROOT, "web", "js", "app.js"),
+    app = open(os.path.join(ROOT, "web", "js", "fantasy.js"),
                encoding="utf-8").read()
     assert "ff_trade_log" in app
     i = app.index("function ffLogTrade(")
