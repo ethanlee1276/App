@@ -24,6 +24,9 @@ loses about one in nine more than a week of the season, and a playoff game fewer
 HOW TO KNOW. The sportsbooks take a man down, or never put him up. In this season's bowls, on teams with prices up (four
 men or more on every one of them): of 31 such leaders no book had a price on, 28 did not play; of 151 with a price, 12 did
 not. A price at any time of the game's day counted, so a morning's read names men a book may still put up: "so far".
+CORRECTED the same evening: the prices counted were those of settled bets, and a bet on a man who does not play is voided
+and leaves none, so about four of the 28 probably did have a price. 24 of 27 is the fair count. Both are nine in ten, and
+nine in ten is what the report says.
 
 WHAT IT DOES. It says so in the report, and moves nothing. The men behind them are NOT raised: the books have raised
 them already, and too far. This season's bowl overs on a man behind a missing leader at his position hit 6 of 20 (57.7%
@@ -37,9 +40,10 @@ from __future__ import annotations
 MIN_TEAM_GAMES, MIN_GAMES, LAST, OF_LAST = 8, 5, 4, 3
 #: A team's prices are up once this many of its men have one: the fewest on any team the 28 of 31 came from.
 MIN_PRICED = 4
-#: What the study counted, said in the report.
-UNPRICED = (28, 31)
-PRICED = (139, 151)
+#: What the study counted (the men with no price: 24 of 27 on the fair count, 28 of 31 on the first), said in the report.
+UNPRICED = "about nine in ten"
+#: …and the men with one, who did (139 of 151, or 139 of 155 with those four put where they belong).
+PRICED = "about nine in ten"
 PLAY = {"bowl": 77, "playoff": 93, "week": 88}
 #: Where the build leaves the reads for the report: a working key, never published (engine/gate drops an underscore key).
 KEY = "_bowl_reads"
@@ -144,11 +148,11 @@ def say(r: dict) -> list:
                 "and who the sportsbooks leave off is the best sign of who sits"]
     if not r["unpriced"]:
         return [f"The sportsbooks have a price on every one of the season's leaders not already listed out. In this "
-                f"season's bowls {PRICED[0]} of {PRICED[1]} men like that played"] if r["playing"] else []
+                f"season's bowls {PRICED} men like that played"] if r["playing"] else []
     one = len(r["unpriced"]) == 1
     return [f"Most likely not playing: {_names(r['unpriced'])}. No sportsbook we read has a price on "
             f"{'him' if one else 'them'} so far, with prices up on {r['priced_men']} of the team's players. In this "
-            f"season's bowls {UNPRICED[0]} of {UNPRICED[1]} leaders left off like that did not play"]
+            f"season's bowls {UNPRICED} leaders left off like that did not play"]
 
 
 def short(r: dict, team: str) -> str:

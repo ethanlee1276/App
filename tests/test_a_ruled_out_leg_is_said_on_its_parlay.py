@@ -205,7 +205,10 @@ def _board_and_watch():
     return B, board, now, said, watch, out
 
 
-CARDS = """(sel) => [...document.querySelectorAll(sel)].map((c) => ({ his: / Nabers/.test(c.textContent) && !/Late /.test(c.textContent),
+#: ``his`` = he is one of its legs; ``sub`` = its words name him as the man to put in.
+CARDS = """(sel) => [...document.querySelectorAll(sel)].map((c) => ({ his: [...c.querySelectorAll('.bp-legs .bp-leg-what')]
+    .some((x) => / Nabers/.test(x.textContent) && !/Late /.test(x.textContent)),
+  sub: /put in Malik Nabers/.test(c.textContent) && !/Late /.test(c.textContent),
   bet: !!c.querySelector('.betit'), out: !!c.querySelector('.bp-out'),
   news: [...c.querySelectorAll('.bp-leg-news')].map((x) => x.textContent) }))"""
 
@@ -221,6 +224,7 @@ def test_the_parlays_page_left_open_says_it_and_puts_them_last():
         for k, cards in before.items():
             assert sum(c["his"] for c in cards) >= 2 and all(c["bet"] and not c["out"] and not c["news"] for c in cards), (k, cards)
         assert not all(c["his"] for c in before["all"][-2:]), "the order says nothing yet"
+        assert any(c["sub"] for c in before["games"]), "somebody's parlay has him as the man to put in"
         said["ups"] = [out]
         B._run(page, 130)                                             # the watch is read again two minutes on…
         # …and drawn when it lands: the page's clock runs 60 times as fast as the box, so on a busy one that is minutes on.
@@ -232,6 +236,7 @@ def test_the_parlays_page_left_open_says_it_and_puts_them_last():
             assert all(c["out"] and not c["bet"] and c["news"] == ["Ruled out (ankle) · seen 12:15 AM"] for c in his), (k, his)
             assert all(c["bet"] and not c["out"] and not c["news"] for c in cards if not c["his"]), (k, cards)
             assert cards[-len(his):] == his, (k, "under the others", [c["his"] for c in cards])
+            assert not any(c["sub"] for c in cards), (k, "a man who is out is nobody's stand-in", cards)
         # Cleared again: it is a bet once more.
         said["ups"] = [dict(out, to="Active", at=_iso(now + dt.timedelta(seconds=140))), out]
         B._run(page, 130)
