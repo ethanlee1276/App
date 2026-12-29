@@ -155,6 +155,7 @@
     "engine/simrecord.py",
     "engine/simrinkboard.py",
     "engine/sliplive.py",
+    "engine/sources/espnplays.py",
     "engine/sources/nflverse.py",
     "engine/teammates.py",
     "livescore_build.py",
@@ -163,6 +164,7 @@
     "tests/test_the_refit_resumes_inside_a_sport.py",
     "tests/test_the_refit_round_carries_over_and_the_heavy_jobs_take_turns.py",
     "tests/test_the_weekly_calibration_carries_on_where_it_stopped.py",
+    "tests/test_your_ticket_in_the_game_chat.py",
     "web/js/chat.js"
   ],
   "claude/site-page-fixes": [
