@@ -393,6 +393,7 @@ def test_a_day_stops_at_nine_of_a_kind_where_the_owner_says_so():
         return max(len(d.day.get(k) or []) for k in S.KINDS)
     notes: list = []
     assert most() > 9, "the day is long enough to pass nine"
+    assert any(notes[-3:]), ("off, it goes on saying when the next ones come", notes)
     os.environ[env] = "on"
     try:
         notes.clear()

@@ -85,6 +85,19 @@ def test_a_report_says_it_before_its_game_and_not_after():
     line = "If you bet more than one: Al One is on all 3, so one miss there loses every one."
     assert html[0].count(line) == 1 and html[0].index(line) < html[0].index('<div class="gr-parlay">'), html[0][:600]
     assert "gr-parlay-both" not in html[1], "a finished game's parlays are not to be bet"
+    assert html[0].count('class="gr-parlay-of"') == 3 and "gr-parlay-of" not in html[1], "nor what one miss costs"
+
+
+def test_the_by_game_tab_leaves_a_ruled_out_mans_parlays_out_of_its_count():
+    src = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")
+    at = src.index("const bpSharedHTML = ")
+    fn = src[at:src.index("\n};\n", at) + 3]
+    rows = [{"r": {"out": out, "t": {"legs": [{"player": "Al"}, {"player": who}]}}} for out, who in ((0, "Bo"), (0, "Cy"), (1, "Di"))]
+    js = (f"const window = {{}}, escapeAttr = (s) => s, bpLegText = (l) => l.player; {fn}\n"
+          f"process.stdout.write(/data-bp-shared=\"(.*)\">/.exec(bpSharedHTML({json.dumps(rows)}))[1]);")
+    out = subprocess.run([shutil.which("node") or "/opt/node22/bin/node", "-e", js], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-1500:]
+    assert json.loads(out.stdout) == [[[["Al", "Al"], ["Bo", "Bo"]], [["Al", "Al"], ["Cy", "Cy"]]], 1], out.stdout
 
 
 def test_in_a_browser_the_by_game_tab_says_it_under_each_game():
