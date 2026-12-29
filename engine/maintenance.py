@@ -3915,6 +3915,16 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
                 if _unnamed["sides"]:
                     log(f"  nhl results: {_starts.apply(hconn2, _unnamed):,} starting goalie(s) the box score "
                         f"left unnamed, marked by time in net")
+                # And the games stored while two men had one name: each man's
+                # own lines, read again once (engine/nhlnames).
+                try:
+                    from . import nhlnames as _names
+                    _two = _names.split(hconn2)
+                    if _two["games"] or _two["skipped"]:
+                        log(f"  nhl results: {_two['games']} game(s) read again so two men with one name each have "
+                            f"their own lines ({_two['left']} left)")
+                except Exception as exc:  # noqa: BLE001
+                    log(f"  ⚠️  nhl results: the games of two men with one name were not read again: {exc}")
                 # And the days the league's own club pages say a game finished
                 # that has no row at all (nhldata.days_owed).
                 try:
@@ -3948,7 +3958,9 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
             rr = _nhl2.refresh_rosters(_rdb2.connect(), today.isoformat())
             log(f"  nhl rosters: {rr['teams']} team(s), {rr['players']} player(s), "
                 f"{rr['faces_changed']} new photo(s)"
-                + (f" — {len(rr['failed'])} team(s) unreachable" if rr["failed"] else ""))
+                + (f" — {len(rr['failed'])} team(s) unreachable" if rr["failed"] else "")
+                + (f" — two men share {', '.join(rr['shared'])}: name one apart in engine/nhlnames"
+                   if rr.get("shared") else ""))
         except Exception as exc:  # noqa: BLE001
             log(f"  ⚠️  nhl roster refresh failed: {exc}")
 

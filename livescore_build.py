@@ -1292,7 +1292,8 @@ def _nhl_names(path: Path | None = None) -> dict:
         doc = json.loads(p.read_text())
     except (OSError, ValueError):
         return {}
-    return {str(pl.get("pid")): str(pl.get("name") or "")
+    from engine.nhlnames import own_name
+    return {str(pl.get("pid")): own_name(pl.get("pid"), str(pl.get("name") or ""))
             for players in (doc.get("teams") or {}).values() for pl in players or []
             if isinstance(pl, dict) and pl.get("pid") and pl.get("name")}
 
