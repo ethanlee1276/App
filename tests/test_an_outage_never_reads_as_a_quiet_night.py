@@ -178,6 +178,32 @@ def test_one_missed_file_is_asked_for_again_and_is_not_kept_for_the_visit():
         assert f'outageHTML("{what}"' in _fn(name), name
 
 
+def test_the_standings_the_rosters_and_the_race_say_it_when_nothing_answered():
+    """Each page's own drawing, run on a file that did not come and on one the server says is not there."""
+    src = """
+      const box = { innerHTML: "", querySelectorAll: () => [] };
+      const named = { childNodes: [{}], innerHTML: "", querySelectorAll: () => [] };
+      const document = { getElementById: (i) => (/-body$/.test(i) ? box : /title$/.test(i) ? named : null),
+                         querySelectorAll: () => [], querySelector: () => null };
+      const window = {}, state = { sport: "nfl", view: "race", data: {} }, _wire = new Map(), SPORT_META = {};
+      const outageHTML = (what) => `COULD NOT LOAD ${what}`, icon = () => "", lgCode = (s) => s, escapeHtml = String;
+      const loadStandings = async () => ({}), loadRosters = async () => ({}), rcLoad = async () => null;
+      const ROSTER_COPY = {}, ROSTER_PLACEHOLDER = {}, rcNbaMode = () => "", rcNbaModesHTML = () => "";
+      const RACE_FILES = { nfl: "race.json" }, RACE_TITLES = {}, RC_NBA_MODES = {};
+    """
+    for name, what in (("renderStandings", "the standings"), ("renderRosters", "the rosters"), ("renderRace", "the race")):
+        body = _fn(name)
+        js = src + body + """
+          const go = async (wire) => { _wire.get = () => wire; box.innerHTML = "";
+            try { await """ + name + """(); } catch (e) { return `${box.innerHTML} threw ${e.message}`; } return box.innerHTML; };
+        """
+        got = _node(js, "go(false).then(async (a) => [a, await go(true)])")
+        if got is None:
+            return
+        assert got[0] == f"COULD NOT LOAD {what}", (name, got[0][:300])
+        assert "COULD NOT LOAD" not in got[1], (name, "a file the server says is not there is not an outage")
+
+
 def test_retry_asks_again_for_the_page_it_is_on():
     """29 December 2026: Retry drew the board and nothing else, so on eight pages the button went grey and that was all;
     and with no board in hand it did nothing on any page."""

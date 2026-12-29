@@ -129,6 +129,18 @@ mvAsk();
 console.log(JSON.stringify([first, mvIsNew(bar), SWEPT, DROPPED]));"""], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr[-900:]
     assert json.loads(r.stdout) == [[True, False, True], False, 0, 1], r.stdout
+    # The filling itself: a bar in what the tap brought in fills, the bar that stood there does not.
+    r = subprocess.run(["node", "-e", """
+const ran = [], window = { innerHeight: 800 }, mvStill = () => false, MV_FILLS = [["i.b", "x"]], MV_FILL_MS = 400, MV_LINE_MS = 400, MV_EASE = "ease";
+const bar = (name, parentElement) => ({ nodeType: 1, parentElement, getBoundingClientRect: () => ({ top: 10, bottom: 20, width: 9 }), animate: () => { ran.push(name); return {}; } });
+const card = { nodeType: 1, parentElement: null }, old = bar("old", null), fresh = bar("new", card);
+const page = { querySelectorAll: () => [old, fresh] }, document = { body: page, querySelector: () => page };
+let _mvOpen = performance.now() + 1000, _mvSeen = new Map(), _mvNew = new WeakSet();
+""" + js[js.index("const mvIsNew"):js.index("function mvBrought")] + cut("function mvBrought") + cut("function mvFill") + """
+mvFill([{ addedNodes: [card], removedNodes: [] }]); mvFill([]);
+console.log(JSON.stringify(ran));"""], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-900:]
+    assert json.loads(r.stdout) == ["new"], r.stdout
 
 
 def _page(pw, motion="no-preference", width=390):

@@ -197,6 +197,25 @@ def test_a_positions_ranks_are_counted_once_until_a_box_score_lands():
         _db.connect, nflverse.load_schedules, fetch.CACHE_DIR = was, was_load, was_dir
 
 
+def test_one_positions_ranks_are_never_another_positions():
+    """The kept ranks are a position's: a receiver opened after a quarterback is ranked among receivers, and a defence by
+    what it allowed to receivers."""
+    path = _fixture()
+    conn = _db.connect(path)
+    rows = [dict(sport="nfl", season=2025, period=f"{wk:03d}", game_id=f"W{n}{wk}", player=f"WR {n}", team=f"T{n}",
+                 opponent=f"D{wk}" if n < 6 else f"D{7 - wk}", position="WR", home=1, market=mk, value=float(v))
+            for n in range(1, 8) for wk in range(1, 7) for mk, v in (("rec_yds", 90 - n), ("fp_ppr", wk), ("carries", 9 - n))]
+    _db.upsert_player_logs(conn, rows)
+    conn.commit()
+    ffprofile._SHARED.clear()
+    alone = ffprofile._shared(conn, "WR", 2025, [("carries", "Carries"), ("rec_yds", "Yards")])
+    ffprofile._SHARED.clear()
+    ffprofile.profile("QB Hero", db_path=path)
+    after = ffprofile._shared(conn, "WR", 2025, [("carries", "Carries"), ("rec_yds", "Yards")])
+    conn.close()
+    assert after == alone and after[0]["rec_yds"][0] == "WR 1" and "QB Hero" not in after[0]["carries"], after
+
+
 def test_the_server_serves_it_ungated():
     src = open(os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))), "server.py"), encoding="utf-8").read()

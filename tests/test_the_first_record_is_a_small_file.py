@@ -93,8 +93,11 @@ def test_every_page_says_the_same_record_off_either_copy():
         return
     app = (JS / "app.js").read_text(encoding="utf-8")
     fn = _fn(app, "adoptPooledRecord")
+    # A stake plan with nothing settled under it does not lead the page: the pooled book's own rows are still needed.
+    unsettled = _record()
+    unsettled["staked"]["overall"]["settled"] = 0
     pairs = [(r, ledger.head_copy(r)) for r in (_record(), _record(staked=False), _record(pooled=False),
-                                                _record(staked=False, pooled=False))]
+                                                _record(staked=False, pooled=False), unsettled)]
     js = fn + "\nconst P = " + json.dumps(pairs) + """;
 const pick = (r) => { const a = adoptPooledRecord(r); const o = {};
   for (const k of ["overall", "curve", "recent", "edge", "edge_board", "pooled_overall", "likely_overall", "stake_plan", "zeno"]) o[k] = a[k];
