@@ -26,7 +26,10 @@ What these hold:
   * the re-key finds and rewrites exactly the keys the four walks found,
     a capital ESPN: included, through one walk a table;
   * the paced re-key rests while its map and its hour hold, runs at once
-    when the map grows, again after the hour, and when its note is lost.
+    when the map grows, again after the hour, and when its note is lost;
+  * the hourly look walks the player logs only when a college row of them
+    has changed (29 December 2026: 29.1 and 20.0 seconds of a build to find
+    the same visiting schools again), and rewrites what it always would.
 
 Run directly: `python3 tests/test_the_college_closes_and_rekey_walk_each_table_once.py`
 """
@@ -43,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("QB_FEEDSTATE_DIR", tempfile.mkdtemp())
 
-from engine import db, ingest as I, lineledger as LL                   # noqa: E402
+from engine import db, ingest as I, lineledger as LL, logcache         # noqa: E402
 
 TEAMS = ["MICH", "MSU", "OSU", "PSU", "UGA", "BAMA", "TEX", "OU", "espn:2", "espn:99"]
 
@@ -247,6 +250,94 @@ def test_the_rekey_rewrites_exactly_what_the_four_walks_found_in_one_walk_a_tabl
     assert _dump(conn) == _dump(ref)
     assert got["teams"] == 2 and got["unmapped"] == ["espn:99"], got
     assert conn.execute("SELECT home FROM games WHERE sport='nfl'").fetchone()[0] == "espn:2", "other leagues untouched"
+
+
+class _Kept:
+    """The kept reads on, in a folder of their own; `run` re-keys and says how often it walked each table."""
+
+    def __enter__(self):
+        self.on, logcache.enabled_for = logcache.enabled_for, lambda c: True
+        self.dir, os.environ["QB_FEEDSTATE_DIR"] = os.environ.get("QB_FEEDSTATE_DIR"), tempfile.mkdtemp()
+        return self
+
+    def __exit__(self, *exc):
+        logcache.enabled_for = self.on
+        os.environ["QB_FEEDSTATE_DIR"] = self.dir
+
+    def run(self, conn, mapping):
+        seen = []
+        conn.set_trace_callback(seen.append)
+        try:
+            got = I.remap_cfb_team_keys(conn, mapping)
+        finally:
+            conn.set_trace_callback(None)
+        walks = [q for q in seen if q.startswith("SELECT CASE")]
+        return got, sum("FROM player_game_logs" in q for q in walks), sum("FROM games" in q for q in walks)
+
+
+def _log(conn, team, opponent, sport="cfb", who="A New Man"):
+    conn.execute("INSERT INTO player_game_logs (sport, season, period, game_id, player, team, opponent, position, home, "
+                 "market, value) VALUES (?, 2026, '2026-11-07', 'new', ?, ?, ?, 'WR', 1, 'rec_yds', 12.0)",
+                 (sport, who, team, opponent))
+    conn.commit()
+
+
+def test_the_logs_are_walked_again_only_when_a_college_row_has_changed():
+    mapping = {"2": "FCSU", "61": "UGA"}
+    conn, ref = _logs_db(), _logs_db()
+    with _Kept() as k:
+        assert k.run(conn, mapping) == (I.remap_cfb_team_keys(ref, mapping), 1, 1), "the first look reads both"
+        assert _dump(conn) == _dump(ref)
+        # The rewrite changed rows, so the next look reads them once more, and then there is nothing to read.
+        left = {"games": 0, "player_logs": 0, "teams": 0, "unmapped": ["espn:99"]}
+        assert k.run(conn, mapping) == (left, 1, 1)
+        assert k.run(conn, mapping) == (left, 0, 1), "nothing changed, and the logs were walked again"
+        # Another league's row is no reason to look; a game the scoreboard named by an id we know is rewritten.
+        _log(conn, "espn:2", "BUF", sport="nfl")
+        for c in (conn, ref):
+            c.execute("INSERT INTO games (sport, season, period, game_id, home, away) VALUES "
+                      "('cfb', 2026, '2026-11-07', 'g99', 'espn:2', 'OSU')")
+            c.commit()
+        assert k.run(conn, mapping) == ({**left, "games": 1, "teams": 1}, 0, 1)
+        assert conn.execute("SELECT home FROM games WHERE game_id='g99'").fetchone()[0] == "FCSU"
+        # A new college row is looked at, whichever side the id is on.
+        for team, opponent in (("espn:2", "OSU"), ("OSU", "espn:61")):
+            _log(conn, team, opponent, who=f"Back of {team}")
+            assert k.run(conn, mapping) == ({**left, "player_logs": 1, "teams": 1}, 1, 1), (team, opponent)
+        assert not conn.execute("SELECT 1 FROM player_game_logs WHERE sport='cfb' AND (team IN ('espn:2', 'espn:61') "
+                                "OR opponent IN ('espn:2', 'espn:61'))").fetchone()
+        assert k.run(conn, mapping)[1:] == (1, 1) and k.run(conn, mapping) == (left, 0, 1)
+        # The map learns the school the logs still name by its id: rewritten without walking them to find it.
+        got, logs, _games = k.run(conn, {**mapping, "99": "NDSU"})
+        assert logs == 0 and got["teams"] == 1 and got["player_logs"] > 0 and got["unmapped"] == [], (logs, got)
+        assert _old_present(conn) == set(), "every id is a school's name now"
+
+
+def test_the_kept_look_follows_the_code_and_a_failed_one_is_not_kept():
+    conn = _logs_db()
+    with _Kept() as k:
+        k.run(conn, {"7": "X"})
+        assert k.run(conn, {"7": "X"})[1] == 0
+        real = logcache.code_hash
+        try:
+            logcache.code_hash = lambda p: real(p) + ("new" if str(p) == I.__file__ else "")
+            assert k.run(conn, {"7": "X"})[1] == 1, "the code that finds the keys changed"
+        finally:
+            logcache.code_hash = real
+        _log(conn, "espn:5", "OSU")
+
+        class Locked:
+            def execute(self, q, *a):
+                if "FROM player_game_logs" in q and q.startswith("SELECT CASE"):
+                    raise sqlite3.OperationalError("database is locked")
+                return conn.execute(q, *a)
+        try:
+            I.remap_cfb_team_keys(Locked(), {"5": "X"})
+            raise AssertionError("a failed look was answered")
+        except sqlite3.OperationalError:
+            pass
+        got, logs, _games = k.run(conn, {"5": "X"})
+        assert logs == 1 and got["player_logs"] == 1, (logs, got)
 
 
 def test_the_paced_rekey_rests_and_runs_when_it_should():
