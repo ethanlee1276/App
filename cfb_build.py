@@ -1498,6 +1498,13 @@ def main() -> None:
     import time as _ptime
     _t = _ptime.monotonic()
 
+    # THE SEASON, NOT THE CALENDAR YEAR (29 December 2026). The playoff's last three rounds are played in January, and a
+    # build that asked for "2027" then found no games of that season: every scorer read as a man on last season's role
+    # with nothing behind him this year, his own two seasons were no longer weighed together, and the talent, returning
+    # and transfer layers were next year's. The season is labelled by the year it starts, as every table here keys it.
+    from engine.seasons import season_of as _season_named
+    season = _season_named("cfb", args.date)
+
     conn = connect()
     if args.backfill:
         start, _, end = args.backfill.partition(":")
@@ -1727,7 +1734,7 @@ def main() -> None:
     # exclusion is only asked for when the map actually loaded.
     _fallback = "espn:" if teams else None
     ratings, seasons_used = teamrates.ratings_for_season(
-        conn, "cfb", day.year, shrink=8.0, exclude_prefix=_fallback)
+        conn, "cfb", season, shrink=8.0, exclude_prefix=_fallback)
     _t = _clock.lap("history + team ratings", "this season's ratings", _t)
     # …AND A SECOND MAP, FOR THE VARIANCE ONLY. `fit_from_history`
     # measures residuals around whatever ratings it is handed, and can
@@ -1768,7 +1775,7 @@ def main() -> None:
     # field has to be solved before the adjustment can use it, and the
     # variance is then re-fitted around the projection actually priced.
     ratings, seasons_used = teamrates.adjusted_ratings_for_season(
-        conn, "cfb", day.year, shrink=8.0, exclude_prefix=_fallback,
+        conn, "cfb", season, shrink=8.0, exclude_prefix=_fallback,
         home_field=fit.home_field)
     _t = _clock.lap("opponent-adjusted ratings + game lines", "this season adjusted", _t)
     all_seasons_adj = teamrates.compute_adjusted_ratings(
@@ -1784,7 +1791,7 @@ def main() -> None:
     # September a team's own results are two games against opponents nobody
     # has measured either; without this the model quietly asserts that an
     # unproven Alabama and an unproven Kent State are both average.
-    talent_report = attach_talent(conn, ratings, day.year, lookup)
+    talent_report = attach_talent(conn, ratings, season, lookup)
     ratings = talent_report.pop("ratings")
     out["talent"] = talent_report
     _t = _clock.lap("opponent-adjusted ratings + game lines", "talent", _t)
@@ -1801,7 +1808,7 @@ def main() -> None:
             _inj_for_read = _early_inj(games, lookup)
         except Exception:                                    # noqa: BLE001
             _inj_for_read = []
-        _qb_logs = _cqb_read.passers(conn, day.year, {t for g in games for t in (g.get("home"), g.get("away"))})
+        _qb_logs = _cqb_read.passers(conn, season, {t for g in games for t in (g.get("home"), g.get("away"))})
         games = [_cqb_read.read_game(g, _qb_logs, _inj_for_read) for g in games]
         # …and where the read is firm, it confirms the side (Ethan's yes,
         # 2026-09-26): the game's bets are graded, not conditional.
@@ -2606,7 +2613,7 @@ def main() -> None:
             from engine.cfb import tds as _tds
             quotes, td_note = td_quotes, quotes_note
             rows, census, watch = _tds.build_cfb_td_longshots(
-                conn, out["games"], quotes, day.year,
+                conn, out["games"], quotes, season,
                 qb_changes=_cfb_qb_ch, lineups=_cfb_lineups)
             # Each scorer carries his listing, as the NFL's do — the board
             # holds a listed player and the scenarios leave him out.
@@ -2636,7 +2643,7 @@ def main() -> None:
                 # The change read before pricing (engine/cfb/lineup.attach),
                 # tiered and priced; the old read only when that step failed.
                 _qb_ch = (_cfb_qb_ch if _cfb_qb_ch is not None
-                          else _cqb.changes(_cqb.passers(conn, day.year, _teams), _cfb_inj, _priced_qbs))
+                          else _cqb.changes(_cqb.passers(conn, season, _teams), _cfb_inj, _priced_qbs))
                 _cqb.stamp(list(out.get("recommendations") or []) + list(rows or []) + list(watch or []), _qb_ch)
                 # …and on the game cards, as the NFL's (pipeline: qb_cards).
                 for _gd in out.get("games") or []:
@@ -2930,7 +2937,7 @@ def main() -> None:
                     for _name, _qs in _q.items():
                         _flat.setdefault(_name, []).extend(_qs)
                 _hqn = _hw.record_quotes(conn, _flat, sport="cfb",
-                                         season=day.year, period=args.date,
+                                         season=season, period=args.date,
                                          market="anytime_td")
                 if _hqn:
                     print(f"  Quote journal: {_hqn} TD quote(s) recorded "
