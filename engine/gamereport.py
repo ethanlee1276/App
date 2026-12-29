@@ -7127,6 +7127,8 @@ def to_text(report: dict) -> str:
                         out.append(f"      {v['script']}")
                     if v.get("rule_note"):
                         out.append(f"      {v['rule_note']}")
+                    from .saferlines import text as safer_text
+                    out += [f"      {x}" for x in safer_text(v.get("safer"))]
                     out += [f"      Backup: {x}" for x in backup_lines(v.get("backups"), len(v.get("legs") or []))]
                     out += [f"      Caveat: {x}" for x in v.get("caveats") or []]
     return "\n".join(out)

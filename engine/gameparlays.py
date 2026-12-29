@@ -3525,6 +3525,9 @@ def label_tickets(x: dict, sport: str, index: dict | None = None, carried: dict 
                 t["mains"] = mains
             else:
                 t.pop("mains", None)
+    # …and the same men at easier numbers, beside it (engine/saferlines, 29 December 2026): shown, never posted.
+    from . import saferlines
+    saferlines.attach(x, index)
     return x
 
 
@@ -3736,6 +3739,7 @@ def card(t: dict, n, kind: str, sport: str = "") -> dict:
     # Said once: a ticket no book is likely to pay enough for says so among its caveats, with both prices (`ticket`).
     if t.get("naive_words") and not any("own prices multiplied pay" in str(c) for c in t.get("caveats") or []):
         price += f" · the legs' own prices multiplied pay {t['naive_words']}, and a book's same-game price pays less"
+    from . import saferlines
     from .gameresults import bet_of
     legs = [{"pick": pick_words(l), "player": l.get("player"), "team": l.get("team"),
              # The leg itself, graded on a finished game's page (engine/gameresults).
@@ -3768,7 +3772,9 @@ def card(t: dict, n, kind: str, sport: str = "") -> dict:
            # …or that a leg's number is on no book now (`one_book` ``gone``): the card marks it.
            **({"one_book_gone": True} if (t.get("one_book") or {}).get("gone") else {}),
            # …and FanDuel's and DraftKings' word on it, in the card's corner (`main_books`).
-           **({"mains": t["mains"]} if t.get("mains") else {})}
+           **({"mains": t["mains"]} if t.get("mains") else {}),
+           # …and its safer version: the same men at easier numbers (engine/saferlines).
+           **saferlines.words(t)}
     # THE TOUCHDOWN RULE ON A PAIR (decision 1 under RUN_NEXT 00f, Ethan's
     # NFL Bet checking method: an anytime touchdown at 45%, or 40% with a
     # red-zone role). The floor stays where it is; a pair whose two scorers

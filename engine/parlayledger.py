@@ -202,6 +202,18 @@ def ensure_schema(conn) -> None:
             conn.execute("ALTER TABLE parlays ADD COLUMN tier_h9 TEXT")
         except sqlite3.OperationalError as exc:
             column_exists_or_raise(exc)
+    # THE SAME MEN AT EASIER NUMBERS (29 December 2026, engine/saferlines): the book that has all of the ticket's safer
+    # version and our chance of it, and each leg's number, price and chance there (a leg that did not move: its own).
+    # NULL on a ticket without one. Read back by `safer_record` off each man's real number; nothing else is graded.
+    for table, have, columns in (("parlays", cols, (("safer_book", "TEXT"), ("safer_joint", "REAL"))),
+                                 ("parlay_legs", legcols, (("safer_line", "REAL"), ("safer_odds", "INTEGER"),
+                                                           ("safer_p", "REAL")))):
+        for col, kind in columns:
+            if col not in have:
+                try:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
+                except sqlite3.OperationalError as exc:
+                    column_exists_or_raise(exc)
     conn.commit()
 
 
@@ -546,18 +558,87 @@ def mark_from_archive(conn, where=None, sports=None) -> int:
     return n
 
 
+def _log_safer(conn, ticket_id: int, t: dict) -> int:
+    """A ticket's safer version (engine/saferlines) on its journal rows; 1 when it had one. Called once a ticket: what
+    it went up with is what is graded."""
+    safer = t.get("safer")
+    legs = (safer.get("legs") or []) if isinstance(safer, dict) else []
+    if len(legs) < 2 or len(legs) != len(t.get("legs") or []):
+        return 0
+    conn.execute("UPDATE parlays SET safer_book=?, safer_joint=? WHERE id=?",
+                 (safer.get("book"), safer.get("joint"), ticket_id))
+    for i, m in enumerate(legs, start=1):
+        conn.execute("UPDATE parlay_legs SET safer_line=?, safer_odds=?, safer_p=? WHERE parlay_id=? AND leg_no=?",
+                     (m.get("line"), m.get("odds"), m.get("p"), ticket_id, i))
+    return 1
+
+
+def safer_verdict(legs: list) -> tuple:
+    """``(status, price)`` of a graded ticket's safer version, off its legs' rows: "won" or "lost" with the decimal its
+    legs' prices multiply to, "void" where fewer than two men played (as `_grade_ticket`), and "" where it had none or
+    a leg has no number yet. Each leg is read at its safer number from the man's real one (``actual``), which the
+    journal keeps whatever the posted leg did."""
+    live, dec = [], 1.0
+    for l in legs:
+        if l["safer_line"] is None or l["safer_odds"] is None or l["status"] not in ("won", "lost", "void", "push"):
+            return "", None
+        if l["actual"] is None:
+            if l["status"] == "void":
+                continue                                     # he did not play: his leg comes off
+            return "", None
+        gap = float(l["actual"]) - float(l["safer_line"])
+        if abs(gap) < 1e-9:
+            continue
+        live.append(gap > 0 if str(l["side"] or "").upper() in _UP_SIDES else gap < 0)
+        dec *= _dec_of(l["safer_odds"]) or 1.0
+    if len(live) < 2:
+        return "void", None
+    return ("won" if all(live) else "lost"), dec
+
+
+def safer_record(tickets: list, legs: list) -> dict | None:
+    """HOW THE SAFER VERSIONS DID BESIDE THE PARLAYS THEY STOOD UNDER: ``{"graded", "won", "chance", "net",
+    "posted_won", "posted_net"}`` over the graded ``tickets`` that had one, or None with none yet. Both sides at a unit
+    each at their legs' own prices multiplied, so like is set against like (the Record's own units are at our price to
+    take, which flatters a posted ticket)."""
+    by: dict = {}
+    for l in legs:
+        by.setdefault(l["parlay_id"], []).append(l)
+    out = {"graded": 0, "won": 0, "chance": 0.0, "net": 0.0, "posted_won": 0, "posted_net": 0.0}
+    for t in tickets:
+        mine = by.get(t["id"]) or []
+        status, dec = safer_verdict(mine) if t["safer_book"] and mine else ("", None)
+        if status not in ("won", "lost"):
+            continue
+        posted = 1.0
+        for l in mine:
+            if l["status"] in ("won", "lost"):
+                posted *= _dec_of(l["odds"]) or 1.0
+        out["graded"] += 1
+        out["won"] += status == "won"
+        out["chance"] += float(t["safer_joint"] or 0.0)
+        out["net"] += dec - 1.0 if status == "won" else -1.0
+        out["posted_won"] += t["status"] == "won"
+        out["posted_net"] += posted - 1.0 if t["status"] == "won" else -1.0
+    if not out["graded"]:
+        return None
+    return dict(out, chance=round(out["chance"] / out["graded"], 3), net=round(out["net"], 2),
+                posted_net=round(out["posted_net"], 2))
+
+
 def log_game_parlays(conn, gp: dict, sport: str, date: str) -> int:
     """Journal every ticket a board's game parlays posted (engine/gameparlays:
     three three-leg tickets and three scorer pairs a game), each under its
     own source and, where it was filled, how (``fill``), tracked at a stake of
     nothing, graded at the least price its card says to take it at. Returns
     tickets newly written; a ticket already journaled for its day is left
-    alone."""
+    alone (but for the safer version of one journaled before it had any,
+    `_log_safer`)."""
     ensure_schema(conn)
     if not isinstance(gp, dict) or not sport or not date:
         return 0
     from .gameparlays import FILL_KINDS, SOURCES, is_td3
-    wrote = 0
+    wrote = safer = 0
     for x in gp.get("games") or []:
         # A started game's tickets, kept on the board after the start
         # (engine/reportkeep): journaled before it, or not at all.
@@ -573,8 +654,11 @@ def log_game_parlays(conn, gp: dict, sport: str, date: str) -> int:
                 if len(legs) < 2 or (keys == ("scorers",) and is_td3(t) != (kind == "scorers3")):
                     continue                  # a game's three-leg touchdown parlays keep a record of their own
                 key = legs_key(legs)
-                if conn.execute("SELECT 1 FROM parlays WHERE sport=? AND date=? AND legs_key=?",
-                                (sport, date, key)).fetchone():
+                was = conn.execute("SELECT id, safer_book FROM parlays WHERE sport=? AND date=? AND legs_key=?",
+                                   (sport, date, key)).fetchone()
+                if was:
+                    # Asked first, so a pass with nothing to add takes no write lock.
+                    safer += _log_safer(conn, was[0], t) if was[1] is None else 0
                     continue
                 books = {(l.get("book") or "").strip() for l in legs if l.get("book")}
                 take = t.get("take_dec")
@@ -599,8 +683,9 @@ def log_game_parlays(conn, gp: dict, sport: str, date: str) -> int:
                          str(l.get("side") or "").upper() or None,
                          l.get("line") if l.get("line") is not None else 0.5, l.get("odds"), l.get("book"),
                          l.get("p"), l.get("pool") or None, l.get("fair"), l.get("p_raw"), l.get("fair_line")))
+                safer += _log_safer(conn, cur.lastrowid, t)
                 wrote += 1
-    if wrote:
+    if wrote or safer:
         conn.commit()
     return wrote
 
@@ -1271,7 +1356,7 @@ def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | N
                 legs += conn.execute(
                     # The book's chance at each leg's own line where the journal keeps it (step AAU).
                     f"SELECT parlay_id, leg_no, player, team, market, side, line, odds, book, p_final, status, actual, "
-                    f"pool, COALESCE(fair_line, fair) AS fair "
+                    f"pool, COALESCE(fair_line, fair) AS fair, safer_line, safer_odds "
                     f"FROM parlay_legs WHERE parlay_id IN ({','.join('?' * len(chunk))}) ORDER BY parlay_id, leg_no",
                     chunk).fetchall()
             done = [l for l in legs if l["status"] in ("won", "lost")]
@@ -1313,7 +1398,10 @@ def game_parlay_record(conn, recent: int = GAME_RECORD_RECENT, sources: dict | N
                              "chance": t["modeled_joint"], "legs": legs_of.get(t["id"], [])})
             wins = sum(1 for t in graded if t["status"] == "won")
             once, by_pool = legs_once(graded, done)
+            safer = safer_record(graded, legs) if kind in ("three", "two") else None
             out.setdefault(sp, {})[kind] = {
+                # How their safer versions did (engine/saferlines), on the tickets that had one; counted nowhere else.
+                **({"safer": safer} if safer else {}),
                 "graded": len(graded), "wins": wins, "losses": len(graded) - wins,
                 # The graded versions left out: replaced before their game
                 # started, or from a game whose starting set was never kept.
