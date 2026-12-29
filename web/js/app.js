@@ -11612,12 +11612,15 @@ function renderLikely() {
     note.innerHTML = obHeroHTML();
     host.innerHTML = oneBoardHTML() + likelyScriptsHTML(rows)
       + likelyDroppedHTML(dropped) + likelyPulledHTML(likelyPulled()) + likelyPastCapHTML();
+    // The games' own part stands under every card (10,000 px down on a phone): one tap from the top.
+    if (document.getElementById("likely-scripts")) note.querySelector(".ob-pill.gold").insertAdjacentHTML("afterend",
+      `<button class="ob-pill" type="button" data-jump="likely-scripts">${icon("gauge", 16)} By kind of game</button>`);
     bindOneBoard(host, renderLikely);
-    host.querySelectorAll("[data-jump]").forEach((b) =>
+    [note, host].forEach((box) => box.querySelectorAll("[data-jump]").forEach((b) =>
       b.addEventListener("click", () => {
         const el = document.getElementById(b.dataset.jump);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }));
+        if (el) el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      })));
     return;
   }
   const shelves = boardShelves()

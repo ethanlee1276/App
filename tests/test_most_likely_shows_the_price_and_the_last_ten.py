@@ -157,6 +157,21 @@ MEASURE = r"""() => {
 }"""
 
 
+LAND = r"""() => {
+  const e = document.querySelector('#likely-scripts').getBoundingClientRect(), t = document.querySelector('.view.active .picks-switch').getBoundingClientRect();
+  return {part: e.top, tabs: t.bottom, y: scrollY, end: document.documentElement.scrollHeight - innerHeight};
+}"""
+
+
+def test_by_kind_of_game_stands_at_the_top_only_when_the_page_has_that_part():
+    """The games' own part comes after every card, 10,000 px down a phone with 34 of them: nobody scrolls to what they do
+    not know is there. The chip is written with the page itself (no late shift), and never leads nowhere."""
+    assert 'if (document.getElementById("likely-scripts")) note.querySelector(".ob-pill.gold").insertAdjacentHTML("afterend",' in APP
+    assert 'data-jump="likely-scripts">${icon("gauge", 16)} By kind of game</button>' in APP
+    assert "[note, host].forEach((box) => box.querySelectorAll(\"[data-jump]\")" in APP, "the chip stands in the page's heading, not among the cards"
+    assert "#likely-scripts { scroll-margin-top: calc(var(--topbar-h) + 92px); }" in _read("css", "likelytop.css")
+
+
 def test_in_a_browser_the_first_pick_is_in_the_first_screen_with_its_price_marked():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
@@ -166,7 +181,12 @@ def test_in_a_browser_the_first_pick_is_in_the_first_screen_with_its_price_marke
     import rendercheck as RC
     member = json.dumps({"signed_in": True, "email": "member@example.com", "handle": "Member", "name": "Member"})
     from engine import lightboard as LB
+    from engine import scriptodds as K
     board = SB.nba()
+    for g in board["games"]:
+        g.update(home_ml=g.get("home_ml") or -160, away_ml=g.get("away_ml") or 140, spread=g.get("spread") or -4.5, total=g.get("total") or 228.5)
+    board["most_likely"] = [dict(r) for r in board["likely_board"]["rows"]]
+    assert K.stamp(board, "nba") > 3, "a board with kinds of game on it"
     boards = {"nba.json": json.dumps(board), f"nba{LB.SUFFIX}.json": json.dumps(LB.light(board))}
     srv, port = RC._serve()
     base = f"http://127.0.0.1:{port}"
@@ -208,6 +228,18 @@ def test_in_a_browser_the_first_pick_is_in_the_first_screen_with_its_price_marke
                     assert m["first"] < 844 * .66, m
                 if w == 820:
                     assert m["tall"] < 270, m
+                # "By kind of game" goes to the games' own part and stops with its heading clear of what holds above it.
+                chip = page.locator(".ob-pills [data-jump='likely-scripts']")
+                assert chip.count() == 1 and page.locator("#likely-scripts .gs-game").count(), (w, "no way down to it")
+                chip.scroll_into_view_if_needed()
+                (chip.tap if w < 900 else chip.click)()
+                was, at = None, page.evaluate(LAND)
+                for _ in range(60):
+                    page.wait_for_timeout(250)
+                    was, at = at, page.evaluate(LAND)
+                    if at["y"] == was["y"] > 200:
+                        break
+                assert at["part"] >= at["tabs"] and (at["part"] < h / 2 or at["y"] >= at["end"] - 2), (w, at)
                 ctx.close()
             b.close()
     finally:

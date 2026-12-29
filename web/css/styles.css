@@ -9627,7 +9627,8 @@ body.footer-quiet .footer { padding-top: 14px; padding-bottom: 28px; }
 .ob-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 .ob-pill { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--radius);
   background: var(--panel-2); border: var(--hairline) solid transparent; color: var(--text); font-size: var(--fs-sm);
-  text-decoration: none; }
+  text-decoration: none; font-family: inherit; line-height: inherit; }
+button.ob-pill { cursor: pointer; }
 .ob-pill.gold { color: var(--brand); border-color: transparent; background-color: color-mix(in oklab, currentColor 12%, transparent); }
 .ob-drop { display: block; padding: 0; }
 .ob-drop > summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none; }

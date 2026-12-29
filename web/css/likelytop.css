@@ -9,3 +9,5 @@
 .lkt-ten line { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 2 2; }
 .lkt-when { font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim); white-space: nowrap; }
 .lkt-day { color: var(--brand); background: color-mix(in oklab, var(--brand) 14%, transparent); font-weight: 700; }
+/* "By kind of game" lands on the games' own part, clear of the bar and of the Picks tabs that hold under it. */
+#likely-scripts { scroll-margin-top: calc(var(--topbar-h) + 92px); }
