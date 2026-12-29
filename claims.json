@@ -408,6 +408,7 @@
     "tests/test_an_outage_never_reads_as_a_quiet_night.py",
     "tests/test_ask_knows_zeno_and_the_site.py",
     "tests/test_auto_update.py",
+    "tests/test_back_works_after_a_link_with_a_question_mark.py",
     "tests/test_backup_remote.py",
     "tests/test_basketball_posts_two_leg_parlays_and_reads_are_not_bets.py",
     "tests/test_by_game_ranks_highest_to_lowest.py",
