@@ -841,7 +841,7 @@
       out.push("", String(s.title || "").toUpperCase());
       for (const b of own) {
         if (!b || !b.type) continue;
-        if (b.type === "p" || b.type === "note" || b.type === "track" || b.type === "tdline") out.push(b.text);
+        if (b.type === "p" || b.type === "note" || b.type === "tdline" || b.type === "track") out.push(b.text);
         else if (b.type === "winner") {
           out.push(`${b.word || "Our call"}: ${b.name || b.team} — ${Math.round(Number(b.chance || 0) * 100)}% to win`);
           const r = b.ratings;
