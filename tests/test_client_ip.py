@@ -289,6 +289,8 @@ def test_one_home_is_one_caller_however_many_addresses_it_has():
     address of it was counted as a caller of its own."""
     home = {cfips.visitor("2600:1700:abcd:12::%x" % i) for i in range(1, 401)}
     assert home == {"2600:1700:abcd:12::"}, "%d callers for one home" % len(home)
+    # Phones make up the whole second half of theirs, not only its end.
+    assert cfips.visitor("2600:1700:abcd:12:a1b2:c3d4:e5f6:7788") in home
     assert cfips.visitor("2600:1700:abcd:13::1") not in home, "next door is somebody else"
     # Nothing else moves: IPv4 whole, this machine still this machine.
     for same in (VISITOR, "127.0.0.1", "::1", "::ffff:127.0.0.1", "fd00::5", "", "not-an-ip"):

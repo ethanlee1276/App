@@ -49,10 +49,13 @@ def test_the_newest_number_is_not_handed_on():
         code, p = A.create_phone_user(conn, "+12125550142", confirmed=True)
         assert code == 200 and p["id"] == 4, p
         A.delete_user(conn, 4)
+        code, p = A.create_phone_user(conn, "+12125550143", confirmed=True)
+        assert code == 200 and p["id"] == 5, f"a phone sign-up was given a number that had been used: {p}"
+        A.delete_user(conn, 5)
         conn.close()
         conn = A.connect(path)                       # as after a restart
         A.delete_user(conn, 3)                       # every account gone
-        assert _join(conn, "d") == 5
+        assert _join(conn, "d") == 6
         # A refused sign-up still says why.
         assert A.create_user(conn, "d@x.invalid", GOOD, confirmed=True)[0] == 409
         conn.close()

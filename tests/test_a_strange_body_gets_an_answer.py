@@ -63,6 +63,7 @@ def test_half_an_emoji_is_left_out_and_the_rest_stands():
     import json
     assert S._said(json.dumps({"t": whole}).encode()) == {"t": whole}
     assert S._said(json.dumps({"t": half, "n": [1, half]}).encode()) == {"t": "nice ", "n": [1, "nice "]}
+    assert S._said(b'{"t":"nice \\uD83D"}') == {"t": "nice "}                       # written in capitals, as some phones do
     assert S._said(b'{"t":"a \\\\ud83d b"}') == {"t": "a \\ud83d b"}                # typed out, it is only text
     # And the doors take it: a wrong password is a wrong password.
     raw = json.dumps({"email": "one@example.com", "password": "wrong horse \ud83d"}).encode()

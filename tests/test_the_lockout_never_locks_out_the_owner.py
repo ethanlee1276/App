@@ -63,6 +63,9 @@ def test_guesses_from_many_networks_stop_at_the_accounts_own_count():
     # ...while the owner at home, whose network has signed in, is not refused and gets no fewer tries.
     assert A.authenticate(conn, OWNER, "a typo", where=home)[0] == 403
     assert A.authenticate(conn, OWNER, GOOD, where=home)[0] == 200
+    # Fifteen minutes on, one network's own lock is over and the account's count is not.
+    A._fails[f"{OWNER}|"] = [t - A.LOCKOUT_S - 60 for t in A._fails[f"{OWNER}|"]]
+    assert A.authenticate(conn, OWNER, GOOD, where="192.0.2.0/24")[0] == 429
     # An hour later it is over.
     A._fails[f"{OWNER}|"] = [t - A.ACCOUNT_S for t in A._fails[f"{OWNER}|"]]
     assert A.authenticate(conn, OWNER, GOOD, where="192.0.2.0/24")[0] == 200

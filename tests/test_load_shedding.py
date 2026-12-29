@@ -365,6 +365,9 @@ def test_slow_answers_to_one_caller_leave_the_site_to_everybody_else():
         # A payment message, and this machine's own checks, are never counted out.
         assert code(ask("/api/billing/webhook", "203.0.113.9")) == 200
         assert code(ask("/quick", "127.0.0.1")) == 200
+        S._SHARE["127.0.0.1"] = S.SHARE_EACH                             # however many of its own it had going
+        assert code(ask("/quick", "127.0.0.1")) == 200
+        S._SHARE.pop("127.0.0.1")
         go.set()
         assert sorted(code(s) for s in held) == [200] * (S.MAX_INFLIGHT // 2) + [503] * (S.MAX_INFLIGHT // 2 + 2)
         held = []

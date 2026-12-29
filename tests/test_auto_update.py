@@ -607,6 +607,21 @@ def test_looking_after_the_app_never_stops_the_update():
     assert state["ok"] and state["note"] == "up to date", state
 
 
+def test_the_five_minute_run_starts_a_stopped_app_and_says_so():
+    """The whole updater, with a systemctl that says the app has failed."""
+    _, repo, _ = _make_repo()
+    bindir, log = _fake_systemctl()
+    path = os.path.join(bindir, "systemctl")
+    with open(path, encoding="utf-8") as f:
+        sh = f.read()
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(sh.replace("ActiveState=inactive", "ActiveState=failed"))
+    state = _run_updater(repo, bindir)
+    with open(log, encoding="utf-8") as f:
+        assert f.read().splitlines() == ["reset-failed qellys", "restart qellys"]
+    assert state["ok"] and "the app was started again" in state["note"], state
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

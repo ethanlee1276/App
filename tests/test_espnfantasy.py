@@ -469,6 +469,17 @@ def test_a_new_league_makes_room_and_one_kept_costs_nothing():
     left = sorted(f.name for f in d.glob("*"))
     assert left == ["espn_ffl_2026_3.json", "espn_ffl_2026_4.json", "espn_ffl_2026_5.json", "espn_ffl_2026_6.json",
                     "espn_nfl_scoreboard.json"], left
+    # The read itself makes the room, and the monthly clean-up knows the files.
+    was, asked = (ef._room_for, ef.fetch_text), []
+    ef._room_for = lambda name, *a, **k: asked.append(name) or name
+    ef.fetch_text = lambda *a, **k: '{"settings": {}}'
+    try:
+        ef.fetch_league(2026, "77")
+    finally:
+        ef._room_for, ef.fetch_text = was
+    assert asked == ["espn_ffl_2026_77.json"], asked
+    from engine import maintenance as M
+    assert "espn_ffl_" in M.PRUNABLE_CACHE_PREFIXES
 
 
 if __name__ == "__main__":
