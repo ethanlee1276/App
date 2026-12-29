@@ -121,7 +121,7 @@ def test_the_panel_says_when_the_book_is_staked():
     body = APP[i:APP.index("\n}\n", i)]
     assert 'const likelyStaked = likely.some((r) => r.category === "likely_live");' in body
     assert "staked with real money on this league" in body
-    assert "flat stake with no dollar exposure" in body, "the paper wording stays for a paper book"
+    assert "tracked on paper at a flat stake" in body, "the paper wording stays for a paper book"
 
 
 if __name__ == "__main__":

@@ -71,6 +71,8 @@ FILES = ("js/app.js", "js/visuals.js", "css/styles.css", "index.html",
          "js/prodline.js",
          # Most Likely's cards: the price on the ring, the last ten games (2026-12-29).
          "js/likelytop.js", "css/likelytop.css",
+         # The search's own pages, by the words people use for them (2026-12-29).
+         "js/pagefind.js", "css/pagefind.css",
          # A finished game's report tickets, settled leg by leg (2026-11-22), with the pages that draw them.
          "js/settled.js", "css/settled.css",
          # The Sim Games page and its viewer (2026-12-01), a room like the others.

@@ -6792,7 +6792,7 @@ body.has-deck #rail-live { display: none; }
    when you scroll down." A jump row is for the top of the page; a reader
    further down scrolls, and the tab bar is the navigation that follows. */
 
-[id^="gp-sec-"] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
+#live-report, [id^="gp-sec-"] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 
 /* Under pressure (2026-09-05): a ranked section on the standings page,
    a two-team table on the game page, a situational line on the live

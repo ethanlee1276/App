@@ -618,9 +618,16 @@ function leagueCrests() {
    a screen reader reads after the name; every one still opens its page,
    and nothing about the tap changes. A heartbeat without the list (an
    older server, a file that would not load) changes nothing. */
+/* …AND STANDS LAST (29 December 2026): baseball's grey button stood third in December, between two leagues with games
+   on. The list is kept, so the next visit's row is drawn in its order at once and never moves under a thumb. And a league
+   whose season has ended is not the one the next visit opens on because it was the last one read (startSport). */
 function markSeasons(seasons) {
   if (!seasons || !Array.isArray(seasons.over)) return;
   const out = new Set(seasons.over.map((s) => String(s).toLowerCase()));
+  try {
+    localStorage.setItem("qb_over", JSON.stringify(seasons));
+    if (out.has(localStorage.getItem("qb.sport"))) localStorage.removeItem("qb.sport");
+  } catch (e) {}
   document.querySelectorAll('.sportbar-in .sport-btn[data-kind="league"]').forEach((b) => {
     if (b.dataset.titleBase === undefined) b.dataset.titleBase = b.getAttribute("title") || "";
     const off = out.has(b.dataset.sport);
@@ -628,6 +635,10 @@ function markSeasons(seasons) {
     const base = b.dataset.titleBase;
     b.title = off ? (base ? `Season over — ${base}` : "Season over") : base;
   });
+  const row = [...document.querySelectorAll('.sportbar-in .sport-btn[data-kind="league"]')];
+  row.forEach((b, i) => { b._at = b._at || i + 1; });
+  const want = [...row].sort((a, b) => out.has(a.dataset.sport) - out.has(b.dataset.sport) || a._at - b._at);
+  if (want.some((b, i) => b !== row[i])) want.forEach((b) => b.parentNode.append(b));
 }
 
 function initMoreMenu() {
@@ -7043,61 +7054,46 @@ function renderLivePicks() {
          style="padding:0;--tone:${potdEdge};margin-bottom:14px">
       ${potdRows.map(rowHTML).join("")}
       <p style="padding:8px 14px;margin:0;font-size:var(--fs-xs);color:var(--text-mute)">
-        One pick a day per league, journaled to its own book the moment it clears
-        the bar and graded there alone — it is not counted in the edge or Most Likely
-        records below. A day when nothing cleared has no row here.</p>
+        One pick a league a day, graded on a record of its own, apart from the Edge and Most Likely picks below.</p>
     </div>`;
 
   /* THE ORDER (9 December 2026; Ethan: "game report bets, same game parlay X bets, most likely bets, over under picks,
      edge bets ... the long shot bets ... at the bottom right before the edge bets. The edge bets should always be at
      the bottom"): the day's pick, the game reports' bets, SGPX, Most Likely, Over/Under, long shots, Edge. */
   host.innerHTML = potdPanel + panel(reportLeft, "Game report bets",
-    `every bet a game report posted on today’s card, game by game: its card’s picks,
-      its matchup reads’, its breakout and fade picks, and its parlays leg by leg, each
-      followed live from kickoff to the final. A game not started yet lists its bets as
-      posted.`,
-    `No open ${escapeHtml(leagueNow)} game report picks on today’s card — a report’s picks journal when its report posts.`,
+    `every bet a game report posted on today’s card, game by game: its picks, then its parlays leg by leg, each
+      followed live to the final.`,
+    `No open ${escapeHtml(leagueNow)} game report picks on today’s card yet.`,
     `${rlHTML ? rl.foot(reportLeft.filter((r) => r.phase !== "final").length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
         card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
   + (sg ? panel([], "SGPX parlays",
-    `every SGPX parlay posted on today’s card, leg by leg as a report’s parlays are, each leg off its own game, from
-      its posting to the final.`,
+    `every SGPX parlay on today’s card, leg by leg to the final.`,
     `No ${escapeHtml(leagueNow)} SGPX parlays posted on today’s card.`,
     `${plural(sg.n, "SGPX parlay")} on today’s card, graded on the Record page.`, sg.html, sg.live, "sgpx") : "")
   + panel(likely, "Open Most Likely bets",
-    likelyStaked
-      ? `the likelihood board’s rows, tracked the same way — a read on who hits,
-      staked with real money on this league and graded on its own book.`
-      : `the likelihood board’s rows, tracked the same way — a read on who hits,
-      journaled at a flat stake with no dollar exposure, graded on its own book.`,
-    `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card — rows journal from the Most Likely board when it publishes.`,
-    `${plural(likely.length, "Most Likely row")} on today’s card. These are ranked by measured
-        likelihood, not by edge against the price, and settle on the likelihood book
-        the Record page keeps separately.`, "", 0, "likely")
+    `our likeliest picks on today’s card, each followed live to the final, ${likelyStaked ? "staked with real money on this league"
+      : "tracked on paper at a flat stake"} and graded on their own book.`,
+    `No open ${escapeHtml(leagueNow)} Most Likely bets on today’s card yet.`,
+    `${plural(likely.length, "Most Likely bet")} on today’s card, the likeliest first, graded on their own book.`, "", 0, "likely")
   + panel(ouRows, "Over/Under picks",
     `the Over/Under page’s picks on today’s card: one side of a player’s line, taken from every read we keep,
       each followed live to the final and tracked on paper at a flat stake.`,
-    `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card — a pick journals when the page posts it.`,
-    `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on the page’s own book on the Record page. A
-        line the page takes can be a Most Likely or game report pick too, always on the same side, so it may be in
-        those panels as well.`, "", 0, "props")
+    `No open ${escapeHtml(leagueNow)} Over/Under picks on today’s card yet.`,
+    `${plural(ouRows.length, "Over/Under pick")} on today’s card, graded on their own book on the Record page. A
+        pick can be a Most Likely or game report pick too, always on the same side.`, "", 0, "props")
   + panel(shots, "Long shots",
     `the Long Shots board’s picks on today’s card, followed live to the final at a flat stake on their own book.`,
     `No open ${escapeHtml(leagueNow)} long shots on today’s card.`,
-    `${plural(shots.length, "long shot")} on today’s card, graded apart from the Edge record.`, "", 0, "shots")
+    `${plural(shots.length, "long shot")}, graded apart from the Edge record.`, "", 0, "shots")
   + panel(edge, "Open edge bets",
-    `every journaled edge bet on today’s card: live with real-time progress,
-      finished awaiting the official settle, or waiting on first pitch. Never new in-play
-      bets — everything here was placed pre-game.`,
+    `every edge bet on today’s card, all placed before their games, each followed live to the final.`,
     `No open ${escapeHtml(leagueNow)} edge bets on today’s card.`,
     `${edge.length} open edge ${pluralWord(edge.length, "bet")} on today’s card${elsewhere
           ? ` · ${elsewhere} open on other boards — a different sport, or a week that has not been played yet.`
             + ` This tab tracks THIS league’s card; the Record page counts them all`
           : ""}. A bet journals the moment it’s recommended and stays here until it
-        settles — even if the pick later drops off Tonight’s Picks because prices moved.
-        Stat lines and scores update every few seconds while a game runs, from the
-        same feed the game cards read; every bet settles officially against ingested
-        final results overnight.`, "", 0, "edge");
+        settles, even if the pick later leaves the board because prices moved. Scores
+        update every few seconds while a game runs; every bet settles on the official results overnight.`, "", 0, "edge");
   /* FOLDED AS IT IS DRAWN (9 December 2026, the visual audit's layout shift on the Live tab). The page folds a long
      heading's line behind "why?" and a long note behind "more" in its settle pass, on the next animation frame; this
      panel is drawn again whenever a board, the scoreboard or the report read lands, and a draw that came in a frame's
@@ -14469,7 +14465,7 @@ async function renderPlayers() {
   renderTeamHits();
   const box = document.getElementById("player-search");
   if (box) box.placeholder = searchLeague() === "ufc" ? "Search a fighter… (e.g. Topuria)"
-    : `Search a player or a team… (e.g. ${PLAYER_SEARCH_EG[state.sport] || PLAYER_SEARCH_EG.nfl})`;
+    : `Search a player, team or page… (e.g. ${PLAYER_SEARCH_EG[state.sport] || PLAYER_SEARCH_EG.nfl})`;
   const q = state.search.trim().toLowerCase();
   /* A NAME, THEN THE PAGE. Ethan, 2026-11-17, circling the pick page a search
      card had opened: "let's get rid of this page … and replace it with the
@@ -14664,9 +14660,7 @@ async function renderPlayers() {
     // A team the box matched is the answer, drawn above (renderTeamHits): no apology under it.
     host.innerHTML = teamSearchHits(q).length ? "" : `<div class="empty">No
       ${escapeHtml(lgCode(searchLeague()))}
-      players match “${escapeHtml(state.search)}” — the search looks only at
-      the league whose tab is lit, so switch the sport up top to look in
-      another one.</div>`;
+      players match “${escapeHtml(state.search)}”. The search looks in one league: pick another above.</div>`;
     return;
   }
   const own = routed && (players.find((p) => searchNorm(p) === searchNorm(state.search))
@@ -16994,7 +16988,9 @@ function enterStandaloneMode(name) {
   switchView(name);
 }
 
-function exitStandaloneMode() {
+/* `to`: the page a back goes to. The way out ran through the home board first (29 December 2026), whose landing used up the
+   back, so the Record, My Bets, Predict and the rest gave every page before them back at its top. */
+function exitStandaloneMode(to) {
   const nav = document.getElementById("nav");
   if (nav) nav.style.display = "";
   const rec = document.getElementById("standing-record");
@@ -17008,7 +17004,7 @@ function exitStandaloneMode() {
   markMoreMenu();
   window.ACTIVE_SPORT = state.sport;
   if (STANDALONE_MODES.includes(state.view)) {
-    switchView("recommended");
+    switchView(to || "recommended");
     // Restore the sports slate's own data-source badge and date label.
     if (state.data) {
       renderDataSource(state.data);
@@ -22054,13 +22050,14 @@ function teamSearchHits(q) {
 function renderTeamHits() {
   const host = document.getElementById("team-hits");
   if (!host) return;
+  // …and our own pages, by the words people use for them (js/pagefind.js, fetched with the first search).
+  if (state.search || document.getElementById("page-hits")) loadRoom("js/pagefind.js", "css/pagefind.css").then((ok) => ok && pageHitsDraw(state.search));
   const hits = teamSearchHits(state.search);
   host.hidden = !hits.length;
   if (!hits.length) { host.innerHTML = ""; return; }
   host.innerHTML = `
     <div class="section-title minor">${plural(hits.length, "team")}
-      <span class="sub">— open one for its record, where each unit ranked,
-      and its history against any opponent.</span></div>
+      <span class="sub">— record, ranks and every past meeting</span></div>
     <div class="std-chips">
       ${hits.map((t) => `<button type="button" class="al-cat tm-hit"
         data-team-sport="${escapeAttr(t.sport)}"
@@ -27211,8 +27208,8 @@ function bind() {
     if (!h) {
       const home = viewMode() === "simple" ? "simple" : "recommended";
       if (state.view === home) return;
-      exitStandaloneMode();
-      switchView(home);
+      exitStandaloneMode(home);
+      if (state.view !== home) switchView(home);
       return;
     }
     if (h === state.view) {
@@ -27241,8 +27238,8 @@ function bind() {
       return;
     }
     if (STANDALONE_MODES.includes(h)) { enterStandaloneMode(h); return; }
-    exitStandaloneMode();
-    switchView(h);
+    exitStandaloneMode(h);
+    if (state.view !== h) switchView(h);
   });
 
   document.querySelectorAll(".sport-btn").forEach((b) =>
@@ -27384,6 +27381,7 @@ watchSectionSubs();
 // Back where the reader was if this load replaced the page they put away (FOLDKEEP1).
 placeRestore();
 leagueCrests();
+try { markSeasons(JSON.parse(localStorage.getItem("qb_over"))); } catch (e) {}
 initMobileMenu();
 initSidebarGrip();
 initMoreMenu();
@@ -29963,7 +29961,7 @@ async function renderLiveBoard() {
     : `<div class="lb-grid">${shown.map(liveCardHTML).join("")}</div>`;
   host.innerHTML = `
     <div class="section-title">Live now</div><div class="yp-host"></div>
-    ${leagueChipsHTML([{ key: "games", label: "Games" }, { key: "feed", label: "Play feed" }],
+    ${leagueChipsHTML([{ key: "games", label: "Games" }, { key: "feed", label: "Play feed" }, { key: "bets", label: "Our bets ↓" }],
                       { group: "pf-view", attr: "data-live-view", active: _liveView, label: "How the live games are shown" })}
     ${leagueChipsHTML(chips.map((s) => ({ key: s, label: s === "all" ? "All" : lgCode(s),
                                           n: s === "all" ? games.length : (bySport[s] || 0) })),
@@ -29972,6 +29970,8 @@ async function renderLiveBoard() {
   bets();
   host.querySelectorAll("[data-live-view]").forEach((b) =>
     b.addEventListener("click", () => {
+      // The bets begin under every game on now, five screens down on a full night: straight to them.
+      if (b.dataset.liveView === "bets") return document.getElementById("live-report").scrollIntoView(state.quiet ? {} : { behavior: "smooth" });
       _liveView = b.dataset.liveView === "feed" ? "feed" : "games";
       try { localStorage.setItem(LIVE_VIEW_KEY, _liveView); } catch (e) {}
       renderLiveBoard();
@@ -30404,6 +30404,18 @@ const MORE_GROUPS = [
 ];
 // What the tab bar holds is its markup's (index.html <nav class="tabbar">); the tests read it there.
 
+/* THE MENU BY WHAT YOU CAME FOR (29 December 2026), OFF until the owner says yes: the groups above are the owner's. On, the
+   Edge picks stand with the picks (on a computer they do; here they are under Odds) and Fantasy, Predict and Crypto have a
+   heading of their own after the picks, where they are now the last three rows under Research. */
+const MENU_BY_USE = false;
+function moreGroups(on) {
+  if (!on) return MORE_GROUPS;
+  const side = MORE_GROUPS[2][1].slice(-3), g = MORE_GROUPS.map(([t, refs]) => [t, refs.filter((r) => r !== "view:edge" && !side.includes(r))]);
+  g[0][1].splice(4, 0, "view:edge");
+  g.splice(1, 0, ["Rooms", side]);
+  return g;
+}
+
 /* "view:edge" → the sidebar button that opens the Edge Board. */
 function moreSelector(ref) {
   const [kind, name] = String(ref).split(":");
@@ -30430,7 +30442,7 @@ function moreSheetBuild() {
     theme.textContent = `Switch to ${cur === "dark" ? "light" : "dark"} mode`;
   }
   host.innerHTML = "";
-  MORE_GROUPS.forEach(([title, refs]) => {
+  moreGroups(MENU_BY_USE).forEach(([title, refs]) => {
     const pills = [];
     refs.forEach((ref) => {
       const src = document.querySelector(moreSelector(ref));

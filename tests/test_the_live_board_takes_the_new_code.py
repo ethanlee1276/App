@@ -111,7 +111,8 @@ def test_the_status_page_names_the_code_and_each_league_s_last_build():
     assert out.returncode == 0, out.stderr
     html, none = json.loads(out.stdout)
     assert none == "" and "Model builds" in html and "c790076e" in html and "updates itself" in html
-    assert "st-bad" in html and "build failed" in html and "full build failed: timed out" in html
+    assert "st-bad" in html and "build failed" in html
+    assert "took too long and was stopped; the last good board is showing" in html
     assert "rebuilt" in html and "memes" not in html.lower(), "leagues only"
     assert ".st-bad { color: var(--bad); }" in open(os.path.join(ROOT, "web", "css", "styles.css"),
                                                      encoding="utf-8").read()
