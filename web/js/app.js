@@ -16988,7 +16988,9 @@ function enterStandaloneMode(name) {
   switchView(name);
 }
 
-function exitStandaloneMode() {
+/* `to`: the page a back goes to. The way out ran through the home board first (29 December 2026), whose landing used up the
+   back, so the Record, My Bets, Predict and the rest gave every page before them back at its top. */
+function exitStandaloneMode(to) {
   const nav = document.getElementById("nav");
   if (nav) nav.style.display = "";
   const rec = document.getElementById("standing-record");
@@ -17002,7 +17004,7 @@ function exitStandaloneMode() {
   markMoreMenu();
   window.ACTIVE_SPORT = state.sport;
   if (STANDALONE_MODES.includes(state.view)) {
-    switchView("recommended");
+    switchView(to || "recommended");
     // Restore the sports slate's own data-source badge and date label.
     if (state.data) {
       renderDataSource(state.data);
@@ -27206,8 +27208,8 @@ function bind() {
     if (!h) {
       const home = viewMode() === "simple" ? "simple" : "recommended";
       if (state.view === home) return;
-      exitStandaloneMode();
-      switchView(home);
+      exitStandaloneMode(home);
+      if (state.view !== home) switchView(home);
       return;
     }
     if (h === state.view) {
@@ -27236,8 +27238,8 @@ function bind() {
       return;
     }
     if (STANDALONE_MODES.includes(h)) { enterStandaloneMode(h); return; }
-    exitStandaloneMode();
-    switchView(h);
+    exitStandaloneMode(h);
+    if (state.view !== h) switchView(h);
   });
 
   document.querySelectorAll(".sport-btn").forEach((b) =>
