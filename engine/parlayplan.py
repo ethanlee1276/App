@@ -86,6 +86,15 @@ RULES = {
     #: 18 of a kind. The tenth of a kind and on, 32 parlays on 26 and 27 December, won 8 (25.0% where their prices
     #: needed 40.5%), -13.1 units; the fourth to the ninth, 83 parlays, +4.7. Two days: too few to be sure of.
     "late_cap": ("QB_SGPX_LATE_CAP", False, "at most nine SGPX parlays of a kind a day"),
+    #: A CATCH WANTS NO PARTICULAR SCORE (engine/gameparlays.script_need, 29 December 2026). The chooser's rule of thumb
+    #: says a receiver needs his side behind, "teams throw when behind", so two sides' receivers pull against each other
+    #: and a back's yards go with his own receivers' unders. Ten NFL seasons say otherwise: receivers of a side beaten by
+    #: 15 or more pass their usual yards in 31% of games, 40% in all (engine/scriptodds). Football's two- and three-leg
+    #: parlays from 16 November to 27 December 2026 rebuilt without it: 36 of 162 games change, 114 parlays go (34 won,
+    #: 29.8% where their prices needed 38.5%, -30.3 units at the legs' prices) and 115 come in their place (43 won, 37.4%
+    #: of 38.1%, -1.3); all 761 from +9.5 units to +38.5, the change +29.0 with an error of 18, and up in both halves.
+    #: Their legs land as often either way (61.5% and 62.1%), so some of that is luck: off until the owner says so.
+    "catch_any": ("QB_CATCH_ANY_SCRIPT", False, "a catch is not taken to need his side behind"),
 }
 
 

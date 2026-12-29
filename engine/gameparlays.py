@@ -1909,7 +1909,9 @@ def script_need(leg: dict, game: dict | None) -> dict:
     known to be wrong: a catch does not want his side behind (receivers of
     a side beaten by 15 or more pass their usual in 31% of games, 40% in
     all). It stands here because `choose` picks tickets by it, and a
-    change to which tickets post is the owner's to say. One reading of ours: a
+    change to which tickets post is the owner's to say: the rule without it
+    is built and off (engine/parlayplan "catch_any", with what it would have
+    done). One reading of ours: a
     quarterback's rushing yards lean nowhere — he scrambles when his team
     trails and when he is blitzed (Ethan's reports: "Daniels' rushing holds
     in A, B and C")."""
@@ -1937,8 +1939,10 @@ def script_need(leg: dict, game: dict | None) -> dict:
     if mkt in _RUSH:
         put("margin", s * t, f"{team} ahead — leading teams run" if up else f"{team} not ahead")
     elif mkt in _CATCH:
-        put("margin", -s * t, f"{team} chasing or trading scores — teams throw when behind" if up
-            else f"{team} ahead — a leading team throws less late")
+        from .parlayplan import on
+        if not on("catch_any"):
+            put("margin", -s * t, f"{team} chasing or trading scores — teams throw when behind" if up
+                else f"{team} ahead — a leading team throws less late")
     elif mkt in _PASS:
         put("points", s, "points — a quarterback's yards rise with the team's score" if up
             else "a low-scoring game for the team")
