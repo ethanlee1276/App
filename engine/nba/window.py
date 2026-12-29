@@ -52,6 +52,15 @@ MARGIN = 0.25
 KEEP_DAYS = 7
 
 
+def first_day(sport: str, season: int) -> str:
+    """A day no game of ``season`` came before (its label is the year it starts in, `engine/seasons.season_of`): 1
+    July of that year for a season that runs over New Year, 1 January for one inside a year. The logs' index files a
+    market by day, so a read that wants a season's rows names this beside it."""
+    from ..seasons import SEASON_WINDOWS
+    over_new_year = (SEASON_WINDOWS.get(sport) or (0, 0, 0, 0, False))[4]
+    return f"{int(season)}-{'07' if over_new_year else '01'}-01"
+
+
 def measure(conn, sport: str, season: int, min_prior: int = MIN_PRIOR) -> dict:
     """``{"n", "mae_twenty", "mae_season", "ratio_twenty", "ratio_season"}``
     over every game of ``season`` with ``min_prior`` earlier ones in it;
@@ -59,7 +68,8 @@ def measure(conn, sport: str, season: int, min_prior: int = MIN_PRIOR) -> dict:
     from .minutes import base_minutes, role_minutes
     games: dict = defaultdict(list)                     # player -> [(season, minutes)], oldest first
     for r in conn.execute("SELECT player, season, value FROM player_game_logs WHERE sport=? AND market='min' "
-                          "AND season IN (?, ?) ORDER BY period", (sport, season, season - 1)):
+                          "AND season IN (?, ?) AND period >= ? ORDER BY period",
+                          (sport, season, season - 1, first_day(sport, season - 1))):
         games[r[0]].append((int(r[1]), float(r[2] or 0.0)))
     err_all, err_own, rat_all, rat_own = [], [], [], []
     for rows in games.values():

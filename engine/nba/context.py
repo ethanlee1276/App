@@ -458,18 +458,28 @@ def early_on() -> bool:
 
 def season_games(conn, league: str, date: str) -> dict | None:
     """``{player: games he played minutes in this season before date}``, every club's, from the stored box (step
-    ALG); None where the league reads no early-season factor, the switch is off, or the box cannot be read."""
-    if str(league or "").lower() not in EARLY_SEASON or not early_on():
+    ALG); None where the league reads no early-season factor, the switch is off, or the box cannot be read.
+
+    THIS SEASON'S ROWS ALONE, AND ONCE (29 December 2026). The index files a market's rows by day, not by season, so
+    a count that named only the season looked up every season's minutes to keep this one's, on every build: the lap it
+    is in took 13.7 and 6.5 seconds of the NBA's on the box, 0.1 of college's, which does not count them. It starts at
+    the season's first day now (`window.first_day`), and is kept until a game of the season is added or the day
+    turns (engine/logcache)."""
+    sport = str(league or "").lower()
+    if sport not in EARLY_SEASON or not early_on():
         return None
-    from ..seasons import season_of
+    from .. import logcache, seasons
+    from . import window
     try:
-        rows = conn.execute("SELECT player, COUNT(DISTINCT period) FROM player_game_logs WHERE sport=? "
-                            "AND market='min' AND season=? AND period < ? AND value > 0 GROUP BY player",
-                            (str(league).lower(), season_of(str(league).lower(), str(date)[:10]),
-                             str(date)[:10])).fetchall()
+        day = str(date)[:10]
+        season = seasons.season_of(sport, day)
+        return logcache.memo(conn, "hoops_season_games", sport, (season,), lambda: {r[0]: int(r[1]) for r in conn.execute(
+            "SELECT player, COUNT(DISTINCT period) FROM player_game_logs WHERE sport=? AND market='min' AND season=? "
+            "AND period >= ? AND period < ? AND value > 0 GROUP BY player",
+            (sport, season, window.first_day(sport, season), day))},
+            code=(__file__, window.__file__, seasons.__file__), extra=[day])
     except Exception:                                     # noqa: BLE001 — no box, no factor
         return None
-    return {r[0]: int(r[1]) for r in rows}
 
 
 def early_factor(league: str, stat: str, games) -> tuple[float, str | None]:
