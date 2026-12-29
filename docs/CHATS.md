@@ -54,6 +54,79 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 19:10 UTC · The main chat · what our parlays leave off, and why; the whole site's look, its ways around and its safety; the college playoff's right nights
+
+The owner's word of this morning: "audit the whole site for the visuals, the graphics, animations ... the organization of the site
+... the speed of the site and the security of the site", and "I feel like we're not pulling from every source we could be". And with the
+Lions research: "use this example as a way to learn and build and grow and do better for our game reports". Four builders, three
+checkers who had built none of it. 93 commits. **Nothing in it changes which picks or parlays post.** The speed work is the fifth
+builder's and comes in a push of its own.
+
+**What a user sees in a game report**
+- **"What we left off, and why", new at the end of every report with parlays:** the backup our parlays' own cards name, the next
+  player up, and up to four bets we would otherwise like with the one thing that kept each off (too heavy a price, a bet we stopped
+  making and its record, the weather, the box scores). A football report adds up to two likely scorers its touchdown parlays
+  passed over and the check that failed. After the game each is marked right or wrong. None of them is a pick and none counts in
+  the record.
+- **When a player is ruled out, his parlay says who to put in:** the backup it was posted with, at the price it was posted, with
+  the warning that news moves prices. "Why this parlay" on the Parlays page lists each player's backup. A backup is now always
+  another player, one who is healthy and whose bet wants the same kind of game.
+- **It opens on the score we expect:** both clubs, the points for each and each one's chance to win. Every pick shows the player's
+  face in a ring of our chance and which of his last five games would have won it. "Who could shine" takes two or three lines a
+  player on a phone where it took seven.
+- **The NBA's blowouts are said as often as they happen.** We said a favorite wins by 15 or more 28 times in 100 where it is 25
+  (4,424 games since October 2022). No pick or price moved.
+- **NBA and college basketball reports say when every sportsbook has taken a player's bets down,** which is often the first word
+  that he will not play. We had it and never read it.
+- **The safer versions have a record.** Under a kind's own numbers on the Record: how many of them hit beside how many of the same
+  parlays did as posted, and what each came to. They are graded from tonight on.
+- Two picks on a parlay are said to want opposite results only where the numbers say so (655 of 1,500 made-up parlays carried the
+  old line, 164 carry the new).
+
+**Most Likely has a fifth order, "Best of each kind first":** the likeliest of every kind of bet, then the second of each. By hit
+rate the first ten of an NBA list were rebounds overs, steals unders and assists overs 77 times in 100. The picks and their tiers
+are the same and the page still opens by hit rate.
+
+**The college football playoff page names this season's nights:** the Fiesta Bowl (Utah and Miami) on 30 December, the other
+quarterfinals on 1 January, semifinals 14 and 15 January, the final 25 January. It had last season's, and our store of college box
+scores would have closed five days before the final.
+
+**Getting around**
+- Back from the Record, My Bets or Predict lands where you were, not at the top. The Record opens on how the last day went, a tile
+  for each kind of pick. Search finds our own pages by everyday words ("parlays", "cancel my subscription"). A game's page, the Live
+  tab and every picks page have a way straight to the next place. A league whose season is over stands last and the site no longer
+  opens on one. The Status page says in plain words what is wrong and whether it mends itself.
+
+**How it looks**
+- Injuries and news: a row a headline, and a bar for how many players each club is missing. Most Likely uses a computer's width. The
+  Pick of the Day has a mark on its ring at what the price needs. Trending rows have faces and last games. On a phone the Live tab
+  gives each bet the whole row, and a count that moves shows it. In the light look, small gold, blue and orange words that were
+  too faint can be read.
+
+**Safety**
+- A free or gift code keeps its limit however many people try it in the same second. One account takes forty wrong passwords an hour
+  at most, from everywhere together, and a network its owner has signed in from before is never held. A payment message counts
+  once. Blocking somebody stops everything they send. "Signed out" is said only when it is true.
+- One busy caller can no longer fill the site for everybody else, and the download of settled picks takes 9 MB of memory to build
+  where it took 193.
+- A site that stops or goes silent is started again within about fifteen minutes. The stored prices and the proof of the record are
+  copied every night; the nightly copy had been skipped because the disk is too full for a whole one.
+- Codes by text message go to the United States and Canada only, 500 a day. The owner's phone hears of 200 new accounts in an hour.
+  The whole public history was searched for keys and secrets and holds no live one.
+
+**Built and switched off, for the owner to decide on:** `QB_HOOPS_NEW_CLUB` (a traded player's points and threes also read his last
+club's games), `QB_HOOPS_DOWN` (a player every book took down counts as out for his teammates' minutes), `QB_NBA_FIVES` (look whether
+the NBA's starting fives can be read before the tip), `QB_CATCH_ANY_SCRIPT` (football parlays: a catch is not taken to need his side
+behind; 36 of 162 games would have had other parlays, 29 units better, part of it luck), `MENU_BY_USE` (the phone menu's other
+grouping). `QB_CBB_WEEK_OFF` was measured and should stay off.
+
+**Files other tasks have reserved:** codex/social-login holds server.py and web/css/account.css, codex/growth-nfl holds web/index.html.
+The owner asked for these audits and their fixes, so server.py's request handling, one word of a colour in account.css and the
+search box's words in index.html changed here. `codex/social-login` still merges with all of it without a clash.
+
+**For the owner to run** (docs/RUN_NEXT.md): 01k, the web server's settings that have waited since 23 December; 01m, the day after
+this update, to see that the first full backup was made; 01n, when wanted, three reads on basketball's new sources.
+
 ### 2026-12-29, 17:20 UTC · The main chat · Most Likely says what each price needs and what kind of game each pick wants; hockey, college and baseball reports know more; a second reading's corrections
 
 The owner's word of this morning, for every league: "dive deeper with agents on the game reports ... on the most likely page". Four
