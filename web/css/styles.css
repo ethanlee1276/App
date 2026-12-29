@@ -4479,7 +4479,7 @@ body.two-pane .pane-list #stats > .tile:not(.lead) .k { min-height: 2.9em; }
 /* The tier counts, which are the whole reason a shut row is still worth
    reading: they say whether there is anything inside worth opening. */
 
-.inj-list { padding: 2px 0; }
+.inj-list { gap: 0; padding: 2px 0; }
 /* The compact designation beside a name, wherever a roster surface tags
    one — agate weight so it reads as a label, not a shout. */
 .inj-tag {

@@ -1939,7 +1939,7 @@ function transactionsHTML(tx) {
       itself in: each build records where every player is, and a trade is
       simply the day that answer changed.</div>`;
   }
-  return `<div class="card" style="padding:0;margin-bottom:14px">
+  return `<div class="card" style="padding:0;gap:0;margin-bottom:14px">
     ${moves.slice(0, 40).map((m) => `<div class="ros-move">
       <span class="ros-move-name">${escapeHtml(m.player)}</span>
       <span class="ros-move-teams">${escapeHtml(m.from)} → <b>${escapeHtml(m.to)}</b></span>
