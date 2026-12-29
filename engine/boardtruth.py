@@ -52,7 +52,13 @@ its word:
                (engine/gamereport.edge_though: "…room to run for the
                Chiefs, though the Falcons give up the 6th-fewest rushing
                yards to running backs"); a crossing it left unanswered is
-               counted.
+               counted. A game that has started is not read: its report is
+               the one written before the start (engine/reportkeep), its
+               cards and ranks are read again with the game itself in them,
+               and its page draws the report and never those cards
+               (js/detail.js: the scan steps aside for a report). The NFL
+               read 0 of these on 24 December with no game started, then 6
+               and 7 on the 28th with 15 of its 16 over.
 
 A problem is a question for a human, not a verdict; nothing here edits a
 board. Standard library only.
@@ -154,8 +160,10 @@ def check(board: dict) -> dict:
         if p is not None and p < DROP_FLOOR - 1e-9 and (r.get("checks") or {}).get("matchup") is not True:
             probs.append(("UNDER EVEN", f"{_who(r)}: {p:.0%} on the board with no matchup read behind it"))
     from .gamescan import crossing_reads, edge_reads
-    answered = set()
+    answered, kept = set(), set()
     for rep in (board or {}).get("game_reports") or []:
+        if isinstance(rep, dict) and rep.get("kept"):
+            kept.add(rep.get("game"))
         for sec in (rep or {}).get("sections") or [] if isinstance(rep, dict) else []:
             if isinstance(sec, dict) and sec.get("key") == "short":
                 for x in sec.get("crossed") or []:
@@ -164,6 +172,8 @@ def check(board: dict) -> dict:
         if not isinstance(g, dict):
             continue
         key = f"{g.get('away')}@{g.get('home')}"
+        if key in kept:
+            continue
         edges = [e for e in ((g.get("scan") or {}).get("edges") or []) if isinstance(e, dict)][:REPORT_EDGES]
         reads = ((((board or {}).get("scan_reads") or {}).get(key) or {}).get("players") or [])
         for e in edges:

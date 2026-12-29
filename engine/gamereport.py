@@ -3880,7 +3880,8 @@ def edge_though(c: Ctx, e: dict):
     to running backs (68 a game)". Ethan, 12 November 2026, on the
     Commanders at the Giants: "room to run" over an UNFAVORABLE back, with
     nothing saying why, "doesn't make any sense". A card crossing the edge
-    is said beside it, never left to contradict it."""
+    is said beside it, never left to contradict it; one with no reason of
+    its own to give is said to lean the other way."""
     from .gamescan import crossing_reads
     up = (e.get("gap") or 0) > 0
     against = sorted(crossing_reads(e, c.reads), key=lambda r: -_volume(r))
@@ -3888,6 +3889,8 @@ def edge_though(c: Ctx, e: dict):
         why = _best_reason(c, r, "down" if up else "up")
         if why:
             return _with_name(r.get("player"), why), [r.get("player") for r in against]
+    if against and against[0].get("player"):
+        return f"our own read on {against[0]['player']} leans the other way", [r.get("player") for r in against]
     return None
 
 

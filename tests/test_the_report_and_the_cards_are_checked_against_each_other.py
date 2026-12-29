@@ -22,8 +22,14 @@ the forecast), so the report now says why. What these hold:
     ("…room to run for the Commanders, though the lines expect the
     Commanders to score only about 18 (the Commanders +4.5)") and records
     which edges it answered;
+  * a crossing card with no reason of its own to give is said to lean the
+    other way, so no edge stands over a card that contradicts it;
   * the self-check counts only a crossing the report did not answer, and
-    the heartbeat gets the count, never the detail (a card is paid).
+    the heartbeat gets the count, never the detail (a card is paid);
+  * a game that has started is not counted: its report is the one written
+    before the start, and the cards read since then are never on its page
+    (28 December 2026; the owner, with the Status page: "The nfl board's
+    self-check: 7 of 646 claims fail (CROSSED 7)", 15 of its 16 games over).
 
 Run directly: `python3 tests/test_the_report_and_the_cards_are_checked_against_each_other.py`
 """
@@ -127,6 +133,35 @@ def test_a_crossing_the_report_answered_is_not_counted():
     # Another game's answer does not cover this one.
     other = {"game": "DAL@PHI", "sections": [R.sec_short(c, {})]}
     assert T.check(_board([RUN_EDGE], reads, reports=[other]))["by_check"] == {"CROSSED": 1}
+
+
+def test_a_started_games_report_is_not_held_to_the_cards_read_after_it():
+    # Written before the start, when nothing crossed; the ranks and the cards read again once the game is in them.
+    reads = [_p("Rachaad White", "RB", "tough", con=[LOW], carry_share=0.45), _p("Chris Rodriguez", "RB", "avoid")]
+    before = {"key": "short", "title": "The short version", "blocks": []}
+    kept = {"game": "WAS@NYG", "kept": "Sun 12:58 PM ET", "sections": [before]}
+    rep = T.check(_board([RUN_EDGE], reads, reports=[kept]))
+    assert rep["count"] == 0, rep
+    assert rep["checked"] == T.check(_board([], reads, reports=[kept]))["checked"], "its edges are no claim to check"
+    # The same report on a game still to play is read, and so is another game beside a kept one.
+    fresh = {"game": "WAS@NYG", "sections": [before]}
+    assert T.check(_board([RUN_EDGE], reads, reports=[fresh]))["by_check"] == {"CROSSED": 2}
+    two = _board([RUN_EDGE], reads, reports=[kept])
+    two["games"].append({"away": "DAL", "home": "PHI", "scan": {"edges": [dict(RUN_EDGE, off="DAL", **{"def": "PHI"})]}})
+    two["scan_reads"]["DAL@PHI"] = {"players": [_p("Javonte Williams", "RB", "tough", team="DAL")]}
+    assert T.check(two)["by_check"] == {"CROSSED": 1}
+    # What makes that right: the page of a game with a report never draws the scan's cards.
+    page = (ROOT / "web" / "js" / "detail.js").read_text(encoding="utf-8")
+    assert '${report ? "" : matchupScanHTML(g)' in page
+
+
+def test_a_crossing_card_with_no_reason_of_its_own_is_still_answered():
+    c, game, board = _ctx([_p("Rachaad White", "RB", "tough", carry_share=0.45)], [RUN_EDGE])
+    sec = R.sec_short(c, {})
+    tilt = next(x for x in sec["blocks"][0]["items"] if x.startswith("Where the matchup tilts"))
+    assert "room to run for the Commanders, though our own read on Rachaad White leans the other way" in tilt, tilt
+    board["game_reports"] = [{"game": "WAS@NYG", "sections": [sec]}]
+    assert T.check(board)["count"] == 0
 
 
 def test_the_heartbeat_gets_the_count_never_the_detail():
