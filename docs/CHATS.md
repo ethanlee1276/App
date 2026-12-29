@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-29, 06:35 UTC · The main chat · touchdowns follow the game's total; the site moves; the desk's security card
+### 2026-12-29, 06:55 UTC · The main chat · touchdowns follow the game's total; the site moves; the desk's security card
 
 The owner: the touchdown parlays "should be based on the game total ... and other data too", "Better animations, better
 graphics, better ways the site moves and scrolls", and, with a picture of the desk's security card, "Also fix these issues".
@@ -69,6 +69,10 @@ graphics, better ways the site moves and scrolls", and, with a picture of the de
 - **A report's own parlays** wear their players' headshots, each in a ring filled to the leg's chance, as the Parlays page does.
 - **The site moves:** the gold marker slides from the tab you were on to the one you tapped; the rings and bars a tap brings
   in fill to their number; the Record's line draws itself. A phone or computer set to less motion gets none of it.
+- **Closing the menu or a pop-up leaves the page where it was.** On every phone it used to show the page's top and slide
+  back down for half a second. A page opened from far down a list opens at its top at once.
+- **Crypto:** a tapped coin opens without waiting for the network, and going back lands on the row it was opened from.
+- **A tapped card grows into the page it opens** on phones and iPads, and a day of the Record's calendar into its picks.
 - **Pages hold still while they load:** a player's page opens on his name instead of the search page's title, and its chart
   no longer pushes the rest down; a coin's report has its place before it arrives.
 - **Signing up by phone:** a right code is taken on a second press too. It was refused, as already used.
@@ -77,6 +81,7 @@ graphics, better ways the site moves and scrolls", and, with a picture of the de
 
 **For the other chats:** `css/styles.css` says "No entrance animation on a view change". The owner's words above replace that
 for what a tap brings in (`js/motion.js` has the rules it keeps: a transform only, never on a refresh or a scroll).
+`html` no longer says `scroll-behavior: smooth`: a jump that should glide says `behavior: "smooth"` itself.
 
 **For the owner to run:** nothing. To turn the touchdown change off: `sudo ./deploy/setenv.sh QB_TD_CURVE off`. The web
 server settings waiting in docs/WHEN_YOU_ARE_HOME.md now list the two new files as well; the site works without them.
