@@ -151,12 +151,11 @@ i.rc-bk-seed { font-style: normal; }
 .rc-bub > b { display: block; margin: 0 0 6px; color: var(--good); font-size: var(--fs-sm); }
 .rc-bub ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .rc-bub .rc-rg-t { border-radius: var(--radius-sm); }
-.rc-bub-out > b { color: var(--gold); }
+.rc-bub-out > b { color: var(--brand); }
 .rc-bub-far > b { color: var(--text-mute); }
-.rc-bub-far .rc-rg-t { opacity: .7; }
 .rc-bub-cut { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; font-style: normal; }
 .rc-bub-cut::before, .rc-bub-cut::after { content: ""; height: 2px; border-radius: 1px; background: color-mix(in oklab, var(--gold) 55%, transparent); }
-.rc-bub-cut span { color: var(--gold); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.rc-bub-cut span { color: var(--brand); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 @container (min-width: 700px) {
   .rc-bubs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
   .rc-bub ol { grid-template-columns: minmax(0, 1fr); }
@@ -183,7 +182,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-bar-lg > i { border-radius: 999px; }
 .rc-st { padding: 1px 6px; border-radius: 999px; background: color-mix(in oklab, var(--good) 18%, transparent); color: var(--good);
   font-size: var(--fs-2xs); font-style: normal; font-weight: 700; white-space: nowrap; }
-.rc-st-gold { background: color-mix(in oklab, var(--brand) 18%, transparent); color: var(--gold); }
+.rc-st-gold { background: color-mix(in oklab, var(--brand) 18%, transparent); color: var(--brand-2); }
 .rc-cup-art { width: 44px; height: 52px; flex: none; }
 /* A row the reader was sent to, lit for a moment. */
 .rc-lit { position: relative; }
@@ -198,7 +197,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-bd-in { background: color-mix(in oklab, var(--good) 14%, transparent); }
 .rc-bd-in .rc-bd-n b { color: var(--good); }
 .rc-bd-race { background: color-mix(in oklab, var(--brand) 11%, transparent); }
-.rc-bd-race .rc-bd-n b { color: var(--gold); }
+.rc-bd-race .rc-bd-n b { color: var(--brand-2); }
 .rc-bd-m { display: flex; flex-wrap: wrap; gap: 5px; }
 .rc-bd-t { position: relative; display: block; width: 24px; height: 24px; padding: 0; border: none; border-radius: var(--radius-sm); background: none; cursor: pointer; }
 .rc-bd-t > .team-mark-wrap { transform: scale(.8); transform-origin: 0 0; }
@@ -310,18 +309,31 @@ i.rc-bk-seed { font-style: normal; }
 /* A team you follow, lit wherever the bracket draws it. */
 .rc-bk-mine {
   --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--brand) 44%, var(--panel-2)), color-mix(in oklab, var(--brand) 14%, var(--panel-2))); }
-.rc-bk-star { margin-left: 5px; color: var(--gold); font-size: var(--fs-xs); }
+.rc-bk-star { margin-left: 5px; color: var(--brand); font-size: var(--fs-xs); }
 /* Where each of your teams stands, above the NFL's bracket. */
 .rc-mine-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px 18px; margin: 10px 0 0; padding: 0; list-style: none; }
 .rc-mine-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; align-items: center;
   color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-snug); }
 .rc-mine-list b { color: var(--text); }
 .rc-mine-list .rc-bar { margin-top: 5px; }
-/* A game played: the score at the side's end, the winner bright and the loser faded. */
+/* A game played: the score at the side's end, the winner bright and the loser quiet. */
 .rc-bk-score { color: var(--text-dim); font-size: var(--fs-md); font-weight: 800; font-variant-numeric: tabular-nums; }
 .rc-bk-won .rc-bk-score, .rc-bk-won .rc-bk-who b { color: var(--text); }
-.rc-bk-won .rc-bk-score { color: var(--gold); }
-.rc-bk-lost { opacity: .55; }
+.rc-bk-won .rc-bk-score { color: var(--brand); }
+.rc-bk-won.rc-bk-mine .rc-bk-score { color: var(--brand-2); }
+/* OUT, OR BEATEN: its colour drains and its mark goes grey; its words are the page's quiet ones, never fainter. The
+   whole row used to fade, and its numbers with it, to 2.2:1 on paper (tests/test_every_word_on_a_race_page_can_be_read.py). */
+:is(.rc-row, .rc-tw-t).rc-gone, .rc-team.rc-gone > summary, .rc-bk-lost, .rc-bub-far .rc-rg-t {
+  --text: var(--text-mute); --text-dim: var(--text-mute); --good: var(--text-mute); --bad: var(--text-mute); }
+:is(.rc-row, .rc-tw-t).rc-gone .team-mark-wrap, .rc-team.rc-gone > summary .team-mark-wrap, .rc-bk-lost .team-mark-wrap,
+.rc-bub-far .rc-rg-t .team-mark-wrap { opacity: .55; filter: grayscale(1); }
+.rc-bk-lost, .rc-tw-t.rc-gone, .rc-bub-far .rc-rg-t {
+  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--text-mute)) 9%, var(--panel-2)), var(--panel-2) 72%); }
+.rc-bk-lost.rc-bk-mine {
+  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--brand) 18%, var(--panel-2)), color-mix(in oklab, var(--brand) 5%, var(--panel-2))); }
+/* A small word on a club's colour, or on yours, is one step stronger than on the plain panel. */
+:root[data-theme="light"] :is(.rc-bk-side:not(.rc-bk-tbd, .rc-bk-lost), .rc-rg-t, .rc-tw-t:not(.rc-gone)), .rc-bk-mine:not(.rc-bk-lost), .rc-rg-t .rc-tag { --text-mute: var(--text-dim); }
+.rc-bk-mine:not(.rc-bk-lost) .rc-bk-seed { color: var(--text); }
 /* A game still to play: our chance of each side winning it, where its score will go. */
 .rc-bk-odds { color: var(--text-dim); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Under the sides: final or not, the night, the site; each piece whole, on a second line where one is not enough. */
@@ -579,8 +591,10 @@ i.rc-bk-seed { font-style: normal; }
 .rc-seeds > i { position: relative; height: 20px; border-radius: 4px; overflow: hidden; background: var(--fill-tone); font-style: normal; text-align: center; }
 .rc-seeds > i:nth-child(5) { grid-column: 6; }
 .rc-seeds > i::before { content: ""; position: absolute; inset: 0; background: var(--brand); opacity: var(--p, 0); }
-.rc-seeds > i > b { position: relative; display: none; font-size: var(--fs-2xs); font-weight: 700; line-height: 20px; }
+.rc-seeds > i > b { position: relative; display: none; color: var(--text); font-size: var(--fs-2xs); font-weight: 700; line-height: 20px; }
 .rc-seeds > .rc-hi > b { color: var(--brand-ink); }
+/* On paper the cells are a lighter gold, and the page's own ink reads on every one of them. */
+:root[data-theme="light"] .rc-seeds { --brand: var(--gold); --brand-ink: var(--text); }
 .rc-seeds-h > i { height: auto; background: none; color: var(--text-mute); font-size: var(--fs-2xs); }
 .rc-seeds-h > i::before { content: none; }
 .rc-sure { color: var(--good); }
@@ -694,10 +708,10 @@ i.rc-bk-seed { font-style: normal; }
 /* Four across a laptop: "Commanders" beside its record, its two smaller ones and its points. */
 @container (max-width: 289.98px) { .rc-row.rc-drow, .rc-drow .rc-who { gap: 5px; } }
 .rc-first {
-  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--good)) 22%, transparent), transparent 85%);
+  --rc-tile: linear-gradient(90deg, color-mix(in oklab, var(--c, var(--good)) var(--rc-wash, 22%), transparent), transparent 85%);
   background: var(--rc-tile); }
+:root[data-theme="light"] .rc-first { --rc-wash: 17%; }
 .rc-first .rc-who { font-weight: 700; }
-.rc-gone { opacity: .55; }
 /* The NBA's conferences and the NHL's divisions: two side by side where there is room. */
 .rc-duo { display: grid; gap: 12px; }
 .rc-duo > .rc-card { margin-bottom: 0; }
@@ -725,7 +739,7 @@ i.rc-bk-seed { font-style: normal; }
 .rc-srow .rc-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-place { flex: none; width: 20px; color: var(--text-mute); font-size: var(--fs-xs); font-style: normal; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .rc-place-in { color: var(--good); }
-.rc-place-near { color: var(--gold); }
+.rc-place-near { color: var(--brand); }
 @container (max-width: 439.98px) {
   .rc-srow .rc-x { display: none; }
   .rc-row.rc-srow-nba { grid-template-columns: minmax(0, 1fr) 44px 38px 44px; }

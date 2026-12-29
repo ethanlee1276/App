@@ -746,13 +746,14 @@ function rcNflSoonHTML(d, team) {
 
 /* A CLUB'S CHANCE AT EACH SEED (2026-12-28): seven cells, 1 to 7, each as bright as its chance; seeds 1 to 4 are
    the division winners' and 5 to 7 the wild cards', so one strip says the division, the bye and the place at once.
-   The numbers are printed where a cell has room for them, and read out in full. */
+   The numbers are printed where a cell has room for them, and read out in full; a cell steps up at one half, where its
+   number changes to the dark ink, so the number reads on every shade. */
 function rcSeedsHTML(seeds) {
   const ps = seeds || [];
   if (ps.length !== 7) return `<span class="rc-seeds"></span>`;
   const said = ps.map((p, i) => (p > 0 ? `${i + 1} seed ${rcPct(p)}` : "")).filter(Boolean).join(", ");
   return `<span class="rc-seeds" role="img" aria-label="Chance of each seed: ${said || "none"}">${ps.map((p) =>
-    `<i class="${p >= 0.5 ? "rc-hi" : ""}" style="--p:${p > 0 ? (0.14 + 0.86 * Math.min(1, p)).toFixed(3) : 0}">${
+    `<i class="${p >= 0.5 ? "rc-hi" : ""}" style="--p:${p > 0 ? (p < 0.5 ? 0.12 + 0.74 * p : 0.2 + 0.8 * Math.min(1, p)).toFixed(3) : 0}">${
       p >= 0.005 ? `<b>${p < 1 ? Math.min(99, Math.round(p * 100)) : 100}</b>` : ""}</i>`).join("")}</span>`;
 }
 
