@@ -98,6 +98,20 @@ def test_every_kind_says_his_own_last_games_on_its_side():
     assert R.card_form(c, _row("reb", "Over", 5.5, (6, 7))) == "" and R.card_form(c, _row("reb", "Over", None)) == ""
 
 
+def test_a_mans_shots_are_no_reason_for_a_rebounds_or_a_steals_bet():
+    up = "Usage up: 24% of BOS's plays while on the floor over the last five, 19% before"
+    took = "In the 9 games Bo missed, this player took 24% of BOS's points (19% with Bo playing)"
+    read = _read([up, took, MINS.replace("down", "up")])
+    for market in ("reb", "stl", "blk"):
+        assert _why(_row(market, "Over", 1.5), read) == [MINS.replace("down", "up")], (market, _why(_row(market, "Over", 1.5), read))
+    assert _why(_row("pts", "Over", 15.5), read)[:2] == [up, took]
+
+
+def test_the_last_games_are_ten_at_most():
+    got = R.card_form(_ctx(_read()), _row("reb", "Over", 5.5, (6,) * 10 + (1, 1)))
+    assert got == "Over 5.5 in 10 of the last 10 games (last 5: 6, 6, 6, 6, 6)", got
+
+
 def test_the_other_leagues_say_what_they_said():
     nfl = _read(["NYG allows the 2nd-most receiving yards (260 a game)", "KC is expected to score 30.0 by the lines"])
     assert _why(_row("rec_yds", "Over", 46.5), nfl) == nfl["pro"]
