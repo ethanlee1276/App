@@ -58,7 +58,7 @@ or merged by the others.
 
 The owner, with the research behind a Lions parlay that hit: "Our game reports is not doing stuff like that ... use this example
 as a way to learn and build and grow and do better for our game reports". On the NBA: "we're only cycling through like the same
-3 picks ... we need to expand more if possible". On the NFL: "who's going to be used and who's not and who's clinched". 55 commits.
+3 picks ... we need to expand more if possible". On the NFL: "who's going to be used and who's not and who's clinched". 56 commits.
 
 **What a user sees**
 - **"How each pick holds up", new on every game report:** a coloured grid of every pick and parlay against each kind of game (each

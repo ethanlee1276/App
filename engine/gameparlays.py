@@ -1299,19 +1299,16 @@ def winning_rides(sport: str, leg: dict, book: dict | None) -> bool:
 
 
 def second_look(board: dict, sport: str) -> dict | None:
-    """Tonight's second look at the NBA's bets, as the build made it (engine/nba/secondlook.KEY), or None: another
-    league, the look off, or none made. It refuses nothing where it is None."""
-    if str(sport or "").lower() != "nba":
-        return None
-    from .nba import secondlook
-    got = (board or {}).get(secondlook.KEY)
-    return got if isinstance(got, dict) and got.get("men") and secondlook.on() else None
+    """Tonight's second look at this league's bets, as its build made it (engine/secondlooks; the NBA's is engine/nba/
+    secondlook), or None: a league without one, the look off, or none made. It refuses nothing where it is None."""
+    from . import secondlooks
+    return secondlooks.tonight(board, sport)
 
 
 def look_refuses(look: dict, bet: dict) -> bool:
-    """A bet neither of the look's two numbers backs at its price (secondlook.refuses)."""
-    from .nba import secondlook
-    return secondlook.refuses(look, bet)
+    """A bet none of the look's numbers backs at its price (engine/secondlooks)."""
+    from . import secondlooks
+    return secondlooks.refuses(look, bet)
 
 
 def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> list[dict]:
@@ -1346,7 +1343,7 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
     leans = leans_by_key(board)
     # The legs our own board argues with (`argued_legs`): read once a build, {} while the rule is off.
     argued = argued_legs(board)
-    # …and the NBA's second look, None in every other league (`second_look`).
+    # …and the league's second look, None where it has none (`second_look`).
     look = second_look(board, sport)
     # …and the NFL's last week: the clubs already in, and their first men (engine/stakes, 28 December 2026).
     from . import stakes
@@ -1393,7 +1390,7 @@ def legs_for(board: dict, sport: str, now=None, floor: float = LEG_FLOOR) -> lis
             # …NOR ONE OUR OWN BOARD ARGUES WITH (`argued_leg`, 28 December 2026).
             if argued and argued_leg(leg, argued):
                 continue
-            # …NOR AN NBA BET THE BOX SCORES DO NOT BACK AT ITS PRICE (engine/nba/secondlook, 28 December 2026).
+            # …NOR A BET THE BOX SCORES DO NOT BACK AT ITS PRICE (engine/secondlooks; the NBA's since 28 December 2026).
             if look and look_refuses(look, leg):
                 continue
             # …NOR AN OVER ON A FIRST MAN OF A CLUB ALREADY IN, IN ITS LAST GAME (engine/stakes).
@@ -5277,7 +5274,7 @@ def _picks_census(board: dict, sport: str, game: dict, picks: list, now=None,
                  if any(off_parlays(sport, dict(r, **({"_qb_unrated": True}
                                                      if (r.get("qb_card") or {}).get("unrated") else {})),
                                     scan, lead, scrambles) for r in rows)}
-        # …and the ones our own board argues with, or the NBA's second look does not back, off the same rows.
+        # …and the ones our own board argues with, or the league's second look does not back, off the same rows.
         argued, look = argued_legs(board), second_look(board, sport)
         hushed = {k for k, rows in held.items() if argued and any(argued_leg(r, argued) for r in rows)}
         unbacked = {k for k, rows in held.items() if look and all(look_refuses(look, r) for r in rows)}
@@ -5359,7 +5356,7 @@ def _report_note(n_ok: int, n_picks: int, made: dict) -> str:
 
 
 def _unbacked_note(fates: dict) -> str:
-    """What a short game's note adds when the NBA's second look (engine/nba/secondlook) kept picks of its report off:
+    """What a short game's note adds when the league's second look (engine/secondlooks) kept picks of its report off:
     how many, and why. "" when it kept none."""
     n = int((fates or {}).get("not_backed") or 0)
     return "" if not n else (f"; {n} more pick{'' if n == 1 else 's'} of this game {'is' if n == 1 else 'are'} kept off "
