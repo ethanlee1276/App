@@ -58,6 +58,31 @@ def test_every_rule_that_puts_words_on_the_gold_reads_in_both_looks():
     assert not bad, bad
 
 
+def test_words_on_a_tint_of_their_own_colour_read_in_the_light_look():
+    """The same day, on every page a member opens: the light look's chips wrote gold, blue and orange words on a 16% tint of
+    the same colour, 3.8 to 4.4 to 1 (the Pick of the Day's tag, Most Likely's places and tiers, a fantasy position, LIVE)."""
+    css = (CSS / "styles.css").read_text(encoding="utf-8")
+    light = css[css.index("\n  --brand-ink: #FFFFFF;") - 3000:]
+    tok = lambda n: re.search(rf"\n  {n}: (#[0-9A-Fa-f]{{6}});", light).group(1)  # noqa: E731
+    mix = lambda a, b, k: "#" + "".join(f"{round(int(a[i:i + 2], 16) * k + int(b[i:i + 2], 16) * (1 - k)):02x}" for i in (1, 3, 5))  # noqa: E731
+    paper = "#FAF9F7"
+    for word, ground in (("--brand-2", "--brand"), ("--sky", "--sky"), ("--warn", "--warn")):
+        got = _ratio(tok(word), mix(tok(ground), paper, .16))
+        assert got >= 4.5, (word, round(got, 2))
+    for sel in (".ob-pill.gold {", ".ob-rank { grid-area", ".pd-tag {"):
+        sheet = css if sel != ".pd-tag {" else (CSS / "potd.css").read_text(encoding="utf-8")
+        rule = sheet[sheet.index("\n" + sel) + 1:]
+        assert re.search(r"[;{\s]color: var\(--brand-2\);", rule[:rule.index("}")]), sel
+    fan = (CSS / "fantasy.css").read_text(encoding="utf-8")
+    assert "  color: color-mix(in oklab, var(--pos) 80%, var(--text)); background: color-mix(in oklab, var(--pos) 16%" in fan
+
+
+def test_a_small_note_is_not_faded_past_reading():
+    css = (CSS / "styles.css").read_text(encoding="utf-8")
+    assert '.mini[style*="opacity"] { opacity: .9 !important; }' in css
+    assert re.search(r"\n\.lb-league \{[^}]*color: var\(--text-mute\)", css), "the league's name on a live card read 2.3 to 1"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for f in fns:

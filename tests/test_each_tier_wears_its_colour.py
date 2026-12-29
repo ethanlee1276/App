@@ -60,7 +60,7 @@ def test_the_labels_the_titles_and_the_chips_wear_it():
     assert ".ob-tier .ob-sec-title { color: var(--tier); }" in CSS
     assert ".ob-tier-chip { color: var(--tier, var(--text)); }" in CSS
     lit = _rule(".ob-tier-chip.on {")
-    assert "color: var(--tier, var(--brand));" in lit and "var(--tier, var(--brand)) 12%" in lit, lit
+    assert "color: var(--tier, var(--brand-2));" in lit and "var(--tier, var(--brand)) 12%" in lit, lit
     secs = APP[APP.index("function obTierSections("):APP.index("function obByGameHTML(")]
     assert 'class="likely-shelf ob-tier tier-${t}"' in secs
     games = APP[APP.index("function obByGameHTML("):APP.index("function obPicked(")]

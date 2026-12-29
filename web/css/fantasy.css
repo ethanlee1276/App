@@ -1104,7 +1104,7 @@
   --pos-k: #7448C2; --pos-dst: #6E6E66; }
 .ffpos { --pos: var(--text-mute); display: inline-flex; align-items: center; flex: none; height: 18px; padding: 0 6px;
   border-radius: 4px; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .03em; line-height: var(--lh-tight);
-  color: var(--pos); background: color-mix(in oklab, var(--pos) 16%, transparent); }
+  color: color-mix(in oklab, var(--pos) 80%, var(--text)); background: color-mix(in oklab, var(--pos) 16%, transparent); }
 .ffpos-qb { --pos: var(--pos-qb); }
 .ffpos-rb { --pos: var(--pos-rb); }
 .ffpos-wr { --pos: var(--pos-wr); }
