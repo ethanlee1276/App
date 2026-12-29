@@ -55,6 +55,9 @@ LABELS = {"sec": "SEC", "acc": "ACC", "b12": "Big 12", "b10": "Big Ten", "a10": 
 #: The clock: each report's own posting time and 85 and 40 minutes before each tip (`cfbavailread.due_times`), never
 #: closer than GAP_S together (a read of a big conference is about 4 MB, its logos), and every NET_S whatever happens.
 GAP_S, NET_S, IDLE_S, PAGE_S = 15 * 60, 4 * 3600, 300, 24 * 3600
+#: A read that failed is asked again this soon, not at the next clock time: one hiccup an hour before the tips would
+#: otherwise cost the night's last word. Conference pages that gave no address at all: an hour.
+RETRY_S, PAGE_RETRY_S = 30 * 60, 3600
 #: Conference games run from December to the middle of March.
 MONTHS = (12, 1, 2, 3)
 #: A filing that names no game day is tonight's only if filed this recently.
@@ -110,6 +113,8 @@ def find(state: dict, now: float, get=_R._get) -> dict:
         if got:
             state.setdefault("embeds", {})[conf] = got[0]
         state.setdefault("pages", {})[conf] = "found" if got else f"no report address on the page ({status})"
+    if not state.get("embeds"):
+        state["pages_at"] = now - PAGE_S + PAGE_RETRY_S
     return state
 
 
@@ -145,6 +150,8 @@ def read_once(now=None, post=_R._post, get=_R._get, out=None) -> float:
                 got, _NEXT[conf] = _R.filings(doc, conf, now), _R.due_times(doc, now)
             except ValueError:
                 status = "not JSON"
+        if status != "ok":
+            _NEXT[conf] = [t for t in _NEXT.get(conf, ()) if t > now] + [now + RETRY_S]
         new += got
         state.setdefault("read", {})[conf] = {"at": now, "status": status, "sport": ask["sport"], "schools": len(got),
                                               "men": sum(len(f["players"]) for f in got)}

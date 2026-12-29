@@ -92,6 +92,44 @@ def test_nothing_is_read_out_of_season_and_a_dead_source_never_raises():
         assert A.load(out)["pages"]["MVC"].startswith("no report address") and not A.load(out)["reports"]
 
 
+def test_a_failed_read_is_asked_again_soon_and_a_good_one_is_left_alone():
+    _reset()
+    asked, ok = [], {"on": False}
+
+    def post(url, body):
+        asked.append(body["conference"])
+        if body["conference"] == "SEC" and not ok["on"]:
+            return "URLError", "", b""
+        return "ok", "application/json", json.dumps(_doc()).encode()
+    pages = []
+
+    def page(url):
+        pages.append(url)
+        return "ok", "text/html", PAGE.encode() if ok["on"] else b""
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "x.json"
+        A.read_once(NOW, post, page, out)
+        assert not asked and len(pages) == len(A.PAGES), "no page gave the word, so nobody is asked"
+        A.read_once(NOW + 1800, post, page, out)
+        assert len(pages) == len(A.PAGES)
+        ok["on"] = True
+        A.read_once(NOW + 3660, post, page, out)
+        assert len(pages) == 2 * len(A.PAGES) and "SEC" in asked, "an hour later the pages are asked again, not a day"
+        ok["on"] = False
+        _reset()
+        asked.clear()
+        t = NOW + 7200
+        A.read_once(t, post, page, out)
+        n = len(asked)
+        A.read_once(t + 600, post, page, out)
+        assert len(asked) == n, "never closer than a quarter of an hour"
+        A.read_once(t + 1860, post, page, out)
+        assert asked[n:] == ["SEC"], asked[n:]
+        A._NEXT["SEC"] = [t + 1900]
+        A.read_once(t + 1960, post, page, out)
+        assert asked[n:] == ["SEC"], "a clock time minutes after the last ask waits its quarter of an hour"
+
+
 def _state(*docs):
     state = {}
     for conf, doc in docs:
@@ -109,6 +147,9 @@ def test_tonights_words_reach_the_board_and_another_games_do_not():
     assert got["a guard"]["status"] == "Out" and got["a guard"]["team"] == "KU"
     assert got["b wing"]["status"] == "Questionable" and got["d four"]["status"] == "Day-To-Day"
     assert "c big" not in got and got["z other"]["status"] == "Out" and "e later" not in got
+    word = _state(("B12", _doc(sides=[_side("Kansas", ("Z Other", "Questionable"))])))
+    assert A.overlay(espn, SLATE, DAY, word, NOW)[0]["z other"]["status"] == "Out", "a man ESPN calls out stays out"
+    assert A.overlay({}, SLATE, DAY, state, NOW - 86400)[1]["schools"] == 0, "a filing from later than now is not read"
     assert note == {"schools": 1, "listed": 3, "out": 1, "cleared": 1} and "c big" in espn, "the caller's list is not touched"
     hist = {"A Guard": {"team": "KU", "by_week": {"2027-01-02": {}}, "minutes": [31.0, 33.0]}}
     assert B.absences(hist, got) == {"KU": [("A Guard", 32.0)]}, "the build reads him as out"
@@ -147,6 +188,8 @@ def test_the_injuries_page_names_whose_report_it_is():
     assert len(rows) == 2 and rows[1]["player"] == "A Guard" and rows[1]["status"] == "Out"
     assert rows[1]["comment"] == "Big East availability report" and rows[1]["team"] == "Butler"
     assert A.page_rows([], state, NOW + 3 * 86400) == [], "gone after two days"
+    src = (ROOT / "injuries_build.py").read_text(encoding="utf-8")
+    assert '_bb.mode() == "on":\n            sports["cbb"] = _bb.page_rows(' in src, "the page waits for the switch too"
 
 
 def test_the_reports_are_checked_against_who_played():
