@@ -87,6 +87,13 @@
     "web/js/here.js",
     "web/js/owner.js"
   ],
+  "claude/pick-proof": [
+    "engine/pushalerts.py",
+    "engine/witness.py",
+    "tests/test_the_pages_say_what_the_pick_and_the_price_are.py",
+    "tests/test_the_record_has_an_outside_witness.py",
+    "web/js/potd.js"
+  ],
   "claude/playoff-race": [
     "engine/askbot.py",
     "engine/cfprace.py",
