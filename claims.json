@@ -2,6 +2,7 @@
   "claude/better-game-reports": [
     "cfb_build.py",
     "docs/GAME_REPORTS_2026-12-28.md",
+    "engine/boardtruth.py",
     "engine/gameparlays.py",
     "engine/gamereport.py",
     "engine/ledger.py",
