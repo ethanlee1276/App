@@ -28,7 +28,6 @@ EID = "401864546"
 
 
 def _world():
-    B._REAPPLIED.clear()
     t = Path(tempfile.mkdtemp())
     return ledger.connect(t / "l.db"), db.connect(t / "h.db")
 
@@ -204,7 +203,6 @@ def test_the_nightly_run_settles_the_copies_once_the_play_file_is_in_open_props_
     game's props settle the night it ends: in a week with no college game, a copy sat until the next prop opened.
     The nightly chores settle the copies right after the play file is pulled, before the count."""
     from engine import maintenance as M
-    B._REAPPLIED.clear()
     path = Path(tempfile.mkdtemp()) / "h.db"
     H = db.connect(path)
     _box(H)

@@ -170,15 +170,14 @@ def test_a_box_line_whose_play_file_row_sits_on_the_other_side_is_kept():
     B.apply_box_values(H, "cfb", seasons=[TODAY.year])
     assert smith() == want, "every backfill puts the box line back on his side"
     # A line lost before this (the live file tonight) comes back on the next
-    # settle pass, which re-applies every kept number once a day.
+    # settle pass, which re-applies every kept number when a row has moved.
     play_file()
-    B._REAPPLIED.clear()
     again = B.ingest_for_open(L, H, "cfb", log=lambda *a: None, fetch_rows=lambda lg: [],
                               fetch_summary=lambda lg, eid: {})
     assert smith() == want and again["box_values"]["applied"] == 4, again    # his three and Tate's 64
     once = B.ingest_for_open(L, H, "cfb", log=lambda *a: None, fetch_rows=lambda lg: [],
                              fetch_summary=lambda lg, eid: {})
-    assert "box_values" not in once, "once a day, not every pass"
+    assert "box_values" not in once, "when a row moved, not every pass"
 
 
 def test_the_nfl_keeps_grading_on_its_official_file():
