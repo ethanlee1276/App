@@ -29,6 +29,7 @@ goal picks were unders. The Long Shots tab said hockey had none. This is the boa
 from __future__ import annotations
 
 import math
+import os
 
 MARKET = "anytime_goal"
 LABEL = "Anytime Goal"
@@ -52,6 +53,21 @@ ROWS_SHOWN = 12
 #: the fields each carries: the slate's twelve leave most games without a row.
 BY_GAME_ROWS = 8
 GAME_KEYS = ("player", "team", "position", "prob", "odds", "book", "implied", "ev", "fair_odds", "need_odds")
+
+
+#: A LONG PRICE IS BELIEVED OVER OUR NUMBER (29 December 2026; off until the owner says yes). Between the season's
+#: start and 28 December the 99 goal-scorer long shots at +400 or longer scored 6 times (6.1%) where the price needed
+#: 13.4% and we said about 16%: -49.7% at the price (standard error 20 points). It is choosing them that does it: over
+#: every man in the league our 15% is a real 15%, but the men we put clearly above a long price are the ones we have
+#: wrong, and weighed beside the price over 1,090 priced scorers our number adds nothing (weight -1.2, and the price
+#: 2.0). So with QB_NHL_LONG_PRICE on, a man at LONG_PRICE or longer is given the market's own fair chance, and he is a
+#: pick only if that pays, which at one book's price it does not.
+PRICE_ENV = "QB_NHL_LONG_PRICE"
+LONG_PRICE = 400
+
+
+def price_on() -> bool:
+    return os.environ.get(PRICE_ENV, "off").strip().lower() in ("on", "1", "true", "yes")
 
 
 def chance(goals: float) -> float:
@@ -141,6 +157,8 @@ def _yes_row(rec: dict) -> dict | None:
     raw = chance(goals)
     win, _edge, credible = temper_edge(raw, fair_yes, book)
     win, _edge = apply_selection(win, win - fair_yes, "nhl")
+    if price_on() and int(odds) >= LONG_PRICE:
+        win = min(win, fair_yes)
     return {"goals": goals, "raw": raw, "prob": win, "fair": fair_yes, "odds": int(odds), "book": book,
             "credible": bool(credible)}
 
