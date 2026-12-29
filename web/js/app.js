@@ -18350,12 +18350,14 @@ function roomCall(stub, name, js, css, args) {
   return loadRoom(js, css).then((ok) => {
     clearTimeout(timer);
     if (wait) wait.remove();
+    // The page is here now: what said it could not load goes (it stood on top of the whole page for the rest of the visit).
+    if (ok) document.querySelectorAll(`.room-failed[data-room="${js}"]`).forEach((n) => n.remove());
     if (ok && window[name] !== stub) {
       const drawn = window[name](...args), tell = () => dispatchEvent(new Event("qb:simple-drawn"));
       if (window.QB_ROOM_FIRST) Promise.resolve(drawn).then(tell, tell);
       return drawn;
     }
-    if (!ok) roomFailed();
+    if (!ok) roomFailed(js);
     return null;
   });
 }
@@ -18368,10 +18370,10 @@ function roomWait() {
 /* A room that could not arrive (no signal, and not yet in the app's copy)
    says so on the page that asked for it, rather than leaving it blank;
    opening the page again tries again. */
-function roomFailed() {
+function roomFailed(js) {
   const v = document.querySelector(".view.active");
   if (v && !v.querySelector(".room-failed")) {
-    v.insertAdjacentHTML("afterbegin", `<p class="room-failed empty">This page could not load. Check your connection and open it again.</p>`);
+    v.insertAdjacentHTML("afterbegin", `<p class="room-failed empty" data-room="${js}">This page could not load. Check your connection and open it again.</p>`);
   }
 }
 function renderMemes(...a) { return roomCall(renderMemes, "renderMemes", "js/memes.js", "css/memes.css", a); }

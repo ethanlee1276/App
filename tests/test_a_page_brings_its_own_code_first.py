@@ -85,7 +85,7 @@ def test_the_board_waits_for_the_page_and_never_for_ever():
     js = """
 const heard = []; const window = { QB_ROOM_FIRST: FIRST, _qbRooms: new Map() };
 class Event { constructor(n) { this.n = n; } }
-const dispatchEvent = (e) => heard.push(e.n), ROOM_WAIT_MS = 150, roomWait = () => null, roomFailed = () => {};
+const dispatchEvent = (e) => heard.push(e.n), ROOM_WAIT_MS = 150, roomWait = () => null, roomFailed = () => {}, document = { querySelectorAll: () => [] };
 const loadRoom = async () => OK;
 let landed; const stub = () => {}; window.draw = () => new Promise((ok, no) => { landed = DRAWS ? ok : no; });
 CALL
