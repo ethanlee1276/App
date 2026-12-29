@@ -2975,7 +2975,7 @@ async function _loadNow(quiet = false) {
       const res = await fetch(`${meta.fallback}?_=${Date.now()}`,
                               { cache: "no-store" });
       if (overtaken()) return;
-      if (!res.ok) throw new Error("fallback");
+      if (!res.ok) throw new Error(BOARD_RETRY_CODES.has(res.status) ? "gateway" : "fallback");
       const slate = normalizeSlate(await res.json());
       if (overtaken()) return;
       if (!(_boardFor === meta.api && locksAwayWhatWeHold(slate, state.data))) {
@@ -2998,6 +2998,8 @@ async function _loadNow(quiet = false) {
         // pointing at the previous league would make the next visit here
         // revalidate against a slate that is not this board's.
         _boardFor = meta.api;
+        // Nothing answered at all: the empty slate is ours, not the league's, and a page may say so (renderLikely).
+        state.data.unread = e2.message !== "fallback";
       }
     }
   }
@@ -3368,6 +3370,18 @@ const _wire = new Map();
    Only GETs come through here (checked: no call site sets a method), so
    a retry cannot repeat a write. */
 const BOARD_RETRY_MS = 1200;
+/* A FILE THAT DID NOT COME IS ASKED FOR AGAIN (29 December 2026, the speed pass). The standings, the rosters, the short
+   record and the day's top pick are each kept for the visit, and so was the nothing a dropped connection left: one
+   miss (a lift, a tunnel, the server starting again) and they stayed empty until the page was opened afresh, Retry or
+   no Retry. The nothing is dropped after this long now, and at once when Retry is tapped. */
+const MISS_KEEP_MS = 20000;
+const _misses = new Set();
+function missed(drop) {
+  const none = {}, go = () => { if (_misses.delete(go)) drop(none); };
+  _misses.add(go);
+  setTimeout(go, MISS_KEEP_MS);
+  return none;
+}
 const BOARD_RETRY_CODES = new Set([502, 503, 504]);
 
 async function boardFetch(url, opts) {
@@ -3519,11 +3533,25 @@ function outageHTML(what, key) {
       <a class="btn ghost" href="#status">Status</a></div></div>`;
 }
 
+//: The pages that read files of their own, each with what draws it.
+const RETRY_DRAWS = { record: "renderRecord", lab: "renderLab", intel: "renderIntel", fantasy: "renderFantasy",
+  memes: "renderMemes", crypto: "renderCrypto", ufc: "renderUFC", race: "renderRace", simple: "renderSimple",
+  props: "renderProps", futures: "renderFutures", standings: "renderStandings", rosters: "renderRosters",
+  injuries: "renderInjuries" };
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-retry]");
-  if (!b) return;
+  if (!b || b.classList.contains("cc-retry")) return;          // a chart's own, which asks for itself (carrychart.js)
   b.disabled = true;
-  try { renderAll(); } catch (err) { crashNote(err && err.message); }
+  _misses.forEach((go) => go());
+  /* THE PAGE ASKS AGAIN (29 December 2026). Retry drew the board again and nothing else: on the Record, the Lab, the
+     race, crypto, Rocket Radar, UFC, Fantasy and the prediction markets the button went grey and that was all, and
+     with no board in hand it did nothing on any page. */
+  const own = RETRY_DRAWS[state.view];
+  try {
+    if (own) window[own]();
+    if (!state.data || state.data.unread) load();
+    else if (!own) renderAll();
+  } catch (err) { crashNote(err && err.message); }
 });
 
 /* ============================================================
@@ -4698,7 +4726,7 @@ async function loadTopPickOnce() {
        static file, which on the public path is already stripped. */
     const res = await paidFetch("day_top_pick.json");
     _topPickCache = res.ok ? await res.json() : {};
-  } catch (e) { _topPickCache = {}; }
+  } catch (e) { _topPickCache = missed((none) => { if (_topPickCache === none) _topPickCache = null; }); }
   return _topPickCache;
 }
 
@@ -5494,7 +5522,7 @@ async function loadRecordOnce() {
       let res = await boardFetch("data/record_head.json", { cache: "no-cache" });
       if (!res.ok) res = await boardFetch("data/record.json", { cache: "no-cache" });
       _recordCache = res.ok ? adoptPooledRecord(await res.json()) : {};
-    } catch (e) { _recordCache = {}; }
+    } catch (e) { _recordCache = missed(() => { _recordCache = null; }); }
     return _recordCache;
   });
 }
@@ -11568,6 +11596,7 @@ function renderLikely() {
   const dropped = shown.filter(likelyDropped);
   if (!shown.length) {
     host.innerHTML = "";
+    if (state.data.unread) { note.innerHTML = outageHTML("the picks", state.sport); return; }
     note.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("target", 30)}</div>
       <div class="es-title">Nothing to rank yet</div>
       <div class="es-sub">${likelyHiddenWhy(state.data) || likelyEmptyWhy(state.data.likely_census, state.data)}</div>${boardEmptyFacts()}${boardEmptyDoors("likely")}</div>`;
@@ -20489,7 +20518,7 @@ async function loadRosters(sport) {
        the live scoreboards already make. */
     const res = await boardFetch(`data/rosters_${key}.json`, { cache: "no-cache" });
     _rosterCache[key] = res.ok ? await res.json() : {};
-  } catch (e) { _rosterCache[key] = {}; }
+  } catch (e) { _rosterCache[key] = missed(() => { delete _rosterCache[key]; }); }
   return _rosterCache[key];
 }
 
@@ -20515,7 +20544,7 @@ async function loadStandings(sport) {
     try {
       const res = await boardFetch(`data/standings_${key}.json`, { cache: "no-cache" });
       _standingsCache[key] = res.ok ? await res.json() : {};
-    } catch (e) { _standingsCache[key] = {}; }
+    } catch (e) { _standingsCache[key] = missed(() => { delete _standingsCache[key]; }); }
     return _standingsCache[key];
   });
 }

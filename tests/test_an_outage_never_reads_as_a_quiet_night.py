@@ -142,9 +142,87 @@ def test_the_record_and_the_injury_report_ask_for_everything_at_once_and_say_whe
     assert "No injury designations to show" in none[1] and "COULD NOT" not in none[1], none
 
 
-def test_retry_reruns_the_view():
+def test_one_missed_file_is_asked_for_again_and_is_not_kept_for_the_visit():
+    """29 December 2026. The standings, the rosters, the short record and the day's top pick are kept for the visit, and
+    so was the nothing one dropped connection left: empty until the page was opened afresh, whatever Retry did."""
+    i = APP.index("const MISS_KEEP_MS")
+    helper = APP[i:APP.index("\n}\n", i) + 2].replace("20000", "60")
+    src = """
+      let down = true, asks = 0;
+      const _rosterCache = {}, _standingsCache = {}, state = { sport: "nfl" };
+      let _recordCache = null, _topPickCache = null;
+      const oneAsk = (k, go) => go(), adoptPooledRecord = (r) => r;
+      const boardFetch = async (u) => { asks++; if (down) throw new Error("net"); return { ok: true, json: async () => ({ u }) }; };
+      const paidFetch = (n) => boardFetch("data/" + n), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    """ + helper + "\n" + "\n".join(map(_fn, ("loadRosters", "loadStandings", "loadRecordOnce", "loadTopPickOnce")))
+    src += """
+      const all = () => Promise.all([loadRosters("nfl"), loadStandings("nfl"), loadRecordOnce(), loadTopPickOnce()]);
+      const go = async () => {
+        const out = [await all()], first = asks; await all(); out.push(asks - first);   // held: a redraw asks nothing
+        down = false; await nap(90); out.push(await all());
+        const after = asks; await all(); out.push(asks - after);                       // and what came is kept
+        down = true; delete _rosterCache.nba; await loadRosters("nba"); down = false;
+        _misses.forEach((g) => g()); out.push(await loadRosters("nba"));               // Retry waits for nothing
+        return out; };
+    """
+    got = _node(src, "go()")
+    if got is None:
+        return
+    assert got[0] == [{}, {}, {}, {}] and got[1] == 0, got
+    assert [d.get("u") for d in got[2]] == ["data/rosters_nfl.json", "data/standings_nfl.json",
+                                            "data/record_head.json", "data/day_top_pick.json"], got[2]
+    assert got[3] == 0 and got[4] == {"u": "data/rosters_nba.json"}, got
     i = APP.index('closest("[data-retry]")')
-    assert "renderAll()" in APP[i:i + 300]
+    assert "_misses.forEach((go) => go());" in APP[i:i + 200]
+    for name, what in (("renderStandings", "the standings"), ("renderRosters", "the rosters"), ("renderRace", "the race")):
+        assert f'outageHTML("{what}"' in _fn(name), name
+
+
+def test_retry_asks_again_for_the_page_it_is_on():
+    """29 December 2026: Retry drew the board and nothing else, so on eight pages the button went grey and that was all;
+    and with no board in hand it did nothing on any page."""
+    i = APP.index("const RETRY_DRAWS")
+    draws = APP[i:APP.index("};", i)]
+    # Every page with an outage card of its own is on the list.
+    for name in ("renderRecord", "renderLab", "renderIntel", "renderFantasy", "renderMemes", "renderCrypto", "renderUFC",
+                 "renderRace", "renderSimple", "renderProps", "renderFutures", "renderStandings", "renderRosters",
+                 "renderInjuries"):
+        assert f'"{name}"' in draws and f"function {name}(" in APP, name
+    src = """
+      const did = [], window = {}, state = { view: "record", data: {} }, _misses = new Set([() => did.push("forgot")]);
+      const load = () => did.push("load"), renderAll = () => did.push("all"), crashNote = (m) => did.push(m);
+      let tap; const document = { addEventListener: (n, f) => { tap = f; } };
+    """ + APP[i:APP.index("\n});\n", i) + 5] + """
+      Object.values(RETRY_DRAWS).forEach((n) => { window[n] = () => did.push(n); });
+      const go = (view, data, chart) => { did.length = 0; state.view = view; state.data = data;
+        const b = { disabled: false, classList: { contains: () => !!chart } };
+        tap({ target: { closest: () => b } }); return [...did, b.disabled]; };
+    """
+    got = _node(src, "Promise.resolve([go('record', {}), go('likely', {}), go('likely', null), go('race', null),"
+                     " go('fantasy', {}, true), go('likely', { unread: true })])")
+    if got is None:
+        return
+    assert got == [["forgot", "renderRecord", True], ["forgot", "all", True], ["forgot", "load", True],
+                   ["forgot", "renderRace", "load", True], [False], ["forgot", "load", True]], got
+
+
+def test_most_likely_says_it_could_not_load_the_picks():
+    """With no answer from any copy of the board, the page said "Nothing to rank yet ... as the books post their menus"."""
+    src = """
+      const els = { "likely-board": { innerHTML: "x" }, "likely-note": { innerHTML: "" } };
+      const document = { getElementById: (i) => els[i] || null }, icon = () => "", likelyHiddenWhy = () => "";
+      const state = { sport: "nfl", data: { most_likely: [] } }, oneBoardOn = () => true, showableLikelyRow = () => true;
+      const rowStarted = () => false, likelyDropped = () => false, likelyEmptyWhy = () => "WHY", bindEmptyDoors = () => {};
+      const boardEmptyFacts = () => "", boardEmptyDoors = () => "", outageHTML = (w) => `COULD NOT LOAD ${w}`;
+    """ + _fn("renderLikely") + """
+      const go = (unread) => { state.data.unread = unread; renderLikely(); return els["likely-note"].innerHTML; };
+    """
+    got = _node(src, "Promise.resolve([go(true), go(false)])")
+    if got is None:
+        return
+    assert got[0] == "COULD NOT LOAD the picks" and "Nothing to rank yet" in got[1], got
+    load = _fn("_loadNow")
+    assert 'state.data.unread = e2.message !== "fallback";' in load and '"gateway" : "fallback"' in load
 
 
 if __name__ == "__main__":
