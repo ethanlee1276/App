@@ -3082,8 +3082,12 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
           cut: list | None = None, previous=None,
           turnover: dict | None = None, now: str | None = None,
           leans: dict | None = None, lean_report: dict | None = None,
-          past_cap: list | None = None) -> list:
+          past_cap: list | None = None, spares=None) -> list:
     """The likelihood board: every rankable market, ordered by probability.
+
+    ``spares`` (a row -> yes or no): a second opinion on a pick our own
+    number calls too dear (`too_dear`); a yes keeps it (hockey's box-score
+    look, engine/nhl/secondlook.spares). None: the price rule stands alone.
 
     ``past_cap`` is filled in place with the likely legs the price cap
     keeps off (`past_cap_rows`) — never rows of the board itself.
@@ -3366,7 +3370,8 @@ def build(props: list, td_picks=None, td_watch=None, sport: str = "nfl",
             # clean by `ledger.log_most_likely`, which refuses it.
             out.append(r)
     # A FAIR PRICE, OR NOT A PICK (VALUE_FLOOR): asked of every new row that cleared the bars, never of a posted one.
-    dear = [r for r in out if hold_key(r) not in held and too_dear(r, sport)]
+    dear = [r for r in out if hold_key(r) not in held and too_dear(r, sport)
+            and not (spares is not None and spares(r))]
     if dear:
         off = {id(r) for r in dear}
         out = [r for r in out if id(r) not in off]
