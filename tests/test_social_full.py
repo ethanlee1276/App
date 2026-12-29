@@ -109,6 +109,28 @@ def test_follow_counts_notifies_and_fills_the_following_feed():
     assert SF.toggle_follow(conn, a, "user0")[0] == 400       # yourself
 
 
+def test_a_block_stops_messages_picks_and_requests_and_unblocking_puts_them_back():
+    from engine import social as SO
+    conn, (a, b, c, _d) = _db()
+    tok = SO.invite_get_or_create(conn, a)["token"]
+    assert SO.invite_accept(conn, b, tok)[0] == 200
+    legs = [{"player": "P", "market": "pts"}, {"player": "Q", "market": "reb"}]
+    SF.toggle_block(conn, a, "user1")
+    SF.toggle_block(conn, a, "user2")
+    for x, y in ((b, a), (a, b)):
+        assert SO.dm_send(conn, x, y, "hello")[0] == 403
+        assert SO.share_pick(conn, x, y, "nba", "2026-12-29", "P", "pts")[0] == 403
+        assert SO.share_parlay(conn, x, y, "nba", "2026-12-29", legs)[0] == 403
+    assert not conn.execute("SELECT 1 FROM dm_messages").fetchone()
+    assert SO.request_send(conn, c, a)[0] == 403 and SO.invite_accept(conn, c, tok)[0] == 400
+    SF.toggle_block(conn, a, "user1")
+    SF.toggle_block(conn, a, "user2")
+    assert SO.dm_send(conn, b, a, "hello")[0] == 200, "still friends once unblocked"
+    assert SO.request_send(conn, c, a)[0] == 200 and len(SO.requests_in(conn, a)) == 1
+    SF.toggle_block(conn, a, "user2")
+    assert SO.requests_in(conn, a) == [], "a blocked account's request still waited"
+
+
 def test_a_block_hides_both_ways_and_stops_follows_and_comments():
     conn, (a, b, *_) = _db()
     d = T._board_dir()
