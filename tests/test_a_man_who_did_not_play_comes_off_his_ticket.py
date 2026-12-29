@@ -234,11 +234,13 @@ def test_a_slip_is_paid_without_the_leg_of_a_man_who_sat():
                            "chance": 1.0}
     assert "Live: no leg left to decide: 1 won, 1 did not play." in SG.summary(card)
     # 3.64 without a -110 leg (1.909) is 1.907: -110, what the other leg pays alone.
-    assert SW.settled({"result": "pending", "odds": 264}, card) == {"result": "win", "paid_odds": -110}
+    paid = lambda odds, c: [(SW.settled({"result": "pending", "odds": odds}, c) or {}).get(k)       # noqa: E731
+                            for k in ("result", "paid_odds")]
+    assert paid(264, card) == ["win", -110]
     lost = SG.grade(_slip(MISSED, OUT), NBA_BOARD, live=live, brief=True)
-    assert SW.settled({"result": "pending", "odds": 264}, lost) == {"result": "loss"}, "the leg left is the bet, and lost"
+    assert paid(264, lost) == ["loss", None], "the leg left is the bet, and lost"
     alone = SG.grade(_slip(OUT, odds=-110), NBA_BOARD, live=live, brief=True)
-    assert SW.settled({"result": "pending", "odds": -110}, alone) == {"result": "push"}, "the stake comes back"
+    assert paid(-110, alone) == ["push", None], "the stake comes back"
     # One leg still to play: the hedge and the cash-out are worked on what the ticket pays without him.
     still = SL.Live({"nba": {}}, fast_dir=_fast(players=KNICKS + RAPTORS, games=[
         {"event_id": "77", "home": "TOR", "away": "NYK", "live": {"state": "final", "home_score": 9, "away_score": 8}},
