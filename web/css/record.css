@@ -201,7 +201,7 @@
   .rl-row, .pm-rows .rl-row {
     grid-template-columns: 20px auto auto minmax(0, 1fr) 72px;
     grid-template-areas: "icon main main main pnl"
-                         ".    date odds proc .";
+                         ".    date odds proc proc";
     row-gap: 3px; padding: 10px 12px 10px 11px;
   }
   .rl-row.rl-cal { grid-template-columns: 20px auto auto minmax(0, 1fr) 72px; }
@@ -223,7 +223,8 @@
   .rl-odds { grid-area: odds; }
   .rl-date, .rl-proc, .rl-odds { text-align: left; justify-self: start; }
   .rl-date::after { content: " ·"; opacity: .4; }
-  .rl-row > .rl-proc:not(:empty)::before, .rl-chips:not(:empty)::before { content: "· "; opacity: .4; }
+  /* The dot rides in the first chip: as a piece of its own in a row that wraps, it stood on a line alone above "beat close". */
+  .rl-row > .rl-proc:not(:empty)::before, .rl-chips > .rl-proc:first-child::before { content: "· "; opacity: .4; }
   .rb-rows.has-clv .rb-row { grid-template-columns: minmax(0, 1fr) 46px 54px 66px; }
   .rb-clv { display: none; }
   .rec-chart .rc-net { font-size: var(--fs-2xl); }
