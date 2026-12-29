@@ -2995,6 +2995,7 @@ async function _loadNow(quiet = false) {
         state.data = slate;
         _boardFor = meta.api;
         state.lightBoard = false;
+        delete _boardTags[meta.api];      // the tag names another copy (below)
       }
     } catch (e2) {
       // Both copies unreachable. Holding this sport's board, the truth
@@ -3012,6 +3013,9 @@ async function _loadNow(quiet = false) {
         _boardFor = meta.api;
         // Nothing answered at all: the empty slate is ours, not the league's, and a page may say so (renderLikely).
         state.data.unread = e2.message !== "fallback";
+        // The tag of a board this tab no longer holds: asked with it, the server says "you have it" (304), and "Couldn't
+        // load" stayed up through every Retry until the league's next build (29 December 2026).
+        delete _boardTags[meta.api];
       }
     }
   }
