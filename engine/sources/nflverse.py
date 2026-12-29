@@ -291,6 +291,7 @@ def build_games(season: int, week: int) -> list[Game]:
             away_rest=int(_f(r, "away_rest", default=0)),
             neutral_site=_s(r, "location").lower() == "neutral",
             venue=_s(r, "stadium"),
+            playoff=_s(r, "game_type", default="REG").upper() in ("WC", "DIV", "CON", "SB"),
         ))
     return games
 

@@ -2892,6 +2892,10 @@ def sec_context(c: Ctx) -> dict | None:
             lines.append(f"The {c.name(t)} are out of the playoff race")
         if r.get("note"):
             lines.append(f"{t}: {r['note']}")
+    from .playoffbacks import say as _second_say
+    second = _second_say((c.result.get("playoff_picture") or {}).get("second_backs") or {}, c.teams, c.name)
+    if second:
+        lines.append(second)
     calls = tendency_lines(c)
     blocks = [_list(lines)]
     if calls:
