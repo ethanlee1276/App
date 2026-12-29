@@ -5,7 +5,8 @@ Seven product pages lead with a line from the record (js/prodline.js), which lan
 phone and pushed them down as it did: layout shift 0.12 on Report Picks, 0.06 on Parlays, 0.05 on the Pick of the Day,
 0.03 on Over / Under. Report Picks moved 0.10 more when the last slate's rings came, and the Edge page 0.18 when its
 four tiles did. Each now has its place from the page's first draw. Measured after, same phone and line: 0.06, 0.01, 0,
-0.01, and the Edge page 0.22 to 0.04.
+0.01, and the Edge page 0.22 to 0.04; Report Picks 0 with its door to the record held too, and 0.3 s deaf to a tap where
+it was 1.6 s, its folded games' parlays drawn as each is opened.
 """
 import json
 import subprocess
@@ -43,7 +44,7 @@ state.view = "record"; prodLine();
 console.log(JSON.stringify({ put, asked }));""")
     assert got["put"] == [["afterend", '<p class="board-legend prodline"></p>']], (got, "one place, under the head, once")
     assert got["asked"] == [["js/prodline.js", 1], ["js/prodline.js", 1]], (got, "held first, and the Record page has none")
-    phone = CSS[CSS.index("  .likely-record { min-height: 4lh; }"):][:400]
+    phone = CSS[CSS.index("  .likely-record { min-height: 4lh; }"):][:700]
     assert ".prodline:empty { min-height: 3lh; }" in phone and "#stats:empty { min-height: 287px; }" in phone, phone
 
 
@@ -64,6 +65,29 @@ def test_the_last_slates_rings_have_their_place_until_the_answer():
     assert _slate(None, None, 390) == [["172px", ""], ["", ""]], "no answer leaves no hole"
     assert _slate({"games": 3}, None, 390) == [["", "RINGS"], ["", "RINGS"]], "a device that has one draws it, as before"
     assert _slate(None, None, 1280)[0] == ["", ""], "a wide screen's rings stand in one row: nothing is guessed there"
+
+
+def test_a_folded_games_parlays_are_drawn_as_it_is_opened():
+    got = _node("""
+const node = (open) => { const on = {}; const add = (o) => (ev, fn) => { (on[o + ev] = on[o + ev] || []).push(fn); };
+  return { open, on, addEventListener: add("game "), querySelector: () => ({ addEventListener: add("summary ") }) }; };
+const out = {};
+""" + _cut(RP, "function rpWhenOpen(el, draw) {") + """
+for (const [name, game, how] of [["open", node(true)], ["bare", null], ["tap", node(false), "summary click"], ["jump", node(false), "game toggle"]]) {
+  let n = 0; rpWhenOpen({ closest: () => game }, () => { n++; });
+  const before = n; if (how) { game.on[how].forEach((f) => f()); game.on["game toggle"].forEach((f) => f()); game.on["summary click"].forEach((f) => f()); }
+  out[name] = [before, n]; }
+console.log(JSON.stringify(out));""")
+    assert got == {"open": [1, 1], "bare": [1, 1], "tap": [0, 1], "jump": [0, 1]}, got
+    page = _cut(RP, "async function renderReportPicks() {")
+    assert "rpWhenOpen(el, () => { el.innerHTML = R.gameTickets(" in page, "every folded game's parlays are drawn with the page"
+
+
+def test_the_door_to_the_record_has_its_place():
+    css = (ROOT / "web" / "css" / "reportpicks.css").read_text()
+    assert 'class="rpk-rec wait"' in RP and "button.rpk-rec.wait:empty { display: block; min-height: 73px; }" in css
+    page = _cut(RP, "async function renderReportPicks() {")
+    assert page.index('el.classList.remove("wait")') < page.index("if (el && line)"), "a record with nothing to say leaves a hole"
 
 
 if __name__ == "__main__":
