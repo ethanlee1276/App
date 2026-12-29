@@ -30,6 +30,30 @@
     "nba_build.py",
     "nfl_build.py"
   ],
+  "claude/box-speed": [
+    "engine/angles.py",
+    "engine/boxsettle.py",
+    "engine/corrfit.py",
+    "engine/firsttd.py",
+    "engine/gamecal.py",
+    "engine/hoopscal.py",
+    "engine/incentives.py",
+    "engine/ingest.py",
+    "engine/nba/context.py",
+    "engine/nba/window.py",
+    "engine/nhlattempts.py",
+    "engine/predmarket.py",
+    "engine/propmenu.py",
+    "engine/proptape.py",
+    "engine/redzone.py",
+    "engine/reunion.py",
+    "engine/rolechange.py",
+    "engine/shadowbook.py",
+    "engine/sources/oddsapi.py",
+    "engine/teamdex.py",
+    "nhl_build.py",
+    "pm_build.py"
+  ],
   "claude/ignore-crypto-data": [
     ".gitignore",
     "tests/test_gitignore.py"
