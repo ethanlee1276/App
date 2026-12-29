@@ -232,6 +232,13 @@ def _live_prob(bet, market, side, line, current, game, live, progress,
         return lp.pitcher_probability(float(mean) / lp.STARTER_BF, line,
                                       side, current or 0.0, left)
 
+    if market == "outs" and current is not None and pitching:
+        # A starter's outs (29 December 2026): no chance is worked out while he is in the game, and none is needed once
+        # he is out of it. He gets no more, so the bet is decided.
+        still_in = name in pitching
+        if out is not None:
+            out["still_in"] = bool(still_in)
+        return None if still_in else (1.0 if ((current > line) == (side != "UNDER")) else 0.0)
     if market not in lp.HITTER_MARKETS:
         return None
     spot = stat.get("spot")
