@@ -373,6 +373,13 @@ def cells(got: dict) -> list:
     return list(got["margin"]) + [got["total"][0], got["total"][2]]
 
 
+def turned(p: list, fav, sh: dict) -> list:
+    """A posted parlay's kept chances in the columns of ``sh``. They stand with the favorite of the hour it posted
+    first, and a close game's line can cross before the start: their margins are turned round then."""
+    m = len(sh["margin"])
+    return list(p[:m][::-1]) + list(p[m:]) if fav and fav != sh["fav"] else list(p)
+
+
 def _room(base: float) -> float:
     """How much a chance can move: 1 at a half, .92 at 30 or 70 in 100, .44 at 5."""
     return 2.0 * math.sqrt(max(0.0, base * (1.0 - base)))
@@ -435,9 +442,9 @@ def with_role(leg: dict, roles: dict | None) -> dict:
 
 def attach(x: dict | None, sport, board: dict | None) -> int:
     """Each of a game's parlays with what each kind of game does to it, under ``kinds`` (``{}`` where that was not measured):
-    ``{"p": [chance in each column], "hurts": words}``; how many have one. Called where the tickets get their labels
-    (gameparlays.label_tickets). A posted parlay keeps the one it posted with: the lock copies it back whole. Shown,
-    never chosen by. Never raises."""
+    ``{"p": [chance in each column], "fav": whose rout is the first of them, "hurts": words}``; how many have one. Called
+    where the tickets get their labels (gameparlays.label_tickets). A posted parlay keeps the one it posted with: the lock
+    copies it back whole. Shown, never chosen by. Never raises."""
     n, sh, roles = 0, None, None
     sport = str(sport or "").lower()
     for kind in KINDS:
@@ -454,7 +461,8 @@ def attach(x: dict | None, sport, board: dict | None) -> int:
                         roles = minutes_of(board)
                     got = ticket(sport, [with_role(l, roles) for l in t.get("legs") or []], t.get("joint"), sh) if sh else None
                     p = [round(v, 4) for v in cells(got)] if got else []
-                    t["kinds"] = {"p": p, "hurts": hurts_words(p, float(t["joint"]), columns(sport, sh))} if got else {}
+                    t["kinds"] = {"p": p, "fav": sh["fav"],
+                                  "hurts": hurts_words(p, float(t["joint"]), columns(sport, sh))} if got else {}
                 except Exception as exc:                     # noqa: BLE001
                     print(f"  ⚠️ a parlay's kinds of game not read ({type(exc).__name__}: {exc})")
                     t["kinds"] = {}

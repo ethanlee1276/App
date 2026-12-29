@@ -6513,7 +6513,7 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
         f"Low-scoring is {cut} points or more under the total, high-scoring {cut} or more over" if cut else "",
         KIND_FROM.get(c.sport)) if x) + "."
     blocks = [_list(lines), grid("", "Pick", rows, note=note)]
-    parlays = [(str(t.get("title") or ""), float(t.get("joint") or 0), t["kinds"])
+    parlays = [(str(t.get("title") or ""), float(t.get("joint") or 0), K.turned(t["kinds"], t.get("kinds_fav"), sh))
                for s in sections if s.get("key") == "parlays" for b in s.get("blocks") or []
                if isinstance(b, dict) and b.get("type") == "parlays"
                for t in b.get("items") or [] if isinstance(t, dict) and len(t.get("kinds") or []) == len(cols)]

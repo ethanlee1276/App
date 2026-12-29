@@ -10,7 +10,8 @@ were scored), and nothing on the report said the whole card hung on one thing. W
   * our card that night would have said it: a low-scoring game takes something off all four;
   * what ten seasons overturned: a back's best night is his side's rout, and a side that is routed throws for less, not more;
   * the section stands after who we think wins, only once the picks have posted, and a report it cannot read stands without;
-  * a parlay's card, its row in the grid and Ask say one number; one already posted keeps the words it posted with;
+  * a parlay's card, its row in the grid and Ask say one number; one already posted keeps the words it posted with, and its
+    row turns round when the favorite does;
   * nothing about which parlays post moves, and one word turns it all off (QB_KINDS_OF_GAME=off);
   * the page: a cell is coloured by how far it moves for a bet of its size, and a finished game's own columns are outlined;
   * in a browser (QB_BROWSER_TESTS=1): no cell cut, over another or too faint to read, from a 320 px phone to a computer.
@@ -322,6 +323,31 @@ def test_a_parlay_already_posted_keeps_the_words_it_posted_with():
         g["spread"], g["total"] = (-1 * g["spread"] if g.get("spread") else 9.5), (g.get("total") or 44.0) - 9
     _b2, y = PC._build(later, posted=posted)
     assert [t["kinds"] for k in ("threes", "twos") for t in y.get(k) or []] == first, "the line moved; what it said has not"
+
+
+def test_a_posted_parlays_row_turns_round_with_the_favorite():
+    """A close game's line crosses after its parlays posted: the kept chances were in the order of the hour they posted, and
+    the grid's columns in today's, so a Lions back's parlay read best with the Giants winning by 15."""
+    back = [(_bet("Jahmyr Gibbs", "DET", "rush_yds", 79.5, "RB"), .64, "Jahmyr Gibbs over 79.5 rushing yards"),
+            (_bet("Jahmyr Gibbs", "DET", "rush_att", 15.5, "RB"), .60, "Jahmyr Gibbs over 15.5 carries")]
+    for sport, legs, before, after in (
+            ("nfl", back, {"spread": -1.5}, {"spread": 1.5}),
+            ("nhl", [(_bet("Jack Hughes", "NJD", "points", .5, "C"), .62, "a"), (_bet("Nico Hischier", "NJD", "assists", .5, "C"), .5, "b")],
+             {"home_ml": -115, "away_ml": -105}, {"home_ml": 105, "away_ml": -125})):
+        g = GAMES[sport]
+        t = {"legs": [dict(b, p=p) for b, p, _w in legs], "joint": .42, "independent": .384}
+        assert K.attach({"home": g["home"], "away": g["away"], "twos": [t]}, sport, {"games": [dict(g, **before)]}) == 1
+        rows = []
+        for moved in (before, after):
+            s = _section(sport, dict(g, **moved), legs, [GP.card(t, 1, "two", sport)])
+            grid = s["blocks"][2]
+            rows.append(dict(zip(grid["head"], grid["rows"][0])))
+        assert rows[0] == rows[1], (sport, "each kind of game says the chance it said when the parlay posted", rows)
+        mine, theirs = (max(int(v[:-1]) for k, v in rows[1].items() if k.startswith(f"{x} by")) for x in (g["home"], g["away"]))
+        assert mine > theirs, (sport, "his side's wins are his parlay's best games", rows[1])
+    # One kept before the favorite was: left as it stands.
+    assert K.turned([1, 2, 3, 4, 5, 6], None, {"fav": "A", "margin": [0] * 4}) == [1, 2, 3, 4, 5, 6]
+    assert K.turned([1, 2, 3, 4, 5, 6], "B", {"fav": "A", "margin": [0] * 4}) == [4, 3, 2, 1, 5, 6]
 
 
 def test_a_report_it_cannot_read_stands_without_one():
