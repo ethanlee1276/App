@@ -168,6 +168,47 @@ def test_an_sgpx_ticket_says_our_number_where_the_leg_has_it():
     assert S._against(dict(leg, side="Over"), _leans()) == "" == S._against(leg, {}), "it agrees; no reads to go by"
 
 
+def test_the_boards_self_check_takes_a_tickets_and_a_cards_word_for_it():
+    """engine/contradictions counts a pick against its read only where the page does not say so: it looks for these
+    words, on a ticket as the board keeps it and on a report's card."""
+    from engine import contradictions as C
+    from engine import sgpx as S
+    b = EG.board()
+    next(r for r in b["most_likely"] if r["player"] == "Stefon Diggs")["projection"] = 36.2
+    b["scan_reads"]["WAS@NYG"]["players"].append(
+        _read("Stefon Diggs", "tough", "Tough matchup", ["receptions", "rec_yds"], team="WAS", opp="NYG"))
+    legs = GP.legs_for(b, "nfl")
+    t = GP.ticket("nfl", [next(l for l in legs if l["player"] == who)
+                          for who in ("Stefon Diggs", "Malik Nabers", "Isaiah Likely")], EG.GAME)
+    posted = dict(t, legs=[GP.slim(l) for l in t["legs"]])
+    game = {"away": "WAS", "home": "NYG", "threes": [posted], "twos": [], "scorers": []}
+    diggs = next(l for l in S.legs_of(game, "props") if l["player"] == "Stefon Diggs")
+    far = dict(next(l for l in S.legs_of(game, "props") if l["player"] == "Malik Nabers"), player="A. Else", team="DAL",
+               sgpx_game="DAL@PHI")
+    cross = S.ticket("nfl", [diggs, far], {}, {S.READS: GP.leans_by_key(b)})
+    board = {"scan_reads": b["scan_reads"], "game_parlays": {"games": [game]},
+             "sgpx": {"slots": [{"posted_at": "x", "props": [cross]}]}}
+    against = lambda: [f["text"] for f in C.scan(board) if f["kind"] == "READ vs PICK"]          # noqa: E731
+    assert against() == [], (posted["caveats"], cross["caveats"])
+    posted["caveats"], cross["caveats"] = [], []
+    assert against() == ["read “Tough matchup” (unders) but Report parlays: over 29.5 rec_yds (2 places on the board)"]
+    # …and the report's card, its items and its list of bets as the report makes them.
+    from engine import reportbets as RB
+    pick = dict(next(r for r in b["most_likely"] if r["player"] == "Stefon Diggs"), tier_label="Strong")
+    g = {"away": "WAS", "home": "NYG", "date": "2099-11-12"}
+    c = R.Ctx(g, {"games": [g], "scan_reads": b["scan_reads"]}, names={"WAS": "Commanders", "NYG": "Giants"},
+              sport="nfl")
+    item = R._card_item(c, 1, pick, {})
+    sections = [{"key": "card", "blocks": [{"type": "picks", "items": [item]}]}]
+    board = {"scan_reads": b["scan_reads"], "game_reports": [
+        {"game": "WAS@NYG", "away": "WAS", "home": "NYG", "sections": sections,
+         RB.PRIVATE: RB.bets_of(sections, RB.pool([pick], c.reads))}]}
+    assert RB.attach(board) == 1 and board["report_bets"][0]["player"] == "Stefon Diggs"
+    assert against() == [], item["why"]
+    item["why"] = [w for w in item["why"] if "goes against" not in w]
+    assert against() == ["read “Tough matchup” (unders) but Report picks: over 29.5 rec_yds (66%)"], against()
+
+
 def test_a_name_keeps_its_particle():
     assert R._last_name("Amon-Ra St. Brown") == "St. Brown"
     assert R._last_name("Kyle Van Noy") == "Van Noy"
