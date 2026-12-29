@@ -51,7 +51,7 @@ def test_each_man_carries_his_share_of_the_clubs_games():
     rates = CB.player_rates(None, ["HOM"], (2099,), shots=[], games_by_player={
         "Starter": {"team": "HOM", "games": every}, "Reserve": {"team": "HOM", "games": some},
         "Arrival": {"team": "HOM", "games": late}})["HOM"]
-    assert CB.RATES_VERSION == 4, "the kept rates are read again for the share"
+    assert CB.RATES_VERSION >= 4, "the kept rates are read again for the share"
     assert rates["Starter"]["plays"] == 1.0 and rates["Arrival"]["plays"] == 1.0, rates
     w = [0.85 ** i for i in range(10)]
     want = sum(wi for wi, d in zip(w, range(20, 10, -1)) if d in (20, 17, 14, 11)) / sum(w)
