@@ -20410,12 +20410,14 @@ window.acctSignOut = async function () {
   // leaving the session alive on the server is not signing out — it is
   // the same session, still valid, waiting for whoever has the cookie.
   if (_acctUser && _acctUser.signed_in) {
-    try {
-      await fetch("/api/account/logout", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" }, body: "{}",
-      });
-    } catch (e) {}
+    // Asked twice, and never called done when the server did not say so.
+    const out = () => fetch("/api/account/logout", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.ok, () => false);
+    if (!await out() && !await out()) {
+      _acctNote = "We could not reach the site, so you are still signed in here. Try again in a moment.";
+      acctPaintNote();
+      return tfToast(_acctNote);
+    }
     _acctUser = { signed_in: false };
   }
   try { localStorage.removeItem(ACCT_KEY); } catch (e) {}
