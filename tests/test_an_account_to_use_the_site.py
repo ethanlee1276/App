@@ -153,7 +153,8 @@ def _open(name):
 
 
 def test_without_an_account_only_the_door_pages_open():
-    assert _open("ACCOUNT_OPEN") == {"signup", "account", "reset", "paywall", "checkout", "record"}
+    # Features since 29 December 2026: the sign-up links to it (test_a_visitor_from_a_post_is_not_reloaded).
+    assert _open("ACCOUNT_OPEN") == {"signup", "account", "reset", "paywall", "checkout", "record", "features"}
     sw = _fn(APP, "_switchViewNow")
     assert sw.index('if (acctWallTurns(name)) { name = "signup"; dir = 0; }') \
         < sw.index('document.body.classList.toggle("on-wall", WALL_SCREENS.includes(name));'), \

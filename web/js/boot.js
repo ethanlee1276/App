@@ -34,7 +34,7 @@ try {
    stops: at most one late top bar a device, where it would otherwise be every visit's. */
 try {
   if (!localStorage.getItem("qb_acct_v1") && !localStorage.getItem("qb_welcome_v1") && !localStorage.getItem("qb_nowall")
-      && !/[?&]paid\b/.test(location.search) && !/^#(account|record|friend)\b/.test(location.hash))
+      && !/[?&]paid\b/.test(location.search) && !/^#(account|record|features|friend)\b/.test(location.hash))
 {
     document.documentElement.classList.add("walled", "on-wall");
     /* The sign-up's own two files, asked for now and not once app.js has run and the server has answered: usable at

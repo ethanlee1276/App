@@ -37,7 +37,7 @@ def test_boot_guesses_the_wall_only_for_a_device_that_will_land_on_it():
     cond = BOOT[BOOT.rindex("try {", 0, i):i]
     for part in ('!localStorage.getItem("qb_acct_v1")', '!localStorage.getItem("qb_welcome_v1")',
                  '!localStorage.getItem("qb_nowall")',
-                 r"!/[?&]paid\b/.test(location.search)", r"!/^#(account|record|friend)\b/.test(location.hash)"):
+                 r"!/[?&]paid\b/.test(location.search)", r"!/^#(account|record|features|friend)\b/.test(location.hash)"):
         assert part in cond, part
     # before the first paint: boot.js is the blocking script in <head>
     assert BOOT.index(GUESS) < BOOT.index("THE STORE APP")
@@ -51,7 +51,7 @@ def test_the_server_answer_takes_the_guess_off_in_the_same_task():
     assert code[1] == ('if (_pwStatus) try { localStorage[_pwStatus.account_wall ? "removeItem" : "setItem"]'
                        '("qb_nowall", "1"); } catch (e) {}'), code
     # the ACCOUNT_OPEN pages boot.js leaves alone are the ones the boot keeps open (with "friend")
-    assert 'const ACCOUNT_OPEN = ["signup", "account", "reset", "paywall", "checkout", "record"];' in APP
+    assert 'const ACCOUNT_OPEN = ["signup", "account", "reset", "paywall", "checkout", "record", "features"];' in APP
 
 
 def test_the_walls_rules_read_the_classes_on_either_element():
@@ -130,6 +130,8 @@ def test_in_a_browser_a_signed_out_desktop_never_jumps_and_nobody_else_is_walled
     record = _visit(SIGNED_OUT, SEEN, hash_="#record")
     assert record["hash"] == "#record" and record["first"] == "flex" and record["now"] == "flex", record
     assert record["cls"] < 0.05, record
+    inside = _visit(SIGNED_OUT, SEEN, hash_="#features")
+    assert inside["hash"] == "#features" and inside["first"] == "flex" and inside["now"] == "flex", inside
     # a site with the wall off: the first visit's guess is remembered as wrong, and the next visit draws the bar
     first = _visit({"paywall": False}, SEEN)
     assert first["learned"] == "1" and not first["htmlWall"], first

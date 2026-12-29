@@ -23996,8 +23996,12 @@ function wallBlocked(name) {
    this tab until the account exists (acctLandAfterAuth) — a shared game
    opens once its reader has signed up. A door, not a lock: the scores
    behind it are public facts and the picks are sealed on disk either way
-   (engine/gate.account_wall holds the switch). */
-const ACCOUNT_OPEN = ["signup", "account", "reset", "paywall", "checkout", "record"];
+   (engine/gate.account_wall holds the switch).
+   FEATURES IS OPEN TOO (29 December 2026). It lists what is inside, with no
+   pick, price or bet on it; the owner asked for it "so new users can go and
+   look at every single feature the site offers", and the sign-up's own "See
+   everything we built" led a visitor straight back to the sign-up. */
+const ACCOUNT_OPEN = ["signup", "account", "reset", "paywall", "checkout", "record", "features"];
 const acctWallUp = () => !!(_pwStatus && _pwStatus.account_wall) && !acctSignedIn();
 function acctWallTurns(name) {
   if (!acctWallUp() || ACCOUNT_OPEN.includes(name)) return false;
