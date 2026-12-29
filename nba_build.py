@@ -462,6 +462,21 @@ def hoops_injuries(league: str, fetch=None) -> dict:
     return out
 
 
+def college_reports(injuries: dict, games: list, day: str) -> dict:
+    """``injuries`` with the conferences' own reports for tonight's games over them (engine/cbbavail), only while
+    QB_CBB_AVAIL is on. Never raises: what went wrong is printed and ESPN's list stands."""
+    try:
+        from engine import cbbavail
+        if cbbavail.mode() != "on":
+            return injuries
+        injuries, n = cbbavail.overlay(injuries, games, day)
+        print(f"  College availability reports: {n['schools']} school(s) filed for tonight, {n['listed']} man/men "
+              f"listed ({n['out']} out), {n['cleared']} cleared")
+    except Exception as exc:                                # noqa: BLE001
+        print(f"  ⚠️  college availability reports skipped: {type(exc).__name__}: {exc}")
+    return injuries
+
+
 #: How recently an absent man must have played for his absence to be news:
 #: within his club's last few games. One out since February is already in
 #: every teammate's recent games, and saying "out tonight" on their cards
@@ -1545,6 +1560,10 @@ def main() -> None:
                                  else current_teams(args.league))
         _ht = _clock.lap("history + rosters + injuries", "rosters", _ht)
         injuries = hoops_injuries(args.league)
+        # COLLEGE'S OWN WORDS ON WHO PLAYS (engine/cbbavail): the conferences' reports for tonight's games over
+        # ESPN's list, which names nobody. Off until QB_CBB_AVAIL=on; a report that cannot be read costs nothing.
+        if args.league == "cbb":
+            injuries = college_reports(injuries, games, args.date)
         _ht = _clock.lap("history + rosters + injuries", "injuries", _ht)
         moved: set = set()
         hist = player_history(conn, teams, sport=args.league,
