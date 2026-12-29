@@ -54,6 +54,59 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-29, 12:10 UTC · The main chat · what clinches this week; Fantasy opens on the week; a picture on every empty page; shorter rounds on the box
+
+The owner: "go back through and pick up all work and make sure everything was done and all agents finished work", "Better
+animations, better graphics", and about the playoffs, "clinched a seed, racing and playing for the playoff spot". 89 commits.
+
+**What a user sees**
+- **NFL playoff race:** a new part, "What clinches this week", says in plain sentences what each club needs ("The Bills take
+  the AFC's top seed with a win, or a Jaguars loss"). Every line is proved, ties are not counted, and everyone can read it. A
+  club's own row says the day its place can be settled. A finished game counts within minutes, not half a day. After the last
+  game of week 18 the page turns into the playoff bracket by itself. A chance at one seed says 100 only when it is locked.
+- **Every league's playoff page:** no name is cut short from a small phone (344 px) to a wide desktop, and every word can be
+  read on the dark and the light look. Ask knows a playoff's results, who is out and who plays next.
+- **Rankings & standings:** every ranking number has a bar and a mark where the average team stands. "If the season ended today"
+  follows each league's real playoff rules and says why each team is in: it had Kansas City 4th, Detroit 3rd and Carolina 6th.
+- **Fantasy** opens on the week: our best nine still to play stand on a football field, then "Check before kickoff". A
+  reader's own lineup is drawn the same way. A linked league finds its trades in a fraction of the time.
+- **Report Picks is drawn:** each ticket a card with clubs, faces, the price to take it at and our chance in a ring; "Last
+  night" is a row of rings. Lists that hold two- and three-leg scorer tickets are called "Touchdown parlays", and "Last
+  night" counts the three-leg ones too (the Lions' game of 28 December said 8 parlays; its report had 11).
+- **A parlay says when a man on it is ruled out**, has no Bet it button then, and goes last. My Bets and the phone's line say
+  which leg lost a parlay. A leg whose man did not play comes off a finished parlay, on the Live page and in My Bets.
+- **Two men with one name are two men:** Justin Jefferson's numbers are his own (a Cleveland linebacker shares his name), so are
+  DeVonta Smith's, both Elias Petterssons' and those of college players who share a name. **Picks on these men may change.**
+- **An empty page has a drawing of what will be there**, the league's own field or its tickets, that comes on once.
+- **The background can no longer break into blocks on an iPhone** (read from WebKit's source; the owner's phone is the test).
+- **The arena stands behind the title** on the picks pages, the Record and Live, and the Picks switch stays where it is.
+- **A visitor from a post** no longer loads the site twice at the first tap, and "See everything we built" opens without an
+  account (it shows no pick, price or bet).
+- **Every pick says how long before its game it was made**, and the proof page's old anchors can finish: they asked the wrong
+  address since 6 October. The Pick of the Day's pages say how it is chosen now: our likeliest, by our own numbers.
+- **Injuries, roster moves and the standings** lose the empty 14 px between their rows.
+- **A club whose logo does not load** can be read on its colour tile, on the light look too (117 of 145 clubs could not be).
+
+**The box:** every board, the settling of bets and the Record page read what is new and not whole seasons again (24 changes; the
+numbers and picks come out the same). The weekly refit goes round every market in turn, so college rebounds and the NBA's
+markets are calibrated again; chances may move a little when they land.
+
+**The record:** this season's graded picks on Vancouver's center (18 on the Most Likely list, 15 of them "won") were graded on the
+defenseman's line, because the two shared a name. The nightly hockey pass puts his games right over two or three nights and the
+nightly check then grades those picks again on his own numbers, so **some of the wins will turn into losses**. Four more, on two
+nights he sat out, become void (+.33u comes off). No other graded pick changes with this push.
+
+**For the owner to run:** nothing. Two looks when there is time: the Parlays page on the iPhone (open it, turn it, come back to
+it from another app), and the health page, where READ vs PICK and the men whose sims run off their games should drop sharply.
+
+**Corrections to commit messages** (they cannot be amended): 8996ffa4 ran ten broken copies, not eleven; dd1ee203 ran 48, not 49;
+547e316e ran 30 test files, not 32; c1c7c13e went from 110-121 ms to 3.4-3.7 ms, not 90 to 4. f9b41488 says the background is
+within 2 steps of 255 of the old one: that holds for every page but a game's, which is up to 9 steps off on a wide screen.
+
+**Outside my lane:** the fantasy page and its desk (engine/fantasy*.py, web/js/fantasy.js), engine/playoffs.py, the NFL and
+basketball sims' seats (engine/simgame*.py), engine/predmarket.py and pm_build.py. **Left:** at 320 px ten playoff pages still
+cut a small word; the sign-up page's Pick of the Day line (web/js/account.js, Codex's) is out of date.
+
 ### 2026-12-29, 06:55 UTC · The main chat · touchdowns follow the game's total; the site moves; the desk's security card
 
 The owner: the touchdown parlays "should be based on the game total ... and other data too", "Better animations, better
