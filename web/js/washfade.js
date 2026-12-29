@@ -75,6 +75,29 @@ function wfCheck() {
   if (_wfLook && !wfStill()) wfFade(_wfLook, now);
   _wfLook = now;
 }
+/* THE LIGHT IS PAINTED AGAIN WHEN THE SCREEN HAS CHANGED (29 December 2026; the picture washfade.css tells of). The
+   page over the light is cut into squares too, and an iPhone can leave some of those as they were when it is opened,
+   turned or woken. So once the screen has a new width, or the reader is back from another app, and the page has been
+   still a moment (app.js whenStill), the light's layer is taken out and made again, and the page over it is painted
+   whole, once. The second is asked for by writing where the body's background starts, its own corner, in the other
+   of two ways (0px, 0%): nothing moves, and WebKit repaints every square when the body's own look changes. */
+const WF_SETTLE_MS = 700;
+let _wfWide = 0, _wfAgain = 0;
+function wfRepaint() {
+  if (document.visibilityState !== "visible") return;         // the return to the page asks again
+  const lights = [...document.querySelectorAll(".ambient, .amb-club, [data-wash]")];
+  lights.forEach((el) => { el.style.display = "none"; });
+  void document.body.offsetWidth;                             // gone, before it is made again
+  lights.forEach((el) => { el.style.removeProperty("display"); });
+  const own = document.body.style;
+  own.backgroundPosition = own.backgroundPosition === "0px 0px" ? "0% 0%" : "0px 0px";
+}
+function wfRepaintSoon() {
+  clearTimeout(_wfAgain);
+  _wfAgain = setTimeout(() => {
+    if (typeof whenStill === "function") whenStill("wf-repaint", wfRepaint); else wfRepaint();
+  }, WF_SETTLE_MS);
+}
 function wfWatch() {
   if (_wfLook || typeof MutationObserver === "undefined" || !document.body) return;
   _wfLook = wfLooks();
@@ -83,7 +106,17 @@ function wfWatch() {
   const watch = { attributes: true, attributeFilter: ["class", "style", "data-theme"] };
   [document.documentElement, document.body, document.getElementById("view-pbp")].forEach((el) => el && mo.observe(el, watch));
   // Back from another app or tab: what is painted now is the look, with nothing to fade from.
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") _wfLook = wfLooks(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") { _wfLook = wfLooks(); wfRepaintSoon(); }
+  });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) wfRepaintSoon(); });
+  // A new width is a phone opened, closed or turned; a height alone is the browser's own bar coming and going.
+  _wfWide = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (window.innerWidth === _wfWide) return;
+    _wfWide = window.innerWidth;
+    wfRepaintSoon();
+  });
 }
 
 /* The rest of the site's movement (the marker that glides between tabs, the bars that fill) comes with it. */

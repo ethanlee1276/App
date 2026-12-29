@@ -6,5 +6,21 @@
 .wf-copy.wf-bar { position: absolute; }
 .wf-copy.wf-strip { inset: 0 0 auto 0; z-index: 42; height: calc(env(safe-area-inset-top, 0px) + 8px);
   -webkit-mask-image: var(--mask-strip-foot); mask-image: var(--mask-strip-foot); }
+/* THE LIGHT IS PAINTED SMALL AND STRETCHED (29 December 2026; the owner's open iPhone, the Parlays page in their
+   team's colours: the wash stopped dead halfway across, and the rest of the screen was the page's plain black). An
+   iPhone paints a large layer in squares of 512, and a square it loses while the screen changes size stays the plain
+   ground: the edge in their picture stands 474 points across, one such square at the scale that phone draws the page
+   at. So the layer behind the page is a sixth of the screen each way, which fits inside one square on every phone
+   and iPad (478 dots at the most), and the phone stretches it over the screen. The picture is still the one its own
+   rules say: ::before takes it whole (background: inherit) at the screen's own size, drawn down into the small box,
+   so a gradient that counts in pixels or in screens lands where it did. It is stretched a hundredth further than the
+   screen, so the edge of the painting, which a stretch blurs into the ground, falls off the right and the foot of it:
+   under one step of 255 from the bar's own copy of the picture. The box itself paints nothing. */
+.ambient, .amb-club, [data-wash], .wf-copy.wf-back {
+  width: calc(100% / 6); height: calc(100% / 6); transform: scale(6.06); transform-origin: 0 0;
+  contain: strict; visibility: hidden; }
+.ambient::before, .amb-club::before, [data-wash]::before, .wf-copy.wf-back::before {
+  content: ""; position: absolute; top: 0; left: 0; width: 600%; height: 600%; transform: scale(calc(1 / 6));
+  transform-origin: 0 0; background: inherit; visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .wf-copy { display: none; } }
 @media print { .wf-copy { display: none; } }
