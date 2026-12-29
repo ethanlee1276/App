@@ -1945,7 +1945,7 @@ def settle_open(log=print, state_path: Path | None = None,
                 n_ftd += _ftd.settle_espn(lconn)
             except Exception as exc:                         # noqa: BLE001
                 log(f"  ⚠️  first-touchdown ESPN grade skipped: {exc}")
-            n_ftd += _ftd.settle(lconn)
+            n_ftd += _ftd.settle(lconn, kept=state.setdefault("first_td_file", {}))
             if n_ftd:
                 log(f"  First-touchdown bets graded: {n_ftd}")
                 settled += n_ftd

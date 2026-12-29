@@ -555,32 +555,54 @@ _PLAY_COLS = ["game_id", "season", "season_type", "week", "home_team", "away_tea
               "rush_touchdown", "desc"]
 
 
-def settle(lconn, plays_for=None) -> int:
+def settle(lconn, plays_for=None, kept: dict | None = None) -> int:
     """Grade every open NFL first-touchdown bet whose game is over.
 
     ``plays_for(season)`` yields that season's plays in order (default: the
     cached nflverse play-by-play, `sources.nflpbp`). A game counts as over
     once its plays carry "END GAME". The bet wins when he scored the game's
-    first touchdown; a defence's or nobody's first touchdown loses it."""
+    first touchdown; a defence's or nobody's first touchdown loses it.
+
+    THE FILE IS OPENED WHEN IT CAN GRADE SOMETHING (29 December 2026). A
+    season's play-by-play is about 98 MB, and while one bet was open every
+    pass, five minutes apart, parsed all of it: 9.4 and 5.2 seconds of a pass
+    on the box, and 214 MB. ``kept`` is the caller's note from pass to pass
+    (the settle state): which clubs' games the file says are over, week by
+    week, with the file's own time and size and the code that read it. While
+    that file is the one on disk and none of the open bets' games is on its
+    list, there is nothing in it to grade. A file past its day is asked for
+    again, as it was."""
     import re
     from . import ledger as L
+    from .logcache import code_hash
+    from .sources import nflpbp
     rows = lconn.execute("SELECT * FROM bets WHERE status='open' AND market='first_td' "
                          "AND LOWER(sport)='nfl'").fetchall()
     if not rows:
         return 0
-    if plays_for is None:
-        from .sources import nflpbp
-
-        def plays_for(season):
-            return nflpbp.load_pbp_rows(season, columns=_PLAY_COLS)
     wanted: dict = {}
+    clubs: dict = {}            # {season: {(week, the bet's club)}}
     for b in rows:
         m = re.match(r"^(\d{4})-W(\d{1,2})$", str(b["date"] or ""))
         if not m:
             continue
         wanted.setdefault(int(m.group(1)), set()).add(int(m.group(2)))
+        if "team" in b.keys() and b["team"]:
+            clubs.setdefault(int(m.group(1)), set()).add((int(m.group(2)), b["team"]))
+    if plays_for is None:
+        def plays_for(season):
+            return nflpbp.load_pbp_rows(season, columns=_PLAY_COLS)
+    else:
+        kept = None             # plays handed over: no file to tell one from another
+    code = code_hash((__file__, nflpbp.__file__)) if kept is not None else ""
     games: dict = {}
     for season, weeks in wanted.items():
+        file = nflpbp.on_disk(season) if kept is not None else None
+        note = (kept or {}).get(str(season)) or {}
+        if file and note.get("file") == file and note.get("code") == code and not any(
+                team in (note.get("over") or {}).get(str(wk), ()) for wk, team in clubs.get(season, ())):
+            continue
+        over: dict = {}
         for p in plays_for(season):
             if p.get("season_type") not in (None, "", "REG", "POST"):
                 continue
@@ -588,13 +610,22 @@ def settle(lconn, plays_for=None) -> int:
                 wk = int(float(p.get("week") or 0))
             except ValueError:
                 continue
+            ended = "END GAME" in str(p.get("desc") or "")
+            if ended:
+                over.setdefault(str(wk), set()).update((str(p.get("home_team") or ""), str(p.get("away_team") or "")))
             if wk not in weeks:
                 continue
             g = games.setdefault((season, wk, p.get("home_team"), p.get("away_team")),
                                  {"plays": [], "over": False})
             g["plays"].append(p)
-            if "END GAME" in str(p.get("desc") or ""):
+            if ended:
                 g["over"] = True
+        if kept is not None:
+            # Only of a file that was the same before the read and after it: one fetched on the way, or swapped by
+            # another process meanwhile, is looked at once more on the next pass.
+            kept.pop(str(season), None)
+            if file and nflpbp.on_disk(season) == file:
+                kept[str(season)] = {"file": file, "code": code, "over": {w: sorted(c) for w, c in over.items()}}
     actuals: dict = {}          # {bet date: {(player, "first_td"): 1.0 | 0.0}}
     for b in rows:
         m = re.match(r"^(\d{4})-W(\d{1,2})$", str(b["date"] or ""))

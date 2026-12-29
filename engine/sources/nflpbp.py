@@ -115,6 +115,18 @@ def _pbp_urls(season: int) -> list[str]:
 PBP_TTL = 86400
 
 
+def on_disk(season: int) -> list | None:
+    """``[changed at (ns), bytes]`` of the season's file as `load_pbp_rows` would read it off the disk now; None when
+    there is none, or it is past PBP_TTL and would be asked for again."""
+    import time
+    from .fetch import _cache_path
+    try:
+        st = _cache_path(f"pbp_{season}.csv").stat()
+    except OSError:
+        return None
+    return [st.st_mtime_ns, st.st_size] if time.time() - st.st_mtime < PBP_TTL else None
+
+
 def load_pbp_rows(season: int, columns=None):
     """Yield minimal per-play dicts for a season (streamed from the cached
     CSV; the 370-column rows never materialize as dicts). ``columns``
