@@ -9,6 +9,7 @@ What these hold:
   * every leg at one book, moved to the number that book prices nearest -400, -250 to -700, half points only; a leg with
     none keeps its own number if that book lists it, or that book makes none;
   * the chance is never more than the book's own price less its cut, and a leg we like less than the book stays so;
+  * an easier number is never said to land less often than the leg's own, nor a version than the parlay it stands under;
   * a posted ticket keeps the version it went up with, and one posted without gets none later;
   * our own tickets are the same with it on and off;
   * the journal keeps it once and grades it off each man's real number, apart from the record.
@@ -18,6 +19,7 @@ What these hold:
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import json
 import os
 import sys
@@ -77,6 +79,8 @@ def test_the_same_men_at_easier_numbers_at_one_book():
     assert v["book"] == "FanDuel" and v["moved"] == 2, v
     assert [(m["line"], m["odds"], m["moved"]) for m in v["legs"]] == [(79.5, -325, True), (3.5, -480, True)], v
     assert v["pays"] == GP._price_words(v["dec"]) == "-172", v
+    # The least price worth taking it at, by the posted ticket's rule (5% over fair), and its legs never multiply to it.
+    assert v["take"] == GP._price_words(1.05 / v["joint"]) == "-131" and v["dec"] < 1.0 / v["joint"], v
     for l, m in zip(legs, v["legs"]):
         # Never more than the book's own price for it less its cut, and likelier than the leg it stands for.
         assert l["p"] < m["p"] <= _implied(m["odds"]) / SL.EASIER_HOLD + 1e-4, (l["p"], m)
@@ -155,6 +159,23 @@ def test_nothing_easier_or_nothing_near_it_makes_none():
     assert two(-251, -300)["moved"] == 2
 
 
+def test_it_is_never_less_likely_than_what_it_stands_under():
+    """Hockey's and college basketball's legs are not held to the book's chance, so ours can stand well over it: a goalie
+    at 78% for 25 saves, whose 24 saves the book prices at -300, was said to make those 73% of the time."""
+    saves = _row("Igor Shesterkin", "saves", [("FanDuel", 24.5, -245, 190)], [("FanDuel", 23.5, -300, 0)])
+    shots = _row("Artemi Panarin", "sog", [("FanDuel", 2.5, -230, 180)], [("FanDuel", 1.5, -650, 0)])
+    near = _row("Artemi Panarin", "sog", [("FanDuel", 2.5, -230, 180)], [("FanDuel", 1.5, -290, 0)])
+    legs = [_leg("Igor Shesterkin", "NYR", "saves", "OVER", 24.5, -245, 0.78),
+            _leg("Artemi Panarin", "NYR", "sog", "OVER", 2.5, -230, 0.74)]
+    v = SL.version(legs, _index(saves, shots), 0.577, 0.577)
+    assert [(m["line"], m["p"], m["moved"]) for m in v["legs"]] == [(24.5, 0.78, False), (1.5, 0.8414, True)], v
+    assert all(m["p"] >= l["p"] for m, l in zip(v["legs"], legs)) and v["joint"] > 0.577, v
+    assert SL.version(legs, _index(saves, near), 0.577, 0.577) is None, "neither man has an easier number"
+    # A pair whose link lifts it: what helped is not counted again, so the two easier numbers can come out under it.
+    assert SL.version(_legs(), _index(GIBBS, NABERS), 0.55, 0.442)["joint"] > 0.55
+    assert SL.version(_legs(), _index(GIBBS, NABERS), 0.63, 0.442) is None, "no more likely than the parlay itself"
+
+
 def _board():
     """The Giants game with a ladder at FanDuel and DraftKings on every man in it."""
     b = EG.board()
@@ -220,6 +241,16 @@ def test_a_posted_ticket_keeps_the_version_it_went_up_with():
     assert {m.get("now") for m in legs if not m.get("gone")} <= {-450, -460}, legs
     gone = [m for m in legs if m.get("gone")]
     assert gone and all(m["pick"].startswith("Malik Nabers") and "now" not in m for m in gone), gone
+    # What it pays now, at those prices; nothing where the book has one of them down.
+    for k in SL.KINDS:
+        for t in y[k]:
+            s, dec = t["safer"], 1.0
+            for m in s["legs"]:
+                dec *= GP._dec(m.get("now") or m["odds"])
+            assert s.get("pays_now") == (None if any(m.get("gone") for m in s["legs"]) else GP._price_words(dec)), s
+            assert s.get("pays_now") != s["pays"], s
+    assert any("pays_now" in t["safer"] for k in SL.KINDS for t in y[k])
+    assert not any("pays_now" in t["safer"] for k in SL.KINDS for t in x[k]), "as posted, one price"
     # Posted before there were any: none turns up later, for its record would not hold it.
     old = copy.deepcopy(posted)
     for g in old.values():
@@ -228,6 +259,25 @@ def test_a_posted_ticket_keeps_the_version_it_went_up_with():
                 t["safer"] = {}
     _b3, z = _built(posted=old)
     assert all(t["safer"] == {} for k in SL.KINDS for t in z[k]), [t.get("safer") for t in z["threes"]]
+
+
+def test_a_game_under_way_is_never_priced_at_its_in_game_numbers():
+    """A book's screen an hour in has Nabers' 3.5 catches at -2000: no price of ours, and the posted legs show none either
+    (gameparlays.price_ticket)."""
+    legs = _legs()
+    ix = _index(GIBBS, NABERS)
+    t = {"legs": legs, "joint": 0.442, "independent": 0.442}
+    assert SL.attach({"twos": [t]}, ix) == 1
+    live = _index(_row("Jahmyr Gibbs", "rush_yds", [("FanDuel", 104.5, -114, -114)], [("FanDuel", 79.5, -900, 0)]),
+                  _row("Malik Nabers", "receptions", [("FanDuel", 6.5, -120, -110)], [("FanDuel", 4.5, -700, 0)]))
+    SL.attach({"twos": [t]}, live)
+    assert [(m.get("now"), m.get("gone")) for m in t["safer"]["legs"]] == [(-900, None), (None, True)], t["safer"]
+    began = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+    for l in legs:
+        l["kickoff"], l["game_date"] = began.isoformat(), began.date().isoformat()
+    assert all(GP.leg_under_way(l) for l in legs), "the fixture's game has started"
+    SL.attach({"twos": [t]}, live)
+    assert not any(k in m for m in t["safer"]["legs"] for k in ("now", "gone")) and "pays_now" not in t["safer"], t["safer"]
 
 
 def test_the_card_and_the_copied_report_say_it():
@@ -239,7 +289,8 @@ def test_the_card_and_the_copied_report_say_it():
     assert c["safer"]["ours"] == {"joint": t["joint"], "pays": t["naive_words"]}, c["safer"]
     line, = SL.text(c["safer"])
     assert line.startswith(f"Safer version, {t['safer']['joint']:.0%}: {t['safer']['legs'][0]['pick']} -"), line
-    assert line.endswith(f"The legs multiplied pay {c['safer']['pays']} at {t['safer']['book']}"), line
+    assert line.endswith(f"The legs multiplied pay {c['safer']['pays']} at {t['safer']['book']}; take it at {t['safer']['take']} or better"), line
+    assert SL.text({k: v for k, v in c["safer"].items() if k != "take"})[0].endswith(f"at {t['safer']['book']}"), "one kept from before"
     said = gamereport.to_text({"title": "x", "sections": [{"title": "P", "blocks": [{"type": "parlays", "items": [c]}]}]})
     assert line in said, said
     none = GP.card(dict(t, safer={}), 1, "two", "nfl")
@@ -301,7 +352,47 @@ def test_the_journal_keeps_it_once_and_reads_how_it_did():
         assert abs(s["net"] - sum(t["safer"]["dec"] - 1 for t in x[key])) < 0.02, (kind, s)
         assert abs(s["chance"] - sum(t["safer"]["joint"] for t in x[key]) / 3) < 2e-3, (kind, s)
         assert rec[kind]["wins"] == 0 and rec[kind]["net_units"] == -3.0, "the record itself is ours alone"
+    # Everyone well past our number: both land, each at its own legs' prices multiplied.
+    _grade(conn, {p: l["line"] + 20 if l["side"].upper() == "OVER" else 0 for p, l in easy.items()})
+    rec = PL.game_parlay_record(conn)["nfl"]
+    for kind, key in (("three", "threes"), ("two", "twos")):
+        s, own = rec[kind]["safer"], 0.0
+        for t in x[key]:
+            dec = 1.0
+            for l in t["legs"]:
+                dec *= GP._dec(l["odds"])
+            own += dec - 1.0
+        assert (s["won"], s["posted_won"]) == (3, 3) and abs(s["posted_net"] - own) < 0.01 < own - s["net"], (kind, s, own)
     assert "safer" not in (rec.get("scorers") or {})
+
+
+def test_a_box_score_put_right_reaches_the_safer_version():
+    """Through the settle pass itself: a back given 85 yards that night had 74 by the morning. Over 89.5 lost either way,
+    so the pass left his leg alone, and the safer one's over 79.5 stood as landed for good."""
+    _b, x = _built()
+    conn = _conn()
+    PL.log_game_parlays(conn, {"games": [x]}, "nfl", dt.date.today().isoformat())
+    PL.settle(conn)                                          # each leg's own row in the singles journal, still open
+    conn.execute("UPDATE parlays SET at_start=1")
+    ask = "SELECT DISTINCT l.player, l.market, l.line, l.safer_line FROM parlay_legs l JOIN parlays p ON p.id=l.parlay_id "
+    legs = [r for r in conn.execute(ask + "WHERE l.safer_line IS NOT NULL").fetchall()]
+
+    def box(who, market, n):
+        conn.execute("UPDATE bets SET actual=?, status=CASE WHEN ?>line THEN 'won' ELSE 'lost' END, pnl_units=0 "
+                     "WHERE player=? AND market=?", (n, n, who, market))
+    for who, market, line, easy in legs:
+        box(who, market, (line + easy) / 2 if easy < line else line + 1)
+    conn.execute("UPDATE bets SET status='won', actual=1, pnl_units=0 WHERE status='open'")
+    assert PL.settle(conn)["settled"] == len(x["threes"]) + len(x["twos"]) + len(x["scorers"])
+    had = PL.game_parlay_record(conn)["nfl"]["two"]
+    assert had["safer"]["won"] == 3, had["safer"]
+    who, market, line, easy = next(r for r in legs if r[3] < r[2] and any(r[0] in str(t["legs"]) for t in x["twos"]))
+    box(who, market, easy - 1)
+    assert PL.resettle(conn)["fixed"] == [], "no parlay of ours moved"
+    now = PL.game_parlay_record(conn)["nfl"]["two"]
+    on = sum(any(l["player"] == who and l["market"] == market for l in t["legs"]) for t in x["twos"])
+    assert on and now["safer"]["won"] == 3 - on, (who, on, now["safer"])
+    assert {k: now[k] for k in ("wins", "net_units", "graded")} == {k: had[k] for k in ("wins", "net_units", "graded")}
 
 
 def test_a_man_who_sat_out_comes_off_both_and_a_missed_one_loses_both():

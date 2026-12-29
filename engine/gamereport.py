@@ -3007,7 +3007,7 @@ def script_blocks(c: Ctx) -> list:
 
     WHO GAINS, MEASURED (29 December 2026, engine/scriptodds: every man's own games of 2015 to 2026 against what he usually
     did). What stood here was a rule of thumb, and half of it was backwards. A favorite's back is not "at risk on overs"
-    in a blowout: his rushing yards beat his usual in 61% of games won by 15 or more, 45% in all (2,777). The side behind
+    in a blowout: his rushing yards beat his usual in 61% of games won by 15 or more, 42% in all (2,777). The side behind
     gets no garbage-time catches: its receivers' yards beat their usual in 31% of games lost by 15 or more, 40% in all
     (5,327). And nobody throws more in a rout: an attempts over lands in 26% of them, 61% of losses by a score. The list
     of picks that "hold up in the most scripts" went with it: it was built on the same rule, and it named the report's
@@ -3049,9 +3049,11 @@ def script_blocks(c: Ctx) -> list:
         "C": (f"{fav} by 1 to 7", "the best kind for passing and catching on both sides"
               + (f": {_join([p for p in (fq, dq, ft, dt) if p])} all do a little better than usual"
                  if sum(bool(p) for p in (fq, dq, ft, dt)) > 1 else "")),
+        # (Not every over of theirs: a passer behind by 15 is picked off more often, 55% of the time over his usual against
+        # 43% in all, his side tackles more, and its back's catches stay about the same.)
         "D": (f"{fav} by 15 or more", f"{fb or fav + chr(8217) + 's lead back'}{chr(8217)}s best kind for yards and "
-              f"touchdowns, while every {dog} over does worse"
-              + (f", {dt}{chr(8217)}s catches and yards too" if dt else ", its receivers too")),
+              f"touchdowns, while {dog}{chr(8217)}s passing, rushing and touchdown overs do worse, and so do "
+              + (f"{dt}{chr(8217)}s catches and yards" if dt else "its receivers" + chr(8217))),
     }
     lines = [f"Script {k}, {who[k][0]} ({_pct(share[k])} of the simulated games): {who[k][1]}"
              for k in SCRIPT_KEYS]
@@ -6424,7 +6426,7 @@ def sec_kinds(c: Ctx, sections: list) -> dict | None:
                 "heat": dict(head, tone=[[K.tone(v, p) for v in cells] for _name, p, cells in rs],
                              said=[f"{name}, {_pct(p)}: {K.swing(cells, cols)}" for name, p, cells in rs]), **more}
     blocks = [_list(lines), grid("", "Pick", rows, note=K.note(c.sport))]
-    parlays = [(str(t.get("title") or ""), float(t.get("joint") or 0), t["kinds"])
+    parlays = [(str(t.get("title") or ""), float(t.get("joint") or 0), K.turned(t["kinds"], t.get("kinds_fav"), sh))
                for s in sections if s.get("key") == "parlays" for b in s.get("blocks") or []
                if isinstance(b, dict) and b.get("type") == "parlays"
                for t in b.get("items") or [] if isinstance(t, dict) and len(t.get("kinds") or []) == len(cols)]

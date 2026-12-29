@@ -10,7 +10,8 @@ were scored), and nothing on the report said the whole card hung on one thing. W
   * our card that night would have said it: a low-scoring game takes something off all four;
   * what ten seasons overturned: a back's best night is his side's rout, and a side that is routed throws for less, not more;
   * the section stands after who we think wins, only once the picks have posted, and a report it cannot read stands without;
-  * a parlay's card, its row in the grid and Ask say one number; one already posted keeps the words it posted with;
+  * a parlay's card, its row in the grid and Ask say one number; one already posted keeps the words it posted with, and its
+    row turns round when the favorite does;
   * nothing about which parlays post moves, and one word turns it all off (QB_KINDS_OF_GAME=off);
   * the page: a cell is coloured by how far it moves for a bet of its size, and a finished game's own columns are outlined;
   * in a browser (QB_BROWSER_TESTS=1): no cell cut, over another or too faint to read, from a 320 px phone to a computer.
@@ -110,11 +111,14 @@ def test_our_lions_card_would_have_said_it_needed_points():
     s = _section("nfl", LIONS, CARD)
     said = s["blocks"][0]["items"]
     assert s["hint"] == "the danger: a low-scoring game", s["hint"]
-    assert said[0] == ("The danger: a low-scoring game. All 4 picks land less often then, by about 10 in 100, and it happens about 22% "
+    assert said[0] == ("The danger: a low-scoring game. All 4 player picks land less often then, by about 10 in 100, and it happens about 22% "
                        "of the time."), said
-    assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any of them.", said
-    assert said[2] == ("Swings the most: Jared Goff over 229.5 passing yards, 81% in a high-scoring game, 50% in a low-scoring game."), said
+    assert said[1] == "Holds up best: Malik Nabers over 4.5 receptions, never under 64% in any kind of game.", said
+    assert said[2] == ("Swings the most: J.J. McCarthy over 189.5 passing yards, 82% in a high-scoring game, 51% with DET winning by 15 or "
+                       "more."), said
     grid = s["blocks"][1]
+    # The check ran on every bet we priced, a quarter of the NBA's never posted: it is not said to be "our own picks".
+    assert "then checked on 7,183 bets we priced this season." in grid["note"] and "own picks" not in " ".join(K.FROM.values()), grid["note"]
     low, high = grid["head"].index("Low-scoring"), grid["head"].index("High-scoring")
     for r in grid["rows"]:
         assert int(r[low][:-1]) < int(r[1][:-1]) < int(r[high][:-1]), r
@@ -126,7 +130,10 @@ def test_our_lions_card_would_have_said_it_needed_points():
     # What the card only reads out (a man past our price limit), and a bet on the game itself, are no pick of ours to weigh.
     item = lambda b, p, words, **x: dict({"pick": words, "chance": p, "player": b["player"], "team": b["team"], "bet": b}, **x)    # noqa: E731
     more = [item(*CARD[3], read_only=True), item(dict(CARD[3][0], game=True), .6, "Lions -7")]
-    assert [r[0] for r in _section("nfl", LIONS, CARD[:3], also=more)["blocks"][1]["rows"]] == [w for _b, _p, w in CARD[:3]]
+    five = _section("nfl", LIONS, CARD[:3], also=more)["blocks"]
+    assert [r[0] for r in five[1]["rows"]] == [w for _b, _p, w in CARD[:3]]
+    # …and the three it weighs are not said to be all the card's: "All 3 picks" stood under five.
+    assert ". All 3 player picks land less often then, " in five[0]["items"][0], five[0]["items"]
     assert _section("nfl", LIONS, [], also=more) is None and _section("nfl", {"home": "DET", "away": "NYG"}, CARD) is None
     # …nor is a value pick under them, a bet of the Edge book's (engine/valuepick).
     from engine import valuepick as V
@@ -149,6 +156,28 @@ def test_ten_seasons_overturned_the_old_rule_of_thumb():
     assert worst(_bet("Malik Nabers", "NYG", "rec_yds", 69.5, "WR")) == 0, "no garbage-time yards for the side that is routed"
     # …and the four scripts of a football report say it that way (tests/test_the_board_follows_the_nfl_bet_checking_method.py).
     assert "at risk on overs" not in Path(GR.__file__).read_text(encoding="utf-8").split("def script_blocks")[1].split('"""')[2].split("\ndef ")[0]
+
+
+def test_script_d_names_the_bets_a_rout_really_hurts():
+    """"Every GB over does worse" was said of a passer's interceptions and of tackles too, and those land more often behind
+    by 15: what the sentence names is what the table says falls."""
+    g = dict(LIONS, sim={"margin_hist": [.2, .17, .21, .2, .12, .1]})
+    reads = {"NYG": [{"player": "Malik Nabers", "pos": "WR", "usage": {"tgt_share": .3}}], "DET": []}
+    c = types.SimpleNamespace(g=g, home="DET", away="NYG", teams=("NYG", "DET"), reads_for=lambda t: reads[t])
+    said = GR.script_blocks(c)[1]["items"][3]
+    assert said.endswith(": DET’s lead back’s best kind for yards and touchdowns, while NYG’s passing, rushing and touchdown "
+                         "overs do worse, and so do Malik Nabers’s catches and yards."), said
+    assert "every" not in said
+    reads["NYG"] = []
+    assert GR.script_blocks(c)[1]["items"][3].endswith("overs do worse, and so do its receivers’.")
+    behind = lambda who, m: K.FOOTBALL_STEPS[(who, m)][0][5]                                                # noqa: E731
+    named = {"QB": "pass_att pass_cmp pass_yds rush_att rush_yds anytime_td", "RB": "rush_att rush_yds anytime_td",
+             "WT": "receptions rec_yds anytime_td"}
+    assert all(behind(who, m) < -.15 for who, ms in named.items() for m in ms.split())
+    assert behind("QB", "pass_td 1+") < -.15 and behind("QB", "pass_td 2+") < -.15
+    # …and what it leaves out is what does not fall.
+    assert behind("QB", "pass_int") > .5 and min(behind("LB", "tackles_ast"), behind("DB", "tackles_ast")) > .1
+    assert abs(behind("RB", "receptions")) < .05
 
 
 def test_an_under_is_the_over_turned_round():
@@ -201,6 +230,51 @@ def test_who_wins_big_is_our_simulations_and_the_favorite_leads():
                                           "NYR winning by 3 or more", "a game of 4 goals or fewer", "a game of 8 goals or more"], cols
 
 
+def test_where_the_kinds_part_and_how_often_each_comes():
+    """Five careless changes that no test noticed: the cuts moved by a point, hockey's goals left as a plain Poisson, a
+    passer's 2 touchdowns read as his 1, the other meeting of the two clubs, and half a card said to be most of it."""
+    from statistics import NormalDist
+    sh, line = K.shares("nba", {"home": "BOS", "away": "NYK", "spread": -7.0, "total": 220.5}), NormalDist(7.0, K.MARGIN_SD["nba"])
+    wins = [1 - line.cdf(14.5), line.cdf(14.5) - line.cdf(7.5), line.cdf(7.5) - line.cdf(0.0)]
+    assert all(abs(a - b) < 1e-9 for a, b in zip(sh["margin"], wins)), ("a win by 14 is no win by 15", sh, wins)
+    # 3,410 games since October 2024: 23.4 in 100 had 4 goals or fewer and 24.9 had 8 or more; a plain Poisson says 25.9 and 28.4.
+    few, _usual, many = K.shares("nhl", dict(GAMES["nhl"], total=6.2))["total"]
+    assert abs(few - .233) < .002 and abs(many - .247) < .002, (few, many)
+    one, two = (K.steps("nfl", "pass_td", line, "QB") for line in (.5, 1.5))
+    assert one == K.FOOTBALL_STEPS[("QB", "pass_td 1+")] != two == K.FOOTBALL_STEPS[("QB", "pass_td 2+")]
+    twice = {"games": [dict(LIONS, date="2026-12-28"), dict(LIONS, date="2027-01-04", spread=3.0)]}
+    assert [K._game(twice, dict(home="DET", away="NYG", date=d))["spread"] for d in ("2026-12-28", "2027-01-04")] == [-7.0, 3.0]
+    tackles = [(_bet(who, t, "tackles_ast", 5.5, "LB"), .62, f"{who} over 5.5 tackles") for who, t in (("A Lion", "DET"), ("A Giant", "NYG"))]
+    half = _section("nfl", LIONS, [CARD[1], CARD[3], *tackles])
+    assert half["hint"] == "no one danger" and half["blocks"][0]["items"][0].startswith("No one danger"), half["blocks"][0]["items"]
+    most = _section("nfl", LIONS, [CARD[1], CARD[3], tackles[0]])["blocks"][0]["items"]
+    assert most[0].startswith("The danger: a low-scoring game. 2 of the 3 player picks land less often then"), most
+
+
+def test_as_many_football_games_are_close_as_really_are():
+    from statistics import NormalDist
+    # (the favorite by, games, how many of a hundred ended 1 to 7 apart): the NFL's closing lines and scores, 2015 to 2026.
+    was = ((1.0, 210, 49.0), (2.2, 536, 53.7), (3.0, 475, 54.1), (4.2, 811, 53.1), (6.5, 488, 46.5), (8.1, 344, 43.9), (11.2, 286, 36.4),
+           (15.4, 105, 24.8))
+    off = 0.0
+    for by, n, close in was:
+        sh = K.shares("nfl", {"home": "DET", "away": "NYG", "spread": -by, "total": 45.5})
+        assert abs(sum(sh["margin"]) - 1) < 1e-9 and sh["fav"] == "DET", sh
+        assert abs(sum(sh["margin"][:3]) - NormalDist(by, K.MARGIN_SD["nfl"]).cdf(1e9) + NormalDist(by, K.MARGIN_SD["nfl"]).cdf(0)) < 1e-9, \
+            "how often each side wins is the line's own"
+        off += n * abs(100 * (sh["margin"][2] + sh["margin"][3]) - close)
+    assert off / sum(n for _b, n, _c in was) < 3.0, "the plain curve was 10 in 100 short"
+    away = K.shares("cfb", {"home": "DET", "away": "NYG", "spread": 7.0, "total": 55.5})
+    home = K.shares("cfb", {"home": "NYG", "away": "DET", "spread": -7.0, "total": 55.5})
+    assert away["fav"] == home["fav"] == "NYG" and all(abs(a - b) < 1e-9 for a, b in zip(away["margin"], home["margin"])), "the same from either side"
+    # College football's 1,093 games of 2025 and 2026 from week 6 on, the favorite by 8.5 on average: 37.7 in 100.
+    sh = K.shares("cfb", {"home": "DET", "away": "NYG", "spread": -8.5, "total": 53.5})["margin"]
+    assert abs(100 * (sh[2] + sh[3]) - 37.7) < 5.0, ("the plain curve said 31", sh)
+    # A game our own simulation has played keeps its margins.
+    sim = [.2, .17, .21, .2, .12, .1]
+    assert K.shares("nfl", dict(LIONS, sim={"margin_hist": sim}))["margin"] == [x / sum(sim) for x in sim]
+
+
 def test_how_far_it_moves_is_read_for_a_bet_of_its_size():
     assert K.falls(.62, .66) and not K.falls(.645, .66)
     # A touchdown parlay at 5% that falls to 3% has lost two fifths of itself, and says so; 5% to 4.5% has not.
@@ -213,6 +287,47 @@ def test_how_far_it_moves_is_read_for_a_bet_of_its_size():
     sh = K.shares("nfl", dict(LIONS, spread=-13.5))
     cols = K.columns("nfl", sh)
     assert cols[5]["share"] < K.RARE and "NYG winning by 15" not in K.hurts_words([.7, .65, .6, .5, .4, .1, .55, .62], .62, cols)
+
+
+def test_never_under_is_only_said_of_the_games_it_is_true_of():
+    """The words skip a kind of game that hardly happens here (K.RARE); its cell stands in the grid all the same, so with a
+    big favorite "never under 64% in any of them" stood beside a 58%."""
+    heavy = {"nfl": {"spread": -13.5}, "cfb": {"spread": 24.5}, "nba": {"spread": -12.5}, "cbb": {"spread": -17.5},
+             "nhl": {"home_ml": -320, "away_ml": 260}}
+    said, hurt = {"all": 0, "likely": 0, "a pick": 0, "a likely pick": 0}, {"plain": 0, "worst": 0, "top": 0}
+    for sport, line in heavy.items():
+        g = dict(GAMES[sport], **line)
+        sh = K.shares(sport, g)
+        cols, bets = K.columns(sport, sh), []
+        for who, market in K.STEPS[sport]:
+            m, _, over = market.partition(" ")
+            for i, (team, side) in enumerate(((sh["fav"], "OVER"), (sh["dog"], "UNDER"), (sh["dog"], "OVER"))):
+                bets.append((dict({"player": "A", "market": m, "side": side, "team": team, "line": 1.5 if over == "2+" else .5},
+                                  **ROLE.get(who, {"pos": who})), .6 + .02 * i, f"{len(bets)}. {who} {market} {side} {team}"))
+        for one, two in zip(bets, bets[1:]):
+            s = _section(sport, g, [one, two])
+            words, = [x for x in s["blocks"][0]["items"] if x.startswith("Holds up best")]
+            name, low = re.match(r"Holds up best: (.+), never under (\d+)% in any kind of game", words).groups()
+            cells = [int(c[:-1]) for r in s["blocks"][1]["rows"] if r[0] == name for c in r[2:]]
+            likely = words.endswith("in any kind of game that is likely here.")
+            assert likely == (min(cells) < int(low)) and int(low) in cells, (sport, words, cells)
+            said["likely" if likely else "all"] += 1
+        for bet, p, _w in bets:
+            cells = K.cells(K.pick(sport, bet, p, sh))
+            words = K.hurts_words(cells, p, cols)
+            if words.startswith("Holds up in every kind of game"):
+                low, likely = int(re.search(r"never under (\d+)%", words).group(1)), "that is likely here" in words
+                assert likely == (int(f"{100 * min(cells):.0f}") < low), (sport, words, cells)
+                said["a likely pick" if likely else "a pick"] += 1
+            else:
+                # …and "What hurts it most" is the lowest number of its own row, or says it is of the games likely here.
+                worst, low, top, high = re.match(r"What hurts it most( of the games likely here)?: .+ \((\d+)% then\)\. "
+                                                 r"Its best game( likely here)?: .+ \((\d+)%\)$", words).groups()
+                ends = [int(f"{100 * end(cells):.0f}") for end in (min, max)]
+                assert (bool(worst), bool(top)) == (ends[0] < int(low), ends[1] > int(high)), (sport, words, cells)
+                hurt["worst" if worst else "plain"] += 1
+                hurt["top"] += bool(top)
+    assert all(v >= 5 for v in said.values()) and all(v >= 5 for v in hurt.values()), (said, hurt)
 
 
 # --- the whole report ------------------------------------------------------------------------------
@@ -283,7 +398,14 @@ def test_a_card_its_row_in_the_grid_and_ask_say_one_number():
             lo, hi = re.findall(r"\((\d+%)", words)
             assert any(lo in cells and hi in cells for cells in by[f"{100 * t['joint']:.0f}%"]), (words, by)
             assert GP.card(t, 1, "two", "nfl")["script"] == words, "the report's card says it in place of the old line"
-            assert A._game_ticket(t, "nfl", k, {"away": "GB", "home": "DET"})["the_game_it_needs"] == words
+            told = A._game_ticket(t, "nfl", k, {"away": "GB", "home": "DET"})
+            assert told["what_each_kind_of_game_does_to_it"] == words and "needs" not in told
+            os.environ[K.SWITCH] = "off"
+            try:                                             # off: Ask is told what it was told before there were any
+                told = A._game_ticket(t, "nfl", k, {"away": "GB", "home": "DET"})
+            finally:
+                os.environ.pop(K.SWITCH)
+            assert told.get("needs") == (t.get("script") or None) and not any("kind_of_game" in x for x in told), told
             n += 1
     assert n >= 5
     # A parlay whose kinds were not read keeps the older line, off the game its legs lean on.
@@ -322,6 +444,31 @@ def test_a_parlay_already_posted_keeps_the_words_it_posted_with():
         g["spread"], g["total"] = (-1 * g["spread"] if g.get("spread") else 9.5), (g.get("total") or 44.0) - 9
     _b2, y = PC._build(later, posted=posted)
     assert [t["kinds"] for k in ("threes", "twos") for t in y.get(k) or []] == first, "the line moved; what it said has not"
+
+
+def test_a_posted_parlays_row_turns_round_with_the_favorite():
+    """A close game's line crosses after its parlays posted: the kept chances were in the order of the hour they posted, and
+    the grid's columns in today's, so a Lions back's parlay read best with the Giants winning by 15."""
+    back = [(_bet("Jahmyr Gibbs", "DET", "rush_yds", 79.5, "RB"), .64, "Jahmyr Gibbs over 79.5 rushing yards"),
+            (_bet("Jahmyr Gibbs", "DET", "rush_att", 15.5, "RB"), .60, "Jahmyr Gibbs over 15.5 carries")]
+    for sport, legs, before, after in (
+            ("nfl", back, {"spread": -1.5}, {"spread": 1.5}),
+            ("nhl", [(_bet("Jack Hughes", "NJD", "points", .5, "C"), .62, "a"), (_bet("Nico Hischier", "NJD", "assists", .5, "C"), .5, "b")],
+             {"home_ml": -115, "away_ml": -105}, {"home_ml": 105, "away_ml": -125})):
+        g = GAMES[sport]
+        t = {"legs": [dict(b, p=p) for b, p, _w in legs], "joint": .42, "independent": .384}
+        assert K.attach({"home": g["home"], "away": g["away"], "twos": [t]}, sport, {"games": [dict(g, **before)]}) == 1
+        rows = []
+        for moved in (before, after):
+            s = _section(sport, dict(g, **moved), legs, [GP.card(t, 1, "two", sport)])
+            grid = s["blocks"][2]
+            rows.append(dict(zip(grid["head"], grid["rows"][0])))
+        assert rows[0] == rows[1], (sport, "each kind of game says the chance it said when the parlay posted", rows)
+        mine, theirs = (max(int(v[:-1]) for k, v in rows[1].items() if k.startswith(f"{x} by")) for x in (g["home"], g["away"]))
+        assert mine > theirs, (sport, "his side's wins are his parlay's best games", rows[1])
+    # One kept before the favorite was: left as it stands.
+    assert K.turned([1, 2, 3, 4, 5, 6], None, {"fav": "A", "margin": [0] * 4}) == [1, 2, 3, 4, 5, 6]
+    assert K.turned([1, 2, 3, 4, 5, 6], "B", {"fav": "A", "margin": [0] * 4}) == [4, 3, 2, 1, 5, 6]
 
 
 def test_a_report_it_cannot_read_stands_without_one():
@@ -398,10 +545,37 @@ def test_a_finished_game_outlines_the_kind_it_was():
     assert was(41, 30) == ([1, 7], "What it turned out to be: Lions by 11 and high-scoring, 71 in all. The outlined columns are that kind of game.")
     assert was(24, 24) == ([], ""), "a tie at the usual total was none of them"
     assert was(20, 20)[0] == [6] and was(None, None) == ([], "")
+    assert [was(*x)[0] for x in ((30, 15), (29, 15), (31, 23), (30, 23), (24, 23))] == [[0], [1], [1], [2], [2]], "each cut's own margin"
     # Hockey counts goals.
     nhl = [({"player": "Jesper Bratt", "team": "NJD", "market": "points", "side": "OVER", "line": .5, "position": "LW"}, .62, "Bratt over .5")]
     html = _draw(_section("nhl", GAMES["nhl"], nhl), {"sport": "nhl", "home": "NJD", "away": "NYR", "final": {"home": 1, "away": 3}})[0]
     assert [i for i, (a, _) in enumerate(CELL.findall(html)) if "was" in a.split()] == [2, 4] and "Rangers by 2" in html, html[-600:]
+
+
+def test_a_measured_parlay_names_one_best_game_not_two():
+    from engine import gameparlays as GP
+    legs = [dict(CARD[1][0], p=.66), dict(_bet("Cam Skattebo", "NYG", "rush_yds", 54.5, "RB"), p=.64), dict(_bet("Jahmyr Gibbs", "DET", "rush_yds", 64.5, "RB"), p=.66)]
+    old = "Cam Skattebo needs NYG ahead, and Jahmyr Gibbs needs DET ahead: the scripts pull apart, so a close game suits this ticket best"
+    assert GP.pulled_apart(legs, [GP.script_need(l, LIONS) for l in legs]) == old, GP.pulled_apart(legs, [GP.script_need(l, LIONS) for l in legs])
+    mine = lambda **x: dict({"legs": legs, "joint": .3, "caveats": [old, "Both need yards."]}, **x)             # noqa: E731
+    entry = {"home": "DET", "away": "NYG", "threes": [mine()], "twos": [mine(kinds={})]}
+    assert K.attach(entry, "nfl", {"games": [LIONS]}) == 1
+    said = entry["threes"][0]
+    assert "Its best game: a high-scoring one" in said["kinds"]["hurts"], said["kinds"]
+    assert said["caveats"] == [old.split(", so ")[0] + ", so no one lead suits every leg", "Both need yards."], said["caveats"]
+    # One posted before it was measured, one nothing is known of, and all of them with the part off, keep their words.
+    assert entry["twos"][0]["caveats"][0] == old
+    blind = {"home": "DET", "away": "NYG", "threes": [mine()]}
+    assert K.attach(blind, "nfl", {"games": [dict(LIONS, spread=None)]}) == 0 and blind["threes"][0]["caveats"][0] == old
+    was = os.environ.pop(K.SWITCH, None)
+    os.environ[K.SWITCH] = "off"
+    try:
+        off = {"home": "DET", "away": "NYG", "threes": [mine()]}
+        assert K.attach(off, "nfl", {"games": [LIONS]}) == 0 and off["threes"][0]["caveats"][0] == old
+    finally:
+        os.environ.pop(K.SWITCH)
+        if was is not None:
+            os.environ[K.SWITCH] = was
 
 
 def test_a_parlays_card_says_it_once_on_every_page():

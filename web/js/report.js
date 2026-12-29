@@ -713,10 +713,12 @@
      ours lost. So under each two- and three-leg parlay stand the same men at easier numbers, all at one book, with how
      often that lands and what it pays drawn beside ours. Shown, never posted: the record keeps it apart. SAFER_NOTE is
      engine/saferlines.NOTE, said once under a game's parlays. */
-  const SAFER_NOTE = "A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays since mid-November it would have landed 51 times in 100 where ours landed 36, for about the same money, because it pays less. We track it apart from our record. What each pays is its legs multiplied: your book’s own price for the parlay is usually a little lower.";
+  const SAFER_NOTE = "A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays since mid-November it would have landed 51 times in 100 where ours landed 36. It pays less, so it did no better for money: with the legs’ prices multiplied both came out behind, and the easier numbers’ prices in that test were worked out, not real. We count it apart from our record. A book’s own price for a parlay is usually lower than its legs multiplied, more so with three.";
   function saferHTML(s) {
     const legs = (s && s.legs) || [], ours = (s && s.ours) || {};
     if (!legs.length) return "";
+    // Before the game: what it pays at the legs' prices now, and nothing where the book took one of them down.
+    const shut = !CLOSED && legs.some((m) => m.gone), pays = shut ? "" : (!CLOSED && s.pays_now) || s.pays;
     const pct = (p) => Math.round(Math.max(0, Math.min(1, Number(p) || 0)) * 100);
     const row = (name, p, pays, cls) => `<p class="${cls}"><span>${name}</span><span class="gr-safer-bar" aria-hidden="true"><i style="width:${
       pct(p)}%"></i></span><span><b>${pct(p)}%</b> to land</span><span>${pays ? `pays ${escapeHtml(pays)}` : ""}</span></p>`;
@@ -725,8 +727,10 @@
       : `<span class="gr-safer-px">${escapeHtml(oddsWords(!CLOSED && m.now ? m.now : m.odds))}</span>`);
     return `<div class="gr-safer"><p class="gr-safer-head"><b>Safer version</b><span>${escapeHtml(s.book || "")}</span></p>
       <ul>${legs.map((m) => `<li${m.moved ? "" : ' class="same"'}><span>${escapeHtml(m.pick || "")}</span>${price(m)}</li>`).join("")}</ul>
-      <div class="gr-safer-both">${row("Safer", s.joint, s.pays, "safe")}${
-        ours.joint ? row("As posted", ours.joint, ours.pays, "ours") : ""}</div></div>`;
+      <div class="gr-safer-both">${row("Safer", s.joint, pays, "safe")}${
+        ours.joint ? row("As posted", ours.joint, ours.pays, "ours") : ""}</div>${
+        shut ? `<p class="gr-safer-take">The safer one can’t be placed now: ${escapeHtml(s.book || "its book")} no longer lists all of it</p>`
+        : s.take && !CLOSED ? `<p class="gr-safer-take">Take the safer one at ${escapeHtml(s.take)} or better</p>` : ""}</div>`;
   }
   //: …and once the game is over, whether it landed: each easier number against what the man really did ("" where a leg
   //: has no number yet, or fewer than two of them played). ``bets``: the parlay's own legs; ``rs``: their results.
@@ -747,7 +751,7 @@
     const missed = live.filter((l) => !l.hit);
     return `<p class="gr-safer-end ${missed.length ? "lost" : "won"}">${icon(missed.length ? "cross" : "check", 13)}<span><b>The safer version ${
       missed.length ? "missed" : "landed"}</b>${missed.length ? `: ${escapeHtml(missed.map((l) => `${l.pick} (${l.did})`).join(", "))}`
-      : s.pays ? ` at ${escapeHtml(s.pays)}: ${escapeHtml(live.map((l) => l.pick).join(", "))}` : ""}</span></p>`;
+      : `${s.pays && live.length === legs.length ? ` at ${escapeHtml(s.pays)}` : ""}: ${escapeHtml(live.map((l) => l.pick).join(", "))}`}</span></p>`;
   }
 
   function block(b) {
@@ -995,7 +999,7 @@
             l.bet ? resTag(l.bet) : ""}</span>
           ${legNewsHTML(news[i], "gr-leg-news")}${!CLOSED && l.now_gone ? `<p class="gr-parlay-gone">${escapeHtml(l.now_gone)}</p>` : ""}
           ${(l.why || []).length ? `<ul class="gr-why">${items(l.why)}</ul>` : ""}</li>`).join("")}</ol>
-        ${saferHTML(t.safer)}
+        ${outs.length ? "" : saferHTML(t.safer)}
         ${t.script ? `<p class="gr-parlay-script">${escapeHtml(t.script)}</p>` : ""}
         ${t.rule_note ? `<p class="gr-parlay-rule${t.td_rule ? " ok" : ""}">${escapeHtml(t.rule_note)}</p>` : ""}
         ${(t.links || []).length ? `<ul class="gr-list gr-parlay-links">${items(t.links)}</ul>` : ""}
@@ -1069,7 +1073,7 @@
             if (t.rule_note) out.push(`    ${t.rule_note}`);
             const s = t.safer; // engine/saferlines.text says the same in the box's copy
             if (s && (s.legs || []).length) out.push(`    Safer version, ${Math.round(Number(s.joint || 0) * 100)}%: ${
-              s.legs.map((m) => `${m.pick} ${oddsWords(m.odds)}`).join(" + ")}. The legs multiplied pay ${s.pays} at ${s.book}`);
+              s.legs.map((m) => `${m.pick} ${oddsWords(m.odds)}`).join(" + ")}. The legs multiplied pay ${s.pays} at ${s.book}${s.take ? `; take it at ${s.take} or better` : ""}`);
             backupLines(t).forEach((x) => out.push(`    Backup: ${x}`));
             (t.caveats || []).forEach((x) => out.push(`    Caveat: ${x}`));
           }

@@ -5,7 +5,7 @@ The owner sent the research they bet the Giants at Lions game with: less of the 
 six of its seven legs came in. What these hold:
 
   * the report's panel: every easier number at the book's price now, one the book took down said so, and the two chances
-    drawn as bars of their own length beside what each pays; nothing where there is no safer version;
+    drawn as bars of their own length beside what each pays; nothing where there is no safer version, or a man on it is out;
   * once the game is over: landed or missed, from what each man really did; a man who did not play comes off, a number not
     in yet says nothing, and so does a parlay left with fewer than two men;
   * what a safer version is, said once under a game's parlays, in the engine's own words; the copied report says each one;
@@ -58,7 +58,7 @@ def _fn(src, head, end="\n}\n"):
 
 
 def _safer(**x):
-    return dict({"book": "DraftKings", "joint": 0.462, "dec": 1.98, "pays": "-102", "moved": 1, "legs": [
+    return dict({"book": "DraftKings", "joint": 0.462, "dec": 1.98, "pays": "-102", "take": "+127", "moved": 1, "legs": [
         {"line": 3.5, "odds": -400, "p": 0.78, "moved": True, "pick": "Malik Nabers over 3.5 receptions"},
         {"line": 24.5, "odds": -200, "p": 0.6, "moved": False, "pick": "Jayden Daniels over 24.5 rushing yards"}]}, **x)
 
@@ -84,7 +84,7 @@ def test_the_panel_says_each_number_its_price_and_both_chances():
     (panel,), html = _panels(_game())
     said = " ".join(re.sub(r"<[^>]+>", " ", panel).split())
     assert said == ("Safer version DraftKings Malik Nabers over 3.5 receptions -400 Jayden Daniels over 24.5 rushing yards -200 "
-                    "Safer 46% to land pays -102 As posted 42% to land pays +110"), said
+                    "Safer 46% to land pays -102 As posted 42% to land pays +110 Take the safer one at +127 or better"), said
     assert re.findall(r'<i style="width:(\d+)%">', panel) == ["46", "42"], "each bar is its own chance"
     assert [bool(c) for c in re.findall(r"<li( class=\"same\")?>", panel)] == [False, True], "a leg that kept its number is quiet"
     assert html.index('class="gr-parlay-legs"') < html.index('class="gr-safer"'), "under the parlay's own legs"
@@ -92,9 +92,21 @@ def test_the_panel_says_each_number_its_price_and_both_chances():
     moved = _safer(); moved["legs"][0]["now"] = -455; moved["legs"][1]["gone"] = True
     (panel,), _ = _panels(_game(twos=[_ticket(safer=moved)]))
     assert "-455" in panel and "-400" not in panel and "not listed now" in panel and "-200" not in panel, panel
+    # …and with one of them down it cannot be placed: it says so, and no payout or price to take is said of it.
+    said = " ".join(re.sub(r"<[^>]+>", " ", panel).split())
+    assert said.endswith("Safer 46% to land As posted 42% to land pays +110 The safer one can’t be placed now: DraftKings no longer lists all of it"), said
+    # A price that moved and is still there: what the two multiply to now.
+    dearer = _safer(pays_now="-113"); dearer["legs"][0]["now"] = -455
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=dearer)]))
+    assert "pays -113" in panel and "pays -102" not in panel and "Take the safer one at +127 or better" in panel, panel
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=dearer)], kept=True))
+    assert "pays -102" in panel and "-113" not in panel, panel
     # …and once its game starts, the prices it went up with.
     (panel,), _ = _panels(_game(twos=[_ticket(safer=moved)], kept=True))
-    assert "-400" in panel and "-455" not in panel and "not listed now" not in panel, panel
+    assert "-400" in panel and "-455" not in panel and "not listed now" not in panel and "or better" not in panel, panel
+    # One kept from before it had a price to take: nothing is said of it.
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=_safer(take=None))]))
+    assert "or better" not in panel and "46%" in panel, panel
 
 
 def test_no_safer_version_no_panel_and_no_words_about_one():
@@ -105,9 +117,30 @@ def test_no_safer_version_no_panel_and_no_words_about_one():
     assert "afer version" not in _panels(_game(twos=[], scorers=[_ticket(safer=None)]))[1]
 
 
+def test_the_bar_and_the_number_round_as_the_engine_does():
+    (panel,), _ = _panels(_game(twos=[_ticket(safer=_safer(joint=.467), joint=.417)]))
+    assert 'style="width:47%"' in panel and "<b>47%</b>" in panel and "<b>42%</b>" in panel, panel
+    assert SL.text(_safer(joint=.467))[0].startswith("Safer version, 47%:")
+
+
+def test_a_man_ruled_out_takes_the_safer_version_with_him():
+    """The card says "Don't bet this one as written: Malik Nabers is out", and the same man at an easier number stood under
+    it at 46% with a price to take it at, until the book took his numbers down."""
+    import test_a_ruled_out_leg_is_said_on_its_parlay as N
+    g = _game(home="NYG", away="WAS", posted_at=N._at(0))
+    draw = f"return R.gameTickets({json.dumps(g)}, 'nfl', {{}});"
+    for who, shown in (("Malik Nabers", 0), ("Somebody Else", 1)):
+        html = N._node(N._doc([N._up(who, "NYG", "Out", 20)]), draw)
+        assert ("gr-parlay-out" in html, html.count('class="gr-safer"')) == (not shown, shown), (who, html[:900])
+    bp = (ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8")
+    assert '${outs.length ? "" : bpSaferHTML(t)}' in _fn(bp, "function bpCardHTML(row, n, kind, sport) {"), "the Parlays page too"
+
+
 def test_what_it_is_is_said_once_in_the_engines_own_words():
     _, html = _panels(_game(twos=[_ticket(), _ticket()], threes=[_ticket()]))
     assert html.count(SL.NOTE) == 1, "js/report.js SAFER_NOTE is engine/saferlines.NOTE, once a game"
+    # How often it lands is no promise of money: the replay had both behind, at prices of our own making.
+    assert "it did no better for money" in SL.NOTE and "both came out behind" in SL.NOTE and "worked out, not real" in SL.NOTE, SL.NOTE
     from test_a_parlay_has_a_safer_version import _built
     from engine import gamereport as GR
     b, x = _built()
@@ -149,7 +182,7 @@ def test_a_finished_game_says_whether_it_landed():
     assert 'gr-safer-end lost">[cross]' in lost and "missed</b>: A over 3.5 (3), B under 60.5 (61)" in lost and "C over" not in lost, lost
     assert "missed</b>: A over 3.5 (0)" in say(0, 58, 15), "a man who played and did nothing has a number"
     off = say(4, "void", 15)
-    assert "landed</b>" in off and "B under" not in off, "a man who did not play comes off"
+    assert "landed</b>: A over 3.5, C over 14.5<" in off, f"a man who did not play comes off, and the price of all three with him: {off}"
     assert say(4, "void", "void") == "" and say(4, None, 15) == "", "too few men, or a number not in yet"
     assert _node(fn + "process.stdout.write(JSON.stringify([saferEnd(null, [], []), saferEnd({}, [], [])]));") == ["", ""]
     # In the finished parlay's own card: under its legs, over how it was built.
@@ -167,7 +200,13 @@ def test_the_parlays_page_keeps_it_to_one_line():
     assert got[1:] == ["", ""], got[1:]
     said = " ".join(re.sub(r"<[^>]+>", " ", got[0]).split())
     assert f"Malik Nabers over 3.5 receptions {MINUS}400" in said and "all at DraftKings" in said, said
-    assert "The parlay above lands 42% of the time and pays +110" in said, said
+    assert "all at DraftKings. Take it at +127 or better. The parlay above lands 42% of the time and pays +110" in said, said
+    # Shut, the line already says a number has gone; and what it pays is today's.
+    gone = _safer(pays_now="-113"); gone["legs"][1]["gone"] = True
+    a, b = _node("process.stdout.write(JSON.stringify([bpSaferHTML(%s), bpSaferHTML(%s)]));" % (
+        json.dumps(_ticket(safer=gone)), json.dumps(_ticket(safer=_safer(pays_now="-113")))), before)
+    assert "<summary>Safer version: 46% to land, not all listed now</summary>" in a and "or better" not in a, a
+    assert f"<summary>Safer version: 46% to land, pays {MINUS}113</summary>" in b and "or better" in b, b
     card = _fn(bp, "function bpCardHTML(row, n, kind, sport) {")
     assert card.index("bpSaferHTML(t)") < card.index("bpWhyHTML(t)") and card.index("class=\"bp-legs\"") < card.index("bpSaferHTML(t)")
 

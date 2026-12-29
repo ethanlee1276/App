@@ -16,10 +16,15 @@ down by the rule below and read off the man's real number (return: the legs' pri
     two-leg    1,103 of 2,154 have one   as posted 42.5% at x2.24 (-5.6%)   safer 57.6% at x1.66 (-5.8%, +-2.9)
     three-leg  1,115 of 1,977            as posted 29.8% at x3.31 (-3.2%)   safer 44.3% at x2.26 (-1.9%, +-4.0)
 
-It lands far more often and pays less, and the money came out about the same: that is what the page says. The easier
-numbers' prices in that replay are worked out, not kept (the box holds no alternate ladder past its night): a count's
-off a curve matched to 1,500 pairs of real prices on one prop, a yardage number's off the same prop's. What is really on
-offer is what this module reads, and what the record of it is kept at.
+It lands far more often and pays less, and the money came out no better, behind both times: that is what the page says. The
+easier numbers' prices in that replay are worked out, not kept (the box holds no alternate ladder past its night): a
+count's off a curve matched to 1,500 pairs of real prices on one prop, a yardage number's off the same prop's. What is
+really on offer is what this module reads, and what the record of it is kept at.
+
+CHECKED BY ANOTHER HAND the same day, on a ladder of its own (each count's spread off the box scores): 48 to 52 in 100
+landed against 34 to 36. The money hangs on what a book is taken to keep on an easier number, and next to no price past
+-250 is on file to say: at 3 in 100 the safer ones came out 7 to 8% behind, at 4.5 8 to 10%, at 7 13 to 14%, where the
+parlays they stand under were 4 to 7% behind (+-3). So the page says no more of the money than that.
 
 Off without a deploy: ``sudo ./deploy/setenv.sh QB_SAFER_LINES off``."""
 from __future__ import annotations
@@ -48,9 +53,10 @@ KINDS = ("threes", "twos")
 #: Said once under a game's parlays (gamereport.sec_parlays; js/report.js SAFER_NOTE is the same words). The replay is the
 #: one at the top of this file: 1,103 two-leg and 1,115 three-leg parlays that get one, 16 November to 28 December.
 NOTE = ("A safer version is the same players at easier numbers, all at one book. Played back over 2,218 of our parlays "
-        "since mid-November it would have landed 51 times in 100 where ours landed 36, for about the same money, because "
-        "it pays less. We track it apart from our record. What each pays is its legs multiplied: your book’s own price "
-        "for the parlay is usually a little lower.")
+        "since mid-November it would have landed 51 times in 100 where ours landed 36. It pays less, so it did no better for "
+        "money: with the legs’ prices multiplied both came out behind, and the easier numbers’ prices in that test were "
+        "worked out, not real. We count it apart from our record. A book’s own price for a parlay is usually lower than its "
+        "legs multiplied, more so with three.")
 
 
 def on() -> bool:
@@ -110,20 +116,29 @@ def _easier(leg: dict, book: str, quotes: list) -> dict | None:
         return None
     _key, line, odds, q = best
     ours = 1.0 / (1.0 + math.exp(-(_logit(p) + _logit(q) - _logit(own))))
-    return {"line": line, "odds": int(odds), "p": round(min(ours, q / EASIER_HOLD), 4), "moved": True}
+    easier = round(min(ours, q / EASIER_HOLD), 4)
+    # A goalie we give 78% at his own number, whose easier one the book prices at -300: held to the book that one is 73%,
+    # and an easier number is never less likely than the one it stands for. (Hockey's and college basketball's legs are
+    # not held to the book's chance, gameparlays.BOOK_AGREE_SPORTS.)
+    return {"line": line, "odds": int(odds), "p": easier, "moved": True} if easier > p else None
 
 
 def version(legs: list, index: dict | None, joint=None, independent=None) -> dict | None:
     """The safer version of one parlay: ``{"book", "legs": [{"pick", "line", "odds", "p", "moved"}], "joint", "dec",
-    "pays", "moved"}`` (``pays``: its legs' prices multiplied, in American odds), its legs in the ticket's own order;
-    None where neither FanDuel nor DraftKings makes one.
+    "pays", "take", "moved"}`` (``pays``: its legs' prices multiplied, in American odds; ``take``: the least price worth
+    taking it at, by the posted ticket's own rule), its legs in the ticket's own order; None where neither FanDuel nor
+    DraftKings makes one.
+
+    THE PRICE TO TAKE IT AT. A posted card says "Only at +264 or better" over its legs, and the safer one under it said only
+    what it pays: 46% to land at -102, with no word that 46% wants +128. Each easier number stands at the book's price less
+    its cut or under, so its legs always multiply to less than that: the reader is told, as they are for ours.
 
     ONE BOOK HAS ALL OF IT, so it is one slip: a leg with no easier number there keeps its own, if that book lists it.
     The book that moves most legs is taken, then the one that pays most. ``joint`` and ``independent``: the posted
     ticket's chance and its legs' chances multiplied. Legs that pull against each other keep the same share off; a
     link that helped is not counted again."""
     from . import parlays as P
-    from .gameparlays import MAIN_NAMES, _dec, _price_words, _side_quotes, book_prices, pick_words
+    from .gameparlays import MAIN_NAMES, TAKE_EDGE, _dec, _price_words, _side_quotes, book_prices, pick_words
     legs = [l for l in legs or [] if isinstance(l, dict)]
     if len(legs) < 2 or not index:
         return None
@@ -158,27 +173,39 @@ def version(legs: list, index: dict | None, joint=None, independent=None) -> dic
         chance *= m["p"]
     try:
         chance *= min(1.0, float(joint) / float(independent))
+        if chance <= float(joint):
+            return None                                      # it would land no more often than the parlay it stands under
     except (TypeError, ValueError, ZeroDivisionError):
         pass
     return {"book": name, "joint": round(chance, 4), "dec": round(dec, 4), "pays": _price_words(dec), "moved": moved,
+            "take": _price_words((1.0 + TAKE_EDGE) / chance),
             "legs": [dict(m, pick=pick_words(dict(l, line=m["line"]))) for l, m in zip(legs, made)]}
 
 
 def _now(safer: dict, legs: list, index: dict) -> None:
     """Each leg's price at the safer version's book in the latest pull, where it moved since it was posted (``now``),
-    or that the book lists that number no longer (``gone``): the numbers stay as posted, as a posted pick's do."""
+    or that the book lists that number no longer (``gone``), and what they multiply to at those (``pays_now``, where one
+    moved and all are listed): the numbers stay as posted, as a posted pick's do. Nothing once a leg's game is under way:
+    a book's price is an in-game one then (as gameparlays.price_ticket)."""
     from . import parlays as P
-    from .gameparlays import _side_quotes
-    book = P.book_key(safer.get("book"))
-    for m, l in zip(safer.get("legs") or [], legs):
+    from .gameparlays import _dec, _price_words, _side_quotes, leg_under_way
+    book, made, dec = P.book_key(safer.get("book")), safer.get("legs") or [], 1.0
+    safer.pop("pays_now", None)
+    for m in made:
         m.pop("now", None)
         m.pop("gone", None)
+    if any(leg_under_way(l) for l in legs):
+        return
+    for m, l in zip(made, legs):
         got = [o for line, b, o in _side_quotes(l, index) if P.book_key(b) == book
                and abs(line - float(m.get("line"))) < 1e-6]
         if not got:
             m["gone"] = True
         elif max(got) != m.get("odds"):
             m["now"] = int(max(got))
+        dec *= _dec(m.get("now") or m.get("odds")) or 1.0
+    if any("now" in m for m in made) and not any(m.get("gone") for m in made):
+        safer["pays_now"] = _price_words(dec)
 
 
 def attach(x: dict | None, index: dict | None) -> int:
@@ -225,4 +252,4 @@ def text(safer: dict | None) -> list:
     from .gameparlays import _odds_words
     legs = " + ".join(f"{m.get('pick')} {_odds_words(m.get('odds'))}" for m in safer["legs"])
     return [f"Safer version, {float(safer.get('joint') or 0):.0%}: {legs}. The legs multiplied pay {safer.get('pays')} "
-            f"at {safer.get('book')}"]
+            f"at {safer.get('book')}" + (f"; take it at {safer['take']} or better" if safer.get("take") else "")]

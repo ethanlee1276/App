@@ -11,8 +11,9 @@ WHERE THE NUMBERS COME FROM. Every player-game on file: each man's over at 60, 7
 in each kind of game against all his games, as a step on the log-odds scale. Ten NFL seasons (2015 to 2026), five NBA
 seasons (108,747 player-games), this college basketball season (26,070) and three NHL seasons (115,967).
 
-DO THEY HOLD? The steps from the seasons before were tried on THIS season's own graded picks at the prices they were
-taken at, told only what kind of game it turned out to be (the lower the log loss, the better the chances):
+DO THEY HOLD? The steps from the seasons before were tried on THIS season's graded bets (every one we priced, the near
+misses that never posted among them) at the prices they were taken at, told only what kind of game it turned out to be
+(the lower the log loss, the better the chances):
 
     NFL     7,183 picks    as priced .6704    with the steps .6510
     NBA    12,442 picks    as priced .6719    with the steps .6619
@@ -21,6 +22,13 @@ taken at, told only what kind of game it turned out to be (the lower the log los
 NFL backs' rushing overs landed 40.3% of the time when their team lost by 15 or more, where the price said 56.6 and the
 steps say 35.3. NBA starters' overs landed 42.2% when theirs did, where the price said 57.4 and the steps say 43.0.
 Hockey points overs landed 33.2% in games of four goals or fewer, where the price said 56.3 and the steps say 37.8.
+
+CHECKED BY ANOTHER HAND the same day, each distinct bet once, its game read off the box scores: NFL 10,521 bets .6547 to
+.6323, NBA 15,848 .6717 to .6614 (the 8,383 we posted .6601 to .6498), NHL 9,279 .6445 to .6079, college basketball 824
+.6826 to .6763 (its table was measured on these same games). With the spread and the total already in a man's chance the
+steps are as large as these (NFL 1.03 times, NBA the same or a little more), so a big favorite's back is not counted
+twice. And 3,416 of our own graded parlays moved as their rows say: 1.19 times as far by the margin (+-.21), .99 by the
+scoring (+-.20).
 
 WHAT IT IS NOT. Nobody knows before a game which kind it will be, and the average over all of them is the pick's own
 chance, as it was: no pick, price, stake or parlay moves for this. It is what a reader wants to know before betting two
@@ -220,12 +228,27 @@ def home_chance(sport: str, game: dict) -> float | None:
     return NormalDist().cdf(-sp / MARGIN_SD[sport])
 
 
+#: FOOTBALL COMES IN THREES AND SEVENS, SO MORE OF IT IS CLOSE THAN A CURVE SAYS. Of 3,267 NFL games since 2015 with a closing
+#: line 48.6% ended 1 to 7 points apart, where the curve about the line says 38.5%, and 21.7% by 8 to 14, where it says
+#: 28.5%. Each side's rout, middling and close wins are taken this many times and put back to its own chance to win. Fitted
+#: on 2015 to 2020 they told the 1,657 games since better than the curve did (log loss 1.6158 against 1.6432), and
+#: college football's 1,093 of 2025 and 2026 too, unfitted (1.5527 against 1.5716). The NBA's curve gains nothing by it.
+FOOTBALL_SHAPE = (1.0, 0.88, 1.47)
+
+
+def _shaped(side: list) -> list:
+    """One side's wins, the widest first, in football's own shape: how often it wins at all is not touched."""
+    got = [x * k for x, k in zip(side, FOOTBALL_SHAPE)]
+    return [x * sum(side) / sum(got) for x in got] if sum(got) > 0 else side
+
+
 def _curve(sport: str, mean: float, sd: float) -> list:
     """The margin shares off a normal curve, from the home side winning by the most to the away side doing so."""
     cuts, cdf = MARGIN_CUTS[sport], NormalDist(mean, sd).cdf
     edges = [math.inf] + [c - 0.5 for c in cuts[:-1]] + [0.0] + [-(c - 0.5) for c in reversed(cuts[:-1])] + [-math.inf]
     at = [1.0 if e == math.inf else 0.0 if e == -math.inf else cdf(e) for e in edges]
-    return [max(0.0, a - b) for a, b in zip(at, at[1:])]
+    m = [max(0.0, a - b) for a, b in zip(at, at[1:])]
+    return _shaped(m[:3]) + _shaped(m[:2:-1])[::-1] if sport in FOOTBALL else m
 
 
 def shares(sport, game: dict | None) -> dict | None:
@@ -373,6 +396,13 @@ def cells(got: dict) -> list:
     return list(got["margin"]) + [got["total"][0], got["total"][2]]
 
 
+def turned(p: list, fav, sh: dict) -> list:
+    """A posted parlay's kept chances in the columns of ``sh``. They stand with the favorite of the hour it posted
+    first, and a close game's line can cross before the start: their margins are turned round then."""
+    m = len(sh["margin"])
+    return list(p[:m][::-1]) + list(p[m:]) if fav and fav != sh["fav"] else list(p)
+
+
 def _room(base: float) -> float:
     """How much a chance can move: 1 at a half, .92 at 30 or 70 in 100, .44 at 5."""
     return 2.0 * math.sqrt(max(0.0, base * (1.0 - base)))
@@ -395,6 +425,12 @@ def low_and_high(chances: list, cols: list) -> tuple:
     return min(seen, key=lambda x: x[0]), max(seen, key=lambda x: x[0])
 
 
+def likely_words(chances: list, lo: float) -> str:
+    """What "never under ``lo``" has to add where a RARE kind of game is lower still: its cell stands in the same row, and
+    without this the words were false beside it for one report in ten in the NFL and one in three in college basketball."""
+    return " that is likely here" if _pc(min(chances)) != _pc(lo) else ""
+
+
 def _pc(p: float) -> str:
     """Rounded as the report's grid rounds it (gamereport._pct), so a card and its row in the grid say one number."""
     return f"{100.0 * p:.0f}%"
@@ -402,23 +438,27 @@ def _pc(p: float) -> str:
 
 def hurts_words(chances: list, base: float, cols: list) -> str:
     """"What hurts it most: a low-scoring game (24% then). Its best game: a high-scoring one (46%)", or that it holds up
-    whatever happens."""
+    whatever happens. Where a RARE kind of game is lower still, or higher, it says "of the games likely here": that cell
+    stands in the parlay's own row (23% of 576 made-up college basketball parlays, 15% of the NFL's)."""
     (lo, a), (hi, b) = low_and_high(chances, cols)
     if not falls(lo, base):
-        return f"Holds up in every kind of game: never under {_pc(lo)}"
+        return f"Holds up in every kind of game{likely_words(chances, lo)}: never under {_pc(lo)}"
     best = b["words"].replace(" game", " one") if a["words"].endswith("-scoring game") and b["words"].endswith("-scoring game") \
         else b["words"]
-    return f"What hurts it most: {a['words']} ({_pc(lo)} then). Its best game: {best} ({_pc(hi)})"
+    worst = " of the games likely here" if _pc(min(chances)) != _pc(lo) else ""
+    top = " likely here" if _pc(max(chances)) != _pc(hi) else ""
+    return f"What hurts it most{worst}: {a['words']} ({_pc(lo)} then). Its best game{top}: {best} ({_pc(hi)})"
 
 
 # --- a card of picks ------------------------------------------------------------------------------
 
-#: Where each league's numbers come from, under every grid of them.
-FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 of this season's own picks",
+#: Where each league's numbers come from, under every grid of them. (Checked on every bet we priced, not only the ones we
+#: posted: 26 in 100 of the NBA's, 20 of hockey's and 5 of the NFL's were near misses that never went up.)
+FROM = {"nfl": "Measured on ten NFL seasons, then checked on 7,183 bets we priced this season",
         "cfb": "Measured on ten seasons of NFL games: college football's own are not measured yet",
-        "nba": "Measured on five NBA seasons, then checked on 12,442 of this season's own picks",
+        "nba": "Measured on five NBA seasons, then checked on 12,442 bets we priced this season",
         "cbb": "Measured on the 1,398 college games played so far this season",
-        "nhl": "Measured on three NHL seasons, then checked on 8,295 of this season's own picks"}
+        "nhl": "Measured on three NHL seasons, then checked on 8,295 bets we priced this season"}
 
 
 def then(w: str) -> str:
@@ -459,12 +499,13 @@ def lines(rows: list, cols: list) -> tuple:
         off = sum(r[1] - r[2][worst] for r in hurt[worst]) / k
         hint = f"the danger: {cols[worst]['words']}"
         out.append(f"The danger: {cols[worst]['words']}. {'Both' if k == n == 2 else f'All {k}' if k == n else f'{k} of the {n}'} "
-                   f"picks land less often then, by about {max(1, round(100 * off))} in 100, and it happens about "
+                   f"player picks land less often then, by about {max(1, round(100 * off))} in 100, and it happens about "
                    f"{_pc(cols[worst]['share'])} of the time")
     else:
         out.append("No one danger: what hurts one pick here leaves most of the others alone")
     calm = min(rows, key=lambda r: r[1] - min(r[2][i] for i in keep))
-    out.append(f"Holds up best: {calm[0]}, never under {_pc(min(calm[2][i] for i in keep))} in any of them")
+    least = min(calm[2][i] for i in keep)
+    out.append(f"Holds up best: {calm[0]}, never under {_pc(least)} in any kind of game{likely_words(calm[2], least)}")
     wild = max(rows, key=lambda r: max(r[2][i] for i in keep) - min(r[2][i] for i in keep))
     if wild is not calm:
         out.append(f"Swings the most: {wild[0]}, {swing(wild[2], cols)}")
@@ -510,6 +551,10 @@ def note(sport) -> str:
 
 # --- on the board's tickets -----------------------------------------------------------------------
 
+#: What two legs that want opposite leads leave to say once the parlay was measured. The rule of thumb's "so a close game
+#: suits this ticket best" stood under "Its best game: a high-scoring one" on 767 of 1,152 made-up NFL parlays, and another
+#: margin was better than a close one on 105 of them.
+PULL_APART_MEASURED = "the scripts pull apart, so no one lead suits every leg"
 #: A game's lists of parlays (gameparlays.LOCK_KINDS).
 KINDS = ("threes", "twos", "scorers")
 
@@ -532,9 +577,9 @@ def with_role(leg: dict, roles: dict | None) -> dict:
 
 def attach(x: dict | None, sport, board: dict | None) -> int:
     """Each of a game's parlays with what each kind of game does to it, under ``kinds`` (``{}`` where that was not measured):
-    ``{"p": [chance in each column], "hurts": words}``; how many have one. Called where the tickets get their labels
-    (gameparlays.label_tickets). A posted parlay keeps the one it posted with: the lock copies it back whole. Shown,
-    never chosen by. Never raises."""
+    ``{"p": [chance in each column], "fav": whose rout is the first of them, "hurts": words}``; how many have one. Called
+    where the tickets get their labels (gameparlays.label_tickets). A posted parlay keeps the one it posted with: the lock
+    copies it back whole. Shown, never chosen by. Never raises."""
     n, sh, roles = 0, None, None
     sport = str(sport or "").lower()
     for kind in KINDS:
@@ -551,7 +596,11 @@ def attach(x: dict | None, sport, board: dict | None) -> int:
                         roles = minutes_of(board)
                     got = ticket(sport, [with_role(l, roles) for l in t.get("legs") or []], t.get("joint"), sh) if sh else None
                     p = [round(v, 4) for v in cells(got)] if got else []
-                    t["kinds"] = {"p": p, "hurts": hurts_words(p, float(t["joint"]), columns(sport, sh))} if got else {}
+                    t["kinds"] = {"p": p, "fav": sh["fav"],
+                                  "hurts": hurts_words(p, float(t["joint"]), columns(sport, sh))} if got else {}
+                    if got and t.get("caveats"):
+                        from .gameparlays import PULL_APART
+                        t["caveats"] = [str(c).replace(PULL_APART, PULL_APART_MEASURED) for c in t["caveats"]]
                 except Exception as exc:                     # noqa: BLE001
                     print(f"  ⚠️ a parlay's kinds of game not read ({type(exc).__name__}: {exc})")
                     t["kinds"] = {}

@@ -2307,10 +2307,14 @@ def _game_ticket(t: dict, league: str, pool: str, g: dict) -> dict:
     for k, name in (("fair_words", "fair_price"), ("take_words", "take_it_at")):
         if t.get(k):
             out[name] = t[k]
-    # The kind of game that hurts it most and its best one, as its card says (engine/scriptodds.needs_words).
+    # The kind of game that hurts it most and its best one, as its card says (engine/scriptodds.needs_words), under a name
+    # that says so ("the game it needs: what hurts it most" told Ask two things); else the older line, as it was.
     from .scriptodds import needs_words
-    if needs_words(t):
-        out["the_game_it_needs"] = needs_words(t)
+    said = needs_words(t)
+    if said and not said.startswith("What it needs"):
+        out["what_each_kind_of_game_does_to_it"] = said
+    elif t.get("script"):
+        out["needs"] = t["script"]
     # What its card says under it (gameparlays._fill_caveats and the rest): a leg that is not the
     # report's own pick is named there, as is a longer ticket.
     said = [str(c) for c in t.get("caveats") or [] if c]

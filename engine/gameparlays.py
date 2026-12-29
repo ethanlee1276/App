@@ -3849,7 +3849,7 @@ def card(t: dict, n, kind: str, sport: str = "") -> dict:
            # …and its safer version: the same men at easier numbers (engine/saferlines).
            **saferlines.words(t),
            # …and its chance in each kind of game, for the report's grid (gamereport.sec_kinds).
-           **({"kinds": list(t["kinds"]["p"])} if (t.get("kinds") or {}).get("p") else {})}
+           **({"kinds": list(t["kinds"]["p"]), "kinds_fav": t["kinds"].get("fav")} if (t.get("kinds") or {}).get("p") else {})}
     # THE TOUCHDOWN RULE ON A PAIR (decision 1 under RUN_NEXT 00f, Ethan's
     # NFL Bet checking method: an anytime touchdown at 45%, or 40% with a
     # red-zone role). The floor stays where it is; a pair whose two scorers

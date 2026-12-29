@@ -110,14 +110,14 @@ def test_a_games_picks_say_what_they_share():
     K.stamp(b, "nfl")
     one, two = b["games"][0]["kinds"], b["games"][1]["kinds"]
     said = " ".join(one["lines"])
-    assert one["hint"] == "the danger: a low-scoring game" and "The danger: a low-scoring game. 3 of the 4 picks land less often then" in said, one
+    assert one["hint"] == "the danger: a low-scoring game" and "The danger: a low-scoring game. 3 of the 4 player picks land less often then" in said, one
     assert "Holds up best: Malik Nabers over 4.5 receptions, never under " in said, said
-    assert "Swings the most: Tyrone Tracy Jr. under 48.5 rushing yards, " in said, said
+    assert "Swings the most: Jared Goff over 229.5 pass yards, 82% in a high-scoring game, 52% in a low-scoring game" in said, said
     # The sentence and the cells are one set of numbers: "never under 65%" is the lowest cell a reader can find for him,
     # leaving out the kinds that hardly ever happen.
     nabers = next(r for r in b["most_likely"] if r["player"] == "Malik Nabers")["kinds"]["p"]
     low = min(x for x, often in zip(nabers, one["often"]) if often >= K.RARE)
-    assert f"never under {low}% in any of them" in said, (low, said)
+    assert f"never under {low}% in any kind of game" in said, (low, said)
     assert two["hint"] == "" and len(two["lines"]) == 1, "one pick shares nothing with anyone: how the game could go, no more"
 
 
@@ -201,9 +201,9 @@ def test_a_picks_page_says_where_it_does_best_worst_and_in_a_close_game():
     assert "The mark on each bar is our own chance, 70%." in nabers and "Measured on ten NFL seasons" in nabers
     # The Giants winning by 15 or more is about 1 game in 17: the bar is drawn, faint, and never called his best or worst.
     rare = [i for i, w in enumerate(often) if w < K.RARE]
-    assert rare == [5] and nabers.count(" rare") == 1, often
+    assert rare == [4, 5] and nabers.count(" rare") == 2, often
     worst = b["most_likely"][3]["kinds"]["p"]
-    assert min(worst) == worst[5] and f"Worst with NYG winning by 8 to 14: {worst[4]}%." in tracy[1], tracy[1][:160]
+    assert min(worst) == worst[5] and f"Worst with NYG winning by 1 to 7: {worst[3]}%." in tracy[1], tracy[1][:160]
     assert flat[1].startswith("Much the same in every kind of game: never under 70%."), flat[1][:90]
     assert none == [None, None, None], "nothing measured, nothing said"
 
