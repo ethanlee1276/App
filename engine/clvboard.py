@@ -84,8 +84,12 @@ def scoreboard(conn, category: str = "main",
     by: dict = {}
     for b in _rows(conn, category, since):
         key = (b["sport"] or "?", b["market"] or "?")
-        d = by.setdefault(key, {"settled": 0, "clvs": [], "pclvs": [], "any": 0})
+        d = by.setdefault(key, {"settled": 0, "stored": 0, "clvs": [], "pclvs": [], "any": 0})
         d["settled"] += 1
+        # A close stored is a close stored, whether its line can be read as a move or not: a pick on an easier rung than
+        # the main one has no line to compare (`ledger.MAIN_LINE_CHANCE`, 29 December 2026).
+        if b["closing_line"] is not None:
+            d["stored"] += 1
         c = _bet_clv(b)
         if c is not None:
             d["clvs"].append(c)
@@ -104,18 +108,18 @@ def scoreboard(conn, category: str = "main",
         # reads 0 for every moneyline however well it is graded. The
         # doctor's coverage check reads this one (2026-10-17: "mlb
         # moneyline (0/20)" was the instrument, not the harvest).
-        if c is not None or pc is not None:
+        if b["closing_line"] is not None or pc is not None:
             d["any"] += 1
 
     rows = []
     for (sport, market), d in by.items():
         label = _label(market)
         clvs, settled, pclvs = d["clvs"], d["settled"], d["pclvs"]
-        n, pn = len(clvs), len(pclvs)
+        n, pn, stored = len(clvs), len(pclvs), d["stored"]
         rows.append({
             "sport": sport, "market": market, "market_label": label,
-            "settled": settled, "with_close": n,
-            "coverage": round(n / settled, 3) if settled else 0.0,
+            "settled": settled, "with_close": stored,
+            "coverage": round(stored / settled, 3) if settled else 0.0,
             "with_any_close": d["any"],
             "any_coverage": round(d["any"] / settled, 3) if settled else 0.0,
             "avg_clv": round(sum(clvs) / n, 3) if n else None,
@@ -140,12 +144,13 @@ def scoreboard(conn, category: str = "main",
     all_clv = [c for d in by.values() for c in d["clvs"]]
     all_pclv = [c for d in by.values() for c in d["pclvs"]]
     settled = sum(d["settled"] for d in by.values())
+    stored = sum(d["stored"] for d in by.values())
     return {
         "rows": rows,
         "totals": {
             "settled": settled,
-            "with_close": len(all_clv),
-            "coverage": (round(len(all_clv) / settled, 3) if settled else 0.0),
+            "with_close": stored,
+            "coverage": (round(stored / settled, 3) if settled else 0.0),
             "avg_clv": (round(sum(all_clv) / len(all_clv), 3)
                         if all_clv else None),
             "beat_rate": (round(sum(1 for c in all_clv if c > 0)

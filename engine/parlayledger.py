@@ -2316,11 +2316,18 @@ def _leg_clv(conn) -> dict:
     Averaged across legs rather than tickets on purpose. A ticket's CLV is
     not a single number, and inventing one by summing line moves across
     different markets would add yards to strikeouts.
+
+    Read off each leg's own columns, not the `clv` stored with it: one kept
+    before 29 December 2026 holds the gap between an easier rung and the main
+    line, which is not a move (`ledger.MAIN_LINE_CHANCE`), and §13's bar reads
+    this average.
     """
+    from .ledger import _bet_clv
     rows = conn.execute(
-        "SELECT l.clv FROM parlay_legs l JOIN parlays p ON p.id=l.parlay_id "
-        "WHERE l.clv IS NOT NULL AND p.status IN ('won','lost')").fetchall()
-    vals = [float(r[0]) for r in rows]
+        "SELECT l.market, l.side, l.line, l.odds, l.closing_line FROM parlay_legs l "
+        "JOIN parlays p ON p.id=l.parlay_id "
+        "WHERE l.closing_line IS NOT NULL AND l.line IS NOT NULL AND p.status IN ('won','lost')").fetchall()
+    vals = [v for v in (_bet_clv(r) for r in rows) if v is not None]
     return {"avg": round(sum(vals) / len(vals), 3) if vals else None,
             "n": len(vals)}
 

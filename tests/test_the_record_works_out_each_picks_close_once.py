@@ -33,7 +33,8 @@ BOOKS = ("main", "paper", "likely_live", "likely", "board", "report", "bench", "
 
 
 def _old(conn, sport=None, category=L.BOOK, since=None, exclude_sports=None, only_ids=None):
-    """`performance` as it stood on 28 December 2026, its comments left out."""
+    """`performance` as it stood on 28 December 2026, its comments left out. How one pick is graded against its close is
+    asked of the ledger: that rule changed the next day (test_an_easier_line_did_not_beat_the_close.py)."""
     cats = (category,) if isinstance(category, str) else tuple(category)
     books, bargs = L.books_sql(cats)
     q = (f"SELECT * FROM bets WHERE status IN ('won','lost','push') "
@@ -69,10 +70,9 @@ def _old(conn, sport=None, category=L.BOOK, since=None, exclude_sports=None, onl
     mclvs = [c for c in (L._bet_clv_matched(b) for b in bets) if c is not None]
     process = {"good": 0, "flat": 0, "bad": 0, "lucky_wins": 0, "unlucky_losses": 0}
     for b in bets:
-        c = L._bet_clv(b)
-        if c is None:
+        g = L.process_grade(b)
+        if g is None:
             continue
-        g = "good" if c > 0 else "flat" if c == 0 else "bad"
         process[g] += 1
         if b["status"] == "won" and g == "bad":
             process["lucky_wins"] += 1

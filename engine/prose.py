@@ -334,7 +334,7 @@ def postmortem_pack(lconn, date: str) -> dict:
     rows = [dict(r) for r in lconn.execute(
         "SELECT sport, player, market, side, line, odds, status, "
         "stake_units, pnl_units, hit_prob, category, closing_line, "
-        "loss_cause FROM bets "
+        "closing_odds, closing_fair, fair_consensus, loss_cause FROM bets "
         f"WHERE {_day()}=? AND status IN ('won','lost','push','void') "
         "AND category IN (?,?,?)", (date, *DIARY_CATEGORIES))]
     for r in rows:

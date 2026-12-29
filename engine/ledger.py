@@ -7609,14 +7609,39 @@ def _claim_gap(bets) -> dict:
             "gap": round(landed - claimed, 4), "se": round(se, 4)}
 
 
+#: A PRICE NEAR EVEN IS THE MARKET'S OWN LINE (29 December 2026). A book sells one prop at several lines, and the close we
+#: keep is its main one. So a pick on an easier rung (rebounds over 5.5 at -210, the main line 7.5) read "+2.0, beat the
+#: close" every time, though nothing had moved, and one lost was called a good bet. A line that moves goes both ways, a
+#: rung only one: of the 20,756 different props picked since 20 October (Edge, Most Likely, reports), those taken at 46
+#: to 54 in a hundred closed 494 our way and 269 against us, and it told: the first won 52.8 where 52.1 was needed, the
+#: second 43.1 where 50.9 was. Dearer than that, 9,228 "closed our way" to 326, and those at 62 and over won 65.5 where
+#: 68.3 was needed. Cheaper than 46 it turns round, 37 to 95: a harder rung.
+MAIN_LINE_CHANCE = (0.46, 0.54)
+
+
+def _took_the_main_line(b) -> bool:
+    """Whether the price a pick was taken at says its line was the market's own. A game's spread and total are always
+    the main one here (no other is bought), and a row with no price is not doubted."""
+    def _get(k):
+        try:
+            return b[k]
+        except (KeyError, IndexError):
+            return None
+    chance = None if _get("market") in GAME_MARKETS else implied_breakeven(_get("odds"))
+    return chance is None or MAIN_LINE_CHANCE[0] <= round(chance, 4) <= MAIN_LINE_CHANCE[1]
+
+
 def _bet_clv(b) -> float | None:
     """Side-aware closing-line value for one settled bet, in line points.
 
     An over wants the line to RISE after the bet, an under wants it to fall;
-    positive always means the market moved our way."""
+    positive always means the market moved our way. None when the close is at
+    another line because the pick was: `MAIN_LINE_CHANCE`."""
     if b["closing_line"] is None:
         return None
     move = b["closing_line"] - b["line"]
+    if move and not _took_the_main_line(b):
+        return None
     return move if (b["side"] or "OVER").upper() == "OVER" else -move
 
 
@@ -8292,18 +8317,30 @@ def _bet_clv_matched(b) -> float | None:
     return round(cf - at_pick, 6)
 
 
+#: A price that moved less than this, in probability, did not move: -110 to -112 is .0045, -110 to -115 is .011.
+CLV_STILL = 0.0075
+
+
 def process_grade(b) -> str | None:
     """Grade the DECISION, not the outcome.
 
     A won bet that closed worse than we took it got lucky; a lost bet that
     beat the close was a good bet that didn't land. Judging bets by result
     alone is how people talk themselves into bad process — this column is
-    the antidote. None when no closing line is known."""
-    return _clv_grade(_bet_clv(b))
+    the antidote. None when nothing at the close can say.
+
+    The price our own line closed at speaks first (29 December 2026): it is
+    the same bet twice, on any rung. The field's fair price where both ends
+    have one (`_bet_clv_matched`), else what we were charged. Only without
+    either does the line's own move speak, and only on a main line."""
+    return _clv_grade(_bet_clv(b), _bet_clv_matched(b), _bet_price_clv(b))
 
 
-def _clv_grade(clv: float | None) -> str | None:
-    """`process_grade` of a bet whose closing-line value (`_bet_clv`) is already worked out."""
+def _clv_grade(clv: float | None, matched: float | None = None, price: float | None = None) -> str | None:
+    """`process_grade` of a bet whose three closing values are already worked out."""
+    move = matched if matched is not None else price
+    if move is not None:
+        return "flat" if abs(move) < CLV_STILL else ("good" if move > 0 else "bad")
     if clv is None:
         return None
     if clv > 0:
@@ -8367,13 +8404,15 @@ def clv_coverage(conn, category: str = "main",
         clvs = [c for c in (_bet_clv(b) for b in bets) if c is not None]
         mclvs = [c for c in (_bet_clv_matched(b) for b in bets) if c is not None]
         settled = len(bets)
+        # A close stored is a close stored: the average below reads only those on the pick's own line or a main one.
+        stored = sum(1 for b in bets if b["closing_line"] is not None)
         out[sp] = {
             "settled": settled,
-            "with_close": len(clvs),
+            "with_close": stored,
             # Field against field (audit P1-2), with its own count.
             "matched_n": len(mclvs),
             "avg_matched_clv": round(sum(mclvs) / len(mclvs), 4) if mclvs else None,
-            "coverage": round(len(clvs) / settled, 3) if settled else 0.0,
+            "coverage": round(stored / settled, 3) if settled else 0.0,
             "avg_clv": round(sum(clvs) / len(clvs), 3) if clvs else None,
             "beat_close": (round(sum(1 for c in clvs if c > 0) / len(clvs), 3)
                            if clvs else None),
@@ -9033,15 +9072,17 @@ def performance(conn, sport: str | None = None,
     # each worked it out again for every bet, seven times over.
     each_clv = [_bet_clv(b) for b in bets]
     clvs = [c for c in each_clv if c is not None]
-    pclvs = [c for c in (_bet_price_clv(b) for b in bets) if c is not None]
-    mclvs = [c for c in (_bet_clv_matched(b) for b in bets) if c is not None]
+    each_price = [_bet_price_clv(b) for b in bets]
+    pclvs = [c for c in each_price if c is not None]
+    each_matched = [_bet_clv_matched(b) for b in bets]
+    mclvs = [c for c in each_matched if c is not None]
     # Process record: of the bets where we know the close, how many were
     # good decisions regardless of result — plus the two honesty counters
     # (wins that got lucky, losses that were still good bets).
     process = {"good": 0, "flat": 0, "bad": 0,
                "lucky_wins": 0, "unlucky_losses": 0}
-    for b, clv in zip(bets, each_clv):
-        g = _clv_grade(clv)
+    for b, clv, matched, price in zip(bets, each_clv, each_matched, each_price):
+        g = _clv_grade(clv, matched, price)
         if g is None:
             continue
         process[g] += 1
@@ -9547,6 +9588,25 @@ def _potd_days_or_empty(conn) -> dict:
         return {}
 
 
+#: What a pick's grade against its close reads beyond what its lists show (`_bet_price_clv`, `_bet_clv_matched`): asked
+#: for with the row, and taken off it before the page gets it.
+GRADE_COLUMNS = ("closing_odds", "closing_fair", "fair_consensus")
+
+
+def _settled_row(r, *keep: str) -> dict:
+    """A settled pick's row as the Record's lists send it: its closing-line value, its grade and its loss's cause
+    worked out, and the columns only the grade reads left out, but for those named."""
+    d = dict(r)
+    c = _bet_clv(r)
+    d["clv"] = round(c, 3) if c is not None else None
+    d["process"] = process_grade(r)
+    d["cause"] = d.pop("loss_cause")
+    for k in GRADE_COLUMNS:
+        if k not in keep:
+            d.pop(k, None)
+    return d
+
+
 def recent_settled(conn, limit: int = 30,
                    category: str | tuple[str, ...] = "main",
                    sport: str | None = None,
@@ -9568,7 +9628,7 @@ def recent_settled(conn, limit: int = 30,
     _books, _bargs = books_sql(cats)
     q = ("SELECT date, sport, player, market, side, line, odds, grade, status, "
          "pnl_units, hit_prob, closing_line, stake_units, loss_cause, "
-         "why_tag, why_note FROM bets "
+         f"why_tag, why_note, {', '.join(GRADE_COLUMNS)} FROM bets "
          "WHERE status IN ('won','lost','push') "
          f"AND {_books} "
          "AND stake_units > 0")
@@ -9592,15 +9652,7 @@ def recent_settled(conn, limit: int = 30,
     q += _only_ids_sql(only_ids)
     rows = conn.execute(q + " ORDER BY date DESC, id DESC LIMIT ?",
                         (*args, limit)).fetchall()
-    out = []
-    for r in rows:
-        d = dict(r)
-        c = _bet_clv(r)
-        d["clv"] = round(c, 3) if c is not None else None
-        d["process"] = process_grade(r)
-        d["cause"] = d.pop("loss_cause")
-        out.append(d)
-    return out
+    return [_settled_row(r) for r in rows]
 
 
 #: One page of the Record's settled-bet list (settled_page).
@@ -9680,18 +9732,10 @@ def settled_page(conn, sport: str | None = None, kind: str | None = None,
     rows = conn.execute(
         f"SELECT date, {day_expr()} AS day, sport, player, market, side, line, "
         "odds, book, grade, status, pnl_units, hit_prob, closing_line, "
-        "closing_odds, stake_units, loss_cause FROM bets " + where
+        f"stake_units, loss_cause, {', '.join(GRADE_COLUMNS)} FROM bets " + where
         + " ORDER BY date DESC, id DESC LIMIT ? OFFSET ?",
         (*args, SETTLED_PAGE_SIZE, offset)).fetchall()
-    out = []
-    for r in rows:
-        d = dict(r)
-        c = _bet_clv(r)
-        d["clv"] = round(c, 3) if c is not None else None
-        d["process"] = process_grade(r)
-        d["cause"] = d.pop("loss_cause")
-        out.append(d)
-    return {"rows": out, "total": total, "offset": offset,
+    return {"rows": [_settled_row(r, "closing_odds") for r in rows], "total": total, "offset": offset,
             "limit": SETTLED_PAGE_SIZE}
 
 
@@ -9784,7 +9828,7 @@ def settled_on(conn, date: str, sport: str | None = None,
         where, bargs = f"AND category IN ({marks}) AND stake_units > 0", list(cats)
     q = ("SELECT date, sport, player, market, side, line, odds, grade, status, "
          "pnl_units, hit_prob, closing_line, stake_units, loss_cause, "
-         "why_tag, why_note FROM bets "
+         f"why_tag, why_note, {', '.join(GRADE_COLUMNS)} FROM bets "
          f"WHERE status IN ('won','lost','push') AND {day_expr()}=? {where}")
     args: list = [date, *bargs]
     if sport:
@@ -9797,15 +9841,7 @@ def settled_on(conn, date: str, sport: str | None = None,
         q += _b
         args += list(_ba)
     rows = conn.execute(q + " ORDER BY id", args).fetchall()
-    out = []
-    for r in rows:
-        d = dict(r)
-        c = _bet_clv(r)
-        d["clv"] = round(c, 3) if c is not None else None
-        d["process"] = process_grade(r)
-        d["cause"] = d.pop("loss_cause")
-        out.append(d)
-    return out
+    return [_settled_row(r) for r in rows]
 
 
 #: A split has to earn its own chart. Below this many graded picks the

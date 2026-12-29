@@ -4274,8 +4274,9 @@ async function renderRecord() {
           { cardCls: "rec-process",
             help: "Grades the DECISION, not the result: a win that closed "
                 + "worse than we bet it got lucky; a loss that beat the "
-                + "close was still a good bet. Only counts picks where we "
-                + "captured the closing line.",
+                + "close was still a good bet. Only counts picks whose own "
+                + "line had a price at the close, or that were on the "
+                + "market’s main line.",
             extra: nProc ? `<ul class="rp-bullets">
               <li class="good">${plural(pr.lucky_wins || 0, "lucky win")}</li>
               <li class="bad">${pr.unlucky_losses || 0} good-bet ${pluralWord(pr.unlucky_losses || 0, "loss", "losses")}</li>
@@ -4821,7 +4822,7 @@ function recSettledRow(b, i, all) {
         if (b.process === "bad" && won)
           procChip = `<span class="rl-proc warn" title="Won, but the market closed against us — a bad bet that got lucky">${iconMark("dot", 10)}lucky</span>`;
         else if (b.process === "good" && b.status === "lost")
-          procChip = `<span class="rl-proc good" title="Lost, but we beat the closing line — good bet, bad night">${iconMark("rising", 11)}beat close</span>`;
+          procChip = `<span class="rl-proc good" title="Lost, but the market had moved our way by the close — good bet, bad night">${iconMark("rising", 11)}beat close</span>`;
         else if (b.clv != null && Math.abs(b.clv) < 0.05)
           // A close that did not move is the row's default state, not a
           // fact worth a chip: "+0.0 CLV" on two rows in three was the
@@ -4830,6 +4831,10 @@ function recSettledRow(b, i, all) {
         else if (b.clv != null)
           procChip = `<span class="rl-proc ${b.clv >= 0 ? "good" : "bad"}"
             title="Closing-line value — how far the market moved our way after the bet">${b.clv >= 0 ? "+" : ""}${b.clv.toFixed(1)} CLV</span>`;
+        else if (b.process)
+          // Read by its own line's price: the close we keep is the market's main line, and this pick was on another one
+          // (engine/ledger.MAIN_LINE_CHANCE). There was a close, and nothing in it to warn of.
+          procChip = "";
         // Cause chip: the settle pass's measured circumstance on a loss.
         // Only the exceptional ones get a chip — "variance" is the story
         // a lost row already tells by itself.
