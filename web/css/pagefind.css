@@ -1,0 +1,8 @@
+/* The search's own pages (js/pagefind.js): a row each, its name and what it is for. */
+.pgf-hits { margin: 0 0 16px; }
+.pgf-row { display: block; width: 100%; max-width: 640px; min-height: 44px; padding: 10px 14px; margin: 0 0 8px; border: 0; border-radius: 14px;
+  background: var(--panel-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pgf-row b { display: block; font-size: var(--fs-md); }
+.pgf-row span { display: block; font-size: var(--fs-sm); color: var(--text-dim); }
+/* A page is the answer: no apology for having no player of that name under it. */
+.pgf-hits:not([hidden]) ~ #players-board > .empty { display: none; }

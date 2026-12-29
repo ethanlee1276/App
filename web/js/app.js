@@ -14469,7 +14469,7 @@ async function renderPlayers() {
   renderTeamHits();
   const box = document.getElementById("player-search");
   if (box) box.placeholder = searchLeague() === "ufc" ? "Search a fighter… (e.g. Topuria)"
-    : `Search a player or a team… (e.g. ${PLAYER_SEARCH_EG[state.sport] || PLAYER_SEARCH_EG.nfl})`;
+    : `Search a player, team or page… (e.g. ${PLAYER_SEARCH_EG[state.sport] || PLAYER_SEARCH_EG.nfl})`;
   const q = state.search.trim().toLowerCase();
   /* A NAME, THEN THE PAGE. Ethan, 2026-11-17, circling the pick page a search
      card had opened: "let's get rid of this page … and replace it with the
@@ -14664,9 +14664,7 @@ async function renderPlayers() {
     // A team the box matched is the answer, drawn above (renderTeamHits): no apology under it.
     host.innerHTML = teamSearchHits(q).length ? "" : `<div class="empty">No
       ${escapeHtml(lgCode(searchLeague()))}
-      players match “${escapeHtml(state.search)}” — the search looks only at
-      the league whose tab is lit, so switch the sport up top to look in
-      another one.</div>`;
+      players match “${escapeHtml(state.search)}”. The search looks in one league: pick another above.</div>`;
     return;
   }
   const own = routed && (players.find((p) => searchNorm(p) === searchNorm(state.search))
@@ -22054,13 +22052,14 @@ function teamSearchHits(q) {
 function renderTeamHits() {
   const host = document.getElementById("team-hits");
   if (!host) return;
+  // …and our own pages, by the words people use for them (js/pagefind.js, fetched with the first search).
+  if (state.search) loadRoom("js/pagefind.js", "css/pagefind.css").then((ok) => ok && pageHitsDraw(state.search));
   const hits = teamSearchHits(state.search);
   host.hidden = !hits.length;
   if (!hits.length) { host.innerHTML = ""; return; }
   host.innerHTML = `
     <div class="section-title minor">${plural(hits.length, "team")}
-      <span class="sub">— open one for its record, where each unit ranked,
-      and its history against any opponent.</span></div>
+      <span class="sub">— record, ranks and every past meeting</span></div>
     <div class="std-chips">
       ${hits.map((t) => `<button type="button" class="al-cat tm-hit"
         data-team-sport="${escapeAttr(t.sport)}"

@@ -265,7 +265,7 @@ def test_the_page_scopes_the_search_to_the_tab_and_says_so_when_empty():
     # The search's league (2026-11-18): the lit one, or UFC from the UFC tab.
     assert "lgCode(searchLeague())" in apology[k - 300:k], \
         "an empty scoped answer must name the league it looked in"
-    assert "switch the sport" in apology[k:k + 300]
+    assert "pick another above" in apology[k:k + 300]
 
 
 def test_the_search_page_wears_its_scope_and_a_hop_keeps_the_typed_name():
