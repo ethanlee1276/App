@@ -519,6 +519,9 @@ class Game:
     #: down, before kickoff (engine/pricedplayers) — Zay Flowers,
     #: 2026-09-26. The matchup scan gives them no read and says so.
     pulled_players: list = field(default_factory=list)
+    #: Every player a book had a price on in the newest look, and when that look was (engine/hoopsdown).
+    priced_players: list = field(default_factory=list)
+    priced_at: float | None = None
     home_rating: float = 0.0
     away_rating: float = 0.0
     # Offense/defense split (points scored / allowed vs league baseline) for the

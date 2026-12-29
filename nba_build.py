@@ -1559,6 +1559,14 @@ def main() -> None:
         roster, roster_missed = (current_teams(args.league, team_ids=cbb_ids) if cbb_ids is not None
                                  else current_teams(args.league))
         _ht = _clock.lap("history + rosters + injuries", "rosters", _ht)
+        # TONIGHT'S FIVES (engine/nbafives): off; in look mode, whether ESPN's page names them before the tip. Kept only.
+        if args.league == "nba":
+            from engine import nbafives as _fives
+            if _fives.on():
+                try:
+                    print(f"  Starting fives looked for: {_fives.look(args.date)}")
+                except Exception as exc:                    # noqa: BLE001
+                    print(f"  ⚠️  starting fives not looked for: {type(exc).__name__}: {exc}")
         injuries = hoops_injuries(args.league)
         # COLLEGE'S OWN WORDS ON WHO PLAYS (engine/cbbavail): the conferences' reports for tonight's games over
         # ESPN's list, which names nobody. Off until QB_CBB_AVAIL=on; a report that cannot be read costs nothing.
@@ -1877,6 +1885,23 @@ def main() -> None:
         # chart with every book on it reads it back (engine/linebooks).
         from engine.proptape import note_for as _tape_note
         print(_tape_note(args.league, slate))
+        # WHO THE SPORTSBOOKS TOOK DOWN (engine/hoopsdown): football's and hockey's reports say so, this one only
+        # left him out of its reads, and college has no other word on who sits. Said in the report; the board reads it only when switched on.
+        _down: dict = {}
+        if args.league in ("nba", "cbb"):
+            try:
+                from engine import hoopsdown as _hd
+                _down = _hd.tonight(slate.games, hist, listed)
+                _hd.note(args.league, args.date, _down)
+                if _hd.on() and any(r["down"] for r in _down.values()):
+                    injuries = _hd.overlay(injuries, _down)
+                    listed = {p: injuries[_nn(p)] for p in hist if _nn(p) in injuries}
+                    gone = absences(hist, injuries)
+                out["availability"]["taken_down"] = {k: sum(len(r[k]) for r in _down.values()) for k in ("down", "bare")}
+                print(f"  Taken down by every book: {sum(len(r['down']) for r in _down.values())} regular(s); no price "
+                      f"though team-mates have one: {sum(len(r['bare']) for r in _down.values())}")
+            except Exception as exc:                        # noqa: BLE001
+                print(f"  ⚠️  who the books took down skipped: {type(exc).__name__}: {exc}")
         _ot = _clock.lap("slate + odds + line ledger", "prop tape", _ot)
 
         spread_by_team: dict = {}
@@ -2515,6 +2540,11 @@ def main() -> None:
                             ({"player": p, "status": i.get("status") or "", "injury": i.get("injury") or ""}
                              for p, i in (listed or {}).items() if (hist.get(p) or {}).get("team") == _side),
                             key=lambda r: r["player"])
+                    _dw = _down.get(f"{_gd['away']}@{_gd['home']}")
+                    if _dw and _dw["down"]:
+                        _tp["pulled"] = sorted(_dw["down"])
+                    if _dw:                                  # for the report's changes log
+                        _gr_meta.setdefault(f"{_gd['away']}@{_gd['home']}", {})["priced"] = sorted(_dw["priced"])
                     _gd["nba_tape"] = _tp
             _nba_leans = _nleans_of(out["scan_reads"])
             _nr = sum(len(v.get("players") or []) for v in _ns["reads"].values())

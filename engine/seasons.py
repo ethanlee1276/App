@@ -38,8 +38,9 @@ SEASON_WINDOWS = {
     # May through the Finals in October. The one league that is live while
     # the NBA is dark.
     "wnba": (4, 25, 10, 31, False),
-    # Week 0 in late August through the national championship in January.
-    "cfb": (8, 15, 1, 20, True),
+    # Week 0 in late August through the national championship in January: the 25th in 2027, the latest it has been, and a
+    # window that shut on the 20th would never have stored it, or graded a bet on it (29 December 2026).
+    "cfb": (8, 15, 1, 31, True),
     # Kickoff in early September through the Super Bowl in February. The
     # NFL ingest is week-driven rather than date-driven, so this window is
     # not used to walk days — it is here so anything asking "has this

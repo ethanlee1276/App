@@ -1400,7 +1400,9 @@ def nba_doubles(c: Ctx) -> dict | None:
 def nba_injuries(c: Ctx) -> dict | None:
     inj = [i for i in c.meta.get("injuries") or [] if isinstance(i, dict) and i.get("player")
            and i.get("team") in c.teams]
-    if not inj:
+    from .hoopsdown import words as _down_words
+    down = _down_words((c.g.get("nba_tape") or {}).get("pulled"), c.meta.get("injuries_read") is not False)
+    if not inj and not down:
         return None
 
     def puts_up(i):
@@ -1414,7 +1416,8 @@ def nba_injuries(c: Ctx) -> dict | None:
                  if newest_word(c, i["team"], i["player"], designations=False) else "")
               + (f", {str(i['injury']).lower()}" if i.get("injury") else "") + puts_up(i),
               injury_claim(i["player"], i["team"], i.get("status"))) for i in inj]
-    return _section("injuries", "Injuries and availability", [_claimed_list(items)])
+    return _section("injuries", "Injuries and availability",
+                    ([_claimed_list(items)] if items else []) + ([_p(down)] if down else []))
 
 
 def nba_before(c: Ctx) -> dict | None:
@@ -1453,8 +1456,12 @@ def nba_stepup_sentence(c: Ctx) -> str:
 def nba_who(c: Ctx) -> list:
     """What tonight means for who plays (engine/nba/whoplays): the regulars who may sit, who comes back and for how
     long, and what a club still plays for in its last games."""
+    from . import seasonstage
     from .nba.whoplays import lines
-    return [x for t in c.teams for x in lines(team_np(c, t), team_be(c, t), (c.meta.get("who") or {}).get(t) or {})]
+    again = [team_np(c, t) for t in c.teams if _spot(c, t).get("rest_days") == 1 or _spot(c, t).get("days_since") == 1]
+    day = str(c.g.get("date") or (c.result or {}).get("date") or "")[:10]
+    return [x for t in c.teams for x in lines(team_np(c, t), team_be(c, t), (c.meta.get("who") or {}).get(t) or {})] + (
+        seasonstage.lines(c.sport, day, again) if day else [])
 
 
 def nba_short(c: Ctx, built: dict) -> dict | None:
@@ -1517,8 +1524,14 @@ def nba_more(g: dict, meta: dict | None) -> dict:
     inj = [i for i in (meta or {}).get("injuries") or [] if isinstance(i, dict) and i.get("player")]
     if not (meta or {}).get("injuries_read"):
         return {}
-    return {"injuries": {str(i["player"]): str(i.get("status") or "").lower() for i in inj},
-            "who": {str(i["player"]): str(i.get("team") or "") for i in inj}}
+    out = {"injuries": {str(i["player"]): str(i.get("status") or "").lower() for i in inj},
+           "who": {str(i["player"]): str(i.get("team") or "") for i in inj}}
+    # Who the books took down, only from a build that read the prices before the tip: he leaves the list when a report
+    # names him too, and that is no return (engine/reportlog reads ``priced`` for one).
+    if (meta or {}).get("priced") is not None:
+        out.update(pulled=sorted(str(p) for p in (g.get("nba_tape") or {}).get("pulled") or [] if p),
+                   priced=list(meta["priced"]))
+    return out
 
 
 def nba_meta(games: list, hist: dict, listed: dict, dvp: dict | None = None, dvp_last: bool = False,

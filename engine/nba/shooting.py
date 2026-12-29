@@ -67,6 +67,33 @@ LEAGUES = ("nba", "cbb")
 MEASURED = {"nba": {"fg3m": "1.68%", "pts": "0.99%"}, "cbb": {"fg3m": "1.2%", "pts": "0.5%"}}
 
 
+#: A MAN NEW TO HIS CLUB (29 December 2026). His rate reads his games for this club alone, so until he has twenty the
+#: shots a minute above rest on a handful of nights: a trade's first weeks, a summer move's first two months, a college
+#: transfer's whole autumn. His old club's last twenty games' shots join them at a tenth of a minute for each minute.
+#: Measured on ESPN's box scores, this module's own read with and without it, his games four to twenty for a new club,
+#: at the minutes he played; the tenth was the choice for points of every season but the one judged, in both leagues:
+#:
+#:                                         points                          threes
+#:     NBA, 8,610 games of 434 men         1.7% closer (1.3 to 2.4)        1.5% closer (0.9 to 2.3)
+#:       his fourth to sixth game          5.0%                            4.3%
+#:     college, 60,709 games of 3,795      1.3% closer (1.0 to 1.7)        1.2% closer (0.7 to 1.7)
+#:       his fourth to sixth game          3.8%                            3.3%
+#:
+#: closer in every season (2022-23 to 27 December 2026), 5.3 to 13 standard errors by man. His MINUTES are left alone:
+#: the old club's told nothing his first three games for the new one had not. Rebounds, assists, steals and blocks read
+#: any club already (engine/nba/rates).
+#: On this season's settled picks for such men, those it moved toward by over 3% hit 52.5% of 101 in the NBA and 57.1%
+#: of 35 in college (54.6 and 52.9 needed), those it moved against 42.2% of 64 and 44.4% of 45 (54.0 and 52.2 needed).
+#: Those picks prove nothing: counted by man the two sides differ by 0.7 (NBA) and 1.0 (college) standard errors, and moves
+#: dealt out at random do as well 16 and 25 times in 100. The box scores are the evidence.
+#: OFF until the owner says so (``QB_HOOPS_NEW_CLUB=on``): it can change which picks post.
+NEW_CLUB_ENV, NEW_CLUB_W, NEW_CLUB_GAMES = "QB_HOOPS_NEW_CLUB", 0.1, 20
+
+
+def new_club_on() -> bool:
+    return os.environ.get(NEW_CLUB_ENV, "off").strip().lower() in ("on", "1", "true", "yes")
+
+
 def enabled() -> bool:
     """On unless ``QB_NBA_SHOOTING=0`` — the switch the box's replay uses to
     measure the board with and without it (`nbashootfit.py`)."""
@@ -129,13 +156,19 @@ def bundle(recent: list, longrun: list, league: dict | None = None, league_key: 
         return None
     lg = dict(LEAGUE_FALLBACK_BY.get(league_key, LEAGUE_FALLBACK))
     lg.update({k: v for k, v in (league or {}).items() if k in lg and v})
+    # His old club's shots (`NEW_CLUB_W`): the long run's games past the ones his rate reads.
+    old = (sums((longrun or [])[r["games"]:r["games"] + NEW_CLUB_GAMES])
+           if new_club_on() and len(recent) < NEW_CLUB_GAMES else None)
     # His shot volume leans to his newest games as his rate does (engine/nba/recency, step AKD): the rebuilt and the
     # raw rate both read the weighted twenty, so the multiplier swaps like for like. The long-run percentages do not.
     from . import recency as _recency
     hl = _recency.half_life(league_key, market or "pts")
     if hl:
         r = sums(recent, _recency.weights([(g or {}).get("min") for g in recent], hl))
-    return {"recent": r, "long": sums(longrun or recent), "league": lg}
+    out = {"recent": r, "long": sums(longrun or recent), "league": lg}
+    if old and old["min"] > 0:
+        out["old_club"] = old
+    return out
 
 
 def structural(read: dict) -> dict | None:
@@ -146,9 +179,11 @@ def structural(read: dict) -> dict | None:
     r, lr, lg = read["recent"], read["long"], read["league"]
     if r["min"] <= 0:
         return None
-    a2 = (r["fga"] - r["fg3a"]) / r["min"]
-    a3 = r["fg3a"] / r["min"]
-    af = r["fta"] / r["min"]
+    o = read.get("old_club") or {}
+    vol = {k: r[k] + NEW_CLUB_W * o[k] for k in ("fga", "fg3a", "fta", "min")} if o else r
+    a2 = (vol["fga"] - vol["fg3a"]) / vol["min"]
+    a3 = vol["fg3a"] / vol["min"]
+    af = vol["fta"] / vol["min"]
     p3 = shrunk(lr["fg3m"], lr["fg3a"], K3, lg["p3"])
     p2 = shrunk(lr["fgm"] - lr["fg3m"], lr["fga"] - lr["fg3a"], K2, lg["p2"])
     pf = shrunk(lr["ftm"], lr["fta"], KF, lg["pf"])
@@ -196,6 +231,11 @@ def projection_mult(stat: str, rate: float, read: dict | None,
                 f"(2s {s['p2']:.1%}, 3s {s['p3']:.1%}, FTs {s['pf']:.1%}, shrunk toward the league's), "
                 f"not recent makes (measured: {MEASURED.get(league_key, MEASURED['nba'])['pts']} closer on a "
                 f"season it never saw)")
+    if read.get("old_club"):
+        # "Before those" and not "for the last team": a man back at the club he left, or back from a whole season out,
+        # has older games for this same one past the two seasons his rate reads.
+        note += (f"; the player has only {read['recent']['games']} recent games for this team, so the shots taken before "
+                 "those count too, at a tenth (measured: closer in every season)")
     m = round(m, 4)
     if abs(m - 1.0) < 0.005:
         return 1.0, ""
