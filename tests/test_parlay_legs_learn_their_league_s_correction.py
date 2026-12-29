@@ -91,6 +91,15 @@ def test_each_bet_counts_once_and_the_kinds_learn_apart():
     assert set(fit) == {"nfl:three", "nfl:scorers"} and fit["nfl:scorers"]["fitted"], fit
 
 
+def test_a_scorer_on_a_three_leg_touchdown_parlay_teaches_with_the_pairs():
+    """A game's three-leg touchdown parlays (`game_td3`, since 27 December) ride the scorers its pairs do and take the
+    same correction, so a scorer on both is one bet and one only the threes carry is read too."""
+    conn = _journal({("nfl", "game_td"): _legs(40, 0.40, 0.30, 0.30), ("nfl", "game_td3"): _legs(70, 0.40, 0.30, 0.30)},
+                    pool="likely")
+    got = LF.graded_legs(conn)
+    assert set(got) == {("nfl", "scorers")} and len(got[("nfl", "scorers")]) == 70, {k: len(v) for k, v in got.items()}
+
+
 def test_a_leg_journaled_before_its_fair_chance_was_kept_is_read_at_its_price():
     """A leg journaled with no `fair` (as every one before 16 November): its price stands in."""
     conn = _journal({("nfl", "game_three"): _legs(120, 0.75, None, 0.60)}, pool="likely")

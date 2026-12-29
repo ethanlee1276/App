@@ -83,8 +83,9 @@ FILE = "leg_fit.json"
 #: The journal's ticket sources (engine/gameparlays.SOURCES), by kind.
 KINDS = {"three": "game_three", "scorers": "game_td"}
 #: Every source and the kind its legs learn as: a game's two-leg tickets are
-#: made of the same picks as its three-leg ones (GPWIN1).
-SOURCE_KIND = {"game_three": "three", "game_two": "three", "game_td": "scorers"}
+#: made of the same picks as its three-leg ones (GPWIN1), and its three-leg
+#: touchdown parlays of the same scorers as its pairs.
+SOURCE_KIND = {"game_three": "three", "game_two": "three", "game_td": "scorers", "game_td3": "scorers"}
 #: Graded legs built the current way a market needs before it learns a shift
 #: of its own (`_market_fits`).
 MARKET_MIN_N = 40
