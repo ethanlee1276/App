@@ -1840,7 +1840,8 @@ def why_lines(leg: dict, row: dict | None, read: dict | None, n: int = WHY_N) ->
         said += [x for x in reasons if x.startswith("Team implied")]
     else:
         if read:
-            said += [str(x) for x in ((read.get("pro") if up else read.get("con")) or [])]
+            from .nba.legwords import own                    # a basketball bet's reasons are about its own stat
+            said += [str(x) for x in own(leg.get("market"), read.get("pro") if up else read.get("con"))]
         said += reasons
     out, seen = [], set()
     for x in said:

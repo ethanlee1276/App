@@ -5225,6 +5225,9 @@ def card_form(c: Ctx, r: dict) -> str:
         return ""
     mk, side = str(r.get("market") or ""), _card_side(r)
     log = (c.form.get(r.get("player")) or {}).get("log") or []
+    if not log:
+        from .nba import legwords
+        return legwords.recent(r, side)                      # basketball: off the board's row ("" for another league's bet)
     keys = HIT_MARKETS.get(mk)
     if keys is None:
         keys = (mk,)
@@ -5263,6 +5266,7 @@ def card_why(c: Ctx, r: dict, angles: dict) -> list:
     the defence's leak to the player (engine/angles), the read's reasons on
     this pick's side, the share of the work, and what capped the pick if
     anything did."""
+    from .nba.legwords import PARTS, own                     # a basketball bet's reasons are about its own stat
     out = []
     a = angles.get(r.get("player"))
     # AN ANGLE ONLY ON ITS OWN SIDE (step AIK, 27 November 2026): the card put the player's angle first on any pick
@@ -5275,9 +5279,11 @@ def card_why(c: Ctx, r: dict, angles: dict) -> list:
     rd = next((x for x in c.reads if x.get("player") == r.get("player")), None)
     if rd:
         lean = "OVER" if rd.get("read") in ("good", "breakout") else "UNDER" if rd.get("read") in ("tough", "avoid") else ""
-        if lean and lean == side:
-            reasons = rd.get("pro") if side == "OVER" else rd.get("con")
-            out += [str(x) for x in (reasons or [])[:2] if x]
+        # A basketball read that leans nowhere can still hold a reason about this very bet (the other side allows the
+        # fewest rebounds, on a rebounds under): said, as its parlay leg says it.
+        if lean == side or (not lean and str(r.get("market") or "").lower() in PARTS):
+            reasons = own(r.get("market"), rd.get("pro") if side == "OVER" else rd.get("con"))
+            out += [str(x) for x in reasons[:2]]
         elif lean and side in ("OVER", "UNDER") and not rd.get("mixed") and r.get("market") in (rd.get("lean") or ()) \
                 and r.get("market") not in _NO_LEAN:
             # A PICK AGAINST ITS PLAYER'S READ SAYS SO FIRST (step AIA), as its parlay leg does: the read a card
@@ -5306,7 +5312,7 @@ def card_why(c: Ctx, r: dict, angles: dict) -> list:
     # strongest reason against this side, when the scan found one.
     if rd and side in ("OVER", "UNDER"):
         against = rd.get("con") if side == "OVER" else rd.get("pro")
-        first = next((str(x) for x in against or [] if x), "")
+        first = next((str(x) for x in own(r.get("market"), against)), "")
         if first:
             keep.append(f"The main way it loses: {first}")
     return keep
