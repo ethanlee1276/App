@@ -71,12 +71,13 @@ def test_the_bets_wait_for_the_scoreboard_above_them():
             in _fn("renderLivePicks")), "nor are they drawn first when the tab is opened from another page"
     board = _fn("renderLiveBoard")
     assert "renderLivePicks.hold = true; setTimeout(bets, 2500);" in board, "they never wait on it for good"
-    # The wait is drawn first (the page's name and a card that says so), then the scoreboard in one of its two shapes, and
-    # the bets with either of those.
+    # The wait is drawn first (the page's name and a card that says so), then the scoreboard in one of its three shapes (the
+    # scores did not load, nobody is playing, the games), and the bets with each of those.
     drawn = [m.end() for m in re.finditer(r"host\.innerHTML = `\s*<div class=\"section-title\">Live now", board)]
-    assert len(drawn) == 3 and board.count("bets();") == 2, (drawn, board.count("bets();"))
+    bets = [m.start() for m in re.finditer(r"bets\(\);", board)]
+    assert len(drawn) == 4 and len(bets) == 3, (drawn, bets)
     assert drawn[0] < board.index("await fetchAllLive()") < drawn[1], "the wait has its words before the feeds are asked"
-    assert drawn[1] < board.index("bets();") < drawn[2] < board.rindex("bets();")
+    assert drawn[1] < bets[0] < drawn[2] < bets[1] < drawn[3] < bets[2]
 
 
 def test_no_score_before_the_start():
