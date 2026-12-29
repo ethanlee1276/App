@@ -182,6 +182,19 @@ def test_one_of_two_namesakes_who_really_moved_still_resets():
     assert carry.entry_for(rep["reset"], "Byron Young", "PHI") is None
 
 
+def test_the_reset_man_is_marked_for_the_teammate_rule_and_his_namesake_is_not():
+    """A sample that begins at the new club already carries the men who were out there, so a reset prop takes no rise
+    for them (engine/teammates.effect). The Rams' man is filed as "Byron Young (LA)": his props are marked all the same,
+    and the Eagles' man's are not."""
+    from engine import teammates
+    now = _rows(2026, clubs={("00-C", wk): "ARI" for wk in range(1, 6)})
+    conn, slate = _history(now), _slate(now, _rows(2025))
+    rep = reset.apply_to_slate(slate, conn, 2026, [])
+    teammates.stamp(slate, {}, [], reset_players=list(rep["reset"]))
+    marked = {(p.player, p.team) for p in slate.props if getattr(p, "reset_applied", False)}
+    assert marked == {("Byron Young", "LA"), ("Real Mover", "LA")}, marked
+
+
 def test_a_role_change_is_each_mans_own():
     """Two receivers with one name: one's snaps jump, the other's never do."""
     def row(team, wk, share):

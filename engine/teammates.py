@@ -220,7 +220,14 @@ def _team_weeks(stats, snaps, teams, upto_week: int) -> dict:
 
 def stamp(slate, depth: dict, injuries, reset_players=()) -> dict:
     """Put each game's depth orders and ruled-out names on it, and mark the
-    props the reset rule re-projected. Returns {team: [names out]}."""
+    props the reset rule re-projected. Returns {team: [names out]}.
+
+    ``reset_players`` are the reset report's own keys: one of two men with
+    one name is filed under his club too (engine/carry.his_key), so his
+    prop is asked for both ways. Asked by the bare name alone he was not
+    marked, and the rise of a man out was put on a sample that begins at
+    his new club and carries it already (29 December 2026)."""
+    from .carry import his_key
     from .injuries import RULED_OUT
     out: dict = {}
     maybe: dict = {}
@@ -231,7 +238,7 @@ def stamp(slate, depth: dict, injuries, reset_players=()) -> dict:
             maybe.setdefault(i.team, set()).add(_norm(i.player))
     reset = {_norm(p) for p in reset_players or ()}
     for p in slate.props:
-        if _norm(p.player) in reset:
+        if _norm(p.player) in reset or _norm(his_key(p.player, p.team)) in reset:
             p.reset_applied = True
     order = (depth or {}).get("order") or {}
     last = (depth or {}).get("last") or {}
