@@ -982,6 +982,23 @@ Or the race check through the catch-up:
 cd /srv/qellys && nice -n 19 bash tools/catchup.sh PA 2>&1 | tee /tmp/pa.txt
 ```
 
+## 01o. Once the 29 December speed update is on the box: do safer parlays make money? (it reads, and spends about 1,750 odds credits after asking)
+
+Under each game's parlays the reports show a safer version: the same players at easier numbers, the way the research you
+bet the Lions game with asks for less. Played back since mid-November it landed 51 times in 100 where ours landed 36. What
+nobody knows is whether it makes money, because the box never kept those easier numbers' prices. The odds feed sells past
+prices, so this looks up what FanDuel and DraftKings really charged at the minute each parlay went up, and says how the
+safer ones would have done beside ours. It changes no pick and no record. About 1,750 of the month's 100,000 credits for
+the NFL: it says the number and waits for a `y` before it spends any, and a second run costs nothing. Paste back what it
+prints:
+
+```bash
+cd /srv/qellys && sudo -u qellys env $(sudo grep -E '^ODDS_API_KEY' /etc/qellys/env | xargs) nice -n 19 python3 -m engine.saferpast nfl
+```
+
+`cfb` in place of `nfl` is about 1,780 credits, `nba` 6,160 and `nhl` 7,760. `--dry-run` at the end says the cost and spends
+nothing.
+
 ## 01n. From the evening after the 29 December update: basketball's two new readers (all read-only but one line)
 
 Two things basketball's builds can now see and nobody has measured on the box yet.

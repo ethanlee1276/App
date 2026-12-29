@@ -16,7 +16,8 @@ answered or finished block moved there, word for word.
 
 ### Your list, 29 December 2026 (this is the current one)
 
-In order. Steps 1 and 3 change something; the rest only read. What was still open on the 24 December list is in here.
+In order. Steps 1 and 4 change something and step 3 spends odds credits after asking; the rest only read. What was still open
+on the 24 December list is in here.
 
 **1. Install the web server's new settings (one minute, on the box).** Still the one that helps most: pages come down
 smaller and the limits on busy callers start. It checks the file first and changes nothing if the check fails; the site
@@ -29,23 +30,28 @@ cd /srv/qellys && sudo caddy validate --config deploy/Caddyfile --adapter caddyf
 **2. The morning after the 29 December update: did the first full backup work?** docs/RUN_NEXT.md, step 01m. One line,
 read-only. Paste it back.
 
-**3. Then turn Cloudflare's proxy back on.** docs/DEPLOY.md, "Turning it back on, step by step", top to bottom. Do step 1
+**3. Do safer parlays make money?** docs/RUN_NEXT.md, step 01o. It looks up what the books really charged for the easier
+numbers since mid-November and sets the safer version beside each NFL parlay we posted. About 1,750 of the month's
+100,000 odds credits; it says so and waits for a `y`. Paste back what it prints: the answer decides whether the reports'
+own parlays should be the safer kind.
+
+**4. Then turn Cloudflare's proxy back on.** docs/DEPLOY.md, "Turning it back on, step by step", top to bottom. Do step 1
 (Full (strict)) before step 8 (the orange cloud), or every page loops. Run step 9 on the box straight after step 8, or
 every visitor looks like one visitor and shares one limit.
 
-**4. Three reads whenever you have a minute,** all in docs/RUN_NEXT.md, all paste-back: 01k (the visitors' hours and the
+**5. Three reads whenever you have a minute,** all in docs/RUN_NEXT.md, all paste-back: 01k (the visitors' hours and the
 names already taken), 01c (who the college football sims seat to throw), and from the evening after the update 01n
 (basketball: whose bets every sportsbook took down, and whether the NBA's starting fives can be read before the tip).
 
-**5. A bigger disk and a second processor.** 9 GB is free and the stored prices alone are 12 GB. The site runs its boards,
+**6. A bigger disk and a second processor.** 9 GB is free and the stored prices alone are 12 GB. The site runs its boards,
 its simulations and every visitor on one processor, and most waits come from that.
 
-**6. A new free-year code,** and a look over the list of email addresses that get the paid side free. The box asks for the
+**7. A new free-year code,** and a look over the list of email addresses that get the paid side free. The box asks for the
 code when you type `sudo ./deploy/setenv.sh QB_CODES`; never put it in a chat or a file.
 
-**7. A free outside service that tells you when the site is down,** watching https://qellysbook.com/record.
+**8. A free outside service that tells you when the site is down,** watching https://qellysbook.com/record.
 
-**8. Say whether the hourly visitors alert reaches your phone.** Nothing to run.
+**9. Say whether the hourly visitors alert reaches your phone.** Nothing to run.
 
 ### Your list, 24 December 2026 (what is still open is in the list above)
 
