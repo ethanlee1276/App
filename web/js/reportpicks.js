@@ -968,6 +968,8 @@ async function renderReportPicks() {
   if (!host) return;
   const d = state.data;
   if (!d) return;
+  // No copy of the board answered (app.js _loadNow): not a day without reports.
+  if (d.unread) { host.innerHTML = outageHTML("the game reports", state.sport); return; }
   // Opened from a finished game's Final card (js/detail.js): straight to how the reports did.
   if (window._rpWantFacts) _subtab.reportpicks = "facts";
   const locked = !!(d.locked && (d.locked.report_bets || d.locked.game_parlays));

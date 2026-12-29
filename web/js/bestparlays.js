@@ -651,6 +651,7 @@ async function renderBestParlays() {
     return;
   }
   const ranked = (d.game_parlays || {}).ranked;
+  if (d.unread) { host.innerHTML = outageHTML("the parlays", sport); return; }      // no copy of the board answered
   if (!ranked) {
     host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
       <div class="es-title">No parlays ranked on this board yet</div>
