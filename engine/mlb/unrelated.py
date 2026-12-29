@@ -29,8 +29,9 @@ record holds the picks we wrote down, posted or not, not every price, so more ga
     two-leg     games with all three 355 -> 465   260 added, hit 41.9% (needed 39.3), +21.0u, +8.1% a ticket (+/- 10.4)
                 25 July to 31 August +0.3%, September +35.2%
 
-Worked out again apart, with the picks made during games left out (613 games): three-leg 355 added, hit 22.5% (needed
-22.7), -0.7u (-0.2%, +/- 12.7); two-leg 255 added, hit 42.4% (needed 39.1), +24.9u (+9.8%, +/- 10.6).
+Worked out again apart, with other code, on all of the same picks (616 games): three-leg games with all three 240 -> 365,
+358 added, hit 23.5% (needed 22.9), +5.6u (+1.6%, +/- 12.7), -11.3% to 31 August and +54.5% in September; two-leg
+358 -> 468, 257 added, hit 42.8% (needed 39.2), +27.3u (+10.6%, +/- 10.5).
 
 Level money, near enough: what it buys is a full card, not an edge. No ticket the game already had was moved.
 
