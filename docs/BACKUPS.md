@@ -196,7 +196,9 @@ existing `history.db`, adding only the rows it lacks:
 
 ```bash
 python3 deploy/historykeep.py restore /tmp/history-keep-20261229T040000Z.jsonl.gz data/history.db
-``` Stop the service first — restoring under a running
+```
+
+Stop the service first — restoring under a running
 writer gets you a file neither version agrees with.
 
 ---
