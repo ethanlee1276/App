@@ -1404,6 +1404,16 @@ function gpBlockHTML(b, kind, sport, opts) {
     too: ${ev.wins} of ${ev.graded} hit${ev.chance != null ? ` (we gave ${Math.round(ev.chance * 100)}%)` : ""} · ${
     tlUnits(ev.net_units)}. Until 21 November a game’s parlays could change during the day; since then a posted
     parlay stays as it was posted.</p>` : "";
+  // THE SAFER VERSIONS (29 December 2026; engine/parlayledger.safer_record): the reports say they are counted apart from the
+  // record, and until now no page said how they did. Both sides at a unit each at their legs' own prices, like set by like.
+  const sv = b.safer && b.safer.graded ? b.safer : null, svHit = sv && sv.won === 1, svPost = sv && sv.posted_won === 1;
+  const saferLine = !sv ? "" : `<p class="rec-gp-close" data-rec-safer>${sv.graded === 1
+    ? `One of them has had its safer version (the same players at easier numbers) graded: it ${svHit ? "hit" : "missed"}, and as
+      posted it ${svPost ? "hit" : "missed"}${svHit === svPost ? " too" : ""}`
+    : `Their safer versions (the same players at easier numbers): ${sv.won} of ${sv.graded} hit${sv.chance != null
+      ? ` (we gave ${Math.round(sv.chance * 100)}%)` : ""}, where ${sv.posted_won} of the same ${sv.graded} did as posted`}. A unit on
+    each at its legs’ prices multiplied: ${tlUnits(sv.net)} safer, ${tlUnits(sv.posted_net)} as posted. A book usually
+    pays less than that for legs of one game. None of it is in the numbers above.</p>`;
   const markets = (b.markets || []).map((m) => `<div class="rec-row flush tight">
       <span class="rr-what">${escapeHtml(marketWord(m.market))}</span>
       <span><b>${m.won} of ${m.graded}</b> ${Number(m.graded) === 1 ? "leg" : "legs"} hit · ${Math.round((100 * m.won) / m.graded)}%${
@@ -1436,7 +1446,7 @@ function gpBlockHTML(b, kind, sport, opts) {
   return `<div class="card rec-report rec-gp${inList ? " in-list" : ""}">
       ${inList ? "" : `<div class="rr-head">${escapeHtml(gpKindWord(kind, sport))}${b.since ? ` <span class="rr-mute">· since ${escapeHtml(gpDay(b.since))}</span>` : ""}</div>`}
       ${b.paper && b.paper.note ? `<p class="rec-gp-close">${escapeHtml(b.paper.note)}</p>` : ""}
-      <div class="stats rec-kpis">${tiles}</div>${close}${rebuilt}${madeUp}${byClass}${byTier}${everyLine}
+      <div class="stats rec-kpis">${tiles}</div>${close}${rebuilt}${madeUp}${byClass}${byTier}${everyLine}${saferLine}
       ${markets ? `<div class="rr-head">Legs by market</div>${markets}` : ""}
       ${recent ? `<div data-rec-flat="parlays"><div class="rr-head">Newest tickets</div><div class="rec-gp-recent">${recent}</div></div>` : ""}
     </div>`;
