@@ -152,3 +152,106 @@ In rough order of what it is worth. 6 and 7 are done; the rest are not live.
    the next week with it. Done later the same day: the week is the one still being played.
 8. **College football's own touchdown legs** lost all season (435 tickets, −111u). Decide before next season.
 9. **NBA Most Likely** with the same box-score check: ask the owner.
+
+## 29 December: what the next day added
+
+The owner brought the research another tool had written for the Giants at the Lions: seven plain bets, six of which landed,
+where our own report lost all three picks and all five player-prop parlays. "Use this example as a way to learn and build and
+grow and do better for our game reports." And: every sport, not only the NFL. Eight builders worked one area each, someone who
+had not built it checked each one, and one more person checked the two biggest parts again. Every new rule that would change which
+picks post is built and off, except the NBA's wider parlays and the NFL's last-week rule, which the owner had already said yes to.
+
+### What the research did that we did not
+
+- **Lower lines.** Its bets sat well under what we expected of a man; ours sat at the line nearest -250, the owner's own limit.
+  That one difference explains most of it. Its reasons (a favorite runs, a weak defense against his position, eight of his last
+  ten) are true and already in the price: over ten NFL seasons none of them beat the books' line.
+- **One danger, spread.** Four of our legs made five parlays and all four wanted a high-scoring game. It ended 17 to 10.
+- One of our touchdown parlays did win that night, and one of its seven bets (four catches for Nabers) lost by the league's own
+  box score: three catches.
+
+### What went live for it
+
+- **How each pick holds up** (`engine/scriptodds.py`): each bet and parlay against each kind of game, from box scores: NFL 2015
+  on, NBA 2022 on, college football 2021 on, hockey, college basketball, baseball 2015 to 2023. It was tested on picks already
+  graded, and the outcome moved about as far as the table says (on 3,416 of our own parlays 1.19 by margin and .99 by scoring,
+  where 1 is just right). NFL: a favorite's back beats his usual rushing yards in 61% of games won by 15 or more, 42% in all.
+- **A safer version under a parlay** (`engine/saferlines.py`): the same men at easier numbers, or a steadier bet on one of them.
+  It is shown, never posted, and the journal keeps it apart with the price it had.
+- **The words.** A big NFL favorite's backs run for about 6% more than usual and a big underdog's about 5% less, but nobody gains
+  through the air because his team is a big underdog. In college it is 9% more and 13% less. The old sentence said the underdog
+  throws, so its receivers gain; that part was wrong and is gone. A college game is called high-scoring from 56 points, not 47.
+
+**The safer version is not a better bet yet.** On parlays already graded it lands about 48 to 52 in 100 where ours landed 34 to 36.
+The books' prices for the easier numbers were not kept, so they had to be worked out, and at those prices both kinds lost:
+
+| | our parlays | the safer version |
+|---|---|---|
+| NFL | -10.2% | -18.9% |
+| NBA | -10.3% | -2.9% |
+| Hockey | +11.9% | -22.3% |
+| College football | -0.5% | -8.0% |
+| College basketball (few) | -2.6% | +4.8% |
+
+From 29 December the journal keeps the real price. Read it in two to four weeks before asking whether any league should post them.
+What it does do is leave fewer games with nothing: on 793 games, no parlay won in 24.6%; with the safer versions in place, 20.1%.
+Spreading the same legs further apart barely moves that number (23.8% to 21.8% at best), so it was not built.
+
+### The NBA's parlays from more kinds of bet (`engine/nba/wider.py`, on)
+
+The owner: "it seems like we're only cycling through like the same 3 picks for NBA". Of 100 legs, 87 were an over on rebounds or
+assists. Since 16 November, FanDuel and DraftKings prices only: on, 1,362 parlays, 33.3% won where 31.1% was needed, +106.5 units;
+off, 1,012, 31.1% where 29.9% was needed, +27.8. At any book the two are level (+79.4 and +83.8). So: more kinds for about the
+same money, 5.8 a game where 3.7 were posted. Not "makes more". The first graded weeks decide; `QB_NBA_WIDER=off` ends it.
+
+### Built and off, each with its numbers
+
+| Switch | What it would do | What it would have done |
+|---|---|---|
+| `QB_NBA_LOOK_LIKELY` | NBA Most Likely asks the box scores | drops 2,790 of 7,055 picks (-60 to -98u), keeps 4,265 (+18 to +55u); 109 a day become 63. Kept picks since 1 December: -12.0u |
+| `QB_NHL_LOOK` | the same check on hockey's report picks | drops 521 of 1,511, -27.8u; but on 183 December games all six parlays in 152, not 177. Not yet |
+| `QB_NHL_LIKELY_LOOK` | hockey's price rule keeps a pick the box scores back | 1,426 more picks, 66.9% where 66.8% was needed: a longer list, no more money |
+| `QB_NHL_LONG_PRICE` | no hockey long shots at +400 or longer | 101 picks, 6 scored, -51.2u at one unit each |
+| `QB_NFL_LIKELY_PRICE` | NFL Most Likely leaves out props needing under 60% | since week 11 only 25 picks and 1.4u. Leave off |
+| `QB_NFL_LOOK` | the NFL's own box-score check | no pattern on the parlays' legs. Leave off |
+| `QB_CFB_TD_PRICE` | college touchdowns at a poor price stay off Most Likely | drops 477 of 607, -38.7u; empties most of the list. Weak |
+| `QB_CBB_LOOK` | college basketball's box-score check | 65 legs refused, +0.6u. Ask again at 500 |
+| `QB_CBB_AVAIL` | the conferences' injury reports | nothing to replay; start with "look", which reads and changes nothing |
+| `QB_MLB_MIXED_BATS` | baseball parlays may mix hitters' overs and unders | 358 three-leg +5.6u, 257 two-leg +27.3u: fills the card, not an edge |
+| `QB_PLAYOFF_BACKS` | a playoff team's second back is read lower | under his usual rushing yards in 62% of 252 games, 2015 to 2025 |
+| `QB_REST_NEWS` | a headline alone counts as the coach saying he rests | nothing to replay |
+| `QB_LEAGUE_LINKS` | each league learns how its legs land together | +5.6u on 3,457 parlays, error 17. No |
+| `QB_SGPX_LATE_CAP` | nine SGPX of a kind a day at most | 32 parlays, 8 won, -13.1u, all from two days |
+
+### Found on the way
+
+- **Short prices on a stepped-down line are where the money goes**: -4.2% on 8,308 picks since 20 October, against -0.5% on 6,581 short
+  prices on the main line. In the NBA the box-score check already removes it.
+- **"Beat the close" was mostly wrong on those picks**: our easier line was compared with the main line's close. Fixed, so the Record's
+  closing-line numbers change.
+- **College touchdowns:** the 943 we posted said 42.1%, hit 45.6% and needed 50.7%, -85.9u. The chances were honest; the prices were
+  too short. This replaces "decide before next season" (item 8 above) with a reason: the price, not the forecast.
+- **College backs:** once form and defense are counted the spread still adds .65% of rushing yards a point, up to ten points (five of
+  five seasons held out). In the NFL it adds nothing (+.07%, error .13). Written into docs/NEXT.md; not built.
+- **A bowl's missing price is the news:** 28 of 31 healthy leaders no sportsbook had a price on did not play. An ordinary bowl loses
+  23.1% of first men, a late-season week 12.1%, a playoff game 7.1%.
+- **Hockey goalies:** 11 of the 14 we called confirmed on 28 December were only listed as probable. When the first
+  goalie started the night before, the other one plays 81% of the time.
+- **College basketball's injury list is empty**: all 826 settled college picks were made without knowing who was out.
+- **Our umpire number is four to ten times too strong** in baseball, and the picks it made still won (+23.3u on 376). Left alone.
+
+### Tried and flat (do not build again without new evidence)
+
+Thirteen ways of making a game's three parlays differ; 26 NFL, 15 college and 15 hockey ways of choosing scorer pairs, and seven more
+in hockey; a second NBA model for the order; the same man night after night; about forty inputs for NBA minutes; hockey goalie saves,
+third game in four nights, holiday break and trip length; conference play and first-year men in college basketball; baseball's
+box-score check; choosing the Pick of the Day by price instead of by chance (292 league-days, four ways, none stands out).
+
+### Left to do after this
+
+1. Read the safer version's real prices in mid-January.
+2. The three Most Likely switches and hockey's long shots: ask the owner one at a time.
+3. `gameparlays.script_need` still says a receiver wants his side behind. It chooses between parlays, so changing it needs a switch
+   and a replay.
+4. A bowl quarterback can be called the confirmed starter because he started the last game, in the same report that says he may sit.
+5. The hockey matchup card still shows last night's goalie while the report names the other man.
