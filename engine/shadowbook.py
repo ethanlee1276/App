@@ -55,6 +55,14 @@ SHAPE_READ_AT = 1000
 #: each Most Likely pick's independent reads at pick time, so the confluence count can be read forward with more than
 #: the three reads the journal keeps. A read is +1 where it leans to the pick's side, -1 against, 0 even.
 READS_CATEGORY = "reads"
+#: AN EASIER NUMBER ON A BACK'S CARRIES (29 December 2026): the ladder is bought to be read, not picked from
+#: (sources.oddsapi.WATCHED_LADDERS). Each back's over at the number the safer version of a parlay would take, once a
+#: week at its first sighting, with the chance that version says. No pick reads it. The replay of such steps on every
+#: market of ours landed 82.1 in 100 where the prices said 84.5 (engine/saferlines); carries alone were never read.
+CARRY_CATEGORY = "carryrung"
+CARRY_MARKET = "rush_att"
+#: What it is read at: a season's backs give about 30 a week, and 300 puts two points either side on an 80% leg.
+CARRY_READ_AT = 300
 #: A defence allowing this much more (or less) per game than the league leans the matchup read.
 MATCHUP_LEAN = 0.03
 #: A script's tilt on the projection this far from even leans the script read (engine/gamescript.for_prop).
@@ -512,6 +520,60 @@ def log_reads(sconn, result: dict, sport: str, now=None) -> int:
     return n
 
 
+def carry_rows(result: dict, sport: str, now=None) -> list:
+    """Each back's over at the easier number a safer parlay would take (engine/saferlines), before his game:
+    ``[{"row", "book", "line", "odds", "p"}]``, at the main book that pays most for it."""
+    from . import ledger, saferlines
+    from .parlays import book_key
+    now = _clock(now)
+    kick = ledger._kickoff_map(result)
+    best: dict = {}
+    for r in result.get("recommendations") or []:
+        if (not isinstance(r, dict) or r.get("market") != CARRY_MARKET or not r.get("alt_lines") or not r.get("player")
+                or ledger.in_play_reason(r, kick, now=now, strict=True)):
+            continue
+        p = ours(r)
+        quotes = [(float(q["line"]), str(q.get("book") or ""), int(q["over_odds"]))
+                  for q in (r.get("all_lines") or []) + r["alt_lines"]
+                  if isinstance(q, dict) and _num(q.get("line")) is not None and abs(_num(q.get("over_odds")) or 0) >= 100
+                  and _is_main(q.get("book"))]
+        if p is None or not quotes:
+            continue
+        over = str(r.get("side") or "").upper() == "OVER"
+        leg = {"line": r.get("line"), "side": "OVER", "p": p if over else 1.0 - p, "odds": r.get("odds") if over else None}
+        for name in sorted({q[1] for q in quotes}):
+            got = saferlines._easier(leg, book_key(name), quotes)
+            if got and (r["player"] not in best or got["odds"] > best[r["player"]]["odds"]):
+                best[r["player"]] = {"row": r, "book": name, "line": got["line"], "odds": got["odds"], "p": got["p"]}
+    return list(best.values())
+
+
+def log_carries(sconn, result: dict, sport: str, now=None) -> int:
+    """Write one build's easier carries, each back once a slate (his first sighting). Returns rows written."""
+    from . import ledger
+    now = _clock(now)
+    date = str(result.get("date") or "")
+    kick = ledger._kickoff_map(result)
+    stamp = _clock().isoformat(timespec="seconds")
+    n = 0
+    for c in carry_rows(result, sport, now=now) if sport == "nfl" else ():
+        r = c["row"]
+        if sconn.execute("SELECT 1 FROM bets WHERE sport=? AND date=? AND player=? AND category=? LIMIT 1",
+                         (sport, date, r["player"], CARRY_CATEGORY)).fetchone():
+            continue
+        cur = sconn.execute(
+            "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, line, book, odds, "
+            "projection, hit_prob, grade, stake_units, stake_dollars, lead_min, status, category, evidence) "
+            "VALUES (?,?,?,?,?,?,'OVER',?,?,?,?,?,?,?,?,?, 'open', ?, ?)",
+            (ledger.game_day_for(r, date), stamp, sport, date, r["player"], CARRY_MARKET, float(c["line"]), c["book"],
+             int(c["odds"]), r.get("projection"), c["p"], "easier carries", STAKE_UNITS, 0.0,
+             ledger._lead_min(r, kick, now=now), CARRY_CATEGORY, f"main line {r.get('line')}"))
+        ledger._stamp_team(sconn, cur, r)
+        n += cur.rowcount
+    sconn.commit()
+    return n
+
+
 def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
     """Both logs for one build, in their own file. Never raises: a shadow log must not cost a board its journal.
     ``date`` is the slate's label, as the build journals it (the payload's own when not given).
@@ -529,7 +591,8 @@ def journal(result: dict, sport: str, date: str = "", now=None) -> dict:
                    "potd": log_likely_pick(sconn, result, sport, now=now),
                    "alt": log_alts(sconn, result, sport, now=now),
                    "shape": log_shapes(sconn, result, sport, now=now),
-                   "reads": log_reads(sconn, result, sport, now=now)}
+                   "reads": log_reads(sconn, result, sport, now=now),
+                   **({"carries": log_carries(sconn, result, sport, now=now)} if sport == "nfl" else {})}
         finally:
             sconn.close()
         return got
@@ -541,11 +604,12 @@ def say(got: dict) -> str:
     """One line for a build's log, or "" when there is nothing to say."""
     if got.get("error"):
         return f"⚠️  shadow book skipped: {got['error']}"
-    if got.get("gap") or got.get("potd") or got.get("alt") or got.get("shape") or got.get("reads"):
+    if any(got.get(k) for k in ("gap", "potd", "alt", "shape", "reads", "carries")):
         return (f"Shadow book: {got.get('gap', 0)} gap row(s)"
                 + (f", {got['alt']} alt rung(s)" if got.get("alt") else "")
                 + (f", {got['shape']} count-shape row(s)" if got.get("shape") else "")
                 + (f", {got['reads']} pick(s) with their reads" if got.get("reads") else "")
+                + (f", {got['carries']} easier carries" if got.get("carries") else "")
                 + (", the Likely Pick of the Day" if got.get("potd") else "") + " on paper (engine/shadowbook).")
     return ""
 
@@ -605,9 +669,9 @@ def heartbeat(where=None) -> dict | None:
     try:
         out: dict = {}
         for cat, status, n in conn.execute("SELECT category, status, COUNT(*) FROM bets WHERE category IN "
-                                           "(?, ?, ?, ?, ?) GROUP BY category, status",
+                                           "(?, ?, ?, ?, ?, ?) GROUP BY category, status",
                                            (GAP_CATEGORY, POTD_CATEGORY, ALT_CATEGORY, SHAPE_CATEGORY,
-                                            READS_CATEGORY)):
+                                            READS_CATEGORY, CARRY_CATEGORY)):
             out.setdefault(cat, {})[status] = int(n)
         try:
             row = conn.execute("SELECT value FROM config WHERE key=?", (STATE_KEY,)).fetchone()
@@ -700,6 +764,20 @@ def alt_report(sconn) -> list:
     for sport in sorted({str(r["sport"]) for r in rows}):
         out.append(_line(f"  {sport.upper()}", summarize([r for r in rows if r["sport"] == sport])))
     return out
+
+
+def carry_report(sconn) -> list:
+    """The easier carries: how often they landed beside what the price needed and what we said."""
+    from .scoreboard import summarize
+    rows = _settled(sconn, CARRY_CATEGORY)
+    out = ["", "EASIER CARRIES (shadow book, category carryrung): a back's over at the number a safer parlay takes",
+           f"  settled {len(rows)} of the {CARRY_READ_AT} they are read at"]
+    if not rows:
+        return out + ["  nothing settled yet"]
+    said = [float(r["hit_prob"]) for r in rows if r["hit_prob"] is not None]
+    if said:
+        out.append(f"  we said {100 * sum(said) / len(said):.1f} in 100")
+    return out + [_line("  every back", summarize(rows))]
 
 
 def shape_report(sconn) -> list:
@@ -863,7 +941,7 @@ def report(sconn=None, mconn=None) -> list:
     """`homecheck.py shadow`: the gap log, the Likely Pick of the Day beside the Pick of the Day, and the replay."""
     out = []
     if sconn is not None:
-        out += gap_report(sconn) + alt_report(sconn) + shape_report(sconn) + reads_report(sconn) + potd_report(sconn, mconn)
+        out += gap_report(sconn) + alt_report(sconn) + carry_report(sconn) + shape_report(sconn) + reads_report(sconn) + potd_report(sconn, mconn)
     else:
         out += ["", f"SHADOW BOOK: {path()} is not there yet (the boards write it from this push on)"]
     if mconn is not None:

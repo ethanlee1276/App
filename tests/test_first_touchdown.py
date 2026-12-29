@@ -408,7 +408,7 @@ def test_the_feed_asks_for_it_on_the_nfl_and_keeps_it_from_every_anytime_reader(
     assert "player_1st_td" not in O.SCORER_ODDS_TO_MARKET, "the anytime map stays the anytime map"
     assert "player_1st_td" not in O.SPORT_CONFIG["cfb"]["scorers"]
     assert "player_1st_td" in O.UNPROVEN_MARKETS, "rides the drop-and-retry guard"
-    assert OB.EVENT_CREDITS["nfl"] == 26
+    assert OB.EVENT_CREDITS["nfl"] == 27      # the carries ladder since 2026-12-29
     ev = {"bookmakers": [{"key": "draftkings", "markets": [
         {"key": "player_1st_td", "outcomes": [{"name": "Yes", "description": "Aaron Jones", "price": 1600}]},
         {"key": "player_anytime_td", "outcomes": [{"name": "Yes", "description": "Aaron Jones", "price": 110}]}]}]}

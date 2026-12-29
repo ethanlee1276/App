@@ -81,7 +81,7 @@ def test_both_football_requests_buy_it_behind_the_guard_and_the_meters_count_it(
     assert O.NFL_ODDS_TO_MARKET[O.PASS_INT_ODDS_KEY] == PASS_INT
     assert O.CFB_ODDS_TO_MARKET[O.PASS_INT_ODDS_KEY] == PASS_INT
     assert O.PASS_INT_ODDS_KEY in O.UNPROVEN_MARKETS, "dropped and retried if the API refuses it"
-    assert credits_per_event("nfl") == 26      # seventeen with interceptions; twenty-two since 2026-10-10 (the five new markets); twenty-five since 2026-10-12 (three more ladders); twenty-six since 2026-10-31 (first touchdown)
+    assert credits_per_event("nfl") == 27      # seventeen with interceptions; twenty-two since 2026-10-10 (the five new markets); twenty-five since 2026-10-12 (three more ladders); twenty-six since 2026-10-31 (first touchdown), twenty-seven since 2026-12-29 (the carries ladder)
     assert O.PASS_INT_ODDS_KEY in B.PLAYER_MARKETS and B.CREDITS_PER_EVENT == 14
     assert launch.CFB_ODDS_COST == 3 + 12 * 14 and launch.CFB_PLAYER_EVENT_COST == 14   # first touchdown, 10-31
 

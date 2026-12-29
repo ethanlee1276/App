@@ -1611,7 +1611,9 @@ def rungs(row: dict, market: str, fits=None, floor=None,
     probability wins.
     """
     from .odds import devig_two_way, is_sharp_book, takes_main
-    alts = row.get("alt_lines") or []
+    from .sources.oddsapi import WATCHED_LADDERS
+    # A LADDER BOUGHT TO BE READ, NOT PICKED FROM (a back's carries, 29 December 2026): the main line alone.
+    alts = [] if market in WATCHED_LADDERS else row.get("alt_lines") or []
     # NO LADDER IS NOT NO CANDIDATES: the main line's other side is one
     # (see the end of this function) — passing touchdowns have no
     # alternate ladder at any book, and returning here hid their over.
@@ -3010,8 +3012,11 @@ def bigger_lines(prop: dict, pick: dict, fits=None) -> list:
     from .bookvig import pair_overround
     from .odds import american_to_decimal, devig_two_way, expected_value, is_sharp_book, takes_main
     from .potd import MIN_EV
+    from .sources.oddsapi import WATCHED_LADDERS
     side = _side(pick.get("side"))
     market = str(pick.get("market") or prop.get("market") or "")
+    if market in WATCHED_LADDERS:                            # read for the shadow book, never offered (`rungs`)
+        return []
     try:
         base, last = float(pick["line"]), float(pick["model_prob"])
     except (KeyError, TypeError, ValueError):

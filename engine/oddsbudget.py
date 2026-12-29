@@ -115,7 +115,10 @@ CREDITS_PER_EVENT = 8
 #: the NCAA's key (`oddsapi.SPORT_CONFIG["cbb"]`). A college night is 60 to
 #: 150 games; the pull buys only the count `affordable_events` pays for, the
 #: games the books are likeliest to have priced first (`cbbteams.priority`).
-EVENT_CREDITS = {"nfl": 26, "mlb": 11, "nba": 20, "wnba": 13, "nhl": 12, "ufc": 1, "cbb": 13}
+#: The NFL's is twenty-seven since 2026-12-29: the ladder on a back's carries (`oddsapi.NFL_ALT_ODDS_KEYS`). One credit a
+#: game a call: 17 NFL calls in the 24 hours to that morning (the heartbeat's `odds_bill`, 433 credits), so 17 more, and
+#: about 600 in a full month of the plan's NFL money (engine/oddsplan, about 19,000 of the 100,000).
+EVENT_CREDITS = {"nfl": 27, "mlb": 11, "nba": 20, "wnba": 13, "nhl": 12, "ufc": 1, "cbb": 13}
 
 
 #: A GAME PRICED AT WHAT THE FEED BILLS FOR IT (step AER, 25 November 2026). The odds feed bills a game-by-game call
