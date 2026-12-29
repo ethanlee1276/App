@@ -641,12 +641,35 @@ def note(sport) -> str:
 
 # --- on the board's tickets -----------------------------------------------------------------------
 
-#: What two legs that want opposite leads leave to say once the parlay was measured. The rule of thumb's "so a close game
-#: suits this ticket best" stood under "Its best game: a high-scoring one" on 767 of 1,152 made-up NFL parlays, and another
-#: margin was better than a close one on 105 of them.
-PULL_APART_MEASURED = "the scripts pull apart, so no one lead suits every leg"
+#: How much more often a leg must land with one side winning than with the other before it is said to want that result:
+#: twice `SAID`, the least a grid colours, once for each side.
+WANTS = 2 * SAID
 #: A game's lists of parlays (gameparlays.LOCK_KINDS).
 KINDS = ("threes", "twos", "scorers")
+
+
+def apart_words(sport, legs: list, sh: dict) -> str:
+    """Two legs that want opposite results, by the numbers: "Cam Skattebo does best with NYG winning and Jahmyr Gibbs with DET
+    winning, so no one result suits every leg". "" where none do. The rule of thumb it takes the place of on a measured parlay
+    (gameparlays.pulled_apart) says a receiver "needs GB chasing or trading scores"; ten seasons say he does not, and the line
+    above it on the same card said what hurts the parlay most is a low-scoring game (29 December 2026)."""
+    from .gameparlays import _join_names
+    k, want = len(sh["margin"]) // 2, {sh["fav"]: [], sh["dog"]: []}
+    for l in legs or []:
+        got = pick(sport, l, l.get("p"), sh)
+        if not got:
+            continue
+        ahead, behind = (sum(p * w for p, w in zip(got["margin"][a:b], sh["margin"][a:b])) / max(sum(sh["margin"][a:b]), 1e-9)
+                         for a, b in ((0, k), (k, 2 * k)))
+        name = str(l.get("player") or l.get("team") or "")
+        if name and abs(ahead - behind) >= WANTS:
+            want[sh["fav"] if ahead > behind else sh["dog"]].append(name)
+    first, second = sorted(want, key=lambda t: t != sh["dog"])
+    if not (want[first] and want[second]):
+        return ""
+    does = lambda names: "does" if len(names) == 1 else "do"                                     # noqa: E731
+    return (f"{_join_names(want[first])} {does(want[first])} best with {first} winning and {_join_names(want[second])} "
+            f"with {second} winning, so no one result suits every leg")
 
 
 def minutes_of(board: dict | None) -> dict:
@@ -684,13 +707,16 @@ def attach(x: dict | None, sport, board: dict | None) -> int:
                     if sh is None:
                         sh = shares(sport, _game(board, x)) or {}
                         roles = minutes_of(board)
-                    got = ticket(sport, [with_role(l, roles) for l in t.get("legs") or []], t.get("joint"), sh) if sh else None
+                    legs = [with_role(l, roles) for l in t.get("legs") or []]
+                    got = ticket(sport, legs, t.get("joint"), sh) if sh else None
                     p = [round(v, 4) for v in cells(got)] if got else []
                     t["kinds"] = {"p": p, "fav": sh["fav"],
                                   "hurts": hurts_words(p, float(t["joint"]), columns(sport, sh))} if got else {}
-                    if got and t.get("caveats"):
+                    if got:
                         from .gameparlays import PULL_APART
-                        t["caveats"] = [str(c).replace(PULL_APART, PULL_APART_MEASURED) for c in t["caveats"]]
+                        # Scorers from opposite teams land together as often as chance (29,000 pairs): nothing to warn of.
+                        said = apart_words(sport, legs, sh) if kind != "scorers" else ""
+                        t["caveats"] = [said] * bool(said) + [c for c in t.get("caveats") or [] if PULL_APART not in str(c)]
                 except Exception as exc:                     # noqa: BLE001
                     print(f"  ⚠️ a parlay's kinds of game not read ({type(exc).__name__}: {exc})")
                     t["kinds"] = {}

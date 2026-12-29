@@ -128,9 +128,11 @@ def test_three_three_leg_parlays_with_no_conflict():
         # (Pin updated 2026-11-14: his carries want the Giants ahead and
         # Nabers's catches want them chasing. They were never one ticket, and
         # that refused Ethan's own; they may share one now, priced as
-        # unrelated, and the ticket says the scripts pull apart.)
+        # unrelated, and the ticket says the scripts pull apart. Updated
+        # 2026-12-29: ten seasons say a catch does not want his side behind, so
+        # a card with measured kinds of game no longer says these two do.)
         if {("Cam Skattebo", "rush_att"), ("Malik Nabers", "receptions")} <= mk:
-            assert any("scripts pull apart" in c for c in t["caveats"]), t["caveats"]
+            assert t["kinds"]["hurts"] and not any("pull apart" in c or "Nabers does best" in c for c in t["caveats"]), t["caveats"]
             assert t["script"].startswith("a close game"), t["script"]
         assert t["take"] > t["fair"] if t["fair"] > 0 else True
         assert 0 < t["joint"] < 1 and t["script"]

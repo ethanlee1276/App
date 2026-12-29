@@ -559,6 +559,8 @@ def test_a_finished_game_outlines_the_kind_it_was():
 
 
 def test_a_measured_parlay_names_one_best_game_not_two():
+    """And who wants whose win comes from the numbers. A card read "What hurts it most: a low-scoring game" and, four lines
+    down, "Tucker Kraft needs GB chasing or trading scores", which ten seasons say he does not."""
     from engine import gameparlays as GP
     legs = [dict(CARD[1][0], p=.66), dict(_bet("Cam Skattebo", "NYG", "rush_yds", 54.5, "RB"), p=.64), dict(_bet("Jahmyr Gibbs", "DET", "rush_yds", 64.5, "RB"), p=.66)]
     old = "Cam Skattebo needs NYG ahead, and Jahmyr Gibbs needs DET ahead: the scripts pull apart, so a close game suits this ticket best"
@@ -568,7 +570,9 @@ def test_a_measured_parlay_names_one_best_game_not_two():
     assert K.attach(entry, "nfl", {"games": [LIONS]}) == 1
     said = entry["threes"][0]
     assert "Its best game: a high-scoring one" in said["kinds"]["hurts"], said["kinds"]
-    assert said["caveats"] == [old.split(", so ")[0] + ", so no one lead suits every leg", "Both need yards."], said["caveats"]
+    # The passer too: a beaten side's passer goes under more often than over (44 in 100 for one we put at 62).
+    both = "J.J. McCarthy and Cam Skattebo do best with NYG winning and Jahmyr Gibbs with DET winning, so no one result suits every leg"
+    assert said["caveats"] == [both, "Both need yards."], said["caveats"]
     # One posted before it was measured, one nothing is known of, and all of them with the part off, keep their words.
     assert entry["twos"][0]["caveats"][0] == old
     blind = {"home": "DET", "away": "NYG", "threes": [mine()]}
@@ -582,6 +586,34 @@ def test_a_measured_parlay_names_one_best_game_not_two():
         os.environ.pop(K.SWITCH)
         if was is not None:
             os.environ[K.SWITCH] = was
+
+
+def test_only_legs_the_numbers_set_against_each_other_are_said_to_want_opposite_results():
+    from engine import gameparlays as GP
+    sh, cut = K.shares("nfl", LIONS), K.WANTS
+    leg = lambda n, t, m, l, pos, p=.64, side="OVER": dict(_bet(n, t, m, l, pos), p=p, side=side)                 # noqa: E731
+    skat, gibbs = leg("Cam Skattebo", "NYG", "rush_yds", 54.5, "RB"), leg("Jahmyr Gibbs", "DET", "rush_yds", 64.5, "RB")
+    nab, brown = leg("Malik Nabers", "NYG", "receptions", 4.5, "WR"), leg("Amon-Ra St. Brown", "DET", "receptions", 5.5, "WR")
+    # Two catchers from opposite sides: the rule of thumb set them against each other, the numbers do not.
+    assert "chasing or trading scores" in GP.pulled_apart([nab, brown], [GP.script_need(x, LIONS) for x in (nab, brown)])
+    assert K.apart_words("nfl", [nab, brown], sh) == "" == K.apart_words("nfl", [nab, gibbs], sh) == K.apart_words("nfl", [skat], sh)
+    # Two backs do want opposite results; an under wants what its over does not; two on one side are said together.
+    assert K.apart_words("nfl", [gibbs, nab, skat], sh).startswith("Cam Skattebo does best with NYG winning and Jahmyr Gibbs with DET winning, so")
+    tracy, under = leg("Tyrone Tracy Jr.", "NYG", "rush_att", 7.5, "RB"), leg("Jahmyr Gibbs", "DET", "rush_yds", 84.5, "RB", side="UNDER")
+    assert K.apart_words("nfl", [under, skat], sh) == ""
+    assert K.apart_words("nfl", [skat, tracy, gibbs], sh).startswith("Cam Skattebo and Tyrone Tracy Jr. do best with NYG winning and Jahmyr Gibbs with")
+    for one in (skat, gibbs, nab, brown):
+        got, k = K.pick("nfl", one, one["p"], sh)["margin"], 3
+        won = [sum(p * w for p, w in zip(got[a:b], sh["margin"][a:b])) / sum(sh["margin"][a:b]) for a, b in ((0, k), (k, 6))]
+        assert (abs(won[0] - won[1]) >= cut) == (one in (skat, gibbs)), (one["player"], won)
+    # On the board: the old line goes, nothing is put in its place where nothing was measured, scorers are left alone.
+    old = "Malik Nabers needs NYG chasing or trading scores, and Amon-Ra St. Brown needs DET chasing or trading scores: " + GP.PULL_APART
+    td = [leg("Cam Skattebo", "NYG", "anytime_td", .5, "RB", .45), leg("Jahmyr Gibbs", "DET", "anytime_td", .5, "RB", .6)]
+    assert K.apart_words("nfl", td, sh), "each scores more when his side wins"
+    entry = {"home": "DET", "away": "NYG", "twos": [{"legs": [nab, brown], "joint": .41, "caveats": [old]}, {"legs": [nab, brown], "joint": .41}],
+             "scorers": [{"legs": td, "joint": .27, "caveats": ["Both need a score."]}]}
+    assert K.attach(entry, "nfl", {"games": [LIONS]}) == 3
+    assert [t["caveats"] for t in entry["twos"]] == [[], []] and entry["scorers"][0]["caveats"] == ["Both need a score."], entry
 
 
 def test_a_parlays_card_says_it_once_on_every_page():
