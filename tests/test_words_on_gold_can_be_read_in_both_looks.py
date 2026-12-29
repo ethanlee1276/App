@@ -77,6 +77,23 @@ def test_words_on_a_tint_of_their_own_colour_read_in_the_light_look():
     assert "  color: color-mix(in oklab, var(--pos) 80%, var(--text)); background: color-mix(in oklab, var(--pos) 16%" in fan
 
 
+def test_the_calendar_and_the_reports_day_read():
+    """The record calendar's strongest green and red carry white words in the dark look: 3.8 to 4.0 to 1 at half strength,
+    4.5 and over now. "Today so far" on Report Picks read 2.9 in the light look, and the count beside a record tab 3.1."""
+    css = (CSS / "styles.css").read_text(encoding="utf-8")
+    rec, rep = ((CSS / f).read_text(encoding="utf-8") for f in ("record.css", "reportpicks.css"))
+    dark = css[:css.index("\n  --brand-ink: #FFFFFF;") - 3000]
+    tok = lambda n: re.search(rf"\n  {n}: (#[0-9A-Fa-f]{{6}});", dark).group(1)  # noqa: E731
+    for sheet, sel, tone in ((css, ".rc-day.pos.rc-3 {", "--good"), (css, ".rc-day.neg.rc-3 {", "--bad"),
+                             (rec, '.rec-cal .rc-day.neg[data-big="2"] {', "--bad"), (rec, '.rec-cal .rc-day.pos[data-big="2"] {', "--gold")):
+        k = int(re.search(rf"var\({tone}\) (\d+)%", sheet[sheet.index("\n" + sel):][:160]).group(1)) / 100
+        a, b = tok(tone), tok("--panel-3")
+        ground = "#" + "".join(f"{round(int(a[i:i + 2], 16) * k + int(b[i:i + 2], 16) * (1 - k)):02x}" for i in (1, 3, 5))
+        assert _ratio(tok("--text"), ground) >= 4.5, (sel, round(_ratio(tok("--text"), ground), 2))
+    assert "text-transform: uppercase; color: var(--brand); }\n.rpk-slate-h span" in rep
+    assert "font-weight: 600; opacity: .95;" in rec[rec.index("\n.rec-scope-n {"):][:140]
+
+
 def test_a_small_note_is_not_faded_past_reading():
     css = (CSS / "styles.css").read_text(encoding="utf-8")
     assert '.mini[style*="opacity"] { opacity: .9 !important; }' in css
