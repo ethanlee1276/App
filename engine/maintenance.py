@@ -2070,11 +2070,12 @@ def settle_open(log=print, state_path: Path | None = None,
             import os as _os
             from . import gameparlays, modelstate
             if parlays_moved or not _os.path.exists(modelstate.path(gameparlays.LINK_FILE)):
-                was_w = gameparlays.link_weight()
+                was_w = gameparlays.link_weights()
                 lw = gameparlays.fit_link_weight(lconn)
-                if gameparlays.link_weight() != was_w:
-                    log(f"  parlays: a positive link between legs now counts at {gameparlays.link_weight():.0%} "
-                        f"({lw.get('why', '')})")
+                for sport, w in gameparlays.link_weights().items():
+                    if w != was_w.get(sport):
+                        log(f"  parlays: {sport} legs that move together now read {w:.0%} of the link we say "
+                            f"({lw['leagues'][sport].get('why', '')})")
         except Exception as exc:  # noqa: BLE001
             log(f"  ⚠️  parlay link weight not fitted: {exc}")
         # THE LEGS' LEARNED CORRECTION (engine/legfit; Ethan, 2026-11-16:

@@ -12,7 +12,7 @@ What the record said (record.json, 19 November):
     link pushed our number further from the truth (z -3.7 with it, -1.5
     without), so a ticket's chance counts a positive link at the weight the
     record supports, 0 until it shows the linked legs hit together
-    (`link_weight`, fitted nightly);
+    (`link_weight`, fitted nightly: tests/test_the_links_between_legs_learn_from_the_record.py);
   * since the parlays were built from the report's own picks (17 November),
     hockey's three-leg tickets hit 4 of 10 and the NBA's two-leg ones 9 of 11,
     where a prop the report never picked hit 62% as a leg against the picks'
@@ -98,36 +98,6 @@ def test_a_positive_link_does_not_raise_a_tickets_chance_until_the_record_says_s
             f.write("{not json")
         GP._LINK.clear()
         assert GP.link_weight() == GP.LINK_WEIGHT_DEFAULT and GP.LINK_ERROR, GP.LINK_ERROR
-
-
-def _record(rows):
-    c = sqlite3.connect(":memory:")
-    c.row_factory = sqlite3.Row
-    PL.ensure_schema(c)
-    for i, (m, ind, st) in enumerate(rows):
-        c.execute("INSERT INTO parlays (ts, sport, date, legs_key, parlay_type, n_legs, grade, qualified, was_play,"
-                  " notional_units, stake_units, source, status, modeled_joint, independent_joint)"
-                  " VALUES ('2026-11-19T00:00:00','nba','2026-11-18',?,'same_game',3,'A@B',1,0,1,0,'game_three',?,?,?)",
-                  (f"k{i}", st, m, ind))
-    c.commit()
-    return c
-
-
-def test_the_link_weight_is_fitted_on_the_record():
-    with _Models():
-        # Too few linked tickets settled: the default, said why.
-        few = GP.fit_link_weight(_record([(0.34, 0.30, "won")] * 20))
-        assert few["weight"] == GP.LINK_WEIGHT_DEFAULT and not few["fitted"] and "waiting on the record" in few["why"]
-        # 300 linked tickets that hit at the legs' own rate, 30%: the link earned nothing.
-        flat = GP.fit_link_weight(_record([(0.34, 0.30, "won")] * 90 + [(0.34, 0.30, "lost")] * 210))
-        assert flat["fitted"] and flat["raw"] == 0.0 and flat["weight"] == 0.0, flat
-        # 300 that hit at the link's 34%: it earned all of it, shrunk toward the default.
-        full = GP.fit_link_weight(_record([(0.34, 0.30, "won")] * 102 + [(0.34, 0.30, "lost")] * 198))
-        assert full["raw"] == 1.0 and full["weight"] == round(300 / (300 + GP.LINK_PRIOR_N), 3), full
-        GP._LINK.clear()
-        assert GP.link_weight() == full["weight"], "the weight written is the weight read"
-    m = (ROOT / "engine" / "maintenance.py").read_text(encoding="utf-8")
-    assert "gameparlays.fit_link_weight(lconn)" in m, "fitted nightly with the one-club bar"
 
 
 def test_a_prop_the_report_did_not_pick_fills_one_a_ticket_at_55():

@@ -74,6 +74,12 @@ RULES = {
     #: record): the report's card gives its seats by more than chance, and the parlays took them in that order.
     "likeliest": ("QB_LIKELIEST_LEGS", YES, "each parlay built from its game's likeliest legs"),
     "no_argued": ("QB_NO_ARGUED_LEGS", YES, "no leg our own Edge pick bets against, or off the matchup shelf"),
+    #: EACH LEAGUE'S LINKS AS ITS OWN RECORD MEASURED THEM (engine/gameparlays.fit_link_weight, 29 December 2026): a
+    #: passer's yards and his receiver's catches do hit together, and a parlay's chance counts none of it. Played
+    #: forward day by day on 777 games, it changes 109 of 3,457 two- and three-leg parlays: +203.3 units to +208.8
+    #: at the legs' prices (+106.8 to +110.0 to 8 December, +96.6 to +98.7 after), where chance alone moves the total
+    #: by 124. No more money, a truer chance: off until the owner says so.
+    "league_links": ("QB_LEAGUE_LINKS", False, "each league's links between legs count as its own record measured them"),
 }
 
 

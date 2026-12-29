@@ -326,9 +326,13 @@ SIDE_BAR_FILE = "side_bar.json"
 #: A link that pulls the legs apart (opposite scripts) is always counted.
 LINK_FILE = "gameparlays_link.json"
 LINK_WEIGHT_DEFAULT = 0.0
-#: Tickets priced with a positive link the fit waits for, and the prior it
-#: shrinks the measured weight toward LINK_WEIGHT_DEFAULT with.
-LINK_MIN_N, LINK_PRIOR_N = 200, 400
+#: EACH LEAGUE'S OWN, READ OFF THE PAIRS OF LEGS (29 December 2026, `fit_link_weight`). The graded parlays of 16
+#: November to 27 December, how much of the link we say each league's pairs showed: the NFL .47 of it (217 pairs, error
+#: .23: a passer's yards beside his receiver's catches, .50 on 94 pairs), college football .39 (120, .63), hockey .52
+#: (1,038, .41), the NBA none (-.63 on 807, .51), college basketball none (-1.80 on 103, 1.64). A league's weight is
+#: what its pairs showed less one error, once LINK_MIN_PAIRS have settled. On links that are nothing that still lifts
+#: one 16-18 times in 100, by .02 to .05 on average.
+LINK_MIN_PAIRS = 100
 #: TWO TEAMMATES ON ONE TICKET, priced at the same-game floor for catches
 #: and at none for touchdowns. The doctrine's possession-pie number
 #: (parlays.MEASURED, −0.56) is a PARTIAL correlation: two receivers with
@@ -2134,7 +2138,7 @@ def ticket(sport: str, legs: list[dict], game: dict | None, memo: dict | None = 
     from .twoleg import american
     rhos, whys, caveats = {}, [], []
     opposed = False
-    weight = link_weight()
+    weight = link_weight(sport)
     for (i, a), (j, b) in itertools.combinations(enumerate(legs), 2):
         mk = (_leg_id(a), _leg_id(b))
         if memo is not None and mk in memo:
@@ -2369,30 +2373,73 @@ def fit_side_bar(conn, write: bool = True) -> dict:
     return out
 
 
-def fit_link_weight(conn, write: bool = True) -> dict:
-    """The weight a positive link between two legs carries in a ticket's
-    chance, as the record supports it (LINK_FILE): from every graded ticket
-    priced with a positive link (parlayledger.calibration's positive_rho),
-    the share of the link's lift over the unrelated legs that came true,
-    shrunk toward LINK_WEIGHT_DEFAULT by LINK_PRIOR_N and held to 0..1.
-    Written to the models directory for `link_weight`."""
-    import datetime as _dt
+def link_pairs(conn) -> list:
+    """Every pair of legs our links say move together, once each, from every graded game parlay: [(sport, game, what
+    the link adds to both hitting, the two legs' misses from their own chances multiplied, the spread of that if they
+    were unrelated)]. Read off the legs themselves (parlay_legs), so it does not matter whether the ticket's chance
+    counted the link when it was posted; a pair on three tickets is one pair."""
+    from . import parlays as P
     from . import parlayledger as PL
-    pos = (PL.calibration(conn) or {}).get("positive_rho") or {}
-    n, won = int(pos.get("n") or 0), float(pos.get("won") or 0)
-    em, ei = float(pos.get("expected") or 0), float(pos.get("expected_independent") or 0)
-    out = {"fitted_at": _dt.datetime.now().isoformat(timespec="seconds"), "n": n, "won": int(won),
-           "expected": em, "expected_independent": ei}
-    if n < LINK_MIN_N or em <= ei:
-        out.update(weight=LINK_WEIGHT_DEFAULT, fitted=False,
-                   why=f"waiting on the record: {n} ticket(s) priced with a positive link settled, "
-                       f"{LINK_MIN_N} needed")
-    else:
-        raw = min(max((won - ei) / (em - ei), 0.0), 1.0)
-        w = LINK_WEIGHT_DEFAULT + (raw - LINK_WEIGHT_DEFAULT) * n / (n + LINK_PRIOR_N)
-        out.update(weight=round(w, 3), raw=round(raw, 3), fitted=True,
-                   why=f"{n} tickets priced with a positive link hit {int(won)}: the link said "
-                       f"{em:.0f}, the legs alone {ei:.0f}")
+    PL.ensure_schema(conn)
+    kinds = tuple(dict.fromkeys(SOURCES.values()))
+    rows = conn.execute(
+        "SELECT p.id, p.sport, p.date, p.grade, l.player, l.team, l.market, l.side, l.line, l.p_final, l.status "
+        "FROM parlays p JOIN parlay_legs l ON l.parlay_id = p.id "
+        f"WHERE p.source IN ({','.join('?' * len(kinds))}) AND p.status IN ('won', 'lost') "
+        "AND l.status IN ('won', 'lost') AND l.p_final > 0 AND l.p_final < 1 ORDER BY p.id, l.leg_no", kinds).fetchall()
+    tickets: dict = {}
+    for pid, sport, date, grade, player, team, market, side, line, p, status in rows:
+        tickets.setdefault(pid, []).append({
+            "sport": str(sport or "").lower(), "game": (str(sport or "").lower(), str(date), str(grade)),
+            "player": player, "team": team, "market": market, "side": side, "line": line, "p": float(p),
+            "won": status == "won"})
+    seen, out = set(), []
+    for legs in tickets.values():
+        for a, b in itertools.combinations(legs, 2):
+            key = (a["game"], frozenset((x["player"], x["market"], x["side"]) for x in (a, b)))
+            if key in seen:
+                continue
+            seen.add(key)
+            fits, rho, _why, _cav = pair_link(a["sport"], a, b, None)
+            if not fits or rho <= 0:
+                continue
+            pa, pb = a["p"], b["p"]
+            out.append((a["sport"], a["game"], P.joint_two(pa, pb, rho) - pa * pb,
+                        (a["won"] - pa) * (b["won"] - pb), pa * (1 - pa) * pb * (1 - pb)))
+    return out
+
+
+def link_measured(pairs: list) -> dict:
+    """{"n", "measured", "se", "weight", "fitted", "why"}: the share of our links the graded pairs showed (1 is all of
+    it, 0 is legs that have nothing to do with each other), its error by game, and the weight that earns: the share
+    less one error, held to 0..1, nothing under LINK_MIN_PAIRS pairs."""
+    n, info = len(pairs), sum(lift * lift / v for _s, _g, lift, _y, v in pairs)
+    if n < LINK_MIN_PAIRS or info <= 0:
+        return {"n": n, "weight": LINK_WEIGHT_DEFAULT, "fitted": False,
+                "why": f"waiting on the record: {n} linked pair(s) of legs settled, {LINK_MIN_PAIRS} needed"}
+    share = sum(lift * y / v for _s, _g, lift, y, v in pairs) / info
+    off: dict = {}
+    for _s, game, lift, y, v in pairs:
+        off[game] = off.get(game, 0.0) + lift * (y - share * lift) / v
+    se = sum(x * x for x in off.values()) ** 0.5 / info
+    w = min(max(share - se, 0.0), 1.0)
+    return {"n": n, "measured": round(share, 3), "se": round(se, 3), "weight": round(w, 3), "fitted": True,
+            "why": f"{n} linked pairs of legs showed {share:.0%} of the link we say, give or take {se:.0%}"}
+
+
+def fit_link_weight(conn, write: bool = True) -> dict:
+    """The weight a positive link between two legs carries in each league's tickets, as the record supports it
+    (LINK_FILE): {"weight": the default, "leagues": {sport: `link_measured`}}. Written to the models directory for
+    `link_weight`, which counts a league's own only while engine/parlayplan's ``league_links`` is on.
+
+    IT COULD NEVER LEARN BEFORE (29 December 2026): it read the tickets whose posted chance counted a link, and with
+    the weight at 0 no ticket's did, so the last one it saw was built on 19 November. It reads the pairs of legs now
+    (`link_pairs`). And one number stood for every league, when football's links are real and basketball's are not."""
+    import datetime as _dt
+    pairs = link_pairs(conn)
+    out = {"fitted_at": _dt.datetime.now().isoformat(timespec="seconds"), "weight": LINK_WEIGHT_DEFAULT,
+           "n": len(pairs), "leagues": {s: link_measured([x for x in pairs if x[0] == s])
+                                        for s in sorted({x[0] for x in pairs})}}
     if write:
         import json as _json
         import os as _os
@@ -2412,9 +2459,10 @@ _LINK: dict = {}
 LINK_ERROR: str | None = None
 
 
-def link_weight() -> float:
-    """The weight in force (`fit_link_weight`): the record's fit where one
-    is on file, else LINK_WEIGHT_DEFAULT; read once per change of the file.
+def link_weight(sport: str = "") -> float:
+    """The weight in force (`fit_link_weight`): the one on file, else
+    LINK_WEIGHT_DEFAULT; read once per change of the file. A league's own
+    (``sport``) counts only while engine/parlayplan's ``league_links`` is on.
     No file is the ordinary state before the first fit, and quiet; a file
     that cannot be read gives the default too, so it is SAID: printed once a
     process and kept in LINK_ERROR, which the build log shows."""
@@ -2428,11 +2476,18 @@ def link_weight() -> float:
             key = (path, _os.stat(path).st_mtime_ns)
         except FileNotFoundError:
             LINK_ERROR = None
+            _LINK.clear()
             return LINK_WEIGHT_DEFAULT
         if _LINK.get("key") != key:
             with open(path, encoding="utf-8") as f:
                 _LINK.update(key=key, data=_json.load(f))
-        w = float((_LINK.get("data") or {}).get("weight", LINK_WEIGHT_DEFAULT))
+        data = _LINK.get("data") or {}
+        w = float(data.get("weight", LINK_WEIGHT_DEFAULT))
+        own = (data.get("leagues") or {}).get(str(sport or "").lower())
+        if own:
+            from . import parlayplan
+            if parlayplan.on("league_links"):
+                w = float(own.get("weight", w))
         LINK_ERROR = None
         return min(max(w, 0.0), 1.0)
     except Exception as exc:                                 # noqa: BLE001
@@ -2441,6 +2496,12 @@ def link_weight() -> float:
             print(f"  ⚠️ the parlay legs' link weight could not be read ({why}); {LINK_WEIGHT_DEFAULT} is in force")
         LINK_ERROR = why
         return LINK_WEIGHT_DEFAULT
+
+
+def link_weights() -> dict:
+    """{league: the weight its own record earned}, as last fitted, whether or not they are in force."""
+    link_weight()
+    return {s: x.get("weight", LINK_WEIGHT_DEFAULT) for s, x in ((_LINK.get("data") or {}).get("leagues") or {}).items()}
 
 
 _SIDE_BAR: dict = {}
@@ -4530,7 +4591,7 @@ def build(board: dict, sport: str, now=None) -> dict:
                        "side_bar": dict(zip(("edge", "research", "fitted"), side_bar()),
                                          **({"error": SIDE_BAR_ERROR} if SIDE_BAR_ERROR else {})),
                        # The weight a positive link between legs carries (`link_weight`).
-                       "link_weight": dict({"weight": link_weight()}, **({"error": LINK_ERROR} if LINK_ERROR else {})),
+                       "link_weight": dict({"weight": link_weight(sp)}, **({"error": LINK_ERROR} if LINK_ERROR else {})),
                        # The legs' learned correction in force (engine/legfit), each kind.
                        "leg_fit": _leg_fit_census(sp),
                        # The carried picks could not be read (`mark_unlisted`): none was kept off a new ticket.
