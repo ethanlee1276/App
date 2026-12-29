@@ -88,7 +88,8 @@ def test_with_the_first_back_out_the_second_is_the_first():
         return PB.second_backs(s)
     assert named("Out") == {} == named("IR") == named("Doubtful")
     assert named("Out", third=True) == {"SEA": "Third Back"}
-    assert named("Questionable") == {"SEA": "Second Back"} == named("Out", who="Lone Back", team="DET")
+    assert named("Questionable") == {"SEA": "Second Back"}
+    assert named("Out", team="DET") == {"SEA": "Second Back"}, "another club's man of that name"
 
 
 def test_off_nothing_moves_and_on_he_alone():
