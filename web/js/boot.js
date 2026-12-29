@@ -44,6 +44,7 @@ try {
       l.rel = "preload"; l.as = f[0]; l.href = f[1];
       document.head.appendChild(l);
     });
+    window.QB_ROOM_FIRST = 2;      // the sign-up reads no board (2: a guess, which app.js takes back): see THE PAGE'S OWN CODE FIRST below
   }
 } catch (e) {}
 /* An iPhone Home Screen app (Safari's own standalone flag): it wears the
@@ -398,6 +399,13 @@ try {
        load"). A reader in that view opens on the feed (app.js initialView), not on a league's board, so the feed is
        asked for here instead, and its page's code and styles with it (js/simple.js, css/simple.css, which app.js
        would only ask for once it had run). The view is this address's ?mode= or the one the reader keeps. */
+    function soon(name) {
+      [["js/" + name + ".js", "script"], ["css/" + name + ".css", "style"]].forEach(function (f) {
+        var l = document.createElement("link");
+        l.rel = "preload"; l.href = f[0]; l.as = f[1];
+        document.head.appendChild(l);
+      });
+    }
     var mode = (location.search.match(/[?&]mode=([a-z]+)/) || [])[1] || "";
     if (!mode) { try { mode = localStorage.getItem("qb_mode") || ""; } catch (e) {} }
     var hash = String(location.hash || "").replace("#", "");
@@ -406,13 +414,22 @@ try {
       var feed = fetch("/api/board/" + feedName);
       feed.catch(function () {});
       QB_EARLY_BOARD = { name: feedName, ask: feed };
-      [["js/simple.js", "script"], ["css/simple.css", "style"]].forEach(function (f) {
-        var l = document.createElement("link");
-        l.rel = "preload"; l.href = f[0]; l.as = f[1];
-        document.head.appendChild(l);
-      });
+      soon("simple");
       return;
     }
+    /* THE PAGE'S OWN CODE FIRST (29 December 2026). A link to a page with a file of its own (a game, the Record, the
+       crypto page) got that file only once app.js had run, behind a board, the record and two pictures: on a slow
+       phone Zeno's page came 6.5 s in and Fantasy 8.5. The file is asked for with the page. FREE is the pages that read
+       no league's board: theirs is not asked for here, and app.js leaves it until the page has drawn (boardAfterFeed).
+       A name is the page's, a file's where they differ. */
+    var FREE = { zeno: "more", injuries: "more", standings: "more", rosters: "more", alerts: "more", features: "more",
+                 methodology: "more", crypto: "crypto", record: "record", account: "account", fantasy: "fantasy", race: "race" };
+    var ROOM = { game: "detail", prop: "detail", pbp: "detail", team: "more", player: "playerpage", sim: "simgame",
+                 reportpicks: "reportpicks", bestparlays: "bestparlays", potd: "potd", props: "overunder" };
+    var page = hash.split("/")[0];
+    if (window.QB_ROOM_FIRST) return;
+    if (FREE[page]) { window.QB_ROOM_FIRST = 1; return soon(FREE[page]); }
+    if (ROOM[page]) soon(ROOM[page]);
     var light = { nfl: "recommendations_picks.json", mlb: "mlb_recommendations_picks.json", nba: "nba_picks.json",
                   wnba: "wnba_picks.json", cfb: "cfb_picks.json", nhl: "nhl_picks.json",
                   cbb: "cbb_picks.json" };

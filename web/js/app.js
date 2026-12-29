@@ -18298,7 +18298,11 @@ function roomCall(stub, name, js, css, args) {
   return loadRoom(js, css).then((ok) => {
     clearTimeout(timer);
     if (wait) wait.remove();
-    if (ok && window[name] !== stub) return window[name](...args);
+    if (ok && window[name] !== stub) {
+      const drawn = window[name](...args), tell = () => dispatchEvent(new Event("qb:simple-drawn"));
+      if (window.QB_ROOM_FIRST) Promise.resolve(drawn).then(tell, tell);
+      return drawn;
+    }
     if (!ok) roomFailed();
     return null;
   });
@@ -24302,6 +24306,8 @@ function _switchViewNow(name, push, dir) {
   // manual) and the boot measures the underline on its first frame.
   const booting = document.documentElement.classList.contains("booting");
   const leaving = state.view;
+  // A reader who moves on before the first page has drawn does not wait for the board (boardAfterFeed).
+  if (!booting && name !== "signup" && window.QB_ROOM_FIRST) dispatchEvent(new Event("qb:simple-drawn"));
   _viewSwitchAt = Date.now();     // the settle pass leaves the landing to _landScroll (FOLDKEEP1)
   if (leaving && !booting) _scrollMemo[leaving] = window.scrollY;
   // Coming BACK to a detail page keeps where its own Back goes.
@@ -27437,7 +27443,8 @@ initMasthead();
 // sight) was fetched and drawn beside the feed on the same slow box and the same phone. In that view it waits for the
 // feed to draw (js/simple.js says so), for a reader leaving the feed, or a few seconds, whichever comes first.
 renderQuickTools();
-if (state.view === "simple") boardAfterFeed(); else load();
+// A page that reads no board has the wire to itself first, the same way (boot.js, THE PAGE'S OWN CODE FIRST).
+if (state.view === "simple" || window.QB_ROOM_FIRST) boardAfterFeed(); else load();
 // The first screen is drawn: lift the launch shimmer (boot.js `booting`).
 requestAnimationFrame(() => document.documentElement.classList.remove("booting"));
 // While the board is on its way: the date formatter, in a task of its own.
@@ -28129,7 +28136,10 @@ let _liveBoards = {};
 
 async function fetchAllLive() {
   const keep = _liveAll.games.length ? LIVE_READ_MS : LIVE_IDLE_READ_MS;
-  if (Date.now() - _liveAll.at < keep) return _liveAll.games;
+  // The boards are for the Live tab's cards. A game's page asks who is playing, and took seven leagues' boards (260 KB
+  // before its own charts, 29 December 2026): it is told from the scoreboards, and the tab asks again (`bare`).
+  const tab = state.view === "live";
+  if (Date.now() - _liveAll.at < keep && !(tab && _liveAll.bare)) return _liveAll.games;
   // ONE READ FOR EVERY CALLER (29 December 2026): the tab, its strip and its clock asked at once as it opened, and all
   // fourteen files came down twice (520 KB where 260 do).
   return oneAsk("live", async () => {
@@ -28173,7 +28183,8 @@ async function fetchAllLive() {
     // The league on screen has its board already, read again on its own clock (_loadNow): 205 KB not sent twice.
     const shown = () => sport === state.sport && state.data && state.data.games && _boardFor === SPORT_META[sport].api;
     if (shown()) d = state.data;
-    else if (kept && Date.now() - kept.at < LIVE_BOARD_MS) ({ d, board } = kept);
+    else if (kept && (!tab || Date.now() - kept.at < LIVE_BOARD_MS)) ({ d, board } = kept);
+    else if (!tab) d = {};
     /* A SCORE NEVER WAITS FOR THE PRICES (29 December 2026). The seven boards are 260 KB, the seven scoreboards 25:
        on a slow phone the games came 9.6 seconds in, after the bets below them, and pushed those off the screen. The
        tab is drawn LIVE_BOARD_WAIT_MS after its scoreboard answers; a board still on its way brings its odds and
@@ -28260,6 +28271,7 @@ async function fetchAllLive() {
     } catch (e) {}
   }));
   _liveAll = { at: Date.now(), games: out, finals: done };
+  _liveAll.bare = !tab;
   _liveAll.all = all;             // every row, any state: the game page's Watch before kickoff
   if (late.length) Promise.all(late).then(() => { _liveAll.at = 0; if (state.view === "live") whenStill("live", renderLiveBoard); });
   return out;
@@ -31658,7 +31670,10 @@ function buzzOnSettle(rows) {
     a2hsTick();
     pushAskTick();
     const door = acctWallUp();
-    if (!walled && !door) return;
+    if (!walled && !door) {
+      if (window.QB_ROOM_FIRST === 2) dispatchEvent(new Event("qb:simple-drawn"));   // no sign-up after all: the board
+      return;
+    }
     if (walled) {
       document.body.classList.add("walled");
       markLockedNav();

@@ -429,10 +429,11 @@ def test_the_feed_is_asked_for_with_the_page_and_the_board_waits_for_it():
     i = boot.index("THE SIMPLIFIED VIEW'S FEED, ASKED FOR WITH THE PAGE")
     block = boot[i:boot.index("return;", i)]
     assert 'var feedName = "simple_feed.json";' in block and 'QB_EARLY_BOARD = { name: feedName, ask: feed };' in block
-    assert '[["js/simple.js", "script"], ["css/simple.css", "style"]]' in block and 'l.rel = "preload";' in block
+    assert 'soon("simple");' in block and '[["js/" + name + ".js", "script"], ["css/" + name + ".css", "style"]]' in block
+    assert 'l.rel = "preload";' in block
     assert 'localStorage.getItem("qb_mode")' in block and "[?&]mode=" in block
     assert 'if (name === "simple") { loadTopPickOnce(); renderSimple(); }' in app
-    assert 'if (state.view === "simple") boardAfterFeed(); else load();' in app
+    assert 'if (state.view === "simple" || window.QB_ROOM_FIRST) boardAfterFeed(); else load();' in app
     after = app[app.index("function boardAfterFeed() {"):]
     after = after[:after.index("\n}\n")]
     for need in ('addEventListener("qb:simple-drawn", go);', 'addEventListener("hashchange", go);',

@@ -83,6 +83,15 @@ def test_the_board_on_screen_is_not_sent_twice():
     assert got["odds"] == 7, (got, "the card lost the odds the page was holding")
 
 
+def test_a_game_page_asks_the_scoreboards_and_the_tab_then_asks_the_boards():
+    got = _run(_cut("async function fetchAllLive() {"), """
+(async () => { state.view = "game"; const r = await fetchAllLive(); const first = { ...asked };
+  state.view = "live"; await fetchAllLive(); await wait(BOARD_MS + 60); const t = await fetchAllLive();
+  console.log(JSON.stringify({ n: r.length, first, asked, odds: t.every((x) => x.g.odds_grid === 1) })); process.exit(0); })();""")
+    assert got["n"] == 2 and set(got["first"]) == {"data/live_nfl.json", "data/live_nba.json"}, got
+    assert got["asked"]["data/nba.json"] == 1 and got["odds"], (got, "the tab shows the bare rows the game page left")
+
+
 def test_the_standings_are_asked_for_once_and_do_not_hold_the_games():
     got = _run(_cut("async function loadStandings(sport) {"), """
 let _standingsCache = {}; const boardFetch = fetch;
