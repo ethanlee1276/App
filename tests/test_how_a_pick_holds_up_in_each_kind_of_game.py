@@ -527,6 +527,32 @@ def test_a_finished_game_outlines_the_kind_it_was():
     assert [i for i, (a, _) in enumerate(CELL.findall(html)) if "was" in a.split()] == [2, 4] and "Rangers by 2" in html, html[-600:]
 
 
+def test_a_measured_parlay_names_one_best_game_not_two():
+    from engine import gameparlays as GP
+    legs = [dict(CARD[1][0], p=.66), dict(_bet("Cam Skattebo", "NYG", "rush_yds", 54.5, "RB"), p=.64), dict(_bet("Jahmyr Gibbs", "DET", "rush_yds", 64.5, "RB"), p=.66)]
+    old = "Cam Skattebo needs NYG ahead, and Jahmyr Gibbs needs DET ahead: the scripts pull apart, so a close game suits this ticket best"
+    assert GP.pulled_apart(legs, [GP.script_need(l, LIONS) for l in legs]) == old, GP.pulled_apart(legs, [GP.script_need(l, LIONS) for l in legs])
+    mine = lambda **x: dict({"legs": legs, "joint": .3, "caveats": [old, "Both need yards."]}, **x)             # noqa: E731
+    entry = {"home": "DET", "away": "NYG", "threes": [mine()], "twos": [mine(kinds={})]}
+    assert K.attach(entry, "nfl", {"games": [LIONS]}) == 1
+    said = entry["threes"][0]
+    assert "Its best game: a high-scoring one" in said["kinds"]["hurts"], said["kinds"]
+    assert said["caveats"] == [old.split(", so ")[0] + ", so no one lead suits every leg", "Both need yards."], said["caveats"]
+    # One posted before it was measured, one nothing is known of, and all of them with the part off, keep their words.
+    assert entry["twos"][0]["caveats"][0] == old
+    blind = {"home": "DET", "away": "NYG", "threes": [mine()]}
+    assert K.attach(blind, "nfl", {"games": [dict(LIONS, spread=None)]}) == 0 and blind["threes"][0]["caveats"][0] == old
+    was = os.environ.pop(K.SWITCH, None)
+    os.environ[K.SWITCH] = "off"
+    try:
+        off = {"home": "DET", "away": "NYG", "threes": [mine()]}
+        assert K.attach(off, "nfl", {"games": [LIONS]}) == 0 and off["threes"][0]["caveats"][0] == old
+    finally:
+        os.environ.pop(K.SWITCH)
+        if was is not None:
+            os.environ[K.SWITCH] = was
+
+
 def test_a_parlays_card_says_it_once_on_every_page():
     t = {"legs": [dict(CARD[i][0], p=CARD[i][1], why=["He is thrown to."]) for i in (1, 3)], "joint": .449, "independent": .449,
          "script": "a close game", "script_chance": .41, "naive_words": "+110", "naive_dec": 2.1, "take_words": "+150", "fair_words": "+138",

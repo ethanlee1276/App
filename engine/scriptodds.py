@@ -437,6 +437,10 @@ def hurts_words(chances: list, base: float, cols: list) -> str:
 
 # --- on the board's tickets -----------------------------------------------------------------------
 
+#: What two legs that want opposite leads leave to say once the parlay was measured. The rule of thumb's "so a close game
+#: suits this ticket best" stood under "Its best game: a high-scoring one" on 767 of 1,152 made-up NFL parlays, and another
+#: margin was better than a close one on 105 of them.
+PULL_APART_MEASURED = "the scripts pull apart, so no one lead suits every leg"
 #: A game's lists of parlays (gameparlays.LOCK_KINDS).
 KINDS = ("threes", "twos", "scorers")
 
@@ -480,6 +484,9 @@ def attach(x: dict | None, sport, board: dict | None) -> int:
                     p = [round(v, 4) for v in cells(got)] if got else []
                     t["kinds"] = {"p": p, "fav": sh["fav"],
                                   "hurts": hurts_words(p, float(t["joint"]), columns(sport, sh))} if got else {}
+                    if got and t.get("caveats"):
+                        from .gameparlays import PULL_APART
+                        t["caveats"] = [str(c).replace(PULL_APART, PULL_APART_MEASURED) for c in t["caveats"]]
                 except Exception as exc:                     # noqa: BLE001
                     print(f"  ⚠️ a parlay's kinds of game not read ({type(exc).__name__}: {exc})")
                     t["kinds"] = {}
