@@ -614,6 +614,53 @@ def test_check_reads_the_pack_and_fails_without_one_or_with_an_old_one():
             os.environ.pop("QB_BACKUP_MEASURE_MB", None)
 
 
+def test_a_pack_is_whole_or_it_is_refused_and_the_newest_three_are_kept():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("historykeep_t", os.path.join(ROOT, "deploy", "historykeep.py"))
+    HK = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(HK)
+    with Stub() as s:
+        try:
+            _history(s)
+            live, bad = os.path.join(s.tree, "data", "history.db"), os.path.join(s.dir, "bad.jsonl.gz")
+
+            def write(lines):
+                with gzip.open(bad, "wt", encoding="utf-8") as fh:
+                    fh.write("\n".join(lines) + "\n")
+            head = '{"table": "odds_history", "columns": ["sport", "taken_at"], "sql": "CREATE TABLE odds_history (sport, taken_at)"}'
+            # A good gzip whose last line never came, one that says more than it holds, one with nothing in it.
+            for lines in ([head, '["nfl", "t1"]'], [head, '["nfl", "t1"]', '{"end": {"odds_history": 2}}'], ['{"end": {}}']):
+                write(lines)
+                assert HK.check(bad)[0] is False, lines
+            fresh = os.path.join(s.dir, "fresh.db")
+            write([head, '["nfl", "t1"]'])
+            try:
+                HK.restore(bad, fresh)
+                raise AssertionError("half a file was put back")
+            except ValueError:
+                assert not os.path.exists(fresh), "it was opened before it was read through"
+            # Whole, and empty of what the live file holds.
+            write([head, '{"end": {"odds_history": 0}}'])
+            ok, said = HK.check(bad, live)
+            assert not ok and "EMPTY IN THE BACKUP but not live: odds_history" in said, said
+            os.makedirs(s.backups, exist_ok=True)
+            for day in range(1, 6):
+                p = os.path.join(s.backups, f"history-keep-2026010{day}T040000Z.jsonl.gz")
+                open(p, "wb").close()
+                os.utime(p, (day * 1000, day * 1000))
+            got = s.run(remote=s.remote)
+            kept = _packed(s)
+            assert len(kept) == 3 and kept[:2] == ["history-keep-20260104T040000Z.jsonl.gz",
+                                                   "history-keep-20260105T040000Z.jsonl.gz"], (kept, got.stdout)
+        finally:
+            os.environ.pop("QB_BACKUP_MEASURE_MB", None)
+
+
+def test_the_big_one_is_last_so_a_run_cut_short_has_the_rest():
+    src = open(os.path.join(ROOT, "deploy", "backup.sh"), encoding="utf-8").read()
+    assert src.index('DBS+=("data/witness.db")') < src.index('DBS+=("data/${_n}.db")') < src.index('DBS+=("data/history.db")')
+
+
 def test_a_disk_with_no_room_for_the_pack_says_so_and_the_rest_still_runs():
     with Stub() as s:
         try:

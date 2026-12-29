@@ -52,12 +52,13 @@ DEST="${QB_BACKUP_DIR:-$ROOT/backups}"
 KEEP="${QB_BACKUP_KEEP:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DBS=("data/accounts.db" "data/ledger.db" "data/zeno.db")
-if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then DBS+=("data/history.db"); fi
 # The small stores nothing else keeps; not at every deploy, like history.
 FEW=("crowd" "memeledger" "kalshi_trades" "analytics")
 if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then
   DBS+=("data/witness.db"); for _n in "${FEW[@]}"; do DBS+=("data/${_n}.db"); done; unset _n
 fi
+# Last: it takes minutes, and a run cut short has the rest by then.
+if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then DBS+=("data/history.db"); fi
 FILES=("data/cache/line_history.jsonl" "data/cache/odds_budget.json"
        "data/forecast_heads.jsonl" "data/feedstate")
 
