@@ -592,7 +592,7 @@ def room_tickets(tickets, league: str, home: str, away: str, fast_dir=None,
             legs.append({"player": str(leg.get("player") or leg.get("team") or "")[:60],
                          "market": str(leg.get("market") or "")[:24], "side": str(leg.get("side") or "")[:8],
                          "line": _num(leg.get("line")), "current": st.get("current"),
-                         "result": st.get("result"), "state": st.get("state") or ""})
+                         "result": st.get("result"), "state": st.get("state") or "", "note": st.get("note") or ""})
         if legs:
             out.append({"id": str(t.get("id") or "")[:40], "desc": str(t.get("desc") or "")[:160],
                         "legs": legs, "of": len(all_legs)})
@@ -665,6 +665,24 @@ def _mlb_situation(deep, leg: dict, game: dict, live: dict) -> dict:
     return out
 
 
+#: Short names that share fewer than three letters with the long one (`_one_first_name`).
+SHORT_NAMES = {("mike", "michael"), ("jake", "jacob"), ("joe", "joseph"), ("joey", "joseph"), ("jack", "john"),
+               ("jimmy", "james"), ("tom", "thomas"), ("tommy", "thomas"), ("teddy", "theodore"), ("chuck", "charles")}
+
+
+def _one_first_name(a: str, b: str) -> bool:
+    """Whether two first names with one initial can be one man's: an initial alone, one that starts the other ("Nic",
+    "Nicolas"), three letters in common ("Nick", "Nicholas"), or a pair of SHORT_NAMES.
+
+    29 December 2026: a slip's leg on Jalen Williams was read off Jaylin Williams' line on a night he sat out. On that
+    week's rosters 55 pairs of team mates share a surname and an initial (one each in the NBA, the NHL and MLB, 18 in
+    the NFL, 34 in college basketball): all 55 passed for one man, and five do now, none of them the first three
+    leagues'. Of the 451 lines of two NFL rosters where a man goes by another first name than his legal one with the
+    same initial, 422 are still known for his."""
+    lead = os.path.commonprefix([a, b])
+    return len(lead) >= min(3, len(a), len(b)) or (a, b) in SHORT_NAMES or (b, a) in SHORT_NAMES
+
+
 def _player_row(deep, player, ours: bool = False) -> tuple:
     """``(his row of the deep file's box score or None, whether a row there
     might still be his)``, by name as the odds feed writes names
@@ -674,6 +692,8 @@ def _player_row(deep, player, ours: bool = False) -> tuple:
     hockey box, when the roster file that names him in full is missing)
     is matched on the first initial and the surname, and only when exactly
     one player in the box fits: two Smiths with one initial is a guess.
+    Two first names written out have to be able to be one man's
+    (`_one_first_name`).
 
     ``ours``: the name is the box's own spelling of him, so a first name
     the box writes out that is not his is somebody else's (29 December
@@ -699,7 +719,8 @@ def _player_row(deep, player, ours: bool = False) -> tuple:
     fits = []
     for p in rows:
         got = normalize_name(p.get("player") or "").split()
-        if len(got) >= 2 and got[-1] == last and got[0][:1] == first and (not ours or len(got[0]) == 1):
+        if len(got) >= 2 and got[-1] == last and got[0][:1] == first and (
+                len(got[0]) == 1 if ours else _one_first_name(parts[0], got[0])):
             fits.append(p)
     return (fits[0], False) if len(fits) == 1 and not marked else (None, bool(fits))
 
