@@ -117,6 +117,31 @@ def test_the_report_of_its_game_carries_it():
     assert "Lions: do the starters play?" in text and "The Lions have won their division" in text
 
 
+def test_the_report_opens_on_no_man_who_may_be_rested():
+    """Week 18 walked (29 December 2026): "who could have a big day: Christian McCaffrey" stood in the short version of
+    a report that said further down his team had announced its starters would sit."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    import test_the_game_report_reads_like_the_research as T
+    board = T._board()
+    big = "big day: Jahmyr Gibbs, the Lions"
+    assert big in T._text(T._report(board))
+    row = {"chance": 0.8, "announced": False, "said": None, "why": "division", "seed": 1, "open": False, "gap": None,
+           "men": [{"player": "Jahmyr Gibbs", "pos": "RB"}, {"player": "Jared Goff", "pos": "QB"}], "next": []}
+    board["last_game"] = {"DET": row}
+    rep = T._report(board)
+    text = T._text(rep)
+    short = T._text(next(s for s in rep["sections"] if s["key"] == "short"))
+    assert big not in text and "still runs through" not in short, short[:900]
+    assert "may rest Jahmyr Gibbs and Jared Goff: we put the chance at 80%" in short
+    assert text.count("Jahmyr Gibbs may be rested") == 2, "on his matchup and on his card"
+    assert "May be rested" in text
+    # A club that plays on changes nothing, and neither does another man of the same club.
+    board["last_game"] = {"DET": dict(row, chance=0.1)}
+    assert big in T._text(T._report(board))
+    board["last_game"] = {"DET": dict(row, men=[{"player": "Jared Goff", "pos": "QB"}])}
+    assert big in T._text(T._report(board))
+
+
 def test_the_report_says_who_is_in_once():
     sys.path.insert(0, str(ROOT / "tests"))
     import test_the_game_report_reads_like_the_research as T

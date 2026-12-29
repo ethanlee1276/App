@@ -204,6 +204,12 @@ def share(last: dict | None, club: str, player: str) -> float:
     return 1.0
 
 
+def resting(last: dict | None, club: str, player: str) -> bool:
+    """Whether he is a first man of a club in ``last`` (`read`) that may well rest him: said, or `LOW` or likelier."""
+    row = (last or {}).get(str(club or "").upper()) or {}
+    return bool(row) and row["chance"] >= LOW and share(last, club, player) < 1.0
+
+
 # --- the words ------------------------------------------------------------------------------------------------------
 ROLES = {"QB": "quarterback", "RB": "running back", "WR": "receiver", "TE": "tight end"}
 #: What the man behind gets, said: in the 33 games in which a club rested its first men.
@@ -253,3 +259,23 @@ def say(row: dict, name: str) -> list:
     out.append("Our projections and simulations of this game count on the first-choice players for all of it, and we "
                "take no over on them")
     return out
+
+
+def short(row: dict, name: str) -> str:
+    """The same in one sentence, for the report's short version: "" where the first men are expected to play."""
+    men = [m["player"] for m in row.get("men") or []]
+    if row["chance"] < LOW or not men:
+        return ""
+    if row.get("announced"):
+        return (f"{name} have said they will rest first-choice players, with their place in the playoffs won: "
+                f"{_and(men)} may play little or not at all")
+    return (f"{name} have their place in the playoffs won and may rest {_and(men)}: we put the chance at "
+            f"{100 * row['chance']:.0f}%")
+
+
+def card_note(row: dict, player: str) -> str:
+    """What the card of a first man who may be rested opens on."""
+    head = (f"{player}'s team has said it will rest first-choice players" if row.get("announced") else
+            f"{player} may be rested: his team is already in the playoffs, and we put the chance at "
+            f"{100 * (row.get('chance') or 0):.0f}%")
+    return f"{head}. This read only holds if he plays his usual part"

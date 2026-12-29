@@ -2271,7 +2271,9 @@ def sec_matchups(c: Ctx) -> dict | None:
             # (step AHZ; Ethan, on Bears at Lions: Amon-Ra St. Brown's FAVORABLE SPOT card opened on "CHI gives up 234
             # passing yards a game — the 15th-fewest of 32", which reads as no edge): the game's reason first, then
             # the defence's own number as what it is.
-            first = [mixed_line(r)] if r.get("mixed") else []
+            # A MAN HIS TEAM MAY REST (engine/availability.REST): said before his matchup is.
+            first = [r.get("availability_note") or ""] if r.get("availability") == "may_rest" else []
+            first += [mixed_line(r)] if r.get("mixed") else []
             if r.get("spot") and not r.get("mixed") and tone in ("favorable", "unfavorable"):
                 said_why = [w for w in r.get("spot_why") or [] if w]
                 if said_why:
@@ -4215,6 +4217,10 @@ def quiet_team_line(c: Ctx, t: str, reads: list) -> str:
     for a league whose work it cannot say, or a team with no one to name."""
     if str(getattr(c, "sport", "") or "") not in QUIET_TEAM_SPORTS:
         return ""
+    # NOT WHERE ITS STARTERS MAY REST (engine/lastgame): the walk through week 18 read "their offense still runs through
+    # DJ Moore and Ty Johnson (6% of the carries)", the first back being the one who sits.
+    if any(r.get("team") == t and r.get("availability") == "may_rest" for r in getattr(c, "reads", None) or []):
+        return ""
     mine = [r for r in reads or [] if isinstance(r, dict) and r.get("team") == t and r.get("player")
             and r.get("read") not in ("tough", "avoid") and _share_words(r)]
     mine.sort(key=lambda r: -_work_share(r))
@@ -4548,6 +4554,10 @@ def sec_short(c: Ctx, built: dict) -> dict | None:
     s = market_sentence(c)
     if s:
         items.append(s)
+    # A TEAM THAT MAY REST ITS STARTERS IS THE GAME'S FIRST FACT (engine/lastgame), before any man's matchup.
+    from .lastgame import short as _rest_short
+    items += [_sentence(x) for t in c.teams for x in [_rest_short(
+        (c.result.get("last_game") or {}).get(t) or {"chance": 0.0}, f"The {c.name(t)}")] if x]
     edges = _edges(c)
     crossed = []
     if edges:
@@ -6236,7 +6246,11 @@ def sec_verdict(c: Ctx) -> dict | None:
                                 "same": even or rfav == fav, "even": even}
         said = ("an even game" if even else f"{team_np(c, rfav)} {_pct(rp)}"
                 + ("" if rfav == fav else ", the other side from the price"))
-        nums.append(f"Our team ratings alone: {said}. Unproven: {ratings_why(c.sport, c.ratings_kind)}")
+        from .lastgame import short as _rest_short
+        may = [c.name(t) for t in c.teams if _rest_short((c.result.get("last_game") or {}).get(t) or {"chance": 0.0}, "x")]
+        nums.append(f"Our team ratings alone: {said}. "
+                    + (f"They count on the {_join(may)}' starters, who may be rested. " if may else "")
+                    + f"Unproven: {ratings_why(c.sport, c.ratings_kind)}")
     sim = c.g.get("sim") or {}
     if _f(sim.get("p_home_win")) is not None:
         ph_sim = float(sim["p_home_win"])
