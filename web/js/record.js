@@ -5406,7 +5406,7 @@ function recCalMonthHTML(curve, ym, empty, book) {
     const [small, mid] = recCalSteps(book)[0];
     const depth = Math.abs(u) < small ? 1 : Math.abs(u) < mid ? 2 : 3, big = recCalBig(u, book);
     cells.push(`<button type="button" class="rc-day ${toneOf(u) || "flat"} rc-${depth}${
-      date === _recCalDay ? " open" : ""}" data-date="${date}"${big ? ` data-big="${big}"` : ""}
+      date === _recCalDay ? " open" : ""}" data-date="${date}" data-mv-from="rc-day"${big ? ` data-big="${big}"` : ""}
       aria-label="${date}: ${recCalU(u)} units, ${p.w || 0}-${p.l || 0}${big ? `, ${recCalBigWord(u, big).toLowerCase()}` : ""}">${d}<b>${
       recCalU(u)}</b>${big ? `<i class="rc-mark" aria-hidden="true">${REC_CAL_MARK(u, big)}</i>` : ""}</button>`);
   }

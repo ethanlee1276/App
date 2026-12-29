@@ -1,6 +1,6 @@
 /* THE SITE MOVES UNDER YOUR FINGER (29 December 2026; the owner: "Better animations, better graphics, better ways the
    site moves and scrolls"). A room of its own, fetched after the first paint by js/washfade.js, so no first visit
-   waits on it. Two things, and both only ever answer the reader's own tap:
+   waits on it. Three things, and all only ever answer the reader's own tap:
 
    THE MARKER GLIDES. In a strip of tabs the chosen one's fill used to go out in one place and come on in another. It
    now travels: a copy of the fill starts where the old choice stood and comes to rest under the new one, beneath the
@@ -11,9 +11,15 @@
    once, and the Record's chart is drawn from its first day to its last. Never on a live refresh, never while the page
    is being scrolled, and never below the fold: a phone repaints nothing it was not asked for.
 
-   Transform alone, but for a ring's stroke (44 px across) and the chart's own edge. A reader who asked for less motion
-   gets none. */
-const MV_MS = 260, MV_FILL_MS = 620, MV_LINE_MS = 900, MV_OPEN_MS = 2500, MV_WAIT_FRAMES = 30;
+   WHAT A TAP OPENS GROWS OUT OF WHAT WAS TAPPED. On a phone and an iPad a card or a row that opens its page sends one
+   flat plate from its own place out to the edges of the screen, thinning as it goes, and the page is there under it from
+   the first frame. One colour, no picture of either page and no round corner: a phone draws such a plate without keeping
+   a picture of it, and a page-sized picture is what it cannot hold (app.js switchView). A computer has its own change of
+   page. A day of the Record's calendar opens its picks the same way, in its own panel.
+
+   Transform and opacity alone, but for a ring's stroke (44 px across) and the chart's own edge. A reader who asked for
+   less motion gets none. */
+const MV_MS = 260, MV_GROW_MS = 300, MV_FILL_MS = 620, MV_LINE_MS = 900, MV_OPEN_MS = 2500, MV_WAIT_FRAMES = 30;
 const MV_EASE = "cubic-bezier(.3, .75, .2, 1)";
 const MV_CHOSEN = '.active, .on, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"]';
 //: What fills, and how: "x" grows from its left edge, "ring" is a stroke of its own share of 100, "line" is drawn
@@ -22,6 +28,7 @@ const MV_CHOSEN = '.active, .on, [aria-selected="true"], [aria-pressed="true"], 
 const MV_FILLS = [[".bp-ring > circle + circle", "ring"], [".gr-ring > circle + circle", "ring"], [".gr-winner-bar > i", "x"], ["[data-mv-bar] > i", "x"],
                   [".rb-bar > i", "x"], [".mk-prog > i", "x"], [".mk-svbar > i", "x"], [".ffp-mbar > i", "x"], [".cp-bar > i", "x"],
                   ["[data-mv-line] > svg", "line"]];
+const MV_CLEAR = /^(transparent|rgba\([^)]*,\s*0\))$/;          // a colour that paints nothing
 const mvStill = () => document.visibilityState !== "visible"
   || !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -66,7 +73,7 @@ function mvGlide(row, to, from, gone) {
   to.style.setProperty("transition-property", "color", "important");   // its fill as it will be; its words change with the glide
   const cs = getComputedStyle(to);
   const look = { image: cs.backgroundImage, color: cs.backgroundColor, radius: cs.borderRadius, shadow: cs.boxShadow };
-  const bare = look.image === "none" && /^(transparent|rgba\([^)]*,\s*0\))$/.test(look.color);
+  const bare = look.image === "none" && MV_CLEAR.test(look.color);
   const done = () => requestAnimationFrame(() => { to.style.removeProperty("transition-property"); if (!to.getAttribute("style")) to.removeAttribute("style"); });
   if (bare) { done(); return null; }                               // a choice said by its words alone has nothing to send
   const mark = document.createElement("i");
@@ -114,6 +121,52 @@ function mvFollow(s) {
       }
     }
     requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+/* ---- what a tap opens ---- */
+//: The box under the finger: the first thing around it that is a row, a link, a button or a surface of its own and as big
+//: as a card or a row is. A small button is none: what it opens did not come out of it. A day is its own box.
+function mvBox(el) {
+  const day = el.closest("[data-mv-from]");
+  for (let p = day || el; p && p !== document.body && p.tagName !== "MAIN"; p = p.parentElement) {
+    const r = p.getBoundingClientRect();
+    if (r.height > innerHeight * .7) return null;                  // the page's own part, not a thing on it
+    if (!day && (r.width < innerWidth * .4 || r.height < 40)) continue;
+    const cs = getComputedStyle(p);
+    if (day || p.matches("tr, li, a, button, [role='button']") || cs.backgroundImage !== "none" || !MV_CLEAR.test(cs.backgroundColor))
+      return { x: r.left, y: r.top, w: r.width, h: r.height, color: cs.backgroundColor };
+  }
+  return null;
+}
+//: The plate, from that box to the screen's edges; or, in the day's own colour, to those of the panel `into`: beside it,
+//: not in it, for the panel is drawn again when its rows come, and it scrolls with it.
+function mvGrow(box, into) {
+  document.querySelectorAll(".mv-plate").forEach((p) => p.remove());
+  const to = into ? into.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  if (!to.width || !to.height) return;
+  const plate = document.createElement("i");
+  plate.className = into ? "mv-plate in" : "mv-plate";
+  plate.setAttribute("aria-hidden", "true");
+  if (into) Object.assign(plate.style, { left: `${into.offsetLeft}px`, top: `${into.offsetTop}px`, width: `${to.width}px`,
+    height: `${to.height}px`, backgroundColor: box.color });
+  ((into && into.offsetParent) || document.body).appendChild(plate);
+  const run = plate.animate([
+    { transform: `translate(${box.x - to.left}px, ${box.y - to.top}px) scale(${box.w / to.width}, ${box.h / to.height})`, opacity: .9 },
+    { transform: "none", opacity: 0 }], { duration: MV_GROW_MS, easing: MV_EASE });
+  run.onfinish = run.oncancel = () => plate.remove();
+}
+//: After a tap on such a box: its page is open the frame the address names another (a league or a filter is kept behind the
+//: "?", and opens nothing); a day's panel is open once it has a height.
+function mvOpened(tap, box) {
+  const turn = ++_mvTurn, was = location.hash, day = tap.closest("[data-mv-from]");
+  let left = MV_WAIT_FRAMES;
+  const look = () => {
+    if (turn !== _mvTurn) return;
+    const into = day && document.getElementById(day.dataset.mvFrom);
+    if (into ? into.offsetHeight : location.hash !== was) return mvGrow(box, into);
+    if (--left > 0) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
@@ -196,6 +249,14 @@ function mvStart() {
     setTimeout(() => { mine = false; }, 0);
     mvFollow(s);
   };
+  // A box that opens its page, on a screen that is touched; a day of the calendar on any.
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest ? e.target : null;
+    if (mine || !el || !el.closest("main") || mvStill()) return;
+    if (!el.closest("[data-mv-from]") && !matchMedia("(pointer: coarse)").matches) return;
+    const box = mvBox(el);
+    if (box) mvOpened(el, box);
+  }, true);
   document.addEventListener("click", onTap, true);
   document.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") onTap(e); }, true);
   // The reader's own scroll, not the page's: a page opened from half way down is put back at its top by the app.

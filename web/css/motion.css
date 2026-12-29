@@ -2,3 +2,8 @@
 .mv-row { isolation: isolate; }
 .mv-held { position: relative; }
 .mv-mark { position: absolute; z-index: -1; pointer-events: none; transform-origin: 0 0; }
+/* THE PLATE (js/motion.js mvGrow): what a tapped card sends out over the page it opened. Under the top bar and the phone's
+   tab bar, over everything else; one flat colour, so a phone holds no picture for it. */
+.mv-plate { position: fixed; inset: 0; z-index: 35; pointer-events: none; transform-origin: 0 0; opacity: 0;
+  background: var(--panel-3); }
+.mv-plate.in { position: absolute; inset: auto; z-index: 1; }
