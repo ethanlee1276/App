@@ -109,19 +109,23 @@
       escapeHtml(dst ? "D/ST" : p)}</span>`;
   }
 
-  /* Kickoff: the week file's Eastern date and clock as an instant, drawn
+  /* Kickoff: the week file's Eastern date and clock as an instant (kickMs, null without both), drawn
      in the reader's own zone (tzTime) with the weekday. */
-  function kickoff(g) {
+  function kickMs(g) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((g || {}).date || ""));
     const k = /^(\d{1,2}):(\d{2})/.exec(String((g || {}).kickoff || ""));
-    if (!m || !k) return "";
+    if (!m || !k) return null;
     let t = Date.UTC(+m[1], +m[2] - 1, +m[3], +k[1] + 5, +k[2]);           // as if Eastern standard time
     try {
       const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric",
                                                           hourCycle: "h23" }).format(new Date(t)));
       if (h !== +k[1]) t -= 3600e3;                                       // daylight time: an hour earlier
     } catch (e) { /* the standard-time guess stands */ }
-    return typeof tzTime === "function" ? tzTime(t, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+    return t;
+  }
+  function kickoff(g) {
+    const t = kickMs(g);
+    return t != null && typeof tzTime === "function" ? tzTime(t, { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
   }
 
   /* EIGHT WEEKS IN TEN, DRAWN: the floor-to-ceiling span on one scale for
@@ -196,6 +200,127 @@
     </div>`;
   }
 
+  /* A LINEUP ON THE FIELD (2026-12-29; the owner, 28 December: "The site can use better graphics"). The room opened on lines
+     of small print, a search box and a list: the first number was 1,900 px down a phone on a first visit. A fantasy team
+     is nine players in nine places, so it is drawn as one: the receivers, the tight end and the flex on the line, the
+     quarterback behind them, the backs behind that, the kicker and the defense in the corners. The week's best nine by our
+     projections open This week; the reader's own open the league desk's lineup (app.js ffLineupHTML).
+
+     `men`: {slot, pos, player, team, pts, face, sub, door}. A seat nobody fills stays drawn, empty, and says so. */
+  const LINE = ["WR", "TE", "FLEX", "REC_FLEX", "WRRB_FLEX"], BEHIND = ["QB", "SUPER_FLEX"], CORNERS = ["K", "DEF"];
+  const SEAT = { DEF: "D/ST", REC_FLEX: "FLEX", WRRB_FLEX: "FLEX", SUPER_FLEX: "SFLEX" };
+  const POS_WORD = { QB: "quarterback", RB: "running back", WR: "receiver", TE: "tight end", K: "kicker", DEF: "defense" };
+  function shortMan(m) {
+    if (m.pos === "DEF") return nflName(m.team);
+    const w = String(m.player || "").split(" ");
+    return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : w[0];
+  }
+  function manHTML(m, i) {
+    const seat = SEAT[m.slot] || m.slot;
+    if (!m.player) {
+      return `<div class="fff-m none" style="--i:${i}"><span class="fff-face"></span><span class="ffpos">${escapeHtml(seat)}</span>
+        <span class="fff-n">Nobody</span></div>`;
+    }
+    const cls = `ffpos-${m.pos === "DEF" ? "dst" : String(m.pos || "").toLowerCase().replace(/[^a-z]/g, "")}`;
+    const said = `${m.player}, ${POS_WORD[m.pos] || m.pos}, ${Number(m.pts).toFixed(1)} points${m.sub ? `, ${m.sub}` : ""}`;
+    return `<div class="fff-m ${cls}${m.door ? " ffrow-door" : ""}" style="--i:${i}" title="${escapeAttr(said)}"${
+      m.door ? ` data-dossier="${escapeAttr(m.player)}" role="button" tabindex="0" aria-label="${escapeAttr(said)}"` : ""}>
+      <span class="fff-face">${m.pos === "DEF" ? teamMark(m.team, 34, nflMap(), "nfl")
+        : playerAvatar(m.player, m.team, { size: 44, map: nflMap(), headshot: m.face })}</span>
+      <span class="ffpos ${cls}">${escapeHtml(seat)}</span>
+      <span class="fff-n">${escapeHtml(shortMan(m))}</span>
+      <b class="fff-p">${Number(m.pts).toFixed(1)}</b>
+      ${m.sub ? `<span class="fff-s">${escapeHtml(m.sub)}</span>` : ""}</div>`;
+  }
+  /* The rows, front to back. Receivers stand at the two ends of the line with the tight end and the flex between them. */
+  function fieldRows(men) {
+    const of = (slots) => men.filter((m) => slots.includes(m.slot));
+    const wide = of(["WR"]), inside = of(LINE.slice(1));
+    const half = Math.ceil(wide.length / 2);
+    const corners = CORNERS.map((c) => of([c]));
+    const known = [...LINE, ...BEHIND, ...CORNERS, "RB"];
+    return [[...wide.slice(0, half), ...inside, ...wide.slice(half)], of(BEHIND),
+            [...corners[0], ...of(["RB"]), ...corners[1]], men.filter((m) => !known.includes(m.slot))]
+      .filter((r) => r.length);
+  }
+  let _fieldDrawn = false;          // the players walk on once a page load: a filter tap redraws the room
+  function fieldHTML(men, title, sub, sum) {
+    const rows = fieldRows(men);
+    const total = sum ?? men.reduce((a, m) => a + (m.player ? Number(m.pts) || 0 : 0), 0);
+    let i = 0;
+    const html = `<div class="card fff${_fieldDrawn ? "" : " fff-new"}">
+      <div class="fff-h"><span><b>${escapeHtml(title)}</b><span>${escapeHtml(sub)}</span></span>
+        <span class="fff-sum"><b>${Number(total).toFixed(1)}</b><span>points</span></span></div>
+      <div class="fff-field">${rows.map((r) => `<div class="fff-r${r.length > 4 ? " full" : ""}">${
+        r.map((m) => manHTML(m, i++)).join("")}</div>`).join("")}</div></div>`;
+    _fieldDrawn = true;
+    return html;
+  }
+
+  /* THE WEEK'S BEST NINE: our top projections in a standard lineup, from the games that have not kicked off. A player
+     whose game has begun is locked in every league, so he is no help to anyone setting a lineup now. */
+  const NINE = ["WR", "TE", "FLEX", "WR", "QB", "K", "RB", "RB", "DEF"], FLEXES = ["RB", "WR", "TE"];
+  function bestNine(w, now) {
+    const left = ((w || {}).players || []).filter((r) => {
+      const t = kickMs(r.game);
+      return Number(r.expected) > 0 && (t == null || t > now);
+    }).sort((a, b) => Number(b.expected) - Number(a.expected));
+    const used = new Set();
+    const take = (ok) => { const r = left.find((x) => !used.has(x) && ok(x.position)); if (r) used.add(r); return r; };
+    const at = NINE.map((slot) => (slot === "FLEX" ? null : take((p) => p === slot)));
+    at[NINE.indexOf("FLEX")] = take((p) => FLEXES.includes(p));             // the flex last: the best man the rest left
+    return NINE.map((slot, i) => {
+      const r = at[i];
+      return r ? { slot, pos: r.position, player: r.player, team: r.team, pts: r.expected, face: r.headshot,
+                   sub: r.play < 1 ? `${Math.round(r.play * 100)}% to play` : vs(r), door: r.position !== "DEF" }
+        : { slot };
+    });
+  }
+  function bestHTML(w) {
+    const now = Date.now(), nine = bestNine(w, now);
+    if (nine.filter((m) => m.player).length < 5) return "";                 // too few games left to call it a lineup
+    const begun = (w.players || []).some((r) => { const t = kickMs(r.game); return t != null && t <= now; });
+    return fieldHTML(nine, begun ? "The best lineup still to play" : "The best lineup this week",
+                     "our projections, PPR scoring; tap a player for the whole week");
+  }
+
+  /* CHECK BEFORE KICKOFF: the listed players who matter most, worth DOUBT_MIN or more if they play and not kicked off yet.
+     The list below says it too, a chip at a time; a lineup needs it in one place. */
+  const DOUBT_MIN = 8, DOUBTS = 3;
+  function doubtHTML(w) {
+    const now = Date.now();
+    const rows = ((w || {}).players || []).filter((r) => {
+      const t = kickMs(r.game);
+      return r.play > 0 && r.play < 1 && Number(r.ppr) >= DOUBT_MIN && (t == null || t > now);
+    }).sort((a, b) => Number(b.ppr) - Number(a.ppr)).slice(0, DOUBTS);
+    if (!rows.length) return "";
+    const seen = { Full: "practiced in full", Limited: "limited in practice", DNP: "did not practice" };
+    return `<div class="card ffw-doubt"><div class="ffw-doubt-h"><b>Check before kickoff</b>
+      <span>listed players worth the most if they play</span></div>
+      ${rows.map((r) => `<div class="ffr ffrow-door" data-dossier="${escapeAttr(r.player)}" role="button" tabindex="0">
+        <span class="ffr-face">${playerAvatar(r.player, r.team, { size: 40, map: nflMap(), headshot: r.headshot })}</span>
+        <span class="ffr-main"><span class="ffr-name"><b>${escapeHtml(r.player)}</b></span>
+          <span class="ffr-meta">${posBadge(r.position)}<span>${escapeHtml([r.injury, seen[r.practice], kickoff(r.game || {}).replace(/ /g, "\u00a0")]
+            .filter(Boolean).join(" · "))}</span></span></span>
+        <span class="ffr-pts"><b>${Math.round(r.play * 100)}%</b><span>to play</span></span></div>`).join("")}</div>`;
+  }
+
+  /* THE READER'S OWN, off the league desk's starters: the same field. A slot the field has no place for (a league with
+     defensive players) stands in a row of its own at the back. */
+  function lineupField(starters, total) {
+    const men = (starters || []).map((s) => {
+      const row = s.player ? rowFor(s.player, "") || {} : {};
+      const wk = s.week || {};
+      const pos = s.position === "DST" ? "DEF" : s.position;
+      const team = wk.team || row.team || "";
+      return { slot: s.slot === "DST" ? "DEF" : s.slot, pos, player: s.player, team, pts: s.points || 0, face: row.headshot,
+               sub: wk.bye ? "on a bye" : wk.play != null && wk.play < 1 ? `${Math.round(wk.play * 100)}% to play` : vs(wk),
+               door: pos !== "DEF" };
+    });
+    return men.filter((m) => m.player).length < 5 ? ""
+      : fieldHTML(men, "Your lineup on the field", "your league’s own scoring; the reasons are below", total);
+  }
+
   /* The measurement, in the page's words: what the switch from season
      averages bought, and what it does not count. */
   function measuredHTML(m, live) {
@@ -252,13 +377,13 @@
     // how the numbers are built folds under the list, where a reader who
     // wants it looks, rather than standing between the reader and them.
     return `
+      <div class="ffw-top">${bestHTML(w)}<div class="ffw-side">${compareHTML(w)}${doubtHTML(w)}</div></div>
       <div class="section-title">Week ${escapeHtml(String(w.week || ""))} in fantasy points
         <span class="sub">— every player on the NFL board, PPR, at the chance each plays</span></div>
       ${builtLine(w)}
       ${w.locked && w.locked["players[].fields"] ? `<p class="rank-help">${icon("lock", 12)} Members also see each
         player’s stat line, touchdown chance and game script, and the reasons behind the number —
         <a href="#paywall">the plans</a>.</p>` : ""}
-      ${compareHTML(w)}
       <div class="ffr-bar">
         <div class="rec-bf-group ffw-pos" role="group" aria-label="Position">${tabs.map((p) => `
           <button type="button" class="rec-bf${p === want ? " active" : ""}" data-ffwpos="${p}"
@@ -1093,5 +1218,5 @@
   }
 
   window.QBWeek = { room, bind, rowFor, dossier, pickups, basis, seat, current, h2hNote, callNote, todo, todoBind,
-                    season, live: liveHTML, daily, dailyBind, dailyName, pos: posBadge };
+                    season, live: liveHTML, field: lineupField, daily, dailyBind, dailyName, pos: posBadge };
 })();

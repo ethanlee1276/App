@@ -21382,6 +21382,7 @@ function ffLineupHTML(d) {
     <div class="section-title">Your best lineup
       <span class="sub">\u2014 scored under ${escapeHtml(d.league || "your league")}\u2019s
         own settings, not a generic ranking</span></div>
+    ${W?.field?.(starters, L.total) || ""}
     <div class="card">
       <div class="ld-total">${L.total ?? 0} projected points</div>
       ${/* v5: THE BOOK'S ROW, the way a lineup reads in the apps it is

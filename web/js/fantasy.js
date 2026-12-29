@@ -534,26 +534,28 @@ function ffRoomIcons(host) {
   });
 }
 
-/* OPEN ON THE FIRST VISIT, THEN AS THE READER LEFT IT (2026-10-27, the
-   visual pass). Open until closed put the whole card over the room on
-   every visit to anyone who never thought to close it, which on a phone
-   is the whole first screen. The first visit marks it seen; later visits
-   fold it to its one line unless the reader left it open. Decided once a
-   page load, so a data refresh redrawing the room never shuts it under
-   the reader's eyes. */
-let _ff101Now = null;
+/* FOUR PICTURES ON THE FIRST VISIT, THEN ITS ONE LINE, OR OPEN IF THE READER LEFT IT OPEN (2026-12-29). The first visit
+   opened the whole card: 872 px of reading before anything of the week, the whole first screen of a phone and more. The
+   four steps stand as four small pictures now, and a tap opens the rest. A first visit marks it seen. Decided once a page
+   load, so a data refresh redrawing the room never changes it under the reader's eyes. */
+const FF101_STEPS = [["people", "Draft a team"], ["list", "Start a lineup"], ["football", "Real games are points"],
+                     ["trophy", "Beat one team a week"]];
+let _ff101Now = null, _ff101New = false;
 function ff101Open() {
   if (_ff101Now !== null) return _ff101Now;
   try {
     const v = localStorage.getItem(FF101_KEY);
     if (v === null) localStorage.setItem(FF101_KEY, "seen");
-    _ff101Now = v === null || v === "open";
-  } catch (e) { _ff101Now = true; }
+    _ff101New = v === null;
+    _ff101Now = v === "open";
+  } catch (e) { _ff101New = true; _ff101Now = false; }
   return _ff101Now;
 }
 function ff101HTML() {
-  return `<details class="card ff101"${ff101Open() ? " open" : ""}>
-    <summary><span class="ff101-k">New to fantasy?</span> How it works, in a minute</summary>
+  const open = ff101Open();
+  return `<details class="card ff101"${open ? " open" : ""}>
+    <summary><span class="ff101-k">New to fantasy?</span> How it works, in a minute${_ff101New
+      ? `<span class="ff101-peek">${FF101_STEPS.map(([k, v]) => `<span><i>${icon(k, 18)}</i>${v}</span>`).join("")}</span>` : ""}</summary>
     <ol class="ff101-steps">
       <li><span class="ff101-n">1</span><b>Draft a team.</b> You and about ten friends take turns picking real NFL players before the season.</li>
       <li><span class="ff101-n">2</span><b>Start a lineup every week.</b> Usually a quarterback, two running backs, two receivers, a tight end, a

@@ -782,12 +782,23 @@
 }
 
 /* FANTASY 101 (2026-10-27): the game in a minute, at the top of the room. */
-.ff101 { padding: 0; margin-bottom: var(--sp-3); }
-.ff101 > summary { cursor: pointer; list-style: none; padding: var(--sp-3) var(--sp-4); font-weight: 700; color: var(--text); }
+.ff101 { gap: 0; padding: 0; margin-bottom: var(--sp-3); }
+.ff101 > summary { position: relative; cursor: pointer; list-style: none; padding: var(--sp-3) calc(var(--sp-4) + 18px) var(--sp-3) var(--sp-4);
+  font-weight: 700; color: var(--text); }
 .ff101 > summary::-webkit-details-marker { display: none; }
-.ff101 > summary::after { content: "▾"; float: right; color: var(--text-mute); }
+.ff101 > summary::after { content: "▾"; position: absolute; top: var(--sp-3); right: var(--sp-4); color: var(--text-mute); }
 .ff101[open] > summary::after { content: "▴"; }
 .ff101-k { color: var(--brand); margin-right: 6px; }
+/* The first visit's four pictures, one line joining them; the open card has the four steps in full instead. */
+.ff101-peek { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2);
+  margin: var(--sp-3) -18px 2px 0; }
+.ff101-peek::before { content: ""; position: absolute; top: 16px; left: 12.5%; right: 12.5%; height: 2px;
+  background: color-mix(in oklab, var(--brand) 30%, var(--panel)); }
+.ff101-peek > span { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  font-size: var(--fs-xs); font-weight: 600; line-height: var(--lh-tight); color: var(--text-body); }
+.ff101-peek i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--brand);
+  background: color-mix(in oklab, var(--brand) 16%, var(--panel)); }
+.ff101[open] .ff101-peek { display: none; }
 /* The four steps as numbered tiles: four abreast on a wide screen, a list
    on a phone. */
 .ff101-steps { list-style: none; margin: 0; padding: 0 var(--sp-4); display: grid; gap: var(--sp-2);
@@ -814,6 +825,71 @@
 .ff101-terms dt { flex: none; font-weight: 700; color: var(--text); }
 .ff101-terms dd { margin: 0; color: var(--text-dim); }
 
+/* A LINEUP ON THE FIELD (2026-12-29, js/fantasyweek.js fieldHTML): the week's best nine, and the reader's own. The
+   offence goes up the page: the gold line is the line of scrimmage, the yard lines and hash marks are the site's own
+   field's (carrychart.css). Each player wears the position's colour. */
+.ffw-top { display: grid; gap: var(--sp-3); margin: 0 0 var(--sp-3); }
+.ffw-side { display: grid; gap: var(--sp-3); min-width: 0; }
+.ffw-side > .ffc { margin: 0; }
+.ffw-doubt { gap: 0; padding: 0; overflow: hidden; }
+.ffw-doubt-h { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4) 4px; }
+.ffw-doubt-h b { font-size: var(--fs-lg); line-height: var(--lh-tight); color: var(--text); }
+.ffw-doubt-h span { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-mute); }
+#ff-week .ffw-doubt .ffr { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "face main pts"; padding-block: 9px; }
+.ffw-doubt .ffr-pts > b { color: var(--warn); }
+.ffw-doubt .ffr-meta > span:last-child { white-space: normal; line-height: var(--lh-snug); }      /* the kickoff is the point of it: never cut */
+@media (min-width: 1000px) {
+  .ffw-top { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+  .ffw-top > :only-child { grid-column: 1 / -1; }
+}
+.fff { gap: 0; padding: 0; margin: 0; overflow: hidden; }
+#league-desk .fff { margin-bottom: var(--sp-3); }
+.fff-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) 10px; }
+.fff-h > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fff-h b { font-size: var(--fs-lg); line-height: var(--lh-tight); color: var(--text); }
+.fff-h span span { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-mute); }
+.fff-h > .fff-sum { flex: none; align-items: flex-end; gap: 0; }
+.fff-sum b { font-family: var(--font-mono); font-size: var(--fs-2xl); color: var(--brand); }
+.fff-field { --fff-line: color-mix(in oklab, var(--text) 13%, transparent);
+  --fff-hash: repeating-linear-gradient(to bottom, color-mix(in oklab, var(--text) 26%, transparent) 0 1px, transparent 1px 7px);
+  position: relative; display: grid; gap: 14px; padding: 22px 0 14px;
+  background: color-mix(in oklab, var(--good) 13%, var(--panel)); }
+.fff-field::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: var(--brand); opacity: .75; }
+/* Each row draws its own turf: a yard line behind the faces' middle and one in the gap under it, a mown band between,
+   and the hash marks where no name stands. A line across a name is a name nobody can read. */
+.fff-r {
+  --fff-yd: linear-gradient(var(--fff-line), var(--fff-line));
+  --fff-mow: linear-gradient(color-mix(in oklab, var(--text) 3%, transparent), color-mix(in oklab, var(--text) 3%, transparent));
+  position: relative; display: flex; justify-content: space-evenly; gap: 4px; padding: 0 6px;
+  background-image: var(--fff-hash), var(--fff-hash), var(--fff-yd), var(--fff-mow); background-repeat: no-repeat;
+  background-size: 7px 22px, 7px 22px, 100% 1px, 100% 100%; background-position: 25% 26px, 75% 26px, 0 26px, 0 26px; }
+.fff-r + .fff-r::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 1px; background: var(--fff-line); }
+.fff-m { flex: 0 1 96px; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 2px 0; text-align: center;
+  border-radius: var(--radius-sm); }
+.fff-m.ffrow-door { cursor: pointer; }
+@media (hover: hover) { .fff-m.ffrow-door:hover { background: color-mix(in oklab, var(--text) 7%, transparent); } }
+.fff-face { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--panel);
+  outline: 2px solid var(--pos, var(--text-mute)); }
+.fff-m .ffpos { position: relative; margin-top: -7px; background: var(--panel); }
+/* No width and no break of its own: a word longer than its place leans over both edges by a pixel or two, and is never cut. */
+.fff-n { margin-top: 3px; text-wrap: balance;
+  font-size: var(--fs-xs); font-weight: 600; line-height: var(--lh-tight); color: var(--text); }
+.fff-p { font-family: var(--font-mono); font-size: var(--fs-lg); line-height: var(--lh-tight); color: var(--text); }
+.fff-s { display: none; font-size: var(--fs-xs); line-height: var(--lh-tight); color: var(--text-dim); }
+.fff-m.none .fff-face { background: none; outline-style: dashed; }
+.fff-m.none .fff-n { color: var(--text-dim); }
+@media (min-width: 700px) { .fff-field { padding-bottom: 18px; } .fff-m { flex-basis: 128px; } .fff-s { display: block; } }
+/* Five or more abreast (a league with three receivers): closer together, no hash marks between them, smaller names on a
+   phone, and a second line where there is no room for 64 px a player ("Commanders" is 64 there). */
+.fff-r.full { --fff-hash: none; flex-wrap: wrap; gap: 10px 2px; padding: 0 2px; }
+.fff-r.full .fff-m { flex: 1 1 64px; max-width: 128px; }
+@media (max-width: 480px) { .fff-r.full .fff-n { font-size: var(--fs-2xs); } }
+@media (max-width: 350px) { .fff-n { font-size: var(--fs-2xs); } }
+@media (prefers-reduced-motion: no-preference) {
+  .fff-new .fff-m { animation: fff-on .3s var(--ease-out) both; animation-delay: calc(var(--i) * 40ms); }
+  @keyframes fff-on { from { opacity: 0; transform: translateY(12px); } }
+}
+
 /* YOUR WEEK (2026-10-27): the desk's to-do list, at its top. */
 .fft { padding: 0; margin-bottom: var(--sp-3); }
 .fft-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2);
@@ -838,7 +914,7 @@
 .hd-what .ffp-bid { color: var(--brand); font-weight: 600; }
 
 /* START A OR B? (2026-10-27): two to four players side by side, and the call. */
-.ffc { padding: var(--sp-3) var(--sp-4) var(--sp-4); margin: var(--sp-3) 0; }
+.ffc { gap: 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); margin: var(--sp-3) 0; }
 .ffc-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--sp-2); }
 .ffc-head b { font-size: var(--fs-lg); color: var(--text); }
 .ffc-head span { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-mute); }
@@ -1008,9 +1084,9 @@
 .room-card.active .rc-ic { background: color-mix(in oklab, var(--brand-ink) 14%, transparent); color: var(--brand-ink); }
 @media (max-width: 760px) {
   .room-index { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .room-card { align-items: center; justify-content: flex-start; gap: 5px; min-height: 74px; padding: 9px 4px 8px;
+  .room-card { align-items: center; justify-content: flex-start; gap: 4px; min-height: 70px; padding: 7px 4px 6px;
     text-align: center; white-space: normal; }
-  .rc-ic { position: static; width: 30px; height: 30px; margin: 0; }
+  .rc-ic { position: static; width: 27px; height: 27px; margin: 0; }
   .room-card .rc-name { font-size: var(--fs-xs); line-height: var(--lh-tight); }
   .room-card .rc-what { display: none; }
 }
@@ -1038,7 +1114,7 @@
   margin: var(--sp-3) 0 var(--sp-2); }
 .ffr-bar .rec-bf-group { margin: 0; }
 .ffr-scale { font-size: var(--fs-xs); color: var(--text-mute); }
-.ffr-list { padding: 0; overflow: hidden; }
+.ffr-list { padding: 0; gap: 0; overflow: hidden; }       /* a row has its own room; the card's 14 px between rows was on top of it */
 .ffr { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "face main pts" ". range range";
   align-items: center; column-gap: var(--sp-3); row-gap: 6px; padding: 12px var(--sp-4);
   border-bottom: var(--hairline) solid var(--border-soft); }

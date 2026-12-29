@@ -8,9 +8,11 @@ shit works." What these hold (js/fantasy.js ff101HTML):
   - it says the game (draft, a lineup a week, real stats are points, one
     opponent a week), the scoring, the week's rhythm and the words every
     tab uses, and where to start;
-  - it is open on the first visit and then as the reader left it (seen
-    once, it folds to its one line), decided once a page load, in a
-    storage that may be refused.
+  - on a first visit it shows the four steps as pictures, one tap from the
+    rest, and never opens by itself (29 December 2026: opened in full it was
+    872 px, a phone's whole first screen, over every number of the week);
+    then it is as the reader left it, decided once a page load, in a storage
+    that may be refused.
 
     python3 tests/test_fantasy_101.py
 """
@@ -38,16 +40,18 @@ def _const(name):
 def _card(stored, again=False):
     js = f"""
     const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const icon = (name) => `<svg data-i="${{name}}"></svg>`;
     let store = {json.dumps(stored)};
     const localStorage = {{ getItem: (k) => {{ if (store === "throws") throw new Error("denied"); return store; }},
                            setItem: (k, v) => {{ store = v; }} }};
     {_const("FF101_KEY")}
     {_const("FF101_TERMS")}
-    let _ff101Now = null;
+    {_const("FF101_STEPS")}
+    let _ff101Now = null, _ff101New = false;
     {_fn("ff101Open")}
     {_fn("ff101HTML")}
     const first = ff101HTML();
-    {"_ff101Now = null;" if again else ""}
+    {"_ff101Now = null; _ff101New = false;" if again else ""}
     console.log(JSON.stringify({"ff101HTML()" if again else "first"}));"""
     r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
@@ -71,21 +75,29 @@ def test_it_says_the_game_the_points_the_week_and_the_words():
         assert said in text, said
 
 
-def test_open_on_the_first_visit_then_as_the_reader_left_it():
-    assert "<details class=\"card ff101\" open>" in _card(None), "a first visit opens it"
-    assert "<details class=\"card ff101\">" in _card(None, again=True), "seen once, the next visit folds it"
-    assert "<details class=\"card ff101\">" in _card("closed")
-    assert "<details class=\"card ff101\">" in _card("seen")
-    assert "<details class=\"card ff101\" open>" in _card("open"), "left open, it opens open"
-    assert "<details class=\"card ff101\" open>" in _card("throws"), "a refused storage still shows it"
-    assert "let _ff101Now = null;" in FANTASY, "decided once a page load: a redraw never shuts it"
+def test_a_first_visit_sees_four_pictures_then_the_card_is_as_the_reader_left_it():
+    shut, opened = "<details class=\"card ff101\">", "<details class=\"card ff101\" open>"
+    peek = lambda html: re.findall(r'data-i="([a-z]+)"></svg></i>([^<]+)<', html[:html.index("</summary>")])
+    first = _card(None)
+    assert shut in first, "a first visit does not open it: the week is what the page is for"
+    assert [w for _, w in peek(first)] == ["Draft a team", "Start a lineup", "Real games are points", "Beat one team a week"], peek(first)
+    app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    paths = app[app.index("const ICON_PATHS"):app.index("\n};", app.index("const ICON_PATHS"))]
+    for name, _ in peek(first):
+        assert re.search(rf"^\s+{name}:", paths, re.M), (name, "no such icon")
+    for stored in ("closed", "seen"):
+        assert shut in _card(stored) and not peek(_card(stored)), stored
+    assert shut in _card(None, again=True) and not peek(_card(None, again=True)), "seen once, one line"
+    assert opened in _card("open") and not peek(_card("open")), "left open, it opens open"
+    assert shut in _card("throws") and len(peek(_card("throws"))) == 4, "a refused storage still says what it is"
+    assert "let _ff101Now = null, _ff101New = false;" in FANTASY, "decided once a page load: a redraw never shuts it"
     bind = _fn("ff101Bind")
     assert 'localStorage.setItem(FF101_KEY, d.open ? "open" : "closed")' in bind and "catch (e)" in bind
     assert "_ff101Now = d.open;" in bind
 
 
 def test_its_styles_are_the_rooms():
-    for cls in ("ff101", "ff101-k", "ff101-steps", "ff101-n", "ff101-week", "ff101-start", "ff101-words",
+    for cls in ("ff101", "ff101-k", "ff101-peek", "ff101-steps", "ff101-n", "ff101-week", "ff101-start", "ff101-words",
                 "ff101-terms"):
         assert f".{cls}" in CSS, cls
 
