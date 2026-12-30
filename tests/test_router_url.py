@@ -157,7 +157,8 @@ def test_both_routers_call_it():
     boot = src[src.index("function initialView() {"):]
     boot = boot[:boot.index("\n}")]
     assert "urlBackToView()" in boot, "the cold load does not put the URL back"
-    i = src.index('window.addEventListener("hashchange"')
+    # The router's own handler: the one-line one before it only notes where the page stands (5718582a).
+    i = src.index('window.addEventListener("hashchange", () => {\n')
     warm = src[i:src.index("\n  });", i)]
     assert "urlBackToView()" in warm, \
         "an in-app navigation to an unknown hash still leaves the URL wrong"
