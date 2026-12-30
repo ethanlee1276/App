@@ -9,7 +9,11 @@
    A phone set to less movement gets the string, the crown's dress and the sign, and nothing falls.
 
    app.js (holidayLook) asks for this file only on the days named there, after the page is drawn: on every other day of
-   the year it costs nobody anything. ?look=<key> shows any of them on any day (?look=xmas, ?look=july4). */
+   the year it costs nobody anything. ?look=<key> shows any of them on any day (?look=xmas, ?look=july4).
+
+   TO ADD A HOLIDAY: a row in DAYS (its key, its day, how many days before and after it), its look in LOOKS under the
+   same key, any new picture in ART (a square of 24 by 24), and its row in WHEN in the test. The test then prints the
+   list of days app.js should carry (LOOK_DAYS); it ends with 2031, and so do the moon's days below. */
 (function () {
   "use strict";
   const root = document.documentElement;

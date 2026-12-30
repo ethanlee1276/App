@@ -126,6 +126,20 @@ def _expected():
     return out
 
 
+def _runs(want, year):
+    """A year's days with a look as app.js writes them: month and day as one number, a stretch as first-last."""
+    out, day = [], dt.date(year, 1, 1)
+    while day.year == year:
+        if day.isoformat() in want:
+            n = day.month * 100 + day.day
+            if out and out[-1][2] == day - dt.timedelta(1):
+                out[-1][1:] = [n, day]
+            else:
+                out.append([n, n, day])
+        day += dt.timedelta(1)
+    return " ".join(str(a) if a == b else f"{a}-{b}" for a, b, _ in out)
+
+
 def test_every_day_to_2031_wears_the_look_of_its_holiday_and_no_other_day_wears_one():
     got = _look("""
 for (let d = new Date(2026, 11, 30); d < new Date(2032, 0, 1); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
@@ -148,11 +162,12 @@ for (let d = new Date(2026, 11, 30); d < new Date(2032, 0, 1); d = new Date(d.ge
 def test_the_page_asks_for_the_looks_on_those_days_and_on_no_other():
     want, table = _expected(), dict(re.findall(r'^  (20\d\d): "([\d\- ]+)",$', APP[APP.index("const LOOK_DAYS = {"):APP.index("function holidayLook()")], re.M))
     assert sorted(table) == ["2026", "2027", "2028", "2029", "2030", "2031"], sorted(table)
+    right = "\n".join(f'  {y}: "{_runs(want, y)}",' for y in range(2026, 2032))
     day = FIRST
     while day <= LAST:
         n = day.month * 100 + day.day
         named = any(int(w.split("-")[0]) <= n <= int(w.split("-")[-1]) for w in table[str(day.year)].split())
-        assert named == (day.isoformat() in want), (day.isoformat(), named, want.get(day.isoformat()))
+        assert named == (day.isoformat() in want), f"{day}: {want.get(day.isoformat()) or 'no holiday'}. LOOK_DAYS in web/js/app.js should read:\n{right}"
         day += dt.timedelta(1)
     own = APP[APP.index("function holidayLook()"):APP.index("\n}\n", APP.index("function holidayLook()"))]
     assert "!window.QB_STALE" in own, "an old page must not be sent to reload by a decoration"
