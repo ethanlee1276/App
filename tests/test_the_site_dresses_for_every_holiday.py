@@ -212,6 +212,7 @@ for (const [key, , before, after] of Q.DAYS) {
 const say = (y, m, d) => { const x = new Date(y, m - 1, d, 20), k = Q.looksOn(x); return k.map((l) => Q.LOOKS[l.key].say(l.day, x).filter(Boolean).join(" · ")); };
 out.said = [say(2026, 12, 30), say(2027, 1, 1), say(2027, 2, 6), say(2027, 2, 12), say(2028, 2, 12), say(2027, 12, 18), say(2027, 12, 25), say(2031, 12, 16)];
 out.holy = [say(2027, 4, 22), say(2028, 5, 5)];
+out.easter = [say(2027, 3, 26), say(2027, 3, 27), say(2027, 3, 28)]; out.king = decodeURIComponent(Q.stringTile(Q.LOOKS.mlk).base);
 out.left = [Q.left(new Date(2026, 11, 31, 23, 59, 52)), Q.left(new Date(2026, 11, 31, 21, 0, 3)), Q.left(new Date(2026, 11, 31, 23, 17, 0))];
 const eve = Q.signHTML([{ key: "newyear", day: -1 }], new Date(2026, 11, 31, 23, 59, 52)); out.eve = eve;""")
     if got is None:
@@ -222,6 +223,9 @@ const eve = Q.signHTML([{ key: "newyear", day: -1 }], new Date(2026, 11, 31, 23,
                            ["Merry Christmas", "Happy Hanukkah · Tonight is night 2 of 8"], ["9 days to Christmas", "Happy Hanukkah · Tonight is night 8 of 8"]], got["said"]
     # A holy day leads a light one that falls on it.
     assert got["holy"] == [["Happy Passover", "Happy Earth Day"], ["Eid Mubarak · Happy Eid al-Adha", "Happy Cinco de Mayo"]], got["holy"]
+    # Good Friday is not a happy day, and no bead of Martin Luther King Jr. Day is brown.
+    assert got["easter"] == [["Easter is Sunday"], ["Happy Easter weekend"], ["Happy Easter"]], got["easter"]
+    assert "7A4A24" not in got["king"] and got["king"].count("<") > 20
     assert got["left"] == ["0:08", "2:59:57", "43:00"], got["left"]
     # The clock says a new second every second: it is not read out by a screen reader.
     assert 'class="hol-clock" aria-hidden="true">2027 in <b>0:08</b>' in got["eve"], got["eve"][-200:]
@@ -390,7 +394,7 @@ def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
         page.context.close()
         # A phone set to less movement: the string, the hat and the sign, and nothing falls.
         page = visit("2027-12-20T12:00:00", reduced_motion="reduce")
-        _until(page, "!!document.querySelector('.hol-sign')")
+        _until(page, SIGN)
         assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
         assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie').length") == 3
         assert "5 days to Christmas" in page.evaluate("document.querySelector('.hol-sign').innerText")
@@ -556,6 +560,30 @@ def test_the_year_is_counted_on_the_second_and_the_sky_wakes_for_its_last_minute
 
     _in_browser(night)
 
+
+
+def test_the_sign_is_told_to_a_screen_reader_escape_sends_it_off_and_high_contrast_can_read_it():
+    """The status was born with its words, which most screen readers pass over; no key sent it off; and in a system's high
+    contrast colours, which take every gradient away, its words lay bare on the page's own under falling confetti."""
+    watch = ("window.__told = []; new MutationObserver(() => { const n = document.querySelector('.hol-sign'); if (!n) return;"
+             " const s = (n.getAttribute('role') || '') + ':' + (n.innerText ? 'words' : ''); if (__told[__told.length - 1] !== s) __told.push(s); })"
+             ".observe(document, { childList: true, subtree: true })")
+
+    def day(visit):
+        page = visit("2026-12-30T12:00:00", extra=watch)
+        _until(page, SIGN)
+        assert page.evaluate("__told") == ["status:", "status:words"], page.evaluate("__told")
+        assert page.evaluate("document.querySelectorAll('.hol-sign, [aria-hidden=true].hol-string, [aria-hidden=true].hol-lie, [aria-hidden=true].hol-crown').length") == 4
+        page.keyboard.press("Escape")
+        _until(page, "!document.querySelector('.hol-sign')", 1500)
+        page.context.close()
+        page = visit("2026-12-30T12:00:00", forced_colors="active")
+        _until(page, SIGN)
+        bare = page.evaluate("getComputedStyle(document.querySelector('.hol-board')).backgroundColor")
+        assert "rgba" not in bare, f"the sign has no ground of its own: {bare}"
+        assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
+
+    _in_browser(day)
 
 if __name__ == "__main__":
     n = 0
