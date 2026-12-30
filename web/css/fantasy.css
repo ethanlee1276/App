@@ -839,6 +839,8 @@
 #ff-week .ffw-doubt .ffr { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "face main pts"; padding-block: 9px; }
 .ffw-doubt .ffr-pts > b { color: var(--warn); }
 .ffw-doubt .ffr-meta > span:last-child { white-space: normal; line-height: var(--lh-snug); }      /* the kickoff is the point of it: never cut */
+.ffw-rest { margin: 0 0 var(--sp-3); }
+.ffw-rest-on { margin: 0; padding: 4px var(--sp-4) var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-mute); }
 @media (min-width: 1000px) {
   .ffw-top { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
   .ffw-top > :only-child { grid-column: 1 / -1; }

@@ -290,6 +290,27 @@
                      "our projections, PPR scoring; tap a player for the whole week");
   }
 
+  /* WHO MAY BE RESTED (30 December 2026): in the last week a healthy star may sit, because his team is already in the
+     playoffs. Said before anything else, a team a row, likeliest first, until its game starts. */
+  const REST_MEN = 4;
+  function restHTML(w) {
+    const now = Date.now(), players = (w || {}).players || [];
+    const rows = ((w || {}).rest || []).filter((t) => { const k = kickMs(((w || {}).teams || {})[t.team]); return k == null || k > now; });
+    const may = rows.filter((t) => (t.men || []).length), stay = rows.filter((t) => !(t.men || []).length);
+    if (!may.length) return "";
+    const names = (t) => t.men.slice(0, REST_MEN).join(", ") + (t.men.length > REST_MEN ? ` and ${t.men.length - REST_MEN} more` : "");
+    const next = (t) => (players.find((r) => r.team === t.team && /^Backup to/.test(r.status || "")) || {}).player;
+    return `<div class="card ffw-doubt ffw-rest"><div class="ffw-doubt-h"><b>These stars may not play this week</b>
+      <span>Their teams are already in the playoffs and have one game left before them. A player who is rested scores
+        next to nothing, so every number below counts the chance of it.</span></div>
+      ${may.map((t) => `<div class="ffr"><span class="ffr-face">${teamMark(t.team, 40, nflMap(), "nfl")}</span>
+        <span class="ffr-main"><span class="ffr-name"><b>${escapeHtml(nflName(t.team))}</b></span>
+          <span class="ffr-meta"><span>${escapeHtml(names(t))}${next(t) ? `. ${escapeHtml(next(t))} would play quarterback` : ""}</span></span></span>
+        <span class="ffr-pts"><b>${Math.round(t.chance * 100)}%</b><span>${t.said ? "said to rest" : "to rest them"}</span></span></div>`).join("")}
+      ${stay.length ? `<p class="ffw-rest-on">Already in too, but we expect their starters to play: ${
+        escapeHtml(stay.map((t) => nflName(t.team)).join(", "))}.</p>` : ""}</div>`;
+  }
+
   /* CHECK BEFORE KICKOFF: the listed players who matter most, worth DOUBT_MIN or more if they play and not kicked off yet.
      The list below says it too, a chip at a time; a lineup needs it in one place. */
   const DOUBT_MIN = 8, DOUBTS = 3;
@@ -297,7 +318,7 @@
     const now = Date.now();
     const rows = ((w || {}).players || []).filter((r) => {
       const t = kickMs(r.game);
-      return r.play > 0 && r.play < 1 && !/^Backup to/.test(r.status || "")          // his backup is not hurt (fantasyqb)
+      return r.play > 0 && r.play < 1 && !r.rest && !/^Backup to/.test(r.status || "")          // neither is hurt (restHTML, fantasyqb)
         && Number(r.ppr) >= DOUBT_MIN && (t == null || t > now);
     }).sort((a, b) => Number(b.ppr) - Number(a.ppr)).slice(0, DOUBTS);
     if (!rows.length) return "";
@@ -384,7 +405,7 @@
     // The byes are on the room's own first line (fantasy.js ffStripHTML);
     // how the numbers are built folds under the list, where a reader who
     // wants it looks, rather than standing between the reader and them.
-    return `
+    return `${restHTML(w)}
       <div class="ffw-top">${bestHTML(w)}<div class="ffw-side">${compareHTML(w)}${doubtHTML(w)}</div></div>
       <div class="section-title">Week ${escapeHtml(String(w.week || ""))} in fantasy points
         <span class="sub">— every player on the NFL board, PPR, at the chance each plays</span></div>

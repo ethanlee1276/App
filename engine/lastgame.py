@@ -48,6 +48,15 @@ HALF_LIFE, LEAN = 4.0, 0.6
 MEN = {"QB": 0.12, "RB": 0.08, "WR": 0.31, "TE": 0.25}
 #: What the men behind them got in those games: throws and yards, carries and yards, targets and yards.
 AFTER = {"QB2": (20.4, 127.0), "RB2": (7.4, 33.0), "RB3": (5.5, 28.0), "WR4": (3.2, 17.0), "WR5": (3.3, 21.0)}
+#: WHAT HIS FANTASY WEEK IS WORTH if his club rests its first men, against his usual one (30 December 2026; every club
+#: already in before its last game, 2015 to 2025, by `chance`). The first man of a position scored next to nothing (0.00
+#: to 0.01, whichever season is left out), though he gets a few throws or targets (`MEN`): a man who leaves after a
+#: drive scores no touchdown. The second back, receiver and tight end got 0.36 of a usual week; the third man loses
+#: nothing. Fitted on the seasons before 2025 and judged on it, the typical miss a man where the chance was 10% or more:
+#: 14 first men 12.2 points off the usual week, 6.8 off `MEN`, 5.9 off this; 12 second men 5.5, then 5.0. Each season
+#: held out in turn, at 25% or more: first men 0.6 better than `MEN` (standard error 0.2; 0.65 in 2015-20 and 0.54 since),
+#: second men 0.9 better than no mark-down (0.25; 0.4 and 1.6).
+WORTH = {"men": 0.0, "second": 0.36}
 #: Below this a club is said to be playing on as usual (4 of 69 rested where the chance read under it).
 LOW, HIGH = 0.25, 0.60
 
@@ -141,15 +150,18 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
     page's proofs (`stakes.raced`). Each: ``chance``, ``announced``, ``why`` it is in, ``seed`` where that is settled,
     ``said`` {word, title, source} where a headline in ``news`` settles it (engine/restnews; ``listed`` the men on the
     injury report, whose absence is no rest), ``open`` while the week off is still there to win, ``gap`` points short of
-    its earlier lines, ``men`` [{player, pos}] and ``next`` [{player, role, volume, yards}] in order of the ball they
-    got in such games."""
+    its earlier lines, ``men`` [{player, pos}], ``second`` the back, receiver and tight end next behind them, and
+    ``next`` [{player, role, volume, yards}] in order of the ball they got in such games."""
     from . import stakes
+    from .restwatch import LAST_WEEK
     final = (picture or {}).get("final_week") or {}
-    if not final:
+    # (on the Monday that ends week 17 most clubs have one game left too, and the board is still last Sunday's)
+    if not final or int(picture["week"]) < LAST_WEEK:
         return {}
     season, week = int(picture["season"]), int(picture["week"])
     rated = ratings(_lines(conn, season), week)
     rooms = stakes.order(conn, season, final, out)
+    regulars = stakes.order(conn, season, final, out, stakes.MIN_GAMES)
     second, gone = second_passer(depth_rows, week) if depth_rows else {}, {stakes._name(n) for n in out}
     hurt = {stakes._name(n) for n in listed} | gone
     heard = {}
@@ -180,9 +192,12 @@ def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=
             behind += [{"player": name, "role": f"{pos}{n}", "volume": AFTER[f"{pos}{n}"][0], "yards": AFTER[f"{pos}{n}"][1]}
                        for n, (name, _k) in enumerate(rest, first) if f"{pos}{n}" in AFTER]
         slot = ("QB", "RB", "WR", "TE")
+        two = [{"player": rows[1][1], "pos": pos} for pos, rows in (regulars.get(club) or {}).items()
+               if pos != "QB" and len(rows) > 1 and rows[0][2] in f["men"]]
         got[club] = {"chance": round(p, 3), "announced": announced, "said": told or None,
                      "why": f["why"], "seed": seed, "open": still, "known": bool(proved), "gap": None if gap is None else round(gap, 1),
                      "men": sorted(men, key=lambda m: slot.index(m["pos"])),
+                     "second": sorted(two, key=lambda m: slot.index(m["pos"])),
                      "next": sorted(behind, key=lambda m: slot.index(m["role"][:2]))}
     return got
 
@@ -202,6 +217,17 @@ def share(last: dict | None, club: str, player: str) -> float:
     for m in row.get("men") or []:
         if stakes._name(m["player"]) == who:
             return round(1.0 - row["chance"] * (1.0 - MEN[m["pos"]]), 4)
+    return 1.0
+
+
+def worth(last: dict | None, club: str, player: str) -> float:
+    """What part of his usual fantasy points to count on (`WORTH`): 1.0 for everyone a rest does not touch."""
+    from . import stakes
+    row = (last or {}).get(str(club or "").upper()) or {}
+    who = stakes._name(player)
+    for part, left in WORTH.items():
+        if any(stakes._name(m["player"]) == who for m in row.get(part) or []):
+            return round(1.0 - row["chance"] * (1.0 - left), 4)
     return 1.0
 
 
