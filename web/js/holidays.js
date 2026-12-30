@@ -268,7 +268,7 @@
     window.addEventListener("resize", size, { passive: true }); document.addEventListener("visibilitychange", heed);
     TOUCHES.forEach((e) => window.addEventListener(e, touch, { passive: true })); HEEDS.forEach((e) => window.addEventListener(e, heed));
     document.body.appendChild(cv); heed();
-    return { stop, midnight: () => { touch(); say({ midnight: 1 }); },
+    return { stop, wake: touch, midnight: () => { touch(); say({ midnight: 1 }); },
       look: () => new Promise((ok) => { if (!over) return ok(tell ? tell({ look: 1 }) : null); over.onmessage = (e) => ok(e.data); say({ look: 1 }); }) };
   }
 
@@ -376,7 +376,7 @@
     if (s <= 3600 && s > 60 && !tag) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
     if (tag) { tag.hidden = wall(); if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
     // Whoever opens the page in it, or comes back to it, has the count too, and the day's own sign does not take its place.
-    if (s <= 60 && !worn.last && !unread()) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); }
+    if (s <= 60 && !worn.last && !unread()) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); if (worn.sky) worn.sky.wake(); }
     const clock = document.querySelector(".hol-sign .hol-clock b");
     if (clock) clock.textContent = left(now);
   }
@@ -425,7 +425,11 @@
       read = day; try { shelf().setItem(SEEN, day); } catch (e) { /* the same */ }
     };
     if (midnight) greet(); else if (read !== day && (named || seen !== day)) worn.hello = setTimeout(greet, 900);
-    if (eve) { worn.clock = setInterval(asked ? () => { const b = document.querySelector(".hol-sign .hol-clock b"); if (b) b.textContent = left(new Date()); } : countdown, 1000); if (!asked) countdown(); }
+    if (eve) {                                         // as the second turns: a beat of its own skipped one now and then, and was up to a second late for midnight
+      const mine = worn, count = asked ? () => { const b = document.querySelector(".hol-sign .hol-clock b"); if (b) b.textContent = left(new Date()); } : countdown;
+      const beat = () => { count(); if (worn === mine) mine.clock = setTimeout(beat, 1015 - Date.now() % 1000); };
+      beat();
+    }
     return worn;
   }
   const FOLD_AT = 90;                                  // pixels read down: the string folds away, back at the top it hangs again

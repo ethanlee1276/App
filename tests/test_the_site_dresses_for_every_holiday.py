@@ -520,6 +520,27 @@ def test_the_last_hours_clock_lies_over_nothing_that_is_read_or_tapped():
     _in_browser(night)
 
 
+def test_the_year_is_counted_on_the_second_and_the_sky_wakes_for_its_last_minute():
+    """The count had a beat of its own, begun when the page was opened: midnight rang up to a second late, and a beat that
+    fell on the second's edge showed one number twice and left the next out. And whoever watched the count without
+    touching the phone (two minutes: the sky rests) watched it under an empty sky."""
+    def night(visit):
+        page = visit("2026-12-31T23:50:00")
+        _until(page, "/2027 in/.test((document.querySelector('.hol-tag') || {}).textContent || '')")
+        # From the beat the page has, to the worst place on the second: .95 past it.
+        page.evaluate("""() => { window.said = []; const see = (e, f) => { const o = new MutationObserver(() => f(o)); o.observe(e, { childList: true, subtree: true, characterData: true }); };
+          see(document.querySelector(".hol-tag"), (o) => { o.disconnect(); __go("2026-12-31T23:59:52.950"); see(document.body, () => { const c = document.querySelector(".hol-sign .hol-clock b"), t = c && c.textContent; if (t && said[said.length - 1] !== t) said.push(t); }); });
+          window.rung = new Promise((ok) => { const t = setInterval(() => { if (QBHoliday.worn().looks[0].day === 0) { clearInterval(t); ok(new Date() - new Date(2027, 0, 1)); } }, 5); }); }""")
+        page.wait_for_timeout(2500)
+        sky = page.evaluate("QBHoliday.worn().sky.look()")
+        assert sky["going"] and sky["quiet"] > .5, f"an empty sky over the last minute: {sky}"
+        late = page.evaluate("rung")
+        assert 0 <= late < 400, f"midnight rang {late} ms late"
+        assert page.evaluate("said.slice(-5).join()") == "0:05,0:04,0:03,0:02,0:01", page.evaluate("said.join()")
+
+    _in_browser(night)
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in sorted(globals().items()):
