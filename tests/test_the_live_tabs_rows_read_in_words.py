@@ -264,7 +264,7 @@ def test_a_hockey_cards_rows_are_said_as_the_game_page_says_them():
         {"html": "<b>Mathieu Olivier</b> misses (wrist, wide right)"},
         {"html": "<b>Dante Fabbro</b> hits <b>Amadeus Lombardi</b>"},
         {"html": "<b>Dante Fabbro</b> gives the puck away"},
-        {"html": "Delaying game puck over glass, 2 min on <b>Dante Fabbro</b>"},
+        {"html": "Delay of game (puck over the glass), 2 min on <b>Dante Fabbro</b>"},
         {"html": "<b>Connor Brown</b> scores (snap), from <b>Dougie Hamilton</b> and <b>Jonas Siegenthaler</b>"},
     ], got["says"]
     html = got["html"]
@@ -275,6 +275,10 @@ def test_a_hockey_cards_rows_are_said_as_the_game_page_says_them():
     assert '<span class="lb-pscore">1–2</span>' in html
     assert '<span class="lb-inn">P2 1:20</span>' in html, "the clock the header counts down, as the game page's rows"
     assert got["none"] is None, "a card the league's feed has not reached keeps ESPN's rows"
+    pens = [{**next(e for e in EVENTS if e["kind"] == "penalty"), "penalty": code} for code in
+            ("tripping", "high-sticking", "delaying-game", "delaying-game-bench-face-off-violation", "")]
+    calls = _rink(f"""const w = R.cardRows({{ home: "NJD", away: "CBJ", rink_plays: {json.dumps(pens)} }}); return w.rows.map((r) => w.say(r).html);""")
+    assert [c.split(", 2 min")[0] for c in calls] == ["Tripping", "High sticking", "Delay of game", "Delay of game (bench faceoff violation)", "Penalty"], calls
 
 
 def test_a_baseball_cards_at_bats_are_said_as_the_game_page_says_them():
