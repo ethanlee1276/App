@@ -157,7 +157,7 @@ def test_the_schedules_own_feed_id_is_the_game_itself():
                 raise AssertionError("another game's page was handed out")
             except DataUnavailable:
                 pass
-            assert [d for d, _ in days] == ["20261026"]
+            assert [d for d, _ in days] == ["20261026"] * 2, "that day only, at each of ESPN's two doors"
             # An id that is not the feed's (football's AWAY@HOME) is never asked for.
             asked.clear()
             fetch, days = _boards({"20261026": [_event("401", _team("DAL", "6", "Dallas Cowboys"),
