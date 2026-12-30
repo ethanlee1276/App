@@ -252,7 +252,7 @@ def startsit_card(out: dict) -> dict | None:
         return None
     rows = [{"player": p.get("player"), "team": p.get("team"), "position": p.get("position"),
              "opponent": p.get("opponent"), "points": p.get("projected_points"),
-             "injury": p.get("injury")} for p in players[:4] if isinstance(p, dict)]
+             "injury": p.get("injury") or p.get("status")} for p in players[:4] if isinstance(p, dict)]
     card = {"kind": "startsit", "scoring": out.get("scoring"), "players": rows}
     call = (out.get("compare") or {}).get("call") if isinstance(out.get("compare"), dict) else None
     if isinstance(call, dict) and call.get("start"):

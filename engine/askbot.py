@@ -3946,7 +3946,11 @@ def _fantasy_week_entry(row: dict, key: str) -> dict:
         entry["chance_to_play"] = round(play, 2)
         entry["chance_from"] = row.get("play_source") or ""
     if row.get("status"):
-        entry["injury"] = row["status"] + (f", {row['practice']} in practice" if row.get("practice") else "")
+        # A healthy backup, and a star who may be rested in week 18, have a status and no injury: under "injury" Ask was
+        # told both were hurt (30 December 2026).
+        well = row["status"].startswith("Backup to ") or row["status"] in ("May be rested", "Likely to be rested")
+        entry["status" if well else "injury"] = row["status"] + (
+            f", {row['practice']} in practice" if row.get("practice") else "")
     if row.get("range"):
         entry["eight_in_ten_weeks_ppr"] = row["range"]
     m = row.get("matchup") or {}
