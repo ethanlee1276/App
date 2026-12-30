@@ -410,7 +410,14 @@ def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
         assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie, canvas.hol-sky').length") == 4
         page.locator(".hol-board").tap()
         _until(page, "!document.querySelector('.hol-sign')", 3000)
-        page.evaluate("document.body.style.minHeight = '4000px'; window.scrollTo(0, 600)")
+        # It goes with the page, fading (the owner, 30 December 2026: "this light thing should move with the page and then fade away").
+        page.evaluate("document.body.style.minHeight = '4000px'")
+        at = "(() => { const n = document.querySelector('.hol-string'); return [Math.round(n.getBoundingClientRect().top), Number(n.style.opacity)]; })()"
+        top = page.evaluate(at)
+        page.evaluate("window.scrollTo(0, 24)")
+        _until(page, "document.querySelector('.hol-string').style.opacity === '0.5'", 3000)
+        assert top[1] == 1 and page.evaluate(at) == [top[0] - 24, .5], (top, page.evaluate(at))
+        page.evaluate("window.scrollTo(0, 600)")
         _until(page, "document.querySelector('.hol-string').classList.contains('up')", 3000)
         page.context.close()
         # A phone set to less movement: the string, the hat and the sign, and nothing falls.

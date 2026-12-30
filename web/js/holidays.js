@@ -322,13 +322,20 @@
   let worn = null, read = "", skied = "";
   const el = (cls, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; };
   const wall = () => !!document.querySelector(".on-wall");   // on <html> it is boot.js's guess, until the server has answered
+  const FADE = 48;                                     // pixels read down: the string has gone up with the page and faded away
+  const fade = (n) => {
+    if (!n) return;
+    const y = Math.max(0, window.scrollY);
+    n.style.opacity = y >= FADE ? "0" : String(1 - y / FADE);
+    n.classList.toggle("up", y >= FADE);
+  };
   /* Where the top bar ends (the sign-up page has none: the string hangs from the edge), and how high the phone's
      bottom bar stands. With no bar at the foot (a phone on its side, a field being typed in) nothing lies there;
      a computer has its last line. */
   const place = () => {
     if (!worn) return;
     const bar = document.querySelector(".topbar"), r = bar && bar.getBoundingClientRect();
-    root.style.setProperty("--hol-top", `${r && r.height ? Math.max(9, Math.round(r.bottom)) : 9}px`);
+    root.style.setProperty("--hol-top", `${r && r.height ? Math.max(9, Math.round(r.bottom + Math.min(0, window.scrollY))) : 9}px`);
     const tabs = document.getElementById("tabbar"), b = tabs && tabs.getBoundingClientRect(), pile = document.querySelector(".hol-lie");
     if (!pile) return;
     const under = b && b.width > root.clientWidth * .6 && b.height, desk = !under && root.clientWidth > 900 && matchMedia("(hover: hover)").matches;
@@ -414,7 +421,7 @@
     root.setAttribute("data-look", looks[0].key);
     const add = (cls, html, style) => { const n = el(cls, html); n.setAttribute("aria-hidden", "true"); Object.assign(n.style, style); document.body.appendChild(n); nodes.push(n); return n; };
     const line = add("hol-string", tile.glows.map((g) => `<i style="background-image:url('${g}')"></i>`).join(""), { backgroundImage: `url("${tile.base}")` });
-    line.classList.toggle("up", window.scrollY > FOLD_AT);
+    fade(line);
     line.addEventListener("animationend", () => line.classList.remove("tw"));
     if (lead.lie) add("hol-lie", "", { backgroundImage: `url("${lieTile(lead)}")` });
     const home = document.getElementById("brand-home"), mark = document.getElementById("brand-logo"), [a, c, x, y, s, r] = lead.crown;
@@ -448,7 +455,6 @@
     }
     return worn;
   }
-  const FOLD_AT = 90;                                  // pixels read down: the string folds away, back at the top it hangs again
   window.QBHoliday = { DAYS, looksOn, ART, LOOKS, svg, uri, stringTile, lieTile, sparks, signHTML, left, sign, wear, takeOff, worn: () => worn };
   if (!document.body) return;                          // read by a test
   const asked = (/[?&]look=([a-z0-9]+)/.exec(location.search) || [])[1];
@@ -458,7 +464,7 @@
   const eyes = window.ResizeObserver && new ResizeObserver(place);
   for (const n of [document.querySelector(".topbar"), document.getElementById("tabbar")]) if (eyes && n) eyes.observe(n);
   window.addEventListener("resize", place, { passive: true });
-  window.addEventListener("scroll", () => { const n = document.querySelector(".hol-string"); if (n) n.classList.toggle("up", window.scrollY > FOLD_AT); }, { passive: true });
+  window.addEventListener("scroll", () => fade(document.querySelector(".hol-string")), { passive: true });
   // From dark to light, a day that ended with the page open, a phone woken the next morning.
   new MutationObserver(() => wear(asked)).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { place(); wear(asked); } });

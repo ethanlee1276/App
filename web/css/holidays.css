@@ -3,11 +3,12 @@
 /* Where the top bar ends (js: place(), from the bar itself). */
 :root { --hol-top: 64px; }
 .hol-sky { position: fixed; left: 0; top: 0; z-index: 38; pointer-events: none; }
-/* The string hangs from the foot of the top bar, below its buttons, and folds away as the page is read down: the rows
-   that pin themselves under the bar keep their words. */
-.hol-string { position: fixed; left: 0; right: 0; top: calc(var(--hol-top) - 9px); height: 24px; z-index: 41;
-  pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; transition: opacity .25s, transform .25s; }
-.hol-string.up { opacity: 0; transform: translateY(-12px); }
+/* The string hangs from the foot of the top bar and belongs to the page: it goes up with it, fading, and comes down with
+   it when it is pulled (30 December 2026: nailed to the screen, the page slid by under it and a pull left it across the
+   bar's buttons). The rows that pin themselves under the bar keep their words. */
+.hol-string { position: absolute; left: 0; right: 0; top: calc(var(--hol-top) - 9px); height: 24px; z-index: 41;
+  pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; }
+.hol-string.up { visibility: hidden; }
 /* The lights: every other one, turn about, for seven seconds as the day's sign comes down (js: "tw"), and still after. */
 .hol-string i { position: absolute; inset: 0; background-repeat: repeat-x; background-position: 50% 0; opacity: .6; }
 .hol-string.tw i { animation: holTwinkle 3.4s ease-in-out 2; }
@@ -56,7 +57,6 @@
   .hol-words > b.long { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hol-string { transition: none; }
   .hol-string.tw i { animation: none; }
   .hol-board, .hol-sign.off .hol-board { animation: none; }
 }
