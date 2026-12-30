@@ -336,6 +336,7 @@ def test_three_quests_a_day_watching_first():
 def test_badges_by_tier_the_founding_fan_and_a_profiles_best():
     conn, ids = _db()
     me = ids[0]
+    conn.execute("UPDATE users SET created_at=?", (T0 - 3 * 86400,))    # joined in the first season, whatever day this runs
     for i in range(12):
         K.award(conn, me, "call_won", f"g:{i}", now=T0 + i)
     rows = {b["key"]: b for b in K.badges(conn, me)}
