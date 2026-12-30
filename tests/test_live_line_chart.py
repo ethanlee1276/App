@@ -98,6 +98,14 @@ def test_a_broken_feed_never_fails_the_build():
 
 
 # --- the render side --------------------------------------------------------
+def test_the_foot_names_no_sports_start():
+    """Every league's game page draws this chart: San Antonio at Memphis read "3 prices pulled since first pitch" on 29 December 2026."""
+    foot = _block()[_block().index('class="lb-track-foot"'):]
+    assert "pulled since the start" in foot, foot[:200]
+    for word in ("first pitch", "kickoff", "tip-off", "puck drop"):
+        assert word not in foot, word
+
+
 def test_the_card_draws_the_track():
     # Sliced to the function's closing brace, not to a character count.
     # This window had 39 characters left on 2026-08-27 — one added line
