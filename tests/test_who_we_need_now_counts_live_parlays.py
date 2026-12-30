@@ -227,9 +227,10 @@ READ = """() => { const b = document.querySelector('.need-box'), rows = [...b.qu
 ASK = "() => { _rl.at = 0; return reportLiveAsk(); }"
 
 
-def _on_the_live_tab(say, play, at=None):
-    """``play(page)`` on a member's Live tab on a 320 px phone, whose answer is ``say["doc"]`` (None: the request fails).
-    ``at``: the page's own clock, stopped there and moved on by hand."""
+def _on_the_live_tab(say, play, at=None, tab="live"):
+    """``play(page)`` on a member's Live tab on a 320 px phone, whose answer is ``say["doc"]`` (None: the request fails;
+    a list: it is kept waiting there). ``at``: the page's own clock, stopped there and moved on by hand. ``tab``: another
+    page to open on, before the Live tab."""
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
@@ -259,19 +260,22 @@ def _on_the_live_tab(say, play, at=None):
                                          headers={"Access-Control-Allow-Origin": "*"})
                     if not u.startswith(base):
                         return r.abort()
+                    if "/api/report_live" in u and isinstance(say["doc"], list):
+                        return say["doc"].append(r)
                     if "/api/report_live" in u:
                         return r.fulfill(status=200 if say["doc"] else 503, content_type="application/json", body=json.dumps(say["doc"] or {}))
                     return r.continue_()
                 page.route("**/*", route)
                 if at:
                     page.clock.install(time=at)
-                page.goto(f"{base}index.html?sport=nfl#live", wait_until="domcontentloaded")
+                page.goto(f"{base}index.html?sport=nfl#{tab}", wait_until="domcontentloaded")
+                there = "!!document.querySelector('.need-box [data-need=\"list\"] > li')" if tab == "live" else "!!(_rl.doc && window.QBReport)"
                 for _ in range(60 if at else 0):
                     page.clock.run_for(500)
                     page.wait_for_timeout(50)
-                    if page.query_selector('.need-box [data-need="list"] > li'):
+                    if page.evaluate(there):
                         break
-                page.wait_for_selector('.need-box [data-need="list"] > li', timeout=30000)
+                page.wait_for_function(there, timeout=30000)
                 play(page)
                 assert not errors, errors
                 if os.environ.get("QB_SHOT"):
@@ -358,6 +362,41 @@ def test_in_a_browser_a_lost_connection_is_said_in_its_own_line():
         page.wait_for_function("document.querySelector('.need-small').textContent.startsWith('Counted')", timeout=5000)
 
     _on_the_live_tab(say, play, at="2026-12-28T01:05:00Z")
+
+
+def test_in_a_browser_an_old_answer_is_never_shown_as_a_new_one():
+    """Read ahead of the tab, and the tab opened an hour later. The panel waits for its own answer and so does the list;
+    when that one is lost, the time said is the numbers' own. A phone asleep in a pocket ages them too."""
+    first = 1798419900                                           # 8:05 PM Eastern on 27 December 2026
+    say = {"doc": dict(night(), at=first)}
+    note = "document.querySelector('.need-small').textContent"
+
+    def play(page):
+        assert page.evaluate("[state.view, _rl.ahead, !document.querySelector('.need-box')]") == ["bestparlays", True, True]
+        say["doc"] = held = []
+        page.clock.fast_forward(3600 * 1000)
+        page.evaluate("switchView('live', true)")
+        for _ in range(7):
+            page.clock.run_for(1000)
+            page.wait_for_timeout(50)
+        assert held and page.evaluate("[state.view, document.querySelectorAll('.need-box, #live-picks .grl-game').length]") == ["live", 0], "both wait"
+        say["doc"] = None                                        # …and the connection is gone
+        for r in held:
+            r.abort()
+        for _ in range(45):
+            page.clock.run_for(3000)
+            page.wait_for_timeout(30)
+        assert page.evaluate(note) == "No new numbers since 8:05 PM. 2 more wait for their games to start.", page.evaluate(f"[{note}, tzTime(new Date(_rl.at))]")
+        say["doc"] = dict(night(), at=first + 3900)              # 9:10 PM: it is back
+        page.evaluate(ASK)
+        page.clock.run_for(4000)
+        page.wait_for_function(f"{note}.startsWith('Counted')", timeout=5000)
+        say["doc"] = None
+        page.clock.fast_forward(40 * 60 * 1000)                  # asleep, and no connection where it wakes
+        page.clock.run_for(4000)
+        page.wait_for_function(f"{note}.startsWith('No new numbers since 9:10 PM.')", timeout=5000)
+
+    _on_the_live_tab(say, play, at="2026-12-28T01:05:00Z", tab="bestparlays")
 
 
 if __name__ == "__main__":
