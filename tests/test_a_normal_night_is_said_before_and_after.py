@@ -326,6 +326,33 @@ def test_a_day_still_opens_where_the_drawings_of_a_settled_ticket_did_not_arrive
     assert got.count('class="rl-row lost"') == 9 and "What sank it" not in got, got[:300]
 
 
+def test_a_day_that_could_not_be_fetched_is_never_called_an_empty_one():
+    """Opened on a lost connection, a day whose own line says 25 of 160 landed read "No settled picks or parlays on this day" under it.
+    It says what happened, with a way to ask again; what the page already holds of the day is still listed, and a day that
+    was answered with nothing still says so."""
+    if not shutil.which("node"):
+        print("      (skipped: node is not installed here)")
+        return
+    given = ("const MINUS = '-', icon = () => '', _recCalScope = 'all', _lastGood = new Map(), recCalU = String, recCalBig = () => 0,"
+             " recCalPartsHTML = () => '', recCalBook = () => ({ tap: 'picks and parlays' }), recRowDay = (b) => b.date;\n"
+             "let _recCalDay = null; const host = { innerHTML: '' }, document = { getElementById: () => host, querySelectorAll: () => [], querySelector: () => null };\n"
+             + _js("app", "escapeHtml", "pluralWord", "plural", "etToday", "toneOf", "panelEmpty", "outageHTML") + _js("record", "recNightWaits", "recNightWords", "recCalDayOpen"))
+    drawn = {"the page's own": _js("record", "recCalDayBodyHTML"), "a list": "const recCalDayBodyHTML = (rows) => `${rows.length} listed`;\n"}
+    day = dict(_day("2026-12-28", 160, 25, 45.7, 29, 62), day_u=-57.16, w=91, l=225, n=316)
+
+    def opened(answer, held=(), body="the page's own"):
+        html = _run(given + drawn[body] + f"const fetch = async () => {answer}, day = {json.dumps(day)}, held = {json.dumps(list(held))};\n"
+                    "recCalDayOpen(day.date, [day], held, 'report').then(() => console.log(JSON.stringify(host.innerHTML)));")
+        return html, _text(html)
+    for lost in ("{ throw new Error('no connection'); }", "({ ok: false, status: 502 })"):
+        html, words = opened(lost)
+        assert "25 of 160 parlays landed" in words and "Couldn’t load this day’s picks and parlays" in words, words
+        assert "No settled" not in words and "data-retry" in html, words
+        html, words = opened(lost, [{"date": day["date"]}, {"date": "2026-12-27"}], "a list")
+        assert "1 listed" in words and "could not be fetched" in words and "data-retry" not in html, words
+    assert "No settled picks or parlays on this day" in opened("({ ok: true, json: async () => ({ rows: [], tickets: [] }) })")[1]
+
+
 def test_the_page_and_the_record_make_the_same_sum():
     rng, tickets = random.Random(30), []
     for _ in range(60):

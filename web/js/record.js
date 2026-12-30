@@ -943,6 +943,8 @@ async function recCalDayOpen(date, curve, recent, book) {
   if (_recCalDay !== date) return;                         // another day was tapped
   if (!rows) {
     rows = (recent || []).filter((b) => recRowDay(b) === date);
+    // With none of it here this is no empty day: its own line above counts its bets. Retry draws the Record again with the day open.
+    if (!rows.length) { host.innerHTML = head + outageHTML(`this day’s ${recCalBook(book).tap}`); return; }
     note = `<p class="rail-quiet">The day’s full list could not be fetched — these are the rows this page already holds.</p>`;
   }
   host.innerHTML = `${head}${note}${recCalDayBodyHTML(rows, book, tickets)}`;
