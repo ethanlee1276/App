@@ -4525,12 +4525,12 @@ async function renderRecord() {
   // The calendar's days are doors to their bets; a day left open on the
   // last render (a range chip, a month arrow) is reopened.
   // Each calendar's taps ask for its own book. The rows this page holds are
-  // the edge picks (`src.recent`) and the report book's newest
+  // the edge picks (`pooled.edge_recent`) and the report book's newest
   // (`d.report_recent`); the Most Likely calendar has none to fall back on.
   const calBook = recCalBookIn(src, likelyCal, reportCal);
   const calCurve = recCalBooks(src, likelyCal, reportCal)[calBook][0];
   const calRecent = calBook === "likely" ? [] : calBook === "report"
-    ? (d.report_recent || []).filter((r) => !scoped || r.sport === scope) : src.recent || [];
+    ? (d.report_recent || []).filter((r) => !scoped || r.sport === scope) : (src.pooled || {}).edge_recent || src.recent || [];
   host.querySelectorAll(".rc-day[data-date]").forEach((el) =>
     el.addEventListener("click", () => {
       recCalDayOpen(el.dataset.date, calCurve, calRecent, calBook);
@@ -5480,7 +5480,7 @@ function verdictBooksHTML(edge, lk, chart, lines, o, opts) {
    Ethan, 2026-09-05: "a profit calendar on record page". A month grid
    with the units won or lost each day — green or red by sign, deeper by
    size — and a tap on a day for the bets behind it. ONE BOOK A CALENDAR:
-   the edge calendar's cells are the curve's own days (`pnl_curve`: main +
+   the edge calendar's cells are the edge curve's own days (`pnl_curve`: main +
    paper, with a stake), and the Most Likely picks (2026-10-13) and the game
    report picks (2026-11-27) each have a calendar of their own behind the
    switch. No two books share a cell, for the reason they never share a
@@ -5621,9 +5621,14 @@ function recCalendarHTML(curve, state, now, opts) {
    reports posted none has none). A record without either keeps the edge
    calendar alone. Nothing when no book has a settled day. */
 /* The calendars this scope has, in the switch's order: {book: [days, state]}. */
+/* THE EDGE CALENDAR IS THE EDGE PICKS' OWN DAYS (30 December 2026). It drew `src.curve`, which has been the staked record since
+   31 October (app.js adoptPooledRecord): the Most Likely picks a league's rule staked are in it, and the Edge picks the
+   rule only tracks are not. The tap under a cell lists the Edge picks, so on the live site 108 of its 133 days opened on
+   another number of bets than the cell counts, 23 of them with the other sign: 10 December read "62 won, 60 lost, -4.4u"
+   over a list that went 13-12, +2.1u. A league with a book of its own (UFC) has no pooled record and keeps its curve. */
 function recCalBooks(src, likely, report) {
   const has = (c) => !!(c && Array.isArray(c.days));
-  const out = { edge: [src.curve, src.edge_state] };
+  const out = { edge: [((src || {}).pooled || {}).edge_curve || src.curve, src.edge_state] };
   if (has(likely)) out.likely = [likely.days, likely.state];
   if (has(report)) out.report = [report.days, report.state];
   return out;
