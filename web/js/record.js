@@ -2071,7 +2071,7 @@ function recLikelySection(lk, scope) {
     ${recDisclosure("What this is and what it is not", money ? `The board
       claims to rank who actually hits. ${whose} ${live.length > 1 ? "carry"
       : "carries"} ${stake}u of REAL money a row, staked from 2026-09-19 at
-      Ethan’s call and BELOW the bar this book set for itself — knowingly, and
+      the owner’s call and BELOW the bar this book set for itself — knowingly, and
       it is named here rather than left to be discovered. ${!spName ? `The
       other leagues in this section are still paper, so the pooled numbers
       below mix the two; scope to a league to see one book at a time. ` : ""}Two
@@ -2770,7 +2770,7 @@ function recSelfTuningSection(st, sport) {
       arithmetic on outcomes, reproducible and auditable, which is exactly why a
       chatbot never sets a probability here.</span></div>
     <div class="stats">
-      <!-- The history of this caption is worth keeping, because it tracked a
+      ${/* The history of this caption is worth keeping, because it tracked a
            real defect for as long as the defect existed.
 
            It first said "runs itself after every settle", which was untrue.
@@ -2783,7 +2783,7 @@ function recSelfTuningSection(st, sport) {
            live when it was logged, so the whole journal is fittable and the
            stamp moves whenever any market learns something. The freeze was
            never the goal; it was the price of not having the inverse wired
-           up. -->
+           up. */""}
       <div class="tile"><div class="k">Last fit</div><div class="v" style="font-size:var(--fs-lg)">${escapeHtml(lastRefit)}</div>
         <div class="tile-sub">every market refits from the whole journal —
           each bet’s claim is un-corrected by whatever was live when it was

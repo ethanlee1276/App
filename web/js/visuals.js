@@ -381,24 +381,24 @@ function playerAvatar(name, abbr, opts = {}) {
       </linearGradient>
     </defs>
     <circle cx="32" cy="32" r="32" fill="url(#${uid}bg)"/>
-    <!-- cap crown -->
+    ${/* cap crown */""}
     <path d="M15 33 a17 15 0 0 1 34 0 l0 3 -34 0 z"
           fill="url(#${uid}cp)" stroke="${shade(t.primary,-38)}" stroke-width="1"/>
-    <!-- panel seams -->
+    ${/* panel seams */""}
     <g fill="none" stroke="${shade(t.primary,-30)}" stroke-width="1" opacity="0.8">
       <path d="M32 18 v18"/>
       <path d="M23 21 q-2 7 -1 15"/>
       <path d="M41 21 q2 7 1 15"/>
     </g>
-    <!-- button -->
+    ${/* button */""}
     <circle cx="32" cy="18" r="1.8" fill="${stripe}"/>
-    <!-- brim -->
+    ${/* brim */""}
     <path d="M14 36 q18 8 37 1 q1 3 -1 4 q-18 8 -37 -1 q0 -3 1 -4 z"
           fill="${shade(t.primary, -20)}" stroke="${shade(t.primary,-40)}" stroke-width="1"/>
-    <!-- team letter on the crown -->
+    ${/* team letter on the crown */""}
     <text x="32" y="33" text-anchor="middle" font-family="system-ui, sans-serif"
           font-size="10" font-weight="800" fill="${stripe}">${escapeAttr((abbr || "?")[0])}</text>
-    <!-- initials nameplate -->
+    ${/* initials nameplate */""}
     <g>
       <rect x="17" y="52" width="30" height="11" rx="5.5" fill="${idealText(t.primary)==='#ffffff'?'#0c1020':'#ffffffcc'}" opacity="0.85"/>
       <text x="32" y="60.3" text-anchor="middle" font-family="system-ui, sans-serif"
@@ -455,23 +455,23 @@ function playerAvatar(name, abbr, opts = {}) {
       </linearGradient>
     </defs>
     <circle cx="32" cy="32" r="32" fill="url(#${uid}bg)"/>
-    <!-- helmet shell -->
+    ${/* helmet shell */""}
     <path d="M14 34 a18 17 0 0 1 36 -2 c0 6 -2 9 -4 11 l-2 -1 a15 14 0 0 0 -26 -12 z"
           fill="url(#${uid}sh)" stroke="${shade(t.primary,-35)}" stroke-width="1"/>
-    <!-- center stripe -->
+    ${/* center stripe */""}
     <path d="M32 15 c7 0 12 5 13 12 l-4 1 c-1 -6 -4 -9 -9 -9 z" fill="${stripe}" opacity="0.95"/>
-    <!-- jaw / chin area -->
+    ${/* jaw / chin area */""}
     <path d="M24 43 a11 10 0 0 0 18 -3 l3 2 c-2 7 -9 12 -16 11 -4 -1 -7 -4 -8 -8 z"
           fill="${shade(t.primary,-22)}"/>
-    <!-- facemask -->
+    ${/* facemask */""}
     <g fill="none" stroke="${mask}" stroke-width="1.6" stroke-linecap="round" opacity="0.9">
       <path d="M42 34 q6 3 4 10"/>
       <path d="M40 40 q5 1 5 5"/>
       <path d="M30 45 h11"/>
     </g>
-    <!-- ear hole -->
+    ${/* ear hole */""}
     <circle cx="26" cy="34" r="2.4" fill="${shade(t.primary,-40)}"/>
-    <!-- initials nameplate -->
+    ${/* initials nameplate */""}
     <g>
       <rect x="17" y="52" width="30" height="11" rx="5.5" fill="${idealText(t.primary)==='#ffffff'?'#0c1020':'#ffffffcc'}" opacity="0.85"/>
       <text x="32" y="60.3" text-anchor="middle" font-family="system-ui, sans-serif"
@@ -643,9 +643,9 @@ function windGauge(weather, opts = {}) {
       <svg width="${size}" height="${size}" viewBox="0 0 92 92">
         <circle cx="46" cy="46" r="40" fill="#141b33" stroke="#2b365a" stroke-width="2"/>
         <path d="M22 52 a24 20 0 0 1 48 0 z" fill="#1d2647" stroke="#3a4a7a" stroke-width="1.5"/>
-        <!-- A diamond under the roof, not a stadium glyph inside a stadium:
+        ${/* A diamond under the roof, not a stadium glyph inside a stadium:
              the arc above IS the dome, so repeating it here just read as an
-             eye at render size. Screenshotted before and after. -->
+             eye at render size. Screenshotted before and after. */""}
         <path d="M46 37 L53 44 L46 51 L39 44 z" fill="none" stroke="#7f8dc4"
               stroke-width="1.6" stroke-linejoin="round"/>
         <text x="46" y="66" text-anchor="middle" font-size="9" fill="#9aa6c9" font-family="system-ui">DOME</text>
@@ -698,11 +698,11 @@ function windGauge(weather, opts = {}) {
         </linearGradient>
       </defs>
       <circle cx="46" cy="46" r="40" fill="#0f1730" stroke="#2b365a" stroke-width="2"/>
-      <!-- streamlines rotated to wind travel direction -->
+      ${/* streamlines rotated to wind travel direction */""}
       <g transform="rotate(${blowDeg} 46 46)">${lines}
         <polygon points="70,45 78,41 78,49" fill="#37d67a"/>
       </g>
-      <!-- compass ticks + N -->
+      ${/* compass ticks + N */""}
       <text x="46" y="15" text-anchor="middle" font-size="8" fill="#7c86a8" font-family="system-ui">N</text>
       <circle cx="46" cy="46" r="15" fill="#0c1020" opacity="0.7"/>
       <text class="num" x="46" y="44" text-anchor="middle" font-size="13" font-weight="800"
@@ -896,15 +896,15 @@ function stadium(game, opts = {}) {
     </defs>
     <rect x="0" y="0" width="240" height="150" fill="url(#${uid}sky)"/>
     ${fx.under}
-    <!-- outer stands bowl -->
+    ${/* outer stands bowl */""}
     <ellipse cx="120" cy="80" rx="112" ry="64" fill="url(#${uid}stand)" stroke="${shade(home.primary,-40)}" stroke-width="2"/>
     <ellipse cx="120" cy="80" rx="92" ry="48" fill="${shade(home.secondary,-20)}" opacity="0.5"/>
     ${lights}
-    <!-- field -->
+    ${/* field */""}
     <rect x="52" y="50" width="136" height="60" rx="6" fill="${grass}"/>
-    <!-- mow stripes -->
+    ${/* mow stripes */""}
     ${Array.from({length:6},(_,i)=>`<rect x="${52+i*22.7}" y="50" width="11.3" height="60" fill="${grassDark}" opacity="0.22"/>`).join("")}
-    <!-- end zones -->
+    ${/* end zones */""}
     <rect x="52" y="50" width="18" height="60" rx="6" fill="${home.primary}"/>
     <rect x="170" y="50" width="18" height="60" rx="6" fill="${away.primary}"/>
     <text x="61" y="80" transform="rotate(-90 61 80)" text-anchor="middle" font-size="8.5"
@@ -912,26 +912,26 @@ function stadium(game, opts = {}) {
     <text x="179" y="80" transform="rotate(90 179 80)" text-anchor="middle" font-size="8.5"
           font-weight="800" fill="#ffffff" opacity="0.92" font-family="system-ui">${escapeAttr(game.away)}</text>
     ${yardLines}
-    <!-- hash marks -->
+    ${/* hash marks */""}
     <g stroke="#ffffff" stroke-opacity="0.4" stroke-width="1">
       ${Array.from({length:9},(_,i)=>{const hx=72+i*12;return `<line x1="${hx}" y1="65" x2="${hx}" y2="68"/><line x1="${hx}" y1="92" x2="${hx}" y2="95"/>`;}).join("")}
     </g>
-    <!-- goalposts -->
+    ${/* goalposts */""}
     <g stroke="#ffd24a" stroke-width="1.4" fill="none" opacity="0.95">
       <path d="M54 75 v10 M54 80 h-3 M51 76 v8"/>
       <path d="M186 75 v10 M186 80 h3 M189 76 v8"/>
     </g>
-    <!-- midfield badge -->
+    ${/* midfield badge */""}
     <circle cx="120" cy="80" r="13" fill="#0c1020" opacity="0.55"/>
     <circle cx="120" cy="80" r="13" fill="none" stroke="${shade(home.secondary,20)}" stroke-width="1.2" opacity="0.7"/>
     <text x="120" y="84" text-anchor="middle" font-size="10" font-weight="800"
           fill="#ffffff" font-family="system-ui">${escapeAttr(game.home)}</text>
     ${roofOverlay}
     ${fx.over}
-    <!-- Last, and deliberately after the roof AND the vignette: a dome
+    ${/* Last, and deliberately after the roof AND the vignette: a dome
          lays a 0.8-opacity ellipse over the whole field, and the night
          pass pools darkness at the edges — the ball spot must sit over
-         both or the live fact reads dimmer than the decoration. -->
+         both or the live fact reads dimmer than the decoration. */""}
     ${drive}
   </svg>`;
 }
@@ -970,14 +970,14 @@ function court(game, opts = {}) {
     <line x1="120" y1="30" x2="120" y2="130" stroke="#f4e9d8" stroke-width="2" opacity="0.85"/>
     <circle cx="120" cy="80" r="16" fill="none" stroke="#f4e9d8" stroke-width="2" opacity="0.85"/>
     <circle cx="120" cy="80" r="6" fill="${shade(home.primary, 6)}" opacity="0.9"/>
-    <!-- away paint (left) / home paint (right), team-colored -->
+    ${/* away paint (left) / home paint (right), team-colored */""}
     <rect x="18" y="62" width="34" height="36" fill="${away.primary}" opacity="0.85"
           stroke="#f4e9d8" stroke-width="1.5"/>
     <rect x="188" y="62" width="34" height="36" fill="${home.primary}" opacity="0.85"
           stroke="#f4e9d8" stroke-width="1.5"/>
     <path d="M52 62 a18 18 0 0 1 0 36" fill="none" stroke="#f4e9d8" stroke-width="1.5" opacity="0.85"/>
     <path d="M188 62 a18 18 0 0 0 0 36" fill="none" stroke="#f4e9d8" stroke-width="1.5" opacity="0.85"/>
-    <!-- three-point arcs -->
+    ${/* three-point arcs */""}
     <path d="M18 38 q52 42 0 84" fill="none" stroke="#f4e9d8" stroke-width="1.7" opacity="0.8"/>
     <path d="M222 38 q-52 42 0 84" fill="none" stroke="#f4e9d8" stroke-width="1.7" opacity="0.8"/>
     <text x="35" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10"
@@ -1020,12 +1020,12 @@ function rink(game, opts = {}) {
     ${nfx.under}
     <rect x="16" y="30" width="208" height="100" rx="30" fill="url(#${uid}ice)"
           stroke="#9fb3c8" stroke-width="2.5"/>
-    <!-- goal lines, the crease in each team's colour (away left, home right) -->
+    ${/* goal lines, the crease in each team's colour (away left, home right) */""}
     <line x1="30" y1="36" x2="30" y2="124" stroke="#c8102e" stroke-width="1" opacity="0.7"/>
     <line x1="210" y1="36" x2="210" y2="124" stroke="#c8102e" stroke-width="1" opacity="0.7"/>
     <path d="M30 72 a8 8 0 0 1 0 16 z" fill="${away.primary}" opacity="0.85"/>
     <path d="M210 72 a8 8 0 0 0 0 16 z" fill="${home.primary}" opacity="0.85"/>
-    <!-- blue lines and the red centre line -->
+    ${/* blue lines and the red centre line */""}
     <rect x="86" y="30" width="3" height="100" fill="#0033a0" opacity="0.8"/>
     <rect x="151" y="30" width="3" height="100" fill="#0033a0" opacity="0.8"/>
     <rect x="119" y="30" width="2.4" height="100" fill="#c8102e" opacity="0.85"/>
@@ -1226,9 +1226,9 @@ function ballpark(game, opts = {}) {
   <svg class="stadium" width="${w}" height="${h}" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid meet"
        role="img" aria-label="${escapeAttr(runnerLabel(runners))}">
     <defs>
-      <!-- The glow that makes an occupied base read as occupied at 240px.
+      ${/* The glow that makes an occupied base read as occupied at 240px.
            Gold, the colour the mini diamond used for the same fact, so the
-           idea survived the diagram that used to carry it. -->
+           idea survived the diagram that used to carry it. */""}
       <filter id="${uid}runner" x="-80%" y="-80%" width="260%" height="260%">
         <feDropShadow dx="0" dy="0" stdDeviation="2.2"
                       flood-color="#ffd24a" flood-opacity="0.95"/>
@@ -1249,18 +1249,18 @@ function ballpark(game, opts = {}) {
     </defs>
     <rect x="0" y="0" width="240" height="150" fill="url(#${uid}sky)"/>
     ${nfx.under}
-    <!-- stands: horseshoe bowl open toward the outfield (top) -->
+    ${/* stands: horseshoe bowl open toward the outfield (top) */""}
     <path d="M120 152 m-116 -34 a116 96 0 1 1 232 0 l-26 12 a92 74 0 1 0 -180 0 z"
           fill="url(#${uid}stand)" stroke="${shade(home.primary, -40)}" stroke-width="2"/>
-    <!-- The bowl owns the frame (2026-08-11, Ethan: the cards read
+    ${/* The bowl owns the frame (2026-08-11, Ethan: the cards read
          "cheap" while the bright fan filled them — a night aerial is
          mostly darkness and seats). The seating apron fills the ring
          the shrink opens; the field scales as ONE group so every
-         live marker keeps its geometry. -->
+         live marker keeps its geometry. */""}
     <ellipse cx="120" cy="92" rx="102" ry="68" fill="${shade(home.primary, -38)}"/>
     <ellipse cx="120" cy="92" rx="102" ry="68" fill="#05060F" opacity="0.35"/>
     <g transform="translate(120,100) scale(0.76) translate(-120,-100)">
-    <!-- field: outfield grass fan, cut to THIS park's wall -->
+    ${/* field: outfield grass fan, cut to THIS park's wall */""}
     <path d="M120 132 ${WALL.d.replace(/^M/, "L")} Z" fill="${grass}"/>
     ${/* Mow stripes. Classed so the engraving layer can drop them: as FILLED
           wedges at 18% they read as faint stripes, but engraved — outline
@@ -1278,7 +1278,7 @@ function ballpark(game, opts = {}) {
         p1[0].toFixed(1)} ${p1[1].toFixed(1)} L${p2[0].toFixed(1)} ${p2[1].toFixed(1)} Z"
         fill="${grassDark}" opacity="${i % 2 ? 0.16 : 0.06}"/>`;
     }).join("")}
-    <!-- outfield wall, at its real distance at every bearing -->
+    ${/* outfield wall, at its real distance at every bearing */""}
     <path d="${WALL.d}" fill="none"
           stroke="${shade(home.secondary, -10)}" stroke-width="4" opacity="0.9"/>
     ${/* THE NUMBERS ON THE WALL. Ethan's render #3 pins the distance at
@@ -1296,11 +1296,11 @@ function ballpark(game, opts = {}) {
         <text x="0" y="2.5" text-anchor="middle" font-size="7" font-weight="700"
           fill="#e9edfb" font-family="system-ui">${ft}</text></g>`;
     }).join("") : ""}
-    <!-- infield dirt diamond -->
+    ${/* infield dirt diamond */""}
     <path d="M120 132 L82 96 A54 54 0 0 1 158 96 Z" fill="${dirt}"/>
-    <!-- infield grass -->
+    ${/* infield grass */""}
     <path d="M120 124 L96 100 L120 76 L144 100 Z" fill="${grass}"/>
-    <!-- base paths -->
+    ${/* base paths */""}
     <g stroke="#f3e5c9" stroke-width="2" fill="none" opacity="0.9">
       <path d="M120 124 L96 100 L120 76 L144 100 Z"/>
     </g>
@@ -1310,12 +1310,12 @@ function ballpark(game, opts = {}) {
           overshot it into the stands on a short park and fell short on a
           deep one, which is worse than the symmetric version was: a line
           that visibly misses the corner reads as a broken drawing. */""}
-    <!-- foul lines, to this park's own corners -->
+    ${/* foul lines, to this park's own corners */""}
     <g stroke="#f3e5c9" stroke-width="1.6" opacity="0.75">
       <line x1="120" y1="128" x2="${WALL.lf[0].toFixed(1)}" y2="${WALL.lf[1].toFixed(1)}"/>
       <line x1="120" y1="128" x2="${WALL.rf[0].toFixed(1)}" y2="${WALL.rf[1].toFixed(1)}"/>
     </g>
-    <!-- BASES, LIT WHEN OCCUPIED.
+    ${/* BASES, LIT WHEN OCCUPIED.
          Ethan, 2026-08-08: "when games are live, can we highlight what
          batters are on base on the actual stadium."
 
@@ -1329,7 +1329,7 @@ function ballpark(game, opts = {}) {
          legend. Off a live game every base is white, exactly as before,
          because the runner set is empty and the fill falls through.
          (No backticks in this comment: it lives inside a template
-         literal, and one would end the string.) -->
+         literal, and one would end the string.) */""}
     <g>
       ${[[96, 100, 3], [120, 76, 2], [144, 100, 1]].map(([bx, by, n]) => {
         if (!runners.has(n)) {
@@ -1366,7 +1366,7 @@ function ballpark(game, opts = {}) {
     <circle cx="120" cy="100" r="5.5" fill="${dirt}" stroke="#caa06a" stroke-width="1"/>
     <circle cx="120" cy="100" r="1.8" fill="#ffffff"/>
     <path d="M116 129 h8 l-1.5 4 h-5 Z" fill="#ffffff"/>
-    <!-- park name arc-ish label -->
+    ${/* park name arc-ish label */""}
     <text x="120" y="52" text-anchor="middle" font-size="8.5" font-weight="700"
           fill="#ffffff" opacity="0.85" font-family="system-ui">${escapeAttr(game.park_name || "")}</text>
     ${hrBadge}

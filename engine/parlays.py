@@ -683,9 +683,9 @@ def decimal_to_american(dec: float) -> int:
 #: independence, so it is exactly the ticket the brief called "the most
 #: likely way this system loses money fast".
 SAME_LINEUP_HR_REASON = ("two home-run legs from the same team in the same "
-                         "game — one bat per lineup on a ticket (Ethan, "
-                         "2026-09-02): the pair moves together and the "
-                         "combined price assumes it does not")
+                         "game — one bat per lineup on a ticket (the owner’s "
+                         "rule): the pair moves together and the combined "
+                         "price assumes it does not")
 
 
 def same_lineup_hr_pair(a: dict, b: dict) -> str | None:
@@ -1433,7 +1433,7 @@ def _leg_eligible(sport: str, leg: dict, game: dict | None,
     """
     if not parlay_market(leg.get("market")):
         return (f"{leg.get('market_label') or leg.get('market')} never rides on a parlay — no tackle, "
-                f"sack or kicking legs (Ethan, 2026-11-14)")
+                f"sack or kicking legs (the owner’s rule)")
     basis = leg.get("leg_basis") or "edge"
     if basis == "edge" and not leg.get("recommended"):
         return ("not a recommended single — §0: a leg that would not be a bet "

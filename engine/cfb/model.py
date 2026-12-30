@@ -200,7 +200,7 @@ BETTABLE_CONFERENCES = set(POWER_CONFERENCES)
 NOT_A_POWER_GAME = (
     "Neither side is in a conference this board bets ("
     + ", ".join(sorted(BETTABLE_CONFERENCES)) + ") — "
-    "priced and shown, not bet (Ethan, 2026-09-02: \"No\")")
+    "priced and shown, not bet (the owner’s call, 2 September 2026)")
 
 #: Ethan, 2026-09-02, closing the CFB readiness audit's first Ask ("Bet
 #: Group of Five at all? … On this evidence, no"): "1. No". A game in

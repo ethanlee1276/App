@@ -4742,7 +4742,7 @@ async function renderPickOfTheDay() {
         ${likelyWhy} · one pick a league a day, priced between ${
           american(band[0])} and ${american(band[1])} at FanDuel or DraftKings${pick.price_why && !started ? `<br>${escapeHtml(pick.price_why)}` : ""}</div>` : fair != null ? (pick.evidence === "model" ? `
       <div style="margin-top:6px;font-size:var(--fs-sm);color:var(--text-mute)">
-        <!-- A MODEL-ONLY ROW NEVER LEADS WITH ITS OWN NUMBER. Ethan,
+        ${/* A MODEL-ONLY ROW NEVER LEADS WITH ITS OWN NUMBER. Ethan,
              2026-09-15, on the MLB card: "it seems like it’s not
              confident in its own pick?" — it was not, and it was
              shouting "59%" and "+11.8% edge" while saying so. Those are
@@ -4750,7 +4750,7 @@ async function renderPickOfTheDay() {
              stand behind; printing them bold is the exact habit this
              whole rebuild removed. The price leads instead, and our
              number is context in the same breath as why it is not
-             enough. -->
+             enough. */""}
         No sharp book is quoting this market, so the only number
         disputing ${american(pick.odds)} is ours — it says ${fair}% where
         the price implies ${theirs != null ? theirs + "%" : "less"}. We do
@@ -11224,9 +11224,9 @@ function shelfByPosted(rows) {
 function brandHeroHTML() {
   return `<div class="qt-brand">
       <div class="qt-brand-art" aria-hidden="true"><picture>
-        <!-- OFF ON PHONES (audit O25): the banner art cost a phone ~105px of
+        ${/* OFF ON PHONES (audit O25): the banner art cost a phone ~105px of
              its first screen and a 60 KB image before the first odds. An
-             empty source at phone width means the image is never fetched. -->
+             empty source at phone width means the image is never fetched. */""}
         <source media="(max-width: 720px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
         <img alt="" decoding="async" fetchpriority="high"
         srcset="img/home/qb-helmet@800.webp 800w, img/home/qb-helmet.webp 1600w"

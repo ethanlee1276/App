@@ -36,7 +36,7 @@ def test_a_group_of_five_game_is_priced_and_not_bet():
     out = CP.evaluate_play(_play("Sun Belt", "MAC"))
     assert out["kind"] == "pass" and out["grade_label"] == "Pass"
     assert out["why"] == M.NOT_A_POWER_GAME
-    assert "No" in out["why"], "the decision stays attributed on the card"
+    assert "the owner’s call" in out["why"], "the decision stays attributed on the card"
     # the number is still on the card
     assert out["edge_raw"] > 0 and out["p_market"] > 0
 
