@@ -192,6 +192,7 @@
     "tests/test_fantasy_in_the_playoffs_and_after.py",
     "tests/test_fantasy_knows_the_season_is_ending.py",
     "tests/test_football_data_is_checked_for_freshness.py",
+    "tests/test_game_rank_bootstrap.py",
     "tests/test_hockey_line_matchups_are_measured.py",
     "tests/test_home_follows_the_live_score.py",
     "tests/test_how_you_see_it_sorts_a_games_parlays.py",
