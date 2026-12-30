@@ -136,7 +136,7 @@ def test_the_phrase_matched_is_one_the_build_actually_prints():
 # --- the page says it -----------------------------------------------------
 def _empty_state():
     src = _src("web", "js", "app.js")
-    at = src.index('el.innerHTML = state.data.status === "unreachable"')
+    at = src.index(': state.data.status === "unreachable"')
     return src[at:src.index("// Nothing else to show", at)]
 
 
