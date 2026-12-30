@@ -231,7 +231,7 @@ def test_a_hockey_cards_rows_are_said_as_the_game_page_says_them():
         {"html": "<b>Connor Brown</b> shoots (wrist), saved by <b>Cam Talbot</b>"},
         {"html": "<b>Mathieu Olivier</b> misses (wrist, wide right)"},
         {"html": "<b>Dante Fabbro</b> hits <b>Amadeus Lombardi</b>"},
-        {"html": "Giveaway by <b>Dante Fabbro</b>"},
+        {"html": "<b>Dante Fabbro</b> gives the puck away"},
         {"html": "Delaying game puck over glass, 2 min on <b>Dante Fabbro</b>"},
         {"html": "<b>Connor Brown</b> scores (snap), from <b>Dougie Hamilton</b> and <b>Jonas Siegenthaler</b>"},
     ], got["says"]
