@@ -465,7 +465,8 @@ def test_a_model_only_lean_never_leads_with_our_own_number():
     # QUOTES the card Ethan sent — "+11.8% edge" — and a test that
     # counts prose is measuring the explanation rather than the page.
     import re as _re
-    drawn = _re.sub(r"<!--.*?-->", "", body, flags=_re.S)
+    # A note in the markup is ${/* … */""} since 30 December 2026, so it is not sent to the reader; strip both kinds.
+    drawn = _re.sub(r"<!--.*?-->|/\*.*?\*/", "", body, flags=_re.S)
     assert drawn.count("% edge") == 1, \
         f"the edge is drawn {drawn.count('% edge')} times, not once"
     i_model = drawn.index("No sharp book is quoting this market")

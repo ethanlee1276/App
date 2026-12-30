@@ -239,11 +239,12 @@ def test_the_refit_caption_matches_what_the_fitter_now_does():
     )
     assert "as_over_raw" in src, "a refit that does not un-correct is not a refit"
 
-    # Strip the HTML comments first: one of them quotes the old wording on
+    # Strip the comments first: one of them quotes the old wording on
     # purpose, so the record of the bug survives without tripping the check
-    # that the bug is gone.
+    # that the bug is gone. (${/* … */""} since 30 December 2026: a note in
+    # the markup is no longer sent to the reader.)
     import re
-    fn = re.sub(r"<!--.*?-->", "", _fn(APP, "recSelfTuningSection"), flags=re.S)
+    fn = re.sub(r"<!--.*?-->|/\*.*?\*/", "", _fn(APP, "recSelfTuningSection"), flags=re.S)
     flat = " ".join(fn.split())
     assert "after every settle" not in flat
     # The freeze is gone, so the copy that described it must be gone too.
