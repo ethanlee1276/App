@@ -216,6 +216,9 @@ def test_the_chip_says_the_price_may_have_moved():
         return
     assert "may have moved" in got["stale"], got["stale"]
     assert "8h ago" in got["stale"], got["stale"]
+    # It is drawn on picks too, a player's price past the bar still names one: it said "we do not recommend it until a
+    # fresh pull confirms it" beside them (30 December 2026). What it says now is true of every row.
+    assert "recommend" not in got["stale"] and "check it there before you bet" in got["stale"], got["stale"]
     # A fresh price says when and nothing more — the warning has to mean
     # something, so it cannot be on every row.
     assert "may have moved" not in got["fresh"], got["fresh"]
