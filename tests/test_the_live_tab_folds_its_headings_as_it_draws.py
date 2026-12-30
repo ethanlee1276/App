@@ -104,6 +104,9 @@ def test_in_a_browser_a_late_fold_moves_the_page_and_the_tabs_own_draw_does_not(
                   const host = document.getElementById("live-picks");
                   const long = () => [...host.querySelectorAll(".section-title .sub")]
                     .filter((s) => s.textContent.trim().length > SUB_COLLAPSE_CHARS);
+                  // The panel in view: the list of who we need now stands over it (30 December 2026), and only what moves in
+                  // view is counted.
+                  host.scrollIntoView();
                   await rest();
                   const c0 = window.__cls;
                   // The control: the same panel unfolded, drawn in a frame's own turn and left to the settle pass.
