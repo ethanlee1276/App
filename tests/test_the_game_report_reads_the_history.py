@@ -220,6 +220,11 @@ def test_the_week_label_names_playoff_rounds_and_other_seasons():
     assert R.week_label(2026, 5, 2026) == "Wk 5"
     assert R.week_label(2025, 13, 2026) == "2025 wk 13"
     assert R.week_label(2025, 19, 2026) == "2025 wild-card round"
+    # This season's own playoffs (January 2027) need no year, and a season's line of games no "Wk 19".
+    assert R.week_label(2026, 19, 2026) == "Wild-card round" and R.week_label(2026, 21, 2026) == "Conference title game"
+    log = [{"wk": w, "opp": "CIN", "s": {"receptions": 8, "rec_yds": 56, "targets": 9}} for w in (22, 21, 20, 19, 18)]
+    assert [x.split(" CIN ")[0] for x in R.season_log("rec", log).split(" · ")] == [
+        "Super Bowl", "Conference title", "Divisional", "Wild card", "Wk 18"], R.season_log("rec", log)
     assert R.week_label(2025, 22, 2026) == "2025 Super Bowl"
     assert R.week_label(2019, 18, 2026) == "2019 wild-card round", "a 17-game season's week 18 was the playoffs"
 

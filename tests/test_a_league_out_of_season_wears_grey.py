@@ -102,6 +102,12 @@ def test_the_calendar_names_the_leagues_not_playing():
             assert "ufc" not in over, "the UFC fights all year"
 
 
+def test_football_is_over_the_day_after_the_super_bowl():
+    """The table held the playoffs to 15 February; the Super Bowl is on the 14th in 2027 and nothing builds the board after."""
+    assert "nfl" not in (launch._seasons_public(dt.date(2027, 2, 14)).get("over") or [])
+    assert "nfl" in launch._seasons_public(dt.date(2027, 2, 15))["over"]
+
+
 def test_a_postseason_its_board_says_has_ended_greys_before_the_calendar_does():
     """The table runs baseball's postseason to 4 November whatever the World
     Series does; the board knows the night the last out is made."""

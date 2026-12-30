@@ -8,11 +8,13 @@ only ever draws what happened:
 * a matchup exists because two teams played each other in the postseason
   window, not because a seeding rule says they should;
 * a series score is the count of games each side won, so a 2-1 is a 2-1
-  and an unfinished series says how many games are in the book;
+  and an unfinished series says how many games are in the book; a round
+  that is one game (`ONE_GAME`) carries that game's points as well;
 * rounds are derived from the games themselves — a matchup sits in the
   round after every earlier matchup it shares a team with. That ordering
   falls out of who played whom, so it stays right through byes, reseeding
-  and formats that change between leagues and years.
+  and formats that change between leagues and years. Where a round is a week
+  (the NFL) or a set of nights (the two college games), that names it.
 
 Before the first postseason game, there is no bracket and the page says
 so. `engine.standings.conference_seeds` is where a *projection* lives, and
@@ -51,18 +53,29 @@ POSTSEASON = {
     "cbb":  ("date", (3, 17), True),
 }
 
+#: One game settles a round here: the page shows its final score, where "1 to 0" told a reader nothing (30 December 2026).
+ONE_GAME = ("nfl", "cfb", "cbb")
+
 ROUND_NAMES = {
     "nfl": ["Wild Card", "Divisional", "Conference Championship", "Super Bowl"],
     "mlb": ["Wild Card", "Division Series", "Championship Series",
             "World Series"],
     "nba": ["First Round", "Conference Semifinals", "Conference Finals",
             "NBA Finals"],
+    "nhl": ["First Round", "Second Round", "Conference Finals", "Stanley Cup Final"],
     "wnba": ["First Round", "Semifinals", "WNBA Finals"],
     "cfb": ["First Round", "Quarterfinals", "Semifinals",
             "National Championship"],
     "cbb": ["First Four", "First Round", "Second Round", "Sweet 16",
             "Elite Eight", "Final Four", "National Championship"],
 }
+#: The college rounds' nights as the race page's file keeps them (engine/cfprace, engine/ncaarace), in ROUND_NAMES'
+#: order, and what a postseason game between teams outside the playoff's field is.
+NIGHTS = {"cfb": ("first_round", "quarterfinals", "semifinals", "final"),
+          "cbb": ("first_four", "r64", "r32", "s16", "e8", "f4", "final")}
+OUTSIDE = {"cfb": "Bowl games", "cbb": "Other tournaments"}
+#: The NBA's play-in is the first four days of its postseason; a first-round series starts after it.
+PLAY_IN_DAYS = 4
 
 
 def _week_num(period: str) -> int | None:
@@ -134,6 +147,7 @@ def _matchups(sport: str, rows) -> list[dict]:
             "games": 0, "first": str(r["period"]), "last": str(r["period"]),
         })
         hs, as_ = float(r["home_score"]), float(r["away_score"])
+        m["points"] = {home: int(hs), away: int(as_)}
         if hs > as_:
             m["wins"][home] += 1
         elif as_ > hs:
@@ -144,38 +158,50 @@ def _matchups(sport: str, rows) -> list[dict]:
     return sorted(by_pair.values(), key=lambda m: (m["first"], m["teams"]))
 
 
-def _rounds(matchups: list[dict]) -> None:
-    """Assign each matchup a round, from who played whom.
+def _rounds(sport: str, season: int, matchups: list[dict], field: dict | None = None) -> None:
+    """Give each matchup its round: ``name``, and ``order``, its place on the page.
 
-    A matchup sits one round after every earlier matchup it shares a team
-    with. Derived rather than assumed, so byes, reseeding and formats that
-    differ between leagues and years all come out right without a table
-    that has to be maintained.
-    """
+    THE ROUND IS WHAT THE GAME WAS, NOT HOW FAR THE BRACKET HAS GOT (30 December 2026). The names were counted back from
+    the end of the league's list, right only once the last game was in: on 30 December the live college page had 28 bowls
+    under "Semifinals", and the first wild card games of January would have stood under "Super Bowl". The NFL's round is
+    its week. A college game's is the night it was played, when both teams are in the playoff (``field``, off the race
+    page's file); every other bowl is a bowl game. A league that plays series: one round after every earlier matchup it
+    shares a team with, counted from the first, so byes and reseeding come out right; the NBA's play-in stands before."""
+    names = ROUND_NAMES.get(sport, [])
     seen: list[dict] = []
+    teams, nights = set((field or {}).get("teams") or ()), (field or {}).get("nights") or {}
+    start = post_start(sport, season)
     for m in matchups:
-        rnd = 1
-        for prev in seen:
-            if set(prev["teams"]) & set(m["teams"]):
-                rnd = max(rnd, prev["round"] + 1)
-        m["round"] = rnd
-        seen.append(m)
+        n = 0
+        if sport == "nfl":
+            n = (_week_num(m["first"]) or 0) - POSTSEASON["nfl"][1] + 1
+        elif sport in NIGHTS:
+            if teams >= set(m["teams"]):
+                n = sum(1 for k in NIGHTS[sport] if nights.get(k) and str(nights[k][0]) <= m["first"])
+            m["name"], m["order"] = (names[n - 1], n) if n else (OUTSIDE[sport] if teams else "Postseason games", 99)
+            continue
+        elif sport == "nba" and start and m["first"] < (start + _dt.timedelta(days=PLAY_IN_DAYS)).isoformat():
+            m["name"], m["order"] = "Play-In", 0
+            continue
+        else:
+            n = 1 + max([p["order"] for p in seen if set(p["teams"]) & set(m["teams"])], default=0)
+            seen.append(m)
+        m["name"], m["order"] = names[n - 1] if 0 < n <= len(names) else f"Round {n}", n
 
 
 def bracket(conn, sport: str, season: int | None = None,
-            today: str | None = None) -> dict:
-    """The postseason so far, or an honest empty answer."""
+            today: str | None = None, field: dict | None = None) -> dict:
+    """The postseason so far, or an honest empty answer. ``field``: {"teams", "nights"} of a college playoff, once its
+    teams are picked (standings_build reads it off the race page's file)."""
     day = today or _dt.date.today().isoformat()
     season = season if season is not None else season_of(sport, day)
-    if sport not in POSTSEASON:
+    if sport not in ROUND_NAMES:
         return {"sport": sport, "season": season, "started": False,
                 "rounds": [], "note": f"No postseason defined for {sport}."}
 
-    rows = [r for r in conn.execute(
-        "SELECT period, home, away, home_score, away_score FROM games "
-        "WHERE sport=? AND season=? AND home_score IS NOT NULL "
-        "AND away_score IS NOT NULL ORDER BY period", (sport, season))
-        if is_postseason(sport, season, r["period"])]
+    from .standings import NHL_PLAYOFF_TYPE, _finished, _hockey       # the table's own reading: a game filed twice is one
+    rows = [r for r in _finished(conn, sport, [season])
+            if (_hockey(r)[0] == NHL_PLAYOFF_TYPE if sport == "nhl" else is_postseason(sport, season, r["period"]))]
 
     if not rows:
         return {"sport": sport, "season": season, "started": False,
@@ -184,31 +210,20 @@ def bracket(conn, sport: str, season: int | None = None,
                          "here from the games, once they are played.")}
 
     ms = _matchups(sport, rows)
-    _rounds(ms)
-    names = ROUND_NAMES.get(sport, [])
-    depth = max(m["round"] for m in ms)
-    by_round: dict[int, list] = {}
+    _rounds(sport, season, ms, field)
+    by_round: dict[tuple, list] = {}
     for m in ms:
         a, b = m["teams"]
         wa, wb = m["wins"][a], m["wins"][b]
         lead = a if wa > wb else b if wb > wa else ""
-        by_round.setdefault(m["round"], []).append({
+        by_round.setdefault((m["order"], m["name"]), []).append({
             "teams": m["teams"], "score": [wa, wb], "games": m["games"],
             "leader": lead, "first": m["first"], "last": m["last"],
             "label": f"{a} {wa}–{wb} {b}",
+            **({"points": [m["points"][a], m["points"][b]]}
+               if m["games"] == 1 and (sport in ONE_GAME or m["name"] == "Play-In") else {}),
         })
-
-    # Name rounds from the END of the league's list: a bracket seen at the
-    # Conference Finals has two rounds in it, and calling those "Wild Card"
-    # and "Divisional" would be wrong in the most visible way possible.
-    rounds = []
-    for i, rnd in enumerate(sorted(by_round)):
-        name = ""
-        if names:
-            idx = len(names) - depth + i
-            name = names[idx] if 0 <= idx < len(names) else f"Round {rnd}"
-        rounds.append({"round": rnd, "name": name or f"Round {rnd}",
-                       "matchups": by_round[rnd]})
+    rounds = [{"round": i, "name": key[1], "matchups": by_round[key]} for i, key in enumerate(sorted(by_round), 1)]
 
     return {"sport": sport, "season": season, "started": True,
             "rounds": rounds, "games_counted": len(rows), "note": ""}

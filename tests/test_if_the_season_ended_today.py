@@ -101,6 +101,31 @@ def test_the_build_reads_the_race_file_beside_it_and_not_an_old_one():
     assert "standings.conference_seeds(table, race)" in src and "blob = build(sport, season, today, out_dir)" in src
 
 
+def test_once_the_last_game_is_in_the_places_are_set():
+    """11 to 16 January 2027 (a scratch copy of the site at that moment): every NFL game played, the seeds settled, and the
+    page said "If the season ended today ... A PROJECTION" until the first wild card game."""
+    import standings_build as SB
+    table = _table("nfl", NFL)
+    table["projected_seeds"] = ST.conference_seeds(table, _race())
+    assert SB._seeds_by(table, _race(games_left=32)) == SB._seeds_by(table, _race()) == "race"
+    assert SB._seeds_by(table, _race(games_left=0)) == "set"
+    assert SB._seeds_by(table, _race(season=2025, games_left=0)) == SB._seeds_by(table, None) == "table"
+    assert SB._seeds_by({**table, "projected_seeds": []}, _race(games_left=0)) == ""
+    assert 'table["seeds_by"] = _seeds_by(table, race)' in (ROOT / "standings_build.py").read_text(encoding="utf-8")
+    node = shutil.which("node")
+    if not node:
+        return
+    js = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
+    j = js.index("function seedsHTML(")
+    prog = ("var state = {sport: 'nfl'}; const escapeHtml = String, teamMarkIn = () => '', teamsForSport = () => ({});\n"
+            + js[j:js.index("\n}", j) + 2]
+            + f"\nconsole.log(seedsHTML({json.dumps(table['projected_seeds'])}, 'set').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' '));")
+    out = subprocess.run([node, "-e", prog], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr[-500:]
+    assert out.stdout.strip().startswith("Who is in — the regular season is over, and these are the places it gave."), out.stdout[:200]
+    assert "PROJECTION" not in out.stdout and "ended today" not in out.stdout and "can still get in" not in out.stdout, out.stdout
+
+
 def test_the_page_draws_a_place_a_crest_a_name_and_why():
     node = shutil.which("node")
     if not node:
@@ -130,7 +155,7 @@ def test_the_page_draws_a_place_a_crest_a_name_and_why():
 def test_the_line_under_it_is_plain_words():
     from engine import playoffs
     conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE games (sport, season, period, home, away, home_score, away_score)")
+    conn.execute("CREATE TABLE games (sport, season, period, home, away, home_score, away_score, extra, game_id)")
     note = playoffs.bracket(conn, "nfl", 2026, "2026-12-29")["note"]
     assert note == "No playoff game is on file yet. The bracket is drawn here from the games, once they are played.", note
 

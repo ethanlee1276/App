@@ -295,7 +295,7 @@ LIVE_HOURS = {"nba": 6, "nhl": 6, "mlb": 4, "wnba": 4, "cbb": 5}
 #: Approximate and year-agnostic: they only share the month across days.
 #: Today's real slate always overrides them.
 SEASONS = {
-    "nfl": (("regular", (9, 3), (1, 11)), ("playoffs", (1, 12), (2, 15))),
+    "nfl": (("regular", (9, 3), (1, 11)), ("playoffs", (1, 12), (2, 14))),        # the Super Bowl is 14 February 2027
     "cfb": (("regular", (8, 22), (12, 13)), ("bowls", (12, 14), (1, 26))),       # the title game is 25 January 2027
     "nba": (("regular", (10, 20), (4, 12)), ("playoffs", (4, 13), (6, 22))),
     "nhl": (("regular", (10, 6), (4, 16)), ("playoffs", (4, 17), (6, 22))),

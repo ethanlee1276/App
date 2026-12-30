@@ -2000,6 +2000,12 @@ function standingsGroupHTML(g, scoreLabel, most) {
 
 /* The bracket. Every matchup on it happened; nothing here is projected —
    that is what `projected_seeds` is for, and it says so on its face. */
+//: What the numbers beside the teams are: a one-game round carries its final score, a series the games won.
+function brkSub(b, done) {
+  return (b.rounds || []).some((r) => r.matchups.some((m) => !m.points))
+    ? `every matchup here was played. Series scores are games won${done ? "" : ", so an unfinished series shows where it stands"}.`
+    : "every game here was played, with its final score.";
+}
 function bracketHTML(b) {
   if (!b || !b.started) {
     return `<div class="ls-note">${escapeHtml((b && b.note) || "")}</div>`;
@@ -2008,7 +2014,7 @@ function bracketHTML(b) {
     <div class="brk-round">
       <div class="brk-round-name">${escapeHtml(r.name)}</div>
       <div class="brk-matches">${r.matchups.map((m) => {
-        const [a, bb] = m.teams, [wa, wb] = m.score;
+        const [a, bb] = m.teams, [wa, wb] = m.points || m.score;
         const line = (team, score, won) => `<div class="brk-side${won ? " won" : ""}">
           <span class="brk-team">${escapeHtml(team)}</span>
           <span class="brk-score">${score}</span></div>`;
@@ -2023,9 +2029,12 @@ function bracketHTML(b) {
 function seedsHTML(seeds, by) {
   if (!seeds || !seeds.length) return "";
   const meta = (typeof teamsForSport === "function" ? teamsForSport(state.sport) : {}) || {};
-  return `<div class="section-title">If the season ended today
-      <span class="sub">— who would be in the playoffs on the records above, and in which place. A PROJECTION, not a
-      bracket: nothing here has been played. ${by === "race"
+  const set = by === "set";                           // the last game of the season is in: these are the places
+  return `<div class="section-title">${set ? "Who is in" : "If the season ended today"}
+      <span class="sub">— ${set
+        ? "the regular season is over, and these are the places it gave. The bracket stands here from the first playoff game."
+        : `who would be in the playoffs on the records above, and in which place. A PROJECTION, not a
+      bracket: nothing here has been played.`} ${by !== "table"
         ? "Ties are broken the way the league breaks them, as on the playoff race page."
         : "Ties go by our own order, not the league’s official tiebreakers."}</span></div>
     <div class="rec-buckets">${seeds.map((c) => `<div class="card std-seeds">
@@ -2038,7 +2047,8 @@ function seedsHTML(seeds, by) {
         <span class="std-n std-rec">${escapeHtml(t.record)}</span>
       </div>`).join("")}
     </div>`).join("")}</div>
-    ${by === "race" ? `<p class="ls-note"><a href="#race">See who can still get in, and how likely each team is</a></p>` : ""}`;
+    ${by === "table" ? "" : `<p class="ls-note"><a href="#race">${set ? "See how far each team is likely to go"
+      : "See who can still get in, and how likely each team is"}</a></p>`}`;
 }        // "player|team" → the entry, for the page being drawn
 let _nextUpAt = 0, _nextUpBoard = null;
 
@@ -2534,8 +2544,7 @@ function finalStandingsHTML(d, fin, rankings) {
       <p style="margin:0;font-size:var(--fs-md)">${icon('warn')} <b>These are our
         counted games, not the league’s table.</b> ${escapeHtml(fin.note)}</p></div>` : ""}
     ${b.started ? `<div class="section-title tight">${yr} postseason · final
-        <span class="sub">— every matchup here was played. Series scores are
-        games won.</span></div>
+        <span class="sub">— ${brkSub(b, true)}</span></div>
       ${bracketHTML(b)}` : ""}
     <div class="section-title"${b.started || rankings ? "" : ' style="margin-top:0"'}>${yr} final standings
       <span class="sub">— ${whose} · ${plural(groups.length, "group")}</span></div>
@@ -2619,8 +2628,7 @@ async function renderStandings() {
     ${fallbackBanner}
     ${rankings}
     ${b.started ? `<div class="section-title tight">Postseason
-        <span class="sub">— every matchup here was played. Series scores are
-        games won, so an unfinished series shows where it stands.</span></div>
+        <span class="sub">— ${brkSub(b)}</span></div>
       ${bracketHTML(b)}` : ""}
     <div class="section-title"${b.started || rankings ? "" : ' style="margin-top:0"'}>Teams
       <span class="sub">— ${groups.length} group(s)</span></div>

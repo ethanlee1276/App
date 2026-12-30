@@ -1556,7 +1556,7 @@ const skPlain = (html) => String(html == null ? "" : html).replace(/<[^>]*>/g, "
   .replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 function skDay(iso, long) {
   const s = String(iso || ""), wk = /^\d{4}-W(\d{1,2})$/.exec(s);
-  if (wk) return `Week ${Number(wk[1])}`;
+  if (wk) return wk[1] > 18 ? nflWeek(wk[1]) : `Week ${Number(wk[1])}`;
   if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return "";
   return new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", long
     ? { weekday: "long", month: "long", day: "numeric" } : { month: "short", day: "numeric" });

@@ -1392,6 +1392,17 @@ def main() -> None:
             out.update(status="preseason",
                        note=f"{len(pre)} preseason game(s) today — starters play half their "
                             f"minutes, so there are no picks until the regular season.")
+        # NO ALL-STAR SIDES (30 December 2026): ESPN lists All-Star Sunday's short games as games of the season, so on
+        # 21 February 2027 the board would have held "STARS at WORLD", a report on each, and asked the odds feed for
+        # them. The history has left such games out since 17 November (engine/hoopsexhibitions); the board does too.
+        from engine import hoopsexhibitions as _exh
+        if args.league in _exh.LEAGUES:
+            league_games = [g for g in games if _exh.league_game(args.league, g["home"], g["away"])]
+            if games and not league_games:
+                out.update(status="no games today",
+                           note="Only All-Star or exhibition games today, so there are no picks. The regular season "
+                                "picks up again after the break.")
+            games = league_games
         # SEPARATELY, because on the ESPN path each parse is its own
         # fetch: sharing one try meant yesterday's scoreboard failing
         # threw away a slate that had already been read, and the board
