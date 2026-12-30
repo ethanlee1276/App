@@ -1112,6 +1112,17 @@ def _keep(path, body: str) -> bool:
         return False
 
 
+def _last_copy(path, url: str, why: str) -> tuple | None:
+    """The last good copy as the answer to an ask that failed, marked `Quota.stale` and said in the build's log; None
+    when there is none to stand in."""
+    data = _read_cached_json(path) if path.exists() else None
+    if data is None or _not_prices(data, url):
+        return None
+    print(f"  ⚠️  the odds feed failed ({why[:110]}): {path.name} answers with its last copy, "
+          f"{(_path_age(path) or 0.0) / 60:.0f} min old")
+    return data, Quota(stale=True)
+
+
 def _request(url: str, cache_name: str, ttl: int = 300,
              timeout: int = 30, cache_only: bool = False) -> tuple[object, Quota]:
     """GET JSON with a short cache. Returns (parsed_json, quota).
@@ -1146,7 +1157,9 @@ def _request(url: str, cache_name: str, ttl: int = 300,
             )
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:300]
+        why = f"Odds API HTTP {exc.code}: {detail}"
         if exc.code in (401, 403):
+            why = f"Odds API auth/quota error {exc.code}: {detail}"
             # A spent quota comes back as a 401 with no remaining-header, so
             # record it explicitly — otherwise the budgeter keeps believing the
             # assumed balance and retries a call that cannot succeed.
@@ -1164,19 +1177,26 @@ def _request(url: str, cache_name: str, ttl: int = 300,
                 if nxt:
                     return _request(_with_key(url, nxt), cache_name, ttl=ttl,
                                     timeout=timeout, cache_only=cache_only)
-                raise OddsAPIError(
+                why = (
                     "Every Odds API key is out of credits. Real book lines are "
                     "unavailable until a plan resets; scores, projections and "
                     "the rest of the app keep working. Add another key as "
                     "ODDS_API_KEY_2 in secrets.local, or see the-odds-api.com "
                     "for your reset date."
-                ) from exc
-            raise OddsAPIError(f"Odds API auth/quota error {exc.code}: {detail}") from exc
-        raise OddsAPIError(f"Odds API HTTP {exc.code}: {detail}") from exc
+                )
+        # THE FEED'S TROUBLE IS NOT AN EMPTY BOARD (30 December 2026). No answer at all fell back on the last copy;
+        # a refusal (busy, down, out of credits) raised past it, so one failed ask took every price off college
+        # football's board and the newest lines off the others with a good copy minutes old on the disk. An answer
+        # about the REQUEST (a game that is gone, a market it does not know) is the caller's to handle, as before.
+        kept = (_last_copy(path, url, why)
+                if exc.code in (401, 403, 429) or exc.code >= 500 else None)
+        if kept is not None:
+            return kept
+        raise OddsAPIError(why) from exc
     except Exception as exc:
-        stale = _read_cached_json(path) if path.exists() else None
-        if stale is not None:          # fall back to stale cache when offline
-            return stale, Quota(stale=True)
+        kept = _last_copy(path, url, str(exc) or type(exc).__name__)     # offline: the last copy, with its age
+        if kept is not None:
+            return kept
         raise OddsAPIError(f"Odds API request failed: {exc}") from exc
 
     # READ BEFORE IT IS KEPT (`_not_prices`): anything but prices is an ask that failed, answered like one.
@@ -1186,10 +1206,11 @@ def _request(url: str, cache_name: str, ttl: int = 300,
     except ValueError:
         data = None
     if _not_prices(data, url, last):
-        if last is not None and not _not_prices(last, url):
-            return last, Quota(stale=True)
-        raise OddsAPIError(f"Odds API answered with something that is not prices: {len(body)} byte(s) starting "
-                           f"{body.strip()[:60]!r}")
+        why = f"Odds API answered with something that is not prices, it starts {body.strip()[:60]!r}"
+        kept = _last_copy(path, url, why)
+        if kept is not None:
+            return kept
+        raise OddsAPIError(why)
     if "includeLinks=true" in url:
         # BET IT (engine/betlinks): the bet-slip links go to their own small
         # sidecar and the paid cache keeps the body without them.
@@ -1264,8 +1285,17 @@ def list_events(api_key: str | None = None, ttl: int = 300,
             return data
         except OddsAPIError:
             return []                 # offline: an empty card, as before
-    data, _ = _request(url, f"odds_events_{sport}.json", ttl=ttl,
-                       cache_only=False)
+    try:
+        data, _ = _request(url, f"odds_events_{sport}.json", ttl=ttl,
+                           cache_only=False)
+    except OddsAPIError:
+        # A list this old still names the night's games; without it no price already paid for finds its game.
+        try:
+            data, _ = _request(url, f"odds_events_{sport}.json", ttl=ttl, cache_only=True)
+        except OddsAPIError:
+            data = None
+        if data is None:
+            raise
     return data
 
 
@@ -2297,6 +2327,7 @@ class OddsAttachResult:
     doubles: dict = field(default_factory=dict)
     quota: Quota = field(default_factory=Quota)
     events_used: int = 0
+    asks_failed: int = 0         # games asked for and not answered: read from their last pull instead
     moneylines: int = 0          # games that got real h2h prices attached
     from_cache: bool = False     # prices reused from the last paid pull
     #: Games whose GAME markets were REFUSED for age — past
@@ -2893,6 +2924,7 @@ def apply_board_lines_to_slate(slate, api_key: str | None = None,
             return result          # never paid for; nothing on disk
         raise
     result.quota = quota
+    result.from_cache = cache_only or bool(getattr(quota, "stale", False))
     result.events_seen = len(events)
     # ONE FILE, ONE AGE. `fetch_sport_odds` writes the whole slate's
     # payload to a single cache file, so this dates every price below.
@@ -3115,6 +3147,11 @@ def _late_props(sport: str, cfg: dict) -> dict:
     return {k: m for k, m in got.items() if not failed(sport, m)}
 
 
+#: This many games in one pull whose ask failed, and the rest are read from their last pull without asking: a feed
+#: that is down answers each ask after thirty seconds, and a build is killed at six hundred.
+ASKS_FAILED_MAX = 3
+
+
 def apply_odds_to_slate(slate, api_key: str | None = None,
                         books: list[str] | None = None,
                         ttl: int = 300, sport: str = "nfl",
@@ -3143,6 +3180,8 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
     cfg = SPORT_CONFIG[sport]
     result = OddsAttachResult()
     result.from_cache = cache_only
+    bought = 0                         # games the feed answered for
+    failure = None                     # the first game's error, for a pull that read nothing at all
 
     # Which team pairs are in this slate?
     slate_pairs = {frozenset((g.home, g.away)) for g in slate.games}
@@ -3334,14 +3373,33 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
         _age_markets = ev_markets
         _age_path = None
         # TONIGHT'S GAMES ARE BOUGHT; A LATER ONE IS READ (``until``).
-        ev_cache = cache_only or starts_after(ev, until)
+        later = starts_after(ev, until)
+        ev_cache = cache_only or later or result.asks_failed >= ASKS_FAILED_MAX
         try:
             payload, quota = fetch_event_odds(ev["id"], key, markets=ev_markets,
                                               books=books, ttl=ttl, sport=sport,
                                               cache_only=ev_cache)
-        except OddsAPIError:
             if not ev_cache:
-                raise
+                if getattr(quota, "stale", False):     # asked for, not answered: the last copy, with its age
+                    ev_cache = True
+                    result.asks_failed += 1
+                else:
+                    bought += 1
+        except OddsAPIError as exc:
+            # ONE GAME'S FAILED ASK IS ONE GAME'S (`ASKS_FAILED_MAX`): it is read from its last pull below, like a
+            # game nobody bought, and the rest of the night is still asked for.
+            payload = None
+            if not ev_cache:
+                failure = failure or exc
+                result.asks_failed += 1
+                print(f"  ⚠️  {ev.get('away_team', '')} @ {ev.get('home_team', '')} could not be priced again "
+                      f"({str(exc)[:110]}); its last prices stand in where it has any")
+                try:
+                    payload, quota = fetch_event_odds(ev["id"], key, markets=ev_markets, books=books,
+                                                      ttl=ttl, sport=sport, cache_only=True)
+                except OddsAPIError:
+                    payload = None
+                ev_cache = True
             # THE DEPLOY-DAY MISS. The cache file is named by the market
             # list, so the first cached rebuild after the ladders ship
             # finds no payload under the new name while the last paid
@@ -3350,8 +3408,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
             # next paid pull buys the ladders; the alternative was a board
             # of proxies for a cycle, which is the "no real book price"
             # census on a day nothing was wrong.
-            payload = None
-            if alt_map:
+            if payload is None and alt_map:
                 try:
                     payload, quota = fetch_event_odds(
                         ev["id"], key, markets=base_markets, books=books,
@@ -3377,7 +3434,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                 continue
         if cache_only or not ev_cache:
             result.quota = quota          # a later game's cached quota is not this pull's
-        else:
+        elif later:
             result.read_not_bought += 1
         result.events_used += 1
         pair = frozenset((home, away))
@@ -3565,6 +3622,10 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                 game.sharp_spread, game.sharp_spread_home_odds, \
                     game.sharp_spread_away_odds = ssp
 
+    if failure is not None and not result.events_used:
+        raise failure                                  # nothing bought and nothing kept: the caller says why
+    result.from_cache = cache_only or bool(result.asks_failed and not bought)
+
     # THE LOOSE FALLBACK. `_name_key_loose` already knew "Jim Jarvis" and
     # "James Jarvis" were one player — it was used only to REPORT the miss,
     # under a comment calling it "we paid for this price and threw it
@@ -3685,7 +3746,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
 
     # Append a timestamped snapshot so repeated runs build a line-movement
     # history (engine.linemoves reads it; proxy lines are skipped).
-    if result.matched and not cache_only:
+    if result.matched and not result.from_cache:
         # Cached prices are re-reads of an already-recorded snapshot; only a
         # paid pull carries new line-movement information.
         from ..linemoves import record_snapshots
