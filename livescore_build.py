@@ -1170,10 +1170,30 @@ def write_pbp(league: str, g: dict, payload: dict, pbp_dir: Path,
     out = pbp_dir / f"{league}_{g['event_id']}.json"
     doc = pbp_doc(league, g, payload, sides=sides)
     _injuries_since(doc, out)
+    if league == "nhl":
+        _keep_rink(doc, out)
     tmp = out.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(doc))
     os.replace(tmp, out)
     return out
+
+
+#: THE RINK STAYS ON THE FILE (30 December 2026). ESPN's part of a hockey game's file was written without the league's
+#: part, which came 1 to 6 seconds later (22 files read on the evening of the 29th): a page that asked in between lost
+#: its rink for a moment. With eight other games being played it never came: Carolina's 7-4 win in Pittsburgh was filed
+#: as final without it. The block is kept this long; a league feed silent for longer leaves the page on ESPN's plays.
+RINK_KEEP_S = 5 * 60
+
+
+def _keep_rink(doc: dict, path: Path) -> None:
+    """The league's part of the file ``doc`` is about to replace, kept on it until the next one is read."""
+    try:
+        rink = json.loads(Path(path).read_text()).get("rink")
+        read = _dt.datetime.strptime(rink["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc).timestamp()
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+        return
+    if _time.time() - read < RINK_KEEP_S:
+        doc["rink"] = rink
 
 
 def _injuries_since(doc: dict, path: Path) -> None:
@@ -1531,8 +1551,12 @@ def _merge_rink(g: dict, rink: dict, pbp_dir: Path) -> None:
         doc = {"league": "nhl", "event_id": str(g.get("event_id") or ""), "generated_at": utc_stamp(),
                "home": g.get("home"), "away": g.get("away"),
                "home_name": g.get("home_name", ""), "away_name": g.get("away_name", ""), "plays": []}
-    if g.get("live"):
-        doc["live"] = g["live"]          # this pass's scoreboard, the freshest
+    live = g.get("live")
+    # This pass's scoreboard, the freshest. But a final is not laid on a file whose ESPN part was last written while the
+    # game was on: that part (the box score, the score by period) is written once more, after the end, and only for a
+    # file that still says live (`left_live`). Two of the three finals read on 29 December 2026 never were.
+    if live and not (doc.get("plays") and live.get("state") == "final" and (doc.get("live") or {}).get("state") == "live"):
+        doc["live"] = live
     doc["rink"] = rink
     tmp = out.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(doc))
@@ -1541,10 +1565,19 @@ def _merge_rink(g: dict, rink: dict, pbp_dir: Path) -> None:
         os.utime(out, (stamp, stamp))
 
 
+def _rink_held(g: dict, pbp_dir: Path) -> tuple:
+    """The league's state and the moment of the last reading on this game's file, ("", "") when it has none."""
+    try:
+        rink = json.loads((Path(pbp_dir) / f"nhl_{g['event_id']}.json").read_text()).get("rink") or {}
+        return str(rink.get("state") or ""), str(rink.get("at") or "")
+    except (OSError, ValueError, AttributeError, KeyError):
+        return "", ""
+
+
 def nhl_rink_pass(games: list[dict], out_dir: Path, fetch_day=None, fetch_box=None,
                   fetch_pbp=None, xg_fn=..., today: _dt.date | None = None) -> str:
     """The `rink` block onto the deep file of every hockey game in progress
-    or over (up to the box pass's cap, in progress first). Returns a line
+    or over (up to the box pass's cap, each in its turn). Returns a line
     for the log, or "" when no game is on."""
     on = [g for g in games or [] if (g.get("live") or {}).get("state") in ("live", "final")]
     if not on:
@@ -1565,14 +1598,25 @@ def nhl_rink_pass(games: list[dict], out_dir: Path, fetch_day=None, fetch_box=No
     if xg_fn is ...:
         xg_fn = _nhl_xg()
     feed = _nhl_feed(fetch_day, today)
-    on.sort(key=lambda g: 0 if (g.get("live") or {}).get("state") == "live" else 1)
+    held = {str(g.get("event_id") or ""): _rink_held(g, Path(out_dir) / "pbp") for g in on}
+
+    def turn(g):
+        # As the box pass has it: a game the league has just called final, whose page keeps this reading for good; then
+        # the games being played; then the finals already read as finals. In each, the longest unread first: past the
+        # cap it was the same eight every pass, and a game that ended while eight others were on was not read again.
+        state, at = held[str(g.get("event_id") or "")]
+        r = feed.get((g.get("away"), g.get("home"))) or {}
+        return 2 if state in nhldata.FINAL_STATES else 0 if r.get("final") else 1, at
+    on.sort(key=turn)
     done = failed = missing = 0
     for g in on[:NHL_BOX_MAX_GAMES]:
         r = feed.get((g.get("away"), g.get("home")))
         if not r or not r.get("game_id"):
             missing += 1
             continue
-        final = bool(r.get("final"))
+        # The final's ten minutes hold only once the file has the league's final: the copy of a game still being played,
+        # read a moment before the end, was taken for it.
+        final = bool(r.get("final")) and held[str(g.get("event_id") or "")][0] in nhldata.FINAL_STATES
         try:
             pbp = fetch_pbp(r["game_id"], final=final)
         except Exception:                                    # noqa: BLE001

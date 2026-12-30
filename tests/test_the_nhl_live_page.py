@@ -285,7 +285,10 @@ def test_a_game_espn_never_served_gets_its_own_file_and_a_dead_feed_writes_nothi
                                fetch_pbp=lambda gid, final=False: (asked.append(final), _pbp(state="OFF"))[1],
                                xg_fn=None, today=DAY)
         assert note == "nhl rink: 1 of 1 game(s)", note
-        assert asked == [True], "a final is fetched under the final's longer cache"
+        assert asked == [False], "the first reading of a final is a fresh one"
+        B.nhl_rink_pass([g], out, fetch_day=lambda d: _score_day((GAME, "NYR", "BOS", "OFF")), fetch_box=lambda gid, final=False: None,
+                        fetch_pbp=lambda gid, final=False: (asked.append(final), _pbp(state="OFF"))[1], xg_fn=None, today=DAY)
+        assert asked == [False, True], "a final already read as one is fetched under the final's longer cache"
         doc = json.loads((out / "pbp" / "nhl_401802123.json").read_text())
         assert (doc["league"], doc["plays"], doc["home_name"], doc["rink"]["state"]) == ("nhl", [], "Bruins", "OFF")
         assert "box" not in doc["rink"]
@@ -298,6 +301,109 @@ def test_a_game_espn_never_served_gets_its_own_file_and_a_dead_feed_writes_nothi
         assert note == "nhl rink: 0 of 1 game(s), 1 unreachable", note
         assert not (two / "pbp" / "nhl_401802123.json").exists()
         assert B.nhl_rink_pass([{"event_id": "1", "live": {"state": "pre"}}], two) == "", "no game on, nothing asked"
+
+
+def _stamp(ago=0):
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _espn(state="post"):
+    """ESPN's summary of a hockey game, as small as the file's writer takes it."""
+    return {"plays": [], "boxscore": {"players": [], "teams": []},
+            "header": {"id": "401802123", "competitions": [{"status": {"type": {"state": state}}}]}}
+
+
+def test_the_rink_stays_on_the_file_while_espns_part_is_written_again():
+    """29 December 2026: ESPN's part went out without the league's, which came 1 to 6 seconds later, or never: Carolina's
+    7-4 win in Pittsburgh was filed as final, with eight other games being played, and its page lost its rink."""
+    g = {"event_id": "401802123", "home": "BOS", "away": "NYR", "live": {"state": "live", "period": "P3"}}
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "nhl_401802123.json"
+        for ago, kept in ((70, True), (B.RINK_KEEP_S + 60, False)):
+            f.write_text(json.dumps({"league": "nhl", "plays": [], "live": g["live"], "rink": {"state": "LIVE", "events": [1], "at": _stamp(ago)}}))
+            doc = json.loads(B.write_pbp("nhl", g, _espn(), Path(tmp)).read_text())
+            assert (doc.get("rink") or {}).get("events") == ([1] if kept else None), (ago, doc.get("rink"))
+        for before in (None, "not json", '{"plays": []}', '{"rink": {"events": [1]}}', '{"rink": null}', "[]"):
+            f.unlink() if before is None else f.write_text(before)
+            assert "rink" not in json.loads(B.write_pbp("nhl", g, _espn(), Path(tmp)).read_text()), before
+
+
+def test_a_full_night_gives_every_game_its_turn_and_a_game_just_ended_goes_first():
+    """Eleven hockey games on 29 December 2026, and eight read in a pass: the same eight every time, so a game that ended
+    while eight others were on was not read again."""
+    clubs = [("CBJ", "MTL"), ("DAL", "OTT"), ("NSH", "TBL"), ("DET", "NYR"), ("CAR", "PIT"), ("VGK", "CHI"),
+             ("SJS", "CGY"), ("STL", "COL"), ("NJD", "UTA"), ("PHI", "SEA"), ("TOR", "ANA")]
+    ids = {pair: 900 + i for i, pair in enumerate(clubs)}
+    over = set()                                             # the games the league has called final
+
+    def day(d):
+        return _score_day(*[(ids[p], p[0], p[1], "OFF" if p in over else "LIVE") for p in clubs])
+    with tempfile.TemporaryDirectory() as tmp:
+        out, read = Path(tmp), []
+
+        def play(gid, final=False):
+            read.append((int(gid) - 900, final))
+            return _pbp(state="OFF" if clubs[int(gid) - 900] in over else "LIVE")
+
+        def one_pass(k):
+            """The files' stamps are put ``k`` passes back first: a reading is as old as the pass that made it."""
+            for f in (out / "pbp").glob("*.json"):
+                doc = json.loads(f.read_text())
+                if "rink" in doc and "back" not in doc["rink"]:
+                    doc["rink"].update(at=_stamp(3600 - k), back=1)
+                    f.write_text(json.dumps(doc))
+            del read[:]
+            games = [{"event_id": str(i), "away": a, "home": h, "live": {"state": "final" if (a, h) in over else "live"}}
+                     for i, (a, h) in enumerate(clubs)]
+            B.nhl_rink_pass(games, out, fetch_day=day, fetch_box=lambda gid, final=False: None, fetch_pbp=play, xg_fn=None, today=DAY)
+            return [i for i, final in read]
+        first, second = one_pass(1), one_pass(2)
+        assert len(first) == B.NHL_BOX_MAX_GAMES == 8 and set(first) | set(second) == set(range(11)), (first, second)
+        assert second[:3] == [8, 9, 10], ("the three nobody has read yet lead the second pass", second)
+        over.update({clubs[4], clubs[9]})
+        third = one_pass(3)
+        assert set(third[:2]) == {4, 9} and len(third) == 8, ("the two that just ended, then the longest unread", third)
+        assert not any(final for i, final in read), "read fresh: a copy kept from a moment before the end is not the end"
+        fourth = one_pass(4)
+        assert not {4, 9} & set(fourth), ("a final read as a final waits behind the games being played", fourth)
+        over.update(clubs)
+        for k in (5, 6):
+            one_pass(k)
+        assert all(json.loads((out / "pbp" / f"nhl_{i}.json").read_text())["rink"]["state"] == "OFF" for i in range(11)), \
+            "every game of the night is read to its end"
+
+
+def test_a_final_waits_for_espns_part_to_be_written_after_the_end():
+    """The rink pass laid the scoreboard's final on a file whose box score and score by period were from the pass before
+    it, and a file that says final is not written again (`left_live`): two of three finals read on 29 December 2026."""
+    g = {"event_id": "401802123", "home": "BOS", "away": "NYR", "live": {"state": "final", "period": "Final"}}
+
+    def rink_pass(out):
+        B.nhl_rink_pass([g], out, fetch_day=lambda d: _score_day((GAME, "NYR", "BOS", "OFF")), fetch_box=lambda gid, final=False: None,
+                        fetch_pbp=lambda gid, final=False: _pbp(state="OFF"), xg_fn=None, today=DAY)
+        return json.loads((out / "pbp" / "nhl_401802123.json").read_text())
+    real = B._summaries
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        (out / "pbp").mkdir()
+        (out / "pbp" / "nhl_401802123.json").write_text(json.dumps({
+            "league": "nhl", "event_id": "401802123", "live": {"state": "live", "period": "P4", "clock": "1:23"}, "plays": [{"kind": "hockey"}]}))
+        try:
+            B._summaries = lambda league, games: iter([_espn("in")])
+            assert B.rewrite_finals("nhl", [g], out / "pbp") == 0, "ESPN's own page still has the game on"
+            doc = rink_pass(out)
+            assert doc["live"]["state"] == "live" and doc["rink"]["state"] == "OFF" and B.left_live([g], "nhl", out / "pbp") == [g]
+            B._summaries = lambda league, games: iter([_espn("post")])
+            assert B.rewrite_finals("nhl", [g], out / "pbp") == 1, "the next pass asks again and writes the end"
+        finally:
+            B._summaries = real
+        doc = json.loads((out / "pbp" / "nhl_401802123.json").read_text())
+        assert doc["live"]["state"] == "final" and doc["rink"]["state"] == "OFF", "and the rink is still on it"
+        assert rink_pass(out)["live"]["state"] == "final" and B.left_live([g], "nhl", out / "pbp") == []
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "pbp").mkdir()
+        (Path(tmp) / "pbp" / "nhl_401802123.json").write_text(json.dumps({"league": "nhl", "live": {"state": "live"}, "plays": []}))
+        assert rink_pass(Path(tmp))["live"]["state"] == "final", "a game ESPN never served takes the scoreboard's word"
 
 
 def test_the_live_scores_build_runs_the_pass_after_the_scoreboard_and_says_so():
