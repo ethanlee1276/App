@@ -45,6 +45,10 @@ TODAY = {"likely": (463, 3689), "bestparlays": (531, 13366), "reportpicks": (535
 WALK = {"bestparlays": 24331, "reportpicks": 1509, "edge": 382, "live": 179, "edge again": 214, "bestparlays again": 25334,
         "likely again": 3036}
 KB_ROOM, ROOM, FEW, SHIFT = 1.06, 1.25, 1000, 0.1
+#: A HOLIDAY'S LOOK IS WEIGHED APART (30 December 2026). On a holiday's days every page also asks for these, once it stands,
+#: and on any other day for none of them (tests/test_the_site_dresses_for_every_holiday.py). Counted as the page's own they
+#: made this test pass or fail by the date: the Record, 490 KB of its own, read 507 on the first day of the New Year's look.
+LOOK, LOOK_KB = ("js/holidays.js", "js/holidaysky.js", "css/holidays.css"), 21
 CLUBS = ["ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "DEN", "DET", "GB", "HOU", "IND", "JAX", "KC"]
 
 COUNT = """(() => {
@@ -178,7 +182,7 @@ def _measure():
                 page.goto(f"{local}index.html?sport=nfl#{name}", wait_until="load")
                 page.wait_for_timeout(4000)
                 drawn, moved = page.evaluate("[document.getElementsByTagName('*').length, __cls]")
-                got[name] = {"kb": _kb(asked), "drawn": drawn, "moved": round(moved, 3), "errors": errors}
+                got[name] = {"kb": _kb(asked - set(LOOK)), "drawn": drawn, "moved": round(moved, 3), "errors": errors}
                 if name == PAGES[0]:
                     for to in WALK:                                 # the same visit walks on, and comes back
                         page.evaluate("(v) => { __swept = 0; location.hash = v; }", to.split()[0])
@@ -221,6 +225,15 @@ def test_what_grew_is_named_and_what_did_not_is_left_alone():
     said = judge(got, {**WALK, "edge": 120591})
     assert [x.split()[0] for x in said] == ["live", "edge", "record", "the"], said
     assert "120,591" in said[-1] and "edge" in said[-1], said
+
+
+def test_a_holidays_look_stays_small():
+    assert _kb(LOOK) <= LOOK_KB * KB_ROOM, f"a holiday's look is {_kb(LOOK)} KB; {LOOK_KB} on 30 December 2026"
+    app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
+    asks = app[app.index("function holidayLook()"):]
+    asks = asks[:asks.index("\n}\n")]
+    assert all(f'"{x}"' in asks or x == "js/holidaysky.js" for x in LOOK), "what app.js asks for on a holiday is what is weighed here"
+    assert "js/holidaysky.js" in (WEB / "js" / "holidays.js").read_text(encoding="utf-8")
 
 
 def test_every_page_is_as_light_as_it_was():
