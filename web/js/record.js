@@ -4938,7 +4938,10 @@ function recClvBoard(cb) {
       <p style="margin:10px 0 0;color:var(--text-mute);font-size:var(--fs-sm)">
         CLV is measured in line points and is side-aware: an over wants the
         number to rise after we take it, an under wants it to fall, so
-        positive always means the market came to us. A row reading
+        positive always means the market came to us. “Beat” is the share
+        whose line moved our way: most prop lines never move, only their
+        price does.${t.price_beat_rate == null ? "" : ` On price, ${pct(t.price_beat_rate)} of ${
+          Number(t.with_price_close).toLocaleString()} closed shorter than the one we took.`} A row reading
         &ldquo;no closes yet&rdquo; is a market we cannot grade — not a
         market that did badly.</p>
     </div>`;
