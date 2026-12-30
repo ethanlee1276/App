@@ -14,6 +14,18 @@
   border-radius: 999px; border: var(--hairline) solid transparent;
   background: var(--fill-subtle); color: var(--text-mute); font: inherit; font-weight: 600; cursor: pointer; }
 .bp-size span, .bp-chip span { color: var(--text-dim); font-weight: 500; }
+.bp-top { display: grid; grid-template-columns: 1fr auto; align-items: start; }
+.bp-top > .bp-size-row, .bp-top > .bp-how { grid-column: 1 / -1; min-width: 0; }
+.bp-top > .bp-how { grid-row: 2; }
+/* No player twice: a filter and not a third size. On a phone it shares the line of the fold under the sizes, so the first
+   ticket stands where it stood; where there is room it stands after them. Over the fold, whose box spans the line and took
+   the tap. */
+.bp-top > .bp-once { position: relative; z-index: 1; grid-row: 2; grid-column: 2; margin-bottom: 6px; }
+@media (min-width: 640px) {
+  .bp-top { grid-template-columns: auto 1fr; column-gap: 22px; }
+  .bp-top > .bp-size-row { grid-column: 1; }
+  .bp-top > .bp-once { grid-row: 1; justify-self: start; margin: 2px 0 0; }
+}
 .bp-size.on, .bp-chip.on { color: var(--text); border-color: transparent;
   background: color-mix(in oklab, var(--brand) 16%, transparent); }
 .bp-chip.tier-top.on { background: color-mix(in oklab, var(--good) 18%, transparent); }

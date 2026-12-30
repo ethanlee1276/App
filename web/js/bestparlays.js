@@ -544,6 +544,23 @@ function bpAllRows(d, size) {
     || a.whole - b.whole || b.joint - a.joint);
 }
 
+/* NO PLAYER TWICE (30 December 2026). The likeliest parlays lean on the same few players: from 16 November to 28 December
+   a night's three likeliest two-leg parlays shared a player on 85 of 115 league nights, and on 41 of them one player's
+   miss took down two or more of the three. One tap walks this list from its top and leaves out every parlay with a
+   player who is on one above it. It is a way to read the list and not a better bet: over those nights the three kept
+   won 163 of 345 (our chances said 154) and the three as listed 154 (said 158). Nights with none of the three: 21
+   against 30. A parlay keeps its place on the whole list, and nothing is ranked again. */
+let _bpOnce = false;
+function bpEachOnce(rows) {
+  const on = new Set();
+  return rows.filter((x) => {
+    const men = (x.r.t.legs || []).map((l) => slugify((l || {}).player || (l || {}).pick || "")).filter(Boolean);
+    if (men.some((m) => on.has(m))) return false;
+    men.forEach((m) => on.add(m));
+    return true;
+  });
+}
+
 /* GAME BY GAME (14 December 2026; the owner: "It feels like the game parlays are kind of in a bunch of different spots
    and it's kind of hard to find them"). The ranked tabs answer "what's best tonight"; this one answers "what do we have
    on this game": every report ticket still to play, the three-leg, the two-leg and the scorer pairs, under its game,
@@ -775,8 +792,11 @@ async function renderBestParlays() {
     : "";
   const al2 = bpAllRows(d, "twos"), al3 = bpAllRows(d, "threes");
   const alSize = _bpAllSize === "threes" || !al2.length ? (al3.length ? "threes" : "twos") : "twos";
-  const al = alSize === "twos" ? al2 : al3;
-  const alKey = `all:${alSize}`;
+  const alFull = alSize === "twos" ? al2 : al3;
+  alFull.forEach((x, i) => { x.place = i + 1; });
+  const alOnce = bpEachOnce(alFull), once = _bpOnce && alOnce.length < alFull.length;
+  const al = once ? alOnce : alFull;
+  const alKey = `all:${alSize}${once ? ":once" : ""}`;
   const alShown = _bpAll.has(alKey) ? al : al.slice(0, BP_PAGE);
   const alChips = [["twos", "Two-leg", al2.length], ["threes", "Three-leg", al3.length]].filter(([, , n]) => n)
     .map(([k, label, n]) => `<button type="button" class="bp-size${k === alSize ? " on" : ""}" data-bp-all-size="${k}" aria-pressed="${
@@ -786,9 +806,11 @@ async function renderBestParlays() {
                  [["sgpx"], "the SGPX tickets"]].filter(([ts]) => al2.concat(al3).some((x) => ts.includes(x.type))).map(([, w]) => w);
   const kindWords = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}` : kinds[0] || "";
   const all = al.length
-    ? `<div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>
-       ${bpHowHTML(`Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier. Once a game’s tickets post, they stay as posted until it starts.`)}
-       <div class="bp-grid">${alShown.map((x, i) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, i + 1) : bpCardHTML(x.r, i + 1, x.type, sport)).join("")}</div>
+    ? `<div class="bp-top"><div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>${
+        alOnce.length < alFull.length ? `<button type="button" class="bp-size bp-once${once ? " on" : ""}" data-bp-once="1" aria-pressed="${once}">No player twice</button>` : ""}
+       ${bpHowHTML(`Every kind on one list: ${escapeHtml(kindWords)}, the two-leg and the three-leg tickets each ranked on their own. A ticket one book has whole first, then our chance of the whole ticket; each card says its kind, and a report ticket its tier. Once a game’s tickets post, they stay as posted until it starts. No player twice leaves out every parlay with a player who is on one above it: from November 16 to December 28 one player’s miss took down two or more of a night’s three likeliest two-leg parlays on 41 of 115 nights.`)}</div>
+       ${once ? `<p class="bp-lead bp-once-say" role="status">${al.length} of ${alFull.length} parlays, best first. No player is on two of these, so one player’s bad game can lose you only one.</p>` : ""}
+       <div class="bp-grid">${alShown.map((x) => x.type === "sgpx" ? bpSgpxCardHTML(x.r, x.place) : bpCardHTML(x.r, x.place, x.type, sport)).join("")}</div>
        ${alShown.length < al.length ? `<button type="button" class="btn more-picks bp-more" data-bp-all="${escapeAttr(alKey)}">Show all ${
          al.length}</button>` : ""}`
     : "";
@@ -838,6 +860,12 @@ async function renderBestParlays() {
   host.querySelectorAll("[data-bp-all-size]").forEach((b) => b.addEventListener("click", () => {
     _bpAllSize = b.dataset.bpAllSize;
     renderBestParlays();
+  }));
+  host.querySelectorAll("[data-bp-once]").forEach((b) => b.addEventListener("click", async () => {
+    _bpOnce = !once;
+    await renderBestParlays();
+    const again = host.querySelector("[data-bp-once]");       // the page is drawn anew: a keyboard stays on its button
+    if (again) again.focus({ preventScroll: true });
   }));
   host.querySelectorAll("[data-bp-tier]").forEach((b) => b.addEventListener("click", () => {
     _bpTier[b.dataset.bpSection] = b.dataset.bpTier;
