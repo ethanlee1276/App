@@ -129,6 +129,10 @@ def lineup_pass(conn, now: float | None = None, grab=None, week_doc: dict | None
             league, starters, week = _roster_starters(league_id, sleeper_user, grab)
         except Exception:                                     # noqa: BLE001 — Sleeper down: next pass
             continue
+        # A LEAGUE THAT HAS PLAYED ITS FINAL (30 December 2026) keeps its last lineup for good, so from Week 18 on every
+        # starter newly out or on IR was still "in your lineup. Tap to see who to start instead".
+        if str(league.get("status") or "").lower() == "complete":
+            continue
         same = bool(week_doc) and week_doc.get("week") == week
         byes = {canonical("nfl", b) for b in (week_doc or {}).get("byes") or []} if same else set()
         for s in starters:

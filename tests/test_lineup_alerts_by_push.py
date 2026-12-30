@@ -142,6 +142,23 @@ def test_a_stale_week_file_lends_neither_its_byes_nor_its_list():
         conn.close()
 
 
+def test_a_league_that_has_finished_is_told_nothing():
+    """Most leagues play their final in Week 17, and the lineup of that week stays on the roster all winter."""
+    with tempfile.TemporaryDirectory() as d:
+        conn = _db(d)
+        uid = _member(conn, "on@example.com", "lineup")
+        PM.lineup_remember(conn, uid, "321", "555")
+
+        def league(status):
+            read = _sleeper(starters=("10", "14"), leg=17)
+            return lambda path, ttl: dict(read(path, ttl), status=status) if path == "league/321" else read(path, ttl)
+        week18 = dict(WEEK, week=18)
+        assert LA.lineup_pass(conn, now=1000.0, grab=league("complete"), week_doc=week18) == 0 and _queued(conn) == []
+        assert LA.lineup_pass(conn, now=2000.0, grab=league("in_season"), week_doc=week18) == 1, "one still playing is told"
+        assert _queued(conn)[0][2] == "Tee Higgins is out"
+        conn.close()
+
+
 def test_turning_it_off_forgets_the_league_and_deleting_the_account_too():
     with tempfile.TemporaryDirectory() as d:
         conn = _db(d)
