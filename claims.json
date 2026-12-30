@@ -206,6 +206,7 @@
     "tests/test_nhl_plays_and_the_live_chip.py",
     "tests/test_no_bets_in_play.py",
     "tests/test_no_page_prints_the_owners_name.py",
+    "tests/test_no_player_twice_on_the_parlays_page.py",
     "tests/test_no_score_before_the_game_starts.py",
     "tests/test_one_odds_printer.py",
     "tests/test_one_stamp_and_one_formatter_shelf.py",
