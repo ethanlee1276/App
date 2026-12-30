@@ -47,18 +47,41 @@ def test_an_arena_stands_behind_each_proof_and_pick_page_once():
     assert "if (band) band.remove();" in body, "a league with no render shows none"
     assert "paintVenueBands();" in _fn("enhanceSectionSubs")
     src = _fn("venueBandSrc")
-    assert 'sport === "ufc" ? "octagon" : VENUE_FAMILY[sport]' in src and "`img/venues/backdrop/${fam}.webp?v=${VENUE_ART_V}`" in src
+    assert 'sport === "ufc" ? "octagon" : VENUE_FAMILY[sport]' in src and '`img/venues/backdrop/${fam}${phone ? "@phone" : ""}.webp?v=${VENUE_BAND_V}`' in src
+
+
+def test_the_picture_is_of_the_league_the_page_is_on():
+    """The owner, 30 December 2026: "they need to match the sport that ur on, like in this photo it's showing a
+    basketball court on CFB". The Record's own row said CFB; the bar's league was the NBA."""
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    i = APP.index("const VENUE_FAMILY = {")
+    code = (APP[i:APP.index("};", i) + 2] + _fn("venueBandSport") + """
+let _recordScope = "cfb", _liveChip = "nhl"; const state = { sport: "nba" };
+const now = () => ["record", "live", "likely"].map((v) => venueBandSport(v)).join(), out = [now()];
+_recordScope = "all"; _liveChip = "all"; out.push(now()); _recordScope = null; out.push(now());
+_recordScope = "ufc"; _liveChip = "ufc"; out.push(now()); console.log(out.join(" "));""")
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True)
+    assert out.stdout.split() == ["cfb,nhl,nba", "nba,nba,nba", "nba,nba,nba", "ufc,ufc,nba"], out.stdout + out.stderr[-400:]
+    record = (ROOT / "web" / "js" / "record.js").read_text()
+    assert "_recordScope = b.dataset.scope;\n      paintVenueBands();" in record, "a tap on a league changes the picture"
 
 
 def test_every_league_has_a_backdrop_that_is_small_and_faint_in_the_file():
     fams = _leagues()
     assert {"nfl", "cfb", "mlb", "nba", "wnba", "cbb", "nhl"} <= set(fams), fams
     for fam in sorted(set(fams.values()) | {"octagon"}):
-        f = ROOT / "web" / "img" / "venues" / "backdrop" / f"{fam}.webp"
+      for tail, size in (("", (1536, 363)), ("@phone", (1170, 780))):
+        f = ROOT / "web" / "img" / "venues" / "backdrop" / f"{fam}{tail}.webp"
         raw = f.read_bytes()
+        # As many pixels as a phone's screen draws (390 x 260 at 3): from 1100 x 260 it was a blur there.
+        assert tuple(int.from_bytes(raw[i:i + 3], "little") + 1 for i in (24, 27)) == size, f"{fam}{tail}"
         assert raw[:4] == b"RIFF" and raw[8:16] == b"WEBPVP8X", f"{fam}: an extended WebP"
         assert raw[20] & 0x10, f"{fam}: the fade and the faintness are its own, so a phone blends nothing"
-        assert len(raw) <= 40_000, f"{fam}: {len(raw)} bytes for a picture nobody reads"
+        assert len(raw) <= 150_000, f"{fam}: {len(raw)} bytes for a picture nobody reads"
     tool = (ROOT / "tools" / "venue_backdrop.py").read_text()
     assert "STRENGTH = .18" in tool, "the strongest that keeps every line of text over it readable (measured there)"
 

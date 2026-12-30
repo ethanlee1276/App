@@ -23001,25 +23001,35 @@ document.addEventListener("keydown", (e) => {
    swaps the picture. It takes no room: as a strip above the title it put
    the picks switch 76px lower on Most Likely than on the pages it leads
    to (29 December 2026). */
+const VENUE_BAND_V = "20261230";
 const VENUE_BAND_VIEWS = ["record", "live", "edge", ...PICKS_PAGES];
-function venueBandSrc(sport) {
+/* The league the page itself is on: the Record and Live have their own row of leagues, and the Record's CFB stood in
+   front of the NBA's court (30 December 2026). On "All" it is the league open in the bar. */
+function venueBandSport(view) {
+  const own = view === "record" ? _recordScope : view === "live" ? _liveChip : null;
+  return own && (own === "ufc" || VENUE_FAMILY[own]) ? own : state.sport;
+}
+function venueBandSrc(sport, phone) {
   const fam = sport === "ufc" ? "octagon" : VENUE_FAMILY[sport];
-  return fam ? `img/venues/backdrop/${fam}.webp?v=${VENUE_ART_V}` : "";
+  return fam ? `img/venues/backdrop/${fam}${phone ? "@phone" : ""}.webp?v=${VENUE_BAND_V}` : "";
 }
 function paintVenueBands() {
-  const src = venueBandSrc(state.sport);
   for (const v of VENUE_BAND_VIEWS) {
+    const at = venueBandSport(v), src = venueBandSrc(at), phone = venueBandSrc(at, true);
     const sec = document.getElementById(`view-${v}`);
     if (!sec) continue;
     let band = sec.querySelector(":scope > .venue-band");
     if (!src) { if (band) band.remove(); continue; }
     if (!band) {
-      sec.insertAdjacentHTML("afterbegin", `<div class="venue-band" aria-hidden="true"><img alt=""
-        loading="lazy" decoding="async" src="${escapeAttr(src)}" data-onerr="remove"/></div>`);
+      sec.insertAdjacentHTML("afterbegin", `<div class="venue-band" aria-hidden="true"><picture><source media="(max-width: 760px)"
+        srcset="${escapeAttr(phone)}"/><img alt="" loading="lazy" decoding="async" src="${escapeAttr(src)}" data-onerr="remove"/></picture></div>`);
       continue;
     }
     const img = band.querySelector("img");
-    if (img && img.getAttribute("src") !== src) img.setAttribute("src", src);
+    if (img && img.getAttribute("src") !== src) {
+      band.querySelector("source").setAttribute("srcset", phone);
+      img.setAttribute("src", src);
+    }
   }
 }
 
@@ -29719,6 +29729,7 @@ async function renderLiveBoard() {
                                           n: s === "all" ? games.length : (bySport[s] || 0) })),
                       { group: "lb-chips", attr: "data-chip", active: _liveChip })}
     ${liveLostHTML(shown, _liveFeedState)}${nothingHere}${shelved}`;
+  paintVenueBands();
   bets();
   host.querySelectorAll("[data-live-view]").forEach((b) =>
     b.addEventListener("click", () => {

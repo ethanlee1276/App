@@ -3639,6 +3639,7 @@ function bindRecordScopes(host) {
       // His book opens his page (recordScopeHTML says why).
       if (b.dataset.scope === "zeno") { switchView("zeno", true); return; }
       _recordScope = b.dataset.scope;
+      paintVenueBands();
       renderRecord();
     }));
   host.querySelectorAll(".rec-win").forEach((b) =>
