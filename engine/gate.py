@@ -792,7 +792,10 @@ def comped(email: str) -> bool:
 #: that the files carry no paid key rather than taking this on trust.
 FREE_DIRS = ("pbp",
              # Each coin's daily candles and seven-day line (crypto_build.py): market data, no read in them.
-             "crypto")
+             "crypto",
+             # The proof page's picks, one file a day, only of days whose games are over (engine/witness.export):
+             # the days' half of the free witness.json, until 30 December 2026 inside it.
+             "witness")
 
 
 def is_free(name: str) -> bool:

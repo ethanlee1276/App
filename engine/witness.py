@@ -3,7 +3,7 @@
     python3 -m engine.witness status     # the anchors, newest first
     python3 -m engine.witness anchor     # stamp the chain head now (if it moved)
     python3 -m engine.witness upgrade    # fetch Bitcoin proofs for pending anchors
-    python3 -m engine.witness export     # rewrite web/data/witness.json and the .ots files
+    python3 -m engine.witness export     # rewrite web/data/witness.json, its days' files and the .ots files
 
 Ethan, 2026-10-06: "we're not actually placing bets, but the bets can
 still be tracked … and our record could be verified from recommending
@@ -37,8 +37,9 @@ every OpenTimestamps tool reads, so a reader checks one with
 `ots verify` — or any of the web verifiers — against the head printed
 on the Verify page, without trusting anything we serve beyond the bytes
 of the proof. The page (web/data/witness.json) lists each anchor with
-its status and block, each day's picks with the anchor that covers them,
-and for days whose games are done, the picks themselves.
+its status and block and counts each day's picks and the anchors that
+cover them; for days whose games are done, the picks themselves, a file
+a day (web/data/witness/<day>.json), read when the day is opened.
 
 Nothing here can change a pick: the module only READS the chain and
 writes its own store (data/witness.db), the .ots files and the JSON.
@@ -63,6 +64,10 @@ DATA = ROOT / "data"
 STORE = DATA / "witness.db"
 OTS_DIR = ROOT / "web" / "data" / "ots"
 EXPORT = ROOT / "web" / "data" / "witness.json"
+#: A DAY'S PICKS IN A FILE OF THEIR OWN, beside the page's, read when the day is opened. In one file the 45 days were
+#: 50,744 picks, 10.6 MB and 828 KB on the wire, for a page whose first words need the anchors and the counts: 14.8
+#: seconds after the tap on a slow phone (29 December 2026).
+DAYS_DIR = "witness"
 #: The public calendars; the first that answers wins. Each aggregates
 #: digests and commits them to Bitcoin on its own schedule (hours).
 CALENDARS = ("https://a.pool.opentimestamps.org", "https://b.pool.opentimestamps.org",
@@ -480,12 +485,37 @@ def export_payload(ledger_conn, store=None, now: _dt.datetime | None = None, day
             "webhook": bool(os.environ.get("QB_HEADS_WEBHOOK", "").strip())}
 
 
-def export(ledger_conn, store=None, now=None, path: Path = EXPORT) -> dict:
-    payload = export_payload(ledger_conn, store, now)
-    path.parent.mkdir(parents=True, exist_ok=True)
+def _put(path: Path, payload: dict) -> None:
+    """Write a file whole or not at all, and leave one that already says this alone (a past day changes only when its
+    anchor reaches a Bitcoin block, so most of the 45 are the same every pass)."""
+    text = json.dumps(payload, separators=(",", ":"))
+    try:
+        if path.read_text() == text:
+            return
+    except (OSError, ValueError):
+        pass
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, separators=(",", ":")))
+    tmp.write_text(text)
     os.replace(tmp, path)
+
+
+def export(ledger_conn, store=None, now=None, path: Path = EXPORT) -> dict:
+    """The page's file and one a day beside it. The days are written first, so the page never names a day whose file is
+    not there yet; days that have left the last 45 go last."""
+    payload = export_payload(ledger_conn, store, now)
+    folder = path.parent / DAYS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    days, kept = [], set()
+    for d in payload["days"]:
+        picks = d["picks"]
+        if picks:                                    # only a real day whose games are over has any (export_payload)
+            kept.add(f"{d['date']}.json")
+            _put(folder / f"{d['date']}.json", {"date": d["date"], "picks": picks})
+        days.append({**{k: v for k, v in d.items() if k != "picks"}, "open": bool(picks)})
+    _put(path, {**payload, "days": days})
+    for old in folder.glob("*.json"):
+        if old.name not in kept:
+            old.unlink()
     return payload
 
 
