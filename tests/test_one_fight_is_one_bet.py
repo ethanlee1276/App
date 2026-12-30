@@ -119,6 +119,29 @@ def test_the_report_says_the_fights_own_record():
     assert ledger.ufc_report(alone)["each_fight_once"] is None, "nothing to say when every fight is in it once"
 
 
+def test_the_past_repeats_are_retired_only_when_the_owner_says_yes():
+    """Built switched off: it changes what the public record counts (seven entries here; the site's 49 become 32)."""
+    conn = _conn()
+    _settled(conn, WEEKENDS)
+    assert ledger.RETIRE_REPEATED_FIGHTS is False
+    before = [tuple(r) for r in conn.execute("SELECT * FROM bets ORDER BY id")]
+    assert ledger.retire_repeated_fights(conn) == 0
+    assert [tuple(r) for r in conn.execute("SELECT * FROM bets ORDER BY id")] == before, "off, no row is touched"
+    ledger.RETIRE_REPEATED_FIGHTS = True
+    try:
+        assert ledger.retire_repeated_fights(conn) == 3 and ledger.retire_repeated_fights(conn) == 0
+    finally:
+        ledger.RETIRE_REPEATED_FIGHTS = False
+    rows = conn.execute("SELECT id, player, category, status, why_note FROM bets ORDER BY id").fetchall()
+    assert len(rows) == 7, "no row leaves the journal"
+    gone = {r["id"]: r["why_note"].split(" ")[2] for r in rows if r["category"] == "dropped:ufc" and r["status"] == "void"}
+    assert gone == {2: "#1", 3: "#1", 5: "#4"}, gone
+    rep = ledger.ufc_report(conn)
+    assert (rep["settled"], rep["wins"], rep["losses"], rep["net_units"]) == (4, 1, 3, -0.24) and rep["each_fight_once"] is None
+    src = (ROOT / "engine" / "maintenance.py").read_text(encoding="utf-8")
+    assert "ledger.retire_repeated_fights(lconn)" in src, "the settle pass runs it"
+
+
 def test_the_ufc_pages_own_line_says_it_too():
     """"Fight picks, UFC: hit 40.8% ... +2.45u on 49 settled" leads the UFC page (web/js/prodline.js)."""
     conn = _conn()

@@ -3992,34 +3992,60 @@ def settle_ufc(conn, fetch_result=None, today=None) -> int:
     return settled
 
 
-def _each_fight_once(conn, since: str | None = None) -> dict | None:
-    """The settled fight picks with each fight once, at its first price: {"entries", "fights", "wins", "losses",
-    "net_units", "units_staked", "roi", "note"}, or None when no fight is in the journal twice.
-
-    The rows graded again under a later day of the same weekend (UFC_SAME_FIGHT_DAYS) are still counted by every other
-    figure, because a settled row is never changed; until they are retired the pages say the fights' own record too."""
-    rows = conn.execute("SELECT player, date, status, stake_units, pnl_units FROM bets WHERE category='ufc' "
+def _fights(conn, since: str | None = None) -> tuple:
+    """The settled fight picks as (each fight's first row, [(a later row of the same fight, its first row)])."""
+    rows = conn.execute("SELECT id, player, date, status, stake_units, pnl_units FROM bets WHERE category='ufc' "
                         "AND status IN ('won','lost','push') AND stake_units > 0"
                         + (" AND date >= ?" if since else "") + " ORDER BY date, id", (since,) if since else ()).fetchall()
-    first, kept = {}, []
+    first, kept, again = {}, [], []
     for r in rows:
         try:
             day = datetime.date.fromisoformat(r["date"])
         except (TypeError, ValueError):
             continue
         was = first.get(r["player"])
-        if was is None or (day - was).days > UFC_SAME_FIGHT_DAYS:
-            first[r["player"]] = day
+        if was is None or (day - was[0]).days > UFC_SAME_FIGHT_DAYS:
+            first[r["player"]] = (day, r)
             kept.append(r)
-    if len(kept) == len(rows):
+        else:
+            again.append((r, was[1]))
+    return kept, again
+
+
+#: OFF UNTIL THE OWNER SAYS YES (30 December 2026). On, the settle pass retires the seventeen rows that are a fight
+#: entered again: each stays in the journal as a void naming the row it repeats (`_drop_duplicate`, what every other
+#: doubled row has become since audit P0-1), and the UFC record reads 11-21, -0.23u, -3.0% everywhere in place of
+#: 20-29, +2.45u, +20.4%. Off, the rows are left alone and the pages say the fights' own record beside the count.
+RETIRE_REPEATED_FIGHTS = False
+
+
+@_audited("ufc_repeats")
+def retire_repeated_fights(conn) -> int:
+    """Retire the rows that are a fight entered again; how many. Nothing while the switch is off, or once clean."""
+    again = _fights(conn)[1] if RETIRE_REPEATED_FIGHTS else []
+    for row, first in again:
+        _drop_duplicate(conn, row["id"], first["id"])
+    if again:
+        conn.commit()
+    return len(again)
+
+
+def _each_fight_once(conn, since: str | None = None) -> dict | None:
+    """The settled fight picks with each fight once, at its first price: {"entries", "fights", "wins", "losses",
+    "net_units", "units_staked", "roi", "note"}, or None when no fight is in the journal twice.
+
+    The rows graded again under a later day of the same weekend (UFC_SAME_FIGHT_DAYS) are still counted by every other
+    figure, because a settled row is never changed; until they are retired the pages say the fights' own record too."""
+    kept, again = _fights(conn, since)
+    if not again:
         return None
     won, lost = (sum(r["status"] == s for r in kept) for s in ("won", "lost"))
     units, staked = (round(sum(r[k] or 0 for r in kept), 2) for k in ("pnl_units", "stake_units"))
     roi = units / staked if staked else 0.0
-    note = (f"{len(rows)} entries for {len(kept)} fights: a pick that stayed up over a weekend was entered again each day "
+    note = (f"{len(kept) + len(again)} entries for {len(kept)} fights: a pick that stayed up over a weekend was entered again each day "
             f"until 30 December. With each fight once, at its first price: {won}-{lost}, {units:+.2f}u, {roi:+.1%}."
             .replace(" -", " \u2212"))
-    return {"entries": len(rows), "fights": len(kept), "wins": won, "losses": lost, "net_units": units,
+    return {"entries": len(kept) + len(again), "fights": len(kept), "wins": won, "losses": lost, "net_units": units,
             "units_staked": staked, "roi": round(roi, 4), "note": note}
 
 

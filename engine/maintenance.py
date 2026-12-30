@@ -1990,6 +1990,9 @@ def settle_open(log=print, state_path: Path | None = None,
                 if n_ufc:
                     log(f"  UFC: {n_ufc} fight pick(s) graded")
                 settled += n_ufc
+            n_again = ledger.retire_repeated_fights(lconn)       # nothing until the owner says yes (its own switch)
+            if n_again:
+                log(f"  UFC: {n_again} pick(s) of a fight already counted retired, each kept as a void")
         except Exception as exc:  # noqa: BLE001
             log(f"  ⚠️  UFC settle skipped: {exc}")
         lap("voids_ufc")
