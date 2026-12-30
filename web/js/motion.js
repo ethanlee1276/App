@@ -308,7 +308,7 @@ const WH_LEAD = 'h1, h2, [role="heading"][aria-level="1"], .qt-brand-t > b, .sec
 const WH_FRONT = ["recommended", "simple", "signup"], WH_WAIT_MS = 1500;
 const WH_NAMES = { account: "Your account", messages: "Messages", paywall: "Plans", checkout: "Checkout", reset: "New password" };
 const _whServed = typeof document !== "undefined" ? document.title : "";
-let _whFirst = null, _whAt = null, _whWant = null, _whLast = null, _whTimer = 0, _whBackAt = -WH_WAIT_MS;
+let _whFirst = null, _whAt = null, _whWant = null, _whLast = null, _whTimer = 0, _whWide = 0, _whBackAt = -WH_WAIT_MS;
 const _whLeft = {};
 const whView = () => document.querySelector(".view.active");
 //: Two players, or two games, are two pages of one view; a tab or a filter on one is not.
@@ -337,12 +337,24 @@ function hearPage(view) {
     t.setAttribute("aria-level", level);
   });
   if (view !== whView()) return;
+  clearTimeout(_whWide);
+  _whWide = setTimeout(whWide, 500, view);
   whArrive(view);
   const title = whTitle(view, lead);
   if (document.title !== title) document.title = title;
   // What the keys stood on was drawn again: the same thing in its new drawing.
   const was = _whLast, now = document.activeElement;
   if (was && was.key === _whAt && !was.el.isConnected && (!now || now === document.body)) whPut([whAgain(view, was)]);
+}
+//: A table wider than its box, with nothing in it to stand on, takes the keys itself: the arrows then move it.
+function whWide(view) {
+  view.querySelectorAll(".rank-scroll").forEach((box) => {
+    if (box.hasAttribute("tabindex") || box.scrollWidth <= box.clientWidth + 1) return;
+    if (box.querySelector("a, button, input, select, summary, [tabindex]")) return;
+    box.tabIndex = 0;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "A wide table: the arrow keys move it");
+  });
 }
 //: The page under the reader's eyes is another one than before: the keys are due in it.
 function whArrive(view) {

@@ -338,8 +338,9 @@ function facePreview(url, px) {
   return `${head}${marker}f_auto,q_auto,${tf.replace(/\$\{W\}/g, w)}/${id}`;
 }
 
-//: A chance as a ring filled to it, for a face to sit in: the Parlays page's cards and the report's own tickets.
-const chanceRing = (p, cls) => `<svg class="${cls}" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/><circle cx="22" cy="22" r="20"
+//: A chance as a ring filled to it, for a face to sit in: the Parlays page's cards and the report's own tickets. The number
+//: is written beside it, so to a screen reader the ring is not there.
+const chanceRing = (p, cls) => `<svg class="${cls}" aria-hidden="true" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/><circle cx="22" cy="22" r="20"
   pathLength="100" stroke-dasharray="${Math.round(100 * Math.max(0, Math.min(1, Number(p) || 0)))} 100"/></svg>`;
 function playerAvatar(name, abbr, opts = {}) {
   const size = opts.size || 56;

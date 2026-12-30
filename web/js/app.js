@@ -26129,7 +26129,7 @@ function applyViewMode() {
       : "Switch to Qellys Book Simplified View: one feed of the best picks and parlays";
     b.textContent = simple ? "Advanced" : "Simple";
     b.title = words;
-    b.setAttribute("aria-label", words);
+    b.setAttribute("aria-label", `${b.textContent}: ${words}`);   // it is asked for by the word on it
   }
   document.querySelectorAll("[data-mode-pick]").forEach((x) =>
     x.setAttribute("aria-pressed", String(x.dataset.modePick === viewMode())));
@@ -28228,7 +28228,9 @@ function liveCardHTML({ sport, g, bets }) {
       <span class="lb-sit">${situation}</span>
       <span class="lb-league">${escapeHtml(lgCode(sport))}</span></div>
     ${watchHTML(g, sport, "lb-watch")}
-    <div class="lb-score">
+    ${/* The score as a sentence: in pieces it was heard as "TEN TEN 10 13 LV LV". */""}
+    <div class="lb-score"${hid || lv.away_score == null ? "" : ` role="img" aria-label="${
+      escapeAttr(`${teamNameIn(sport, g.away)} ${lv.away_score}, ${teamNameIn(sport, g.home)} ${lv.home_score}`)}"`}>
       <span class="lb-team">${mark(g.away)}<em>${escapeHtml(g.away_abbr || g.away)}</em></span>
       <b${lv.away_score == null ? "" : ` data-tick="ls:${escapeAttr(gameId(g))}:a" data-tick-mode="neutral"
         data-tick-v="${lv.away_score}"`}>${

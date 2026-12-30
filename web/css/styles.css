@@ -9818,6 +9818,9 @@ button.ob-pill { cursor: pointer; }
 .td-why { margin-top: 4px; }
 .td-why > summary { list-style: none; cursor: pointer; color: var(--brand); font-weight: 700; font-size: var(--fs-xs); }
 .td-why > summary::-webkit-details-marker { display: none; }
+/* Its word is 33 by 17: a thumb gets 44 around it, and nothing moves. */
+.td-why > summary { position: relative; }
+.td-why > summary::before { content: ""; position: absolute; inset: -14px -10px; }
 .td-why ul { margin: 4px 0 0; padding-left: 16px; color: var(--text-mute); font-size: var(--fs-xs); line-height: var(--lh-tight); }
 .ms-pick.warn b, .sct-pick.warn b { color: var(--warn); }
 /* A folded list's "Show N more" (app.js foldRowsHTML): centred, brand

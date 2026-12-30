@@ -1668,7 +1668,7 @@ function cxMarketHTML(d) {
   return `${cxHomeHTML(d)}
     <div class="cx-hero">
       <h2 class="cx-title">Crypto market</h2>
-      <div class="cx-stats">${tiles}${fngTile}${altTile}${trendTile}</div>
+      <div class="cx-stats" tabindex="0" role="group" aria-label="The market in numbers">${tiles}${fngTile}${altTile}${trendTile}</div>
     </div>
     ${cxMarketReportHTML(d)}
     ${cxStripHTML("Today’s most traded", cxMostTraded(d))}
