@@ -153,7 +153,7 @@ def clock(t: _dt.datetime | None) -> str:
 # --- the answer ----------------------------------------------------------------------------
 
 def _behind(row: dict) -> str:
-    """The starter a fill-in quarterback waits on (engine/fantasyqb: "Backup to Geno Smith"), or "". He is active every
+    """The starter a fill-in quarterback waits on (his status: "Backup to Geno Smith"), or "". He is active every
     week, so it is the starter's name on the inactives list that says whether he plays."""
     got = str((row or {}).get("status") or "").partition("Backup to ")
     return got[2].strip() if not got[0] else ""

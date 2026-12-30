@@ -83,7 +83,7 @@ def _why_unsure(wk: dict) -> str:
     2026-12-16; "is may be rested" and "is backup to geno smith" went the same
     way on 2026-12-30."""
     st = str(wk.get("status") or "").strip()
-    if st.startswith("Backup to "):                # a fill-in quarterback (engine/fantasyqb): healthy, behind a man who may play
+    if st.startswith("Backup to "):                # a fill-in quarterback: healthy, behind a man who may play
         return f"plays only if {st[len('Backup to '):]} sits out"
     words = ({"Q": "questionable", "D": "doubtful"}).get(st.upper(), st.lower()).replace(", may be", " and may be")
     said = [words if words.startswith("may be") else f"is {words}"] if st else []
