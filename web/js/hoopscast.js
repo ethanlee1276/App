@@ -253,8 +253,10 @@
   }
 
   /* ---------------- the shots and the court ---------------- */
+  //: The box score charges a heave that missed to nobody, so the chart leaves it out: "LAC 42/90" stood over "42/89" on one page (30 December
+  //: 2026: 4 heaves; the 38 of 42 sides without one or a play still to come agreed with their box to the shot).
   function shotsOf(d) {
-    return (d.plays || []).filter((p) => p && p.shot && (p.points_attempted || 0) >= 2).map((p, i) => ({
+    return (d.plays || []).filter((p) => p && p.shot && (p.points_attempted || 0) >= 2 && (p.scoring || !/^heave/i.test(p.event || ""))).map((p, i) => ({
       id: String(p.id || i), team: p.team, side: sideOf(d, p.team), made: !!p.scoring,
       pts: p.points_attempted, player: p.player || "", x: num(p.x), y: num(p.y),
       period: p.period, clock: p.clock || "", event: p.event || "", second: (p.players || [])[1] || "",

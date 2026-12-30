@@ -579,6 +579,28 @@ def test_the_views_draw_the_shots_the_five_and_the_flow():
     assert 'class="hc-pane" data-gp-scroll="hc-tracker"' in got["tracker"] and 'data-gp-scroll="hc-flow"' in got["flow"]
 
 
+def test_a_heave_that_missed_is_in_no_count_as_in_the_box_score():
+    """30 December 2026, Los Angeles at Indiana: "LAC 42/90" over the shot chart and "42/89" in the team stats of the same page. ESPN lists a
+    missed heave among the shots and its box charges it to nobody."""
+    d = _deep()
+    last = {k: v for k, v in d["plays"][-1].items() if k not in ("x", "y", "players")}
+    heave = dict(last, id="900", event="Heave Jump Shot", player="Payton Pritchard", team="BOS", clock="0:00.3", scoring=False, shot=True, points=0,
+                 points_attempted=3, x=25.0, y=62.0)
+    score = lambda plays: re.search(r"BOS (\d+/\d+)", _node(f"""  const host = {{ dataset: {{}}, contains: () => true, querySelector: () => null,
+                     addEventListener: (t, f) => {{ host["on" + t] = f; }} }};
+      globalThis.renderPbpPage = () => {{}};
+      const ctx = {{ d: {json.dumps(dict(d, plays=plays))}, league: "nba", boardGame: null, faces: {{}} }};
+      Q.parts(ctx).wire(host);
+      host.onclick({{ target: {{ closest: () => ({{ dataset: {{ hcView: "shots" }}, hasAttribute: () => false }}) }} }});
+      return Q.parts(ctx).stage;""", gc=True) or "BOS 0/0").group(1)                                                              # noqa: E731
+    if shutil.which("node") is None:
+        return
+    assert score(d["plays"]) == "3/3"
+    assert score([*d["plays"], heave]) == "3/3", "the box score's own count"
+    assert score([*d["plays"], dict(heave, scoring=True, points=3)]) == "4/4", "one that goes in is a basket like any other"
+    assert score([*d["plays"], dict(heave, event="Jump Shot")]) == "3/4", "and any other miss is a miss"
+
+
 # --- the page: the wiring ----------------------------------------------------------
 def test_the_page_asks_for_the_parts_and_loads_the_file_the_way_the_others_are():
     det = (ROOT / "web" / "js" / "detail.js").read_text(encoding="utf-8")
