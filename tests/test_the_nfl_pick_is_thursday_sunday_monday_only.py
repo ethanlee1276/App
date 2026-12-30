@@ -60,6 +60,37 @@ def test_an_off_day_card_names_no_pick_and_says_when_the_next_is():
     assert not card.get("off_day")
 
 
+WILD_CARD = ["2027-01-16", "2027-01-16", "2027-01-17", "2027-01-17", "2027-01-17", "2027-01-18"]
+
+
+def test_the_next_pick_is_on_a_day_with_a_game():
+    """Week 18 and the playoffs: the card named the next Thursday whether anybody plays on it or not."""
+    for day, games, note, nxt in (
+            ("2027-01-05", ["2027-01-09", "2027-01-10"], "Next: Sunday.", "2027-01-10"),
+            ("2027-01-07", ["2027-01-09", "2027-01-10"], "No NFL game today. Next pick: Sunday.", "2027-01-10"),
+            ("2027-01-12", WILD_CARD, "Next: Sunday.", "2027-01-17"),
+            ("2027-01-19", ["2027-01-23", "2027-01-24"], "Next: Sunday.", "2027-01-24"),
+            ("2027-01-25", ["2027-01-31"], "No NFL game today. Next pick: Sunday.", "2027-01-31"),
+            ("2027-02-01", ["2027-02-14"], "No NFL game today. Next pick: Sunday, February 14.", "2027-02-14"),
+            ("2027-02-07", ["2027-02-14"], "No NFL game today. Next pick: Sunday, February 14.", "2027-02-14"),
+            ("2027-02-15", ["2027-02-14"], "No NFL game today.", "")):
+        got = potd.off_day("nfl", day, games)
+        assert got and got["note"].endswith(note) and got["next_day"] == nxt, (day, got)
+    for day in ("2027-01-17", "2027-01-18"):
+        assert potd.off_day("nfl", day, WILD_CARD) is None, day
+    assert potd.off_day("nfl", "2026-12-29", ["2026-12-31", "2027-01-03"])["note"].endswith("Next: Thursday.")
+    assert potd.off_day("nfl", "2026-12-31", ["2026-W17", None]) is None, "a board that dates nothing says nothing"
+    assert potd.off_day("nba", "2027-01-05", ["2027-01-06"]) is None
+
+
+def test_the_card_reads_the_boards_own_games():
+    board = {"games": [{"date": d} for d in WILD_CARD], "likely_board": {"rows": []}}
+    card = potd.build_likely(board, "nfl", "2026-W19", now=_at("2027-01-14T15:00:00"))
+    assert card["off_day"] is True and card["pick"] is None and card["next_day"] == "2027-01-17", card
+    assert card["note"] == card["verdict"]["why"] == "No NFL game today. Next pick: Sunday.", card
+    assert not potd.build_likely(board, "nfl", "2026-W19", now=_at("2027-01-17T15:00:00")).get("off_day")
+
+
 def test_carry_compares_eastern_days_not_utc_ones():
     monday_pick = {"sport": "nfl", "decided_at": "2026-09-29T00:06:00Z",   # 8:06 PM Mon ET
                    "pick": {"player": "PHI@CHI", "market": "total"}, "open_candidates": 1}

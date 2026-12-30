@@ -610,9 +610,13 @@ _WEEKDAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
                   "Saturday", "Sunday")
 
 
-def off_day(sport: str, today: str) -> dict | None:
+def off_day(sport: str, today: str, games=()) -> dict | None:
     """``None`` on a day this league names a pick, else what the card
-    says instead: ``{"note", "next_day"}``."""
+    says instead: ``{"note", "next_day"}``.
+
+    ``games``: the board's own game days, where the caller has them. The next pick is on a pick day with a GAME, and a pick
+    day without one is an off day too: week 18 has no Thursday and the playoffs are mostly Sundays, and on Tuesday
+    19 January 2027 the card would have promised a pick for a Thursday nobody plays (30 December 2026)."""
     days = PICK_WEEKDAYS.get(str(sport or "").lower())
     if not days:
         return None
@@ -621,15 +625,26 @@ def off_day(sport: str, today: str) -> dict | None:
         d = _dt.date.fromisoformat(str(today)[:10])
     except ValueError:
         return None
-    if d.weekday() in days:
+    played = set()
+    for g in games or ():
+        try:
+            played.add(_dt.datetime.strptime(str(g)[:10], "%Y-%m-%d").date())      # a week label ("2026-W17") is not a day
+        except ValueError:
+            continue
+    if d.weekday() in days and (not played or d in played):
         return None
-    ahead = min((w - d.weekday()) % 7 for w in days)
-    nxt = d + _dt.timedelta(days=ahead)
+    if played:
+        nxt = min((g for g in played if g > d and g.weekday() in days), default=None)
+    else:
+        nxt = d + _dt.timedelta(days=min((w - d.weekday()) % 7 for w in days))
     league = str(sport).upper()
-    return {"note": (f"No {league} Pick of the Day on a {_WEEKDAY_NAMES[d.weekday()]} — "
-                     f"the {league}’s picks are Thursday, Sunday and Monday. "
-                     f"Next: {_WEEKDAY_NAMES[nxt.weekday()]}."),
-            "next_day": nxt.isoformat()}
+    note = (f"No {league} game today." if d.weekday() in days else
+            f"No {league} Pick of the Day on a {_WEEKDAY_NAMES[d.weekday()]} — the {league}’s picks are Thursday, Sunday and "
+            "Monday.")
+    if nxt:
+        note += (f" Next{' pick' if d.weekday() in days else ''}: {_WEEKDAY_NAMES[nxt.weekday()]}"
+                 + (f", {nxt.strftime('%B')} {nxt.day}" if (nxt - d).days > 6 else "") + ".")
+    return {"note": note, "next_day": nxt.isoformat() if nxt else ""}
 
 
 def _stamp_day(stamp) -> str:
@@ -1474,7 +1489,7 @@ def build_likely(result: dict, sport: str, date: str, now=None) -> dict:
     # here and the row it chooses are judged at the same moment.
     clock = shadowbook._clock(now)
     today = slate_day(clock)
-    closed = off_day(sport, today)
+    closed = off_day(sport, today, [g.get("date") for g in (result or {}).get("games") or [] if isinstance(g, dict)])
     stamp = clock.strftime("%Y-%m-%dT%H:%M:%SZ")
     out = {
         "sport": sport,
