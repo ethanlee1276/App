@@ -29108,9 +29108,13 @@ function playsHTML(g) {
      more live games than the play budget fetches in one pass, so a game
      waiting its turn keeps the plays it had last time rather than
      blinking empty — which is the better failure, but only if the
-     reader is not told a stale drive is the current one. */
-  const behind = (g || {}).plays_state === "carried"
-    ? `<div class="lb-play lb-why">Catching up — this strip is a pass or two behind while the feed works through the other live games.</div>`
+     reader is not told a stale drive is the current one.
+     ONLY A STRIP THAT IS BEHIND (30 December 2026). It stood on every card waiting its turn: of 191 seen on a college
+     night's file 126 were level with their score, and it came or went on 105 of 249 reads, two lines of the page each
+     time. Now it is said when the score is more than a basket (in hockey, a goal) ahead of the newest play: 14 cards. */
+  const top = plays.find((p) => p.away_score != null) || {}, lv = g.live || {};
+  const behind = g.plays_state === "carried" && Math.abs(lv.away_score + lv.home_score - top.away_score - top.home_score) > (top.kind === "hockey" ? 0 : 3)
+    ? `<div class="lb-play lb-why">Catching up: these plays are a little behind the score.</div>`
     : "";
   return `<div class="lb-plays">${behind}${driveLine}${plays.map(row).join("")}</div>`;
 }
