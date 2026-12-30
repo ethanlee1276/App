@@ -2176,7 +2176,12 @@
   //: The rows shown before "Show all"; how often the list looks for a newer answer (the page asks every 15 seconds); and
   //: after how long without one it says how old its numbers are (eight answers missed).
   const NEED_SHOW = 6, NEED_MS = 3000, NEED_OLD_MS = 120000;
-  const NEED = { doc: null, box: null, spoiled: null, timer: 0, open: {}, since: 0, quiet: 0 };
+  const NEED = { doc: null, box: null, spoiled: null, timer: 0, open: {}, old: false };
+  /* WHEN AN ANSWER REACHED THIS PAGE, kept with the answer: an ask that fails moves `_rl.at` on and leaves the old answer
+     standing, and one read ahead of the tab can be an hour old by the time the tab is opened. The page's own clock tells
+     how old it is (asleep in a pocket counts too); the time said is when the site made it, where it says so. */
+  const needCame = (doc) => doc.came || (doc.came = _rl.at || Date.now());
+  const needOld = () => Date.now() - needCame(NEED.doc) >= NEED_OLD_MS;
   /* WHAT THE READER OPENED STAYS OPEN: through every new answer, in every league (the list is the same one in each) and
      after leaving the app. ``k``: "won", "lost" or "all"; ``now``: what the reader just made of it. It is kept where the
      site keeps every fold (app.js FOLDKEEP1), and written there at the tap: the page puts its folds back as it remembers
@@ -2274,7 +2279,9 @@
       if (needOpen(k) || d.open) moved.push(...needList(at(`${k}-list`), bets, k));
     });
     // Said in the place of the first sentence, which is the longer one: the line comes and goes and moves nothing.
-    const old = x.on && NEED.quiet >= NEED_OLD_MS && typeof tzTime === "function" ? `No new numbers since ${escapeHtml(tzTime(new Date(NEED.since)))}.` : "";
+    NEED.old = needOld();
+    const old = x.on && NEED.old && typeof tzTime === "function"
+      ? `No new numbers since ${escapeHtml(tzTime(new Date(NEED.doc.at > 0 ? 1000 * NEED.doc.at : NEED.doc.came)))}.` : "";
     say("small", `${old || "Counted by our parlays, not by your money."}${x.soon ? ` ${x.soon} more ${
       x.soon === 1 ? "waits for its game" : "wait for their games"} to start.` : ""}${
       x.saved ? " A game you saved for later is left out." : ""}`);
@@ -2299,7 +2306,7 @@
   function needDraw(doc, mine) {
     const host = doc && !doc.locked && needPlace();
     if (!host) return;
-    if (doc !== NEED.doc) { NEED.doc = doc; NEED.since = _rl.at || Date.now(); NEED.quiet = 0; }
+    NEED.doc = doc;
     const next = host.nextElementSibling, from = next && next.getBoundingClientRect().top, past = from < 90;     // under the bar
     const seen = !!NEED.box && !past && NEED.box.getBoundingClientRect().top < window.innerHeight;
     // It comes with the first game and goes with the last: not from under the eyes of someone looking at it.
@@ -2345,6 +2352,7 @@
      answer has come, and puts it in once the page is still. It stops with the tab; the next panel starts it. */
   function needSoon(doc, opts) {
     if (opts && opts.spoiled) NEED.spoiled = opts.spoiled;
+    if (typeof _rl !== "undefined" && _rl.doc) needCame(_rl.doc);                  // before the tab's own ask can fail
     try { needDraw(doc); } catch (e) { setTimeout(() => { throw e; }, 0); }        // said, and the panel still draws
     if (!(doc && doc.locked) && needPlace() && !NEED.timer) NEED.timer = setTimeout(needLook, NEED_MS);
   }
@@ -2352,9 +2360,11 @@
     NEED.timer = 0;
     if (typeof state === "undefined" || state.view !== "live") return;
     NEED.timer = setTimeout(needLook, NEED_MS);
-    if (document.hidden || !_rl.doc || _rl.doc.locked || (!NEED.box && _rl.doc === NEED.doc)) return;
-    if (_rl.doc === NEED.doc && (NEED.quiet += NEED_MS) !== NEED_OLD_MS) return;
-    const draw = () => { if (state.view === "live") needDraw(_rl.doc); };
+    if (document.hidden || !_rl.doc || _rl.doc.locked) return;
+    // An answer read ahead that the tab did not open on is too old for the list too: both wait for the tab's own ask.
+    const doc = () => (_rl.ahead ? NEED.doc : _rl.doc);
+    if (doc() === NEED.doc && (!NEED.box || NEED.old || !needOld())) return;       // drawn again once, to say how old it is
+    const draw = () => { if (state.view === "live") needDraw(doc()); };
     if (typeof whenStill === "function") whenStill("need-now", draw); else draw();
   }
   //: One game's tickets for its live page's picks rail (app.js reportLiveSlot): the page has the score already.
