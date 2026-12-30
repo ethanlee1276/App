@@ -9,7 +9,9 @@ that about 7 in 10 of them lose on a normal night. What these hold:
     over the very parlays the parts count, and a failure there costs the sentence, not the calendar;
   * the Record says it after the games in the same words after a good night as after a bad one: no range for a day still
     being played, no verdict while more than 1 in 20 of the night is ungraded, nothing at all from an older file;
-  * an opened day says what sank it and what carried it, a bet each, and never names a college player for a miss.
+  * an opened day says what sank it and what carried it, a bet each, and never names a college player for a miss;
+  * the Parlays page says it before the games by the very same sum, over what is posted and nothing else, however many
+    parlays a game has, and a visitor's page holds none of it.
 
     python3 tests/test_a_normal_night_is_said_before_and_after.py
 """
@@ -19,6 +21,7 @@ import contextlib
 import io
 import json
 import math
+import random
 import re
 import shutil
 import subprocess
@@ -27,9 +30,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from engine import ledger as L, nightrange as N, parlayledger as PL  # noqa: E402
+from engine import gate, ledger as L, nightrange as N, parlayledger as PL  # noqa: E402
 
-_JS = {k: (ROOT / "web" / "js" / f"{k}.js").read_text(encoding="utf-8") for k in ("app", "record", "settled")}
+_JS = {k: (ROOT / "web" / "js" / f"{k}.js").read_text(encoding="utf-8") for k in ("app", "record", "settled", "bestparlays")}
 
 _BET = ("INSERT OR IGNORE INTO bets (ts, sport, date, game_day, player, market, side, line, odds, hit_prob, grade, stake_units, "
         "stake_dollars, status, category, pnl_units) VALUES ('t',?,?,?,?,'points','OVER',?,-110,0.6,'',?,0,?,?,?)")
@@ -146,8 +149,9 @@ def _js(src, *names):
     for name in names:
         at = re.search(rf"^(?:async )?(?:function|const) {name}\b", _JS[src], re.M)
         assert at, f"{src}.js has no {name}"
-        line = _JS[src][at.start():_JS[src].index("\n", at.start())]
-        end = _JS[src].index("\n}\n", at.start()) + 3 if line.endswith("{") else at.start() + len(line) + 1
+        block = _JS[src][at.start():_JS[src].index("\n", at.start())].endswith("{")
+        stop = "\n}\n" if block else ";\n"
+        end = _JS[src].index(stop, at.start()) + len(stop)
         out.append(_JS[src][at.start():end])
     return "".join(out)
 
@@ -166,9 +170,26 @@ def _page(expr, **given):
                                                   "REC_NIGHTS_SHOWN", "recNightStrip", "recCalBooks", "recLastDayHTML",
                                                   "recDayBets", "recBetSaid", "recDaySankHTML") \
         + "".join(f"const {k} = {json.dumps(v)};\n" for k, v in given.items()) + f"console.log(JSON.stringify({expr}));"
+    return _run(js)
+
+
+def _run(js):
     out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr[-800:]
     return json.loads(out.stdout)
+
+
+def _parlays(expr, today="2026-12-29", sport="nhl", **given):
+    """``expr`` on the Parlays page's whole file in node, on ``today`` in the East, or None where node is not installed."""
+    if not shutil.which("node"):
+        print("      (skipped: node is not installed here)")
+        return None
+    return _run(f"""const state = {{ sport: "{sport}" }}, etToday = () => "{today}", MINUS = "-", window = {{}};
+      const place = {{ innerHTML: "" }}, document = {{ getElementById: (id) => (id === "bestparlays-body" ? place : null) }};
+      const memberLockHTML = (title, sub) => `<lock>${{title}}. ${{sub}}</lock>`;
+      """ + _js("app", "escapeHtml", "pluralWord", "plural", "zonedInstant", "gameStartMs", "etInstant", "SPORT_LABEL", "sportLabel")
+      + _JS["bestparlays"] + "".join(f"const {k} = {json.dumps(v)};\n" for k, v in given.items())
+      + f"console.log(JSON.stringify({expr}));")
 
 
 def _text(html):
@@ -275,6 +296,81 @@ def test_an_opened_day_says_what_sank_it_and_what_carried_it():
     assert got[2] == "", "no bet stood on two of them"
     body = _JS["record"][_JS["record"].index("function recCalDayBodyHTML("):]
     assert "tix.length > REC_DAY_OPEN_MAX ? recDaySankHTML(tix)" in body[:body.index("\n}\n")], "a day of a few shows them all anyway"
+
+
+def test_the_page_and_the_record_make_the_same_sum():
+    rng, tickets = random.Random(30), []
+    for _ in range(60):
+        bets = rng.sample(range(40), rng.choice((2, 2, 3, 3, 4)))
+        tickets.append([round(rng.uniform(0.04, 0.55), 4), [[f"b{b}", None if rng.random() < 0.1 else round(0.45 + b / 100, 4)] for b in bets]])
+    few = tickets[:12]
+    got = _parlays("[bpNightSpan(all), bpNightSpan(few), bpNightSpan(all.slice(0, 20))]", all=tickets, few=few)
+    if got is None:
+        return
+    for page, record in zip(got, (N.span(tickets), N.span(few), N.span(tickets[:20]))):
+        assert abs(page.pop("said") - record.pop("said")) < 0.0051 and page == record, (page, record)
+    assert "lo" not in got[1] and got[0]["hi"] - got[0]["lo"] > 10, got
+    # …and it is the shared bets that make it: the same sixty with no bet in common stray less.
+    apart = N.span([(c, [((i, b), p) for b, p in bets]) for i, (c, bets) in enumerate(tickets)])
+    assert apart["hi"] - apart["lo"] < got[0]["hi"] - got[0]["lo"], (apart, got[0])
+
+
+def _legs(*names, day="2026-12-29"):
+    return [{"player": n, "market": "shots", "side": "OVER", "line": 1.5, "p": 0.6, "game_date": day} for n in names]
+
+
+def _board(games, slots=(), kick="2026-12-30T00:00:00Z", day="2026-12-29"):
+    """A member's board: ``games`` is each game's parlays by kind, ({"twos": 3, "scorers": 1}, posted or not)."""
+    out = []
+    for i, (kinds, posted) in enumerate(games):
+        x = {"away": f"A{i}", "home": f"H{i}", "date": day, "kickoff": kick, **({"posted_at": "2026-12-29T22:00:00Z"} if posted else {})}
+        for k, n in kinds.items():
+            x[k] = [{"joint": 0.3, "legs": _legs(*(f"{i} {k} {j} {q}" for q in range(3 if k == "threes" else 2)), day=day)} for j in range(n)]
+        out.append(x)
+    return {"sport": "nhl", "date": day, "games": [], "game_parlays": {"games": out, "ranked": {}}, "sgpx": {"slots": list(slots)}}
+
+
+def test_the_parlays_page_says_it_of_what_is_posted_and_nothing_else():
+    said = "boards.map((d) => bpNightHTML(d))"
+    seven, one = {"threes": 3, "twos": 3, "scorers": 1}, {"twos": 1}
+    cross = {"joint": 0.2, "starts_at": "2026-12-30T00:00:00Z", "legs": _legs("0 twos 0 0", "1 twos 0 0")}
+    slot = {"day": True, "posted_at": "2026-12-29T22:00:00Z", "props2": [cross], "tds": []}
+    got = _parlays(said, boards=[
+        _board([(seven, True)] * 4), _board([(seven, True), (seven, True), (seven, False)]), _board([(seven, True), (one, True)]),
+        # one parlay in the day's list and again in its window's: once, as the Record counts it
+        _board([(seven, True)], [slot, dict(slot, day=False)]), _board([({"twos": 3, "scorers": 1}, True)]),
+        _board([(seven, True)] * 3, kick="2026-12-29T18:00:00Z"), _board([(seven, True)], day="2026-12-31"),
+        _board([(seven, True)], day="2026-12-28"), _board([(dict(seven, twos=0), True)], [dict(slot, props2=[dict(cross, joint=None)] * 1)]),
+        {"games": [], "game_parlays": {"games": []}}])
+    if got is None:
+        return
+    got = [_text(x) for x in got]
+    wide = N.span([(0.3, [(j, None)]) for j in range(28)])
+    assert got[0] == (f"We have posted 28 NHL parlays for tonight. On a normal night {wide['lo']} to {wide['hi']} of them land. "
+                      "Most lose, on good nights too."), got[0]
+    assert got[1] == "We have posted 14 NHL parlays for tonight. On a normal night about 4 of them land.", "the third game has not posted"
+    assert got[2] == "We have posted 8 NHL parlays for tonight. On a normal night about 2 of them land.", "a game of seven and a game of one"
+    assert got[3].startswith("We have posted 8 NHL parlays"), got[3]
+    assert got[4] == "", "four parlays say nothing"
+    assert got[5].startswith("We have posted 21 NHL parlays for today. On a normal day ") and got[5].endswith("on good days too."), got[5]
+    assert got[6] == "We have posted 7 NHL parlays for Thursday. On a normal day about 2 of them land.", got[6]
+    assert got[7] == got[8] == got[9] == "", "a day that is over, a parlay with no chance of its own, an empty board"
+    text = _JS["bestparlays"]
+    assert text.count("${bpNightHTML(d)}${body}") == 1 and "bpNightHTML(d)" not in text[:text.index("async function renderBestParlays")].split(
+        "function bpNightHTML(d)")[0], "over the tabs, once"
+
+
+def test_a_visitors_parlays_page_holds_no_number_of_a_members():
+    board = _board([({"threes": 3, "twos": 3, "scorers": 1}, True)] * 6)
+    public = gate.redact(board, "nhl.json")
+    got = _parlays("(state.data = d, renderBestParlays(), [place.innerHTML, bpNightHTML(d)])", d=dict(public))
+    if got is None:
+        return
+    assert got[0].startswith("<lock>The best parlays are for members") and not re.search(r"\d|We have posted", got[0]), got[0]
+    assert got[1] == "", "nothing of it in the file a visitor is sent either"
+    # …and were a member's half ever left in, the lock still comes first.
+    whole = _parlays("(state.data = d, renderBestParlays(), place.innerHTML)", d=dict(board, locked=public["locked"]))
+    assert whole == got[0], whole
 
 
 if __name__ == "__main__":
