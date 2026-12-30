@@ -66,12 +66,15 @@ _PROBE = r"""
 // would have passed no matter what the guard did. Every phase waits for
 // the microtask queue to drain before it reads.
 const probe = {};   // `out` belongs to the boot harness
-let n = 0;
+let n = 0, light = 0;
 const seen = [];
 globalThis.fetch = (u) => {
   const s = String(u || "");
   seen.push(s);
-  if (/recommendations|\/api\/board/.test(s)) n++;
+  // A first visit to a league asks for its light copy beside the board (prefetchLight). From 15 February the page
+  // opens on another league, so the NFL is one: counted apart, and once a burst too.
+  if (/_picks\.json/.test(s)) light++;
+  else if (/recommendations|\/api\/board/.test(s)) n++;
   return new Promise(() => {});          // in flight for ever, on purpose
 };
 const settle = () => new Promise((r) => setTimeout(r, 25));
@@ -91,6 +94,7 @@ const settle = () => new Promise((r) => setTimeout(r, 25));
   for (let i = 0; i < 20; i++) load(true);
   await settle();
   probe.burst = n;
+  probe.light = light;
 
   // 2. DIFFERENT NUMBERS ARE A DIFFERENT LOAD. Moving a slider while one
   //    is running must not be answered with the load for the old values.
@@ -146,6 +150,7 @@ def test_a_burst_of_refreshes_is_one_board_download():
     assert got["burst"] == 1, (
         f"{got['burst']} board fetches for twenty refreshes — a phone on a "
         "bad connection pulls the same board that many times")
+    assert got["light"] <= 1, f"{got['light']} light copies for one burst"
 
 
 def test_moving_a_slider_is_not_answered_with_the_old_numbers():

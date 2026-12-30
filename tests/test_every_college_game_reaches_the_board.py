@@ -18,6 +18,8 @@ board is under that on any day. What these hold:
   * a conference that cannot be fetched is named and the rest still join;
   * a game with no FBS team on a conference's page stays out (a group id
     that names an FCS league adds nothing);
+  * an all-star game (the Hula Bowl, the Senior Bowl) is not on it: no
+    school plays in one;
   * the day's fetch asks each conference with its own cache file; the live
     board fills in the same way, its conference pages held at least a
     minute, and the NFL's live board asks once, as before;
@@ -128,6 +130,36 @@ def test_a_game_with_no_fbs_team_stays_out():
     assert new == {"202"}, new
     assert "20" not in cfbdata.FBS_CONFERENCE_GROUPS, "an unconfirmed id is not asked"
     assert set(cfbdata.FBS_CONFERENCE_GROUPS) <= set(cfbdata.CONFERENCE_IDS)
+
+
+def test_an_all_star_game_is_no_college_game():
+    """30 December 2026: the Hula Bowl is on 9 January 2027 and the Senior Bowl on the 30th, five days after the title game.
+    The college build, given the second as ESPN writes it, put "National @ American" up with a report of its own."""
+    def ev(eid, away, home):
+        return {"id": str(eid), "date": "2027-01-30T19:30Z", "competitions": [{"neutralSite": True, "competitors": [
+            {"homeAway": ha, "team": {"id": str(eid) + ha, "abbreviation": n[:4].upper(), "displayName": n, "location": n}}
+            for ha, n in (("home", home), ("away", away))]}]}
+    stars = [("National", "American"), ("Team Kai", "Team \u02bb\u0100ina"), ("West Team", "East Team")]
+    schools = [("East Carolina Pirates", "West Virginia Mountaineers"), ("North Texas Mean Green", "American")]
+    days = {"20270130": stars, "20270114": stars + schools}
+    was = cfbdata.fetch_json
+    cfbdata.fetch_json = lambda url, name, **kw: {"events": [
+        ev(i, a, h) for i, (a, h) in enumerate(days[url.split("dates=")[1][:8]])]}
+    try:
+        assert cfbdata.fetch_scoreboard("2027-01-30")["events"] == [], "a day of all-star games alone is an empty day"
+        got = cfbdata.parse_scoreboard(cfbdata.fetch_scoreboard("2027-01-14"))
+    finally:
+        cfbdata.fetch_json = was
+    assert [(g["away_name"], g["home_name"]) for g in got] == schools, got
+    # The Live tab reads ESPN's scoreboard by itself: the same games stay off it.
+    was = livescores.fetch_text
+    livescores.fetch_text = lambda url, cache, **kw: json.dumps(
+        {"events": [dict(ev(i, a, h), status={"type": {"state": "in"}}) for i, (a, h) in enumerate(stars + schools)]})
+    try:
+        live = livescores.fetch_rows("cfb", ttl=30)
+    finally:
+        livescores.fetch_text = was
+    assert [r["event_id"] for r in live] == ["3", "4"], [(r["event_id"], r["away"], r["home"]) for r in live]
 
 
 def test_the_days_fetch_asks_each_conference_with_its_own_cache():

@@ -31,6 +31,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -208,7 +209,8 @@ def test_summary_kept_days_and_the_account():
         uid = out["id"]
         with _Locks():
             ACT.set_off(conn, uid, False)
-            ACT.beat(conn, uid, {"s": 60, "n": 1}, NOW)
+            # Today's own clock: the export leaves out rows past KEEP_DAYS, and NOW is that old from 26 February 2027.
+            ACT.beat(conn, uid, {"s": 60, "n": 1}, time.time())
         assert A.export_user(conn, uid)["activity_by_day"][0]["seconds"] == 60
         ACT.set_off(conn, uid, True)
         assert A.export_user(conn, uid)["activity"] == "turned off in Settings"

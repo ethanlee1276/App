@@ -3243,7 +3243,9 @@ async function loadHeartbeat() {
     const hb = await res.json();
     const p50 = Number(hb.cycle_p50_s);
     if (isFinite(p50) && p50 > 0) _cycleMs = p50 * 1000;
+    const was = seasonOver();
     markSeasons(hb.seasons);
+    if (was !== seasonOver() && state.data) renderEmptySlate();      // the board was drawn before this file came
   } catch (e) {}
 }
 //: Past this, the site is not slow — it is BROKEN, and quietly. The
@@ -5556,6 +5558,9 @@ function renderEmptySlate() {
     ? `<div class="es-icon">${icon("clock", 30)}</div><div class="es-title">This slate hasn’t been built yet</div>
        <div class="es-sub">Every sport rebuilds on a refresh cycle — give it a minute
        and hit Refresh.</div>`
+    : live && seasonOver()                 // MLB in December read "check back closer to game time"
+    ? `<div class="es-icon">${icon("calendar", 30)}</div><div class="es-title">The ${escapeHtml(LEAGUE_LABEL[state.sport] || state.sport)} season is over</div>
+       <div class="es-sub">There are no games until the next one starts. Its standings and our record are still here.</div>`
     : live
     ? `<div class="es-icon">${icon("calendar", 30)}</div><div class="es-title">No games on the board right now</div>
        <div class="es-sub">Nothing is scheduled or in progress for this slate yet. Check back closer to
@@ -8813,7 +8818,7 @@ function gameBetCount(g) {
 function cardVenueBits(g, mlb, homeTeam) {
   const out = [];
   if (mlb && g.park_name) out.push(String(g.park_name));
-  if (g.neutral) {
+  if (g.neutral || g.neutral_site) {                      // football's board says neutral_site: the Super Bowl
     const at = venueWords(g.venue);
     out.push(at || "Neutral site");
     return out;
