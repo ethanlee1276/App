@@ -5020,6 +5020,15 @@ function recSettledRow(b, i, all) {
    price actually cashes — the difference between a statistic and a bet. */
 /* Team-form sampler — does backing HOT teams at real prices make money?
    Same quarantine pattern as the stale sampler. */
+/* A hit rate under its break-even with the units up, or over it with them down (30 December 2026: the NBA's record,
+   60.9% under 61.4% and +1.9% ROI; the stale-line sampler, 41.0% under 42.4% and +2.4%). The break-even is the average
+   of what each price asked for, and prices and stakes differ, so both are true, and beside each other they read as a
+   mistake: the tile says why. Nothing when they point the same way. */
+function rateNote(hit, need, roi) {
+  if (hit == null || need == null || !roi || Math.abs(hit - need) < 0.0005 || (hit - need) * roi > 0) return "";
+  return roi > 0 ? " · up all the same: the wins paid more" : " · down all the same: the losses cost more";
+}
+
 function recFormSection(fm) {
   if (!fm || (!fm.settled && !fm.open)) return "";
   const graded = fm.wins + fm.losses;
@@ -5055,7 +5064,8 @@ function recFormSection(fm) {
       ${recTile("Sampler record", `${fm.wins}-${fm.losses}`, `${fm.open} open`)}
       ${recTile("Hit rate", graded ? hitRate.toFixed(1) + "%" : "—",
                 fm.avg_taken_implied != null
-                  ? `needs ${(fm.avg_taken_implied * 100).toFixed(1)}% to break even`
+                  ? `break-even ${(fm.avg_taken_implied * 100).toFixed(1)}% at the prices taken${
+                    rateNote(hitRate / 100, fm.avg_taken_implied, graded && fm.roi)}`
                   : "accrues as games settle")}
       ${recTile("Avg form gap", fm.avg_form_gap != null ? fm.avg_form_gap.toFixed(2) : "—",
                 "hot-vs-cold score spread sampled")}
@@ -5108,7 +5118,8 @@ function recStaleSection(st) {
                 `${st.open} open`)}
       ${recTile("Hit rate", graded ? hitRate.toFixed(1) + "%" : "—",
                 st.avg_taken_implied != null
-                  ? `needs ${(st.avg_taken_implied * 100).toFixed(1)}% to break even`
+                  ? `break-even ${(st.avg_taken_implied * 100).toFixed(1)}% at the prices taken${
+                    rateNote(hitRate / 100, st.avg_taken_implied, graded && st.roi)}`
                   : "accrues as flags settle")}
       ${recTile("Avg gap", st.avg_gap_pts != null ? st.avg_gap_pts.toFixed(1) + " pts" : "—",
                 "flagged price vs field consensus")}
@@ -5405,7 +5416,8 @@ function recordVerdictHTML(src, scopeLabel, lk, opts) {
       ${tile("Win rate", graded ? ((o.win_rate || 0) * 100).toFixed(1) + "%" : "—",
              o.breakeven == null
                ? "break-even ≈ 52.4% at −110"
-               : `break-even ${(o.breakeven * 100).toFixed(1)}% at the prices taken`,
+               : `break-even ${(o.breakeven * 100).toFixed(1)}% at the prices taken${
+                 rateNote(graded ? o.win_rate : null, o.breakeven, o.roi)}`,
              !graded || o.breakeven == null ? ""
                : (o.win_rate >= o.breakeven ? "good" : "warn"))}
       ${tile("CLV", o.avg_clv == null ? "—" : sign(o.avg_clv, 2) + ' <span class="unit">pts</span>',
