@@ -463,7 +463,9 @@
     }
   }
   function momentOf(e, d) {
-    const per = () => { const n = typeof gpPeriodName === "function" ? gpPeriodName("nhl", e.period, d) : `${periodWord(e.period)} period`;
+    // The page's own word for it; on the Live tab, before any game page is opened, the same words from here ("End of ot period").
+    const per = () => { const n = typeof gpPeriodName === "function" ? gpPeriodName("nhl", e.period, d)
+      : e.period === 4 ? "Overtime" : `${periodWord(e.period)}${e.period > 4 ? "" : " period"}`;
       return /^\d/.test(n) ? `the ${n}` : n.toLowerCase(); };
     switch (e.kind) {
       case "start": return `Start of ${per()}`;

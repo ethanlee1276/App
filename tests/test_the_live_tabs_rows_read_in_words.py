@@ -293,6 +293,14 @@ def test_a_hockey_cards_rows_are_said_as_the_game_page_says_them():
     assert [c.split(", 2 min")[0] for c in calls] == ["Tripping", "High sticking", "Delay of game", "Delay of game (bench faceoff violation)", "Penalty"], calls
 
 
+def test_a_hockey_cards_overtime_ends_in_the_pages_words_before_any_page_is_opened():
+    """Nashville at Tampa Bay, 30 December 2026, 02:55Z: the Live tab's card read "End of ot period", its page "End of overtime"."""
+    ends = [{"id": i, "kind": k, "period": n, "clock": "00:00", "team": ""} for i, (k, n) in enumerate((("end", 2), ("start", 4), ("end", 4), ("end", 5)))]
+    got = _rink(f"""const w = R.cardRows({{ home: "TBL", away: "NSH", rink_plays: {json.dumps(ends)} }}); return w.rows.map((r) => w.say(r).moment);""")
+    if got is not None:
+        assert got == ["End of the 2nd period", "Start of overtime", "End of overtime", "End of the 2OT"], got
+
+
 def test_a_baseball_cards_at_bats_are_said_as_the_game_page_says_them():
     """Baseball's words were the game page's file's (detail.js); they are app.js's now, for the Live tab's cards too."""
     node = shutil.which("node")
