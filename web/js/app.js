@@ -5998,12 +5998,10 @@ async function renderBestBets() {
   const journalNote = perf.settled
     ? `The journal so far: ${perf.wins}-${perf.losses} (${fmtRoi(perf.roi)} ROI) — every pick below is graded there nightly.`
     : "Every pick below is journaled at its real price and graded nightly on the Record page.";
-  // Every probability below is post-haircut. Said once, here, rather than
-  // on 26 rows: the numbers are already corrected, and a reader who does
-  // not know that will read them as the model's raw opinion.
-  const lowered = haircutLine(rec.selection_haircut, state.sport);
-  const haircutNote = lowered && `<p style="margin:0;padding:8px 14px;--tone:var(--brand);
-    background:var(--panel-3);font-size:var(--fs-sm);color:var(--text-body)">${lowered}</p>`;
+  // Every probability below is post-haircut. Said once rather than on 26 rows: a reader who does not know that will read
+  // them as the model's raw opinion. THE PICKS FIRST (30 December 2026): this and the journal's line stood over the first
+  // pick, which began 914 px down a phone; both are under the title's "Why?" now, with the rest of what the box is.
+  const howRead = picks.length ? ` Ranked by quality. ${escapeHtml(journalNote)} ${haircutLine(rec.selection_haircut, state.sport)}` : "";
 
   /* ============================================================
      A pick whose price moved is still a pick we made
@@ -6126,11 +6124,8 @@ async function renderBestBets() {
         <b style="color:var(--text)">${picks.length} pick${picks.length === 1 ? "" : "s"} tonight — this is the whole list.</b>${
         ridden.length ? ` <b style="color:var(--warn)">${ridden.length} more
         ${ridden.length === 1 ? "is" : "are"} riding</b> from an earlier pull at a
-        price that no longer qualifies — marked below, and not part of that count.` : ""}
-        Same count as the tile above, ranked by quality. ${escapeHtml(journalNote)}${
-        asOf ? ` Prices are from the ${escapeHtml(asOf)} odds pull — always confirm the number still stands before betting.` : ""}
-        Every journaled bet is tracked on the <b style="color:var(--text)">Live</b> tab through settlement.</p>
-      ${haircutNote}
+        price that no longer qualifies — marked below, and not part of that count.` : ""}${
+        asOf ? ` Prices are from the ${escapeHtml(asOf)} odds pull — always confirm the number still stands before betting.` : ""}</p>
       ${picks.map(pickRow).join("")}
       ${foldRowsHTML(ridden.map(ridingRow), { what: "riding" })}
       <div style="padding:8px 14px 12px">
@@ -6255,7 +6250,7 @@ async function renderBestBets() {
   host.innerHTML = `
     <div class="section-title">Qellys’ edge picks
       <span class="sub">— where our number beats the price · journaled and staked. If it isn’t
-      in this box, it isn’t a bet.</span></div>
+      in this box, it isn’t a bet.${howRead}</span></div>
     ${picksBlock}
     ${marketBlock}
     ${earlyBlock}
