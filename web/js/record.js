@@ -3134,8 +3134,10 @@ function recSelectionHaircut(sh, scope) {
   // by two points can stop clearing it at all — which is the intended
   // consequence, not a side effect, and the copy says so.
   const live = keys.filter((s) => sports[s].applied).length || pooled.applied;
-  const ex = (pooled.applied ? pooled : (sports[keys.find(
-    (s) => sports[s].applied)] || {}));
+  // One league's page is told the league's own number where it has one (30 December 2026: the NBA's Record said a 55.0%
+  // call ships as 53.6%, the every-league figure, where its picks were lowered to 52.2%).
+  const own = keys.filter((s) => sports[s].applied);
+  const ex = scope && own.length ? sports[own[0]] : pooled.applied ? pooled : (sports[own[0]] || {});
   // Sports the pooled fit is live for elsewhere and refused to, named
   // here so the "every probability" sentence below stays true.
   const refused = keys.filter((s) => (sh.not_borrowing || {})[s]);
@@ -3145,10 +3147,11 @@ function recSelectionHaircut(sh, scope) {
     <p style="margin:10px 0 0;font-size:var(--fs-sm);color:var(--text-body)">
       Every probability on the board${except} is moved by this before anything
       is computed from it. A pick the model called <strong>55.0%</strong> now
-      ships as <strong>${pct(ex.example_55)}</strong> — under the 52.4%
-      a −110 price needs — so its edge, its EV and its stake all fall,
-      and picks that only just cleared the bar stop clearing it. That is
-      the correction working, not the board breaking.</p>`;
+      ships as <strong>${pct(ex.example_55)}</strong>${ex.example_55 < 110 / 210
+        ? " — under the 52.4% a −110 price needs —" : ", where a −110 price needs 52.4%,"} so
+      its edge, its EV and its stake all fall, and picks that only just
+      cleared the bar stop clearing it. That is the correction working, not
+      the board breaking.</p>`;
   // The held-out test is the reason to believe any of this, so it gets its
   // own sentence rather than living inside a row's fine print.
   const h = (ex || {}).holdout || {};

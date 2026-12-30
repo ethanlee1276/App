@@ -5740,29 +5740,19 @@ function ridingBets(sig) {
         nrm(r.player) === nrm(b.player) && nrm(r.market) === nrm(b.market)) }));
 }
 
-function haircutLine(sh) {
+/* The league's own correction where its record earned one, else the one fitted on every league, as the boards take it
+   (engine/selectionfit.live_shift). It named the every-league one whatever the league: on 30 December 2026 the NBA's page
+   said a 55% call ships as 53.6% while its picks were lowered to 52.2%. A league refused the shared one is told nothing. */
+function haircutLine(sh, sport) {
   if (!sh || !sh.live) return "";
-  const p = sh.pooled || {};
-  const applied = Object.values(sh.sports || {}).filter((e) => e && e.applied);
-  const lead = p.applied ? p : (applied[0] || {});
+  const own = (sh.sports || {})[sport] || {};
+  const lead = own.applied ? own : (sh.pooled || {}).applied && !(sh.not_borrowing || {})[sport] ? sh.pooled : {};
   if (lead.claimed == null) return "";
-  /* This board mixes sports, and a sport can be REFUSED the pooled cut —
-     engine/selectionfit.POOL_BORROW_MAX_SHARE — so "these probabilities
-     are already cut" is not true of every row unless it says which. */
-  const off = Object.keys(sh.not_borrowing || {});
-  const except = !off.length ? "" : ` ${off.map(
-    (s) => escapeHtml(s.toUpperCase())).join(", ")} ${off.length > 1
-    ? "are exceptions: their" : "is the exception: its"} own record refused
-    this correction, so those picks carry the model’s own numbers.`;
-  return `<p style="margin:0;padding:8px 14px;--tone:var(--brand);
-             background:var(--panel-3);font-size:var(--fs-sm);color:var(--text-body)">
-    <b style="color:var(--brand)">These probabilities are already cut.</b>
-    Over ${lead.n} settled bets we claimed ${(lead.claimed * 100).toFixed(1)}% and
-    landed ${(lead.landed * 100).toFixed(1)}%, so every claim below is moved
-    ${lead.shift.toFixed(3)} in log-odds before its edge, EV and stake are
-    computed — a 55% call ships as ${(lead.example_55 * 100).toFixed(1)}%. Fewer
-    picks clear the bar and the ones that do ask for less.${except} The working is
-    on the <b style="color:var(--text)">Record</b> page.</p>`;
+  const p = (x) => `${(x * 100).toFixed(1)}%`;
+  return `<b>These chances are already lowered.</b> Over ${Number(lead.n).toLocaleString("en-US")} settled ${
+    own.applied ? `${lgCode(sport)} bets` : "bets in every league"} we said ${p(lead.claimed)} and ${p(lead.landed)} landed, so a
+    55% call is shown as ${p(lead.example_55)} before its edge, EV and stake are worked out. Fewer picks clear the bar, and
+    the ones that do ask for less. The working is on the <b>Record</b> page.`;
 }
 
 
@@ -6011,7 +6001,9 @@ async function renderBestBets() {
   // Every probability below is post-haircut. Said once, here, rather than
   // on 26 rows: the numbers are already corrected, and a reader who does
   // not know that will read them as the model's raw opinion.
-  const haircutNote = haircutLine(rec.selection_haircut);
+  const lowered = haircutLine(rec.selection_haircut, state.sport);
+  const haircutNote = lowered && `<p style="margin:0;padding:8px 14px;--tone:var(--brand);
+    background:var(--panel-3);font-size:var(--fs-sm);color:var(--text-body)">${lowered}</p>`;
 
   /* ============================================================
      A pick whose price moved is still a pick we made
