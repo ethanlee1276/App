@@ -396,6 +396,35 @@ def test_the_live_tab_and_homes_strip_know_a_quiet_night_from_scores_that_did_no
     assert 'outageHTML("the live scores", "live")' in body[i:i + 250] and i < body.index("<b>No games live</b>"), "the quiet card comes first"
 
 
+def test_a_game_page_keeps_its_game_when_one_answer_is_lost():
+    """30 December 2026, a phone whose connection drops for one of the page's five-second looks: the score, the plays and the strip of games
+    gave way to "No play-by-play for this game yet". The last copy of that game stays. A game that has no file is still said to have none, and
+    the home page, which the server sends for a file not written yet, is not a lost answer."""
+    page = (ROOT / "web" / "js" / "detail.js").read_text(encoding="utf-8")
+    i = page.index("  let d = null;\n  let strip = [];")
+    held = page[page.index("let _pbpLast ="):].split("\n")[0] if "let _pbpLast =" in page else ""
+    src = held + """
+      let answer, chips = [];
+      const pressureWarm = async () => {}, pbpStripGames = async () => chips;
+      const boardFetch = async () => { if (!answer) throw new Error("net"); return answer; };
+      async function look(league, event) {
+    """ + page[i:page.index("  // A GAME PAST ITS LIVE FILE", i)] + """
+        return [d && d.n, strip.length, typeof lost === "undefined" ? null : lost]; }
+      const file = (t) => ({ ok: true, status: 200, text: async () => t }), cut = { ok: true, status: 200, text: async () => { throw new Error("net"); } };
+      const go = async (e, a, c) => { answer = a; chips = c || []; return look("nhl", e); };
+    """
+    got = _node(src, """(async () => [await go("1", null), await go("1", file('{"n":7}'), [1, 2]), await go("1", null), await go("1", cut),
+      await go("1", { ok: false, status: 503 }), await go("2", null), await go("1", file('{"n":8}'), [1]), await go("1", { ok: false, status: 404 }),
+      await go("3", file("<!doctype html>"))])()""")
+    if got is None:
+        return
+    assert got[1][:2] == [7, 2] and [g[:2] for g in got[2:5]] == [[7, 2]] * 3, (got[1:5], "one lost answer took the game off the page")
+    assert got[0] == [None, 0, True] and [g[2] for g in got[1:5]] == [False, True, True, True], (got[:5], "nothing came: the page says it could not load")
+    assert got[5] == [None, 0, True], (got[5], "another game's copy is never shown")
+    assert got[6:] == [[8, 1, False], [None, 0, False], [None, 0, False]], (got[6:], "no file is no outage")
+    assert '${lost ? outageHTML("this game") : emptySlate("stadium", "No play-by-play for this game yet",' in page
+
+
 def test_tonight_in_every_league_says_which_boards_did_not_come():
     """"No board built for this league yet" was said of a board that did not answer, and the nothing was kept a minute."""
     src = """

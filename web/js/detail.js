@@ -5837,6 +5837,9 @@ async function pbpOurReportFill(league, d) {
   revealChildren(slot);
 }
 
+/* ONE LOST ANSWER KEEPS THE GAME (30 December 2026). The page asks for its file every five seconds, and a phone that once got no answer lost
+   the score, the plays and its place to "No play-by-play for this game yet". The last copy stays: its "updated … ago" says how old it is. */
+let _pbpLast = { whose: "", raw: "", strip: [] };
 async function renderPbpPage(tick) {
   const host = document.getElementById("pbp-body");
   if (!host) return;
@@ -5880,6 +5883,7 @@ async function renderPbpPage(tick) {
   let d = null;
   let strip = [];
   let raw = "";
+  let lost = false;
   try {
     // Through boardFetch, like every other board file: a fetch that
     // fails here must count toward the wire-down banner, not vanish.
@@ -5896,7 +5900,10 @@ async function renderPbpPage(tick) {
     ]);
     strip = games;
     if (res.ok) { raw = await res.text(); d = JSON.parse(raw); }
-  } catch (e) { d = null; }
+    else lost = res.status !== 404;
+  } catch (e) { d = null; lost = !raw; }          // an answer that is no file (the home page, before a game starts) is not a lost one
+  if (d) _pbpLast = { whose: `${league}_${event}`, raw, strip };
+  else if (lost && _pbpLast.whose === `${league}_${event}`) { raw = _pbpLast.raw; d = JSON.parse(raw); if (!strip.length) strip = _pbpLast.strip; }
   // A GAME PAST ITS LIVE FILE (Ethan, 2026-10-30: "We should be able to go
   // to each specific game and see all this type of data that espn offers").
   // The live loops write this file while a game is on and prune it a day
@@ -5983,7 +5990,7 @@ async function renderPbpPage(tick) {
   // way the page goes on to draw itself (each draws it synchronously).
   if (stripHTML.includes("data-pbp-count")) pbpCountStart();
   if (!d) {
-    host.innerHTML = `${stripHTML}${emptySlate("stadium", "No play-by-play for this game yet",
+    host.innerHTML = `${stripHTML}${lost ? outageHTML("this game") : emptySlate("stadium", "No play-by-play for this game yet",
       "The game's feed has nothing for it right now. A game in progress gets its plays "
       + "on the next pass; one that has not started has none yet; and if the feed was "
       + "unreachable, opening the game again in a minute asks it again.")}${back}`;
