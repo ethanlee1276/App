@@ -163,8 +163,8 @@ def test_the_arenas_say_the_names_alone_before_the_tip_and_the_drop():
 
 def test_the_second_screen_and_the_chat_wait_for_a_score_too():
     big = _fn("pbpBigHTML")
-    assert "side(d.away, scoreShown(lv) ? lv.away_score : null)" in big
-    assert "side(d.home, scoreShown(lv) ? lv.home_score : null)" in big
+    assert "side(d.away_abbr || d.away, scoreShown(lv) ? lv.away_score : null)" in big
+    assert "side(d.home_abbr || d.home, scoreShown(lv) ? lv.home_score : null)" in big
     # The chat loads on its own, so it writes the rule out.
     assert 'const on = lv.state === "live" || lv.state === "final";' in CHAT
     # Written only when it changes (chatPut, 2026-11-18: tests/test_the_chat_holds_still_and_shows_its_faces.py).

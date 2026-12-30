@@ -981,8 +981,8 @@ function chatEntryPaint() {
   const d = CH.d || {}, v = CH.votes;
   const total = v ? (v.away || 0) + (v.home || 0) : 0;
   const pct = (x) => (total ? Math.round((100 * x) / total) : 50);
-  const poll = v && total && d.home && d.away ? `<div class="gch-entry-poll"><span>${chEsc(d.away)} ${pct(v.away || 0)}%</span>
-      <span class="gch-entry-bar" style="--gch-away:${pct(v.away || 0)}%"></span><span>${pct(v.home || 0)}% ${chEsc(d.home)}</span></div>` : "";
+  const poll = v && total && d.home && d.away ? `<div class="gch-entry-poll"><span>${chEsc(d.away_abbr || d.away)} ${pct(v.away || 0)}%</span>
+      <span class="gch-entry-bar" style="--gch-away:${pct(v.away || 0)}%"></span><span>${pct(v.home || 0)}% ${chEsc(d.home_abbr || d.home)}</span></div>` : "";
   const html = `<span class="gch-entry-h"><span class="gch-entry-ico">${chatIcon()}</span><b>${on ? "Game chat" : "Player of the game"}</b>${
         CH.here > 1 ? `<span class="gch-entry-live"><i></i>${CH.here} watching</span>` : ""}<span class="gch-entry-go">${
         on && CH.unread ? `${CH.unread} new · ` : ""}${on ? "Join" : CH.potg.mine == null ? "Vote" : "See the vote"}</span></span>
@@ -1107,12 +1107,12 @@ function chatDrawHead() {
   // Compared whole, not by the teams' codes: a college club's logo can come
   // in after the room first draws (app.js teamsForSport), and the frame
   // takes it then.
-  const side = (abbr, home) => `<div class="gch-side${home ? " home" : ""}">${
-    typeof teamMarkIn === "function" && abbr ? teamMarkIn(lg, abbr, 26) : ""}<b>${chEsc(abbr || "")}</b><span class="gch-score"></span></div>`;
+  const side = (abbr, says, home) => `<div class="gch-side${home ? " home" : ""}">${
+    typeof teamMarkIn === "function" && abbr ? teamMarkIn(lg, abbr, 26) : ""}<b>${chEsc(says || abbr || "")}</b><span class="gch-score"></span></div>`;
   const frame = `
     <div class="gch-headrow"><span class="gch-title">${chatIcon()}Game chat</span><span class="gch-here"></span>
       <button type="button" class="gch-x" data-gch="close" aria-label="Close the chat">${typeof icon === "function" ? icon("cross", 16) : "×"}</button></div>
-    <div class="gch-board">${side(d.away, false)}<div class="gch-mid"></div>${side(d.home, true)}</div>`;
+    <div class="gch-board">${side(d.away, d.away_abbr, false)}<div class="gch-mid"></div>${side(d.home, d.home_abbr, true)}</div>`;
   // The fallback badge names its gradient at random each time it is drawn
   // (visuals.js teamMark), so those names are set aside for the comparison.
   const key = chatNoIds(frame);
@@ -1274,7 +1274,7 @@ function chatDrawPoll() {
   const btn = (key, abbr) => `<button type="button" class="gch-vote${v.mine === key ? " mine" : ""}" data-gch="vote" data-side="${key}"
       ${v.open ? "" : "disabled"}><b>${chEsc(abbr)}</b>${total ? `<span>${pct(v[key] || 0)}%</span>` : ""}</button>`;
   chatPut(box, `<span class="gch-poll-q">${v.open ? "Who wins?" : "The room picked"}</span>
-    ${btn("away", d.away)}${btn("home", d.home)}
+    ${btn("away", d.away_abbr || d.away)}${btn("home", d.home_abbr || d.home)}
     <span class="gch-poll-n">${total ? `${total} vote${total === 1 ? "" : "s"}` : v.open ? "Be the first" : ""}</span>
     ${total ? `<span class="gch-poll-bar" style="--gch-away:${pct(v.away || 0)}%"></span>` : ""}`);
 }
@@ -1615,8 +1615,8 @@ function chatPlayCardHTML(p, inThread) {
   const key = chatPlayKey(p);
   const n = CH.threads[key] || 0;
   const [sa, sh] = p.away_score != null ? [p.away_score, p.home_score] : (p.score || []);
-  const score = sa != null && sh != null && (CH.d || {}).away ? `${CH.d.away} ${sa} – ${sh} ${CH.d.home}` : "";
   const d = CH.d || {};
+  const score = sa != null && sh != null && d.away ? `${d.away_abbr || d.away} ${sa} – ${sh} ${d.home_abbr || d.home}` : "";
   return `<article class="gch-playcard${p.scoring || p.kind === "goal" ? " gch-scored" : ""}${p.turnover ? " gch-turned" : ""}" data-play="${chEsc(key)}">
     <div class="gch-play-when">${chEsc(chatPlayWhen(p))}${score ? `<span>${chEsc(score)}</span>` : ""}${pcRate(p)}</div>
     ${pcBodyHTML(p, d, chatAllPlays(), true, CH.league)}
@@ -1778,7 +1778,7 @@ async function chatClick(e) {
     return;
   }
   if (act === "party-share") {
-    const link = t.dataset.link, text = `Watch ${CH.d ? `${CH.d.away} at ${CH.d.home}` : "the game"} with me on Qellys Book:`;
+    const link = t.dataset.link, text = `Watch ${CH.d ? `${CH.d.away_abbr || CH.d.away} at ${CH.d.home_abbr || CH.d.home}` : "the game"} with me on Qellys Book:`;
     try {
       if (navigator.share) await navigator.share({ title: "Watch party", text, url: link });
       else { await navigator.clipboard.writeText(link); t.textContent = "Link copied"; }
