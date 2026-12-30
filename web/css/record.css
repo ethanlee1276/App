@@ -629,13 +629,40 @@
 .rec-lastday { margin: 0 0 12px; }
 .rec-lastday h3 { margin: 0 0 8px; font-size: var(--fs-md); }
 .rec-lastday h3 span { margin-left: 8px; font-size: var(--fs-xs); font-weight: 500; color: var(--text-dim); }
-.rec-lastday div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.rec-lastday > div:not(.rn-card) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .rec-lastday button { display: grid; align-content: space-between; gap: 2px; padding: 10px 12px; border: 0; border-radius: var(--radius-sm);
   background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.rec-lastday i { font-style: normal; font-size: var(--fs-xs); color: var(--text-dim); }
-.rec-lastday b { font-size: var(--fs-lg); }
-.rec-lastday b.pos { color: var(--good); }
-.rec-lastday b.neg { color: var(--bad); }
+.rec-lastday button i { font-style: normal; font-size: var(--fs-xs); color: var(--text-dim); }
+.rec-lastday button b { font-size: var(--fs-lg); }
+.rec-lastday b.pos, .rn-said b.pos { color: var(--good); }
+.rec-lastday b.neg, .rn-said b.neg { color: var(--bad); }
+/* A normal night (record.js recNightWords, recNightStrip): the night's parlays beside what they should have landed. A
+   column a night, 72px tall: the soft band a normal night, the line what we said, the dot what landed. */
+.rn-card { margin-top: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--panel); }
+.rn-card p { margin: 0; }
+.rn-said { font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-body); }
+.rn-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 72px; margin: 16px 0 10px; }
+.rn-strip span { position: relative; }
+.rn-strip span::before { content: ""; position: absolute; inset: calc(100% - var(--hi)) 0 var(--lo); border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 13%, transparent); }
+.rn-strip span::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--said) - 1px); height: 2px;
+  background: color-mix(in srgb, var(--text) 30%, transparent); }
+.rn-strip i { position: absolute; z-index: 1; left: 50%; bottom: calc(var(--w) - 5px); width: 10px; height: 10px; margin-left: -5px;
+  border-radius: 50%; background: var(--text); }
+.rn-strip .neg i { background: var(--bad); }
+.rn-strip .pos i { background: var(--good); }
+.rn-ends { display: flex; justify-content: space-between; }
+.rn-ends, .rn-note { font-size: var(--fs-xs); color: var(--text-dim); }
+.rn-card .rn-note { margin-top: 8px; line-height: var(--lh-body); }
+/* Side by side where there is room: the words left, the nights right, never a picture stretched across a screen. */
+@media (min-width: 720px) {
+  .rn-card { display: grid; grid-template: "said strip" "note strip" 1fr "note ends" / minmax(0, 1fr) min(44%, 460px); column-gap: 28px; padding: 14px 16px; }
+  .rn-said:only-child { grid-column: 1 / -1; }
+  .rn-said { grid-area: said; }
+  .rn-strip { grid-area: strip; margin: 4px 0 8px; align-self: end; }
+  .rn-ends { grid-area: ends; }
+  .rn-note { grid-area: note; }
+}
 .rec-cal #rc-day { scroll-margin-top: calc(var(--topbar-h) + 64px); }
 
 /* The money/paper sentence. Quieter than `.rv-early`, which is a warning

@@ -927,7 +927,8 @@ async function recCalDayOpen(date, curve, recent, book) {
     <div class="rc-dh-top"><h3>${escapeHtml(day)}${big ? `<span class="rc-dh-big">${REC_CAL_MARK(u, big)} ${recCalBigWord(u, big)}</span>` : ""}</h3>
       <b class="rc-dh-u">${recCalU(u)}u</b></div>
     <p>${p.w || 0} won, ${p.l || 0} lost${extra > 0 ? `, ${extra} pushed` : ""}${
-      graded ? ` · ${Math.round(100 * (p.w || 0) / graded)}% hit` : ""}</p>${recCalPartsHTML(p.parts)}</div>`;
+      graded ? ` · ${Math.round(100 * (p.w || 0) / graded)}% hit` : ""}</p>${recCalPartsHTML(p.parts)}${
+      p.night ? `<p class="rn-said">${recNightWords(p)}</p>` : ""}</div>`;
   host.innerHTML = `${head}<p class="rail-quiet">Loading the day’s ${recCalBook(book).tap}…</p>`;
   let rows = null, tickets = [], note = "";
   try {
@@ -997,7 +998,8 @@ function recCalDayBodyHTML(rows, book, tickets) {
       ${recShowFirst(list.map(draw), 5, ["bet", "bets"])}` : "");
   const folds = [["SGPX parlays", tix.filter((t) => t.part === "sgpx")], ["game parlays", tix.filter((t) => t.part !== "sgpx")],
     [said.replace(/ and parlays$/, ""), rows]].filter(([, list]) => list.length);
-  return `${best.length ? `<h4 class="rc-h4">Best hits</h4><div class="rec-list">${best.map(draw).join("")}</div>` : ""}
+  return `${best.length ? `<h4 class="rc-h4">Best hits</h4><div class="rec-list">${best.map(draw).join("")}</div>` : ""}${
+    tix.length > REC_DAY_OPEN_MAX ? recDaySankHTML(tix) : ""}
     <h4 class="rc-h4">Where the units came from</h4>
     <div class="rc-sum" role="list">${recShowFirst(sum.map((g) => `<div class="rc-sum-row ${toneOf(g.u)}" role="listitem"
         style="--w:${Math.round(100 * Math.abs(g.u) / most)}%">
@@ -1010,6 +1012,52 @@ function recCalDayBodyHTML(rows, book, tickets) {
         <span class="row-fold-chev" aria-hidden="true"></span></summary>
       <div class="row-fold-body rec-list">${half("Won", by(list, won))}${half("Lost", by(list, lost))}${
         half("Pushed or void", list.filter((x) => !won(x) && !lost(x)))}</div></details>`).join("")}`;
+}
+
+/* WHAT SANK IT, WHAT CARRIED IT (30 December 2026). A night's parlays stand on far fewer bets than there are parlays:
+   one hockey under was on twelve of 28 December's and was the only miss on five of them. The bets that did the most,
+   three a side: a missed one by how many parlays it lost by itself, a landed one by how many it was on that landed.
+   What the night did goes first (fewer landed than their chances said, what sank it), both sides drawn the same. A
+   college player is never named for a miss: the team and the bet, under the team's mark. */
+function recDayBets(tix) {
+  const bets = new Map(), key = (t, l) => [t.sport, String(l.player || "").toLowerCase(), l.market, l.side, l.line].join("|");
+  tix.forEach((t) => {
+    const legs = new Map((t.legs || []).map((l) => [key(t, l), l]));
+    const missed = [...legs.values()].filter((l) => l.status === "lost").length;
+    legs.forEach((l, k) => {
+      const b = bets.get(k) || { ...l, sport: t.sport, on: 0, landed: 0, alone: 0 };
+      b.on += 1;
+      if (t.status === "won") b.landed += 1;
+      else if (l.status === "lost" && missed === 1) b.alone += 1;
+      bets.set(k, b);
+    });
+  });
+  return [...bets.values()].filter((b) => b.on > 1);
+}
+//: The bet inside a sentence, in the settled ticket's own words: "Bo Nix over 174.5 passing yards".
+function recBetSaid(b) {
+  if (settledGameBet(b)) return String(b.player || "");
+  const what = settledBetWords({ ...b, player: "" }).replace(/\s*·\s*/, " ").trim().toLowerCase().replace(/\btds\b/, "TDs");
+  if (b.status !== "lost" || !["cfb", "cbb"].includes(b.sport)) return `${b.player || ""} ${what}`;
+  return `${b.team ? `${teamNameIn(b.sport, b.team)}, a player` : "A college player"} ${what}`;
+}
+function recDaySankHTML(tix) {
+  const bets = recDayBets(tix), side = (word, list, st, how) => (list.length ? `<h4 class="rc-h4">${word}</h4>
+    <ol class="st-legs">${list.slice(0, 3).map((b) => {
+      const hide = st === "lost" && ["cfb", "cbb"].includes(b.sport);
+      const face = settledFaceHTML(hide ? { team: b.team } : b, { sport: b.sport }, 30);
+      const had = b.actual == null || settledGameBet(b) || SETTLED_SCORE[b.market] ? "" : ` Had\u00a0${settledNum(b.actual)}.`;
+      return `<li class="st-leg ${st}">${face ? `<span class="st-leg-face" aria-hidden="true">${face}</span>` : ""
+        }<span class="st-leg-text"><b class="st-leg-bet">${escapeHtml(recBetSaid(b))}</b><span class="st-leg-sub">On ${
+        b.on} parlays, ${how(b)}.${had}</span></span><span class="st-leg-mark ${st}">${icon(st === "won" ? "check" : "cross", 13)}</span></li>`;
+    }).join("")}</ol>` : "");
+  const sank = side("What sank it", bets.filter((b) => b.status === "lost").sort((a, b) => b.alone - a.alone || b.on - a.on),
+                    "lost", (b) => (b.alone ? `the only miss on ${b.alone}` : "never the only miss"));
+  const carried = side("What carried it", bets.filter((b) => b.status === "won" && b.landed).sort((a, b) => b.landed - a.landed || b.on - a.on),
+                       "won", (b) => `${b.landed} landed`);
+  if (!sank && !carried) return "";
+  const said = tix.reduce((t, x) => t + (Number(x.chance) || 0), 0), landed = tix.filter((t) => t.status === "won").length;
+  return `${landed < said ? sank + carried : carried + sank}<p class="rail-quiet">One night says nothing about the next.</p>`;
 }
 
 function raChips(avail, rk) {
@@ -5545,6 +5593,51 @@ function recCalBookIn(src, likely, report) {
   return keys.find((k) => recCalMonths(cals[k][0]).length) || "edge";
 }
 
+/* A NORMAL NIGHT (30 December 2026; each day's ``night`` on the report calendar, engine/nightrange). How many of the
+   night's parlays our own chances said would land and the range 8 nights in 10 should fall in, beside what landed, in
+   the same words, place and size after a good night as after a bad one. The file has no range under 20 parlays; the page
+   gives none for today, nor while more than 1 in 20 of the night is still to be graded. ``last``: the day the page opens
+   on, where a good night says not to expect it again. */
+const recNightWaits = (t) => (Number(t.open) || 0) * 19 > t.n;
+function recNightWords(p, last, now) {
+  const t = p.night, left = Number(t.open) || 0, said = Math.round(Number(t.said) || 0);
+  const landed = `${t.w} of ${plural(t.n, "parlay")} landed`;
+  if (String(p.date) >= etToday(now || Date.now())) return `${landed} so far.`;
+  const rest = left ? ` ${left} ${left === 1 ? "is" : "are"} still to be graded.` : "";
+  if (recNightWaits(t)) return `${landed} so far.${rest}`;
+  if (!said || t.hi == null) return `${landed}.${said ? ` We had said about ${said}.` : ""}${rest}`;
+  const how = t.w < t.lo ? ["neg", "Fewer than a normal night."] : t.w > t.hi ? ["pos", "More than a normal night."] : ["", "A normal night."];
+  return `${landed}. We had said about ${said}, and a normal night lands ${t.lo} to ${t.hi}. <b class="${how[0]}">${how[1]}</b>${
+    last && how[0] === "pos" ? " Do not expect it tonight." : ""}${rest}`;
+}
+//: The finished nights that have a range, and how they fell: what the page counts the range by.
+function recNightHeld(days, now) {
+  const today = etToday(now || Date.now());
+  const nights = (days || []).filter((p) => p && p.night && p.night.hi != null && String(p.date) < today && !recNightWaits(p.night));
+  const worse = nights.filter((p) => p.night.w < p.night.lo).length, better = nights.filter((p) => p.night.w > p.night.hi).length;
+  return { nights, worse, better, held: nights.length - worse - better };
+}
+/* THE LAST FOURTEEN OF THEM, a column each: the band a normal night, the line what we said, the dot what landed, all as
+   shares of that night's parlays from the same nought. Nothing to tap, and one label says it all. */
+const REC_NIGHTS_SHOWN = 14, REC_NIGHTS_FROM = 5;
+function recNightStrip(days, now) {
+  const { nights, worse, better, held } = recNightHeld(days, now), show = nights.slice(-REC_NIGHTS_SHOWN);
+  if (show.length < REC_NIGHTS_FROM) return "";
+  const top = Math.max(...show.map(({ night: t }) => Math.max(t.hi, t.w) / t.n));
+  const at = (x, t) => `${Math.round(1000 * x / t.n / top) / 10}%`;
+  const day = (p, month) => new Date(`${p.date}T12:00`).toLocaleDateString(undefined, { month, day: "numeric" });
+  const were = (n, w) => `${n || "none"} ${n === 1 ? "was" : "were"} ${w}`, ends = [show[0], show[show.length - 1]];
+  const low = show.filter((p) => p.night.w < p.night.lo).length, high = show.filter((p) => p.night.w > p.night.hi).length;
+  return `<div class="rn-strip" role="img" aria-label="${escapeAttr(`The last ${show.length} nights of 20 parlays or more, ${
+    ends.map((p) => day(p, "long")).join(" to ")}: ${show.length - low - high} normal, ${low} worse, ${high} better.`)}">${show.map(({ night: t }) =>
+    `<span class="${t.w < t.lo ? "neg" : t.w > t.hi ? "pos" : ""}" style="--lo:${at(t.lo, t)};--hi:${at(t.hi, t)};--said:${
+      at(t.said, t)};--w:${at(t.w, t)}"><i></i></span>`).join("")}</div>
+    <p class="rn-ends" aria-hidden="true">${ends.map((p) => `<span>${escapeHtml(day(p, "short"))}</span>`).join("")}</p>
+    <p class="rn-note">The dot is what landed. The band is a normal night by the chances we posted before the games: 8 nights in 10
+      should land inside it. It has held on ${held === nights.length ? `all ${held}.`
+        : `${held} of ${nights.length}: ${were(worse, "worse")}, ${were(better, "better")}.`}</p>`;
+}
+
 /* HOW DID WE DO LAST NIGHT (29 December 2026). The page opened on the whole record; the last day stood behind a
    scroll and a tap, on whichever calendar was showing. The last settled day leads it now, a tile a book, as the
    calendars keep them (two books never share a number), and a tile opens that day. A day over a week old is not news. */
@@ -5561,10 +5654,13 @@ function recLastDayHTML(src, likely, report, now) {
   const name = day === today ? "Today so far" : day === back(1) ? "Last night" : "The last day settled";
   const word = { report: "Game reports", likely: "Most Likely", edge: "Edge bets" };
   const tiles = last.filter(([, p]) => p.date === day);
+  // What its parlays should have landed, once the day is over (a file from before 30 December has no ``night``).
+  const night = day < today && (tiles.find(([, p]) => p.night) || [])[1];
   return `<section class="rec-lastday" aria-label="${name}"><h3>${name}<span>${escapeHtml(said)}${
     tiles.some(([k, p]) => k === "report" && p.parts && ((p.parts.parlays || {}).n || (p.parts.sgpx || {}).n)) ? " · parlays at our take price" : ""}</span></h3>
     <div>${tiles.map(([k, p]) => `<button type="button" data-rc-last="${k}" data-date="${day}"><i>${word[k]}</i><b class="${
-      toneOf(units(p))}">${two(units(p))}</b><i>${p.w || 0}-${p.l || 0}</i></button>`).join("")}</div></section>`;
+      toneOf(units(p))}">${two(units(p))}</b><i>${p.w || 0}-${p.l || 0}</i></button>`).join("")}</div>${
+    night ? `<div class="rn-card"><p class="rn-said">${recNightWords(night, day === back(1), at)}</p>${recNightStrip(report.days, at)}</div>` : ""}</section>`;
 }
 
 function recCalendarsHTML(src, likely, report) {

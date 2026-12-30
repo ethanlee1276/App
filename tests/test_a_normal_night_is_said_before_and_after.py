@@ -6,7 +6,10 @@ that about 7 in 10 of them lose on a normal night. What these hold:
   * how many of a night's parlays should land is their own chances added up, and the range is wider where parlays share
     a bet, since those land and miss together (engine/nightrange);
   * the Record's calendar carries it on each day with parlays, beside the day's parts and never one of them, counted
-    over the very parlays the parts count, and a failure there costs the sentence, not the calendar.
+    over the very parlays the parts count, and a failure there costs the sentence, not the calendar;
+  * the Record says it after the games in the same words after a good night as after a bad one: no range for a day still
+    being played, no verdict while more than 1 in 20 of the night is ungraded, nothing at all from an older file;
+  * an opened day says what sank it and what carried it, a bet each, and never names a college player for a miss.
 
     python3 tests/test_a_normal_night_is_said_before_and_after.py
 """
@@ -16,12 +19,17 @@ import contextlib
 import io
 import json
 import math
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from engine import ledger as L, nightrange as N, parlayledger as PL  # noqa: E402
+
+_JS = {k: (ROOT / "web" / "js" / f"{k}.js").read_text(encoding="utf-8") for k in ("app", "record", "settled")}
 
 _BET = ("INSERT OR IGNORE INTO bets (ts, sport, date, game_day, player, market, side, line, odds, hit_prob, grade, stake_units, "
         "stake_dollars, status, category, pnl_units) VALUES ('t',?,?,?,?,'points','OVER',?,-110,0.6,'',?,0,?,?,?)")
@@ -130,6 +138,143 @@ def test_a_failure_costs_the_sentence_and_not_the_calendar():
             d.pop("night", None)
     assert json.loads(json.dumps(got)) == bare, "the calendar as it was"
     assert "what a normal night is not worked out" in said.getvalue(), said.getvalue()
+
+
+def _js(src, *names):
+    """The named functions and constants of a page file, as they are written there."""
+    out = []
+    for name in names:
+        at = re.search(rf"^(?:async )?(?:function|const) {name}\b", _JS[src], re.M)
+        assert at, f"{src}.js has no {name}"
+        line = _JS[src][at.start():_JS[src].index("\n", at.start())]
+        end = _JS[src].index("\n}\n", at.start()) + 3 if line.endswith("{") else at.start() + len(line) + 1
+        out.append(_JS[src][at.start():end])
+    return "".join(out)
+
+
+def _page(expr, **given):
+    """``expr`` on the page's own functions, in node, or None where it is not installed. Only the drawings are stood in."""
+    if not shutil.which("node"):
+        print("      (skipped: node is not installed here)")
+        return None
+    js = """const state = { sport: "nba" }, icon = (n) => `[${n}]`, escapeAttr = (x) => escapeHtml(x), MINUS = "\u2212";
+      const teamMark = (t) => `[mark ${t}]`, playerAvatar = (who) => `[face ${who}]`, teamsForSport = () => ({}), _marketWords = {};
+      const teamNameIn = (sport, code) => ({ HAW: "Hawaii" })[code] || code;
+      """ + _js("app", "escapeHtml", "pluralWord", "plural", "etToday", "toneOf", "marketWord", "RES_GAME_MARKETS") \
+        + _JS["settled"].split("//: What the leg's man did")[0] \
+        + _js("settled", "settledFaceHTML") + _js("record", "recNightWaits", "recNightWords", "recNightHeld",
+                                                  "REC_NIGHTS_SHOWN", "recNightStrip", "recCalBooks", "recLastDayHTML",
+                                                  "recDayBets", "recBetSaid", "recDaySankHTML") \
+        + "".join(f"const {k} = {json.dumps(v)};\n" for k, v in given.items()) + f"console.log(JSON.stringify({expr}));"
+    out = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-800:]
+    return json.loads(out.stdout)
+
+
+def _text(html):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).replace(" .", ".").strip()
+
+
+def _day(date, n, w, said=None, lo=None, hi=None, **more):
+    night = dict({"n": n, "w": w, "said": said, "lo": lo, "hi": hi}, **more)
+    return {"date": date, "day_u": 1.0, "n": n, "w": w, "l": n - w,
+            "night": {k: v for k, v in night.items() if v is not None}}
+
+
+BAD, GOOD = _day("2026-12-28", 160, 25, 45.72, 29, 62), _day("2026-12-13", 261, 114, 77.53, 57, 98)
+AFTER = "2026-12-29T14:00:00Z"
+
+
+def test_the_record_says_a_bad_night_and_a_good_one_in_the_same_words():
+    top = "[days, last, waits, some, bare].map((d) => recLastDayHTML({}, null, { days: [d] }, Date.parse(d.now)))"
+    case = lambda d, now: dict(d, now=now)                                                     # noqa: E731
+    got = _page(top, days=case(BAD, AFTER), last=case(GOOD, "2026-12-14T14:00:00Z"),
+                # 14 of 174 still to be graded: more than 1 in 20, so what it was is kept back; 8 of 168 is not.
+                waits=case(_day("2026-12-28", 160, 25, 45.72, 29, 62, open=14), AFTER),
+                some=case(_day("2026-12-28", 160, 25, 45.72, 29, 62, open=8), AFTER),
+                bare=case({"date": "2026-12-28", "day_u": 1.0, "n": 9, "w": 5, "l": 4}, AFTER))
+    if got is None:
+        return
+    said = [re.findall(r'<p class="rn-said">(.*?)</p>', x) for x in got]
+    assert said[0] == ['25 of 160 parlays landed. We had said about 46, and a normal night lands 29 to 62. '
+                       '<b class="neg">Fewer than a normal night.</b>'], said[0]
+    assert said[1] == ['114 of 261 parlays landed. We had said about 78, and a normal night lands 57 to 98. '
+                       '<b class="pos">More than a normal night.</b> Do not expect it tonight.'], said[1]
+    assert said[2] == ["25 of 160 parlays landed so far. 14 are still to be graded."], said[2]
+    assert said[3] == [said[0][0] + " 8 are still to be graded."], said[3]
+    assert said[4] == [] and "rn-" not in got[4], "a file from before this has no night, and draws nothing"
+
+
+def test_a_day_still_being_played_has_no_range():
+    got = _page("[recLastDayHTML({}, null, { days: [day] }, Date.parse(tonight)), recNightWords(day, false, Date.parse(tonight)), "
+                "recNightWords(day, false, Date.parse(after)), recNightWords(short, true, Date.parse(after)), "
+                "recNightWords(at, false, Date.parse(after)), recNightWords(good, false, Date.parse(after))]",
+                day=BAD, tonight="2026-12-29T03:30:00Z", after=AFTER, good=GOOD,         # 10:30 PM on the 28th in the East
+                short=_day("2026-12-24", 11, 4, 2.6), at=_day("2026-12-20", 160, 29, 45.72, 29, 62))
+    if got is None:
+        return
+    assert "<h3>Today so far<" in got[0] and "rn-said" not in got[0], got[0]
+    assert got[1] == "25 of 160 parlays landed so far.", got[1]
+    assert "Fewer than a normal night." in got[2], got[2]
+    assert got[3] == "4 of 11 parlays landed. We had said about 3.", "under 20 parlays: what we said, and no range"
+    assert got[4].endswith('lands 29 to 62. <b class="">A normal night.</b>'), "the edge of the range is inside it"
+    assert got[5].endswith("More than a normal night.</b>"), "opened later, it says nothing about tonight"
+
+
+def test_the_last_nights_are_drawn_and_counted_from_the_file():
+    days = [_day(f"2026-12-{i:02d}", 100, w, 30.2, 20, 40) for i, w in enumerate([30] * 11 + [19, 41, 41, 20], start=1)]
+    days += [_day("2026-12-16", 12, 1, 3.1), _day("2026-12-17", 100, 1, 30.2, 20, 40, open=30), _day("2026-12-18", 100, 1, 30.2, 20, 40)]
+    got = _page("[recNightStrip(days, Date.parse(now)), recNightStrip(days.slice(0, 4), Date.parse(now)), recNightStrip(undefined, Date.parse(now)),"
+                " recNightStrip(days.slice(0, 6), Date.parse(now))]", days=days, now="2026-12-18T22:00:00Z")
+    if got is None:
+        return
+    # fifteen nights count: not the short one, not the one still half ungraded, not today
+    assert "It has held on 12 of 15: 1 was worse, 2 were better." in _text(got[0]), _text(got[0])
+    label = re.search(r'aria-label="([^"]*)"', got[0]).group(1)
+    assert label == "The last 14 nights of 20 parlays or more, December 2 to December 15: 11 normal, 1 worse, 2 better.", label
+    marks = re.findall(r'<span class="(\w*)" style="--lo:([\d.]+)%;--hi:([\d.]+)%;--said:([\d.]+)%;--w:([\d.]+)%">', got[0])
+    assert [m[0] for m in marks] == [""] * 10 + ["neg", "pos", "pos", ""], marks
+    assert marks[10][1:] == ("48.8", "97.6", "73.7", "46.3"), "19 of 100 against 20 to 40, the tallest dot 41 at the top"
+    assert got[1] == got[2] == "", "four nights are no picture"
+    assert "It has held on all 6." in _text(got[3]), _text(got[3])
+
+
+def _leg(player, status, market="points", side="OVER", line=20.5, **more):
+    return dict({"player": player, "market": market, "side": side, "line": line, "status": status, "team": "BOS"}, **more)
+
+
+def _ticket(status, *legs, sport="nba", chance=0.3):
+    return {"sport": sport, "status": status, "chance": chance, "legs": list(legs)}
+
+
+def test_an_opened_day_says_what_sank_it_and_what_carried_it():
+    one = _leg("Marc", "lost", "assists", "UNDER", 0.5, actual=1)                        # on 3, the only miss on 2
+    often = _leg("Seldom Alone", "lost", line=9.5, actual=4)                             # on 4, the only miss on 1
+    up, out = _leg("Bo", "won", "pass_yds", line=174.5, actual=314, market_label="Passing Yards"), _leg("Sat Out", "void", line=1.5)
+    kid = _leg("Young Man", "lost", "anytime_td", line=0.5, team="HAW", actual=0)
+    tix = [_ticket("lost", one, up), _ticket("lost", one, up), _ticket("lost", one, often), _ticket("lost", often, up),
+           _ticket("lost", often, kid), _ticket("lost", often, _leg("Other", "lost")),
+           _ticket("lost", kid, _leg("Fine", "won"), sport="cfb"), _ticket("lost", kid, _leg("Good", "won"), sport="cfb"),
+           _ticket("won", up, out), _ticket("won", up, out), _ticket("lost", _leg("Marc", "lost", "assists", "UNDER", 0.5), sport="nhl")]
+    got = _page("[recDaySankHTML(tix), recDaySankHTML(better), recDaySankHTML(apart)]", tix=tix,
+                better=[dict(t, chance=0.05) for t in tix], apart=[_ticket("lost", _leg("Alone", "lost"))])
+    if got is None:
+        return
+    heads = lambda html: re.findall(r'<h4 class="rc-h4">(.*?)</h4>', html)                      # noqa: E731
+    assert heads(got[0]) == ["What sank it", "What carried it"], "two landed where 3.3 were expected: what sank it leads"
+    assert heads(got[1]) == ["What carried it", "What sank it"], "two where 0.55 were expected: what carried it leads"
+    rows = [_text(x).replace("\u00a0", " ") for x in re.findall(r"<li .*?</li>", got[0], re.S)]
+    assert rows == ["[face Marc] Marc under 0.5 assists On 3 parlays, the only miss on 2. Had 1. [cross]",
+                    # a college player who missed is his team and the bet, under the team's mark
+                    "[mark HAW] Hawaii, a player to score a touchdown On 2 parlays, the only miss on 2. [cross]",
+                    "[face Seldom Alone] Seldom Alone over 9.5 points On 4 parlays, the only miss on 1. Had 4. [cross]",
+                    # carried by a bet that won, not by the man who sat out of the same two
+                    "[face Bo] Bo over 174.5 passing yards On 5 parlays, 2 landed. Had 314. [check]"], rows
+    assert "Young Man" not in got[0] and "Sat Out" not in got[0], got[0]
+    assert _text(got[0]).endswith("One night says nothing about the next."), _text(got[0])
+    assert got[2] == "", "no bet stood on two of them"
+    body = _JS["record"][_JS["record"].index("function recCalDayBodyHTML("):]
+    assert "tix.length > REC_DAY_OPEN_MAX ? recDaySankHTML(tix)" in body[:body.index("\n}\n")], "a day of a few shows them all anyway"
 
 
 if __name__ == "__main__":
