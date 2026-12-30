@@ -58,7 +58,12 @@ UNRANKED = 99             # what curatedRank.current says when nobody ranks you
 CONFERENCE_IDS = {
     "1": "ACC", "4": "Big 12", "5": "Big Ten", "8": "SEC", "9": "Pac-12",
     "12": "Conference USA", "15": "MAC", "17": "Mountain West",
-    "18": "FBS Independents", "20": "American", "37": "Sun Belt",
+    "18": "FBS Independents", "37": "Sun Belt",
+    # 20 WAS "American" AND IT IS THE BIG SKY (30 December 2026), off the season's own scoreboard: the playoff race
+    # listed thirteen schools under the American with no conference game played, Idaho St and Montana St first on 0-0,
+    # and they are the Big Sky's thirteen. An FCS league by name: neither a power conference nor one of the race's
+    # ten, so the rules on which games are bet read it as they did.
+    "20": "Big Sky",
     # 151 WAS "FCS" AND IT IS THE AMERICAN. Derived, not recalled, by
     # `assets.py --conf-table`: two independent Saturdays — 2025-11-01 and
     # 2025-11-29 — both resolve 151 to the American Athletic Conference,
@@ -66,8 +71,8 @@ CONFERENCE_IDS = {
     # Every other id checked on those runs came back matching, so the method
     # is not simply disagreeing with everything.
     #
-    # Which id real FCS teams carry is still unknown, and deliberately not
-    # guessed. Unknown is handled correctly already: an unresolved conference
+    # Which id the other FCS leagues carry is still unknown, and deliberately
+    # not guessed. Unknown is handled correctly already: an unresolved conference
     # comes out empty, and `attention_tier` reads empty as STANDARD, never as
     # "nobody is watching" — see the header note above.
     "151": "American",
@@ -717,10 +722,8 @@ def weather_rows(games: list[dict]) -> list[dict]:
 
 
 # --- fetch wrappers ---------------------------------------------------------
-#: THE FBS CONFERENCES, by ESPN group id: the table above less the two
-#: entries nobody has confirmed for the scoreboard's group filter ("20",
-#: the American's old guess, which may name an FCS league; 151 is the
-#: American, derived from two slates).
+#: THE FBS CONFERENCES, by ESPN group id: the table above less the Big Sky
+#: (20), an FCS league (151 is the American, derived from two slates).
 FBS_CONFERENCE_GROUPS = ("1", "4", "5", "8", "9", "12", "15", "17", "18", "37", "151")
 
 #: AN FBS ANSWER THIS LONG MAY HAVE BEEN CUT. Saturday 7 November 2026, at

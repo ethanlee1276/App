@@ -73,6 +73,25 @@ def _league():
     return games, ratings, ranks
 
 
+def test_a_big_sky_visitor_is_not_in_the_american():
+    """30 December 2026: the live page's American table opened with thirteen Big Sky schools, Idaho St and Montana St
+    first with a 0-0 conference record, because ESPN's group 20 was read as the American; in every simulated season
+    two of them met for the American's title. Read here from the scoreboard's own shape to the page's table."""
+    def side(where, abbr, conf, score):
+        return {"homeAway": where, "score": str(score), "winner": where == "home",
+                "team": {"id": abbr, "abbreviation": abbr, "location": abbr, "displayName": abbr, "conferenceId": conf}}
+    board = {"events": [{"id": "9", "date": "2026-09-05T19:00Z", "season": {"year": 2026, "type": 2}, "week": {"number": 1},
+                         "competitions": [{"id": "9", "date": "2026-09-05T19:00Z", "conferenceCompetition": False,
+                                           "status": {"type": {"state": "post", "completed": True, "name": "STATUS_FINAL"}},
+                                           "competitors": [side("home", "AM3", "151", 41), side("away", "MTST", "20", 7)]}]}]}
+    games, ratings, ranks = _league()
+    game = cfbdata.parse_scoreboard(board)[0]
+    assert (game["home_conference"], game["away_conference"]) == ("American", "Big Sky"), game
+    out = cfprace.build(games + [game], ratings, 2.71, 16.5, "2026-10-29", ranks=ranks, sims=200, seed=7)
+    assert sorted(x["team"] for x in out["standings"]["American"]) == ["AM0", "AM1", "AM2", "AM3"]
+    assert "20" not in cfbdata.FBS_CONFERENCE_GROUPS
+
+
 def _race(**kw):
     games, ratings, ranks = _league()
     return cfprace.build(games, ratings, 2.71, 16.5, "2026-10-29", ranks=ranks,

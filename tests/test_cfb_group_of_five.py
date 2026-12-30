@@ -70,7 +70,8 @@ def test_the_rule_reaches_further_than_its_name(  ):
     named = {conference_name(v) for v in CONFERENCE_IDS.values()}
     refused = sorted(named - M.POWER_CONFERENCES)
     assert M.POWER_CONFERENCES == {"SEC", "Big Ten", "Big 12", "ACC"}
-    assert refused == ["American", "Conference USA", "FBS Independents",
+    # The Big Sky is the FCS league ESPN files under 20, "American" here until 30 December 2026: refused under either name.
+    assert refused == ["American", "Big Sky", "Conference USA", "FBS Independents",
                        "MAC", "Mountain West", "Pac-12", "Sun Belt"], refused
     # The two a reader would not predict from the rule's name.
     for conf in ("Pac-12", "FBS Independents"):
