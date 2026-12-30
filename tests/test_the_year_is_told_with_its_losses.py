@@ -322,9 +322,18 @@ def test_in_a_browser_its_doors_open_and_the_picture_comes_out():
                         size = [int.from_bytes(png[i:i + 4], "big") for i in (16, 20)]
                         assert took.value.suggested_filename == "qellys-2026-honestly.png" and png[:4] == b"\x89PNG" and size == [1200, 630], size
                         page.wait_for_function("() => document.querySelector('[data-ry-share]').textContent === 'Share the picture'")
-                        page.locator(".ry-night").first.click()
-                        page.wait_for_function("() => _recCalDay === '2026-12-06' && _recCalBook === 'report' && document.getElementById('rc-day').textContent.trim()",
-                                               timeout=20000)
+                    # The day opened from the card, or from last night's tile with the card off, has its date in sight under the page's
+                    # two bars: on a browser that does not hold its place while the titles above fold away (an iPhone's), and on any.
+                    day = "2026-12-06" if on else page.locator('.rec-lastday [data-rc-last="report"]').get_attribute("data-date")
+                    page.add_style_tag(content="* { overflow-anchor: none !important; }")
+                    page.locator(".ry-night" if on else '.rec-lastday [data-rc-last="report"]').first.click()
+                    page.wait_for_function("(day) => _recCalDay === day && _recCalBook === 'report' && document.getElementById('rc-day').textContent.trim()",
+                                           arg=day, timeout=20000)
+                    page.wait_for_timeout(500)
+                    date, bars = page.evaluate("() => [document.querySelector('#rc-day h3').getBoundingClientRect().top, "
+                                               "document.querySelector('#view-record .subnav-wrap').getBoundingClientRect().bottom]")
+                    assert date >= bars > 64, (w, "the opened day's date is under the bars", date, bars)
+                    if on:
                         (y, wide, fits), other = page.evaluate(two)
                         assert fits and other == [y, wide, True], (w, "side by side at one size", y, wide, fits, other)
                         if w == 320:         # a phone whose owner reads at twice the size: one over the other, still at one size
