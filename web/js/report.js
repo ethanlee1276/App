@@ -2273,8 +2273,9 @@
       head.tabIndex = bets.length ? 0 : -1;
       if (needOpen(k) || d.open) moved.push(...needList(at(`${k}-list`), bets, k));
     });
-    const old = x.on && NEED.quiet >= NEED_OLD_MS && typeof tzTime === "function" ? `No new numbers since ${escapeHtml(tzTime(new Date(NEED.since)))}. ` : "";
-    say("small", `${old}Counted by our parlays, not by your money.${x.soon ? ` ${x.soon} more ${
+    // Said in the place of the first sentence, which is the longer one: the line comes and goes and moves nothing.
+    const old = x.on && NEED.quiet >= NEED_OLD_MS && typeof tzTime === "function" ? `No new numbers since ${escapeHtml(tzTime(new Date(NEED.since)))}.` : "";
+    say("small", `${old || "Counted by our parlays, not by your money."}${x.soon ? ` ${x.soon} more ${
       x.soon === 1 ? "waits for its game" : "wait for their games"} to start.` : ""}${
       x.saved ? " A game you saved for later is left out." : ""}`);
     if (typeof mountLiveTicks === "function") moved.forEach(mountLiveTicks);

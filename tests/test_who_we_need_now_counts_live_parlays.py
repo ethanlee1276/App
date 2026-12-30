@@ -12,7 +12,7 @@ December 160 parlays came down to 121 bets, and ten of those were on 74 parlays.
   * a visitor's place under the scoreboard is never touched, and a night with nothing in play draws nothing;
   * a college player who missed is not named in the list of misses;
   * in a browser (QB_BROWSER_TESTS=1), over a new answer: the same rows stay (no flicker), what is open stays open, somebody
-    further down the page is not moved, and nothing is wider than a 320 px phone.
+    further down the page is not moved, and nothing is wider than a 320 px phone; two minutes without an answer are said.
 
     python3 tests/test_who_we_need_now_counts_live_parlays.py
 """
@@ -216,7 +216,20 @@ def test_names_are_escaped_and_a_full_night_is_quick(src=None):
     assert n > 200 and ms < 50, (n, ms)
 
 
-def test_in_a_browser_nothing_flickers_and_nothing_jumps():
+FACE = "https://static.www.nfl.com/image/upload/f_auto,q_auto/league/one"
+READ = """() => { const b = document.querySelector('.need-box'), rows = [...b.querySelectorAll('[data-need="list"] > li')];
+  const words = (r) => [...r.querySelectorAll('.gr-parlay-who b, .grl-pick, .grl-has, .grl-need, .grl-chip, .need-foot > *')].map((e) => e.textContent).join(' ');
+  return { rows: rows.map(words), kept: rows.filter((r) => r.__was).length, faces: rows.filter((r) => { const i = r.querySelector('img'); return i && i.__was; }).length,
+    open: [...b.querySelectorAll('details[open]')].map((d) => d.id), missed: b.querySelectorAll('[data-need="lost-list"] > li').length, all: b.querySelector('[data-need="all"]').textContent,
+    words: b.querySelector('.need-sum').textContent, note: b.querySelector('.need-small').textContent, tall: b.offsetHeight,
+    wide: Math.max(...[...b.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right)) - b.getBoundingClientRect().right,
+    small: [...b.querySelectorAll('button, summary')].filter((e) => e.offsetHeight && (e.offsetHeight < 44 || e.offsetWidth < 44)).length }; }"""
+ASK = "() => { _rl.at = 0; return reportLiveAsk(); }"
+
+
+def _on_the_live_tab(say, play, at=None):
+    """``play(page)`` on a member's Live tab on a 320 px phone, whose answer is ``say["doc"]`` (None: the request fails).
+    ``at``: the page's own clock, stopped there and moved on by hand."""
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
@@ -226,35 +239,16 @@ def test_in_a_browser_nothing_flickers_and_nothing_jumps():
         print("      (skipped: no Playwright)")
         return
     import rendercheck
-    say, big = {"doc": None}, night()
-    face = "https://static.www.nfl.com/image/upload/f_auto,q_auto/league/one"
-    crowd = [leg(f"Reader Favorite {i}", "CLE", "over 4.5 rebounds", "rebounds", "over", 4.5, i % 4) for i in range(8)]
-    big["leagues"][1]["games"][0]["tickets"] += [ticket(crowd[i], crowd[(i + 1) % 8]) for i in range(8)]
-    for x in big["leagues"]:
-        for g in x["games"]:
-            for t in g["tickets"]:
-                t["legs"] = [dict(l, headshot=face) for l in t["legs"]]
-    text = json.dumps(big)
-    moved = json.loads(text.replace('"current": 139, "need": "Needs 61 more"', '"current": 151, "need": "Needs 49 more"').replace("Q3 7:12", "Q3 5:02").replace("Q3 4:12", "Q3 3:20"))
-    fewer = copy.deepcopy(moved)
-    fewer["leagues"][1]["games"] = [dict(fewer["leagues"][1]["games"][0], tickets=[])]      # the other league's parlays are all gone
-    say["doc"], (srv, port) = big, rendercheck._serve()
+    srv, port = rendercheck._serve()
     kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
     if os.path.exists("/opt/pw-browsers/chromium"):
         kw["executable_path"] = "/opt/pw-browsers/chromium"
-    READ = """() => { const b = document.querySelector('.need-box'), rows = [...b.querySelectorAll('[data-need="list"] > li')];
-      const words = (r) => [...r.querySelectorAll('.gr-parlay-who b, .grl-pick, .grl-has, .grl-need, .grl-chip, .need-foot > *')].map((e) => e.textContent).join(' ');
-      return { rows: rows.map(words), kept: rows.filter((r) => r.__was).length, faces: rows.filter((r) => { const i = r.querySelector('img'); return i && i.__was; }).length,
-        open: [...b.querySelectorAll('details[open]')].map((d) => d.id), missed: b.querySelectorAll('[data-need="lost-list"] > li').length, all: b.querySelector('[data-need="all"]').textContent,
-        words: b.querySelector('.need-sum').textContent, wide: Math.max(...[...b.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right)) - b.getBoundingClientRect().right,
-        small: [...b.querySelectorAll('button, summary')].filter((e) => e.offsetHeight && (e.offsetHeight < 44 || e.offsetWidth < 44)).length }; }"""
-    ASK = "() => { _rl.at = 0; return reportLiveAsk(); }"
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(**kw)
             try:
                 page = browser.new_context(viewport={"width": 320, "height": 700}, is_mobile=True, has_touch=True, service_workers="block",
-                                           bypass_csp=True).new_page()      # the waits below poll an expression
+                                           timezone_id="America/New_York", bypass_csp=True).new_page()      # the waits below poll an expression
                 errors, base = [], f"http://127.0.0.1:{port}/"
                 page.on("pageerror", lambda e: errors.append(str(e)))
 
@@ -266,47 +260,19 @@ def test_in_a_browser_nothing_flickers_and_nothing_jumps():
                     if not u.startswith(base):
                         return r.abort()
                     if "/api/report_live" in u:
-                        return r.fulfill(status=200, content_type="application/json", body=json.dumps(say["doc"]))
+                        return r.fulfill(status=200 if say["doc"] else 503, content_type="application/json", body=json.dumps(say["doc"] or {}))
                     return r.continue_()
                 page.route("**/*", route)
+                if at:
+                    page.clock.install(time=at)
                 page.goto(f"{base}index.html?sport=nfl#live", wait_until="domcontentloaded")
+                for _ in range(60 if at else 0):
+                    page.clock.run_for(500)
+                    page.wait_for_timeout(50)
+                    if page.query_selector('.need-box [data-need="list"] > li'):
+                        break
                 page.wait_for_selector('.need-box [data-need="list"] > li', timeout=30000)
-                first = page.evaluate(READ)
-                assert len(first["rows"]) == 6 and first["all"] == "Show all 13" and first["wide"] < .5 and not first["small"], first
-                assert first["rows"][0] == "Cam Ward over 199.5 passing yards Has 139 of 199.5 Needs 61 more On 3 live parlays 1 needs nothing else NFL TEN at LV, Q3 7:12", first["rows"][0]
-                page.locator("#need-lost > summary").click()
-                page.wait_for_timeout(300)
-                page.evaluate("() => document.querySelectorAll('.need-list > li, .need-list img').forEach((e) => { e.__was = 1; })")
-                say["doc"] = moved
-                page.evaluate(ASK)
-                page.wait_for_function("document.querySelector('.need-list > li').textContent.includes('Needs 49 more')", timeout=20000)
-                now = page.evaluate(READ)
-                assert now["kept"] == 6 and now["faces"] == 6, ("the rows and their faces are the same ones", now)
-                assert now["open"] == ["need-lost"] and now["missed"] == 2, now
-                for want in ([], ["need-lost"]):                      # a tap shuts the fold and it stays shut; another, and it stays open
-                    page.locator("#need-lost > summary").click()
-                    page.wait_for_timeout(300)
-                    assert page.evaluate(READ)["open"] == want, (want, page.evaluate(READ))
-                page.locator('[data-need="all"]').click()
-                page.wait_for_function("document.querySelectorAll('[data-need=\"list\"] > li').length === 13", timeout=5000)
-                assert page.evaluate(READ)["all"] == "Show the top six"
-                # Somebody reading further down: the list over them loses most of its rows, and they are not moved.
-                # (An iPhone does not hold the page still by itself, so this browser may not either.)
-                page.add_style_tag(content="* { overflow-anchor: none !important; }")
-                page.evaluate("() => { const t = [...document.querySelectorAll('#live-picks .grl-t')].pop(); t.scrollIntoView({ block: 'center' }); window.__eye = t; }")
-                page.wait_for_timeout(1200)
-                was = page.evaluate("[window.__eye.getBoundingClientRect().top, document.querySelector('.need-box').offsetHeight]")
-                say["doc"] = fewer
-                page.evaluate(ASK)
-                page.wait_for_function("document.querySelectorAll('[data-need=\"list\"] > li').length === 4", timeout=20000)
-                page.wait_for_timeout(400)
-                at = page.evaluate("[window.__eye.isConnected, window.__eye.getBoundingClientRect().top, document.querySelector('.need-box').offsetHeight]")
-                assert at[0] and at[2] < was[1] - 300 and abs(at[1] - was[0]) < 3, (was, at)
-                say["doc"] = moved
-                page.reload(wait_until="domcontentloaded")                # the app was put away and is loaded again
-                page.wait_for_selector('.need-box [data-need="list"] > li', timeout=30000)
-                back = page.evaluate(READ)
-                assert len(back["rows"]) == 13 and back["open"] == ["need-lost"] and back["missed"] == 2, back
+                play(page)
                 assert not errors, errors
                 if os.environ.get("QB_SHOT"):
                     page.screenshot(path=os.environ["QB_SHOT"])
@@ -314,6 +280,84 @@ def test_in_a_browser_nothing_flickers_and_nothing_jumps():
                 browser.close()
     finally:
         srv.shutdown()
+
+
+def test_in_a_browser_nothing_flickers_and_nothing_jumps():
+    big = night()
+    crowd = [leg(f"Reader Favorite {i}", "CLE", "over 4.5 rebounds", "rebounds", "over", 4.5, i % 4) for i in range(8)]
+    big["leagues"][1]["games"][0]["tickets"] += [ticket(crowd[i], crowd[(i + 1) % 8]) for i in range(8)]
+    for x in big["leagues"]:
+        for g in x["games"]:
+            for t in g["tickets"]:
+                t["legs"] = [dict(l, headshot=FACE) for l in t["legs"]]
+    text = json.dumps(big)
+    moved = json.loads(text.replace('"current": 139, "need": "Needs 61 more"', '"current": 151, "need": "Needs 49 more"').replace("Q3 7:12", "Q3 5:02").replace("Q3 4:12", "Q3 3:20"))
+    fewer = copy.deepcopy(moved)
+    fewer["leagues"][1]["games"] = [dict(fewer["leagues"][1]["games"][0], tickets=[])]      # the other league's parlays are all gone
+    say = {"doc": big}
+
+    def play(page):
+        first = page.evaluate(READ)
+        assert len(first["rows"]) == 6 and first["all"] == "Show all 13" and first["wide"] < .5 and not first["small"], first
+        assert first["rows"][0] == "Cam Ward over 199.5 passing yards Has 139 of 199.5 Needs 61 more On 3 live parlays 1 needs nothing else NFL TEN at LV, Q3 7:12", first["rows"][0]
+        page.locator("#need-lost > summary").click()
+        page.wait_for_timeout(300)
+        page.evaluate("() => document.querySelectorAll('.need-list > li, .need-list img').forEach((e) => { e.__was = 1; })")
+        say["doc"] = moved
+        page.evaluate(ASK)
+        page.wait_for_function("document.querySelector('.need-list > li').textContent.includes('Needs 49 more')", timeout=20000)
+        now = page.evaluate(READ)
+        assert now["kept"] == 6 and now["faces"] == 6, ("the rows and their faces are the same ones", now)
+        assert now["open"] == ["need-lost"] and now["missed"] == 2, now
+        for want in ([], ["need-lost"]):                      # a tap shuts the fold and it stays shut; another, and it stays open
+            page.locator("#need-lost > summary").click()
+            page.wait_for_timeout(300)
+            assert page.evaluate(READ)["open"] == want, (want, page.evaluate(READ))
+        page.locator('[data-need="all"]').click()
+        page.wait_for_function("document.querySelectorAll('[data-need=\"list\"] > li').length === 13", timeout=5000)
+        assert page.evaluate(READ)["all"] == "Show the top six"
+        # Somebody reading further down: the list over them loses most of its rows, and they are not moved.
+        # (An iPhone does not hold the page still by itself, so this browser may not either.)
+        page.add_style_tag(content="* { overflow-anchor: none !important; }")
+        page.evaluate("() => { const t = [...document.querySelectorAll('#live-picks .grl-t')].pop(); t.scrollIntoView({ block: 'center' }); window.__eye = t; }")
+        page.wait_for_timeout(1200)
+        was = page.evaluate("[window.__eye.getBoundingClientRect().top, document.querySelector('.need-box').offsetHeight]")
+        say["doc"] = fewer
+        page.evaluate(ASK)
+        page.wait_for_function("document.querySelectorAll('[data-need=\"list\"] > li').length === 4", timeout=20000)
+        page.wait_for_timeout(400)
+        at = page.evaluate("[window.__eye.isConnected, window.__eye.getBoundingClientRect().top, document.querySelector('.need-box').offsetHeight]")
+        assert at[0] and at[2] < was[1] - 300 and abs(at[1] - was[0]) < 3, (was, at)
+        say["doc"] = moved
+        page.reload(wait_until="domcontentloaded")                # the app was put away and is loaded again
+        page.wait_for_selector('.need-box [data-need="list"] > li', timeout=30000)
+        back = page.evaluate(READ)
+        assert len(back["rows"]) == 13 and back["open"] == ["need-lost"] and back["missed"] == 2, back
+
+    _on_the_live_tab(say, play)
+
+
+def test_in_a_browser_a_lost_connection_is_said_in_its_own_line():
+    say = {"doc": night()}
+
+    def play(page):
+        was = page.evaluate(READ)
+        assert was["note"] == "Counted by our parlays, not by your money. 2 more wait for their games to start.", was["note"]
+        since = page.evaluate("tzTime(new Date(_rl.at))")
+        assert re.fullmatch(r"8:0[5-6] PM", since), since
+        say["doc"] = None
+        for _ in range(26):
+            page.clock.run_for(5000)
+        page.wait_for_function("document.querySelector('.need-small').textContent.startsWith('No new')", timeout=5000)
+        now = page.evaluate(READ)
+        assert now["note"] == f"No new numbers since {since}. 2 more wait for their games to start.", now["note"]
+        assert now["rows"] == was["rows"] and now["tall"] == was["tall"], ("the numbers it has stay, and nothing under it moves", was, now)
+        say["doc"] = night()
+        page.evaluate(ASK)
+        page.clock.run_for(4000)
+        page.wait_for_function("document.querySelector('.need-small').textContent.startsWith('Counted')", timeout=5000)
+
+    _on_the_live_tab(say, play, at="2026-12-28T01:05:00Z")
 
 
 if __name__ == "__main__":
