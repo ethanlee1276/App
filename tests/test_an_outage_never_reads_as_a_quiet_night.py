@@ -553,6 +553,10 @@ def test_in_a_browser_every_page_says_it_and_retry_brings_the_page_back():
                 assert not said, (view, "it also says the thing is not there", said)
             # Retry, with the site answering again.
             page.evaluate("switchView('weather')")
+            for _ in range(60):          # a computer changes page inside a view transition, a frame or more later: Retry is Weather's own
+                if page.evaluate(read)["id"] == "view-weather":
+                    break
+                page.wait_for_timeout(100)
             up.append(True)
             page.evaluate("[...document.querySelectorAll('.view.active [data-retry]')].find((e) => e.offsetParent).click()")
             words = ""
