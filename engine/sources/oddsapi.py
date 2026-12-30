@@ -1755,6 +1755,31 @@ def _path_age(path, now: float | None = None) -> float | None:
         return None
 
 
+def player_price_stamp(game) -> dict:
+    """``{"price_age_s", "priced_from"}`` of a PLAYER's price in this game.
+
+    His price comes off the event's own payload (``props_age_s``). The game's stamp is that one's only until the
+    whole-slate pull brings newer game lines, and that pull is three credits and far more frequent: until 30 December
+    2026 an NFL prop bought nine hours ago said "priced 12m ago", the game lines' age, and the leagues that make their
+    rows away from the slate said nothing, which `potd._price_is_stale` reads as just bought."""
+    age = getattr(game, "props_age_s", None)
+    if age is not None:
+        return {"price_age_s": age, "priced_from": "event"}
+    return {"price_age_s": getattr(game, "price_age_s", None), "priced_from": getattr(game, "priced_from", "") or ""}
+
+
+def stamp_player_rows(rows, games) -> int:
+    """Every priced row of ``rows`` takes its game's `player_price_stamp`, by its club; how many did."""
+    by_club = {t: g for g in games or [] for t in (g.home, g.away) if t}
+    n = 0
+    for r in rows or []:
+        game = by_club.get(r.get("team"))
+        if game is not None and r.get("has_market") is not False:
+            r.update(player_price_stamp(game))
+            n += 1
+    return n
+
+
 def event_cache_age(event_id: str, markets: list[str] | None = None,
                     books: list[str] | None = None, sport: str = "nfl",
                     now: float | None = None) -> float | None:
@@ -3526,6 +3551,8 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                                           float(_age or 0.0))
             props_ok = False
         if props_ok:
+            if game is not None:
+                game.props_age_s = _age                      # the players' own, see `player_price_stamp`
             for k, lines in parse_event_lines(payload, prop_map).items():
                 index.setdefault(k, []).extend(lines)
             # The sharp book's own pairs, kept apart from the shopped

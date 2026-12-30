@@ -664,6 +664,7 @@ def attach_player_quotes(games: list[dict], priced: dict, cache_only: bool,
             shown_stale_oldest = max(shown_stale_oldest, float(age or 0.0))
         if age is not None:
             oldest = age if oldest is None else max(oldest, age)
+        games[i]["props_age_s"] = age                        # on every player's row (oddsapi.player_price_stamp)
         pulled += 1
         quotes: dict = {}
         for (norm, _mkt), qs in oddsapi.parse_event_scorers(payload).items():

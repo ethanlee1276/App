@@ -1290,6 +1290,11 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
     off_main: list = []
     from .likely import HEAVIEST_PRICE
     from .odds import takes_main
+    # HOW OLD HIS PRICE IS, where the row's maker did not say (the matchup picks, the touchdowns): every player's price
+    # in a game came off one pull (oddsapi.player_price_stamp), so his team-mates' rows know. A pick already up keeps
+    # the time it was posted at.
+    age_of = {r.get("team"): r["price_age_s"] for r in result.get("recommendations") or []
+              if isinstance(r, dict) and r.get("price_age_s") is not None}
 
     def add(r: dict, source: str, lines=()):
         if not isinstance(r, dict) or r.get("model_prob") is None or (not r.get("player") and r.get("kind") != "game"):
@@ -1313,6 +1318,8 @@ def build(result: dict, record: dict | None = None, sport: str = "nfl",
         k = key_of(r)
         if k not in pool:
             row = dict(r)
+            if row.get("price_age_s") is None and row.get("player") and not row.get("locked"):
+                row["price_age_s"] = age_of.get(row.get("team"))
             row["sources"] = [source]
             row["case_lines"] = list(lines or [])
             pool[k] = row

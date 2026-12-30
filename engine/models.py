@@ -509,6 +509,9 @@ class Game:
     #: could tell an old price from a wrong one.
     price_age_s: float | None = None
     priced_from: str = ""
+    #: The same for the PLAYERS' prices in this game, which come off the event's own payload
+    #: (`oddsapi.player_price_stamp`): the stamp above is the whole-slate pull's as soon as that one is newer.
+    props_age_s: float | None = None
     #: True when the price is OLDER than the freshness ceiling but still
     #: inside the show ceiling — a real quote that may have moved. The
     #: row goes on the page carrying its age; nothing may present it as a
