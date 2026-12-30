@@ -1,13 +1,16 @@
-"""Fantasy in the playoffs: by their rounds, and who is off and who is out (30 December 2026).
+"""Fantasy from the end of week 18 to September: the playoffs by their rounds, and a season that is over (30 December 2026).
 
 Read on a made-up January to March with the clock moved: "Week 19" on the page's first line with twenty teams "On a bye",
-eighteen of them out of the playoffs; and "7 Week 19 games" in the lists' line, when the round has six. What this holds:
+eighteen of them out of the playoffs; "7 Week 19 games" in the lists' line, when the round has six; and from 15 February to
+September "Next week's projections build with the next NFL board", "No schedule on this machine yet" and "lines are
+ingested". What this holds:
 
   - in the Wild Card round the two top seeds are on a bye, and a team that is out is out, not on one; without the playoff
     page neither is said; from the next round nobody is on a bye; the regular season is as it was;
   - a man whose team is out counts for nothing in a lineup and says why;
   - the page goes by the round's name and says whom these numbers are for;
-  - while the NFL still plays it is the fantasy season that is over, not "the season".
+  - while the NFL still plays it is the fantasy season that is over, not "the season"; "The season is over" comes after the
+    Super Bowl and not one round sooner, and the empty rooms say when they fill.
 
     python3 tests/test_fantasy_in_the_playoffs_and_after.py
 """
@@ -24,6 +27,7 @@ from engine import fantasyweek as FW                                      # noqa
 from engine.divisions import NFL                                          # noqa: E402
 
 FANTASY = (ROOT / "web" / "js" / "fantasy.js").read_text(encoding="utf-8")
+APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 PLAY = {"KC", "CIN", "PIT", "JAX", "NE", "DEN", "MIN", "CAR", "SEA", "CHI", "DET", "NYG"}
 RACE = {t: ({"in": True, "top": True, "seed": 1} if t in ("BUF", "SF") else {"in": True, "no_top": True, "seed": 4} if t in PLAY
             else {"out": True, "no_top": True}) for t in NFL}
@@ -85,6 +89,12 @@ def test_the_next_round_follows_a_round_and_the_next_week_a_week():
     assert "Week 17’s games are over" in _room(17, "2026-12-20")[0]
 
 
+def test_the_season_is_over_after_the_super_bowl_and_no_sooner():
+    done = _room(22, "2026-12-20")[0]
+    assert "The season is over" in done and "September" in done and "Next week" not in done and "next NFL board" not in done
+    assert "The season is over" not in _room(22, "2026-12-27")[0], "the Super Bowl is still to come"
+
+
 def _fns(names, js):
     body = "".join(FANTASY[FANTASY.index(f"function {n}("):][:FANTASY[FANTASY.index(f"function {n}("):].index("\n}\n") + 3] for n in names)
     r = subprocess.run(["node", "-e", "const escapeHtml = (s) => String(s), nflName = (s) => s;\n" + body + js], capture_output=True, text=True, timeout=30)
@@ -108,6 +118,15 @@ def test_while_the_nfl_still_plays_it_is_the_fantasy_season_that_is_over():
 
 def test_a_game_script_goes_by_its_round_too():
     assert "ffWeekWord(parseInt(s.week, 10) || s.week)" in FANTASY
+
+
+def test_the_empty_rooms_say_when_they_fill():
+    for text, page in (("No schedule on this machine", APP), ("schedule cache exists", APP), ("lines are ingested", FANTASY)):
+        assert text not in page, text
+    assert "next season’s schedule in May" in APP and "This fills when the next ones are posted" in FANTASY
+    strip = _fns(["ffPhase", "ffStripHTML"], """const _ffWeek = null, ffWeekWord = String;
+        console.log(JSON.stringify([18, 9].map((w) => ffStripHTML({ season: 2026, usage_through_week: w }).replace(/<[^>]+>/g, "").trim())));""")
+    assert strip == ["2026 season, finished", "2026 season"], strip
 
 
 if __name__ == "__main__":

@@ -22062,9 +22062,8 @@ function ffCalendarHTML(d, opts) {
   const dates = Object.keys(days).sort();
   if (!dates.length) {
     return `<div class="empty-slate"><div class="es-icon">${icon("calendar", 30)}</div>
-      <div class="es-title">No schedule on this machine yet</div>
-      <div class="es-sub">The calendar builds from the league schedule the fantasy
-        build reads — it fills on the next build once the schedule cache exists.</div></div>`;
+      <div class="es-title">No games on the calendar</div>
+      <div class="es-sub">The NFL puts out next season’s schedule in May, most years. This fills when it is out.</div></div>`;
   }
   if (!st.sel || !days[st.sel]) st.sel = dates[0];
   if (!st.month) st.month = st.sel.slice(0, 7);

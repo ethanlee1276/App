@@ -336,7 +336,7 @@ async function renderFantasy() {
       <span class="sub">— Vegas is the input: implied totals, archetypes, and confidence that
       scales with the spread</span></div>
     <div class="cards wide">${scriptCards ||
-      `${panelEmpty("No upcoming NFL games with posted spreads and totals in the DB yet — fills when next season’s lines are ingested.")}`}</div>
+      `${panelEmpty("No NFL games with a point spread and a total right now. This fills when the next ones are posted.")}`}</div>
 `;
   const _ffFoot = `    <p style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:14px">Expected points are
       fit from this season’s own data (league value per target and per carry by position) —
@@ -531,7 +531,8 @@ function ffStripHTML(d) {
   const games = w ? Math.floor(Object.keys(w.teams || {}).length / 2) : 0;
   const byes = (w && w.byes) || [];
   return `<div class="ff-strip">
-    <span class="ff-strip-wk">${w ? escapeHtml(ffWeekWord(w.week)) : `${escapeHtml(String(d.season || ""))} season`}</span>
+    <span class="ff-strip-wk">${w ? escapeHtml(ffWeekWord(w.week)) : `${escapeHtml(String(d.season || ""))} season${
+      ffPhase(d) === "over" ? ", finished" : ""}`}</span>
     ${games ? `<span class="ff-strip-k">${games} game${games === 1 ? "" : "s"}</span>` : ""}
     ${byes.length ? `<span class="ff-strip-k">On a bye: ${byes.map(nflName).map(escapeHtml).join(", ")}</span>` : ""}
   </div>`;

@@ -44,7 +44,7 @@
 
   /* THE PLAYOFFS GO BY THEIR ROUNDS (30 December 2026): their weeks are 19 to 22 in the file, and "Week 19 in fantasy
      points" is no week a reader has heard of. */
-  const LAST_WEEK = 18;
+  const LAST_WEEK = 18, SUPER_BOWL = 22;
   const ROUND = { 19: "Wild Card round", 20: "Divisional round", 21: "Conference championship", 22: "Super Bowl" };
   const weekWord = (n) => ROUND[Number(n)] || `Week ${n == null ? "" : n}`;
   const theWeek = (n) => (Number(n) > LAST_WEEK ? "The " : "") + weekWord(n);
@@ -381,6 +381,14 @@
 
   // `first`: write no more rows than this now (the tap on "Show all"); the rest are drip()'s.
   function room(w, first) {
+    /* THE SEASON IS OVER, from the last whistle of the Super Bowl to the first week's board in September (30 December
+       2026): it said "Next week's projections build with the next NFL board", for seven months. */
+    if (w && Number(w.week) >= SUPER_BOWL && !current(w)) {
+      return `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
+        <div class="es-title">The season is over</div>
+        <div class="es-sub">Every player’s week comes back in September, with the first games. Until then,
+          <b>Mock draft</b> is for practice and <b>Rankings</b> has our draft order.</div></div>`;
+    }
     if (!w) {
       return `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
         <div class="es-title">This week’s projections are not built yet</div>
