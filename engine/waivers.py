@@ -115,6 +115,12 @@ def _listed(injuries: list[dict] | None) -> dict:
             for i in injuries or [] if _norm_status(i.get("status")) == "QUESTIONABLE"}
 
 
+def _whole(share) -> str:
+    """A share in whole percent, a half rounded up as the page's own number beside it is: "10% last game" stood next to
+    "11%" for the same 0.105 (30 December 2026)."""
+    return f"{int(100 * float(share or 0) + 0.5)}%"
+
+
 def _work(pos: str) -> str:
     return "carries" if pos == "RB" else "targets"
 
@@ -212,7 +218,7 @@ def vacancies(injuries: list[dict], usage: list[dict],
                 sure = row.get("status_out") != "DOUBTFUL" and status != "DOUBTFUL"
                 row["why"] = (f"{', '.join(names[:-1])} and {names[-1]} are {'out' if sure else 'out or doubtful'}. "
                               f"This player had "
-                              f"{(row.get('share') or 0):.0%} of the {_work(pos)} last game")
+                              f"{_whole(row.get('share'))} of the {_work(pos)} last game")
                 continue
             # HIS SHARE ON ONE BASIS (2026-12-15): the bar draws "before" as
             # share minus delta, and delta is his last game against his four
@@ -232,8 +238,8 @@ def vacancies(injuries: list[dict], usage: list[dict],
                 "share_season": m.get("season"), "last_week": m.get("last_week"),
                 "fp_pg": m.get("fp_pg"), "headshot": m.get("headshot", ""),
                 "why": (f"{hurt} {OUT_SAID.get(status, 'is out')}"
-                        + (f" and had {his['share']:.0%} of the {_work(pos)}" if his else "")
-                        + f". This player had {(now or 0):.0%} last game"
+                        + (f" and had {_whole(his['share'])} of the {_work(pos)}" if his else "")
+                        + f". This player had {_whole(now)} last game"
                         + ("" if his else f" of the {_work(pos)}")),
             }
             seen[(team_key(m.get("team")), name)] = row
@@ -272,8 +278,8 @@ def rising(usage: list[dict], limit: int = LIMIT,
             "kind": "rising", "share": u.get("last"), "delta": delta,
             "fp_pg": u.get("fp_pg"), "headshot": u.get("headshot", ""),
             # "carry share up +55%" read as half as much again; it was 24% to 79% (30 December 2026).
-            "why": f"{now:.0%} of the {'carries' if 'carr' in metric else 'targets' if 'target' in metric else 'work'} "
-                   f"last game, up from {max(0.0, was):.0%} over the four before",
+            "why": f"{_whole(now)} of the {'carries' if 'carr' in metric else 'targets' if 'target' in metric else 'work'} "
+                   f"last game, up from {_whole(max(0.0, was))} over the four before",
         })
     out.sort(key=lambda r: -(r.get("delta") or 0))
     return out[:limit]
@@ -499,7 +505,7 @@ def streamers(usage: list[dict], scripts: list[dict],
             "share": round(share, 3), "implied": round(implied, 1),
             "proe": proe, "score": round(score, 2),
             "fp_pg": u.get("fp_pg"), "headshot": u.get("headshot", ""),
-            "why": f"{share:.0%} of the {_work(pos)} last game, on a team expected to score {implied:.1f} points"
+            "why": f"{_whole(share)} of the {_work(pos)} last game, on a team expected to score {implied:.1f} points"
                    + ("" if proe is None else ", one that throws more than most" if proe > 0
                       else ", one that runs more than most"),
         })

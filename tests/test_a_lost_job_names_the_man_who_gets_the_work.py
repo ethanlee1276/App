@@ -129,6 +129,19 @@ waiverRowHTML({ player: "B", team: "CIN", share: 0.6 }); console.log("[" + got.c
     assert out.stdout.split("\n")[0] == '<span class="hd-chip warn">Questionable</span>' and "[]" in out.stdout, out.stdout
 
 
+def test_a_share_reads_the_same_in_the_words_and_beside_them():
+    """"This player had 10% last game" stood beside "11%", the same 0.105 rounded once here and once on the page."""
+    app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+    start = app.index("const pct0 = ")
+    js = app[start:app.index(";", start) + 1] + "console.log(Array.from({length: 1001}, (_, i) => pct0(i / 1000)).join(' '));"
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-600:]
+    ours = [WV._whole(i / 1000) for i in range(1001)]
+    apart = [(i / 1000, a, b) for i, (a, b) in enumerate(zip(ours, r.stdout.split())) if a != b]
+    assert len(ours) == 1001 and not apart, apart[:5]
+    assert WV._whole(0.105) == "11%" and WV._whole(None) == "0%"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
