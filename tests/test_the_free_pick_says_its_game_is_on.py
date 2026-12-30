@@ -88,6 +88,26 @@ def test_overtime_and_the_shootout_go_by_name():
         assert f"Bulls 4–4 Hawks · {want}</p>" in got, (per, clock, got)
 
 
+def test_last_nights_final_of_the_same_two_clubs_is_not_todays_picks_game():
+    """The scoreboards turn over in the morning: the NBA's still held the evening before at 7:25 AM Eastern on 24 December 2026.
+    The same two clubs meet on two days running 7 times in the NBA's 2026-27 season and 9 to 11 times in a hockey one."""
+    got = _node(BASE + f"""
+    const at = (t) => ({{ sport: "nba", g: {{ ...{json.dumps(_game(118, 121, "Final", "final"))}, live: {{ state: "final", away_score: 118, home_score: 121, start_time: t }} }} }});
+    const say = (day, t, own) => {{ _deckFast = {{ at: 5, games: [at(t)] }};
+      return potdPhase({{ ...{json.dumps(PICK)}, ...own }}, {{ date: day }}, "nba").state; }};
+    console.log(JSON.stringify([
+      say("2026-12-30", "2026-12-30T00:30Z"), say("2026-12-29", "2026-12-30T00:30Z"), say("2026-12-29", "2026-12-29T17:00Z"),
+      say("2026-12-29", "2026-12-30T00:30Z", {{ game_date: "2026-12-30" }}),
+      say("2026-W17", "2026-12-28T18:00Z"), say("", "2026-12-30T00:30Z"), say("2026-12-30", ""), say("2026-12-30", null)]));""")
+    assert got[0] == "", "last night's final stood for today's game"
+    assert got[1:3] == ["final", "final"], ("the evening's own game, and an afternoon's", got)
+    assert got[3] == "", "the pick's own day comes before its card's"
+    assert got[4:] == ["final"] * 4, ("a week, no day, or a game with no start is taken as before", got)
+    for src, name in ((POTD, "pdBetHTML"), (SIMPLE, "sfPotdCardHTML")):
+        fn = _fn(src, name)
+        assert "potdStarted(pick, card, s" in fn and "potdInPlayHTML(pick, card, s" in fn, "the free cards hand over their day"
+
+
 def test_a_game_saved_for_later_gives_its_score_away_on_neither_the_line_nor_the_strip():
     kept = json.dumps({"nba_401910211": {"exp": 4102444800000, "l": "nba", "a": "CHI", "h": "ATL"}})
     for state, word in (("live", "Game in progress"), ("final", "Final")):

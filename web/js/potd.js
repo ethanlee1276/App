@@ -221,8 +221,8 @@ function pdBetHTML(card, sport) {
   // rule, app.js potdPhase; this page loads no board, so the fast feed and its own kickoff say so); its card still
   // shares. Where the button stood, the game's state: in progress, with the score where the feed has it, or final
   // (16 December 2026, app.js potdInPlayHTML: "It should mention that that game is ongoing").
-  const started = typeof potdStarted === "function" && potdStarted(pick, null, sport);
-  const inPlay = started && !card.result && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, null, sport) : "";
+  const started = typeof potdStarted === "function" && potdStarted(pick, card, sport);
+  const inPlay = started && !card.result && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, card, sport) : "";
   return `<div class="pd-bet"><span class="pick-id">${pdMark(pick, sport, marks)}</span>
       <span class="pd-bet-t"><b>${potdBetText(pick, sport, marks)}</b>
         <small>${[price, pays, vs].filter(Boolean).join(" · ")}</small></span>${pdRingHTML(pick, card)}</div>
