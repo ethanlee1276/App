@@ -296,6 +296,30 @@
 .gr-parlays { display: grid; gap: 10px; margin: 6px 0 10px; }
 /* A leg on more than one of a game's parlays, said once above them (js/report.js sharedLegs). */
 .gr-parlay-both { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-dim); max-width: var(--measure-wide); }
+/* HOW YOU SEE IT (30 December 2026; js/report.js seeRowHTML): five kinds of game to tap, how often each happens drawn along
+   its foot, over a game's parlays here and on the Parlays page. Three and two on a phone, one line on a wide page. */
+.gr-see { margin: 6px 0 14px; }
+.gr-see-q { margin: 0 0 8px; color: var(--text); font-size: var(--fs-sm); font-weight: 700; }
+.gr-see-rows { display: grid; gap: 8px; }
+.gr-see-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.gr-see-b { position: relative; flex: 1 1 84px; min-width: min-content; min-height: 60px; padding: 9px 10px 15px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 3px; border: 0; border-radius: 12px; text-align: left;
+  background: var(--fill-subtle); color: var(--text-mute); font: inherit; font-size: var(--fs-sm); line-height: var(--lh-snug); cursor: pointer; }
+.gr-see-b b { font-weight: 700; color: var(--text); }
+.gr-see-b span { display: flex; align-items: center; gap: 5px; color: var(--text-dim); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.gr-see-b i { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 3px; border-radius: 3px; background: color-mix(in oklab, var(--text) 10%, transparent); }
+.gr-see-b i::after { content: ""; display: block; width: var(--n); height: 100%; border-radius: 3px; background: color-mix(in oklab, var(--text) 42%, transparent); }
+.gr-see-b[aria-pressed="true"] { background: color-mix(in oklab, var(--brand) 18%, transparent); }
+.gr-see-b[aria-pressed="true"] i::after { background: var(--brand); }
+.gr-see-say, .gr-see-note, .gr-see-none { margin: 8px 0 0; max-width: var(--measure-wide); color: var(--text-mute); font-size: var(--fs-sm); }
+.gr-see-note { margin-top: 4px; color: var(--text-dim); font-size: var(--fs-xs); }
+.gr-see-none { margin: 0 0 8px; color: var(--text-dim); }
+.gr-see-line { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.gr-see-line b { color: var(--text); }
+.gr-see-line b.up { color: var(--good); }
+.gr-see-line b.down { color: var(--bad); }
+@media (max-width: 359px) { .gr-see-b span > :not(b) { display: none; } }
+@media (min-width: 760px) { .gr-see-rows { grid-template-columns: 3fr 2fr; } }
 .gr-parlay { border-radius: 10px; padding: 10px 12px; background: var(--panel-2); }
 .gr-parlay-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 /* Bet the whole ticket (js/report.js parlayBet): the Bet it button at the head's end. */
@@ -441,6 +465,37 @@
 .grl { margin: 0 0 18px; }
 .grl-tally { margin: -4px 0 10px; font-size: var(--fs-sm); color: var(--text-dim); }
 .grl-game { padding: 12px 14px; margin: 0 0 10px; }
+/* WHO WE NEED NOW (js/report.js needNow, over the tab's panels): how our parlays in play stand, in a sentence and a
+   strip in its three colours, then the bets they still need, a row each as the parlays below draw a leg. */
+.need-box { margin: 0 0 22px; }
+.card.need { gap: 0; padding: 14px 14px 12px; }
+.need [hidden] { display: none; }
+.need-sum { margin: 0; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.need-sum b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.need-sum .n-alive { color: var(--brand-2); }
+.need-sum .n-won { color: var(--good); }
+.need-sum .n-lost { color: var(--bad); }
+.need-bar { display: flex; gap: 3px; height: 6px; margin: 10px 0 0; }
+.need-bar i { flex: var(--n, 0) 0 0; border-radius: 3px; background: var(--gold); }
+.need-bar .won { background: var(--good); }
+.need-bar .lost { background: var(--bad); }
+.need .need-list { gap: 15px 36px; margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.need .need-list:empty { margin: 0; }
+.need-list .grl-leg { min-width: 0; }
+.need-list .grl-leg-m { flex-wrap: wrap; }
+.need-foot { display: flex; flex-wrap: wrap; gap: 1px 10px; margin: 3px 0 0 30px; font-size: var(--fs-xs); color: var(--text-dim); }
+.need-foot b { color: var(--text); }
+.need-game { flex: 1 0 100%; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+@media (min-width: 1200px) { .need-game { flex: 0 1 auto; margin-left: auto; } }
+.need .need-all { width: 100%; margin: 18px 0 4px; }
+.need-folds { display: grid; gap: 0 36px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); align-items: start; margin-top: 4px; }
+.need-fold > summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-size: var(--fs-sm); font-weight: 700; color: var(--text-dim); }
+.need-fold[open] > summary { color: var(--text); }
+.need-fold.none > summary { list-style: none; pointer-events: none; color: var(--text-mute); }
+.need-fold.none > summary::-webkit-details-marker { display: none; }
+.need-fold .need-list { grid-template-columns: 1fr; margin: 4px 0 16px; }
+.need-fold .need-game { flex: 0 1 auto; }
+.need-small { margin: 4px 0 0; font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-mute); }
 .grl-game-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--fs-md); }
 .grl-game-h b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .grl-clock { font-size: var(--fs-sm); color: var(--text-dim); }

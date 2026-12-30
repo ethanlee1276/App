@@ -735,6 +735,153 @@
     return at.length ? { at, words: `What it turned out to be: ${said.join(" and ")}. The outlined columns are that kind of game.` } : none;
   }
 
+  /* HOW YOU SEE IT (30 December 2026). Every reader has a view on the game, and its parlays stood in one order for all of
+     them. Tap a kind of game and they go best fit first, each with two numbers side by side: as posted, and if you are
+     right. Both come with the parlay (engine/scriptodds: its chance in each kind of game, measured on past seasons), so a
+     tap asks nobody for anything. Nothing we posted changes, only the order on this screen while a button is pressed; a
+     second tap gives ours back. One piece of code for a game's own report and the Parlays page's By game tab.
+     ``kinds``: the game's half (scriptodds.head): how often each kind of game happens here, the favorite's biggest win first
+     to the underdog's, then a low-scoring and a high-scoring one. "By 8 or more" starts where the report's own words start
+     it (scriptodds.could: the last cut but one, 3 in hockey), and what is under it is close. */
+  const SEE = new Map();     // a game: the button pressed, on either page, for this visit
+  const SEE_MOVES = 5;       // points some parlay has to move under a button for the buttons to be worth their place
+  const SEE_HINT = "Tap one: the parlays below go best fit first, size by size, each with its chance if you are right.";
+  /* WHAT A CALL IS WORTH, said under it (measured 30 December 2026 on our own graded parlays, 16 November to 28 December:
+     5,456 of them in 824 games of five leagues, every button called on every game). When the call was right the parlays it
+     moved up 5 points or more had been posted at 29.7 in 100, we said 39.5 and 43.4 landed (1,212 times; 40.6 and 47.5 in
+     the two halves); when it was wrong they landed 28.5 where we had posted 30.3 (4,102). For somebody who calls each kind
+     of game as often as it happens, the first of the list landed no more than the first of ours (two-leg 43.6 and 44.9 in
+     100, three-leg 30.9 and 31.4), so it says that as well. */
+  const SEE_NOTE = "Checked on 824 finished games: when the call was right, the parlays it lifted 5 points or more landed 43 times in 100, where we had posted 30. When it was wrong, 28. No strong view? Our own order did as well.";
+  function seeButtons(kinds, sport) {
+    const h = kinds || {}, often = (h.often || []).map(Number), cuts = (h.cuts || []).map(Number), k = cuts.length, m = 2 * k;
+    if (k < 2 || !h.fav || !h.dog || often.length < m || !often.every((x) => x >= 0)) return [];
+    const by = cuts[k - 2], near = by - 1, unit = { nhl: " goals", mlb: " runs" }[sport] || "";
+    const club = (t) => (typeof teamNameIn === "function" ? teamNameIn(sport, t) : teamName(t));
+    const at = (a, b) => often.map((x, i) => i).slice(a, b), win = (t) => `${club(t)} by ${by} or more`;
+    const close = near > 2 ? `${near} or fewer` : near > 1 ? "1 or 2" : "1";
+    const out = [{ key: "fav", team: h.fav, at: at(0, k - 1), label: win(h.fav), say: win(h.fav) },
+      { key: "close", at: at(k - 1, k + 1), label: `Decided by ${close}`, say: `A game decided by ${close}` },
+      { key: "dog", team: h.dog, at: at(k + 1, m), label: win(h.dog), say: win(h.dog) }];
+    if (h.low != null && often.length > m) {
+      out.push({ key: "low", at: [m], label: `Low-scoring, ${Math.floor(Number(h.low))}${unit} or fewer`, say: "A low-scoring game" });
+    }
+    if (h.high != null && often.length > m + 1) {
+      out.push({ key: "high", at: [m + 1], label: `High-scoring, ${Math.ceil(Number(h.high))}${unit} or more`, say: "A high-scoring game" });
+    }
+    out.forEach((b) => { b.share = Math.round(100 * b.at.reduce((n, i) => n + often[i], 0)); });
+    out[1].share = Math.max(0, 100 - out[0].share - out[2].share);    // who wins by how much: the three say 100
+    return out;
+  }
+  /* A parlay's chance if the call is right: its chances in the button's columns, each weighed by how often it happens. */
+  function seeChance(p, fav, kinds, b) {
+    const h = kinds || {}, often = (h.often || []).map(Number), m = 2 * (h.cuts || []).length;
+    let q = (p || []).map(Number);
+    if (!b || !q.length || q.length !== often.length || !q.every((x) => x >= 0)) return null;
+    // Posted while the other side was the favorite: its winning columns are turned round (scriptodds.turned).
+    if (fav && fav !== h.fav) q = q.slice(0, m).reverse().concat(q.slice(m));
+    const w = b.at.reduce((n, i) => n + often[i], 0);
+    return w > 0 ? Math.round(100 * b.at.reduce((n, i) => n + q[i] * often[i], 0) / w) : null;
+  }
+  //: What a card carries for it: the block it stays in, its chance as posted, then its chance under each button.
+  function seeTag(kinds, sport, t) {
+    const now = seeButtons(kinds, sport).map((b) => seeChance(t.p, t.fav, kinds, b));
+    return `${t.g || 0}|${t.as}|${now.length && now.every((x) => x != null) ? now.join(",") : ""}`;
+  }
+  //: …read back under the nth button (none pressed: -1, and no second number).
+  function seeRead(tag, n) {
+    const [g, as, now] = String(tag).split("|");
+    return { g: Number(g), as, now: now && n >= 0 ? Number(now.split(",")[n]) : null };
+  }
+  /* The places of one list's cards (``tags``, in our own order) once the nth button is pressed: best fit first inside each
+     block, one we have not measured at the block's end, and with none pressed our own order as it stood. */
+  function seeOrder(tags, n) {
+    const xs = tags.map((t) => seeRead(t, n)), fit = (i) => (xs[i].now == null ? -1 : xs[i].now), at = xs.map((x, i) => i);
+    return n < 0 ? at : at.sort((a, b) => xs[a].g - xs[b].g || fit(b) - fit(a) || a - b);
+  }
+  /* The row above a game's parlays (``ts``: {as, p, fav} each). "" with fewer than two we have measured; one quiet line
+     where no button moves any of them. */
+  function seeRowHTML(kinds, sport, ts, key) {
+    const btns = seeButtons(kinds, sport);
+    const read = (ts || []).map((t) => [t.as, btns.map((b) => seeChance(t.p, t.fav, kinds, b))])
+      .filter(([, now]) => now.length && now.every((x) => x != null));
+    if (read.length < 2) return "";
+    if (!read.some(([as, now]) => now.some((x) => Math.abs(x - as) >= SEE_MOVES))) {
+      return `<p class="gr-see-none">How this game goes changes little for these parlays.</p>`;
+    }
+    const mark = (b) => (b.team && typeof teamMarkIn === "function" ? teamMarkIn(sport, b.team, 18) : "");
+    const one = (b) => `<button type="button" class="gr-see-b" data-see-b="${b.key}" data-say="${
+      escapeAttr(`${b.say} happens about ${b.share} times in 100 here.`)}" aria-pressed="false"><b>${escapeHtml(b.label)}</b><span>${
+      mark(b)}${b.share} in 100</span><i aria-hidden="true" style="--n:${b.share}%"></i></button>`;
+    const row = (xs) => (xs.length ? `<div class="gr-see-row">${xs.map(one).join("")}</div>` : "");
+    return `<div class="gr-see" data-gr-see="${escapeAttr(key)}" role="group" aria-label="How do you see this game?">
+      <p class="gr-see-q">How do you see this game?</p><div class="gr-see-rows">${row(btns.slice(0, 3))}${row(btns.slice(3))}</div>
+      <p class="gr-see-say" role="status">${SEE_HINT}</p><p class="gr-see-note" hidden>${SEE_NOTE}</p></div>`;
+  }
+  /* What is pressed, put on the page: the cards move inside their own block (three-leg, two-leg, scorers; one with a man
+     ruled out stays last), and each says its two numbers. The cards themselves move, so what is open in one stays open. */
+  function seeShow(row, glide) {
+    const on = SEE.get(row.dataset.grSee), btns = [...row.querySelectorAll("[data-see-b]")], n = btns.findIndex((b) => b.dataset.seeB === on);
+    btns.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n)));
+    row.querySelector(".gr-see-say").textContent = n < 0 ? SEE_HINT
+      : `${btns[n].dataset.say} The parlays below go best fit first, size by size. Tap it again for our order.`;
+    row.querySelector(".gr-see-note").hidden = n < 0;
+    const cards = [...(row.closest(".bp-game-sec, .gr-sec") || document).querySelectorAll("[data-see]")], lists = new Map();
+    const from = glide ? cards.map((c) => c.getBoundingClientRect()) : [];
+    cards.forEach((c, i) => {
+      if (c._seeAt == null) c._seeAt = i;
+      lists.set(c.parentElement, (lists.get(c.parentElement) || []).concat(c));
+    });
+    lists.forEach((cs, list) => {
+      const ours = cs.slice().sort((a, b) => a._seeAt - b._seeAt), want = seeOrder(ours.map((c) => c.dataset.see), n).map((i) => ours[i]);
+      if (want.some((c, i) => c !== cs[i])) want.forEach((c) => list.appendChild(c));
+      want.forEach((c, i) => {
+        const { as, now } = seeRead(c.dataset.see, n), rank = c.querySelector(".bp-rank");
+        let line = c.querySelector(".gr-see-line");
+        if (rank) { rank.textContent = String(i + 1); rank.setAttribute("aria-label", `Number ${i + 1}`); }
+        if (now == null) { if (line) line.remove(); return; }
+        if (!line) {
+          line = document.createElement("p");
+          line.className = "gr-see-line";
+          (c.querySelector(".gr-parlay-odds, .bp-posted") || c.firstElementChild).after(line);
+        }
+        line.innerHTML = `<span>${as}% as posted.</span> <span><b class="${now > as ? "up" : now < as ? "down" : ""}">${now}%</b> if you are right.</span>`;
+      });
+    });
+    if (!glide) return;
+    cards.forEach((c, i) => {
+      const to = c.getBoundingClientRect(), x = from[i].left - to.left, y = from[i].top - to.top;
+      if (Math.abs(x) + Math.abs(y) > 2 && typeof c.animate === "function") {
+        c.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.2, .7, .2, 1)" });
+      }
+    });
+  }
+  function seeTap(b) {
+    const row = b.closest("[data-gr-see]"), key = row && row.dataset.grSee;
+    if (!key) return;
+    if (SEE.get(key) === b.dataset.seeB) SEE.delete(key);
+    else SEE.set(key, b.dataset.seeB);
+    seeShow(row, !(typeof reduceMotion !== "undefined" && reduceMotion));
+  }
+  /* A report's: the game's half off its own grid (engine/gamereport.sec_kinds), for the parlays drawn while it stands here,
+     and none once the game has begun. */
+  let SEE_AT = null;
+  const seeOf = (r) => (CLOSED ? null : (((r.sections || []).find((s) => s && s.key === "kinds") || {}).blocks || [])
+    .map((b) => b && b.heat).find(Boolean) || null);
+  const seeItem = (t, out) => {
+    const m = /^(\d{1,3})% by our numbers/.exec(String(t.price_line || ""));      // the number its own card prints
+    return { g: out ? 1 : 0, as: m ? Number(m[1]) : Math.round(100 * Number(t.joint || 0)), p: t.kinds, fav: t.kinds_fav };
+  };
+  /* The Parlays page's: the slot above a game's cards filled and each card given its numbers (js/bestparlays.js draws both
+     before this file is in). ``ts``: a parlay each, in the order of the cards. */
+  function seePut(slot, kinds, sport, key, ts) {
+    slot.innerHTML = seeRowHTML(kinds, sport, ts, key);
+    const row = slot.querySelector("[data-gr-see]"), box = slot.parentElement;
+    if (!row || !box) return;
+    [...box.querySelectorAll(".bp-card")].forEach((c, i) => { if (ts[i]) c.dataset.see = seeTag(kinds, sport, ts[i]); });
+    if (SEE.has(key)) seeShow(row);
+  }
+
   /* THE SAFER VERSION OF A PARLAY (29 December 2026; engine/saferlines). The owner's research for the Giants at Lions game
      asked for less of the same men than our report did: six of its seven legs came in, and every player-prop parlay of
      ours lost. So under each two- and three-leg parlay stand the same men at easier numbers, all at one book, with how
@@ -1025,7 +1172,7 @@
         const done = !cross && settled(t);
         if (done) return done;
         const news = (t.legs || []).map((l) => newsOn(l, t)), outs = news.filter((n) => n && n.out);
-        return `<div class="gr-parlay">
+        return `<div class="gr-parlay"${SEE_AT && !cross ? ` data-see="${escapeAttr(seeTag(SEE_AT.kinds, SEE_AT.sport, seeItem(t, outs.length)))}"` : ""}>
         <div class="gr-parlay-head"><span class="gr-parlay-title"><b>${escapeHtml(t.title || "")}</b>${t.cls
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
           cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone && !(cross && sgpxGoing(t)) && !outs.length
@@ -1180,6 +1327,8 @@
   const shown = new Map();
   if (typeof document !== "undefined") {
     document.addEventListener("click", (e) => {
+      const see = e.target.closest && e.target.closest("[data-see-b]");
+      if (see && see.dataset && see.dataset.seeB) { seeTap(see); return; }
       const all = e.target.closest && e.target.closest("[data-gr-all]");
       if (all && all.dataset && all.dataset.grAll) {
         // EVERY SECTION AT ONCE: open them all, or fold them back.
@@ -1442,7 +1591,15 @@
             bet_legs: ((gp[{ three: "threes", two: "twos" }[b.kind] || "scorers"] || [])
               .filter((t) => !/^scorers/.test(b.kind) || ((t.legs || []).length === 3) === (b.kind === "scorers3"))[i] || {}).legs || [] })) }));
       }
-      const inner = `${blocks.map(block).join("")}${extra}`;
+      // How the reader sees the game, over its parlays: a tap lines them all up by it (seeRowHTML).
+      const kinds = s.key === "parlays" && !fight ? seeOf(r) : null, seeKey = `${sport}|${r.game}|${String(r.date || "").slice(0, 10)}`;
+      const see = kinds ? seeRowHTML(kinds, sport, blocks.filter((b) => b && b.type === "parlays").flatMap((b) => b.items || [])
+        .map((t) => seeItem(t)), seeKey) : "";
+      SEE_AT = see ? { kinds, sport } : null;
+      const inner = `${see}${blocks.map(block).join("")}${extra}`;
+      SEE_AT = null;
+      // Drawn again with a button pressed (news, a price): what was pressed stands before the page is painted.
+      if (see && SEE.has(seeKey)) Promise.resolve().then(() => document.querySelectorAll("[data-gr-see]").forEach((x) => seeShow(x)));
       // ONE SECTION OPEN, THE REST ONE TAP AWAY (Ethan, 2026-11-15: "it still
       // feels all cluttered and hard to digest everything"). The short
       // version reads first; every other section folds to its title, and
@@ -1713,7 +1870,8 @@
     const day = t.toDateString() === new Date().toDateString() ? "" : `${t.toLocaleDateString(undefined, { weekday: "short" })} `;
     return `${lead} ${day}${hm}`;
   }
-  // ``more.tags``: a report pick's own tags beside its words (`livePicksHTML`); a ticket's leg has none.
+  // ``more.tags``: a report pick's own tags beside its words (`livePicksHTML`); a ticket's leg has none. ``more.face`` and
+  // ``more.foot``: the list over the panel draws its own face (a bet of another league) and says who needs it (`needRow`).
   function liveLegHTML(l, key, more) {
     const under = l.side === "under" || l.side === "no";
     // The pick's own words, the player's name set apart ("Jalen Brunson" · "over 24.5 points").
@@ -1734,7 +1892,7 @@
     const bar = l.current != null && line > 0.5
       ? `<span class="grl-prog" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, Math.round(100 * cur / line)))}%"></i></span>` : "";
     // A report's game pick (a side, a total) wears its club's mark or the league's (app.js betMark); a prop, the face.
-    const face = l.game_bet && typeof betMark === "function" ? betMark(l, 24)
+    const face = more && more.face != null ? more.face : l.game_bet && typeof betMark === "function" ? betMark(l, 24)
       : playerAvatar(l.player, l.team, { size: 24, headshot: l.headshot });
     return `<li class="grl-leg${l.result ? ` r-${escapeAttr(l.result)}` : ""}${under ? " under" : ""}">
       <div class="grl-leg-h"><span class="gr-parlay-who"><span class="gr-parlay-face">${
@@ -1743,7 +1901,7 @@
         // An SGPX leg's game (engine/reportlive.sgpx_tickets): each leg of one ticket is from its own game.
         l.game ? ` <span class="gr-parlay-game">${escapeHtml(String(l.game).replace("@", " at "))}</span>` : ""}${
         (more && more.tags) || ""}</div>
-      ${has || bar || need || chip ? `<div class="grl-leg-m">${has}${bar}${need}${chip}</div>` : ""}</li>`;
+      ${has || bar || need || chip ? `<div class="grl-leg-m">${has}${bar}${need}${chip}</div>` : ""}${(more && more.foot) || ""}</li>`;
   }
   /* A REPORT'S PICKS, LIVE (engine/reportlive._pick, 7 December 2026): every pick the game's report posted, read
      off the same live files as a ticket's leg, each with where the report posted it ("Our picks", "Matchup read"…),
@@ -1916,6 +2074,7 @@
      picks are on games still to come), and the other leagues followed the same way (`also`). Here and not in app.js
      because it is only asked for once the read has a bet to draw, and that is when this script is loaded. */
   function livePanel(doc, league, opts) {
+    needSoon(doc, opts);
     if (!doc || doc.locked) return null;
     const lg = (opts && opts.lg) || ((s) => String(s).toUpperCase());
     const n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
@@ -1932,6 +2091,271 @@
         left ? ` and ${n(left, "pick")} on other games still to come` : ""} on today’s card. A report’s card pick is a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the report and followed here, and the record passes it by (a market we rank but cannot price yet). Numbers update every few seconds while a game runs; everything settles on the official result once its game ends.`,
       also: others.length ? ` Followed on their own leagues’ Live tabs too: ${escapeHtml(others.join(", "))}.` : "",
     };
+  }
+  /* WHO WE NEED NOW, OVER THE PANEL (30 December 2026). On a busy night the tab is a long scroll of parlays, one league
+     at a time, and the same player stands on ten of them: on 28 December 160 parlays came down to 121 bets, ten of
+     which were on 74 of them. One list across every league: the bets our parlays in play still need, the ones on the
+     most parlays first, each with its number so far. It reads the answer the panel reads (app.js `_rl.doc`), so it
+     asks for nothing, and it is counted by our parlays, never by anybody's money.
+
+     A bet is its league, game, player (or club), market, side and number. A parlay is in play once a game of it has
+     started. It still needs a bet while it is alive and nothing has decided that bet; a bet of a finished game waits
+     for the official result and nobody can root for it, so it is no row. ``spoiled``: a game saved for later keeps its
+     bets to itself, and so does an SGPX parlay with a leg in it. Null with no parlay of ours in play. */
+  function needNow(doc, spoiled) {
+    if (!doc || doc.locked) return null;
+    const bets = new Map(), on = new Set();
+    const x = { on: 0, alive: 0, won: 0, lost: 0, push: 0, void: 0, over: 0, soon: 0, saved: false };
+    (doc.leagues || []).forEach(({ league, games }) => {
+      const at = new Map((games || []).filter((g) => !g.sgpx).map((g) => [`${g.away}@${g.home}`, g])), hid = new Map();
+      const saved = (k) => {                                  // asked once a game: it reads the browser's storage
+        if (!hid.has(k)) hid.set(k, !!(spoiled && k && spoiled(league, at.get(k) || { away: k.split("@")[0], home: k.split("@")[1] })));
+        return hid.get(k);
+      };
+      (games || []).forEach((g) => (g.tickets || []).forEach((t) => {
+        const legs = t.legs || [], where = (l) => (g.sgpx ? l.game || "" : `${g.away}@${g.home}`);
+        if ((g.sgpx ? t.phase : g.state) === "upcoming") { x.soon += 1; return; }
+        if (legs.some((l) => saved(where(l)))) { x.saved = true; return; }
+        const alive = t.state === "alive" && !t.over;
+        x[alive ? "alive" : t.over ? "over" : t.state] += 1;
+        legs.forEach((l) => {
+          // A leg of a game the answer does not list is on now only when the engine says what it needs (reportlive._leg).
+          const game = where(l), now = at.get(game), state = now ? now.state : l.start ? "upcoming" : l.need ? "live" : "final";
+          if (state === "live" && game) on.add(`${league}|${game}`);
+          const key = [league, game, l.player || l.team, l.market, l.side, Number(l.line)].join("|");
+          let b = bets.get(key);
+          if (!b) bets.set(key, b = { key, lg: league, game, g: now, state, l, n: 0, last: 0, all: 0 });
+          b.all += 1;
+          if (alive && !l.result && state !== "final") { b.n += 1; b.last += t.left === 1; }
+        });
+      }));
+    });
+    if (!bets.size) return null;
+    const all = [...bets.values()], name = (b) => `${b.l.player || b.l.pick || ""}|${b.key}`;
+    const by = (n) => (p, q) => n(q) - n(p) || (name(p) < name(q) ? -1 : 1);       // the same order every time
+    const been = (r) => all.filter((b) => b.l.result === r).sort(by((b) => b.all));
+    return Object.assign(x, { on: on.size, won_bets: been("won"), lost_bets: been("lost"),
+      // The games being played first, then the most parlays, then the most that need nothing else.
+      need: all.filter((b) => b.n).sort(by((b) => (b.state === "live") * 1e6 + b.n * 1e3 + b.last)) });
+  }
+  /* How our parlays in play stand, in a sentence: the lost ones in the same breath and at the same size as the rest. The
+     games are "theirs": on a college night more are being played than hold a parlay of ours. */
+  function needWords(x) {
+    const n = (k, cls, one, many) => `${k ? `<b class="n-${cls}">${k}</b>` : "none"} ${k > 1 ? many : one}`;
+    const more = [x.over && `${x.over} ${x.over > 1 ? "wait" : "waits"} for the official result`, x.push && `${x.push} pushed`,
+      x.void && `${x.void} ${x.void > 1 ? "are" : "is"} void`].filter(Boolean).map((w) => `, ${w}`).join("");
+    if (!x.alive) return `${n(x.won, "won", "landed", "landed")}, ${n(x.lost, "lost", "lost", "lost")}${more}. Nothing left to need.`.replace(/^n/, "N");
+    return `<b class="n-alive">${x.alive}</b> of our parlays ${x.alive > 1 ? "are" : "is"} still alive, ${
+      n(x.won, "won", "has landed", "have landed")}, ${n(x.lost, "lost", "has lost", "have lost")}${more}. ${
+      x.on ? `${x.on} of their games ${x.on > 1 ? "are" : "is"} being played.` : "None of their games is being played now."}`;
+  }
+  // A bet's game, with its clock, or when it starts.
+  function needWhere(b, kind) {
+    const clock = b.g && b.g.state !== "upcoming" && b.g.clock;
+    return `${typeof lgCode === "function" ? lgCode(b.lg) : String(b.lg).toUpperCase()} ${b.game.replace("@", " at ")}${
+      clock ? `, ${clock}` : !kind && b.l.start ? `, ${startWords(b.l.start, "starts")}` : ""}`;
+  }
+  /* A bet's row: the tab's own (liveLegHTML), then how many parlays are on it, and its game (``where``). A college player
+     who missed is not named in the list of misses: the club and the bet are. */
+  function needRow(b, kind, where = needWhere(b, kind)) {
+    const l = b.l, who = String(l.player || ""), says = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+    const shy = kind === "lost" && who && !l.game_bet && (b.lg === "cfb" || b.lg === "cbb");
+    const leg = shy ? { ...l, player: "", pick: `${l.team || "A"} player ${String(l.pick || "").split(who).join("").trim()}` } : l;
+    const last = b.n === 1 ? "It needs nothing else" : `${b.last} ${b.last === 1 ? "needs" : "need"} nothing else`;
+    return liveLegHTML({ ...leg, game: "" }, `need|${b.key}`, { face: "", foot:
+      `<div class="need-foot"><b>${kind ? `On ${says(b.all, "parlay")}` : `On ${b.n} live ${b.n === 1 ? "parlay" : "parlays"}`}</b>${
+        !kind && b.last ? `<span>${last}</span>` : ""}<span class="need-game">${escapeHtml(where)}</span></div>` });
+  }
+  // …and its face, or the club's or the league's mark: this list holds every league, not only the one in view.
+  function needFace(b, kind) {
+    const l = b.l, map = typeof teamsIn === "function" ? teamsIn(b.lg) : undefined;
+    if (l.game_bet || (kind === "lost" && (b.lg === "cfb" || b.lg === "cbb")))
+      return l.market === "total" ? leagueMark(b.lg, 24) : teamMark(l.team, 24, map, b.lg);
+    return playerAvatar(l.player, l.team, { size: 24, headshot: l.headshot, map });
+  }
+  //: The rows shown before "Show all"; how often the list looks for a newer answer (the page asks every 15 seconds); and
+  //: after how long without one it says how old its numbers are (eight answers missed).
+  const NEED_SHOW = 6, NEED_MS = 3000, NEED_OLD_MS = 120000;
+  const NEED = { doc: null, box: null, spoiled: null, timer: 0, open: {}, since: 0, quiet: 0 };
+  /* WHAT THE READER OPENED STAYS OPEN: through every new answer, in every league (the list is the same one in each) and
+     after leaving the app. ``k``: "won", "lost" or "all"; ``now``: what the reader just made of it. It is kept where the
+     site keeps every fold (app.js FOLDKEEP1), and written there at the tap: the page puts its folds back as it remembers
+     them with the next frame, which can come before it has heard of the tap, and a fold of this list would not shut. */
+  function needOpen(k, now) {
+    const id = `#need-${k}|1`, site = typeof _foldMemo !== "undefined" && typeof placeAddr === "function" ? _foldMemo : null;
+    if (now !== undefined) NEED.open[k] = now;
+    if (site) {
+      const at = placeAddr(), as = NEED.open[k];
+      if (as === undefined) NEED.open[k] = (site[at] || {})[id];                  // as it was left; nothing touched, nothing written
+      else { (site[at] = site[at] || {})[id] = as; Object.values(site).forEach((m) => { if (id in m) m[id] = as; }); }
+    }
+    return !!NEED.open[k];
+  }
+  /* NOTHING FLICKERS (a member watches this for hours): a row that says what it said is left alone, and one that changed
+     has only the changed words put into it, so its face never loads again, its bar grows from where it stood and its
+     number ticks (visuals.js mountLiveTicks). */
+  function needMorph(was, now) {
+    [...was.attributes].forEach((a) => { if (!now.hasAttribute(a.name)) was.removeAttribute(a.name); });
+    [...now.attributes].forEach((a) => { if (was.getAttribute(a.name) !== a.value) was.setAttribute(a.name, a.value); });
+    if (now.classList.contains("gr-parlay-face")) return;
+    const old = [...was.childNodes], put = [...now.childNodes];
+    put.forEach((y, i) => {
+      const x = old[i];
+      if (!x) was.appendChild(y);
+      else if (x.nodeName !== y.nodeName || (x.classList && x.classList[0]) !== (y.classList && y.classList[0])) x.replaceWith(y);
+      else if (y.nodeType === 1) needMorph(x, y);
+      else if (x.data !== y.data) x.data = y.data;
+    });
+    old.slice(put.length).forEach((x) => x.remove());
+  }
+  function needList(ol, bets, kind) {
+    const had = ol._rows || new Map(), rows = new Map(), fresh = [];
+    bets.forEach((b) => {
+      const html = needRow(b, kind, ""), was = had.get(b.key), row = was && was.html === html ? was : { html, li: was && was.li };
+      if (row !== was) fresh.push([b, row]);
+      rows.set(b.key, row);
+    });
+    if (fresh.length) {
+      const t = document.createElement("template");
+      t.innerHTML = fresh.map(([, row]) => row.html).join("");
+      [...t.content.children].forEach((li, i) => {
+        const [b, row] = fresh[i];
+        if (row.li) return needMorph(row.li, li);
+        li.querySelector(".gr-parlay-face").innerHTML = needFace(b, kind);
+        row.li = li;
+      });
+    }
+    // The clock moves with every answer and the rest of a row seldom does: it is put in by itself (every row open, 199 of
+    // them on a processor slowed four times: a new answer 116 ms, 220 with the clocks in the rows' own words).
+    bets.forEach((b) => {
+      const row = rows.get(b.key), where = needWhere(b, kind);
+      if (row.where === where) return;
+      const el = row.at || (row.at = row.li.querySelector(".need-game"));
+      if (el.firstChild) el.firstChild.data = where; else el.textContent = where;       // no new piece for the page to look over
+      row.where = where;
+    });
+    // Another order, or another bet in it: the rows that stay glide to their new place and a new one comes up in its own
+    // (a long list opened whole is put right without it: 199 rows gliding cost a slow phone 130 ms).
+    const same = had.size === rows.size && [...had.keys()].every((k, i) => k === bets[i].key);
+    const from = same || !ol._rows || rows.size > 2 * NEED_SHOW || (typeof reduceMotion !== "undefined" && reduceMotion) ? null
+      : new Map([...had].map(([k, { li }]) => [k, li.getBoundingClientRect()]));
+    let at = ol.firstChild;
+    rows.forEach(({ li }) => {
+      if (at && at !== li && at.nextSibling === li) { at.remove(); at = li; }      // the one before it went, or is further down now
+      if (li === at) at = at.nextSibling; else ol.insertBefore(li, at);
+    });
+    while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
+    ol._rows = rows;
+    if (from) rows.forEach(({ li }, k) => {
+      const was = from.get(k), now = was && li.getBoundingClientRect(), x = was && was.left - now.left, y = was && was.top - now.top;
+      if (typeof li.animate !== "function" || (was && Math.abs(x) + Math.abs(y) < 2)) return;
+      li.animate(was ? [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }] : [{ opacity: 0 }, { opacity: 1 }],
+        { duration: 280, easing: "cubic-bezier(.2, .7, .2, 1)" });
+    });
+    return fresh.map(([, row]) => row.li);
+  }
+  /* The box as it stands for one count: every part of it put right in place, the folds only while they are open. Both
+     folds stand there from the first minute, so the first pick in and the first one missed push nothing down. */
+  function needFill(x) {
+    const box = NEED.box, at = (k) => box.querySelector(`[data-need="${k}"]`);
+    const say = (k, html) => { const el = at(k); if (el._said !== html) { el._said = html; el.innerHTML = html; } };
+    say("sum", needWords(x));
+    [["alive", x.alive + x.over], ["won", x.won], ["lost", x.lost]].forEach(([k, n]) => { at(k).hidden = !n; at(k).style.setProperty("--n", n); });
+    const more = at("all"), n = x.need.length, all = needOpen("all");
+    const moved = needList(at("list"), all ? x.need : x.need.slice(0, NEED_SHOW));
+    more.hidden = n <= NEED_SHOW;
+    say("all", all ? "Show the top six" : `Show all ${n}`);
+    more.setAttribute("aria-expanded", String(all));
+    ["won", "lost"].forEach((k) => {
+      const head = at(`${k}-head`), d = head.parentElement, bets = x[`${k}_bets`];
+      say(`${k}-head`, `${k === "won" ? "Already in" : "Missed"}: ${bets.length || "none yet"}${bets.length ? bets.length === 1 ? " pick" : " picks" : ""}`);
+      d.classList.toggle("none", !bets.length);
+      head.tabIndex = bets.length ? 0 : -1;
+      if (needOpen(k) || d.open) moved.push(...needList(at(`${k}-list`), bets, k));
+    });
+    // Said in the place of the first sentence, which is the longer one: the line comes and goes and moves nothing.
+    const old = x.on && NEED.quiet >= NEED_OLD_MS && typeof tzTime === "function" ? `No new numbers since ${escapeHtml(tzTime(new Date(NEED.since)))}.` : "";
+    say("small", `${old || "Counted by our parlays, not by your money."}${x.soon ? ` ${x.soon} more ${
+      x.soon === 1 ? "waits for its game" : "wait for their games"} to start.` : ""}${
+      x.saved ? " A game you saved for later is left out." : ""}`);
+    if (typeof mountLiveTicks === "function") moved.forEach(mountLiveTicks);
+  }
+  const NEED_BOX = `<div class="section-title">Who we need now <span class="sub">The picks our live parlays still need most</span></div>
+    <div class="card need"><p class="need-sum" data-need="sum"></p>
+      <p class="need-bar" aria-hidden="true"><i class="alive" data-need="alive"></i><i class="won" data-need="won"></i><i class="lost" data-need="lost"></i></p>
+      <ol class="grl-legs need-list" data-need="list"></ol>
+      <button type="button" class="more-picks need-all" data-need="all"></button>
+      <div class="need-folds">${["won", "lost"].map((k) => `<details class="need-fold ${k}" id="need-${k}"><summary data-need="${k}-head"></summary>
+        <ol class="grl-legs need-list" data-need="${k}-list"></ol></details>`).join("")}</div>
+      <p class="need-small" data-need="small"></p></div>`;
+  /* THE LIST DRAWN, OR PUT RIGHT, IN ITS PLACE UNDER THE SCOREBOARD (#live-report: empty for a member; for anyone else it
+     holds the lock card, and this never touches it). NOTHING JUMPS: when the reader is further down the page, the page
+     is scrolled by what the list grew or shrank; when they are looking at it, it keeps its height until they are not.
+     ``mine``: the reader's own tap, whose change of height is what they asked for. */
+  function needPlace() {
+    const host = typeof document !== "undefined" && typeof _rl !== "undefined" && document.getElementById("live-report");
+    return host && typeof host.getBoundingClientRect === "function" ? host : null;
+  }
+  function needDraw(doc, mine) {
+    const host = doc && !doc.locked && needPlace();
+    if (!host) return;
+    if (doc !== NEED.doc) { NEED.doc = doc; NEED.since = _rl.at || Date.now(); NEED.quiet = 0; }
+    const next = host.nextElementSibling, from = next && next.getBoundingClientRect().top, past = from < 90;     // under the bar
+    const seen = !!NEED.box && !past && NEED.box.getBoundingClientRect().top < window.innerHeight;
+    // It comes with the first game and goes with the last: not from under the eyes of someone looking at it.
+    const x = needNow(doc, NEED.spoiled), show = x && (x.on || seen);
+    if (!show && !NEED.box) return;
+    if (NEED.box) NEED.box.style.minHeight = "";
+    if (!show) { NEED.box.remove(); NEED.box = null; }
+    else {
+      if (!NEED.box) {
+        NEED.box = document.createElement("section");
+        NEED.box.className = "need-box";
+        NEED.box.innerHTML = NEED_BOX;
+        ["won", "lost"].forEach((k) => { NEED.box.querySelector(`#need-${k}`).open = needOpen(k); });
+        NEED.box.addEventListener("click", needTap);
+        NEED.box.addEventListener("toggle", needToggle, true);
+      }
+      if (NEED.box.parentNode !== host) host.replaceChildren(NEED.box);
+      if (_rl.html === null) _rl.html = "";                                     // drawn before the page's own first turn here
+      needFill(x);
+    }
+    if (mine || !next) return;
+    const by = next.getBoundingClientRect().top - from;
+    if (past) { if (by) window.scrollBy(0, by); }
+    else if (by < -1 && seen && NEED.box) NEED.box.style.minHeight = `${NEED.box.getBoundingClientRect().height - by}px`;
+  }
+  function needTap(e) {
+    const more = e.target.closest('[data-need="all"]'), head = e.target.closest("summary"), fold = head && head.parentElement;
+    if (fold && fold.classList.contains("none")) return e.preventDefault();       // nothing in it yet
+    // Filled before it opens, so nobody sees it empty.
+    if (fold) { needOpen(fold.id.slice(5), !fold.open); needDraw(NEED.doc, true); }
+    if (!more) return;
+    needOpen("all", !needOpen("all"));
+    needDraw(NEED.doc, true);
+    // Closed again from far down: the top of the list, not whatever moved up under the button.
+    if (!needOpen("all") && NEED.box.getBoundingClientRect().top < 0) document.getElementById("live-report").scrollIntoView();
+  }
+  function needToggle(e) {
+    const k = e.target.id.slice(5), open = e.target.open;                         // the browser's own doing: a word looked up on the page
+    if (needOpen(k) !== open) { needOpen(k, open); needDraw(NEED.doc, true); }
+  }
+  /* Drawn with the panel under it, in the same frame, then on its own: another league's numbers do not draw the panel
+     again (app.js reportLiveDraw), so while the tab is open and in view it looks every few seconds whether a newer
+     answer has come, and puts it in once the page is still. It stops with the tab; the next panel starts it. */
+  function needSoon(doc, opts) {
+    if (opts && opts.spoiled) NEED.spoiled = opts.spoiled;
+    try { needDraw(doc); } catch (e) { setTimeout(() => { throw e; }, 0); }        // said, and the panel still draws
+    if (!(doc && doc.locked) && needPlace() && !NEED.timer) NEED.timer = setTimeout(needLook, NEED_MS);
+  }
+  function needLook() {
+    NEED.timer = 0;
+    if (typeof state === "undefined" || state.view !== "live") return;
+    NEED.timer = setTimeout(needLook, NEED_MS);
+    if (document.hidden || !_rl.doc || _rl.doc.locked || (!NEED.box && _rl.doc === NEED.doc)) return;
+    if (_rl.doc === NEED.doc && (NEED.quiet += NEED_MS) !== NEED_OLD_MS) return;
+    const draw = () => { if (state.view === "live") needDraw(_rl.doc); };
+    if (typeof whenStill === "function") whenStill("need-now", draw); else draw();
   }
   //: One game's tickets for its live page's picks rail (app.js reportLiveSlot): the page has the score already.
   function liveGame(doc, league, away, home) {
@@ -1951,4 +2375,8 @@
   Object.assign(window.QBReport, { kindsHTML });
   // …and the news on a posted leg, for the pages with cards of their own (Parlays, Simple, Report Picks).
   Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch, outOf, outOfHTML, sharedLegs });
+  // …and how the reader sees a game, above its cards on the Parlays page.
+  Object.assign(window.QBReport, { seeButtons, seeChance, seeTag, seeOrder, seeRowHTML, seePut });
+  // …and who our parlays in play still need, over the Live tab's panel.
+  Object.assign(window.QBReport, { needNow, needWords, needRow });
 })();
