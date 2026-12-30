@@ -11,6 +11,7 @@ correct on pinned known answers by running the SHIPPED functions under
 node, and that the page is wired like every other standalone one.
 """
 
+import json
 import os
 import re
 import shutil
@@ -288,6 +289,35 @@ console.log("ok");
 """
     out = subprocess.run([node, "-e", check], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr.strip() or out.stdout.strip()
+
+
+def test_a_bet_from_a_books_file_keeps_its_day():
+    """30 December 2026: "Dec 31, 2026 8:15 PM" was read as 1 January for everybody in America (toISOString is a UTC day),
+    and so was a stamp in UTC. The bet fell into the next month, and one already typed by hand, dated right, was not
+    recognised: the same wager twice, its stake and its result counted twice."""
+    node = shutil.which("node")
+    if not node:
+        print("      (skipped: no node)")
+        return
+    from _windows import block
+    app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+    acct = open(os.path.join(ROOT, "web", "js", "account.js"), encoding="utf-8").read()
+    code = "\n".join([_slice("const MB_HEADERS", "function mbParseCSV")]
+                     + [block(app, f"function {f}(") for f in (
+                         "etToday", "mbDecimal", "mbProfit", "mbParseCSV", "mbMapHeaders", "mbParseOdds", "mbParseStake",
+                         "mbParseDate", "mbNormResult", "mbAcctKey", "mbRowsFromText")]
+                     + [block(acct, f"function {f}(") for f in ("mbStats", "mbMonth")]) + """
+const said = ["Dec 31, 2026 8:15 PM", "31 Dec 2026 23:30", "12/31/2026 8:15 PM", "31/12/2026", "2026-12-31 20:15:00", "2027-01-01T01:15:00Z",
+  "Fri, 01 Jan 2027 01:15:00 GMT", "2026-12-31T00:00:00.000Z", "2026-12-31T20:15:00-05:00", "no date"].map(mbParseDate);
+const typed = { date: "2026-12-31", book: "FanDuel", desc: "Judge o1.5 TB", stake: 25, odds: -110, result: "win" };
+const [row] = mbRowsFromText('Date,Bet,Odds,Stake,Result\\n"Dec 31, 2026 8:15 PM",Aaron Judge Over 1.5 Total Bases,-110,25,Won\\n', "FanDuel").bets;
+console.log(JSON.stringify([said, mbAcctKey(typed) === mbAcctKey(row), mbMonth([row], "2027-01-02").last.wins]));
+"""
+    for zone in ("America/New_York", "America/Los_Angeles", "UTC"):
+        out = subprocess.run([node, "-e", code], capture_output=True, text=True, env=dict(os.environ, TZ=zone))
+        assert out.returncode == 0, out.stderr[-600:]
+        got = json.loads(out.stdout)
+        assert got == [["2026-12-31"] * 9 + [None], True, 1], (zone, got)
 
 
 def test_a_claimed_row_cannot_swallow_a_second_wager():

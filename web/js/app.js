@@ -17824,19 +17824,24 @@ function mbParseStake(s) {
   return isNaN(v) ? null : v;
 }
 
+/* The day the row says. "Dec 28, 2026 9:30 PM" is the 28th: toISOString() made it the 29th for a reader in America, so
+   the same bet typed by hand counted twice. Only a stamp in UTC moves, to the site's Eastern day; midnight there is a
+   date with no time to it. */
 function mbParseDate(s) {
   const t = String(s || "").trim();
   if (!t) return null;
   const pad = (x) => String(x).padStart(2, "0");
+  const at = new Date(t), utc = /(\d+:\d\d(:\d\d(\.\d+)?)?)\s*(Z|UTC|GMT)$/i.exec(t);
+  if (utc && !isNaN(at) && /[1-9]/.test(utc[1])) return etToday(at);
   const iso = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (iso) return `${iso[1]}-${pad(iso[2])}-${pad(iso[3])}`;
   const us = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
   if (us) {
     const y = us[3].length === 2 ? "20" + us[3] : us[3];
-    return `${y}-${pad(us[1])}-${pad(us[2])}`;
+    const [m, d] = us[1] > 12 ? [us[2], us[1]] : [us[1], us[2]];                       // 28/12: the day first
+    return `${y}-${pad(m)}-${pad(d)}`;
   }
-  const d = new Date(t);
-  return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  return isNaN(at) ? null : `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
 /* "Void" pays back the stake — that is a push in this ledger. A cashout
