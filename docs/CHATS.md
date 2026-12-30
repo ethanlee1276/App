@@ -64,8 +64,8 @@ it tried to break what they had mended, and what they found is mended too. **No 
   once, in their own conferences; college basketball's points are over every game, not the conference ones; hockey's overtime losses and the NBA
   Cup's final are counted as the leagues count them; Buffalo, Air Force and Albany have one page each.
 - **The Record:** a UFC pick is one bet and is no longer graded again under the next day's date; a prediction-market win pays the price it is listed
-  at, the exchange's fee in it; the side books each say their own break-even; and every night the whole Record is added up once and the owner's
-  desk hears if it does not come out. What was already graded keeps its units.
+  at, the exchange's fee in it; the side books each say their own break-even; and the nightly code-health run's look at the published record
+  (engine/recordcheck.py) now adds all of it up. What was already graded keeps its units.
 - **"Last night" is last night**, on the sign-up page, in the morning alert and in the email, and says that it counts the Edge picks.
 - **My Bets:** a bet read from a sportsbook's file keeps its day; "points + rebounds + assists" is one player prop, not a parlay; "UFC 311" is no spread.
 - **Words that were not true** on About, How it works, Why us and the calculators.
@@ -89,12 +89,12 @@ the sign-up steps) and web/js/sample-nfl.js (one line). Small, and each a commit
 
 **What the three readers found before it went live:** a sportsbook's file read into My Bets before today and read in again would have brought its
 evening bets in a second time (mended: they are known and put on their right day); a folder that changes while it is measured would have ended the
-nightly backup (mended).
+nightly backup (mended); on a phone a question sent to Ask with the keyboard's own key brought the keyboard back up over the answer (mended).
 
 **For the owner to run:** nothing new.
 
 **Left for next time:** one mend each half finished on `claude/audit-adds-up-30-december` (the season tile and a player's own page) and
-`claude/audit-breaks-30-december` (the owner's alert when a feed stops); the auditors' notes are in `docs/audit-notes/` on the three branches.
+`claude/audit-breaks-30-december` (a word to the owner when an injury list is hours old); the auditors' notes are in `docs/audit-notes/` on the three branches.
 Not looked at yet: Bankroll, the alerts' stake words, a player's page numbers, a restart in the middle of a nightly job. An injury list that is truly
 empty (a league's season is over) keeps its last names until the feed lists somebody again. A file read in twice does not yet give a result to a bet
 it holds under the very same words. The rest of the list in the 09:30 entry below stands: Ask's second half, alerts and emails, crypto, social,
