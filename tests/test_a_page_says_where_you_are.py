@@ -76,6 +76,14 @@ def test_in_a_browser_the_keys_go_with_the_page():
                     words: a && a.textContent.trim().slice(0, 12), view: v.id, title: document.title,
                     level1: v.querySelectorAll('h1, [role="heading"][aria-level="1"]').length,
                     ring: a && getComputedStyle(a).outlineStyle, y: Math.round(scrollY) }; }"""
+
+                def when(ready, secs=12):              # what the page says once it is so, or what it says after `secs`
+                    for _ in range(secs * 10):
+                        now = page.evaluate(at)
+                        if ready(now):
+                            break
+                        page.wait_for_timeout(100)
+                    return now
                 got["front"] = page.evaluate(at)
                 # The first Tab, and what it does.
                 page.keyboard.press("Tab")
@@ -87,32 +95,28 @@ def test_in_a_browser_the_keys_go_with_the_page():
                 go = "(v) => { [...document.querySelectorAll(`.sidebar [data-view=\"${v}\"]`)].find((e) => e.getClientRects().length).focus(); }"
                 page.evaluate(go, "bestparlays")
                 page.keyboard.press("Enter")
-                page.wait_for_timeout(700)
-                got["parlays"] = page.evaluate(at)
+                got["parlays"] = when(lambda r: r["view"] == "view-bestparlays" and r["on"] == "page" and r["title"].startswith("Parlays"))
                 # A link on the page, and the way back.
                 page.evaluate("""() => { const v = document.getElementById('view-bestparlays'), a = document.createElement('a');
                   a.href = '#potd'; a.id = 'mine'; a.textContent = 'the pick'; v.append(a); a.focus(); }""")
                 page.keyboard.press("Enter")
-                page.wait_for_timeout(700)
-                got["potd"] = page.evaluate(at)
+                got["potd"] = when(lambda r: r["view"] == "view-potd" and r["on"] == "page" and r["title"].startswith("Pick"))
                 page.go_back()
-                page.wait_for_timeout(900)
-                got["back"] = page.evaluate(at)
+                got["back"] = when(lambda r: r["view"] == "view-bestparlays" and r["id"] == "mine" and r["title"].startswith("Parlays"))
                 # A refresh draws what the keys stand on anew.
                 page.evaluate("""() => { const v = document.getElementById('view-bestparlays'), d = document.createElement('div');
                   d.id = 'live'; d.innerHTML = '<button class="zz">one</button><button class="zz">two</button>'; v.append(d);
                   d.children[1].focus(); window.zzWas = d.children[1]; }""")
                 page.keyboard.press("Shift")
                 page.evaluate("() => { const d = document.getElementById('live'); d.innerHTML = d.innerHTML; }")
-                page.wait_for_timeout(500)
-                got["redrawn"] = page.evaluate(at)
+                got["redrawn"] = when(lambda r: r["words"] == "two")
                 got["redrawn"]["new"] = page.evaluate("() => document.activeElement !== window.zzWas")
                 # The search: what it finds is said, and Enter goes to it.
                 page.evaluate("() => { document.activeElement.blur(); }")
                 page.keyboard.press("/")
                 page.keyboard.type("rams", delay=30)
                 said = "() => { const e = document.querySelector('body > .hp-said'); return [e.textContent, e.getAttribute('role'), e.offsetWidth]; }"
-                page.wait_for_function("() => document.querySelector('body > .hp-said').textContent", timeout=8000)
+                page.wait_for_function("() => document.querySelector('body > .hp-said').textContent.includes('Rams')", timeout=20000)
                 got["search"] = {**page.evaluate(at), "said": page.evaluate(said)}
                 page.keyboard.press("Enter")
                 got["hit"] = page.evaluate(at)
@@ -131,15 +135,21 @@ def test_in_a_browser_the_keys_go_with_the_page():
                     page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
                     page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl#bestparlays", wait_until="load")
                     page.wait_for_function("() => typeof markPageTitles === 'function'", timeout=20000)
-                    page.wait_for_timeout(900)
-                    seen = []
-                    for thing in ('<textarea class="zz"></textarea>', '<button class="zz">one</button>'):
+                    box, button = '<textarea class="zz"></textarea>', '<button class="zz">one</button>'
+
+                    def again(thing, waits):
                         page.evaluate("""(h) => { const v = document.getElementById('view-bestparlays'), d = document.createElement('div');
                           (document.getElementById('live') || d).remove(); d.id = 'live'; d.innerHTML = h; v.append(d); d.firstChild.focus(); }""", thing)
                         page.keyboard.press("Shift")
                         page.evaluate("() => { const d = document.getElementById('live'); d.innerHTML = d.innerHTML; }")
-                        page.wait_for_timeout(500)
-                        seen.append(page.evaluate("() => document.activeElement.tagName"))
+                        for _ in range(waits):                        # until the keys are back, or as long as they may take
+                            page.wait_for_timeout(100)
+                            if page.evaluate("() => document.activeElement !== document.body"):
+                                break
+                        return page.evaluate("() => document.activeElement.tagName")
+                    # The button first, until it is found again: on a busy machine the page is still arriving (a full run, 10:29Z).
+                    seen = [next((t for t in (again(button, 10) for _ in range(12)) if t == "BUTTON"), "never")]
+                    seen += [again(box, 40 if name == "computer" else 15), again(button, 40)]
                     got[name] = seen
             finally:
                 browser.close()
@@ -160,7 +170,7 @@ def test_in_a_browser_the_keys_go_with_the_page():
     assert words.startswith("First found: ") and "Rams" in words and role == "status" and wide <= 1, ("the search is silent", got["search"])
     assert got["hit"]["on"] == "page" and got["hit"]["id"] != "player-search", ("Enter in the search goes nowhere", got["hit"])
     assert got["typing"]["id"] == "typing" and got["typing"]["view"] == "view-potd", ("taken from somebody typing", got["typing"])
-    assert got["computer"] == ["TEXTAREA", "BUTTON"] and got["phone"] == ["BODY", "BUTTON"], (got["computer"], got["phone"])
+    assert got["computer"] == ["BUTTON", "TEXTAREA", "BUTTON"] and got["phone"] == ["BUTTON", "BODY", "BUTTON"], (got["computer"], got["phone"])
     assert not errors, errors
 
 
