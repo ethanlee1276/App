@@ -244,6 +244,24 @@ out.light = seen("light"); out.dark = seen(null);""")
     assert got["light"]["xmas"] == [0, 0] and not any(any(v) for v in got["dark"].values()), got["dark"]
 
 
+def test_a_firework_can_be_seen_on_the_light_look():
+    """Three of New Year's five colours were white, cream and a pale blue: on the light page midnight was close to empty."""
+    got = _look("""
+const all = (theme) => { global.document.documentElement.getAttribute = () => theme; return Object.fromEntries(Object.entries(Q.LOOKS).filter(([k, L]) => L.show).map(([k, L]) => [k, Q.sparks(L)])); };
+out.light = all("light"); out.dark = all(null); out.own = Object.fromEntries(Object.entries(Q.LOOKS).filter(([k, L]) => L.show).map(([k, L]) => [k, L.show])); out.none = Q.sparks(Q.LOOKS.memorial);""")
+    if got is None:
+        return
+
+    def bright(c):                                                             # WCAG's relative luminance
+        r, g, b = (x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        return .2126 * r + .7152 * g + .0722 * b
+
+    assert sorted(got["light"]) == ["diwali", "july4", "lunar", "newyear"] and got["dark"] == got["own"] and got["none"] == []
+    pale = {k: [c for c in v if bright(c) > .5] for k, v in got["light"].items()}
+    assert not any(pale.values()), f"not seen on the light page: {pale}"
+    assert "show: lead.show ? sparks(lead) : null" in LOOKS
+
+
 def test_nothing_of_a_look_can_be_tapped_but_its_sign():
     for cls in ("hol-sky", "hol-string", "hol-lie", "hol-crown", "hol-sign", "hol-tag"):
         rule = re.search(r"^\." + cls + r" \{([^}]*)\}", CSS, re.M | re.S)
@@ -288,6 +306,9 @@ tell({ away: false }); run(2); out.back = look(); tell({ away: true }); run(3); 
         return
     assert not got["away"]["going"] and got["asked"] == 0 and got["drawn"] == 0, got["away"]
     assert got["back"]["going"] and got["back"]["quiet"] > .9
+    # As well when it is past its first ten seconds, which it nearly always is.
+    late = _sky("run(14); tell({ away: true }); run(3); out.away = look(); tell({ away: false }); run(3); out.back = look();")
+    assert not late["away"]["going"] and late["back"]["quiet"] > .9 and late["back"]["t"] > late["away"]["t"] + 2, late
     # Midnight is for everybody, a hand on the keyboard or not; then it rests again.
     assert got["midnight"]["going"] and got["midnight"]["pieces"] > 40 and not got["after"]["going"], got["midnight"]
 
@@ -547,6 +568,9 @@ def test_the_year_is_counted_on_the_second_and_the_sky_wakes_for_its_last_minute
     def night(visit):
         page = visit("2026-12-31T23:50:00")
         _until(page, "/2027 in/.test((document.querySelector('.hol-tag') || {}).textContent || '')")
+        page.wait_for_timeout(11000)                                           # as a page that has been open for a while
+        page.evaluate("__go('2026-12-31T23:55:00')")
+        _until(page, "QBHoliday.worn().sky.look().then((s) => !s.going)")
         # From the beat the page has, to the worst place on the second: .95 past it.
         page.evaluate("""() => { window.said = []; const see = (e, f) => { const o = new MutationObserver(() => f(o)); o.observe(e, { childList: true, subtree: true, characterData: true }); };
           see(document.querySelector(".hol-tag"), (o) => { o.disconnect(); __go("2026-12-31T23:59:52.950"); see(document.body, () => { const c = document.querySelector(".hol-sign .hol-clock b"), t = c && c.textContent; if (t && said[said.length - 1] !== t) said.push(t); }); });
