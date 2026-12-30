@@ -38,6 +38,7 @@ def _steps(body):
     js = """
 var _backNavAt = 0, _routerNavAt = 0, _touchedAt = 0, _hashSeenAt = 0, _hashWas = "#standings";   // as the page loaded on it
 const told = [], ears = {}, location = { hash: "" };
+const state = { sport: "nfl" }, leagueOfStep = () => false, withLeague = (st) => st;      // an entry's league: test_back_brings_the_league_back.py
 const at = (u) => { const s = String(u == null ? "" : u); if (s.includes("#")) location.hash = s.slice(s.indexOf("#")); };
 const history = { pushState(s, t, u) { at(u); }, replaceState(s, t, u) { at(u); } };
 class HashChangeEvent { constructor(type) { this.type = type; } }

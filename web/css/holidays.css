@@ -1,0 +1,62 @@
+/* THE SITE DRESSED FOR A HOLIDAY (js/holidays.js, 30 December 2026). Everything here lies beside the page: over what is
+   read and under every bar, sheet and menu, and nothing of it can be tapped but the sign, which a tap sends away. */
+/* Where the top bar ends (js: place(), from the bar itself). */
+:root { --hol-top: 64px; }
+.hol-sky { position: fixed; left: 0; top: 0; z-index: 38; pointer-events: none; }
+/* The string hangs from the foot of the top bar, below its buttons, and folds away as the page is read down: the rows
+   that pin themselves under the bar keep their words. */
+.hol-string { position: fixed; left: 0; right: 0; top: calc(var(--hol-top) - 9px); height: 24px; z-index: 41;
+  pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; transition: opacity .25s, transform .25s; }
+.hol-string.up { opacity: 0; transform: translateY(-12px); }
+/* The lights: every other one, turn about, for seven seconds in every fifteen (js: "tw"). Twinkling without a rest cost
+   a slow phone twice the page itself. */
+.hol-string i { position: absolute; inset: 0; background-repeat: repeat-x; background-position: 50% 0; opacity: .6; }
+.hol-string.tw i { animation: holTwinkle 3.4s ease-in-out 2; }
+.hol-string.tw i + i { animation-direction: reverse; }
+@keyframes holTwinkle { 0%, 100% { opacity: .6; } 25% { opacity: 1; } 75% { opacity: .1; } }
+/* Along the phone's bottom bar, under it, or a computer's last line. */
+.hol-lie { position: fixed; left: 0; right: 0; bottom: 0; height: 18px; z-index: 38; pointer-events: none;
+  background-repeat: repeat-x; background-position: 50% 100%; }
+.hol-lie[hidden] { display: none; }
+#brand-home { position: relative; }
+.hol-crown { position: absolute; line-height: 0; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .45)); }
+/* The sign: it comes down on its two threads, sways once and is still. */
+.hol-sign { position: fixed; left: 0; right: 0; top: var(--hol-top); z-index: 39; display: grid; place-items: start center;
+  pointer-events: none; }
+.hol-board { position: relative; pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 12px;
+  margin: 20px 0 0; padding: 13px 20px 13px 15px; max-width: min(360px, calc(100vw - 32px)); border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 24%, var(--panel)), color-mix(in oklab, var(--brand) 9%, var(--panel)));
+  border: 0; font: inherit; text-align: left; box-shadow: 0 10px 30px rgba(0, 0, 0, .38); transform-origin: 50% -30px;
+  animation: holDown .9s cubic-bezier(.2, 1.2, .3, 1) both; }
+.hol-board::before, .hol-board::after { content: ""; position: absolute; bottom: 100%; width: 1px; height: 60px;
+  background: linear-gradient(0deg, var(--brand), transparent); }
+.hol-board::before { left: 22%; }
+.hol-board::after { right: 22%; }
+.hol-sign.off .hol-board { animation: holUp .4s ease-in both; }
+.hol-pic { flex: none; line-height: 0; }
+.hol-words { display: grid; gap: 2px; min-width: 0; color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.35; }
+.hol-words > b { font-family: var(--font-headline); font-weight: 700; font-size: 21px; line-height: 1.15; color: var(--text); }
+.hol-words > b.long { font-size: 18px; }
+.hol-clock b, .hol-tag { font-variant-numeric: tabular-nums; }
+.hol-clock b { color: var(--text); font-size: var(--fs-lg); }
+.hol-tag { position: fixed; right: 12px; top: calc(var(--hol-top) + 18px); z-index: 39; pointer-events: none;
+  padding: 5px 11px; border-radius: 999px; background: color-mix(in oklab, var(--brand) 22%, var(--panel)); color: var(--text);
+  font-size: var(--fs-xs); font-weight: 600; }
+@keyframes holDown {
+  0% { transform: translateY(-170%) rotate(0); }
+  45% { transform: translateY(0) rotate(-2.4deg); }
+  70% { transform: translateY(0) rotate(1.3deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes holUp { to { transform: translateY(-190%); } }
+@media (max-width: 359px) {
+  .hol-board { padding: 12px 14px 12px 12px; gap: 10px; }
+  .hol-words > b { font-size: 18px; }
+  .hol-words > b.long { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hol-string { transition: none; }
+  .hol-string.tw i { animation: none; }
+  .hol-board, .hol-sign.off .hol-board { animation: none; }
+}
+@media print { .hol-sky, .hol-string, .hol-lie, .hol-sign, .hol-tag, .hol-crown { display: none; } }

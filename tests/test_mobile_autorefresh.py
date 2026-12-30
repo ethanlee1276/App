@@ -93,9 +93,11 @@ def test_changing_cadence_replaces_the_timer_rather_than_stacking_one():
 
 # --- the phone ---------------------------------------------------------------
 def test_the_page_refreshes_when_it_becomes_visible_again():
-    assert 'document.addEventListener("visibilitychange"' in BODY
-    i = BODY.index('addEventListener("visibilitychange"')
-    assert 'document.visibilityState === "visible"' in BODY[i:i + 200]
+    """The one that asks again: app.js listens for the same thing elsewhere (the holiday looks, 30 December 2026)."""
+    heard = [BODY[m.start():m.start() + 200] for m in re.finditer(r'document\.addEventListener\("visibilitychange"', BODY)]
+    asks = [h for h in heard if "refreshOnReturn()" in h]
+    assert len(asks) == 1, [h[:80] for h in heard]
+    assert 'document.visibilityState === "visible"' in asks[0][:asks[0].index("refreshOnReturn()")], asks[0]
 
 
 def test_a_bfcache_restore_is_handled_separately():
