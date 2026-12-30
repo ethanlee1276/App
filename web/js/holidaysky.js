@@ -104,7 +104,8 @@
     const frame = (now) => {
       if (ended) return;
       const gap = last ? now - last : 16;
-      if (t > HELLO_S && !booms.length && !shells.length && gap < 30) return raf(frame);
+      // Every other frame. The first one after a rest has none before it, and is drawn: skipped, it was skipped for ever.
+      if (last && t > HELLO_S && !booms.length && !shells.length && gap < 30) return raf(frame);
       const dt = Math.min(.05, gap / 1000), began = performance.now(), out = away && t >= party;
       last = now; t += dt;
       quiet += ((out ? 0 : 1) - quiet) * Math.min(1, dt * 5);

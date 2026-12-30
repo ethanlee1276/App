@@ -288,6 +288,9 @@ tell({ away: false }); run(2); out.back = look(); tell({ away: true }); run(3); 
         return
     assert not got["away"]["going"] and got["asked"] == 0 and got["drawn"] == 0, got["away"]
     assert got["back"]["going"] and got["back"]["quiet"] > .9
+    # As well when it is past its first ten seconds, which it nearly always is.
+    late = _sky("run(14); tell({ away: true }); run(3); out.away = look(); tell({ away: false }); run(3); out.back = look();")
+    assert not late["away"]["going"] and late["back"]["quiet"] > .9 and late["back"]["t"] > late["away"]["t"] + 2, late
     # Midnight is for everybody, a hand on the keyboard or not; then it rests again.
     assert got["midnight"]["going"] and got["midnight"]["pieces"] > 40 and not got["after"]["going"], got["midnight"]
 
@@ -547,6 +550,9 @@ def test_the_year_is_counted_on_the_second_and_the_sky_wakes_for_its_last_minute
     def night(visit):
         page = visit("2026-12-31T23:50:00")
         _until(page, "/2027 in/.test((document.querySelector('.hol-tag') || {}).textContent || '')")
+        page.wait_for_timeout(11000)                                           # as a page that has been open for a while
+        page.evaluate("__go('2026-12-31T23:55:00')")
+        _until(page, "QBHoliday.worn().sky.look().then((s) => !s.going)")
         # From the beat the page has, to the worst place on the second: .95 past it.
         page.evaluate("""() => { window.said = []; const see = (e, f) => { const o = new MutationObserver(() => f(o)); o.observe(e, { childList: true, subtree: true, characterData: true }); };
           see(document.querySelector(".hol-tag"), (o) => { o.disconnect(); __go("2026-12-31T23:59:52.950"); see(document.body, () => { const c = document.querySelector(".hol-sign .hol-clock b"), t = c && c.textContent; if (t && said[said.length - 1] !== t) said.push(t); }); });
