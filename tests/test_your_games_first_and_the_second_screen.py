@@ -18,7 +18,10 @@ for a phone next to the TV, with alerts" (StreamCenter). What these hold:
   * the second screen opens from a live game's TV row, shows the score, the
     clock, the last play, who the plays favour and the reader's legs, is
     the page's held copy (the TV delay holds it too), never a veiled game's,
-    lights the score and taps once when it changes, and is counted.
+    lights the score and taps once when it changes, and is counted;
+  * its last play is said as the page's own list says it, who did it first,
+    in basketball, hockey and football (30 December 2026: "Defensive
+    Rebound", "TV Timeout" and "Rush" were all it said).
 
 Run directly: `python3 tests/test_your_games_first_and_the_second_screen.py`
 """
@@ -30,6 +33,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+from _app import decl                                             # noqa: E402
+
 READ = lambda *p: ROOT.joinpath(*p).read_text(encoding="utf-8")   # noqa: E731
 APP, DET = READ("web", "js", "app.js"), READ("web", "js", "detail.js")
 
@@ -44,7 +50,7 @@ def _node(js):
     if not node:
         print("      (skipped: no node)")
         return None
-    out = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
+    out = subprocess.run([node, "-"], input=js, capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr[-800:]
     return json.loads(out.stdout)
 
@@ -113,6 +119,7 @@ def test_the_second_screen_says_the_game_big_and_your_legs():
       let tvDelay = () => 30;
       const PBP_ACT = { list: [{ legs: [{ player: "LeBron James" }] }] };
       const pbpLegLine = (l) => `<li>${l.player}</li>`;
+      const state = {}, PBP_FOOTBALL = new Set(["nfl", "cfb"]), liveWords = (sport, g) => ({ plays: g.plays, say: null });
       """ + _fn(APP, "scoreShown") + DET[DET.index("const PBP_BIG = {"):DET.index("async function pbpBigLock(")] + f"""
       PBP_BIG.d = {json.dumps(d)};
       const a = pbpBigHTML();
@@ -130,6 +137,33 @@ def test_the_second_screen_says_the_game_big_and_your_legs():
     assert "Final" in got["b"] and "<ul" not in got["b"] and "behind" not in got["b"], got["b"]
     # Before the tip the feed's zeros are not a score (Ethan, 2026-11-15).
     assert "<span>BOS</span><b>–</b>" in got["c"] and "<span>LAL</span><b>–</b>" in got["c"], got["c"]
+
+
+def test_the_last_play_is_said_as_the_list_under_it_says_it():
+    """Rows as Chicago at Atlanta, Montreal at Columbus and Clemson against Oklahoma State sent them on 29 December 2026."""
+    nba = {"home": "ATL", "away": "CHI", "players": [{"player": "Josh Giddey", "team": "CHI"}]}
+    board = {"team": "CHI", "player": "Josh Giddey", "event": "Defensive Rebound", "period": 3, "clock": "11:12"}
+    sub, tv = {"team": "CHI", "player": "Josh Giddey", "event": "Substitution", "period": 3}, {"team": "", "player": "", "event": "TV Timeout", "period": 3}
+    nhl = {"home": "CBJ", "away": "MTL", "plays": [{"team": "CBJ", "player": "Noah Dobson", "event": "Blocked", "period": 2}],
+           "rink": {"events": [{"id": 1, "kind": "sog", "team": "CBJ", "player": "Sean Monahan", "player2": "Jakub Dobes", "shot": "wrist",
+                                "sc": "1551", "period": 2, "clock": "11:22"}]}}
+    cfb = {"home": "OKST", "away": "CLEM", "plays": [{"kind": "football", "team": "OKST", "event": "Pass Incompletion", "down": 2, "distance": 2, "period": 2,
+                                                      "clock": "1:49", "yards": 0, "players": ["Broderick Vehrs", "Oscar Hammond"], "dir": "sl"}]}
+    asks = [["nba", {**nba, "plays": [board]}], ["nba", {**nba, "plays": [board, sub]}], ["nba", {**nba, "plays": [board, tv]}], ["nhl", nhl], ["cfb", cfb],
+            ["nba", {**nba, "plays": []}], ["ufc", {"plays": [{"event": "Knock <down>"}]}]]
+    got = _node("""globalThis.window = globalThis; const state = { pbp: {} };
+      const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), teamNameIn = () => "";
+      """ + "\n".join(decl(n) for n in ("PBP_FOOTBALL", "LIVE_WORDS", "liveWords", "FB_PERIOD", "footballWords", "FB_DIR", "footballLine"))
+                + READ("web", "js", "hoopscast.js") + READ("web", "js", "rinkcast.js") + _fn(DET, "pbpBigSaid") + f"""
+      console.log(JSON.stringify({json.dumps(asks)}.map(([league, d]) => {{ state.pbp.league = league; return pbpBigSaid(d, d.plays[d.plays.length - 1] || {{}}); }})));""")
+    if got is None:
+        return
+    assert got[0] == got[1] == "<b>Josh Giddey</b> grabs a defensive rebound", "a substitution after it is no play: %r" % got[:2]
+    assert got[2] == "Media timeout", got[2]
+    assert got[3] == "<b>Sean Monahan</b> shoots (wrist), saved by <b>Jakub Dobes</b>", "the league's own events, as on the page: %r" % got[3]
+    assert "<b>Broderick Vehrs</b>" in got[4] and "<b>Oscar Hammond</b>" in got[4] and "Pass Incompletion" not in got[4], got[4]
+    assert got[5] == "" and got[6] == "Knock &lt;down&gt;", "no play, and a sport with no words of its own: %r" % got[5:]
+    assert '<p class="pbp-big-last">${said}</p>' in _fn(DET, "pbpBigHTML")
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ def _node(js):
         return None
     prog = """const escapeHtml = (s) => String(s), escapeAttr = escapeHtml, icon = () => "", tvDelay = () => 0;
       const WP_W = 320, WP_H = 110, PBP_ACT = { list: [] }; const storeArt = () => false;
-      const scoreShown = () => true;\n""" + js
+      const scoreShown = () => true, state = {}, PBP_FOOTBALL = new Set(), liveWords = (sport, g) => ({ plays: g.plays, say: null });\n""" + js
     out = subprocess.run([node, "-"], input=prog, capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr[-1500:]
     return json.loads(out.stdout.strip())
@@ -61,7 +61,7 @@ def test_its_tile_wears_its_own_letters():
 
 
 def test_the_second_screen_the_chance_and_the_card_for_a_reader_who_comes_back_say_its_letters():
-    names = ("pbpBigHTML", "pbpWinRows", "pbpWinIsOurs", "pbpWinChartHTML", "awayRows", "awayWp", "awayWords", "awayCardHTML")
+    names = ("pbpBigHTML", "pbpBigSaid", "pbpWinRows", "pbpWinIsOurs", "pbpWinChartHTML", "awayRows", "awayWp", "awayWords", "awayCardHTML")
     got = _node(f"const PBP_BIG = {{ d: {json.dumps(DOC)} }};\n" + "".join(_fn(DETAIL, n) for n in names) + """
       console.log(JSON.stringify([pbpBigHTML(), pbpWinChartHTML(PBP_BIG.d, "cbb"),
         awayCardHTML(PBP_BIG.d, "cbb", { t: Date.parse("2026-12-30T00:01:30Z"), wp: 60, a: 3, h: 9 })]));""")
