@@ -212,6 +212,9 @@
      typed, on the pages with a moving picture of their own, in a tab nobody sees, and once nobody has touched the
      page for two minutes. */
   const UNTOUCHED_MS = 120000;
+  // On the light page a firework of white, cream or pale blue is not seen: the same one, deeper.
+  const DEEP = { [WHITE]: "#8E9AAB", "#FFE7A8": "#D9960A", [GOLD]: "#D9960A", "#9FD0FF": BLUE, "#6FA8FF": BLUE };
+  const sparks = (look) => (look.show || []).map((c) => (lightLook() && DEEP[c]) || c);
   function sky(looks) {
     const lead = LOOKS[looks[0].key], light = lightLook();
     const fall = lead.fall.concat(...looks.slice(1).filter((k) => k.day === 0 && looks[0].key !== "newyear").map((k) => LOOKS[k.key].fall.map((f) => Object.assign({}, f, { n: f.n * .7 }))));
@@ -247,7 +250,7 @@
       return i;
     };
     over = cv.transferControlToOffscreen && window.Worker ? new Worker("js/holidaysky.js") : null;
-    const conf = { w: W, h: H, r: R, light, short: !over, burst: !!lead.burst, show: lead.show || null, fall: fall.map((f) => {
+    const conf = { w: W, h: H, r: R, light, short: !over, burst: !!lead.burst, show: lead.show ? sparks(lead) : null, fall: fall.map((f) => {
       const c = (light && f.l) || f.c;
       return Object.assign({}, f, { a: 0, c: 0, l: 0, paper: f.a === "paper" ? c : null, pics: f.a === "paper" ? null : c.map((x) => picture(f, x)) });
     }) };
@@ -442,7 +445,7 @@
     return worn;
   }
   const FOLD_AT = 90;                                  // pixels read down: the string folds away, back at the top it hangs again
-  window.QBHoliday = { DAYS, looksOn, ART, LOOKS, svg, uri, stringTile, lieTile, signHTML, left, sign, wear, takeOff, worn: () => worn };
+  window.QBHoliday = { DAYS, looksOn, ART, LOOKS, svg, uri, stringTile, lieTile, sparks, signHTML, left, sign, wear, takeOff, worn: () => worn };
   if (!document.body) return;                          // read by a test
   const asked = (/[?&]look=([a-z0-9]+)/.exec(location.search) || [])[1];
   wear(asked);

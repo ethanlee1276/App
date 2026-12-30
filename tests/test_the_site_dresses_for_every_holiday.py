@@ -244,6 +244,24 @@ out.light = seen("light"); out.dark = seen(null);""")
     assert got["light"]["xmas"] == [0, 0] and not any(any(v) for v in got["dark"].values()), got["dark"]
 
 
+def test_a_firework_can_be_seen_on_the_light_look():
+    """Three of New Year's five colours were white, cream and a pale blue: on the light page midnight was close to empty."""
+    got = _look("""
+const all = (theme) => { global.document.documentElement.getAttribute = () => theme; return Object.fromEntries(Object.entries(Q.LOOKS).filter(([k, L]) => L.show).map(([k, L]) => [k, Q.sparks(L)])); };
+out.light = all("light"); out.dark = all(null); out.own = Object.fromEntries(Object.entries(Q.LOOKS).filter(([k, L]) => L.show).map(([k, L]) => [k, L.show])); out.none = Q.sparks(Q.LOOKS.memorial);""")
+    if got is None:
+        return
+
+    def bright(c):                                                             # WCAG's relative luminance
+        r, g, b = (x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        return .2126 * r + .7152 * g + .0722 * b
+
+    assert sorted(got["light"]) == ["diwali", "july4", "lunar", "newyear"] and got["dark"] == got["own"] and got["none"] == []
+    pale = {k: [c for c in v if bright(c) > .5] for k, v in got["light"].items()}
+    assert not any(pale.values()), f"not seen on the light page: {pale}"
+    assert "show: lead.show ? sparks(lead) : null" in LOOKS
+
+
 def test_nothing_of_a_look_can_be_tapped_but_its_sign():
     for cls in ("hol-sky", "hol-string", "hol-lie", "hol-crown", "hol-sign", "hol-tag"):
         rule = re.search(r"^\." + cls + r" \{([^}]*)\}", CSS, re.M | re.S)
