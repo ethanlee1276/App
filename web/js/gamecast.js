@@ -1505,8 +1505,10 @@
         plays.filter(scored).slice(-1).forEach((p) => { a0 = Number(p.away_score); h0 = Number(p.home_score); });
       });
     } else if (league === "nhl") {
-      (d.plays || []).filter(scored).forEach((p) => {
-        if (p.scoring) take(p, p, {});
+      // Read against the goal before it, never the row before it: the feed can send the goal's own shot first with the new score already
+      // on it, and that goal was left out (30 December 2026: 1 of 40, the one that tied Nashville at Tampa Bay with two seconds left).
+      (d.plays || []).filter((p) => scored(p) && p.scoring).forEach((p) => {
+        take(p, p, {});
         a0 = Number(p.away_score); h0 = Number(p.home_score);
       });
     }
