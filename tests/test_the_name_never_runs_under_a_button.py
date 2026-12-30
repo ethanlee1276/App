@@ -8,6 +8,15 @@ and for somebody signed out Ask goes to its mark alone, as it does from 1280 to 
 CONTROL: with the two rules taken out the browser half fails at 761, 768, 790 and 810 px for a member and at every
 width asked for somebody signed out.
 
+The same day, on an iPad that shares its screen (561 to 655 px): once the bar's chip says what it says on a real night
+("Updated 59m · LIVE", which this test's empty page never drew), the name lay under the messages or the search button,
+46 px of it at 600. The name goes away up to 660 px now, as it did up to 560. The owner's phone opened upright is 669.
+With those words the upright iPad had it again: 26 px of the name under the Ask button at 761 and 21 at 768 beside "Get
+picks", 8 and 2 for a member. There the update time gives way beside "Get picks", as it does on a phone, and the bar's
+gaps are 7 px instead of 10.
+CONTROL: with the old 560 the browser half fails at 561, 575, 600, 620, 640, 655 and 660 px; without the iPad's rule at
+761, 768 and 790 px.
+
 Run directly: `python3 tests/test_the_name_never_runs_under_a_button.py` (QB_BROWSER_TESTS=1 for the browser)
 """
 import os
@@ -21,18 +30,29 @@ sys.path.insert(0, str(ROOT / "tests"))
 CSS = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
 
 #: Every word the name draws, and every control of the bar that is on the screen, by the words' own edges.
-JS = """(up) => {
+JS = """([up, chip]) => {
   document.getElementById("nav-up").hidden = !up;
+  const el = document.getElementById("live-refresh");
+  if (chip) { el.hidden = false; el._chipHTML = el.innerHTML = chip; }
   const r = document.createRange(); r.selectNodeContents(document.querySelector(".brand-words h1"));
   const name = r.getBoundingClientRect(), hits = [];
-  if (!name.width) return { name: 0, hits };
+  const over = document.documentElement.scrollWidth - innerWidth;
+  if (!name.width) return { name: 0, hits, over };
   for (const e of document.querySelectorAll(".topbar button, .topbar a, .topbar input")) {
     const b = e.getBoundingClientRect();
     if (e.id === "brand-home" || !b.width || !b.height || getComputedStyle(e).visibility === "hidden") continue;
     if (b.left < name.right - .5 && b.right > name.left + .5 && b.top < name.bottom && b.bottom > name.top) hits.push(e.id || e.className);
   }
-  return { name: Math.round(name.width), hits };
+  return { name: Math.round(name.width), hits, over };
 }"""
+
+#: What the freshness chip says on a real night, at its longest (web/js/app.js, "Two widths of the same fact").
+CHIPS = ['<span class="live-dot"></span><span class="lr-full">Updated %s ago</span><span class="lr-short">Updated %s'
+         '<span class="lr-src"> · LIVE</span></span>' % (t, t) for t in ("3m", "59m")]
+CHIPS.append('<span class="lr-full">Stale — built 14h ago</span><span class="lr-short">Stale 14h'
+             '<span class="lr-src"> · LIVE</span></span>')
+#: The widest screen that goes without the name.
+AWAY_TO = 660
 
 
 def test_the_name_is_a_size_smaller_on_a_tablet_held_upright():
@@ -41,6 +61,18 @@ def test_the_name_is_a_size_smaller_on_a_tablet_held_upright():
     assert CSS[top:].startswith("\n@media (max-width: 900px)") or "(max-width: 900px)" in CSS[top:top + 80], CSS[top:top + 80]
     rule = re.search(r"\.brand-words h1 \{([^}]*)\}", CSS[at:at + 600])
     assert rule and "font-size: var(--fs-md)" in rule.group(1) and "letter-spacing: .06em" in rule.group(1)
+
+
+def test_the_name_goes_away_up_to_a_shared_tablet_screen():
+    away = re.findall(r"@media \(max-width: (\d+)px\) \{\s*\.brand-words \{ display: none; \}", CSS)
+    assert away == [str(AWAY_TO)], away
+    assert AWAY_TO < 669, "the owner's phone, opened upright, keeps the name"
+
+
+def test_on_an_upright_tablet_the_update_time_gives_way_beside_get_picks():
+    i = CSS.index("@media (min-width: 761px) and (max-width: 834px) {\n  .slate-meta { gap: 7px; }")
+    assert ".slate-meta:has(#nav-up:not([hidden])) .live-refresh { display: none; }" in CSS[i:i + 200]
+    assert i > CSS.index("\n.slate-meta { display: flex;"), "it stands after the bar's own gap, or it changes nothing"
 
 
 def test_in_a_browser_nothing_covers_the_name():
@@ -61,13 +93,15 @@ def test_in_a_browser_nothing_covers_the_name():
             page = b.new_page(viewport={"width": 768, "height": 1024})
             page.goto(f"http://127.0.0.1:{port}/#about", wait_until="load")
             page.wait_for_timeout(600)
-            for w in (600, 700, 760, 761, 768, 790, 810, 834, 900, 901, 1024, 1180, 1280, 1440):
+            for w in (560, 561, 575, 600, 620, 640, 655, 660, 661, 669, 678, 694, 700, 760, 761, 768, 790, 810, 834, 900, 901,
+                      1024, 1180, 1280, 1440):
                 page.set_viewport_size({"width": w, "height": 1024})
                 page.wait_for_timeout(60)
                 for up in (False, True):
-                    g = page.evaluate(JS, up)
-                    if g["hits"] or not g["name"]:
-                        bad.append((w, "signed out" if up else "a member", g))
+                    for chip in [None] + CHIPS:
+                        g = page.evaluate(JS, [up, chip])
+                        if g["hits"] or bool(g["name"]) != (w > AWAY_TO):
+                            bad.append((w, "signed out" if up else "a member", (chip or "")[-60:], g))
             b.close()
     finally:
         srv.shutdown()

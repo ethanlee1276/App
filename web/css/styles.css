@@ -5622,8 +5622,10 @@ body.has-rail .shell {
   /* …and below this the words go entirely, so the icons always fit. The
      ring mark still identifies the site, the tab bar says where you are,
      and every control stays reachable — which the wordmark is not worth
-     more than. */
-  @media (max-width: 560px) {
+     more than. Up to 660 px since 30 December 2026: beside "Updated 59m ·
+     LIVE" the words ran under the messages or the search button from 561
+     to 655 px (an iPad sharing its screen), by as much as 46 px at 600. */
+  @media (max-width: 660px) {
     .brand-words { display: none; }
   }
   /* 320px — an iPhone SE or a Mini. The ring mark and six controls do
@@ -9053,6 +9055,12 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
    (when a board is late the page's own line at the top says so in full), and on the narrowest phones the messages icon
    too, which stays in the menu. */
 @media (max-width: 760px) { .slate-meta:has(#nav-up:not([hidden])) .live-refresh { display: none; } }
+/* On an iPad held upright the same (30 December 2026): once the update time says what it says on a real night, the
+   name ran under the Ask button, 26 px of it at 761 and 21 at 768, and 2 to 8 px for a member. */
+@media (min-width: 761px) and (max-width: 834px) {
+  .slate-meta { gap: 7px; }
+  .slate-meta:has(#nav-up:not([hidden])) .live-refresh { display: none; }
+}
 @media (max-width: 380px) { .slate-meta:has(#nav-up:not([hidden])) #nav-msg { display: none; } }
 @media (max-width: 340px) { .slate-meta:has(#nav-up:not([hidden])) { gap: 7px; } .nav-up { padding-inline: 8px; } }
 
