@@ -51,7 +51,7 @@ def test_the_deck_is_a_block_of_the_home_drawn_before_the_grouping():
     # The Edge page's block draws the Edge page's things only; the deck is rendered once a visit.
     assert "renderHomeDeck" not in _fn("renderRecommended")
     calls = [m.start() for m in re.finditer(r"renderHomeDeck\(", APP)]
-    assert len(calls) == 3, "its definition, its block and the live clock's still redraw"
+    assert len(calls) == 4, "its definition, its block and two still redraws: the live clock's and the scoreboard's first landing"
     assert "if (now !== _deckStamp) { renderHomeDeck({ still: true }); return; }" in APP
     assert "if (el && !el.closest(\"#home-deck\")) panel.appendChild(el);" in _fn("subtabbedDOM")
 
