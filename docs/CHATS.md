@@ -54,56 +54,139 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-29, 21:35 UTC · The main chat · every page opens sooner, and nothing on it jumps
+### 2026-12-30, 06:30 UTC · The main chat · a look for every holiday, three new things for members, faster pages, no NBA game short of three, and the site's first January
 
-The owner asked for an audit of the site's speed ("every page loads fast, everything's snappy and good, and nothing is slow or
-laggy or glitchy"). One agent measured the pages on a phone slowed to a quarter of its pace on a slow 4G line and fixed what it
-found; a second one, which had built none of it, measured eight of the pages again and broke the new code 44 ways to see whether a
-test would notice (8 did not; each has its test now). 30 commits. **No pick, price or parlay changes,** and no page says anything
-it did not say before. The numbers are one or two runs each on a test computer, so read them as "about".
+229 commits. The owner asked for all of it between 28 and 30 December: the speed audit, more audits ("figure out what other audits can be done
+... start and finish it"), "fresh and new ideas too and add to site", and a look for every holiday. Every part was built by one agent and then
+tried by another that had not built it, and the main chat read every change. **No pick and no price changes. Three things change about
+parlays, and they come first.**
 
-**Every page**
-- A visit starts with about 150 KB less to download: the short copy of the record had grown to hold parts only the Record reads,
-  and the Record reads the whole file itself.
-- A page asks for its own code first instead of last. The largest thing on screen, before and after: crypto 9 seconds to 5, your
-  account 8 to 5, injuries 8.7 to 5.1, Zeno's page 10 to 6.5, the playoff race 6.1 to 3.4, Fantasy 9 to 11 before and 5.6 now. A
-  game's words 7.0 to 5.0.
-- From another page, Edge's first picture comes in 0.4 seconds where it took 0.9, and Live's in 0.1 where it took 2.5. From
-  Fantasy, crypto or your account the next page opens straight away, not by way of Home. (The owner's desk had counted that Home
-  as a visit nobody made.)
-- When the connection drops, "Retry" asks again for the page you are on. On eight pages (the Record, the Lab, the playoff race,
-  crypto, UFC and Fantasy among them) it went grey and did nothing. And one dropped answer no longer leaves the standings, the
-  rosters or the record empty for the rest of the visit: it is asked for again after 20 seconds.
-- Most Likely, Report Picks and Parlays say when they could not load, with "Retry". They used to say there was nothing yet.
+**What changes about parlays**
+- **No NBA game goes up short of three.** The owner's word of the 28th: "there should always be 3 2leg td parlays and 3 3leg td parlays and 3
+  3leg player prop parlays and 3 2leg player prop parlays in the game reports". The step that keeps a posted parlay from changing also ran the
+  first time a game posts, and threw out every parlay with a bet that two others already used, though the picker had taken it for a place
+  nothing else could fill. Replayed on the 281 NBA games since 16 November, 83 of the 261 with enough bets would have started short of a
+  two-leg one and 29 of a three-leg one; now none does, and a game that was complete keeps exactly the parlays it had. In a thin game one bet
+  can be on four or five of the six (4 to 9 games in 100); the report says so above its parlays, as before.
+- **Hockey posts one goal-scorer parlay a game, its likeliest** (`QB_ONE_GOAL_PAIR`, on since the owner's yes of 29 December). A game's first
+  pair is about level since 16 November (282, +3.7 units at the books' prices); its second and third lost 169 units on 543. Football keeps
+  its three touchdown pairs. A hockey game that has already posted three keeps them; `QB_ONE_GOAL_PAIR=off` on the box brings the three back.
+  The heartbeat's `td_short` (launch.py) still counts hockey against three, so it calls every hockey game short: for whoever has launch.py next.
+- **No game shows the same parlay twice** (`QB_SAME_PARLAY_ONCE`, on). 7 lists of 183 college games did, word for word: a player's bet at two
+  numbers counted as two bets. The second is a different parlay now and no game has fewer. A two- or three-fold repeat on thin NBA reports (5
+  of the 281) is gone with it, and a parlay made only of the report's own picks is no longer marked "A leg from beyond the report's picks".
 
-**What used to jump and does not now**
-- Live: the games stand first and the bets no longer land above them and push them down the screen.
-- Report Picks, Edge, Parlays, Over / Under and the Pick of the Day hold the place of what arrives late.
-- "Open the game and its report" glides to the report and stays there.
+**A look for every holiday.** Snow, a string of lights and a hat on the logo at Christmas; a clock that counts down, and fireworks, at New
+Year; thirty more, from Lunar New Year and Eid to Halloween and Thanksgiving. **There is no switch, on the owner's word: each look comes on by
+itself a little before its day and goes away after it,** by the reader's own calendar. One short sign says the day once and leaves. Nothing
+falls over a live game, a sim, or while somebody is typing; a phone set to less movement gets the lights without the falling. The pieces are
+drawn off the page's own thread (612 ms of work a second before, 96 after, on a slow phone), and the files are only asked for on a holiday.
+- `?look=xmas` (or `july4`, `halloween`, `eve` ...) on any page shows a look on any day. To add one: the head of web/js/holidays.js says how.
+- Yom Kippur has none on purpose. The moon's holidays have their dates written down through 2031.
+- A second agent spent an hour trying to break them; its twelve mends are in. The worst: snow and fireworks never came back after a page had
+  rested. At New Year the clock hangs at the foot of the top bar, where it covers no button.
 
-**Heavy pages**
-- Report Picks writes a folded game's parlays when it is opened (a nine-game Sunday: 14,739 pieces of page to 3,964). The Record
-  writes a kind of parlay's card when its row is tapped (about 30,500 to 5,900).
-- "Show all" on Fantasy's week answers in 0.6 seconds where it took 2.0, and says "421 players", not "playerss".
-- A player's fantasy panel: the ranks of his position are counted once, not again for every player. It took 5.3 seconds live.
-- The sign-up page's numbers: the newest graded pick is found in 4 ms, not 60.
-- The Record and the injury report ask for their files together, and say so when the server does not answer. The injury report used
-  to say nobody was hurt.
+**Three new things for members** (four inventors, one judge, 60-odd ideas; none of these touches a pick, a price or a posting)
+- **A normal night.** Before the games, the Parlays page says how many of tonight's parlays a normal night lands ("On a normal day 14 to 36 of
+  them land. Most lose, on good days too."). In the morning the Record answers in the same words, the same size after a good night as after a
+  bad one, with the last fourteen nights drawn, and an opened day says "What sank it" and "What carried it". The range held on 36 of the Record's first 42 nights
+  (engine/nightrange.py says how each number was measured).
+- **How you see it.** Five buttons over a game's parlays (the favorite by 8 or more, close, the underdog by 8 or more, low-scoring,
+  high-scoring), each with how often it happens. Tap one and the parlays line up best fit first, each with two numbers: "45% as posted. 63% if
+  you are right." Checked on 824 finished games: when the call was right the parlays it lifted landed 43 in 100 where 30 had been posted; when
+  it was wrong, 28. It says so, and that our own order did as well for somebody with no strong view.
+- **Who we need now.** On the Live tab, one list across every league: the bets most of our live parlays still need, how many parlays each is
+  on, and what is already in or missed. It is counted by our parlays, never by anybody's money.
+- "2026, honestly", a year in review with the worst night beside the best one, is built and switched off until the owner has read it.
 
-**In the light look** the small gold words on a parlay card, a slip and Report Picks can be read ("Strong" was 2.8 to 1 against its
-own tint, and 4.5 is the bar).
+**The site's first January.** It went up in July, so it had never lived through a New Year. One agent ran it with the clock moved to New Year's
+Eve, New Year's Day, week 18, the playoffs and into March. The NFL files its picks by week, and "2026-W18" is text from before every day of
+2027: that one fact is behind the first two of these.
+- **The free Verify page would have listed every NFL pick still to be played,** with its side and price, for anybody, from midnight on New
+  Year's Eve (95 were waiting under week 17). It goes by the day of the game now.
+- The line chart with every book on it would have stopped following our NFL picks, Ask's "last seven days" would have held no football from 8
+  January, the plans page would have said nothing of your football team's week, and the owner's lists would have called next Sunday's picks
+  overdue.
+- Rookies keep their college line; the injury report's "how often he plays" keeps five full seasons; ESPN fantasy leagues keep opening in the
+  week they are won; a college playoff report reads the teams' numbers with the playoff games in them.
+- Playoff rounds are called by name everywhere ("Wild Card round", not "Week 19"), the bracket shows final scores, "Who is in" once the regular
+  season is over, and the Super Bowl's card names SoFi Stadium. A league whose season is over says so. College all-star games stay off the
+  board. The baseball page waits for Opening Day. The odds plan has this season's dates.
+- **Futures.** College football's page is the playoff page's own run now. It had picked a field of twelve by wins, so its chances were not the
+  playoff page's, and a team already knocked out could still win the title. Once their playoffs begin, both football leagues' pages show the
+  seeds and the rounds left, for the teams still in them.
+- Thirteen tests that would have gone red on New Year's Day or a date after it carry their own date now.
 
-**A test counts what every page downloads, draws, reads again and moves,** and fails when one gets clearly heavier.
+**Fantasy, for the weeks its leagues are won and lost**
+- Every club has the quarterback who starts for it (three of 32 had none in week 17) and the man behind a doubtful one, and one kicker a club.
+- "A starter is out: who gets the work" on Waivers works. It had always said nobody was out: it asked the injury report for a word the report
+  does not use.
+- In week 18 Fantasy says which stars may be rested, and stops counting on points a rested star does not score.
+- No trade ideas after leagues close them, no alerts after a league's final, no man who stopped playing years ago in the Rankings, and "the
+  season is over" once it is. Ask is no longer told a healthy backup is hurt.
 
-**Would the safer parlays have made money?** `python3 -m engine.saferpast nfl` looks up what FanDuel and DraftKings charged for the
-easier numbers at the minute each of our parlays went up, and sets the safer version beside the parlay it stands under. The safer
-ones landed 51 times in 100 where ours landed 36, but their prices in that replay were worked out, not real. It spends odds credits
-(about 1,750 of the month's 100,000 for the NFL), so it is run by hand: it says the number and asks first.
+**A live game night.** One agent recorded every live page on the evening of 29 December and played the night back against the code.
+- An NFL or college football game's page had no Win chance line, no play of the game and could not send a big-moment alert. All three work.
+- Hockey picks and two- or three-stat picks count as the game goes; a pick says won or lost the moment its game ends; the play of the game is
+  one that moved it; Home's Pick of the Day follows the score, and its free pages stop offering "Bet it" on a game being played.
+- A big-moment alert names the player who did it. A game's win chance stops at "over 99%" while it is on. A small college goes by its own
+  letters. "Catching up" stands on a live card only when it is true (it stood on 191 and was true of 14).
+- One lost request no longer takes a live game's page, or every live game, off the screen. A game's page stops jumping twice a minute.
+- Hockey has one clock on its page; the second screen holds a score of three digits a side, says "Halftime" and closes on the phone's Back
+  button; plays read right.
+- Overtime and the shootout go by their names everywhere ("Final/2OT", "Final/SO"), and a shootout is drawn, try by try. A finished hockey
+  game's players keep their shots: 252 skaters had read "0 SOG" that night. The line score adds up while a period is being played. On a
+  computer the cards of a live game's page are one width.
 
-- Not in the owner's hands yet: 27 more files are on the list that is sent without its comments (445 KB to 331 KB together, 40 KB
-  of it on a game's page). It starts when the web server's settings are next installed (docs/RUN_NEXT.md step 01k).
-- **For the owner to run:** the list in docs/WHEN_YOU_ARE_HOME.md is up to date ("Your list, 29 December 2026"). New on it: step
-  01o, the look-up above. Step 01k is still the one that helps most.
+**Every page opens sooner, and nothing on it jumps** (a phone slowed to a quarter of its pace on a slow 4G line; one or two runs each, so
+"about")
+- A visit starts with about 150 KB less, and a page asks for its own code first instead of last. The largest thing on screen: crypto 9 seconds
+  to 5, your account 8 to 5, injuries 8.7 to 4.5, Zeno's page 10 to 6.5, the playoff race 6.1 to 3.4, the sign-up page 3.9 to 3.5, Fantasy 9 to
+  11 before and 5.6 now. A game's words 7.0 to 5.0; its big picture is no faster. From another page Edge comes in 0.4 seconds where it took
+  0.9, and Live in 0.1 where it took 2.5.
+- The proof page (Verify) opens in a quarter of a second; it took fifteen seconds on a phone. It reads one day at a time (10.7 MB before, 111 KB
+  now), says each pick in plain words with its price, and shows its sealed time on a phone.
+- Live, Report Picks, Edge, Parlays, Over / Under, Most Likely and the Pick of the Day hold the place of what arrives late.
+- Report Picks writes a folded game's parlays when it is opened (a nine-game Sunday: 14,739 pieces of page to 3,964), and the Record a kind of
+  parlay's card when its row is tapped. "Show all" on Fantasy's week answers in 0.6 seconds where it took 2.0. A player's fantasy panel took 5.3
+  seconds: the ranks of a position are counted once now.
+- The chart library, the heaviest file we send, is asked for when a chart is nearly on screen. The same change mends the win-chance dial inside
+  a game's report, which had never been drawn.
+- A test counts what every page downloads, draws, reads again and moves, and fails when one gets clearly heavier.
+
+**When nothing answers, every page says so.** With the site out of reach, sixteen pages read like a quiet night ("No games live", "Nothing
+clears the bar right now"). Each now says what it could not load, with "Retry" and a way to the Status page. "Retry" asks for the page you are
+on, never waits for an ask that is already stuck, a server's error is called one, and a dropped answer is asked for again after 20 seconds. A
+failed refresh no longer takes the Pick of the Day off the screen. On the Live tab a dropped answer never turns a score back (60-58 had become
+the 50-44 its board was built with), and after a minute the tab says which league's scores it cannot reach and from when the ones on it are. The
+Streak page still doesn't say it: its file is another task's.
+
+**Back** goes back after a link with a question mark in it (every link in our own posts), to a game or a pick of another league in that league,
+from Fantasy, UFC, Crypto or My Bets to the page they were opened from, and closes an open sheet first.
+
+**Found on the way**
+- The Record's lists of recent picks and parlays held only NFL ones during the football season. They go by the day the game was played now.
+- The Weather page opened from its own link said "No conditions to report" until the reader left it and came back.
+- Every "Updated" was one to three hours out for a reader outside the Eastern time zone, and twenty places printed the time as the machine
+  writes it. Each reads "Updated Dec 29, 7:36 AM EST" now, in the reader's own zone.
+- The Status page called the sims "stuck, needs fixing" after 45 minutes of work. A round may take 70 before anything is wrong.
+- On an iPad held upright the site's name ran under the "Ask Qellys" button. In the light look the small gold words can be read.
+- Most Likely's new order is called "Best of each kind".
+
+**The owner's list of accounts says who each one is:** username, email or phone number, with a tick on every row, so one, several or all can be
+chosen and acted on. The Privacy Policy (§2.14) says so in the words the owner approved on 29 December; its date is today's.
+- Two files held by codex/social-login were changed for this and for hockey, on the owner's word: web/privacy.html (§2.14 and the two lines
+  that name it) and one sentence in web/js/account.js. That task's own paragraph for §2.1 does not overlap.
+
+**Would the safer parlays have made money?** `python3 -m engine.saferpast nfl` looks up what FanDuel and DraftKings charged for the easier
+numbers at the minute each of our parlays went up, and sets the safer version beside the parlay it stands under. The safer ones landed 51 times
+in 100 where ours landed 36, but their prices in that replay were worked out, not real. It spends odds credits (about 1,750 of the month's
+100,000 for the NFL), so it is run by hand: it says the number and asks first.
+
+- Not in the owner's hands yet: 30 more files are on the list that is sent without its comments. It starts when the web server's settings are
+  next installed (docs/RUN_NEXT.md step 01k).
+- **For the owner to run:** the list in docs/WHEN_YOU_ARE_HOME.md is up to date ("Your list, 29 December 2026"). New on it: step 01o, the
+  look-up above. Step 01k is still the one that helps most.
 
 ### 2026-12-29, 19:25 UTC · The main chat · what our parlays leave off, and why; the whole site's look, its ways around and its safety; the college playoff's right nights
 
