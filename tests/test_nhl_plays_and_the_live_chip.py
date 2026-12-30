@@ -128,6 +128,18 @@ def test_the_page_words_hockey_in_periods_and_goals():
     assert json.loads(heads) == ["P2", "P1"], heads
 
 
+def test_hockeys_shots_on_goal_are_the_column_that_counts_them():
+    """ESPN's hockey box has two: "S", the shots on goal, and a "SOG" that was 0 for every one of the 236 skaters recorded on 30 December 2026.
+    The page asks for SOG by name, so each man's line on a finished game read "1 G, 1 A, 0 SOG", and the leaders had no row for shots."""
+    box = {"boxscore": {"players": [{"team": {"id": EDM, "abbreviation": "EDM"}, "statistics": [
+        {"name": "forwards", "labels": ["G", "A", "S", "SM", "SOG"],
+         "athletes": [{"athlete": {"id": "97", "displayName": "Connor McDavid"}, "stats": ["1", "1", "6", "2", "0"]}]}]}]}}
+    g = E.summary_box(box, "nhl")[0]["groups"][0]
+    assert g["labels"].count("SOG") == 1 and g["rows"][0]["stats"][g["labels"].index("SOG")] == "6", g
+    assert len(g["labels"]) == len(g["rows"][0]["stats"]) == 5
+    assert E.summary_box(box, "nfl")[0]["groups"][0]["labels"] == ["G", "A", "S", "SM", "SOG"], "nobody else's table is touched"
+
+
 def test_the_nhl_chip_switches_the_league_and_its_bets():
     app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
     i = app.index('host.querySelectorAll(".lb-chip[data-chip]").forEach')

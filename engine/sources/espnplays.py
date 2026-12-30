@@ -571,6 +571,11 @@ def summary_box(payload: dict, league: str = "nfl") -> list[dict]:
             if not isinstance(grp, dict):
                 continue
             labels = [_clean_stat(x) for x in (grp.get("labels") or grp.get("names") or [])]
+            # HOCKEY'S SHOTS ON GOAL ARE THE COLUMN "S" (30 December 2026). The one ESPN calls "SOG" was 0 for all 236 skaters of the
+            # seven games recorded that night while "S" held 290 shots, the league's own count in every one of the 195 rows with a
+            # line in both: each player on a finished game's page read "0 SOG".
+            if league in HOCKEY and "S" in labels:
+                labels = [{"S": "SOG", "SOG": "SHOOTOUT"}.get(x, x) for x in labels]
             rows: list[dict] = []
             for ath in grp.get("athletes") or []:
                 if not isinstance(ath, dict):
