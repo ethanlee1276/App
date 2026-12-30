@@ -24,9 +24,13 @@ survives any monotone miscalibration. rush_yds ranks at 0.76 while being
 unbettable — the two abilities are separate and this measures only the
 one the board uses.
 
-Weekly from the maintenance pass, plus a bootstrap on a box whose store
-is empty — the same "fit it now, not on Wednesday" precedent the CFB
+Weekly in a process of its own (`weekly`; engine/maintenance.SCOUTS starts
+it once Wednesday's deep refit has ended), plus a bootstrap on a box whose
+store is empty — the same "fit it now, not on Wednesday" precedent the CFB
 touchdown backfill set. Standard library only.
+
+    python3 -m engine.rankfit                # the weekly run
+    python3 -m engine.rankfit measure nhl    # one league, now
 """
 
 from __future__ import annotations
@@ -142,6 +146,16 @@ def _save(store: dict, path: Path | str = STORE) -> None:
     os.replace(tmp, path)
 
 
+def put(measured: dict, retired=(), path: Path | str = STORE) -> None:
+    """Write these markets into the store as it stands NOW, and take ``retired`` out of it. A league's walk takes
+    minutes and the weekly run is its own process, so what somebody else measured meanwhile must survive the write."""
+    store = load(path)
+    store.update(measured)
+    for key in retired:
+        store.pop(key, None)
+    _save(store, path)
+
+
 def rank_auc(sport: str, market: str, store: dict | None = None):
     """The measured AUC for this market on THIS box, or None."""
     got = (store if store is not None else load()).get(f"{sport}:{market}")
@@ -234,7 +248,8 @@ def measure(conn, sport: str, markets=None, log=print,
 
     lines: list[str] = []
     store = load(path)
-    changed = False
+    measured: dict = {}
+    retired: list = []
     _nhl_players = None          # every NHL game, read once for all markets
     for market in markets or MARKETS.get(sport, ()):
         key = f"{sport}:{market}"
@@ -271,8 +286,7 @@ def measure(conn, sport: str, markets=None, log=print,
             continue
         if len(pairs) < MIN_PAIRS:
             if key in store:
-                del store[key]
-                changed = True
+                retired.append(key)
                 lines.append(f"rank fit {key}: only {len(pairs):,} pairs — "
                              f"measurement RETIRED (needs {MIN_PAIRS:,})")
             else:
@@ -283,16 +297,103 @@ def measure(conn, sport: str, markets=None, log=print,
         if got is None:
             lines.append(f"rank fit {key}: one-sided outcomes — no AUC")
             continue
-        store[key] = {"auc": round(got, 4), "n": len(pairs),
-                      "fitted_at": _dt.date.today().isoformat()}
-        changed = True
+        measured[key] = {"auc": round(got, 4), "n": len(pairs),
+                         "fitted_at": _dt.date.today().isoformat()}
         from .likely import MIN_RANK_AUC
         word = ("on the board" if got >= MIN_RANK_AUC
                 else f"UNDER the {MIN_RANK_AUC} floor — stays off the board")
         lines.append(f"rank fit {key}: AUC {got:.4f} on {len(pairs):,} "
                      f"pairs — {word}")
-    if changed:
-        _save(store, path)
+    if measured or retired:
+        put(measured, retired, path)
     for ln in lines:
         log(f"  {ln}")
     return lines
+
+
+#: WEDNESDAY'S RUN HAS A PROCESS OF ITS OWN (30 December 2026). It was a step of the daily upkeep, inside the web
+#: server and beside the deep refit whose fits it should be measuring. The attempt is marked before the work, so an app
+#: restarted in the middle of it measured nothing more that week: on 30 December the refit had begun at 1:11 AM, the
+#: walks were going at 1:15 and the morning's update restarted the app at 1:50. Now the updater waits for it, as it does
+#: for the other weekly jobs.
+LEAGUES = ("mlb", "wnba", "nba", "cfb", "nhl", "cbb")
+#: The leagues whose game lines are ranked too (engine/gamerank).
+GAME_LEAGUES = ("mlb", "nfl", "cfb")
+
+
+def turns(store: dict) -> list[str]:
+    """LEAGUES, the one whose measurement is oldest first. A weekly job is cut off after an hour
+    (maintenance.WEEKLY_JOB_TIMEOUT_S) and each league is saved as it is measured, so whatever one Wednesday did not
+    reach stands first on the next."""
+    def oldest(sport):
+        days = [str(e.get("fitted_at") or "") for k, e in store.items()
+                if k.startswith(f"{sport}:") and isinstance(e, dict) and e.get("kind") != "game"]
+        return min(days) if days else ""
+    return sorted(LEAGUES, key=oldest)
+
+
+def weekly(conn, log=print, path: Path | str = STORE) -> list[str]:
+    """Every league's markets, then the game lines, then the ballpark comparison, which writes nothing and so goes
+    last. One league's failure is one league's: until 2026-09-15 a walk that raised skipped every league after it and
+    the game lines, and the MLB moneyline's shelf hangs on those."""
+    lost: list[str] = []
+    for sport in turns(load(path)):
+        try:
+            measure(conn, sport, log=log, path=path)
+        except Exception as exc:                          # noqa: BLE001
+            lost.append(sport)
+            log(f"  ⚠️  rank fit {sport} skipped: {exc}")
+    from .gamerank import measure_and_store
+    for sport in GAME_LEAGUES:
+        try:
+            measure_and_store(conn, sport, log=log, path=path)
+        except Exception as exc:                          # noqa: BLE001
+            lost.append(f"{sport} game lines")
+            log(f"  ⚠️  game rank {sport} skipped: {exc}")
+    # THE PARK A/B, ANSWERED WHERE THE LOGS ARE. The standing finding (2026-08-31): the walk replays history in a
+    # neutral stadium, so the venue layer the MLB handicapping script wired in is invisible to the store's AUCs.
+    # Adopting it is a decision for whoever reads the two numbers.
+    try:
+        context_report(conn, "mlb", log=log)
+    except Exception as exc:                              # noqa: BLE001
+        log(f"  ⚠️  park A/B report skipped: {exc}")
+    return lost
+
+
+def last_word(store: dict, lost=(), day: str | None = None) -> str:
+    """The run's last line, which the heartbeat and the owner's desk show: what was measured, and what is under the bar."""
+    from .likely import MIN_RANK_AUC
+    day = day or _dt.date.today().isoformat()
+    today = {k: e for k, e in store.items() if isinstance(e, dict) and e.get("fitted_at") == day}
+    under = sorted(k.replace(":", " ") for k, e in today.items() if float(e.get("auc") or 0) < MIN_RANK_AUC)
+    said = f"ranks: {len(today)} markets measured"
+    if lost:
+        said += f"; not measured: {', '.join(lost)}"
+    return said + f"; under {MIN_RANK_AUC:g}: " + (", ".join(under) or "none")
+
+
+def main(argv=None) -> int:
+    import sys
+    asked = list(sys.argv[1:] if argv is None else argv)
+    if asked[:1] == ["measure"]:
+        asked = asked[1:] or ["?"]
+    if any(a not in MARKETS for a in asked):
+        print(f"python3 -m engine.rankfit [measure LEAGUE …], the leagues: {', '.join(sorted(MARKETS))}")
+        return 2
+    from . import db
+    conn = db.connect()
+    lost: list[str] = []
+    try:
+        if asked:
+            for sport in asked:
+                measure(conn, sport)
+        else:
+            lost = weekly(conn)
+    finally:
+        conn.close()
+    print(last_word(load(), lost))
+    return 1 if lost else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -2780,10 +2780,11 @@ def _read_pid_file(module: str) -> dict | None:
 #: THE SMALL WEEKLY MEASUREMENTS TAKE TURNS, BEHIND THE REFIT (30 December 2026). They start with the deep refit on
 #: Wednesday, and all nine started within six seconds on the box's one CPU: on 23 December the eight ran 1 to 29 minutes
 #: beside it, inside the fifty it stops itself after, and on the 29th that round still owed college football, the NBA and
-#: the NFL's props; on the 30th the load read 12. Now one that would start beside the refit, the Lab or another of the
-#: eight waits in WAITING_NAME, and `launch_waiting` starts the first in line, each cycle, once none of those runs.
+#: the NFL's props; on the 30th the load read 12. Now one that would start beside the refit, the Lab or another of them
+#: waits in WAITING_NAME, and `launch_waiting` starts the first in line, each cycle, once none of those runs. The ranks
+#: (engine/rankfit), until then a step inside the web server, stand last.
 SCOUTS = ("engine.scouthist", "engine.posspread", "engine.cfb.lineup", "engine.basefit", "engine.qblean",
-          "engine.chemfit", "engine.nhlattempts", "engine.nhlmatchups")
+          "engine.chemfit", "engine.nhlattempts", "engine.nhlmatchups", "engine.rankfit")
 WAITING_NAME = "weekly_waiting.json"
 
 
@@ -2813,7 +2814,7 @@ def _runs(module: str) -> bool:
 
 
 def _ahead_of(module: str) -> str:
-    """What one of SCOUTS waits for now: a heavy job (HEAVY_WEEKLY) or another of the eight, or ""."""
+    """What one of SCOUTS waits for now: a heavy job (HEAVY_WEEKLY) or another of them, or ""."""
     return heavy_running() or next((m for m in SCOUTS if m != module and _runs(m)), "")
 
 
@@ -3118,7 +3119,7 @@ def _run_board_learning(lconn, hconn, log) -> list[str]:
 def _run_deep_refit(log) -> list[str]:
     """The Wednesday deep fitters, out of process and detached.
     Injectable for tests, which must never spawn the real fitters.
-    The refit starts now; the eight beside it take turns behind it (SCOUTS).
+    The refit starts now; the nine beside it take turns behind it (SCOUTS).
 
     engine.qblean rides along too (step ABZ, 2026-11-22): each quarterback's career split between wide
     receivers, tight ends and backs, which a quarterback change on the next NFL build reads.
@@ -3143,7 +3144,10 @@ def _run_deep_refit(log) -> list[str]:
             # reads only once it says adopted.
             + _spawn_module("engine.nhlattempts", log)
             # Hockey's line matchups off the kept shift charts (engine/nhlmatchups): measured, nothing changed by it.
-            + _spawn_module("engine.nhlmatchups", log))
+            + _spawn_module("engine.nhlmatchups", log)
+            # How well each market's chances sort its players (engine/rankfit), which opens and shuts the Most Likely
+            # shelves: last, on the dial and the memory the refit just wrote.
+            + _spawn_module("engine.rankfit", log))
 
 
 def _continue_deep_refit(log) -> list[str]:
@@ -4559,65 +4563,8 @@ def _run_chores(state: dict, state_path: Path, today: _dt.date, harvest: bool, l
                 _vc.close()
         except Exception as exc:  # noqa: BLE001
             log(f"  ⚠️  devig band check skipped: {exc}")
-        # The ranking fitter behind every likelihood board that is not
-        # running on a hand-measured constant: measures each market's
-        # walk-forward AUC on this box's own logs and stores what the
-        # sample supports. likely.rank_auc reads the store, so an MLB
-        # shelf turns on HERE, where the logs are — the dev box has no
-        # MLB logs at all and can never claim one.
-        #
-        # CFB joined the list on 2026-09-03. Its four yardage markets
-        # walk the SHARED football chain and are measured on COLLEGE
-        # logs, which is the whole discipline: the touchdown board once
-        # wore the NFL's 0.721 because nobody had measured college, and
-        # a yardage board shipped on the NFL's 0.761 would be the same
-        # mistake with a different number.
-        try:
-            from . import db as _rkdb
-            from .rankfit import context_report as _rank_ctx
-            from .rankfit import measure as _rank_measure
-            _rkc = _rkdb.connect()
-            try:
-                # ONE SPORT'S FAILURE IS ONE SPORT'S. Until 2026-09-15
-                # the four measurements, the park report and the game
-                # markets below shared one try: a walk that raised for
-                # any sport skipped every sport after it AND the game
-                # markets, and the log said "rank fit skipped" once. The
-                # MLB moneyline shelf depends on the last thing in this
-                # block running, so it has to run whatever came before.
-                for _sp in ("mlb", "wnba", "nba", "cfb", "nhl", "cbb"):
-                    try:
-                        _rank_measure(_rkc, _sp, log=log)
-                    except Exception as _rexc:  # noqa: BLE001
-                        log(f"  ⚠️  rank fit {_sp} skipped: {_rexc}")
-                # THE PARK A/B, ANSWERED WHERE THE LOGS ARE. The standing
-                # finding (2026-08-31): the walk replays history in a
-                # NEUTRAL stadium, so the venue layer the MLB handicapping
-                # script wired in is invisible to the store's AUCs. The
-                # one-liner that measures it was never pasted on the
-                # droplet, so the question sat unanswered — now the weekly
-                # log answers it by itself. It still WRITES NOTHING:
-                # adoption is a decision for whoever reads the deltas.
-                try:
-                    _rank_ctx(_rkc, "mlb", log=log)
-                except Exception as _cexc:  # noqa: BLE001
-                    log(f"  ⚠️  park A/B report skipped: {_cexc}")
-                # GAME MARKETS, the same discipline. engine.gamerank
-                # replays each league's stored closes and writes the
-                # moneyline / spread / total ranking into the same
-                # store, so an MLB moneyline can earn its shelf on the
-                # one box that holds the MLB games (Ethan, 2026-09-02:
-                # "we have no money lines or spreads or totals").
-                from .gamerank import measure_and_store as _game_rank
-                for _sp in ("mlb", "nfl", "cfb"):
-                    try:
-                        _game_rank(_rkc, _sp, log=log)
-                    except Exception as _gexc:  # noqa: BLE001
-                        log(f"  ⚠️  game rank {_sp} skipped: {_gexc}")
-            finally:
-                _rkc.close()
-        except Exception as exc:  # noqa: BLE001
-            log(f"  ⚠️  rank fit skipped: {exc}")
+        # The ranking fitter behind every likelihood board, and the game lines' own, are measured by a process of
+        # their own once the refit has ended (`_run_deep_refit`, engine/rankfit.weekly).
         # WHEN we bet, graded against the close — the cut that turns
         # "bet early" from folklore into this book's own instruction.
         try:

@@ -876,27 +876,26 @@ def measure_and_store(conn, sport: str, log=print, path=None) -> list[str]:
     baseline, no closes) leaves the store alone — a transient failure
     must not erase a number somebody measured.
     """
-    from .rankfit import STORE, _save, load
+    from .rankfit import STORE, load, put
     path = path or STORE
     store = load(path)
-    changed = False
+    measured: dict = {}
+    retired: list = []
     out = []
     for r in measure(conn, sport):
         key = f"{sport}:{r.market}"
         if r.auc is None:
             if key in store and r.games_seen and (store[key].get("kind") == "game"):
-                del store[key]
-                changed = True
+                retired.append(key)
                 out.append(f"game rank {key}: {r.note} — measurement RETIRED")
             else:
                 out.append(f"game rank {key}: {r.note}")
             continue
-        store[key] = {"auc": round(r.auc, 4), "n": len(r.pairs), "kind": "game",
-                      "fitted_at": _dt.date.today().isoformat()}
-        changed = True
+        measured[key] = {"auc": round(r.auc, 4), "n": len(r.pairs), "kind": "game",
+                         "fitted_at": _dt.date.today().isoformat()}
         out.append(lines([r])[0])
-    if changed:
-        _save(store, path)
+    if measured or retired:
+        put(measured, retired, path)
     for ln in out:
         log(f"  {ln}")
     return out

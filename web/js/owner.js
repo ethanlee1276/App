@@ -1070,7 +1070,9 @@ function odHealthHTML(h) {
    public heartbeat said in a line of JSON, on the phone in words. */
 const OD_JOBS = { deepfit: "The deep refit", lab: "The Lab’s replay", boardlearn: "Board learning",
   inventionfit: "The inventions’ fit", bugscan: "The bug scan", backupzip: "The weekly zip",
-  lineup: "The lineup check", posspread: "Position spreads", scouthist: "Scout history" };
+  lineup: "The lineup check", posspread: "Position spreads", scouthist: "Scout history",
+  basefit: "An ordinary game, by league", qblean: "Quarterbacks’ favorite targets", chemfit: "Quarterback and catcher pairs",
+  nhlattempts: "Hockey shots off attempts", nhlmatchups: "Hockey line matchups", rankfit: "How well each market sorts" };
 const OD_PIECES = { yardage_mixture: "yardage shapes", td_scale: "touchdown scale", touchdowns: "touchdowns",
   cfb_touchdowns: "college touchdowns", nfl_props: "NFL book-line props", ladder: "the grade ladder",
   nba_rules: "NBA rotation rules", nba_vacancy: "NBA minutes left open", nba_rates: "NBA rates", nba_spread: "NBA spread" };

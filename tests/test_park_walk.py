@@ -148,10 +148,9 @@ def test_the_weekly_maintenance_answers_the_ab_by_itself():
     droplet, so the park question sat unanswered for a day. The weekly
     pass now prints it beside the rank fits — measured where the logs
     are, with nobody needing to remember a command."""
-    src = open(os.path.join(ROOT, "engine", "maintenance.py"),
+    src = open(os.path.join(ROOT, "engine", "rankfit.py"),
                encoding="utf-8").read()
-    assert "context_report as _rank_ctx" in src
-    assert '_rank_ctx(_rkc, "mlb", log=log)' in src
+    assert 'context_report(conn, "mlb", log=log)' in src[src.index("def weekly("):src.index("def last_word(")]
 
 
 if __name__ == "__main__":

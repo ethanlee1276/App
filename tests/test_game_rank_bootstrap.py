@@ -71,13 +71,24 @@ def test_the_pass_measures_with_the_marker_written_first():
 
 
 def test_one_sports_failed_walk_no_longer_skips_the_game_markets():
-    src = _src()
-    at = src.index('for _sp in ("mlb", "wnba", "nba", "cfb", "nhl", "cbb"):')
-    block = src[at:src.index("_rkc.close()", at)]
-    assert "try:\n                        _rank_measure(_rkc, _sp, log=log)" in block
-    assert 'log(f"  ⚠️  rank fit {_sp} skipped: {_rexc}")' in block
-    assert "try:\n                    _rank_ctx(_rkc, \"mlb\", log=log)" in block
-    assert block.index("_rank_ctx(") < block.index("_game_rank(_rkc, _sp, log=log)")
+    """The walks are the weekly job's own since 30 December 2026 (engine/rankfit.weekly): with every league's walk and the
+    park comparison failing, each league's game markets are still measured."""
+    from engine import gamerank, rankfit
+    kept = (rankfit.measure, rankfit.context_report, gamerank.measure_and_store, rankfit.load)
+    games, said = [], []
+
+    def broken(*a, **k):
+        raise RuntimeError("no such column")
+
+    rankfit.measure = rankfit.context_report = broken
+    rankfit.load = lambda *a: {}
+    gamerank.measure_and_store = lambda conn, sport, log=None, path=None: games.append(sport)
+    try:
+        lost = rankfit.weekly(None, log=said.append)
+    finally:
+        rankfit.measure, rankfit.context_report, gamerank.measure_and_store, rankfit.load = kept
+    assert games == ["mlb", "nfl", "cfb"], games
+    assert lost == list(rankfit.LEAGUES) and sum("rank fit" in s and "skipped: no such column" in s for s in said) == 6
 
 
 if __name__ == "__main__":

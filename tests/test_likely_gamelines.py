@@ -734,9 +734,12 @@ def test_every_build_hands_its_game_cards_to_the_board():
 
 def test_the_weekly_pass_measures_game_markets_where_the_history_is():
     """An MLB moneyline can only earn its shelf on the droplet."""
-    src = _src("engine", "maintenance.py")
-    assert "from .gamerank import measure_and_store as _game_rank" in src
-    assert '_game_rank(_rkc, _sp, log=log)' in src
+    src = _src("engine", "rankfit.py")
+    body = src[src.index("def weekly("):src.index("def last_word(")]
+    assert "from .gamerank import measure_and_store" in body
+    assert "for sport in GAME_LEAGUES:" in body and "measure_and_store(conn, sport, log=log, path=path)" in body
+    from engine import rankfit
+    assert rankfit.GAME_LEAGUES == ("mlb", "nfl", "cfb")
 
 
 def test_the_store_writer_keeps_and_retires_honestly(monkeypatch=None):

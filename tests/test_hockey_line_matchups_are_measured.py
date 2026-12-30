@@ -89,7 +89,7 @@ def test_no_chart_kept_says_so_and_the_week_runs_it():
     doc = NM.measure(conn, cache_dir=d)
     assert doc["games"] == 0 and "no kept chart" in NM.verdict(doc)
     mt = (ROOT / "engine" / "maintenance.py").read_text(encoding="utf-8")
-    assert '+ _spawn_module("engine.nhlmatchups", log))' in mt
+    assert '+ _spawn_module("engine.nhlmatchups", log)' in mt
 
 
 if __name__ == "__main__":

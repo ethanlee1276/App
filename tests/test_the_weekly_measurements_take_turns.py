@@ -1,9 +1,10 @@
-"""The eight small weekly measurements take turns behind the deep refit (30 December 2026).
+"""The small weekly measurements take turns behind the deep refit (30 December 2026).
 
 On Wednesday the chores start the deep refit and eight measurements with it. The box has one processor, and all nine
 started within six seconds: on 23 December the eight ran 1 to 29 minutes beside the refit, inside the fifty it stops itself
 after, and six days later that round still owed college football, the NBA and the NFL's props. On the 30th the load read 12.
 Now each waits until neither the refit, the Lab nor another of them runs (engine/maintenance.SCOUTS, `launch_waiting`).
+The ranks (engine/rankfit), which were a step inside the web server until that day, are the ninth, and last.
 
 CONTROL: with the launcher as it was, all nine start at once and the first test fails.
 """
@@ -75,8 +76,8 @@ def test_on_wednesday_only_the_refit_starts():
     with _Box() as b:
         out = M._run_deep_refit(b.log)
         assert b.names() == ["engine.deepfit"], b.names()
-        assert b.line() == list(M.SCOUTS), "and the eight stand in line, in the order they were asked for"
-        assert sum("waits its turn behind engine.deepfit" in x for x in out) == 8, out
+        assert b.line() == list(M.SCOUTS), "and the others stand in line, in the order they were asked for"
+        assert sum("waits its turn behind engine.deepfit" in x for x in out) == len(M.SCOUTS) == 9, out
         M._run_deep_refit(b.log)
         assert b.names() == ["engine.deepfit"] and b.line() == list(M.SCOUTS), "asked twice, one place each"
 
@@ -92,7 +93,7 @@ def test_they_start_one_after_another_once_the_refit_is_over():
             M.launch_waiting(b.log)
             assert len(b.started) == i + 2, f"another started beside {m}"
             b.end(m)
-        assert b.line() == [] and M.launch_waiting(b.log) == [] and len(b.started) == 9, "each once"
+        assert b.line() == [] and M.launch_waiting(b.log) == [] and len(b.started) == 1 + len(M.SCOUTS), "each once"
 
 
 def test_none_starts_into_a_restart_and_the_lab_goes_first():

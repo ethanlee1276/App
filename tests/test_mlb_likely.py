@@ -228,7 +228,8 @@ def test_the_weekly_pass_measures_and_an_empty_store_bootstraps():
     with open(os.path.join(ROOT, "engine", "maintenance.py"),
               encoding="utf-8") as f:
         src = f.read()
-    assert "_rank_measure(_rkc, _sp, log=log)" in src
+    # In a process of its own since 30 December 2026 (tests/test_the_ranks_are_measured_in_a_process_of_their_own.py).
+    assert '_spawn_module("engine.rankfit", log)' in src and "mlb" in rankfit.LEAGUES
     assert "measuring now, not Wednesday" in src
 
 
