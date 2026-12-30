@@ -30,6 +30,7 @@ from pathlib import Path
 
 from engine import alerts as AL
 from engine import pushmine as PM
+from engine.playmoments import play_of_the_game
 
 TOPIC = "finals"
 #: A final written longer ago than this is not told (see above).
@@ -135,8 +136,8 @@ def message(doc: dict) -> tuple | None:
     home, away = str(doc.get("home") or ""), str(doc.get("away") or "")
     title = f"Final: {away} {_fmt(a)}–{_fmt(h)} {home}"
     parts = []
-    pog = max(_rows(doc), key=lambda r: _n(r.get("rating")), default=None)
-    if pog is not None and _n(pog.get("rating")) > 0:
+    pog = play_of_the_game(_rows(doc))
+    if pog is not None:
         _t, said = PM.clutch_line(doc, dict(pog, rating=None))
         parts.append(f"Play of the game: {said.rstrip('.')} ({_n(pog.get('rating')):.1f}).")
     top = best_line(doc)

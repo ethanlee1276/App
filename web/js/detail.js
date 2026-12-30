@@ -3749,7 +3749,9 @@ function recapFacts(d, league) {
   const a = Number(lv.away_score), h = Number(lv.home_score);
   if (!Number.isFinite(a) || !Number.isFinite(h)) return null;
   const won = h > a ? d.home : a > h ? d.away : "";
-  const pog = rows.reduce((b, r) => ((Number(r.rating) || 0) > (Number((b || {}).rating) || 0) ? r : b), null);
+  // Among the plays whose swing was measured, and one that moved the game (engine/playmoments.play_of_the_game, POG_MIN).
+  const swung = rows.filter((r) => typeof r.wpa === "number");
+  const pog = (swung.length ? swung : rows).reduce((b, r) => ((Number(r.rating) || 0) > (Number((b || {}).rating) || 0) ? r : b), null);
   let changes = 0, lead = 0, big = { n: 0, side: "" }, low = 101;
   rows.forEach((r) => {
     const x = Number(r.away_score), y = Number(r.home_score);
@@ -3761,7 +3763,7 @@ function recapFacts(d, league) {
     }
     if (typeof r.wp === "number" && won) low = Math.min(low, won === d.home ? r.wp : 100 - r.wp);
   });
-  return { a, h, won, pog: pog && Number(pog.rating) > 0 ? pog : null, changes, big,
+  return { a, h, won, pog: pog && Number(pog.rating) >= 2 ? pog : null, changes, big,
            comeback: won && low < 30 ? Math.max(1, Math.round(low)) : 0, top: recapTop(d, league) };
 }
 function pbpRecapHTML(d, league) {
