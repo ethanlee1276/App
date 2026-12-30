@@ -6698,7 +6698,8 @@ function renderLivePicks() {
     host.innerHTML = memberLockHTML("Our picks on these games, live",
       // The Pick of the Day itself is free (2026-10-30); what this locks is
       // the tracking — its live chance among the rest.
-      "Members see every Edge and Most Likely pick and every game report’s picks on the games above, tracked play by play to the final with the live chance each one cashes — the Pick of the Day’s too. The Pick of the Day itself is free, on Home.");
+      "Members see every Edge and Most Likely pick and every game report’s picks on the games above, tracked play by play to the final with the live chance each one cashes — the Pick of the Day’s too. ",
+      `<a href="#potd">The Pick of the Day itself is free.</a>`);
     return;
   }
   buzzOnSettle([...(((state.data || {}).live_picks) || []),
@@ -23354,10 +23355,10 @@ const isWalled = () => document.body.classList.contains("walled");
 
 /* What a locked section says in place of what it holds: what is behind it,
    in a sentence, and the way to it. Never a number from behind it. */
-function memberLockHTML(title, body) {
+function memberLockHTML(title, body, more = "") {
   return `<div class="card member-lock">
     <div class="member-lock-ic" aria-hidden="true">${icon("lock", 18)}</div>
-    <div class="member-lock-copy"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}</p></div>
+    <div class="member-lock-copy"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}${more}</p></div>
     <a class="btn primary member-lock-go" href="#paywall" data-view="paywall">See the plans</a></div>`;
 }
 
