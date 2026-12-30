@@ -442,6 +442,23 @@ def test_hockey_lists_its_goals():
     assert "David Pastrnak" in got
 
 
+def test_a_goal_is_listed_when_its_own_shot_came_first_with_the_new_score():
+    """Nashville at Tampa Bay, 30 December 2026: ESPN sent Filip Forsberg's shot and his goal at the same second, both with 4 to 4 on them, and
+    the goal that tied the game with two seconds left was not among the page's scoring plays (1 of the 40 goals recorded that night)."""
+    row = lambda event, a, h, clock, who, per=3: {"kind": "hockey", "event": event, "away_score": a, "home_score": h, "period": per,  # noqa: E731
+                                                  "clock": clock, "scoring": event == "Goal", "team": "NSH", "player": who, "players": [who]}
+    d = {"league": "nhl", "event_id": "7", "home": "TBL", "away": "NSH", "live": {"state": "final", "home_score": 4, "away_score": 5},
+         "plays": [row("Goal", 3, 4, "17:00", "Steven Stamkos"), row("Hit", 3, 4, "18:40", "Brady Skjei"), row("Shot", 4, 4, "19:58", "Filip Forsberg"),
+                   row("Goal", 4, 4, "19:58", "Filip Forsberg"), row("Faceoff", 4, 4, "19:58", "Ryan O'Reilly"),
+                   {**row("Goal", None, None, "0:00", "Filip Forsberg", 5), "scoring": False}]}
+    got = _gct()._node(f"return QBGamecast.scoring({json.dumps(d)}, 'nhl');")
+    if got is None:
+        print("      (skipped: no node)")
+        return
+    assert got.count('class="gc-sc"') == 2 and "Filip Forsberg" in got and "19:58" in got, got
+    assert "Overtime" not in got, "and a try of the shootout is no overtime goal (espnplays.hoops_plays)"
+
+
 def test_the_scoring_card_has_its_own_styles_on_tokens():
     css = READ("web", "css", "gamecast.css")
     i = css.index(".gc-sc-q {")
