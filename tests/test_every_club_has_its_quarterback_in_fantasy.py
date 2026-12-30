@@ -45,7 +45,9 @@ def test_the_third_man_who_starts_now_is_on_the_page():
     assert row["ppr"] == row["expected"] == 13.16, "no start of his: what fill-ins usually score"
     assert row["game"] == {"date": "2027-01-03", "kickoff": "13:00", "home": "ATL", "away": "NO"}
     assert row["range"][0] < row["ppr"] < row["range"][1], "the page's own range for a quarterback"
-    assert "First on the depth chart" in row["reasons"][0]["why"]
+    # Penix is above him on the chart, on injured reserve: he is not "first on the depth chart".
+    why = row["reasons"][0]["why"]
+    assert why.startswith("Expected to start this week. ") and "First on the depth chart" not in why, why
 
 
 def test_his_own_starts_pull_the_number():
