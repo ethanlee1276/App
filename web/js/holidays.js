@@ -54,13 +54,15 @@
     ["thanks", (y) => nth(y, 11, 4, 4), 2, 1], ["july4", on(7, 4), 1, 0], ["halloween", on(10, 31), 4, 0],
     ["easter", easter, 2, 0], ["love", on(2, 14), 2, 0], ["patrick", on(3, 17), 1, 0],
     ["lunar", moon("lunar"), 1, 2], ["mlk", (y) => nth(y, 1, 1, 3), 0, 0], ["presidents", (y) => nth(y, 2, 1, 3), 0, 0],
-    ["mardi", (y) => plus(y, easter(y), -47), 1, 0], ["fools", on(4, 1), 0, 0], ["mother", (y) => nth(y, 5, 0, 2), 1, 0],
+    ["mardi", (y) => plus(y, easter(y), -47), 1, 0], ["mother", (y) => nth(y, 5, 0, 2), 1, 0],
     ["memorial", (y) => nth(y, 5, 1, -1), 0, 0], ["juneteenth", on(6, 19), 0, 0], ["father", (y) => nth(y, 6, 0, 3), 1, 0],
     ["labor", (y) => nth(y, 9, 1, 1), 0, 0], ["columbus", (y) => nth(y, 10, 1, 2), 0, 0], ["veterans", on(11, 11), 0, 0],
-    ["muertos", on(11, 2), 1, 0], ["cinco", on(5, 5), 0, 0], ["earth", on(4, 22), 0, 0],
+    ["muertos", on(11, 2), 1, 0],
     ["hanukkah", moon("hanukkah"), 1, 7], ["kwanzaa", on(12, 26), 0, 6], ["passover", moon("passover"), 1, 1],
     ["rosh", moon("rosh"), 1, 1], ["eid", moon("eid"), 1, 1], ["adha", moon("adha"), 1, 1],
     ["diwali", moon("diwali"), 1, 1], ["holi", moon("holi"), 0, 1],
+    // Last, so that a holy day on the same date leads them (Passover on Earth Day in 2027, Eid al-Adha on 5 May 2028).
+    ["fools", on(4, 1), 0, 0], ["cinco", on(5, 5), 0, 0], ["earth", on(4, 22), 0, 0],
   ];
   const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   /* The looks of a day, first the one that leads: [{key, day}], day 0 its own day, -1 its eve, 1 the day after. */
