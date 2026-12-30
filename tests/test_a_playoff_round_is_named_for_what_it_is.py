@@ -101,6 +101,21 @@ def test_a_series_counts_its_rounds_from_the_first():
         "Play-In", "First Round", "Conference Semifinals"]
 
 
+def test_the_wnbas_three_rounds_are_its_playoffs_only():
+    """30 December 2026, live: the 2026 final bracket had eight rounds, "First Round" with seven pairs to "Round 8", for a
+    league that plays three. Its season ran to 24 September, two weeks past the first playoff day kept for any year."""
+    season = [("2026-09-17", "ATL", "CON"), ("2026-09-18", "NYL", "MIN"), ("2026-09-19", "GSV", "SEA"), ("2026-09-21", "ATL", "NYL"),
+              ("2026-09-22", "GSV", "POR"), ("2026-09-24", "WAS", "CHI"), ("2026-09-24", "IND", "MIN")]
+    series = [("2026-09-27", "ATL", "WAS", 2), ("2026-09-27", "GSV", "DAL", 3), ("2026-09-27", "LVA", "IND", 3), ("2026-09-27", "NYL", "MIN", 2),
+              ("2026-10-04", "GSV", "LVA", 3), ("2026-10-04", "ATL", "NYL", 3), ("2026-10-17", "GSV", "ATL", 7)]
+    played = [(d, h, a, 80, 70) for d, h, a in season]
+    for first, h, a, n in series:
+        played += [(f"{first[:8]}{int(first[8:]) + 2 * i:02d}", h, a, 80, 70) for i in range(n) if int(first[8:]) + 2 * i <= 31]
+    got = _said(playoffs.bracket(_games("wnba", played), "wnba", 2026, "2026-12-30"))
+    assert got == [("First Round", ["ATL-WAS", "DAL-GSV", "IND-LVA", "MIN-NYL"]), ("Semifinals", ["ATL-NYL", "GSV-LVA"]),
+                   ("WNBA Finals", ["ATL-GSV"])], got
+
+
 def test_a_one_game_round_shows_its_final_score_and_a_series_its_games():
     """Every NFL playoff game and every bowl on the page read "1" and "0" (seen on the live college page, 30 December 2026)."""
     at = lambda b, name: next(r for r in b["rounds"] if r["name"] == name)["matchups"]                       # noqa: E731
