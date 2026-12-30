@@ -43,7 +43,7 @@ ROWS = {"nfl": 30_000, "cfb": 20_000, "nba": 25_000, "mlb": 40_000, "wnba": 9_00
 def test_a_league_rests_out_of_season_and_comes_back_three_weeks_before_it():
     assert oddsplan.resting("mlb", NOV7) and oddsplan.resting("wnba", NOV7)
     assert not oddsplan.resting("nfl", NOV7) and not oddsplan.resting("nba", NOV7)
-    opening = dt.date(2027, 3, 25)
+    opening = dt.date(2027, 3, 24)
     assert oddsplan.resting("mlb", opening - dt.timedelta(days=22))
     assert not oddsplan.resting("mlb", opening - dt.timedelta(days=21)), "back three weeks before opening day"
     assert not oddsplan.resting("mlb", dt.date(2026, 7, 4))

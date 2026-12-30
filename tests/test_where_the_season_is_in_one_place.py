@@ -45,6 +45,18 @@ def test_the_dates_agree_with_the_other_tables():
         assert oddsplan.season_phase(lg, day) not in (None, "regular"), (lg, what)
 
 
+def test_the_odds_plans_table_turns_on_the_same_days():
+    """30 December 2026: the plan's table kept the NHL's regular season to 16 April, six days into the playoffs, and opened
+    baseball's on 25 March, so Opening Night would have been played under a grey "Season over" button."""
+    day = lambda lg, what, i: dt.date.fromisoformat(_row(lg, what)[i])                  # noqa: E731
+    for lg, what in (("nhl", "last week"), ("nba", "last ten days"), ("nfl", "Week 18")):
+        last = day(lg, what, 1)
+        assert oddsplan.season_phase(lg, last) == "regular", (lg, last)
+        assert oddsplan.season_phase(lg, last + dt.timedelta(days=2)) == "playoffs", (lg, last)
+    opens = day("mlb", "Opening Day", 0)
+    assert oddsplan.season_phase("mlb", opens) == "regular" and oddsplan.season_phase("mlb", opens - dt.timedelta(days=1)) is None
+
+
 def test_the_postseason_starts_the_night_it_starts():
     for lg, first in (("nba", "2027-04-13"), ("cbb", "2027-03-16")):
         before = (dt.date.fromisoformat(first) - dt.timedelta(days=1)).isoformat()

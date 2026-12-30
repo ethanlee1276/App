@@ -606,7 +606,7 @@ SEASON_TYPES = ("R", "F", "D", "L", "W")
 
 
 def season_games(sched: dict) -> dict:
-    """The schedule with the season's own games alone (a row without a letter counts as one). MLB's builds wake on 4 March
+    """The schedule with the season's own games alone (a row without a letter counts as one). MLB's builds wake on 3 March
     2027 (engine/oddsplan.resting), three weeks before Opening Day, and would have put every spring training game on the
     board with a report: nobody plays a full one, and nothing here is priced off one (engine/seasonstage)."""
     return {**(sched or {}), "dates": [

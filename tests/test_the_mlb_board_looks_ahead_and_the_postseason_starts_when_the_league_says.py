@@ -50,12 +50,12 @@ def test_the_next_game_day_skips_blank_days_and_postponed_games():
 
 
 def test_spring_training_is_no_slate_and_opening_day_is():
-    """MLB's builds wake on 4 March 2027, with a spring game on every day of the schedule until Opening Day (24 March):
+    """MLB's builds wake on 3 March 2027, with a spring game on every day of the schedule until Opening Day (24 March):
     each would have been on the board as a real one, with a report. (30 December 2026)"""
     from engine import oddsplan
     from engine.mlb.sources import statslogs as SL
     import datetime as dt
-    assert oddsplan.resting("mlb", dt.date(2027, 3, 3)) and not oddsplan.resting("mlb", dt.date(2027, 3, 4))
+    assert oddsplan.resting("mlb", dt.date(2027, 3, 2)) and not oddsplan.resting("mlb", dt.date(2027, 3, 3))
 
     def game(kind, home, away):
         return {"gamePk": home, **({"gameType": kind} if kind else {}), "gameDate": "2027-03-10T18:05:00Z", "status": {},
