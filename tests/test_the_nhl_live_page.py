@@ -165,7 +165,7 @@ def test_every_event_lands_on_the_ice_turned_so_home_attacks_the_right():
     so = _pbp()
     so["plays"].append(_pl(18, "shot-on-goal", 5, 0, ptype="SO", xCoord=80, yCoord=0, eventOwnerTeamId=HOME_ID,
                            shootingPlayerId=PAST))
-    assert 18 not in {r["id"] for r in R.rink_rows(so)}, "a shootout is not play on the ice"
+    assert not {r["kind"] for r in R.rink_rows(so) if r["id"] == 18} & {"sog", "goal", "miss"}, "a shootout is not play on the ice"
 
 
 def test_a_play_is_its_players_side_and_a_block_names_both():
@@ -285,7 +285,10 @@ def test_a_game_espn_never_served_gets_its_own_file_and_a_dead_feed_writes_nothi
                                fetch_pbp=lambda gid, final=False: (asked.append(final), _pbp(state="OFF"))[1],
                                xg_fn=None, today=DAY)
         assert note == "nhl rink: 1 of 1 game(s)", note
-        assert asked == [True], "a final is fetched under the final's longer cache"
+        assert asked == [False], "the first reading of a final is a fresh one"
+        B.nhl_rink_pass([g], out, fetch_day=lambda d: _score_day((GAME, "NYR", "BOS", "OFF")), fetch_box=lambda gid, final=False: None,
+                        fetch_pbp=lambda gid, final=False: (asked.append(final), _pbp(state="OFF"))[1], xg_fn=None, today=DAY)
+        assert asked == [False, True], "a final already read as one is fetched under the final's longer cache"
         doc = json.loads((out / "pbp" / "nhl_401802123.json").read_text())
         assert (doc["league"], doc["plays"], doc["home_name"], doc["rink"]["state"]) == ("nhl", [], "Bruins", "OFF")
         assert "box" not in doc["rink"]
@@ -298,6 +301,109 @@ def test_a_game_espn_never_served_gets_its_own_file_and_a_dead_feed_writes_nothi
         assert note == "nhl rink: 0 of 1 game(s), 1 unreachable", note
         assert not (two / "pbp" / "nhl_401802123.json").exists()
         assert B.nhl_rink_pass([{"event_id": "1", "live": {"state": "pre"}}], two) == "", "no game on, nothing asked"
+
+
+def _stamp(ago=0):
+    return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _espn(state="post"):
+    """ESPN's summary of a hockey game, as small as the file's writer takes it."""
+    return {"plays": [], "boxscore": {"players": [], "teams": []},
+            "header": {"id": "401802123", "competitions": [{"status": {"type": {"state": state}}}]}}
+
+
+def test_the_rink_stays_on_the_file_while_espns_part_is_written_again():
+    """29 December 2026: ESPN's part went out without the league's, which came 1 to 6 seconds later, or never: Carolina's
+    7-4 win in Pittsburgh was filed as final, with eight other games being played, and its page lost its rink."""
+    g = {"event_id": "401802123", "home": "BOS", "away": "NYR", "live": {"state": "live", "period": "P3"}}
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "nhl_401802123.json"
+        for ago, kept in ((70, True), (B.RINK_KEEP_S + 60, False)):
+            f.write_text(json.dumps({"league": "nhl", "plays": [], "live": g["live"], "rink": {"state": "LIVE", "events": [1], "at": _stamp(ago)}}))
+            doc = json.loads(B.write_pbp("nhl", g, _espn(), Path(tmp)).read_text())
+            assert (doc.get("rink") or {}).get("events") == ([1] if kept else None), (ago, doc.get("rink"))
+        for before in (None, "not json", '{"plays": []}', '{"rink": {"events": [1]}}', '{"rink": null}', "[]"):
+            f.unlink() if before is None else f.write_text(before)
+            assert "rink" not in json.loads(B.write_pbp("nhl", g, _espn(), Path(tmp)).read_text()), before
+
+
+def test_a_full_night_gives_every_game_its_turn_and_a_game_just_ended_goes_first():
+    """Eleven hockey games on 29 December 2026, and eight read in a pass: the same eight every time, so a game that ended
+    while eight others were on was not read again."""
+    clubs = [("CBJ", "MTL"), ("DAL", "OTT"), ("NSH", "TBL"), ("DET", "NYR"), ("CAR", "PIT"), ("VGK", "CHI"),
+             ("SJS", "CGY"), ("STL", "COL"), ("NJD", "UTA"), ("PHI", "SEA"), ("TOR", "ANA")]
+    ids = {pair: 900 + i for i, pair in enumerate(clubs)}
+    over = set()                                             # the games the league has called final
+
+    def day(d):
+        return _score_day(*[(ids[p], p[0], p[1], "OFF" if p in over else "LIVE") for p in clubs])
+    with tempfile.TemporaryDirectory() as tmp:
+        out, read = Path(tmp), []
+
+        def play(gid, final=False):
+            read.append((int(gid) - 900, final))
+            return _pbp(state="OFF" if clubs[int(gid) - 900] in over else "LIVE")
+
+        def one_pass(k):
+            """The files' stamps are put ``k`` passes back first: a reading is as old as the pass that made it."""
+            for f in (out / "pbp").glob("*.json"):
+                doc = json.loads(f.read_text())
+                if "rink" in doc and "back" not in doc["rink"]:
+                    doc["rink"].update(at=_stamp(3600 - k), back=1)
+                    f.write_text(json.dumps(doc))
+            del read[:]
+            games = [{"event_id": str(i), "away": a, "home": h, "live": {"state": "final" if (a, h) in over else "live"}}
+                     for i, (a, h) in enumerate(clubs)]
+            B.nhl_rink_pass(games, out, fetch_day=day, fetch_box=lambda gid, final=False: None, fetch_pbp=play, xg_fn=None, today=DAY)
+            return [i for i, final in read]
+        first, second = one_pass(1), one_pass(2)
+        assert len(first) == B.NHL_BOX_MAX_GAMES == 8 and set(first) | set(second) == set(range(11)), (first, second)
+        assert second[:3] == [8, 9, 10], ("the three nobody has read yet lead the second pass", second)
+        over.update({clubs[4], clubs[9]})
+        third = one_pass(3)
+        assert set(third[:2]) == {4, 9} and len(third) == 8, ("the two that just ended, then the longest unread", third)
+        assert not any(final for i, final in read), "read fresh: a copy kept from a moment before the end is not the end"
+        fourth = one_pass(4)
+        assert not {4, 9} & set(fourth), ("a final read as a final waits behind the games being played", fourth)
+        over.update(clubs)
+        for k in (5, 6):
+            one_pass(k)
+        assert all(json.loads((out / "pbp" / f"nhl_{i}.json").read_text())["rink"]["state"] == "OFF" for i in range(11)), \
+            "every game of the night is read to its end"
+
+
+def test_a_final_waits_for_espns_part_to_be_written_after_the_end():
+    """The rink pass laid the scoreboard's final on a file whose box score and score by period were from the pass before
+    it, and a file that says final is not written again (`left_live`): two of three finals read on 29 December 2026."""
+    g = {"event_id": "401802123", "home": "BOS", "away": "NYR", "live": {"state": "final", "period": "Final"}}
+
+    def rink_pass(out):
+        B.nhl_rink_pass([g], out, fetch_day=lambda d: _score_day((GAME, "NYR", "BOS", "OFF")), fetch_box=lambda gid, final=False: None,
+                        fetch_pbp=lambda gid, final=False: _pbp(state="OFF"), xg_fn=None, today=DAY)
+        return json.loads((out / "pbp" / "nhl_401802123.json").read_text())
+    real = B._summaries
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        (out / "pbp").mkdir()
+        (out / "pbp" / "nhl_401802123.json").write_text(json.dumps({
+            "league": "nhl", "event_id": "401802123", "live": {"state": "live", "period": "P4", "clock": "1:23"}, "plays": [{"kind": "hockey"}]}))
+        try:
+            B._summaries = lambda league, games: iter([_espn("in")])
+            assert B.rewrite_finals("nhl", [g], out / "pbp") == 0, "ESPN's own page still has the game on"
+            doc = rink_pass(out)
+            assert doc["live"]["state"] == "live" and doc["rink"]["state"] == "OFF" and B.left_live([g], "nhl", out / "pbp") == [g]
+            B._summaries = lambda league, games: iter([_espn("post")])
+            assert B.rewrite_finals("nhl", [g], out / "pbp") == 1, "the next pass asks again and writes the end"
+        finally:
+            B._summaries = real
+        doc = json.loads((out / "pbp" / "nhl_401802123.json").read_text())
+        assert doc["live"]["state"] == "final" and doc["rink"]["state"] == "OFF", "and the rink is still on it"
+        assert rink_pass(out)["live"]["state"] == "final" and B.left_live([g], "nhl", out / "pbp") == []
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "pbp").mkdir()
+        (Path(tmp) / "pbp" / "nhl_401802123.json").write_text(json.dumps({"league": "nhl", "live": {"state": "live"}, "plays": []}))
+        assert rink_pass(Path(tmp))["live"]["state"] == "final", "a game ESPN never served takes the scoreboard's word"
 
 
 def test_the_live_scores_build_runs_the_pass_after_the_scoreboard_and_says_so():
@@ -532,6 +638,52 @@ def test_a_play_reads_as_the_feeds_codes_and_names():
     assert face == {"title": "Faceoff", "sub": "Won by #93 Mika Zibanejad over #28 Elias Lindholm"}
     assert stop == {"title": "Stoppage", "sub": ""}, "the sentence never reached the page"
     assert miss["sub"] == "#88 David Pastrnak · slap · wide of net" and first["title"] == "Faceoff"
+
+
+def test_a_shootouts_tries_are_on_the_page_and_count_for_nothing():
+    """Nashville at Tampa Bay, 30 December 2026: from the end of overtime (02:52Z) to the final (03:01Z) the newest play on its page stayed
+    "End of overtime", and afterwards nothing on it said who had won it: the league's shootout plays were dropped (nhlrink.rink_rows)."""
+    pbp = _pbp()
+    before = R.rink_rows(pbp)
+    spot = dict(ptype="SO", sc="1010", xCoord=80, yCoord=2, shotType="wrist")
+    pbp["plays"] += [_pl(21, "period-start", 5, 0, ptype="SO"),
+                     _pl(22, "goal", 5, 0, eventOwnerTeamId=HOME_ID, scoringPlayerId=PAST, goalieInNetId=SHES, awayScore=0, homeScore=2, **spot),
+                     _pl(23, "shot-on-goal", 5, 0, eventOwnerTeamId=AWAY_ID, shootingPlayerId=PANA, goalieInNetId=SWAY, **spot),
+                     _pl(24, "missed-shot", 5, 0, eventOwnerTeamId=HOME_ID, shootingPlayerId=MARCH, goalieInNetId=SHES, reason="wide-of-net", **spot),
+                     _pl(25, "failed-shot-attempt", 5, 0, eventOwnerTeamId=AWAY_ID, shootingPlayerId=ZIB, **spot),
+                     _pl(26, "shot-on-goal", 5, 0, eventOwnerTeamId=AWAY_ID, **spot),                          # nobody named yet
+                     _pl(27, "shootout-complete", 5, 0, ptype="SO"), _pl(28, "period-end", 5, 0, ptype="SO")]
+    rows = R.rink_rows(pbp)
+    tries = rows[len(before):]
+    assert rows[:len(before)] == before and [(r["id"], r["kind"], r["res"], r["team"], r["period"], r["clock"]) for r in tries] == [
+        (22, "try", "goal", "BOS", 5, ""), (23, "try", "sog", "NYR", 5, ""), (24, "try", "miss", "BOS", 5, ""), (25, "try", "fail", "NYR", 5, "")], tries
+    assert not any(k in r for r in tries for k in ("x", "y", "score", "sog", "sc", "shot")), "no spot on the ice, no score and no count"
+    assert {r["elapsed"] for r in tries} == {before[-1]["elapsed"]}, "a shootout takes no game time"
+    assert not any("xg" in r for r in R.rink_doc(pbp, None, lambda s: 0.1)["events"] if r["kind"] == "try"), "and no expected goals"
+    plain, doc = _deep(), _deep()
+    doc["rink"]["events"] = [*plain["rink"]["events"], *tries]
+    doc["live"].update(period="P5", clock="")
+    got = _node(f"const a = {json.dumps(plain)}, b = {json.dumps(doc)}; return [a, b].map((d) => [Q.teamStats(d), Q.flow(d), Q.quiet(d)]);")
+    if got is None:
+        return
+    assert got[0] == got[1], "a try is no shot, no goal and no attempt of the game"
+    P = _parts(doc)
+    assert [re.sub(r"<[^>]+>", "", s["html"]) for s in P["says"][-4:]] == [
+        "David Pastrnak scores in the shootout", "Artemi Panarin is stopped by Jeremy Swayman in the shootout",
+        "Brad Marchand misses in the shootout", "Mika Zibanejad does not score in the shootout"], P["says"][-4:]
+    assert [(r["period"], r["clock"], r["scoring"], r["away_score"]) for r in P["rows"][-4:]] == [(5, "", False, None)] * 4
+    now = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", P["now"]))
+    assert "Last play · SO" in now and "Mika Zibanejad does not score in the shootout." in now, now[:300]
+    # Its card in the play list counts the tries that went in, and leaves the score the game's.
+    page = (ROOT / "web" / "js" / "detail.js").read_text()
+    i = page.index("function gpPeriodsHTML(")
+    heads = _node(f"""const GP_REG = {{ nhl: 3 }}, gpPeriodName = (l, n) => (n === 5 ? "Shootout" : `period ${{n}}`), gpOpenAttr = () => "", pbpRoom = () => "",
+        playsHTML = () => "<i></i>";
+      {page[i:page.index(chr(10) + "}" + chr(10), i) + 2]}
+      return gpPeriodsHTML({json.dumps(doc)}, "nhl", {{ plays: {json.dumps(P["rows"])}, say: () => "" }});""")
+    heads = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip() for h in heads.split("</details>")]
+    assert heads[0] == "SO Shootout NYR 0, BOS 1 4 plays NYR 0 BOS 1", heads
+    assert heads[2] == "2 Period 2 NYR 0, BOS 1 3 plays NYR 0 BOS 1", heads
 
 
 # --- the parts it hands the page -----------------------------------------------------

@@ -571,6 +571,11 @@ def summary_box(payload: dict, league: str = "nfl") -> list[dict]:
             if not isinstance(grp, dict):
                 continue
             labels = [_clean_stat(x) for x in (grp.get("labels") or grp.get("names") or [])]
+            # HOCKEY'S SHOTS ON GOAL ARE THE COLUMN "S" (30 December 2026). The one ESPN calls "SOG" was 0 for all 236 skaters of the
+            # seven games recorded that night while "S" held 290 shots, the league's own count in every one of the 195 rows with a
+            # line in both: each player on a finished game's page read "0 SOG".
+            if league in HOCKEY and "S" in labels:
+                labels = [{"S": "SOG", "SOG": "SHOOTOUT"}.get(x, x) for x in labels]
             rows: list[dict] = []
             for ath in grp.get("athletes") or []:
                 if not isinstance(ath, dict):
@@ -1057,6 +1062,11 @@ def hoops_plays(payload: dict, league: str = "wnba", limit: int = 6,
         # one — `player` is the first already.
         if len(ids) > 1:
             row["players"] = [names.get(i, "") for i in ids]
+        # A SHOOTOUT'S ROW IS NO GOAL OF THE GAME (30 December 2026, Nashville at Tampa Bay). It comes as a fifth period with no time on
+        # the clock and carries the shootout's own score, 1-1 and 2-1 after 4-4, out of order: the page of that game listed an overtime
+        # goal that made it 2-1 and named a miss, "Walk-off", its play of the game, and the same row would have gone out as an alert.
+        if row["kind"] == "hockey" and row["period"] == 5 and row["clock"] in ("0:00", "0.0", ""):
+            row.update(scoring=False, shot=False, points=0, away_score=None, home_score=None)
         # WHERE ON THE FLOOR, for the live court (basketball only): ESPN's
         # feet, the shooting team's basket at (25, 0) — the anchor
         # nbashotcheck.py held a real final to on 2026-10-14. A play with

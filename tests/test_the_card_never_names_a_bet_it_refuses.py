@@ -91,6 +91,7 @@ def render(payload, sport="mlb", top=None):
     {_fn("zonedInstant")}
     {_fn("gameStartMs")}
     {_fn("fastReads")}
+    {_fn("spoiledG")}
     {_fn("potdPhase")}
     {_fn("potdDoneStrip")}
     {_fn("potdCallStrip")}

@@ -3581,6 +3581,8 @@ function pbpBigHTML() {
    The period keeps the file's own name for it: overtime is P4 (livescore_build.NHL_PERIOD). */
 function pbpOneClock(d) {
   const lv = (d || {}).live || {}, k = (d || {}).rink || {}, c = k.clock || {}, n = Number(c.period) || 0;
+  // Which kind of game is only on the league's block; with no block, a clock that still runs is a playoff's second overtime.
+  if (lv.state === "live" && lv.period === "P5" && (k.game_type ? k.game_type !== 3 : !/[1-9]/.test(lv.clock || ""))) return { ...d, live: { ...lv, clock: "" } };
   if (lv.state !== "live" || lv.hold || c.intermission || !c.left || !n || (n > 4 && k.game_type !== 3)) return d;
   return { ...d, live: { ...lv, period: `P${n}`, clock: String(c.left).replace(/^0(\d:)/, "$1") } };
 }
@@ -3632,6 +3634,8 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
     pbpBigPaint();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && PBP_BIG.on) { PBP_BIG.on = false; pbpBigPaint(); } });
+  // Leaving the game closes it, by the phone's Back button too: it stayed over the next page, its score standing still (30 December 2026).
+  if (window.addEventListener) window.addEventListener("hashchange", () => { if (PBP_BIG.on) { PBP_BIG.on = false; pbpBigPaint(); } });
   // A wake lock is let go when the page is hidden; asked for again on return.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && PBP_BIG.on) { PBP_BIG.lock = null; pbpBigLock(true); }
@@ -3700,9 +3704,11 @@ let _away = { key: "", card: "", marked: 0 };
 function awaySeen() {
   try { return JSON.parse(localStorage.getItem(AWAY_KEY) || "{}") || {}; } catch (e) { return {}; }
 }
+//: A shootout's try is no play of the game. The builder says so too (espnplays.hoops_plays), but a game that ended before it did keeps its file for
+//: 36 hours: "Walk-off · Dominic James — Missed" was the play of the game (30 December 2026). An overtime's fifth period has a clock.
 function awayRows(d, league) {
   return (league === "mlb" ? (d.events || []).filter((e) => e && e.kind === "atbat") : (d.plays || []))
-    .filter((r) => r && typeof r === "object");
+    .filter((r) => r && typeof r === "object" && !(league === "nhl" && Number(r.period) === 5 && /^[0:.]*$/.test(r.clock || "")));
 }
 function awayWp(rows) {
   for (let i = rows.length - 1; i >= 0; i--) if (typeof rows[i].wp === "number") return rows[i].wp;
@@ -4277,7 +4283,7 @@ function pbpStripHTML(league, games, current) {
       title="Open this game’s page"` : " disabled"}>
       <div class="pbp-chip-head">${head}</div>
       ${row(g.away, sc ? lv.away_score : null, g.away_abbr)}${row(g.home, sc ? lv.home_score : null, g.home_abbr)}
-      <div class="pbp-chip-foot">${escapeHtml(lv.state === "live" ? (lv.period || "") : "")}</div>
+      <div class="pbp-chip-foot">${escapeHtml(lv.state === "live" ? liveSaid(lv)[0] : "")}</div>
     </button>`;
   };
   return `<div class="pbp-strip" role="list">${games.map(chip).join("")}</div>`;
@@ -5439,7 +5445,7 @@ const GP_START_WORD = { mlb: "First pitch", nba: "Tip-off", wnba: "Tip-off", cbb
 function pbpBoardMidHTML(d, league, lv, opts) {
   if (lv.state === "final") {
     const extra = league === "mlb" ? ((d.current || {}).inning > 9 ? `F/${(d.current || {}).inning}` : "")
-      : /OT/i.test(String(lv.period || "")) ? "OT" : "";
+      : (/\d*OT|SO$/i.exec(String(lv.period || "")) || [""])[0];           // "Final/2OT" and "Final/SO" are the feed's own words
     return `<span class="pbp-sb-per">Final</span><b class="pbp-sb-clock">${escapeHtml(extra)}</b>`;
   }
   if (lv.state !== "live") {
@@ -5454,7 +5460,7 @@ function pbpBoardMidHTML(d, league, lv, opts) {
   const hold = lv.state === "live" && liveHoldWord(lv) ? liveHoldWord(lv) : "";
   const [word, ...why] = hold ? hold.split(/\s[\u2014-]\s/) : [""];
   // "Halftime" and "End of 3rd" already say where play stopped.
-  const stopped = (where) => (hold && !/half|end/i.test(word) ? where : "");
+  const stopped = (where) => (hold && !holdPlaced(word) ? where : "");
   const live = hold ? "" : `<span class="pbp-sb-live">${icon("dot", 8)} Live</span>`;
   const sit = (bits) => (bits.filter(Boolean).length
     ? `<span class="pbp-sb-sit">${escapeHtml(bits.filter(Boolean).join(" · "))}</span>` : "");
@@ -6018,6 +6024,10 @@ async function renderPbpPage(tick) {
   const fast = (strip || []).find((g) => String(g.event_id || g.game_pk) === String(event));
   const ended = ((d.plays || []).slice(-1)[0] || {}).event === "End of Game";
   if ((d.live || {}).state === "live" && ((!tvHeld.held && fast && (fast.live || {}).state === "final") || ended)) {
+    // The game's own file is written once more after the end, later than the scoreboard: its last plays and the whole box score.
+    // It is asked for until it says final too, for ten minutes at most (30 December 2026: a page left open stopped at the
+    // scoreboard's word and kept the box score of a moment before the end).
+    if (Date.now() - Date.parse(d.generated_at) < 10 * 60000) again();
     // The in-game win chance goes with the clock it was read at: a final
     // has no "99.9% with 0:34 left".
     d.live = { ...d.live, ...((fast || {}).live || {}), state: "final", period: "Final", clock: "", detail: "",
@@ -6495,6 +6505,12 @@ function gpLineHTML(d, league, lv) {
   const now = gpPeriodNow(league, lv);
   const done = lv.state === "final";
   const tot = (ha) => (ha === "home" ? lv.home_score : lv.away_score);
+  // The period being played is what the ones before it leave of the score: the periods ride in the play file, a step behind the scoreboard ("7" in
+  // the first quarter and 9 in all, 30 December 2026; read between two play files 16 of 94 sides did not add up, 13 of the NBA's 44).
+  if (now && league !== "mlb") ["away", "home"].forEach((ha) => {
+    const left = Number(tot(ha)) - L[ha].slice(0, now - 1).reduce((n, v) => n + v, 0);
+    if (L[ha].length >= now && tot(ha) != null && left >= 0) L[ha][now - 1] = left;
+  });
   const win = done && Number(lv.home_score) !== Number(lv.away_score)
     ? (Number(lv.home_score) > Number(lv.away_score) ? "home" : "away") : "";
   const row = (ha) => `<tr class="${win && win !== ha ? "lost" : ""}"><th scope="row"><span class="gp-ls-team">${teamMarkIn(league, d[ha], 20)}<span>${
@@ -6518,11 +6534,11 @@ function gpLineHTML(d, league, lv) {
    have gone under it, so the two rows never show at once. */
 let _gpStuck = false, _gpTabsStuck = false, _gpObs = null, _gpTabsObs = null;
 function gpClockWord(league, lv) {
-  if (lv.state === "final") return /OT/i.test(String(lv.period || "")) ? "Final/OT" : "Final";
+  if (lv.state === "final") { const x = /\d*OT|SO$/i.exec(String(lv.period || "")); return x ? `Final/${x[0]}` : "Final"; }
   if (lv.state !== "live") return pbpTime(lv.start_time) || "";
   const hold = liveHoldWord(lv);
   if (hold) return hold.split(/\s[—-]\s/)[0];
-  return [lv.period, lv.clock].filter(Boolean).join(" ");
+  return liveSaid(lv).join(" ").trim();
 }
 function gpCompactHTML(d, league, lv, tabs, tab, kit) {
   const tos = gpTimeouts(d, league, lv);
@@ -7017,13 +7033,15 @@ function gpPeriodsHTML(d, league, o) {
     const rows = plays.filter((p) => Number(p.period) === per);
     const now = per === newest && lv.state === "live";
     const [ta, th] = left[per], [pa, ph] = left[pers[pers.indexOf(per) - 1]] || [0, 0];
+    // A shootout's are its tries that went in (rinkcast.js rowOf's `made`): no goals of the game, and it stood at 0 to 0 however many did.
+    const tries = rows.some((p) => p.made != null), went = (t) => rows.filter((p) => p.made && p.team === t).length;
     const name = gpPeriodName(league, per, d);
     const mark = per <= reg || league === "mlb" ? String(per) : name === "Shootout" ? "SO" : per === reg + 1 ? "OT" : `${per - reg}OT`;
     const id = `per-${per}`;
     return `<details class="card gp-dr${now ? " live" : ""}" data-gp-key="${id}"${gpOpenAttr(id, now)}>
         <summary class="gp-dr-head"><span class="gp-dr-per" aria-hidden="true">${escapeHtml(mark)}</span>
           <span class="gp-dr-t"><b>${escapeHtml(name.charAt(0).toUpperCase() + name.slice(1))}</b><span class="gp-dr-play">${
-            escapeHtml(`${aw} ${ta - pa}, ${hm} ${th - ph}`)}</span>
+            escapeHtml(tries ? `${aw} ${went(d.away)}, ${hm} ${went(d.home)}` : `${aw} ${ta - pa}, ${hm} ${th - ph}`)}</span>
             <span class="gp-dr-meta">${rows.length} play${rows.length === 1 ? "" : "s"}</span></span>
           <span class="gp-dr-score"><span>${escapeHtml(aw)} <b>${ta}</b></span><span>${escapeHtml(hm)} <b>${th}</b></span></span></summary>
         ${playsHTML({ plays: rows.slice().reverse(), home: d.home, away: d.away, home_abbr: d.home_abbr, away_abbr: d.away_abbr, league,

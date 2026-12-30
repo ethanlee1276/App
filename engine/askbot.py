@@ -1651,8 +1651,8 @@ def _wl(o: dict) -> dict:
     return out
 
 
-def record_facts(record: dict, sport: str = "") -> dict:
-    """Our public record, the numbers the Record page leads with."""
+def record_facts(record: dict, sport: str = "", today: str = "") -> dict:
+    """Our public record, the numbers the Record page leads with (``today``: the day in the East, now by default)."""
     if not record:
         return {}
     pooled = record.get("pooled") or {}
@@ -1731,10 +1731,17 @@ def record_facts(record: dict, sport: str = "") -> dict:
         # One set a game (parlayledger.mark_at_start): what the counts above are counts of.
         out["game_report_parlays_note"] = ("one set a game: the tickets each report carried when its game started; "
                                            "versions the board replaced before then are not counted")
-    # WAS IT A NORMAL NIGHT (engine/nightrange.py, 30 December 2026): the last night whose parlays are all but graded, by
-    # its own date. A night still being played has no such number, and under 20 parlays there is no range (as on the page).
+    # WAS IT A NORMAL NIGHT (engine/nightrange.py, 30 December 2026): the last night that is over with its parlays all but
+    # graded, by its own date, as the page has it (js/record.js recNightWaits). A night still being played carries a number
+    # for the parlays graded so far and is not told; under 20 parlays there is no range (as on the page).
+    from .streak import eastern_today
+    now = today or eastern_today()
+
+    def told(d) -> bool:
+        nt = (d.get("night") or {}) if isinstance(d, dict) else {}
+        return nt.get("said") is not None and str(d.get("date")) < now and (nt.get("open") or 0) * 19 <= nt["n"]
     days = ((record.get("report_calendar") or {}).get(sport or "all") or {}).get("days") or []
-    last = next((d for d in reversed(days) if isinstance(d, dict) and (d.get("night") or {}).get("said") is not None), None)
+    last = next((d for d in reversed(days) if told(d)), None)
     if last:
         nt = last["night"]
         row = {"date": last.get("date"), "parlays": nt["n"], "landed": nt["w"], "our_chances_said_about": round(nt["said"])}

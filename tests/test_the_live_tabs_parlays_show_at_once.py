@@ -381,9 +381,62 @@ console.log(JSON.stringify({ member, locked, none }));
     assert "script" not in got["locked"] and got["locked"][0] == "fetch", got
     assert got["none"] == ["fetch", "draw"], got
 
+
+def test_a_lost_answer_is_asked_for_again_at_the_next_turn():
+    """30 December 2026: an answer that did not come set no turn, so the parlays stood still until something else drew
+    the tab (asked at 24 s, then not before 114 s on a page watched with one answer lost)."""
+    got = _node("""
+state.view = "live";
+await reportLiveAsk();
+const before = _timers.map((t) => t.at - NOW);
+const turn = async () => { const t = _timers.shift(); NOW = t.at; log.splice(0); await t.fn(); return { log: log.splice(0), turns: _timers.map((x) => x.at - NOW) }; };
+const good = fetch;
+fetch = async () => { log.push("fetch"); throw new Error("offline"); };
+const lost = await turn();
+fetch = async () => { log.push("fetch"); return { ok: false, status: 502 }; };
+const again = await turn();
+const kept = _rl.doc && _rl.doc.at;
+fetch = good; answer = { ...answer, at: 9 };
+const back = await turn();
+// Left for another page meanwhile: the turn that was set asks nothing and sets no other.
+fetch = async () => { log.push("fetch"); throw new Error("offline"); };
+await turn();
+state.view = "record";
+const left = await turn();
+// A reader without the membership waits the longer turn after a lost answer too.
+state.view = "live"; _rl.doc = { locked: true, live: 1 }; _rl.at = 0; _timers.length = 0;
+await reportLiveAsk();
+const locked = _timers.map((t) => t.at - NOW);
+console.log(JSON.stringify({ before, lost, again, kept, back, at: _rl.doc.at, left, locked }));
+""")
+    assert got["before"] == [15000], got
+    assert got["lost"] == {"log": ["script", "fetch"], "turns": [15000]}, (got["lost"], "asked again fifteen seconds later")
+    assert got["again"]["turns"] == [15000] and got["kept"] == 1, (got, "and the answer in hand stands meanwhile")
+    assert got["back"]["log"] == ["script", "fetch", "script", "draw"] and got["back"]["turns"] == [15000], got
+    assert got["left"] == {"log": [], "turns": []} and got["locked"] == [60000], got
+
+
+def test_an_ask_that_failed_does_not_make_an_old_answer_new():
+    """A page read ahead of the Live tab, left for an hour and opened with the connection down: the failed ask moved the
+    one clock on, and the hour-old parlays were drawn as if they had just come."""
+    got = _node("""
+await reportLiveAhead();
+const came = _rl.got === NOW && _rl.ahead;
+NOW += 3600000; state.view = "live";
+fetch = async () => { log.push("fetch"); throw new Error("offline"); };
+await reportLiveAsk();
+const old = _rl.ahead && NOW - _rl.got > RL_AHEAD_MAX_MS;
+fetch = async () => ({ ok: true, json: async () => answer });
+NOW += 15000;
+await reportLiveAsk();
+console.log(JSON.stringify({ came, old, now: _rl.got === NOW && !_rl.ahead }));
+""")
+    assert got == {"came": True, "old": True, "now": True}, got
+
+
 def test_the_panel_never_opens_on_an_old_read_asked_ahead_and_a_new_read_redraws_on_a_still_page():
     live = APP[APP.index("function renderLivePicks() {"):APP.index("function renderTeamForm()")]
-    assert "rlR.livePanel(_rl.ahead && Date.now() - _rl.at > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport," in live
+    assert "rlR.livePanel(_rl.ahead && Date.now() - _rl.got > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport," in live
     assert "const RL_AHEAD_MAX_MS = 120000;" in APP and "const RL_AGAIN_MS = 3000;" in APP
     draw = APP[APP.index("function reportLiveDraw() {"):APP.index("function reportLiveSlot(")]
     assert "if (first || typeof whenStill !== \"function\") renderLivePicks();" in draw

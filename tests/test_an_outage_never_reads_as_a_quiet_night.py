@@ -226,6 +226,7 @@ def test_retry_asks_again_for_the_page_it_is_on():
     src = """
       const did = [], window = {}, state = { view: "record", data: {} }, _misses = new Set([() => did.push("forgot")]);
       const load = () => did.push("load"), renderAll = () => did.push("all"), crashNote = (m) => did.push(m);
+      let _loadKey = ""; const oneAsk = {};
       let tap; const document = { addEventListener: (n, f) => { tap = f; } };
     """ + APP[i:APP.index("\n});\n", i) + 5] + """
       Object.values(RETRY_DRAWS).forEach((n) => { window[n] = () => did.push(n); });
@@ -239,6 +240,30 @@ def test_retry_asks_again_for_the_page_it_is_on():
         return
     assert got == [["forgot", "renderRecord", True], ["forgot", "all", True], ["forgot", "load", True],
                    ["forgot", "renderRace", "load", True], [False], ["forgot", "load", True]], got
+
+
+def test_retry_never_waits_on_an_ask_that_hangs():
+    """30 December 2026: `fetch` has no timeout. With the board's ask hung (a lift, wifi to mobile), a tap on Retry inside
+    fifteen seconds joined that same ask, and inside thirty the scoreboards' own: the card came back, nothing was asked."""
+    i = APP.index("const RETRY_DRAWS")
+    src = """
+      const asks = [], window = {}, state = { view: "live", sport: "nfl", data: null }, _misses = new Set();
+      const renderAll = () => {}, crashNote = (m) => asks.push(m), hang = (n) => () => { asks.push(n); return new Promise(() => {}); };
+      const LOAD_JOIN_MS = 15000; let _loadInFlight = null, _loadKey = "", _loadAt = 0;
+      const _loadNow = hang("board");
+      let tap; const document = { addEventListener: (n, f) => { tap = f; }, getElementById: () => null };
+    """ + _fn("load") + _fn("oneAsk") + APP[i:APP.index("\n});\n", i) + 5] + """
+      window.renderLiveBoard = () => { oneAsk("live", hang("scores")); };
+      const go = async () => { load(); window.renderLiveBoard(); load(); window.renderLiveBoard();      // joined, both
+        const before = asks.splice(0);
+        tap({ target: { closest: () => ({ classList: { contains: () => false } }) } });
+        return [before, asks]; };
+    """
+    got = _node(src, "go()")
+    if got is None:
+        return
+    assert got[0] == ["board", "scores"], (got, "asked once while an ask is out, whoever draws")
+    assert sorted(got[1]) == ["board", "scores"], (got, "and a tap on Retry asks for both afresh")
 
 
 def test_most_likely_says_it_could_not_load_the_picks():
@@ -394,6 +419,38 @@ def test_the_live_tab_and_homes_strip_know_a_quiet_night_from_scores_that_did_no
     body = _fn("renderLiveBoard")
     i = body.index("if (liveUnread(_liveChip, _liveFeedState))")
     assert 'outageHTML("the live scores", "live")' in body[i:i + 250] and i < body.index("<b>No games live</b>"), "the quiet card comes first"
+
+
+def test_a_lost_answer_never_turns_the_live_tabs_score_back():
+    """30 December 2026, Chicago at Atlanta: 60-58 on the Live tab, and with the phone's connection gone for longer than a minute 50-44, the
+    score its board was built with. The last scoreboard that came stays, with the board's odds, until a board newer than it is in hand (a
+    board's stamp is the box's own Eastern time). For the first minute it counts as read; after that it does not. A league whose file is not
+    there falls back to its board as before, and a scoreboard with no games is no score to keep."""
+    src = """
+      const LIVE_FEEDS = { nba: "b/nba" }, LIVE_FAST = { nba: "nba" }, SPORT_META = { nba: {} };
+      const LIVE_READ_MS = 4000, LIVE_IDLE_READ_MS = 30000, LIVE_BOARD_MS = 30000, LIVE_BOARD_WAIT_MS = 5, _boardFor = "";
+      let _liveAll = {}, _liveBoards = {}, _liveFeedState = {}, say = {}, on = 0;
+      const now = Date.now; Date.now = () => now() + on;                                  // the clock, moved on
+      const state = { view: "live", sport: "mlb", data: null }, settings = () => ({}), whenStill = (k, f) => f();
+      const applyTeamColors = () => {}, renderLiveBoard = () => {}, missed = () => {}, oneAsk = (k, go) => go();
+      async function fetch(u) { const a = say[u]; if (a === undefined) throw new Error("net");
+        return { ok: typeof a === "object", status: typeof a === "object" ? 200 : a, json: async () => { if (a.cut) throw new Error("net"); return a; } }; }
+      const row = (a, h, more) => ({ away: "CHI", home: "ATL", live: { state: "live", away_score: a, home_score: h }, ...more });
+      const board = (at, a, h) => ({ generated_at: at, games: [row(a, h, { odds: 1 })] }), fast = (a, h) => ({ generated_at: "2026-12-30T01:39:50Z", games: [row(a, h)] });
+    """ + _fn("stampMs") + "\n" + _fn("fetchAllLive") + """
+      const go = async (later, b, f) => { on += later * 1000; say = { "b/nba": b, nba: f }; _liveAll = { at: 0, games: [] }; _liveBoards = {};
+        return (await fetchAllLive()).map((x) => `${x.g.live.away_score}-${x.g.live.home_score}${x.g.odds ? "+odds" : ""}`).join() + (_liveFeedState.nba.ok ? "" : " (not loaded)"); };
+      const old = board("2026-12-29T20:20:00", 50, 44), newer = board("2026-12-29T20:45:00", 71, 70), none = { generated_at: "2026-12-30T01:41:00Z", games: [] };
+    """
+    got = _node(src, """(async () => { const out = []; for (const a of [[0, old, fast(60, 58)], [5, old], [50, newer, 503], [10, old], [600, old, 503], [5, old, { cut: 1 }],
+      [5, newer], [5, old, 404], [5, old, fast(62, 58)], [5, old, none], [5, old], [90, old]]) out.push(await go(...a));
+      process.stdout.write(JSON.stringify(out)); process.exit(0); })()""")
+    if got is None:
+        return
+    assert got[:3] == ["60-58+odds"] * 3, (got[:3], "for a minute a lost answer changes nothing")
+    assert got[3:6] == ["60-58+odds (not loaded)"] * 3, (got[3:6], "the score went back to the board's")
+    assert got[6] == "71-70+odds (not loaded)", (got[6], "a newer board is not held back by an older scoreboard")
+    assert got[7:] == ["50-44+odds (not loaded)", "62-58+odds", "50-44+odds", "50-44+odds", "50-44+odds (not loaded)"], (got[7:], "no file, and a file with no games, as before")
 
 
 def test_tonight_in_every_league_says_which_boards_did_not_come():

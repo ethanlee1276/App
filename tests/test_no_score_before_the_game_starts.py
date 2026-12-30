@@ -96,7 +96,7 @@ def _strip(games):
       const gameId = (g) => `${g.away}@${g.home}`, PBP_COUNT_MS = 3600000;
       const state = { sport: "nfl", data: { games: [] } };
     """
-    js = (stubs + _fn("scoreShown") + _fn("pbpStripHTML")
+    js = (stubs + _fn("scoreShown") + _fn("liveSaid") + _fn("pbpStripHTML")
           + f"\nconst html = pbpStripHTML('nfl', {json.dumps(games)}, '');"
           + "\nconst chips = html.split('<button').slice(1);"
           + "\nprocess.stdout.write(JSON.stringify(chips.map((c) => [...c.matchAll(/<b>([^<]*)<\\/b>/g)].map((m) => m[1]))));")

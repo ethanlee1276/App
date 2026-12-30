@@ -412,6 +412,7 @@
     switch (e.kind) {
       case "goal": return { title: "Goal", sub: [`${who}${strength(own)}`, shot, (e.assists || []).length ? `assist ${(e.assists || []).map((n) => tag(n, k)).join(", ")}` : "unassisted"].filter(Boolean).join(" · ") };
       case "sog": return { title: "Shot on goal", sub: [who, shot, who2 ? `saved by ${who2}` : ""].filter(Boolean).join(" · ") };
+      case "try": return { title: "Shootout", sub: who };
       case "miss": return { title: "Missed shot", sub: [who, shot, words(e.reason)].filter(Boolean).join(" · ") };
       case "block": return { title: "Blocked shot", sub: [who ? `shot by ${who}` : "", who2 ? `blocked by ${who2}` : ""].filter(Boolean).join(" · ") };
       case "hit": return { title: "Hit", sub: who2 ? `${who} on ${who2}` : who };
@@ -448,6 +449,9 @@
       }
       case "sog": return [A, ` shoots${kind(e.shot)}`, ...(B ? [", saved by ", B] : [])];
       case "miss": return [A, ` misses${kind(e.shot, e.reason)}`];
+      // A shootout's try (nhlrink.TRIES): no spot, no count.
+      case "try": return [A, { goal: " scores", sog: " is stopped", miss: " misses" }[e.res] || " does not score",
+                          ...(e.res === "sog" && B ? [" by ", B] : []), " in the shootout"];
       case "block": return [A, "’s shot is blocked", ...(B ? [" by ", B] : [])];
       case "hit": return B ? [A, " hits ", B] : [A, " with a hit"];
       case "faceoff": return [A, " wins the faceoff", ...(B ? [" over ", B] : [])];
@@ -459,7 +463,9 @@
     }
   }
   function momentOf(e, d) {
-    const per = () => { const n = typeof gpPeriodName === "function" ? gpPeriodName("nhl", e.period, d) : `${periodWord(e.period)} period`;
+    // The page's own word for it; on the Live tab, before any game page is opened, the same words from here ("End of ot period").
+    const per = () => { const n = typeof gpPeriodName === "function" ? gpPeriodName("nhl", e.period, d)
+      : e.period === 4 ? "Overtime" : `${periodWord(e.period)}${e.period > 4 ? "" : " period"}`;
       return /^\d/.test(n) ? `the ${n}` : n.toLowerCase(); };
     switch (e.kind) {
       case "start": return `Start of ${per()}`;
@@ -474,7 +480,8 @@
      left, and the event itself for its words (`sayPlay`). */
   const rowOf = (e) => ({ kind: "hockey", id: e.id, period: e.period, clock: clockOf(e), team: e.team || "", player: e.player || "",
     event: e.kind || "play", scoring: e.kind === "goal", shot: false,
-    away_score: e.kind === "goal" && e.score ? e.score[0] : null, home_score: e.kind === "goal" && e.score ? e.score[1] : null, rink: e });
+    away_score: e.kind === "goal" && e.score ? e.score[0] : null, home_score: e.kind === "goal" && e.score ? e.score[1] : null, rink: e,
+    ...(e.kind === "try" ? { made: e.res === "goal" } : {}) });
   function sayPlay(e, d) {
     const m = momentOf(e, d);
     if (m) return { moment: m };
@@ -836,7 +843,7 @@
       return { name, row: { name }, where: [m.team, m.pos, m.num != null ? `#${m.num}` : ""].filter(Boolean).join(" · "), line: lines[name] || "" };
     };
     // The power play and whose puck it is are the score's to say (parts `mid`, `ball`), once.
-    return G.playNow(d, "nhl", faces, { team: e.team || "", when: [periodShort(e.period), clockOf(e)].filter(Boolean).join(" "),
+    return G.playNow(d, "nhl", faces, { team: e.team || "", when: [e.kind === "try" ? "SO" : periodShort(e.period), clockOf(e)].filter(Boolean).join(" "),
       kind: playWords(e, d, k).title, said: `${bits.map((x) => (x && x.b ? x.b : x)).join("")}${where}.${score}`,
       people: bits.filter((x) => x && x.b).map((x) => person(x.b)),
       since: ev.slice(ev.indexOf(e) + 1).map((r) => momentOf(r, d)).filter(Boolean).slice(-4) });
@@ -982,7 +989,7 @@
       mid: on ? midHTML(d, k) : "",
       down: k.pp ? `PP ${d[k.pp.side]}${k.pp.left != null && k.pp.left > 0 ? ` ${mmss(k.pp.left)}` : ""}` : "",
       // The league's own clock, where the file carries it: the period, the time left, an intermission.
-      live: lv.state === "live" && per ? { period: `P${per}`, clock: String(c.left || lv.clock || "").replace(/^0(\d:)/, "$1"),
+      live: lv.state === "live" && per ? { period: `P${per}`, clock: String(c.type === "SO" ? "" : c.left || lv.clock || "").replace(/^0(\d:)/, "$1"),
                                            ...(c.intermission && !lv.hold ? { hold: "Intermission" } : {}) } : null,
       wire,
     };

@@ -26,6 +26,7 @@ for a phone next to the TV, with alerts" (StreamCenter). What these hold:
 Run directly: `python3 tests/test_your_games_first_and_the_second_screen.py`
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -37,7 +38,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from _app import decl                                             # noqa: E402
 
 READ = lambda *p: ROOT.joinpath(*p).read_text(encoding="utf-8")   # noqa: E731
-APP, DET = READ("web", "js", "app.js"), READ("web", "js", "detail.js")
+APP, DET, RINK = READ("web", "js", "app.js"), READ("web", "js", "detail.js"), READ("web", "js", "rinkcast.js")
 
 
 def _fn(src, name):
@@ -139,6 +140,19 @@ def test_the_second_screen_says_the_game_big_and_your_legs():
     assert "<span>BOS</span><b>–</b>" in got["c"] and "<span>LAL</span><b>–</b>" in got["c"], got["c"]
 
 
+def test_leaving_the_game_by_the_back_button_closes_the_second_screen():
+    """Nashville at Tampa Bay, 30 December 2026: opened from the Live tab, then the phone's Back. The page under it changed and the second screen
+    stayed over it, "OT 1:55" standing still, until its cross was found. Escape closed it, and the arenas' full view closes on the same signal."""
+    i = DET.index('if (typeof document !== "undefined" && typeof document.addEventListener === "function" && !window._bigBound) {')
+    got = _node("""
+      const on = {}, listen = { addEventListener: (k, f) => (on[k] = f) }; let paints = 0;
+      const document = listen, window = { ...listen }, PBP_BIG = { on: true, score: "" }, pbpBigPaint = () => paints++, state = {}, track = () => {};
+    """ + DET[i:DET.index("\n}\n", i) + 2] + """
+      if (on.hashchange) on.hashchange(); const left = [PBP_BIG.on, paints]; if (on.hashchange) on.hashchange();
+      PBP_BIG.on = true; on.keydown({ key: "Escape" }); console.log(JSON.stringify([left, paints, PBP_BIG.on]));""")
+    assert got in (None, [[False, 1], 2, False]), "Back leaves the second screen over the next page: %r" % got
+
+
 def test_the_last_play_is_said_as_the_list_under_it_says_it():
     """Rows as Chicago at Atlanta, Montreal at Columbus and Clemson against Oklahoma State sent them on 29 December 2026."""
     nba = {"home": "ATL", "away": "CHI", "players": [{"player": "Josh Giddey", "team": "CHI"}]}
@@ -177,7 +191,7 @@ def test_a_hockey_page_has_one_clock_and_a_break_says_its_name():
     def nhl(left, n=2, clock="8:35", inter=False, **live):
         return {"home": "CBJ", "away": "MTL", "live": {"state": "live", "period": "P2", "clock": clock, "home_score": 1, "away_score": 3, **live},
                 "rink": {"clock": {"period": n, "left": left, "intermission": inter}}}
-    so = nhl("00:00", 5, "", period="P5")
+    so = nhl("00:00", 5, "0:00", period="P5")
     docs = [nhl("08:29"), nhl("12:04", 3, "0:00"), nhl("04:50", 4, "0:00"), nhl("00:27", 1, "", True, period="P1", hold="End of 1st Period"), so,
             {**so, "rink": {"clock": {"period": 5, "left": "11:02"}, "game_type": 3}},
             nhl("08:29", state="final", period="Final"), {"home": "ATL", "away": "CHI", "live": {"state": "live", "period": "Q2", "clock": "1:04"}}, None]
@@ -192,11 +206,52 @@ def test_a_hockey_page_has_one_clock_and_a_break_says_its_name():
     if got is None:
         return
     assert got["clocks"][:3] == [["P2", "8:29"], ["P3", "12:04"], ["P4", "4:50"]], "the file's own name for overtime: %r" % got["clocks"]
-    assert got["same"] == [False, False, False, True, True, False, True, True, True], \
-        "a break, a shootout, a final, another sport and no file are left alone: %r" % got["same"]
+    assert got["same"] == [False, False, False, True, False, False, True, True, True], \
+        "a break, a final, another sport and no file are left alone: %r" % got["same"]
+    assert got["clocks"][4] == ["P5", ""], "a shootout has no clock: %r" % got["clocks"][4]
     assert got["big"] == ["P2 · 8:29", "OT · 4:50", "End of 1st Period", "SO", "2OT · 11:02", "Halftime"], got["big"]
     page = DET[DET.index("async function renderPbpPage("):]
     assert page.index("d = tvHeld.d;") < page.index("d = pbpOneClock(d);") < page.index("PBP_BIG.d = d;"), "before the page or the second screen reads it"
+
+
+def test_a_playoffs_second_overtime_keeps_its_clock_when_the_leagues_own_block_is_missing():
+    """Whether a P5 is a shootout or a playoff's second overtime is on the league's block, and a page's file can be without one (Nashville at
+    Tampa Bay's had none at 02:58:54Z on 30 December 2026). With its clock taken away, a second overtime reads as a shootout everywhere."""
+    lv = lambda clock: {"home": "TBL", "away": "NSH", "live": {"state": "live", "period": "P5", "clock": clock, "home_score": 3, "away_score": 3}}
+    docs = [lv("11:02"), lv("0:00"), {**lv("5:00"), "rink": {"game_type": 2}}, {**lv("11:02"), "rink": {"game_type": 3}}]
+    got = _node(_fn(DET, "pbpOneClock") + _fn(APP, "liveSaid") + f"""
+      console.log(JSON.stringify({json.dumps(docs)}.map((d) => liveSaid(pbpOneClock(d).live).join(" ").trim())));""")
+    if got is None:
+        return
+    assert got == ["2OT 11:02", "SO", "SO", "2OT 11:02"], got
+
+
+def test_overtime_and_the_shootout_go_by_their_names_in_every_place_that_says_the_clock():
+    """Nashville at Tampa Bay, 30 December 2026, 02:54:56Z, in its shootout: the Live tab's card and the bar that stays read "P5 0:00", the
+    page's chip "P5", over plays that said "OT 0:10", and the score card "Shootout 0:00". Thirteen files of that night carry P5, eleven with a clock
+    of 0:00 and two with none: a shootout has none. A P5 with a running clock is the playoffs' second overtime."""
+    kick = RINK[RINK.index("live: lv.state === \"live\" && per"):RINK.index("} : null,", RINK.index("live: lv.state === \"live\" && per"))] + "} : null"
+    got = _node(_fn(APP, "liveSaid") + _fn(APP, "liveHoldWord") + _fn(DET, "gpClockWord") + """
+      const pbpTime = (t) => t || "", L = (period, clock, x) => ({ state: "live", period, clock, ...(x || {}) });
+      const kit = (type, left, n, lv) => { const c = { type, left, period: n }, per = n; return ({ """ + kick + """ }).live; };
+      console.log(JSON.stringify({
+        said: [L("P3", "0:59"), L("P4", "4:50"), L("P5", "0:00"), L("P5", ""), L("P5", "11:02"), L("P6", "3:00"), L("Q4", "0:07.9"), L("Top 9th"), {}].map(liveSaid),
+        bar: [L("P5", "0:00"), L("P4", "4:50"), L("P5", "", { hold: "End of SO" }), { state: "final", period: "Final/SO" },
+              { state: "final", period: "Final/2OT" }, { state: "final", period: "Final" }].map((lv) => gpClockWord("nhl", lv)),
+        kit: [kit("SO", "00:00", 5, L("P5", "")), kit("OT", "04:50", 4, L("P4", "4:44"))] }));""")
+    if got is not None:
+        assert got["said"] == [["P3", "0:59"], ["OT", "4:50"], ["SO", ""], ["SO", ""], ["2OT", "11:02"], ["3OT", "3:00"], ["Q4", "0:07.9"],
+                               ["Top 9th", ""], ["", ""]], got["said"]
+        assert got["bar"] == ["SO", "OT 4:50", "End of SO", "Final/SO", "Final/2OT", "Final"], got["bar"]
+        assert got["kit"] == [{"period": "P5", "clock": ""}, {"period": "P4", "clock": "4:50"}], "the score card's own clock: %r" % got["kit"]
+    # The Live tab's card, the board's live list, its cards and its strip, the held badge and the Pick of the Day's strip.
+    assert len(re.findall(r"(?<!function )liveSaid\(", APP)) == 7, "a place that says a live clock without the one way of saying it"
+    row = next(ln for ln in APP.splitlines() if '<div class="status-badge final">' in ln)
+    end = _node("console.log(JSON.stringify(['Final', 'Final/SO', 'Final/2OT', '', 'Postponed'].map((period) => { const live = { period }; let badge;"
+                + "const escapeHtml = (s) => String(s);" + row + " return badge.replace(/<[^>]+>/g, ''); })));")
+    assert end in (None, ["Final", "Final/SO", "Final/2OT", "Final", "Postponed"]), 'the board read "FINAL · FINAL/SO": %r' % end
+    assert not re.search(r"escapeHtml\((?:String\()?(?:lv|live)\.(?:period|clock)", APP.replace(row, "")), "the file's own P4 and P5 on a card"
+    assert "liveSaid(lv)[0]" in DET[DET.index('<div class="pbp-chip-foot">'):][:90], "the page's chips"
 
 
 if __name__ == "__main__":

@@ -49,6 +49,25 @@ def test_a_comeback_the_play_of_the_game_and_the_best_line():
     assert got["live"] == "", "a game still on has no recap"
 
 
+def test_a_shootouts_try_is_no_play_of_the_game_in_a_file_from_before_the_site_knew_one():
+    """Nashville at Tampa Bay, 30 December 2026: "Walk-off · Dominic James — Missed, 9.5" was the play of the game, a try of the shootout that
+    did not go in. The builder leaves them out since (espnplays.hoops_plays); this game's file was written before it and stays for 36 hours."""
+    got = _run("""
+      const plays = [
+        { kind: "hockey", event: "Goal", period: 3, clock: "19:58", away_score: 4, home_score: 4, wp: 50, wpa: 40, rating: 9, swing: "tying", players: ["Filip Forsberg"] },
+        { kind: "hockey", event: "Missed", period: 5, clock: "0:00", away_score: 2, home_score: 1, wp: 0, wpa: 50, rating: 9.5, swing: "walkoff", players: ["Dominic James"] }];
+      const d = { home: "TBL", away: "NSH", live: { state: "final", away_score: 5, home_score: 4 }, players: [] };
+      const f = (rows) => recapFacts({ ...d, plays: rows }, "nhl").pog.event;
+      console.log(JSON.stringify([f(plays), f([plays[0], { ...plays[1], event: "Goal", clock: "3:10" }]), pbpRecapHTML({ ...d, plays }, "nhl")]));""")
+    if got is None:
+        return
+    assert got[:2] == ["Goal", "Goal"] and "Forsberg — Goal" in got[2] and "Walk-off" not in got[2], got
+    late = _run("""
+      const plays = [{ event: "Goal", period: 5, clock: "3:10", away_score: 5, home_score: 4, wpa: 50, rating: 9, swing: "walkoff", players: ["Ryan O'Reilly"] }];
+      console.log(JSON.stringify(recapFacts({ home: "TBL", away: "NSH", live: { state: "final", away_score: 5, home_score: 4 }, players: [], plays }, "nhl").pog.players[0]));""")
+    assert late == "Ryan O'Reilly", "a playoff game's fifth period is an overtime with a clock"
+
+
 def test_every_page_gets_it_and_share_is_the_phones_own_sheet():
     # Twice: baseball's own layout, and the one page every other sport is drawn on (gpPageHTML, 21 November 2026;
     # basketball and hockey were handed it through a page of their own until then).

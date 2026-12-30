@@ -65,9 +65,11 @@ def _inplay(pick, data, now_iso, fast=None):
     {LT._fn("zonedInstant")}
     {LT._fn("gameStartMs")}
     {LT._fn("fastReads")}
+    {LT._fn("spoiledG")}
     {LT._fn("potdPhase")}
     {_line(APP, "const POTD_GAME_MS = ")}
     {LT._fn("potdClockWords")}
+    {LT._fn("liveSaid")}
     {LT._fn("potdInPlayHTML")}
     console.log(JSON.stringify(potdInPlayHTML({json.dumps(pick)}, state.data, "nfl")));
     """
@@ -160,7 +162,7 @@ def test_a_started_pick_stays_on_the_feed_and_a_graded_one_says_how_it_went():
 def test_the_pages_draw_the_line_in_bet_its_place():
     page = POTD[POTD.index("function pdBetHTML(card, sport) {"):]
     page = page[:page.index("\n}\n")]
-    assert "potdInPlayHTML(pick, null, sport)" in page and "Under way: no longer at its posted price" not in page
+    assert "potdInPlayHTML(pick, card, sport)" in page and "Under way: no longer at its posted price" not in page
     assert '<div class="pd-acts">${inPlay}${' in page
     hero = APP[APP.index("function potdHeroHTML(d) {"):]
     hero = hero[:hero.index("\n}\n")]

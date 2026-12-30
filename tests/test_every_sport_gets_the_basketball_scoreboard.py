@@ -49,6 +49,7 @@ const PBP_FOOTBALL = new Set(["nfl", "cfb"]);
 const icon = (n) => `<i data-icon="${n}"></i>`;
 const miniDiamond = (b) => `<svg class="lb-diamond" data-bases="${(b || []).join(",")}"></svg>`;
 const liveHoldWord = (lv) => ((lv || {}).hold ? String(lv.hold) : "");
+const holdPlaced = (h) => /^(half|end)/i.test(h);
 const pbpOrd = (n) => n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
 const pbpTime = (iso) => (iso ? "7:15 PM" : "");
 const pbpAgo = (s) => (s ? "updated 5s ago" : "");
@@ -221,6 +222,9 @@ def test_a_hold_reads_as_one_never_as_live():
 def test_before_and_after():
     assert _text(_mid("nfl", {"state": "final", "period": "Final"})) == "Final"
     assert _text(_mid("nfl", {"state": "final", "period": "Final/OT"})) == "Final OT"
+    # A second overtime and a shootout by their own names (30 December 2026: Nashville's shootout win read "Final" on its page, "Final/SO" on the board).
+    assert _text(_mid("cfb", {"state": "final", "period": "Final/2OT"})) == "Final 2OT"
+    assert _text(_mid("nhl", {"state": "final", "period": "Final/SO"})) == "Final SO"
     assert _text(_mid("mlb", {"state": "final"}, current={"inning": 10})) == "Final F/10"
     assert _text(_mid("mlb", {"state": "final"}, current={"inning": 9})) == "Final"
     assert _text(_mid("nfl", {"state": "scheduled", "start_time": "2026-10-27T00:15:00Z"})) == "Kickoff 7:15 PM"

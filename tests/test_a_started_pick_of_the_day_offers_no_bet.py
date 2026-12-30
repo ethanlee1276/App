@@ -45,6 +45,7 @@ def _phase(pick, data, now_iso, fast=None, d="state.data", sport="nfl"):
     {LT._fn("zonedInstant")}
     {LT._fn("gameStartMs")}
     {LT._fn("fastReads")}
+    {LT._fn("spoiledG")}
     {LT._fn("potdPhase")}
     {LT._fn("potdStarted")}
     {LT._fn("potdLiveStrip")}
@@ -126,7 +127,7 @@ def test_no_bet_it_anywhere_once_it_has_started():
     assert 'started ? "" : betItHTML(pick, "btn primary hd-betit")' in hero
     page = POTD[POTD.index("function pdBetHTML(card, sport) {"):]
     page = page[:page.index("\n}\n")]
-    assert 'const started = typeof potdStarted === "function" && potdStarted(pick, null, sport);' in page
+    assert 'const started = typeof potdStarted === "function" && potdStarted(pick, card, sport);' in page
     assert 'card.result || started ? "" : betItHTML(pick, "btn primary potd-betit")' in page
     css = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
     assert ".potd-live-strip.potd-done::after { display: none; }" in css

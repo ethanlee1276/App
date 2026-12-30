@@ -188,6 +188,18 @@ def test_a_college_card_says_its_halves():
     assert got == [{"moment": "End of the 1st half"}, {"moment": "End of the 1st quarter"}], got
 
 
+def test_the_end_of_the_game_is_not_the_end_of_the_quarter_said_twice():
+    """29 December 2026, Milwaukee at Oklahoma City: ESPN closes a game with two rows, "End Period" and "End Game", and the page said "End of the
+    4th quarter" for both, one under the other."""
+    end = {"kind": "hoops", "team": "", "player": "", "event": "End Period", "period": 4, "clock": "0.0"}
+    over = dict(end, event="End Game")
+    got = _node(f"""const say = Q.cardSay({{ home: "OKC", away: "MIL", players: [] }}, "nba");
+      return [{json.dumps(end)}, {json.dumps(over)}, {json.dumps(dict(end, period=5))}, {json.dumps(dict(over, period=5))}].map((p) => say(p).moment);""")
+    if got is None:
+        return
+    assert got == ["End of the 4th quarter", "End of the game", "End of OT", "End of the game"], got
+
+
 RC = (ROOT / "web" / "js" / "rinkcast.js").read_text(encoding="utf-8")
 
 
@@ -279,6 +291,14 @@ def test_a_hockey_cards_rows_are_said_as_the_game_page_says_them():
             ("tripping", "high-sticking", "delaying-game", "delaying-game-bench-face-off-violation", "")]
     calls = _rink(f"""const w = R.cardRows({{ home: "NJD", away: "CBJ", rink_plays: {json.dumps(pens)} }}); return w.rows.map((r) => w.say(r).html);""")
     assert [c.split(", 2 min")[0] for c in calls] == ["Tripping", "High sticking", "Delay of game", "Delay of game (bench faceoff violation)", "Penalty"], calls
+
+
+def test_a_hockey_cards_overtime_ends_in_the_pages_words_before_any_page_is_opened():
+    """Nashville at Tampa Bay, 30 December 2026, 02:55Z: the Live tab's card read "End of ot period", its page "End of overtime"."""
+    ends = [{"id": i, "kind": k, "period": n, "clock": "00:00", "team": ""} for i, (k, n) in enumerate((("end", 2), ("start", 4), ("end", 4), ("end", 5)))]
+    got = _rink(f"""const w = R.cardRows({{ home: "TBL", away: "NSH", rink_plays: {json.dumps(ends)} }}); return w.rows.map((r) => w.say(r).moment);""")
+    if got is not None:
+        assert got == ["End of the 2nd period", "Start of overtime", "End of overtime", "End of the 2OT"], got
 
 
 def test_a_baseball_cards_at_bats_are_said_as_the_game_page_says_them():

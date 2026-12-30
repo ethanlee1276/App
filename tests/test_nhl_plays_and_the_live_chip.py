@@ -128,6 +128,46 @@ def test_the_page_words_hockey_in_periods_and_goals():
     assert json.loads(heads) == ["P2", "P1"], heads
 
 
+def test_a_shootouts_rows_are_no_goals_of_the_game():
+    """Nashville at Tampa Bay, 30 December 2026, 4 to 4 after overtime. ESPN's rows of the shootout, as they came: the shootout's own score on
+    each, the deciding goal after "Period End". The finished page listed an overtime goal, 2 to 1, and its play of the game was "Walk-off,
+    Dominic James, Missed", which is also what an account that follows either club would have been sent."""
+    from engine import playmoments as M, pushmine as P
+    so = dict(period=5, clock="0:00")
+    rows = [_play("a", period=3, clock="17:00", ptype="Goal", scoring=True, away=3, home=4),
+            _play("b", period=3, clock="19:58", ptype="Goal", scoring=True, away=4, home=4),
+            _play("c", period=4, clock="5:00", ptype="Period End", away=4, home=4),
+            _play("d", ptype="Period Start", away=1, home=1, **so),
+            _play("e", ptype="Goal", scoring=True, away=1, home=1, **so),
+            _play("f", ptype="Shot", away=1, home=1, **so),
+            _play("g", ptype="Missed", away=2, home=1, **so),
+            _play("h", ptype="Shootout End", away=2, home=1, **so),
+            _play("i", ptype="Period End", away=1, home=1, **so),
+            _play("j", ptype="Goal", scoring=True, away=2, home=1, **so)]
+    got = E.hoops_plays({"plays": rows}, "nhl", 0, sides={EDM: "EDM", CGY: "CGY"})
+    assert [r["event"] for r in got][3:] == ["Period Start", "Goal", "Shot", "Missed", "Shootout End", "Period End", "Goal"], "every row still there"
+    for r in got[3:]:
+        assert (r["scoring"], r["points"], r["away_score"], r["home_score"], r.get("swing")) == (False, 0, None, None, None), r
+        assert r["rating"] < M.BIG, r
+    assert [k for k, _ in P.clutch_plays({"league": "nhl", "plays": got})] == ["a", "b"], "nobody is sent a shootout's miss as a walk-off"
+    assert M.play_of_the_game(got)["id"] in ("a", "b")
+    # A playoff's second overtime has a clock: its goal is the walk-off it always was.
+    late = E.hoops_plays({"plays": [*rows[:3], _play("k", period=5, clock="4:10", ptype="Goal", scoring=True, away=5, home=4)]}, "nhl", 0)
+    assert (late[-1]["swing"], late[-1]["away_score"], late[-1]["scoring"]) == ("walkoff", 5, True)
+
+
+def test_hockeys_shots_on_goal_are_the_column_that_counts_them():
+    """ESPN's hockey box has two: "S", the shots on goal, and a "SOG" that was 0 for every one of the 236 skaters recorded on 30 December 2026.
+    The page asks for SOG by name, so each man's line on a finished game read "1 G, 1 A, 0 SOG", and the leaders had no row for shots."""
+    box = {"boxscore": {"players": [{"team": {"id": EDM, "abbreviation": "EDM"}, "statistics": [
+        {"name": "forwards", "labels": ["G", "A", "S", "SM", "SOG"],
+         "athletes": [{"athlete": {"id": "97", "displayName": "Connor McDavid"}, "stats": ["1", "1", "6", "2", "0"]}]}]}]}}
+    g = E.summary_box(box, "nhl")[0]["groups"][0]
+    assert g["labels"].count("SOG") == 1 and g["rows"][0]["stats"][g["labels"].index("SOG")] == "6", g
+    assert len(g["labels"]) == len(g["rows"][0]["stats"]) == 5
+    assert E.summary_box(box, "nfl")[0]["groups"][0]["labels"] == ["G", "A", "S", "SM", "SOG"], "nobody else's table is touched"
+
+
 def test_the_nhl_chip_switches_the_league_and_its_bets():
     app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
     i = app.index('host.querySelectorAll(".lb-chip[data-chip]").forEach')

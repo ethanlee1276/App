@@ -25,8 +25,8 @@
   pointer-events: none; }
 .hol-board { position: relative; pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 12px;
   margin: 20px 0 0; padding: 13px 20px 13px 15px; max-width: min(360px, calc(100vw - 32px)); border-radius: 14px;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 24%, var(--panel)), color-mix(in oklab, var(--brand) 9%, var(--panel)));
-  border: 0; font: inherit; text-align: left; box-shadow: 0 10px 30px rgba(0, 0, 0, .38); transform-origin: 50% -30px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--brand) 24%, var(--panel)), color-mix(in oklab, var(--brand) 9%, var(--panel))) var(--panel);
+  border: 0; font: inherit; text-align: start; box-shadow: 0 10px 30px rgba(0, 0, 0, .38); transform-origin: 50% -30px;
   animation: holDown .9s cubic-bezier(.2, 1.2, .3, 1) both; }
 .hol-board::before, .hol-board::after { content: ""; position: absolute; bottom: 100%; width: 1px; height: 60px;
   background: linear-gradient(0deg, var(--brand), transparent); }
@@ -39,9 +39,11 @@
 .hol-words > b.long { font-size: 18px; }
 .hol-clock b, .hol-tag { font-variant-numeric: tabular-nums; }
 .hol-clock b { color: var(--text); font-size: var(--fs-lg); }
-.hol-tag { position: fixed; right: 12px; top: calc(var(--hol-top) + 18px); z-index: 39; pointer-events: none;
-  padding: 5px 11px; border-radius: 999px; background: color-mix(in oklab, var(--brand) 22%, var(--panel)); color: var(--text);
-  font-size: var(--fs-xs); font-weight: 600; }
+/* The last hour's clock hangs at the foot of the bar, on the string: a little lower it lay for an hour over the last of
+   the Picks page's four buttons and the marks of two leagues. */
+.hol-tag { position: fixed; right: 12px; top: calc(var(--hol-top) - 9px); z-index: 42; pointer-events: none;
+  padding: 0 10px; border-radius: 999px; background: color-mix(in oklab, var(--brand) 22%, var(--panel)); color: var(--text);
+  font-size: var(--fs-xs); font-weight: 600; line-height: 20px; }
 @keyframes holDown {
   0% { transform: translateY(-170%) rotate(0); }
   45% { transform: translateY(0) rotate(-2.4deg); }

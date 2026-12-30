@@ -253,8 +253,10 @@
   }
 
   /* ---------------- the shots and the court ---------------- */
+  //: The box score charges a heave that missed to nobody, so the chart leaves it out: "LAC 42/90" stood over "42/89" on one page (30 December
+  //: 2026: 4 heaves; the 38 of 42 sides without one or a play still to come agreed with their box to the shot).
   function shotsOf(d) {
-    return (d.plays || []).filter((p) => p && p.shot && (p.points_attempted || 0) >= 2).map((p, i) => ({
+    return (d.plays || []).filter((p) => p && p.shot && (p.points_attempted || 0) >= 2 && (p.scoring || !/^heave/i.test(p.event || ""))).map((p, i) => ({
       id: String(p.id || i), team: p.team, side: sideOf(d, p.team), made: !!p.scoring,
       pts: p.points_attempted, player: p.player || "", x: num(p.x), y: num(p.y),
       period: p.period, clock: p.clock || "", event: p.event || "", second: (p.players || [])[1] || "",
@@ -709,7 +711,8 @@
   //: A moment in the game, as a quiet line of its own: a period's end, a timeout.
   function momentOf(p) {
     const kind = playKind(p), ev = labelOf(p);
-    if (kind === "end") return `End of the ${periodWord(Number(p.period))}${regN(LG) === 4 && Number(p.period) <= 4 ? " quarter" : ""}`;
+    const n = Number(p.period), reg = regN(LG);
+    if (kind === "end") return /game/i.test(ev) ? "End of the game" : `End of ${n > reg ? "" : "the "}${periodWord(n)}${reg === 4 && n <= 4 ? " quarter" : ""}`;
     if (kind !== "time") return "";
     const club = p.team && !String(p.team).startsWith("espn:") ? (teamNameIn(LG, p.team) || "") : "";
     const what = /tv|official/i.test(ev) ? "Media timeout" : /full/i.test(ev) ? "Full timeout" : /short|20/i.test(ev) ? "Short timeout" : "Timeout";

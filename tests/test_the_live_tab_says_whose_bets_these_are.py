@@ -74,7 +74,7 @@ def tap_chip(chip, sport="mlb", bar=("mlb", "nfl", "cfb")):
     let _liveChip = "all", _liveChipSport = null, _liveFeedState = {{}};
     {_fn("escapeHtml")}
     const icon = () => "";
-    const liveFeedWhyHTML = () => "";
+    const liveFeedWhyHTML = () => "", liveLostHTML = () => "";
     const liveCardHTML = () => "<div class='lb-card'></div>";
     // One game per league, so every chip exists and the reader is
     // looking at a genuinely mixed slate.

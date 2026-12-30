@@ -88,8 +88,8 @@ def test_the_place_is_written_down_when_the_app_is_put_away():
 
 def test_a_load_at_the_same_address_goes_back_to_it():
     assert 'var PLACE_TTL_MS = 2 * 60 * 60 * 1000;' in APP
-    boot = APP[APP.index("\ninitialView();\nwatchSectionSubs();\n"):]
-    assert boot.index("placeRestore();") < 200, "right after the first page is drawn and watched"
+    boot = APP[APP.index("\ninitialView();\n"):]
+    assert boot.index("\nwatchSectionSubs();\n") < boot.index("\nplaceRestore();\n") < 400, "right after the first page is drawn and watched"
     rest = _fn("placeRestore")
     assert "if (!p || !p.a || !(Date.now() - (p.at || 0) < PLACE_TTL_MS)) return;" in rest
     assert "if (_touchedAt > began || _foldTapAt > began || Date.now() - began > 10000) return done();" in rest, \

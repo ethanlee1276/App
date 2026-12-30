@@ -48,7 +48,9 @@ let _pbpStrip = {{ at: 0, league: "", games: [] }}, _liveAll = {{ at: 0, all: []
 const escapeHtml = (s) => String(s == null ? "" : s), escapeAttr = escapeHtml, teamNameIn = (s, a) => ({{ CHI: "Bulls", ATL: "Hawks" }})[a] || a;
 const liveTrackerRows = (r) => r, tzTime = () => "7:00 PM", betItHTML = () => "[BET IT]";
 const POTD_GAME_MS = 4 * 3600 * 1000;
-{_fn(APP, "zonedInstant")}{_fn(APP, "gameStartMs")}{_fn(APP, "fastReads")}{_fn(APP, "potdPhase")}{_fn(APP, "potdStarted")}{_fn(APP, "potdClockWords")}{_fn(APP, "potdInPlayHTML")}
+let localStorage = {{ getItem: () => null }};
+const SPOIL_KEY = "qb_spoil_v1";
+{_fn(APP, "zonedInstant")}{_fn(APP, "gameStartMs")}{_fn(APP, "fastReads")}{_fn(APP, "spoiledG")}{_fn(APP, "potdPhase")}{_fn(APP, "potdStarted")}{_fn(APP, "potdClockWords")}{_fn(APP, "liveSaid")}{_fn(APP, "potdInPlayHTML")}
 let score = {json.dumps(_game(31, 25))}, reads = 0;
 const fetchFastLiveAll = async () => {{ reads++; _deckFast = {{ at: Date.now() + reads, games: [{{ sport: "nba", g: score }}] }}; }};
 // Enough of a page to draw on: its html, how often it was drawn whole, and the parts these pages look for.
@@ -74,6 +76,52 @@ def test_any_scoreboard_the_page_has_read_says_the_game_is_on_the_newest_first()
     done = json.dumps([{"sport": "nba", "g": _game(118, 121, "Final", "final")}])
     assert at(f"_liveAll = {{ at: 5, all: {old} }}; _deckFast = {{ at: 9, games: {done} }};") == ["final", 118]
     assert at(f"_liveAll = {{ at: 9, all: {done} }}; _deckFast = {{ at: 5, games: {old} }};") == ["final", 118]
+
+
+def test_overtime_and_the_shootout_go_by_name():
+    """The files say P4 and P5; Nashville at Tampa Bay on 29 December 2026 went through both (4-4, then 5-4 in the shootout)."""
+    say = lambda per, clock: _node(BASE + f"""_deckFast = {{ at: 5, games: [{{ sport: "nba", g: {json.dumps(_game(4, 4, per))} }}] }};
+      _deckFast.games[0].g.live.clock = {json.dumps(clock)};
+      console.log(JSON.stringify(potdInPlayHTML({json.dumps(PICK)}, null, "nba")));""")
+    for per, clock, want in (("P3", "0:59", "P3"), ("P4", "4:50", "OT"), ("P5", "0:00", "SO"), ("P5", "11:02", "2OT"), ("Q2", "3:00", "Q2")):
+        got = say(per, clock)
+        assert f"Bulls 4–4 Hawks · {want}</p>" in got, (per, clock, got)
+
+
+def test_last_nights_final_of_the_same_two_clubs_is_not_todays_picks_game():
+    """The scoreboards turn over in the morning: the NBA's still held the evening before at 7:25 AM Eastern on 24 December 2026.
+    The same two clubs meet on two days running 7 times in the NBA's 2026-27 season and 9 to 11 times in a hockey one."""
+    got = _node(BASE + f"""
+    const at = (t) => ({{ sport: "nba", g: {{ ...{json.dumps(_game(118, 121, "Final", "final"))}, live: {{ state: "final", away_score: 118, home_score: 121, start_time: t }} }} }});
+    const say = (day, t, own) => {{ _deckFast = {{ at: 5, games: [at(t)] }};
+      return potdPhase({{ ...{json.dumps(PICK)}, ...own }}, {{ date: day }}, "nba").state; }};
+    console.log(JSON.stringify([
+      say("2026-12-30", "2026-12-30T00:30Z"), say("2026-12-29", "2026-12-30T00:30Z"), say("2026-12-29", "2026-12-29T17:00Z"),
+      say("2026-12-29", "2026-12-30T00:30Z", {{ game_date: "2026-12-30" }}),
+      say("2026-W17", "2026-12-28T18:00Z"), say("", "2026-12-30T00:30Z"), say("2026-12-30", ""), say("2026-12-30", null)]));""")
+    assert got[0] == "", "last night's final stood for today's game"
+    assert got[1:3] == ["final", "final"], ("the evening's own game, and an afternoon's", got)
+    assert got[3] == "", "the pick's own day comes before its card's"
+    assert got[4:] == ["final"] * 4, ("a week, no day, or a game with no start is taken as before", got)
+    for src, name in ((POTD, "pdBetHTML"), (SIMPLE, "sfPotdCardHTML")):
+        fn = _fn(src, name)
+        assert "potdStarted(pick, card, s" in fn and "potdInPlayHTML(pick, card, s" in fn, "the free cards hand over their day"
+
+
+def test_a_game_saved_for_later_gives_its_score_away_on_neither_the_line_nor_the_strip():
+    kept = json.dumps({"nba_401910211": {"exp": 4102444800000, "l": "nba", "a": "CHI", "h": "ATL"}})
+    for state, word in (("live", "Game in progress"), ("final", "Final")):
+        g = dict(_game(111, 112, "Q4", state), event_id="401910211")
+        got = _node(BASE + f"""const teamName = (a) => a; {_fn(APP, "potdLiveStrip")}{_fn(APP, "potdDoneStrip")}
+          _deckFast = {{ at: 5, games: [{{ sport: "nba", g: {json.dumps(g)} }}] }};
+          const say = () => [potdInPlayHTML({json.dumps(PICK)}, null, "nba"), potdDoneStrip(potdPhase({json.dumps(PICK)}, null, "nba"))], open = say();
+          localStorage = {{ getItem: (k) => (k === SPOIL_KEY ? {json.dumps(kept)} : null) }};
+          console.log(JSON.stringify([open, say()]));""")
+        for said in got[0]:
+            assert "111–112" in said, ("a game nobody saved lost its score", state, said)
+        for said in got[1]:
+            assert said and "111" not in said and "112" not in said and "Q4" not in said, (state, said)
+        assert f"<b>{word}</b>" in got[1][0], ("its state still moves", state, got[1][0])
 
 
 def test_the_page_asks_for_the_scores_and_then_moves_only_the_line():

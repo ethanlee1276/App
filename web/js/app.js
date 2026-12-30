@@ -3606,6 +3606,9 @@ document.addEventListener("click", (e) => {
   if (!b || b.classList.contains("cc-retry")) return;          // a chart's own, which asks for itself (carrychart.js)
   b.disabled = true;
   _misses.forEach((go) => go());
+  // …and never waits on an ask already out: that one was hung or failing, and the tap drew the same card again.
+  _loadKey = "";
+  if (oneAsk.m) oneAsk.m.clear();
   /* THE PAGE ASKS AGAIN (29 December 2026). Retry drew the board again and nothing else: on the Record, the Lab, the
      race, crypto, Rocket Radar, UFC, Fantasy and the prediction markets the button went grey and that was all, and
      with no board in hand it did nothing on any page. */
@@ -4216,13 +4219,16 @@ function potdPhase(pick, d = state.data, sport = state.sport) {
   // Its two clubs: a side's and its opponent's, or a total's "AWAY@HOME".
   const teams = new Set([pick.team, pick.opponent, ...String(pick.player || "").split("@")]
     .map((t) => String(t || "").trim()).filter(Boolean));
-  const mine = (g) => g && g.home && g.away && teams.has(g.home) && teams.has(g.away)
+  // Not last night's game of the same two clubs, which a morning's scoreboard still holds: the pick's day, or its card's.
+  const from = Date.parse(`${pick.game_date || pick.date || (d || {}).date}T04:00Z`);
+  const mine = (g) => g && g.home && g.away && teams.has(g.home) && teams.has(g.away) && !(Date.parse((g.live || {}).start_time) < from)
     && !(pick.game_number && g.game_number && Number(g.game_number) !== Number(pick.game_number));
   // Every scoreboard this page has read, the newest first.
   const fast = fastReads(sport).reverse().flatMap((r) => r[1] || []);
   const games = [...fast, ...((d && d.games) || [])].filter(mine);
   const on = games.find((g) => ["live", "final"].includes(((g.live || {}).state)));
-  if (on) return { state: on.live.state, row: null, game: on };
+  // Saved for later (spoiledG): where it stands, and no score.
+  if (on) return { state: on.live.state, row: null, game: spoiledG(sport, on) ? { home: on.home, away: on.away } : on };
   const own = gameStartMs({ kickoff: pick.kickoff, date: pick.game_date || pick.date });
   const start = Number.isFinite(own) ? own : (games[0] ? gameStartMs(games[0]) : null);
   return Number.isFinite(start) && Date.now() >= start
@@ -4270,7 +4276,7 @@ function potdInPlayHTML(pick, d, sport) {
   const hs = g.home_score != null ? g.home_score : lv.home_score, as = g.away_score != null ? g.away_score : lv.away_score;
   const nm = (a) => escapeHtml(teamNameIn(lg, a));
   const score = g.home && g.away && hs != null && as != null ? ` · ${nm(g.away)} ${as}–${hs} ${nm(g.home)}` : "";
-  const per = lv.period || g.period;
+  const per = liveSaid({ ...g, ...lv, period: lv.period || g.period })[0];
   if (ph.state === "final") {
     return `<p class="potd-inplay done" role="status"><b>Final</b>${score} · graded on the Record page</p>`;
   }
@@ -4321,7 +4327,7 @@ function potdLiveStrip(row) {
   const score = (g.home_score != null && g.away_score != null)
     ? `${escapeHtml(teamName(g.away))} ${g.away_score}–${g.home_score} ${escapeHtml(teamName(g.home))}`
     : `${escapeHtml(teamName(g.away))} at ${escapeHtml(teamName(g.home))}`;
-  const per = g.period ? ` · ${escapeHtml(String(g.period))}` : "";
+  const per = g.period ? ` · ${escapeHtml(liveSaid(g)[0])}` : "";
   /* WHAT THE TICKET IS WORTH FROM HERE, when the row carries it — the
      same number the Live tab draws, under the same rule: a certainty is
      not a forecast, so 0 and 1 print nothing and let the words beside
@@ -6766,7 +6772,7 @@ function renderLivePicks() {
     }, true);
   }
   const rl = typeof _rl !== "undefined" && rlR && rlR.livePanel
-    ? rlR.livePanel(_rl.ahead && Date.now() - _rl.at > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport,
+    ? rlR.livePanel(_rl.ahead && Date.now() - _rl.got > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport,
                     { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode, show: liveShow, open: lvIs })
     : null;
   const rlHTML = rl ? rl.html : "", sg = rl && rl.sgpx;
@@ -8701,13 +8707,13 @@ function gameCard(g, i) {
     badge = liveHoldBadgeHTML(live);
   } else if (isLive) {
     badge = `<div class="status-badge live"><span class="live-dot"></span>LIVE
-      <span class="per">${escapeHtml(live.period)}${live.clock ? " " + escapeHtml(live.clock) : ""}</span>${
+      <span class="per">${escapeHtml(liveSaid(live).join(" ").trim())}</span>${
       // The card's door leads to the play-by-play while the game is on
       // (Ethan, 2026-09-05), and the badge says so rather than leaving
       // the reader to find out by tapping.
       LIVE_FAST[state.sport] ? `<span class="gc-pbp">play-by-play →</span>` : ""}</div>`;
   } else if (isFinal) {
-    badge = `<div class="status-badge final">FINAL${live.period && live.period !== "Final" ? " · " + escapeHtml(live.period) : ""}</div>`;
+    badge = `<div class="status-badge final">${escapeHtml(live.period || "Final")}</div>`;
   }
   if (hid && (isLive || isFinal)) badge = `<div class="status-badge">Spoiler-free</div>`;
   // MLB live: the count and the outs. The runners are on the park art
@@ -25098,8 +25104,11 @@ async function reportLiveAsk() {
   } catch (e) { /* the panels keep what they drew; the next turn asks again */ }
   _rl.busy = false;
   _rl.at = Date.now();
-  if (!doc) return;
+  // A LOST ANSWER IS ASKED FOR AGAIN AT THE NEXT TURN (30 December 2026). No turn was set, and the parlays stood still
+  // until something else drew the tab, about 90 seconds. `got` is when an answer came, which a failed ask does not move.
+  if (!doc) { clearTimeout(_rl.timer); _rl.timer = setTimeout(reportLiveAsk, wait); return; }
   _rl.doc = doc;
+  _rl.got = _rl.at;
   _rl.ahead = false;
   if ((doc.tickets > 0 || doc.picks > 0) && !doc.locked) await loadReport();
   reportLiveDraw();
@@ -25140,7 +25149,7 @@ async function reportLiveAhead() {
   _rl.busy = false;
   if (!doc) return;
   _rl.doc = doc;
-  _rl.at = Date.now();
+  _rl.at = _rl.got = Date.now();
   _rl.ahead = true;
   _rl.again = !!doc.kept;
   // The tab opened while this was on its way: drawn now, and followed from here as the tab's own read would be.
@@ -27489,9 +27498,10 @@ function renderRail() {
         const fav = spreadFav(g);
         const sp = (side) => g.spread == null ? ""
           : `${side} ${side === fav ? "−" : "+"}${Math.abs(g.spread).toFixed(1)}`;
-        const situation = [escapeHtml(lv.period || ""),
+        const [per, clock] = liveSaid(lv);
+        const situation = [escapeHtml(per),
           mlb && lv.outs != null ? `${lv.outs} out${lv.outs === 1 ? "" : "s"}` : "",
-          lv.clock ? escapeHtml(lv.clock) : ""].filter(Boolean).join("<br>");
+          escapeHtml(clock)].filter(Boolean).join("<br>");
         return `<div class="rlv">
           <div class="rlv-head"><span class="chip">${escapeHtml(state.sport.toUpperCase())}</span>
             <span class="rlv-live"><span class="live-dot"></span>LIVE</span></div>
@@ -27848,32 +27858,35 @@ async function fetchAllLive() {
           // `no-cache`: asked every time, a 304 when it has not moved.
           const rf = await quick;
           feed.down = !rf || rf.status !== 404;      // a file the server says is not there is not an outage (fetchJSON)
-          /* A SCOREBOARD THAT MISSES A TURN KEEPS ITS GAMES FOR A MINUTE (29 December 2026). It is asked every five seconds,
-             and one ask lost in a lift took every live game off the tab for 45 seconds and more after the phone was back:
-             with no games on it the tab stopped asking. */
+          /* A SCOREBOARD THAT MISSES A TURN KEEPS ITS GAMES (29 and 30 December 2026). It is asked every five seconds, and one
+             ask lost in a lift took every live game off the tab for 45 seconds and more after the phone was back: with no
+             games on it the tab stopped asking. For a minute it counts as read. After that it does not, and its games still
+             stand unless the board is the newer: 60-58 at Atlanta had gone back to the 50-44 its board was built with. */
           const held = fetchAllLive.held || (fetchAllLive.held = {});
           let df = rf && rf.ok ? await rf.json().catch(() => null) : null;
+          const had = !df && feed.down && held[sport];
           if (df) held[sport] = { at: Date.now(), df };
-          else if (feed.down && held[sport] && Date.now() - held[sport].at < 60000) df = held[sport].df;
-          if (df) {
-            feed = { ok: true, note: String(df.note || ""),
-                     stamp: String(df.generated_at || ""), board };
-            if (Array.isArray(df.games) && df.games.length) {
-              // MERGE, never replace. The fast file knows the score and
-              // the clock; the BOARD knows the odds grid and the live
-              // win-probability track. Wholesale replacement silently
-              // unplugged both the moment the fast loop shipped —
-              // Ethan, 2026-08-18: "the live probablility chart
-              // definitly doesnt show or work." Fast fields win where
-              // both speak (they are fresher); board-only fields
-              // survive.
-              const byKey = new Map(games.map((g) => [`${g.away}@${g.home}`, g]));
-              games = df.games.map((fg) => {
-                const bg = byKey.get(`${fg.away}@${fg.home}`);
-                return bg ? { ...bg, ...fg,
-                              live: { ...(bg.live || {}), ...(fg.live || {}) } } : fg;
-              });
-            }
+          else if (had && Date.now() - had.at < 60000) df = had.df;
+          if (df) feed = { ok: true, note: String(df.note || ""), stamp: String(df.generated_at || ""), board };
+          else {
+            if (had && !(stampMs(d.generated_at) > stampMs(had.df.generated_at))) df = had.df;
+            feed.from = df ? had.at : stampMs(d.generated_at);      // whose scores stand now (liveLostHTML)
+          }
+          if (df && Array.isArray(df.games) && df.games.length) {
+            // MERGE, never replace. The fast file knows the score and
+            // the clock; the BOARD knows the odds grid and the live
+            // win-probability track. Wholesale replacement silently
+            // unplugged both the moment the fast loop shipped —
+            // Ethan, 2026-08-18: "the live probablility chart
+            // definitly doesnt show or work." Fast fields win where
+            // both speak (they are fresher); board-only fields
+            // survive.
+            const byKey = new Map(games.map((g) => [`${g.away}@${g.home}`, g]));
+            games = df.games.map((fg) => {
+              const bg = byKey.get(`${fg.away}@${fg.home}`);
+              return bg ? { ...bg, ...fg,
+                            live: { ...(bg.live || {}), ...(fg.live || {}) } } : fg;
+            });
           }
         } catch (e) {}
         _liveFeedState[sport] = feed;
@@ -28160,11 +28173,13 @@ function liveCardHTML({ sport, g, bets }) {
   const teams = teamsForSport(sport);
   const mark = (abbr) => teamMark(abbr, 34, teams, sport);
   const mlb = sport === "mlb";
-  let situation = escapeHtml(lv.period || "");
+  const [per, clock] = liveSaid(lv);
+  let situation = escapeHtml(per);
   if (mlb && lv.outs != null) situation += ` · ${lv.outs} out${lv.outs === 1 ? "" : "s"}`;
-  if (lv.clock) situation += ` ${escapeHtml(lv.clock)}`;
+  if (clock) situation += ` ${escapeHtml(clock)}`;
   // A held game says why, in place of a clock that is not moving.
-  if (liveHoldWord(lv)) situation += ` · ${escapeHtml(liveHoldWord(lv))}`;
+  const hold = escapeHtml(liveHoldWord(lv));
+  if (hold) situation = holdPlaced(hold) ? hold : `${situation} · ${hold}`;
   // The render's line grid (Ethan, 2026-08-11): SPREAD | TOTAL | ML as
   // columns with one row per team. Only real numbers render — the slate
   // carries the line and both moneylines, but not per-side juice, so a
@@ -29389,12 +29404,20 @@ function liveHoldWord(live) {
   const h = (live || {}).hold;
   return h ? String(h) : "";
 }
+// "Halftime" and "End of 2nd Period" say where play stopped; "Suspended" and "Delayed" need the period beside them.
+const holdPlaced = (h) => /^(half|end)/i.test(h);
+/* A LIVE GAME'S CLOCK AS IT IS SAID (30 December 2026): [period, clock]. Hockey's overtime is P4 in the files and its shootout P5,
+   which has no clock ("P5 0:00", 13 files of that night); a P5 with one is the playoffs' second overtime. */
+function liveSaid(lv) {
+  const c = lv.clock || "", n = +(/^P([4-9])$/.exec(lv.period) || [])[1];
+  return n === 5 && !/[1-9]/.test(c) ? ["SO", ""] : [n ? (n > 4 ? n - 3 : "") + "OT" : lv.period || "", c];
+}
 function liveHoldBadgeHTML(live) {
   const h = liveHoldWord(live);
   if (!h) return "";
   const word = h.split(/\s[\u2014-]\s/)[0].toUpperCase();
   return `<div class="status-badge live hold" title="${escapeHtml(h)}"><span class="live-dot paused"></span>${
-    escapeHtml(word)}<span class="per">${escapeHtml(live.period || "")}</span></div>`;
+    escapeHtml(word)}<span class="per">${holdPlaced(h) ? "" : escapeHtml(liveSaid(live)[0])}</span></div>`;
 }
 function liveHoldDetailHTML(live) {
   const h = liveHoldWord(live);
@@ -29441,7 +29464,17 @@ const LIVE_TICK_MS = 5000;
 let _liveTick = null;
 let _liveDrawnSig = "";
 const liveSig = (games) => JSON.stringify((games || []).map(({ sport, g }) =>
-  [sport, g.away, g.home, g.live, g.plays, g.big, g.drive, g.players, g.rink_plays]).concat([(_liveAll.finals || []).length]));
+  [sport, (_liveFeedState[sport] || {}).down, g.away, g.home, g.live, g.plays, g.big, g.drive, g.players, g.rink_plays]).concat([(_liveAll.finals || []).length]));
+/* SCORES THAT STOPPED COMING, SAID OVER THE CARDS THAT STILL SHOW THEM (30 December 2026). A scoreboard that does not
+   answer keeps its games up (fetchAllLive), and only the chip by the date changed: an old score read as the score. */
+function liveLostHTML(games, feeds) {
+  const lost = [...new Set(games.map((x) => x.sport))].filter((s) => (feeds[s] || {}).down);
+  if (!lost.length) return "";
+  const from = Math.min(...lost.map((s) => feeds[s].from || Infinity));
+  return `<p class="rail-quiet" role="status" style="margin:0 0 14px">${icon("warn", 13)} We can’t reach the live ${
+    lost.map(lgCode).join(", ").replace(/, (?=[^,]*$)/, " and ")} scores right now. ${
+    isFinite(from) ? `These are from ${tzTime(from)}. ` : ""}We keep trying.</p>`;
+}
 function liveTickArm(games) {
   clearTimeout(_liveTick);
   _liveTick = null;
@@ -29598,7 +29631,7 @@ async function renderLiveBoard() {
     ${leagueChipsHTML(chips.map((s) => ({ key: s, label: s === "all" ? "All" : lgCode(s),
                                           n: s === "all" ? games.length : (bySport[s] || 0) })),
                       { group: "lb-chips", attr: "data-chip", active: _liveChip })}
-    ${nothingHere}${shelved}`;
+    ${liveLostHTML(shown, _liveFeedState)}${nothingHere}${shelved}`;
   bets();
   host.querySelectorAll("[data-live-view]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -30312,7 +30345,7 @@ function deckGameHTML(x) {
   const hold = liveHoldWord(lv);
   const row = (abbr, score) => `<div class="hd-team"><span>${teamMarkIn(x.sport, abbr, 22)}<em>${
     escapeHtml(teamNameIn(x.sport, abbr))}</em></span><b>${score != null ? score : "–"}</b></div>`;
-  const sit = hid ? "Spoiler-free" : [lv.period, lv.clock].filter(Boolean).map((s) => escapeHtml(String(s))).join(" · ");
+  const sit = hid ? "Spoiler-free" : liveSaid(lv).filter(Boolean).map(escapeHtml).join(" · ");
   // v3: the thin win-probability bar every book's live card carries —
   // drawn only when the fast scoreboard read the clock and priced one
   // (livescore_build._win_prob returns None otherwise), never a coin flip.

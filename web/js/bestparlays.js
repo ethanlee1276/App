@@ -580,11 +580,12 @@ const bpSharedHTML = (rows) => {
   return x.length < 2 ? "" : `<p class="bp-shared" data-bp-shared="${escapeAttr(JSON.stringify(at))}">${R ? escapeHtml(R.sharedLegs(...at)) : ""}</p>`;
 };
 //: …and how the reader sees the game, a tap that lines its cards up (js/report.js seePut, 30 December 2026): the same wait.
+// Each game keeps the league it was drawn for: another league can be chosen while that file is still on its way.
 let _bpSee = [];
-const bpSeeHTML = (x) => (x.g && x.g.kinds ? `<div class="bp-see" data-bp-see="${_bpSee.push(x) - 1}"></div>` : "");
-function bpSeeFill(host, sport, R) {
+const bpSeeHTML = (x, sport) => (x.g && x.g.kinds ? `<div class="bp-see" data-bp-see="${_bpSee.push([sport, x]) - 1}"></div>` : "");
+function bpSeeFill(host, R) {
   host.querySelectorAll("[data-bp-see]:empty").forEach((el) => {
-    const x = _bpSee[Number(el.dataset.bpSee)];
+    const [sport, x] = _bpSee[Number(el.dataset.bpSee)] || [];
     if (x) R.seePut(el, x.g.kinds, sport, `${sport}|${x.game}|${String(x.g.date || "").slice(0, 10)}`, x.rows.map(({ r, order }) => ({
       g: (r.out ? 9 : 0) + order, as: Math.round(100 * Number(r.t.joint || 0)), p: (r.t.kinds || {}).p, fav: (r.t.kinds || {}).fav })));
   });
@@ -600,7 +601,7 @@ function bpByGameHTML(d, sport) {
       const when = x.g ? whenLabel(x.g.date, x.g.kickoff) : "";
       return `<section class="bp-game-sec" aria-label="${escapeAttr(name)}">
         <h3 class="bp-game-h">${escapeHtml(name)} <span>${escapeHtml([when, plural(x.rows.length, "parlay")].filter(Boolean).join(" · "))}</span></h3>
-        ${bpSharedHTML(x.rows)}${bpSeeHTML(x)}
+        ${bpSharedHTML(x.rows)}${bpSeeHTML(x, sport)}
         <div class="bp-grid">${x.rows.map((y, i) => bpCardHTML(y.r, i + 1, y.kind, sport)).join("")}</div>
       </section>`;
     }).join("")}`;
@@ -815,7 +816,7 @@ async function renderBestParlays() {
   if ((_bpBet.length || host.querySelector("[data-bp-of]:empty")) && typeof loadReport === "function") loadReport().then((R) => {
     if (!R || typeof R.parlayBet !== "function") return;
     host.querySelectorAll("[data-bp-shared]:empty").forEach((el) => { el.textContent = R.sharedLegs(...JSON.parse(el.dataset.bpShared)); });
-    bpSeeFill(host, sport, R);
+    bpSeeFill(host, R);
     host.querySelectorAll("[data-bp-of]:empty").forEach((el) => {
       el.innerHTML = R.outOfHTML(R.outOf(...JSON.parse(el.dataset.bpOf)));
       if (!el.innerHTML) el.remove();
