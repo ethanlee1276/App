@@ -1266,3 +1266,20 @@ html.club-page:not([data-theme="light"]) .tm-head.tm-band { background: none; pa
 .fix-mends { color: var(--text-dim); font-size: var(--fs-sm); }
 .fix-look > summary { cursor: pointer; color: var(--text-mute); font-size: var(--fs-sm); padding: 6px 0; }
 .fix-look p { margin: 0 0 8px; color: var(--text-mute); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+
+/* Verify: when a pick was sealed, and an anchor's head with its proof to download, are what the page is for. They stood in
+   a column 90 pixels wide on a computer (five lines to a pick, the head past the card's edge), and a phone left the
+   column out (styles.css .st-sub). Now it has room beside the row, and on a phone the line under it. */
+.seal-head { overflow-wrap: anywhere; }
+.seal-pick { grid-template-columns: minmax(0, 1fr) auto 350px; }
+.seal-anchor { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (max-width: 1100px) { .seal-pick { grid-template-columns: minmax(0, 1fr) auto 210px; } .seal-anchor .seal-sub { max-width: 220px; } }
+@media (max-width: 640px) {
+  .seal-pick { grid-template-columns: minmax(0, 1fr) auto; }
+  .seal-anchor { grid-template-columns: auto minmax(0, 1fr); }
+  .seal-anchor .st-v { text-align: right; }
+  .seal-sub { display: block; grid-column: 1 / -1; margin-top: -6px; text-align: left; overflow-wrap: anywhere; }
+  .seal-anchor .seal-sub { max-width: none; }
+  .seal-pick .seal-sub { padding-left: 14px; }
+  .seal-sub a { display: inline-block; margin: -12px 0; padding: 12px 0; }
+}

@@ -512,7 +512,10 @@ def export(ledger_conn, store=None, now=None, path: Path = EXPORT) -> dict:
             kept.add(f"{d['date']}.json")
             _put(folder / f"{d['date']}.json", {"date": d["date"], "picks": picks})
         days.append({**{k: v for k, v in d.items() if k != "picks"}, "open": bool(picks)})
-    _put(path, {**payload, "days": days})
+    from . import markets
+    said = {str(p["market"] or "") for d in payload["days"] for p in d["picks"]}
+    _put(path, {**payload, "days": days, "words": {m: " ".join(
+        w if w[1:2].isupper() else w.lower() for w in markets.label(m).split()) for m in sorted(said) if m}})
     for old in folder.glob("*.json"):
         if old.name not in kept:
             old.unlink()

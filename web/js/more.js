@@ -6129,6 +6129,21 @@ async function renderChangelog() {
    page lists the anchors with their proofs and each day's picks under
    the anchor that covers them — the picks themselves once the games are
    over. Reads web/data/witness.json, a free file. */
+/* A sealed pick as the rest of the site says it; `words` are the stats' names in the page's file (engine/markets). Every
+   field the seal covers is still there: the player, the side, the number and the price. */
+const VF_DOES = { anytime_td: "to score a touchdown", first_td: "to score the first touchdown", anytime_goal: "to score a goal",
+  goals: "to score a goal", first_basket: "to score the first basket", double_double: "to have a double-double",
+  triple_double: "to have a triple-double", moneyline: "to win" };
+function vfBet(p, words) {
+  const m = String(p.market || ""), who = String(p.player || ""), side = String(p.side || "").toLowerCase();
+  const line = p.line == null || p.line === "" ? "" : p.line, not = side === "under" || side === "no" ? "not " : "";
+  if (m === "kalshi_ml") return `${who.split("-").pop()} ${not}to win, on Kalshi at ${line}¢`;
+  const said = VF_DOES[m] && !(Number(line) > 0.5) ? `${who} ${not}${VF_DOES[m]}`
+    : m === "spread" ? `${who} ${Number(line) > 0 ? "+" : ""}${line}`.replace("-", "−")
+    : m === "total" ? `${who.replace("@", " at ")} ${side} ${line} in total`
+    : `${who} ${side} ${line} ${words[m] || m.replace(/_/g, " ")}`;
+  return `${said.replace(/\s+/g, " ").trim()}${p.odds ? `, ${oddsTxt(p.odds)}` : ""}`;
+}
 async function renderVerify() {
   const host = document.getElementById("verify-body");
   if (!host) return;
@@ -6141,9 +6156,13 @@ async function renderVerify() {
     return;
   }
   const when = (t) => `${escapeHtml(String(t || "").replace("T", " ").slice(0, 16))} UTC`;
-  const n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
-  const row = (k, v, cls, sub, indent) => `<div class="st-row${indent ? " st-indent" : ""}"><span class="st-k">${k}</span>
-      <span class="st-v ${cls}">${v}</span><span class="st-sub">${sub}</span></div>`;
+  const num = (x) => Number(x || 0).toLocaleString("en-US");
+  const row = (k, v, cls, sub, indent) => `<div class="st-row ${indent ? "seal-pick st-indent" : "seal-anchor"}"><span class="st-k">${k}</span>
+      <span class="st-v ${cls}">${v}</span><span class="st-sub seal-sub">${sub}</span></div>`;
+  // An NFL pick no game was found for stays under its week's label (engine/witness.export_payload).
+  const dayName = (d) => (/^\d{4}-W\d+$/.test(d) ? `NFL, week ${Number(d.slice(6))}` : formatGameDate(d) || d);
+  // "31 hours before the game", never "1850 min".
+  const lead = (min) => (min < 120 ? `${Math.round(min)} min` : min < 2880 ? `${Math.round(min / 60)} hours` : `${Math.round(min / 1440)} days`);
   const anchors = (w.anchors || []).slice(0, 60).map((a) => {
     const proof = safeHref(`${location.origin}/data/ots/${String(a.head || "").replace(/[^0-9a-f]/g, "")}.ots`);
     return row(when(a.ts),
@@ -6156,21 +6175,21 @@ async function renderVerify() {
      of page, folded away, and 828 KB to fetch before the page's first word. Each day has its own file (engine/witness.export); a
      file from before still carries them. tests/test_the_proof_page_writes_a_day_when_it_is_opened.py. */
   const dayPicks = (picks) => picks.map((p) => row(
-      escapeHtml(`${p.player || ""} ${String(p.side || "").toLowerCase()} ${p.line == null ? "" : p.line} ${p.market || ""}`.replace(/\s+/g, " ").trim()),
+      escapeHtml(vfBet(p, w.words || {})),
       p.height ? `block ${escapeHtml(String(p.height))}` : p.anchor ? "stamped, pending" : "not yet anchored",
       p.height ? "st-good" : "st-off",
-      `sealed ${when(p.sealed)}${p.lead_min != null ? ` · ${Math.round(p.lead_min)} min before the game` : ""}`, true)).join("");
-  const days = (w.days || []).map((d, i) => `<details class="st-mech" data-vday="${i}"><summary>${escapeHtml(formatGameDate(d.date) || d.date)} — ${n(d.n, "pick", "picks")}, ${d.anchored} anchored, ${d.bitcoin} on Bitcoin${
+      `sealed ${when(p.sealed)}${p.lead_min != null ? ` · ${lead(p.lead_min)} before the game` : ""}`, true)).join("");
+  const days = (w.days || []).map((d, i) => `<details class="st-mech" data-vday="${i}"><summary>${escapeHtml(dayName(d.date))} — ${num(d.n)} ${d.n === 1 ? "pick" : "picks"}, ${num(d.anchored)} anchored, ${num(d.bitcoin)} on Bitcoin${
       d.open || (d.picks || []).length ? "" : " · the picks show once the games are over"}</summary></details>`).join("");
   host.innerHTML = `<div class="card"><p>Every pick is sealed into a hash chain the moment it is journaled: each link
       covers the pick and the link before it, so nothing past can be edited or removed without changing every hash
       after it. Whenever the chain grows, its head is stamped on <b>OpenTimestamps</b> — a Bitcoin timestamp nobody,
       including us, can backdate${(w.anchors || []).some((a) => a.posted) ? ", and posted publicly" : ""}. A pick sealed before an anchor existed before that anchor’s block.</p>
-      <p>Current head <code>${escapeHtml(String(w.head || "—"))}</code>, through pick #${escapeHtml(String(w.seq || 0))}.
+      <p>Current head <code class="seal-head">${escapeHtml(String(w.head || "—"))}</code>, through pick #${escapeHtml(String(w.seq || 0))}.
       To check an anchor yourself, download its proof and run <code>ots verify</code> (opentimestamps.org) against the
       head shown; it needs nothing from us but the bytes of the proof.</p></div>
-    <div class="section-title">Anchors</div><div class="card st-card">${anchors || "<p>None yet.</p>"}</div>
-    <div class="section-title">Days</div><div class="card st-card">${days || "<p>Nothing sealed in the last 45 days.</p>"}</div>`;
+    <div class="section-title">Days</div><div class="card st-card">${days || "<p>Nothing sealed in the last 45 days.</p>"}</div>
+    <div class="section-title">Anchors</div><div class="card st-card">${anchors || "<p>None yet.</p>"}</div>`;
   host.querySelectorAll("[data-vday] > summary").forEach((el) => el.addEventListener("click", async () => {
     const d = w.days[el.parentNode.dataset.vday];
     if (el._read || !(d.open || (d.picks || []).length)) return;
