@@ -257,7 +257,7 @@ def test_in_a_browser_five_leagues_draw_the_same_page():
     chromium = os.environ.get("CHROMIUM_PATH", "/opt/pw-browsers/chromium")
     serve = lambda body: (lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(body)))
     srv, port = rendercheck._serve()
-    got, wide = {}, {}
+    got, wide, field = {}, {}, {}
     try:
         with sync_playwright() as pw:
             kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-background-networking"]}
@@ -291,6 +291,8 @@ def test_in_a_browser_five_leagues_draw_the_same_page():
                             page.set_viewport_size({"width": 1600, "height": 900})
                             page.wait_for_timeout(200)
                             wide[league] = page.evaluate(EDGES)
+                            field[league] = page.evaluate("() => { const f = document.querySelector('.pbp-main > .gp-field'); "
+                                                          "return f && Math.round(f.getBoundingClientRect().width); }")
                         ctx.close()
             finally:
                 browser.close()
@@ -316,6 +318,9 @@ def test_in_a_browser_five_leagues_draw_the_same_page():
     # the chat stood 86px wider than the score, the arena, the tabs and the plays; at 1920px 406px).
     for league, edges in wide.items():
         assert len(edges) >= 6 and len({tuple(v) for v in edges.values()}) == 1, (league, "one width for the column", edges)
+    # What has a width of its own keeps it: football's field (and the arena, which fills the window when it is opened full:
+    # test_the_arena_fills_the_window_and_holds).
+    assert field == {"nfl": 640, "cfb": 640, "nba": None, "cbb": None, "nhl": None}, field
 
 
 if __name__ == "__main__":
