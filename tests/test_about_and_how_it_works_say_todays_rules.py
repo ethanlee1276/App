@@ -44,6 +44,13 @@ def test_the_stake_is_said_as_it_is_set():
     assert (grade.KELLY_FLOOR, grade.KELLY_CEILING) == (0.125, 0.25) and "UFC stakes are an eighth to a quarter of Kelly" in HOW
 
 
+def test_the_ufc_pages_say_the_same_stake():
+    rec = re.sub(r"\s+", " ", (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8"))
+    assert [grade.kelly_fraction(s) for s in (70, 80, 90)] == [0.125, 0.1875, 0.25]
+    assert "stakes an eighth to a quarter of Kelly" in rec and "stakes an eighth to a quarter of Kelly · journaled" in MORE
+    assert "one-fifth Kelly" not in rec + MORE and "newest graded module" not in rec   # college basketball is newer
+
+
 def test_the_price_to_take_is_at_the_two_main_books():
     assert odds.MAIN_BOOKS == ("fanduel", "draftkings")
     assert "priced at FanDuel or DraftKings, whichever pays more" in ABOUT and "best number on every pick" not in ABOUT

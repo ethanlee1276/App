@@ -3401,8 +3401,8 @@ function recUfcSection(u) {
       <span class="sub">— every journaled fight pick, graded from post-card results.
       Never mixed into the record above.</span></div>
     ${recDisclosure("Why these are quarantined", `Scalpy MMA’s picks journal at
-      their real prices (one-fifth Kelly stakes) and settle automatically from ESPN’s
-      fight results after each card. UFC is the newest graded module, so it earns its
+      their real prices (stakes an eighth to a quarter of Kelly) and settle automatically
+      from ESPN’s fight results after each card. UFC earns its
       way like every other signal: its own bucket, its own ROI, and no place in the
       headline record until a real sample says it belongs there.`)}
     <div class="stats rec-kpis">

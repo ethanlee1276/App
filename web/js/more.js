@@ -4425,7 +4425,7 @@ async function renderUFC() {
         Friday weigh-ins: missed weight and visible cut damage aren’t fully priced for hours, and
         the weigh-in results land here automatically.</div></div>`
       : `<div class="section-title">Picks
-          <span class="sub">— cleared the clamp AND the gate · one-fifth Kelly stakes · journaled
+          <span class="sub">— cleared the clamp AND the gate · stakes an eighth to a quarter of Kelly · journaled
           at these prices and graded after the card</span></div>
         <div class="cards wide">${(d.picks || []).map(pickCard).join("")}</div>`}
     ${(() => {
