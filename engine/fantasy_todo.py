@@ -80,9 +80,13 @@ def _why_unsure(wk: dict) -> str:
     """Why a starter may not play, after his name: "is questionable", "missed
     his team's last 2 games", or both. A man the desk counts down for the
     games he has missed has no listing, and was said to be "listed" before
-    2026-12-16."""
+    2026-12-16; "is may be rested" and "is backup to geno smith" went the same
+    way on 2026-12-30."""
     st = str(wk.get("status") or "").strip()
-    said = [f"is {({'Q': 'questionable', 'D': 'doubtful'}).get(st.upper(), st.lower())}"] if st else []
+    if st.startswith("Backup to "):                # a fill-in quarterback (engine/fantasyqb): healthy, behind a man who may play
+        return f"plays only if {st[len('Backup to '):]} sits out"
+    words = ({"Q": "questionable", "D": "doubtful"}).get(st.upper(), st.lower()).replace(", may be", " and may be")
+    said = [words if words.startswith("may be") else f"is {words}"] if st else []
     n = int(wk.get("missed") or 0) if wk.get("absent") else 0
     if n:
         said.append("missed his team's last game" if n == 1 else f"missed his team's last {n} games")
