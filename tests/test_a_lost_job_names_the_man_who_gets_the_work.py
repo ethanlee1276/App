@@ -183,15 +183,16 @@ def test_the_page_says_the_rules_the_lists_were_made_by():
 
 def test_a_list_made_without_the_injury_report_does_not_say_nobody_is_out():
     """With the injury file unread, and for a file saved before this list worked, the page said "No back, receiver or tight
-    end with a real share of the work is newly out" (30 December 2026: Bucky Irving and Kyle Monangai were)."""
+    end with a real share of the work is newly out" (30 December 2026: Bucky Irving and Kyle Monangai were). The words fit
+    all three: a list that could not be read, one with nobody on it in the summer, and the older file."""
     import fantasy_build as FB
     usage = [{"player": "Sean Tucker", "team": "TB", "position": "RB", "last": 0.79, "delta": 0.5, "weeks": 9, "metric": "carry share"}]
     quiet = FB._waiver_board(usage, [{"player": "Some Guard", "team": "TB", "pos": "OG", "status": "Out"}], usage, {})
     blind = FB._waiver_board(usage, [], usage, {})
-    assert "is newly out." in _said(quiet, {}) and "could not read" not in _said(quiet, {})
+    assert "is newly out." in _said(quiet, {}) and "missing from this update" not in _said(quiet, {})
     for board in (blind, {k: v for k, v in quiet.items() if k != "missed"}):
         said = _said(board, {})
-        assert "We could not read who is out for this update" in said and "newly out" not in said, said
+        assert "Who is out is missing from this update" in said and "newly out" not in said, said
     assert "unreadable" in blind["note"] and not blind["vacancies"] and blind["rising"]
 
 
