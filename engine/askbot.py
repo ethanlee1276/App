@@ -404,7 +404,9 @@ SITE_GUIDE = (
     "The Pick of the Day leads the home page.\n"
     "- The Record page grades every pick we post, wins and losses, in units and ROI, by sport, "
     "by board and by tier; it is public and free. Picks are posted before the game and never "
-    "edited after.\n"
+    "edited after. Each morning it says whether the last night's parlays were a normal night: how many "
+    "landed, how many our chances said would, and how many a normal night lands. Most parlays lose on a "
+    "good night too, and one night says nothing about the next.\n"
     "- Zeno: the site's owner, who bets their own money at real sportsbooks. Zeno's record is on "
     "the Record page (the Zeno's Bets button) and on the Zeno's Picks page, beside the "
     "site's record and never mixed into the model's own numbers; a combined line shows both "
@@ -1729,6 +1731,18 @@ def record_facts(record: dict, sport: str = "") -> dict:
         # One set a game (parlayledger.mark_at_start): what the counts above are counts of.
         out["game_report_parlays_note"] = ("one set a game: the tickets each report carried when its game started; "
                                            "versions the board replaced before then are not counted")
+    # WAS IT A NORMAL NIGHT (engine/nightrange.py, 30 December 2026): the last night whose parlays are all but graded, by
+    # its own date. A night still being played has no such number, and under 20 parlays there is no range (as on the page).
+    days = ((record.get("report_calendar") or {}).get(sport or "all") or {}).get("days") or []
+    last = next((d for d in reversed(days) if isinstance(d, dict) and (d.get("night") or {}).get("said") is not None), None)
+    if last:
+        nt = last["night"]
+        row = {"date": last.get("date"), "parlays": nt["n"], "landed": nt["w"], "our_chances_said_about": round(nt["said"])}
+        if nt.get("lo") is not None:
+            row["a_normal_night_lands"] = f"{nt['lo']} to {nt['hi']}"
+            row["it_was"] = ("fewer than a normal night" if nt["w"] < nt["lo"] else
+                             "more than a normal night" if nt["w"] > nt["hi"] else "a normal night")
+        out["last_night_of_parlays_all_graded"] = row
     bm = head.get("by_market") or {}
     graded = [(m, v) for m, v in bm.items() if isinstance(v, dict)
               and (v.get("w") or 0) + (v.get("l") or 0) >= 10]

@@ -8,6 +8,7 @@
   font-size: var(--fs-sm); font-weight: 700; }
 .bp-how > summary::after { content: ""; position: absolute; inset: -6px -10px -8px; }
 .bp-lead { margin: 4px 0 10px; color: var(--text-mute); font-size: var(--fs-sm); max-width: var(--measure-wide); }
+.bp-lead.bp-night { margin: 0 0 12px; color: var(--text-body); }
 .bp-size-row, .bp-chips-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 8px; }
 .bp-size, .bp-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px;
   border-radius: 999px; border: var(--hairline) solid transparent;

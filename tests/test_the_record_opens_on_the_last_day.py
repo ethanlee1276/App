@@ -93,7 +93,9 @@ def test_an_old_day_or_none_leads_with_nothing():
 
 
 def test_the_page_draws_it_over_the_record_and_a_tile_opens_the_day():
-    assert re.search(r"scopeBar \+ winBar\s*\+ recLastDayHTML\(src, likelyCal, reportCal\)\s*\+ \(ribbons", REC)
+    # …and the year's card, from New Year's Eve to 10 January and only with its switch on, stands right under it.
+    assert re.search(r"scopeBar \+ winBar\s*\+ recLastDayHTML\(src, likelyCal, reportCal\)\s*"
+                     r"\+ \(scoped \? \"\" : recYearHTML\(year\)\)\s*\+ \(ribbons", REC)
     at = REC.index('querySelectorAll("[data-rc-last]")')
     tap = REC[at:at + 500]
     for said in ("_recCalBook = b.dataset.rcLast", "_recCalDay = b.dataset.date", '_subtab.record = "receipts"', "renderRecord()"):

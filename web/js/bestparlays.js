@@ -634,6 +634,56 @@ function bpWatch(d, sgpx, news) {
   }).catch(() => {});
 }
 
+/* A NORMAL NIGHT, SAID BEFORE IT (30 December 2026). About 7 in 10 of our parlays lose on a normal night and this page never
+   said so. Over the tabs: how many are posted for the board's next day of games, and how many of those land on a normal
+   one; the Record answers in the same words once they are played. The sum and its numbers are engine/nightrange.py's,
+   which says how each was measured (tests/test_a_normal_night_is_said_before_and_after.py holds the two together).
+   ``tickets``: [[our chance, [[bet, our chance of it], ...]], ...]. */
+const BP_NIGHT = { tenth: 1.2816, wider: 1.2, range: 20, least: 5 };
+function bpNightSpan(tickets) {
+  const c = tickets.map((t) => t[0]), n = c.length, on = new Map(), both = new Map(), add = (list) => list.reduce((s, x) => s + x, 0);
+  tickets.forEach(([chance, bets], i) => new Map(bets).forEach((p, bet, mine) => {
+    if (!on.has(bet)) on.set(bet, []);
+    on.get(bet).push([i, Number(p) || chance ** (1 / mine.size)]);
+  }));
+  on.forEach((held) => {                                                  // each pair of parlays, and every bet they share
+    const p = add(held.map((x) => x[1])) / held.length;
+    held.forEach(([a], i) => held.slice(i + 1).forEach(([b]) => both.set(`${a} ${b}`, (both.get(`${a} ${b}`) || 1) * p)));
+  });
+  let spread = add(c.map((x) => x * (1 - x)));
+  both.forEach((p, pair) => { const [a, b] = pair.split(" ").map((i) => c[i]); spread += 2 * (Math.min(a * b / p, a, b) - a * b); });
+  const said = add(c), half = BP_NIGHT.tenth * BP_NIGHT.wider * Math.sqrt(spread);
+  return n < BP_NIGHT.range ? { n, said } : { n, said, lo: Math.max(0, Math.round(said - half)), hi: Math.min(n, Math.round(said + half)) };
+}
+/* Every posted parlay with its game day (an SGPX parlay's is its last game's) and first start, each once however many lists
+   hold it, by its bets as the journal knows one (engine/parlayledger.legs_key). One whose game is on still counts. */
+function bpNightRows(d) {
+  const rows = new Map(), day = (v) => String(v || "").slice(0, 10), add = (t, on, at) => {
+    const bets = (t.legs || []).map((l) => [[String(l.player || "").trim().toLowerCase(), l.market, String(l.side || "").toUpperCase(),
+      Number(l.line) || 0].join("|"), l.p]);
+    if (bets.length > 1 && on) rows.set(`${on} ${bets.map((b) => b[0]).sort().join("::")}`, { on, at, ticket: [Number(t.joint) || 0, bets] });
+  };
+  const posted = (list) => (list || []).filter((x) => x && x.posted_at);
+  posted((d.game_parlays || {}).games).forEach((x) => BP_GAME_KINDS.forEach(([k]) =>
+    (x[k] || []).forEach((t) => add(t, day(x.date), gameStartMs(x)))));
+  posted((d.sgpx || {}).slots).forEach((e) => Object.values(BP_SGPX_KINDS).flat().forEach((k) =>
+    (e[k] || []).forEach((t) => add(t, (t.legs || []).map((l) => day(l.game_date)).sort().pop(), Date.parse(t.starts_at)))));
+  return [...rows.values()];
+}
+function bpNightHTML(d) {
+  const today = etToday(), all = bpNightRows(d), on = all.map((r) => r.on).filter((x) => x >= today).sort()[0];
+  const mine = all.filter((r) => r.on === on), n = mine.length;
+  if (n < BP_NIGHT.least || mine.some((r) => !r.ticket[0])) return "";
+  const s = bpNightSpan(mine.map((r) => r.ticket)), said = Math.round(s.said);
+  if (!said) return "";
+  // Tonight's where every game of theirs starts from 5 PM in the East; an afternoon's are today's; a later day has its name.
+  const late = on === today && mine.every((r) => r.at >= etInstant(on, "17:00")), night = late ? "night" : "day";
+  const when = late ? "tonight" : on === today ? "today" : new Date(`${on}T12:00`).toLocaleDateString(undefined, { weekday: "long" });
+  return `<p class="bp-lead bp-night">We have posted ${n} ${escapeHtml(sportLabel(state.sport).replace(/^the /, ""))} parlays for ${escapeHtml(when)}. On a normal ${
+    night} <b>${s.hi == null ? `about ${said}` : `${s.lo} to ${s.hi}`}</b> of them ${s.hi == null && said === 1 ? "lands" : "land"}.${
+    s.hi < n / 2 ? ` Most lose, on good ${night}s too.` : ""}</p>`;
+}
+
 async function renderBestParlays() {
   const host = document.getElementById("bestparlays-body");
   if (!host) return;
@@ -738,7 +788,7 @@ async function renderBestParlays() {
     ["sgpx", "SGPX parlays", "Our strongest picks from different games, combined", sgpx, "SGPX"]]);
   // A ranking that failed says so (engine/gameparlays RANK_ERROR): its empty lists are not a quiet day.
   host.innerHTML = body.trim()
-    ? `${body}${foot ? `<p class="set-note bp-foot">${escapeHtml(foot)}.</p>` : ""}`
+    ? `${bpNightHTML(d)}${body}${foot ? `<p class="set-note bp-foot">${escapeHtml(foot)}.</p>` : ""}`
     : ranked.error
     ? `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
         <div class="es-title">The ranking did not build on this board</div>
