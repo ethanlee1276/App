@@ -5742,7 +5742,8 @@ async function pbpArchived(league, event) {
     const r = await fetch(`/api/game?league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}`,
                           { credentials: "same-origin" });
     doc = r.ok ? await r.json() : null;
-  } catch (e) { doc = null; }
+    pbpArchived.lost = r.status >= 500;            // "no such game" is an answer; a server or a feed that is down is not
+  } catch (e) { doc = null; pbpArchived.lost = true; }
   if (doc && doc.event_id) PBP_ARCHIVE.set(key, doc);
   return doc && doc.event_id ? doc : null;
 }
@@ -5790,6 +5791,12 @@ async function pbpOurReportFill(league, d) {
   revealChildren(slot);
 }
 
+/* THE GAME ON THE SCREEN OUTLIVES A LOST REQUEST (30 December 2026). The page asks for its file every five seconds, and one
+   request a phone lost put "No play-by-play for this game yet" over a game that was being watched, until the next one
+   came back. The last copy that came is kept: it stays up, its tabs work, and its own "updated … ago" says how old it
+   is. With no copy to keep, the page says it could not load the game, with a Retry, instead of saying there is none. */
+let _pbpKept = { key: "", d: null, raw: "" };
+
 async function renderPbpPage(tick) {
   const host = document.getElementById("pbp-body");
   if (!host) return;
@@ -5833,6 +5840,7 @@ async function renderPbpPage(tick) {
   let d = null;
   let strip = [];
   let raw = "";
+  let lost = false;                                // nothing answered: not the same as no such game
   try {
     // Through boardFetch, like every other board file: a fetch that
     // fails here must count toward the wire-down banner, not vanish.
@@ -5848,8 +5856,11 @@ async function renderPbpPage(tick) {
       pressureWarm([league]),
     ]);
     strip = games;
+    lost = res.status >= 500;
     if (res.ok) { raw = await res.text(); d = JSON.parse(raw); }
-  } catch (e) { d = null; }
+  } catch (e) { d = null; lost = true; if (_pbpStrip.league === league) strip = _pbpStrip.games; }
+  const kept = `${league}_${event}`;
+  if (!d && lost && _pbpKept.key === kept) { d = _pbpKept.d; raw = _pbpKept.raw; }
   // A GAME PAST ITS LIVE FILE (Ethan, 2026-10-30: "We should be able to go
   // to each specific game and see all this type of data that espn offers").
   // The live loops write this file while a game is on and prune it a day
@@ -5859,8 +5870,9 @@ async function renderPbpPage(tick) {
   // final is kept there for good.
   if (!d && league && event) {
     const got = await pbpArchived(league, event);
-    if (got) { d = got; raw = JSON.stringify(got); }
+    if (got) { d = got; raw = JSON.stringify(got); } else if (pbpArchived.lost) lost = true;
   }
+  if (d) _pbpKept = { key: kept, d, raw };
   // A LIVE FILE LEFT BEHIND (22 November 2026): a game that ended between two of the live loop's passes kept its
   // last live copy (livescore_build.left_live writes it once more now): the Knicks' 97-96 win read LIVE, "End of
   // 4th Quarter" and "Call it" the next morning. A copy still saying live, hours old, of a game the strip does not
@@ -5935,7 +5947,7 @@ async function renderPbpPage(tick) {
   // way the page goes on to draw itself (each draws it synchronously).
   if (stripHTML.includes("data-pbp-count")) pbpCountStart();
   if (!d) {
-    host.innerHTML = `${stripHTML}${emptySlate("stadium", "No play-by-play for this game yet",
+    host.innerHTML = `${stripHTML}${lost ? outageHTML("this game") : emptySlate("stadium", "No play-by-play for this game yet",
       "The game's feed has nothing for it right now. A game in progress gets its plays "
       + "on the next pass; one that has not started has none yet; and if the feed was "
       + "unreachable, opening the game again in a minute asks it again.")}${back}`;

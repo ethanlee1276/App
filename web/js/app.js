@@ -3565,7 +3565,7 @@ const RETRY_DRAWS = { record: "renderRecord", lab: "renderLab", intel: "renderIn
   memes: "renderMemes", crypto: "renderCrypto", ufc: "renderUFC", race: "renderRace", simple: "renderSimple",
   props: "renderProps", futures: "renderFutures", standings: "renderStandings", rosters: "renderRosters",
   injuries: "renderInjuries", potd: "renderPotdPage", live: "renderLiveBoard", zeno: "renderZeno", verify: "renderVerify",
-  team: "teamAgain" };
+  team: "teamAgain", pbp: "renderPbpPage" };
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-retry]");
   if (!b || b.classList.contains("cc-retry")) return;          // a chart's own, which asks for itself (carrychart.js)
@@ -28378,11 +28378,12 @@ async function pbpStripGames(league) {
   // Under the page's own poll, so each poll reads the strip afresh; a 304
   // when the scoreboard has not moved (see PBP_POLL_MS).
   if (_pbpStrip.league === league && Date.now() - _pbpStrip.at < PBP_POLL_MS - 1000) return _pbpStrip.games;
-  let games = [];
+  let games = null;                                // null: nothing answered, and the strip keeps the games it had
   try {
     const r = await boardFetch(url, { cache: "no-cache" });
-    if (r.ok) games = ((await r.json()).games || []);
-  } catch (e) { games = []; }
+    games = r.ok ? (await r.json()).games || [] : r.status < 500 ? [] : null;
+  } catch (e) { games = null; }
+  if (!games) return _pbpStrip.league === league ? _pbpStrip.games : [];
   const rank = (g) => ({ live: 0, scheduled: 1, final: 2 })[(g.live || {}).state] ?? 1;
   games = games.slice().sort((a, b) => rank(a) - rank(b)
     || String((a.live || {}).start_time || "").localeCompare(String((b.live || {}).start_time || "")));
