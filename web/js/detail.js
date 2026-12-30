@@ -3571,6 +3571,7 @@ function pbpBigHTML() {
    The period keeps the file's own name for it: overtime is P4 (livescore_build.NHL_PERIOD). */
 function pbpOneClock(d) {
   const lv = (d || {}).live || {}, k = (d || {}).rink || {}, c = k.clock || {}, n = Number(c.period) || 0;
+  if (lv.state === "live" && lv.period === "P5" && k.game_type !== 3) return { ...d, live: { ...lv, clock: "" } };
   if (lv.state !== "live" || lv.hold || c.intermission || !c.left || !n || (n > 4 && k.game_type !== 3)) return d;
   return { ...d, live: { ...lv, period: `P${n}`, clock: String(c.left).replace(/^0(\d:)/, "$1") } };
 }
@@ -4267,7 +4268,7 @@ function pbpStripHTML(league, games, current) {
       title="Open this game’s page"` : " disabled"}>
       <div class="pbp-chip-head">${head}</div>
       ${row(g.away, sc ? lv.away_score : null, g.away_abbr)}${row(g.home, sc ? lv.home_score : null, g.home_abbr)}
-      <div class="pbp-chip-foot">${escapeHtml(lv.state === "live" ? (lv.period || "") : "")}</div>
+      <div class="pbp-chip-foot">${escapeHtml(lv.state === "live" ? liveSaid(lv)[0] : "")}</div>
     </button>`;
   };
   return `<div class="pbp-strip" role="list">${games.map(chip).join("")}</div>`;
@@ -6500,11 +6501,11 @@ function gpLineHTML(d, league, lv) {
    have gone under it, so the two rows never show at once. */
 let _gpStuck = false, _gpTabsStuck = false, _gpObs = null, _gpTabsObs = null;
 function gpClockWord(league, lv) {
-  if (lv.state === "final") return /OT/i.test(String(lv.period || "")) ? "Final/OT" : "Final";
+  if (lv.state === "final") return /OT/i.test(String(lv.period || "")) ? "Final/OT" : /SO$/.test(lv.period || "") ? "Final/SO" : "Final";
   if (lv.state !== "live") return pbpTime(lv.start_time) || "";
   const hold = liveHoldWord(lv);
   if (hold) return hold.split(/\s[—-]\s/)[0];
-  return [lv.period, lv.clock].filter(Boolean).join(" ");
+  return liveSaid(lv).join(" ").trim();
 }
 function gpCompactHTML(d, league, lv, tabs, tab, kit) {
   const tos = gpTimeouts(d, league, lv);
