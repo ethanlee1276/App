@@ -492,10 +492,10 @@
   function kind(b) {
     if (b.src === "slip" && Array.isArray(b.legs) && b.legs.length > 1) return "Parlays";
     const d = String(b.desc || "");
-    if (/ \+ |\bparlay\b|\bsgp\b|same game/i.test(d)) return "Parlays";
+    if (/\bparlay\b|\bsgp\b|same game/i.test(d)) return "Parlays";
     if (typeof mbMarket === "function") {
       const m = mbMarket(d);
-      if (m) return m.prop ? "Player props" : "Game lines";
+      if (m) return m.market === "parlays" ? "Parlays" : m.prop ? "Player props" : "Game lines";
     }
     return /\b(over|under|o\d|u\d)/i.test(d) && /[a-z]{3,} [a-z]{3,}/i.test(d) ? "Player props" : "Game lines";
   }

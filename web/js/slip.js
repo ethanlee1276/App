@@ -659,7 +659,7 @@
   function entryOf(s, stake, odds, key) {
     const legs = s.legs || [];
     const sports = [...new Set(legs.map((l) => String(l.league || l.sport || "").toUpperCase()).filter(Boolean))];
-    const desc = `${legs.length}-leg parlay: ${legs.map(legName).join(" + ")}`;
+    const desc = `${legs.length > 1 ? `${legs.length}-leg parlay: ` : ""}${legs.map(legName).join(" + ")}`;   // a single is no parlay
     return {
       id: Date.now() + "" + Math.floor(Math.random() * 1e4),
       book: s.book || "Other", sport: sports.length === 1 ? sports[0] : "Other",

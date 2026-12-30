@@ -272,6 +272,23 @@ BETS = ([{"id": f"w{i}", "sport": "NFL", "date": "2026-10-05", "desc": "Lions -3
            {"id": "x", "sport": "NBA", "date": "2026-10-07", "desc": "no price", "odds": "", "result": "win"}])
 
 
+def test_a_combined_stat_is_a_player_prop_not_a_parlay():
+    """"Jokic Over 45.5 points + rebounds + assists" was a parlay in "By kind" (30 December 2026): the reader took every
+    plus for a join, the one inside the stat too."""
+    from _windows import block
+    app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    words = app[app.index("const MB_PROP_WORDS = ["):app.index("];", app.index("const MB_PROP_WORDS = [")) + 2]
+    code = "\n".join([words] + [block(app, f"function {f}(") for f in ("mbLegs", "mbMarket")])
+    said = ["Jokic Over 45.5 points + rebounds + assists", "Bijan Robinson Over 110.5 Rush + Rec Yds", "Yankees ML + Judge HR", "Lions -3.5",
+            "2-leg parlay: Jokic Over 45.5 Pts + Reb + Ast + Murray Over 2.5 Threes"]
+    bets = [{"id": str(i), "sport": "NBA", "date": "2026-12-30", "desc": d, "odds": -110, "result": "win"} for i, d in enumerate(said)]
+    got = _node(f"vm.runInContext({json.dumps(code)}, ctx);"
+                f"process.stdout.write(JSON.stringify(X.report({json.dumps(bets)}, {{}}).kinds));")
+    if got is None:
+        return
+    assert {g["key"]: g["n"] for g in got} == {"Player props": 2, "Parlays": 2, "Game lines": 1}, got
+
+
 def test_the_report_card_grades_against_the_prices_taken():
     got = _node(f"const r = X.report({json.dumps(BETS)}, {{w1: {{close: -130}}, l1: {{close: -100}}}});"
                 f"process.stdout.write(JSON.stringify({{r, few: X.report({json.dumps(BETS[:5])}, {{}}),"

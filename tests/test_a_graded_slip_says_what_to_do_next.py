@@ -806,7 +806,8 @@ def test_save_puts_the_slip_in_my_bets_with_its_legs():
         const e = S.entryOf(card, 25, 900, key);
         BETS = [e];
         const again = S.card(card);
-        process.stdout.write(JSON.stringify({{ html, key, same: S.slipKey(flipped) === key, e, again }}));
+        const one = S.entryOf(Object.assign({{}}, card, {{ legs: card.legs.slice(0, 1) }}), 25, -140, "one");
+        process.stdout.write(JSON.stringify({{ html, key, same: S.slipKey(flipped) === key, e, again, one }}));
     """, book=True))
     if out is None:
         return
@@ -819,6 +820,7 @@ def test_save_puts_the_slip_in_my_bets_with_its_legs():
     assert e["stake"] == 25 and e["odds"] == 900 and e["book"] == "FanDuel" and e["date"] == "2026-10-18"
     assert e["sport"] == "Other", "an NFL and MLB ticket is no one sport"
     assert e["desc"].startswith("3-leg parlay: Puka Nacua Over 5.5 Receptions + ")
+    assert got["one"]["desc"] == "Puka Nacua Over 5.5 Receptions", "a single off a screenshot was a \"1-leg parlay\""
     assert e["legs"][0] == {"sport": "nfl", "player": "Puka Nacua", "team": "LA", "game": "BUF @ LA",
                             "market": "receptions", "side": "over", "line": 5.5, "odds": -140}, \
         "the board's names and codes, and the game that finds it tomorrow"

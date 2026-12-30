@@ -54,7 +54,7 @@ def test_the_report_reads_the_log():
         return
     app, acct = READ("web", "js", "app.js"), READ("web", "js", "account.js")
     words = app[app.index("const MB_PROP_WORDS = ["):app.index("];", app.index("const MB_PROP_WORDS = [")) + 2]
-    js = "\n".join([words, _fn(app, "mbDecimal"), _fn(app, "mbProfit"), _fn(app, "mbMarket"), _fn(acct, "mbEdge")])
+    js = "\n".join([words, _fn(app, "mbDecimal"), _fn(app, "mbProfit"), _fn(app, "mbLegs"), _fn(app, "mbMarket"), _fn(acct, "mbEdge")])
     at = 1_793_304_000_000                                          # a bet logged at a known moment
     bets = [
         {"id": "s1", "src": "slip", "legs": [{}, {}], "odds": 264, "stake": 10, "result": "loss", "desc": "A + B"},
@@ -93,7 +93,7 @@ def test_the_week_s_best_priced_bet_and_the_weeks_beat():
         return
     app, acct = READ("web", "js", "app.js"), READ("web", "js", "account.js")
     words = app[app.index("const MB_PROP_WORDS = ["):app.index("];", app.index("const MB_PROP_WORDS = [")) + 2]
-    js = "\n".join([words, _fn(app, "mbDecimal"), _fn(app, "mbProfit"), _fn(app, "mbMarket"), _fn(acct, "mbEdge")])
+    js = "\n".join([words, _fn(app, "mbDecimal"), _fn(app, "mbProfit"), _fn(app, "mbLegs"), _fn(app, "mbMarket"), _fn(acct, "mbEdge")])
     bets = [{"id": "b1", "date": "2026-10-27", "odds": -110, "stake": 10, "result": "loss", "desc": "Mahomes over 1.5 TD"},
             {"id": "b2", "date": "2026-10-28", "odds": -110, "stake": 10, "result": "win", "desc": "Lakers ML"},
             {"id": "b3", "date": "2026-10-20", "odds": 120, "stake": 10, "result": "loss", "desc": "Celtics -4.5"},

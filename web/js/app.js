@@ -17589,6 +17589,7 @@ const MB_PROP_WORDS = [
   [/\b(pts|points)\s*\+\s*(reb|rebounds)\b/i, "points + rebounds"],
   [/\b(pts|points)\s*\+\s*(ast|assists)\b/i, "points + assists"],
   [/\b(reb|rebounds)\s*\+\s*(ast|assists)\b/i, "rebounds + assists"],
+  [/\b(pass|rush)(ing)?\s*\+\s*(rush|rec)/i, "combined yards"],
   [/\bpass(ing)?\s+(yds|yards)\b/i, "passing yards"],
   [/\brush(ing)?\s+(yds|yards)\b/i, "rushing yards"],
   [/\b(rec(eiving)?)\s+(yds|yards)\b/i, "receiving yards"],
@@ -17608,13 +17609,21 @@ const MB_PROP_WORDS = [
   [/\b(shots on goal|saves|goals|sacks|tackles|blocks|steals|turnovers)\b/i, "other props"],
 ];
 
+/* The legs a bet's words name: " + " joins them, and the one inside "45.5 points + rebounds + assists" is a stat's own (a
+   single bet read "3-leg parlay" on its card, 30 December 2026). */
+function mbLegs(desc) {
+  const stat = "(?:p(?:oin)?ts?|reb(?:ound)?s?|as(?:sis)?ts?|st(?:ea)?ls?|bl(?:oc)?ks?|hits?|runs?|rbis?|rush(?:ing)?|rec(?:eiving)?|pass(?:ing)?)";
+  return String(desc || "").replace(new RegExp(`\\b${stat}(?: \\+ ${stat})+\\b`, "gi"), (m) => m.replace(/ \+ /g, "\u0001"))
+    .split(" + ").map((x) => x.replace(/\u0001/g, " + "));
+}
+
 /* What market a logged bet is, read from its description. {market,
    prop} or null when the words do not say. A parlay is its own thing:
    neither a prop habit nor a main-line one. */
 function mbMarket(desc) {
   const d = String(desc || "");
   if (!d.trim()) return null;
-  if (d.includes(" + ") || /\b(parlay|sgp|same game)\b/i.test(d)) {
+  if (mbLegs(d).length > 1 || /\b(parlay|sgp|same game)\b/i.test(d)) {
     return { market: "parlays", prop: false };
   }
   for (const [re, label] of MB_PROP_WORDS) {
