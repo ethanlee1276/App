@@ -3554,7 +3554,8 @@ function outageHTML(what, key) {
 const RETRY_DRAWS = { record: "renderRecord", lab: "renderLab", intel: "renderIntel", fantasy: "renderFantasy",
   memes: "renderMemes", crypto: "renderCrypto", ufc: "renderUFC", race: "renderRace", simple: "renderSimple",
   props: "renderProps", futures: "renderFutures", standings: "renderStandings", rosters: "renderRosters",
-  injuries: "renderInjuries", potd: "renderPotdPage", live: "renderLiveBoard", zeno: "renderZeno", verify: "renderVerify" };
+  injuries: "renderInjuries", potd: "renderPotdPage", live: "renderLiveBoard", zeno: "renderZeno", verify: "renderVerify",
+  team: "teamAgain" };
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-retry]");
   if (!b || b.classList.contains("cc-retry")) return;          // a chart's own, which asks for itself (carrychart.js)
@@ -14723,7 +14724,7 @@ async function renderPlayers() {
        the wrong tab" become indistinguishable again, which was the
        whole 08-23 complaint about the last scoped box. */
     // A team the box matched is the answer, drawn above (renderTeamHits): no apology under it.
-    host.innerHTML = teamSearchHits(q).length ? "" : `<div class="empty">No
+    host.innerHTML = teamSearchHits(q).length ? "" : (state.data || {}).unread ? outageHTML("the players", state.sport) : `<div class="empty">No
       ${escapeHtml(lgCode(searchLeague()))}
       players match “${escapeHtml(state.search)}”. The search looks in one league: pick another above.</div>`;
     return;
@@ -21793,7 +21794,7 @@ async function openTeam(sport, team, vs, tab) {
     d = await r.json();
     if (!r.ok) throw new Error((d && d.error) || "team history unavailable");
   } catch (e) {
-    d = { error: String((e && e.message) || e) };
+    d = { error: String((e && e.message) || e), unread: !(d && d.error) };       // unread: nothing answered, or not with a reason
   }
   // IDENTITY-GUARDED, the same way `load` is. Two taps in a row on two
   // teams means two requests in flight, and the slow one landing second
@@ -21804,6 +21805,8 @@ async function openTeam(sport, team, vs, tab) {
   _teamState.loading = false;
   renderTeamPage();
 }
+
+function teamAgain() { openTeam(_teamState.sport, _teamState.team, _teamState.vs, _teamState.tab); }
 
 /* WHO PLAYS FOR IT, BY POSITION, AND WHAT THEY HAVE ACTUALLY DONE.
 

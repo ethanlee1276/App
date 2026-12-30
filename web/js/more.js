@@ -2909,7 +2909,8 @@ function renderTeamPage() {
   }
   const d = st.data;
   if (d.error) {
-    host.innerHTML = `<div class="warning">${icon("warn")} ${escapeHtml(d.error)}</div>`;
+    host.innerHTML = d.unread ? outageHTML("this team’s page")
+      : `<div class="warning">${icon("warn")} ${escapeHtml(d.error)}</div>`;
     return;
   }
   if (d.no_finals) {

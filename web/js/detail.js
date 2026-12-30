@@ -851,7 +851,9 @@ function renderPropPage() {
   const t = pickTermsFor(state.propId, state.propLikely, state.propLikelyId, state.propBet);
   if (!t) {
     // A bookmarked or stale link. Say so — a blank page reads as broken.
-    host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("search", 30)}</div>
+    host.innerHTML = (state.data || {}).unread
+      ? `${outageHTML("this pick", state.sport)}<button class="btn ghost gp-back" id="pp-back">${escapeHtml(detailBackLabel())}</button>`
+      : `<div class="empty-slate"><div class="es-icon">${icon("search", 30)}</div>
       <h3>That pick is not on tonight’s board</h3>
       <p>Props are rebuilt every slate, so a link to one only lives as long
       as the pick does.</p>
@@ -2334,11 +2336,11 @@ function renderGamePage() {
     pageClubOn(g && g.away && g.home ? `${state.sport}:${g.away}+${state.sport}:${g.home}` : "");
   }
   if (!g) {
-    host.innerHTML = `<div class="empty-slate"><div class="es-icon">${icon("stadium", 30)}</div>
+    host.innerHTML = `${state.data.unread ? outageHTML("this game", state.sport) : `<div class="empty-slate"><div class="es-icon">${icon("stadium", 30)}</div>
       <div class="es-title">That game isn’t on the current slate</div>
       <div class="es-sub">Slates roll over each day. Head back to the board for
       today’s games.</div></div>
-      ${askAgainHTML("game", state.gameId)}
+      ${askAgainHTML("game", state.gameId)}`}
       <button class="btn ghost gp-back" id="gp-back" style="margin-top:14px">${escapeHtml(detailBackLabel())}</button>`;
     const b = document.getElementById("gp-back");
     if (b) b.addEventListener("click", detailBack);
