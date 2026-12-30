@@ -240,7 +240,7 @@ def test_a_board_watches_a_late_tip_and_draws_again_when_it_goes_up():
         "draws again only when a verdict changes, and never under a moving thumb"
     assert "_tipRead = { league: sport, at: Date.now()" in src
     assert "tipWatch();" in _fn("manageAutoRefresh"), "every board load arms the watch"
-    fresh = _fn("freshTipState")
+    fresh = _fn("fastReads") + _fn("freshTipState")
     for cache in ("_pbpStrip", "_liveAll", "_deckFast", "_tipRead"):
         assert cache in fresh, cache
     assert "TIP_FRESH_MS" in fresh

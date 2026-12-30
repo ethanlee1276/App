@@ -2231,22 +2231,25 @@ function tipTeams(r) {
   return a && h ? [a, h] : ["", ""];
 }
 
-/* The freshest scoreboard state for one of this league's games — the Live
-   tab's read, the home deck's, the dashboard strip's or the board pages'
-   own — or null when none of them is TIP_FRESH_MS young. Each cache is
-   read inside its own try: the later ones are declared further down the
-   file, and a page that renders while the file is still evaluating must
-   not trip over one. */
+/* This league's scoreboard as the page itself last read it, [when, its games] a read, oldest first: the dashboard
+   strip's, the Live tab's, the home deck's and the board pages' own. Each cache is read inside its own try: the later
+   ones are declared further down the file, and a page that renders while the file is still evaluating must not trip
+   over one. */
+function fastReads(sport) {
+  const reads = [], of = (l) => (l || []).filter((e) => e && e.sport === sport).map((e) => e.g);
+  try { if (_pbpStrip.league === sport) reads.push([_pbpStrip.at, _pbpStrip.games]); } catch (e) {}
+  try { reads.push([_liveAll.at, of(_liveAll.all)]); } catch (e) {}
+  try { reads.push([_deckFast.at, of(_deckFast.games)]); } catch (e) {}
+  try { if (_tipRead.league === sport) reads.push([_tipRead.at, _tipRead.games]); } catch (e) {}
+  return reads.sort((a, b) => a[0] - b[0]);
+}
+
+/* The freshest scoreboard state for one of this league's games, or null when no read is TIP_FRESH_MS young. */
 function freshTipState(away, home) {
   if (!away || !home || typeof state === "undefined") return null;
-  const key = `${away}@${home}`, now = Date.now(), reads = [];
-  const sport = state.sport;
-  try { if (_pbpStrip.league === sport) reads.push([_pbpStrip.at, _pbpStrip.games]); } catch (e) {}
-  try { reads.push([_liveAll.at, (_liveAll.all || []).filter((e) => e && e.sport === sport).map((e) => e.g)]); } catch (e) {}
-  try { reads.push([_deckFast.at, (_deckFast.games || []).filter((e) => e && e.sport === sport).map((e) => e.g)]); } catch (e) {}
-  try { if (_tipRead.league === sport) reads.push([_tipRead.at, _tipRead.games]); } catch (e) {}
+  const key = `${away}@${home}`, now = Date.now();
   let best = null;
-  for (const [at, games] of reads) {
+  for (const [at, games] of fastReads(state.sport)) {
     if (!at || now - at > TIP_FRESH_MS) continue;
     const g = (games || []).find((x) => x && `${x.away}@${x.home}` === key);
     const st = g && g.live && g.live.state;
@@ -4253,6 +4256,18 @@ function potdLikelyWhy(pick, card, bStyle) {
   return `<b${bStyle ? ` style="${bStyle}"` : ""}>${ours}%</b> our chance · ${
     tier ? `${escapeHtml(tier)} on the Most Likely board` : "the Most Likely board’s pick"}${
     isFinite(theirs) ? ` · this price implies ${theirs}%` : ""}`;
+}
+
+/* The card's strip drawn again when the game cards under it are (renderGames): the strip alone while the game goes on,
+   the whole card when it starts or ends. */
+function potdKeepUp() {
+  const card = document.querySelector("#potd-zone .potd-hero"), pick = ((state.data || {}).pick_of_the_day || {}).pick;
+  if (!card || !pick) return;
+  const ph = potdPhase(pick), el = card.querySelector(".potd-live-strip"), box = document.createElement("div");
+  box.innerHTML = ph.row && ph.state === "live" ? potdLiveStrip(ph.row) : potdDoneStrip(ph);
+  const now = box.firstElementChild;
+  if ((now || {}).className !== (el || {}).className) renderPickOfTheDay();
+  else if (now && now.textContent !== el.textContent) el.replaceWith(now);
 }
 
 /* The live strip on the dashboard card: the pulse, the score, the clock,
@@ -6508,13 +6523,17 @@ function trackerFastRows(rows) {
   // cards draw only the live list): a bet on a game that has ended
   // moves to FINAL here, rather than back to the build's UPCOMING.
   const done = (typeof _liveAll !== "undefined" && _liveAll && _liveAll.finals) || [];
-  if (!fast.length && !done.length) return rows;
   const byKey = new Map();
   // Finals first, so a live entry wins a shared key (a doubleheader).
   [...done, ...fast].forEach((e) => {
     if (!e || e.sport !== state.sport || !e.g) return;
     byKey.set(`${e.g.away}@${e.g.home}`, e.g);
   });
+  // …AND THE PAGE'S OTHER READS, THE NEWER ONE LAST (30 December 2026). Only the Live tab asks for the two lists above:
+  // on Home the Pick of the Day said "Bulls 25–15 Hawks · Q1", the score its board was built with, over that game's own
+  // card at 31–25 in the second quarter, and every bet riding there stood as it had at the build.
+  if (typeof fastReads === "function") fastReads(state.sport).forEach(([at, games]) => at > ((_liveAll || {}).at || 0)
+    && ["final", "live"].forEach((st) => (games || []).forEach((g) => (g.live || {}).state === st && byKey.set(`${g.away}@${g.home}`, g))));
   if (!byKey.size) return rows;
   return rows.map((r) => {
     const g = r.game && r.game.home ? byKey.get(`${r.game.away}@${r.game.home}`) : null;
@@ -8118,6 +8137,7 @@ function renderGames() {
   });
   window._topGameId = topN > 0 ? topGid : null;
   host.innerHTML = games.map(gameCard).join("");
+  potdKeepUp();
   revealChildren(host);
   enableTilt(host);
   if (typeof syncStripArrows === "function") syncStripArrows();
@@ -8156,6 +8176,7 @@ function renderGames() {
         if (fastLiveStamp(dashLiveGames()) === seen) return;
         renderGames();
         renderRail();          // the rail draws the same games; see renderRail
+        renderHomeDeck({ still: true });          // and the bets riding on them
       } finally { _dashRedrawing = false; }
     }, () => { _dashRedrawing = false; });
   }
