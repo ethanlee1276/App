@@ -3606,6 +3606,9 @@ document.addEventListener("click", (e) => {
   if (!b || b.classList.contains("cc-retry")) return;          // a chart's own, which asks for itself (carrychart.js)
   b.disabled = true;
   _misses.forEach((go) => go());
+  // …and never waits on an ask already out: that one was hung or failing, and the tap drew the same card again.
+  _loadKey = "";
+  if (oneAsk.m) oneAsk.m.clear();
   /* THE PAGE ASKS AGAIN (29 December 2026). Retry drew the board again and nothing else: on the Record, the Lab, the
      race, crypto, Rocket Radar, UFC, Fantasy and the prediction markets the button went grey and that was all, and
      with no board in hand it did nothing on any page. */
@@ -6782,7 +6785,7 @@ function renderLivePicks() {
     }, true);
   }
   const rl = typeof _rl !== "undefined" && rlR && rlR.livePanel
-    ? rlR.livePanel(_rl.ahead && Date.now() - _rl.at > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport,
+    ? rlR.livePanel(_rl.ahead && Date.now() - _rl.got > RL_AHEAD_MAX_MS ? null : _rl.doc, state.sport,
                     { spoiled: typeof spoiledG === "function" ? spoiledG : null, lg: lgCode, show: liveShow, open: lvIs })
     : null;
   const rlHTML = rl ? rl.html : "", sg = rl && rl.sgpx;
@@ -25114,8 +25117,11 @@ async function reportLiveAsk() {
   } catch (e) { /* the panels keep what they drew; the next turn asks again */ }
   _rl.busy = false;
   _rl.at = Date.now();
-  if (!doc) return;
+  // A LOST ANSWER IS ASKED FOR AGAIN AT THE NEXT TURN (30 December 2026). No turn was set, and the parlays stood still
+  // until something else drew the tab, about 90 seconds. `got` is when an answer came, which a failed ask does not move.
+  if (!doc) { clearTimeout(_rl.timer); _rl.timer = setTimeout(reportLiveAsk, wait); return; }
   _rl.doc = doc;
+  _rl.got = _rl.at;
   _rl.ahead = false;
   if ((doc.tickets > 0 || doc.picks > 0) && !doc.locked) await loadReport();
   reportLiveDraw();
@@ -25156,7 +25162,7 @@ async function reportLiveAhead() {
   _rl.busy = false;
   if (!doc) return;
   _rl.doc = doc;
-  _rl.at = Date.now();
+  _rl.at = _rl.got = Date.now();
   _rl.ahead = true;
   _rl.again = !!doc.kept;
   // The tab opened while this was on its way: drawn now, and followed from here as the tab's own read would be.

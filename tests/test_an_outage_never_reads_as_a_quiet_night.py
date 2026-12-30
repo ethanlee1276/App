@@ -226,6 +226,7 @@ def test_retry_asks_again_for_the_page_it_is_on():
     src = """
       const did = [], window = {}, state = { view: "record", data: {} }, _misses = new Set([() => did.push("forgot")]);
       const load = () => did.push("load"), renderAll = () => did.push("all"), crashNote = (m) => did.push(m);
+      let _loadKey = ""; const oneAsk = {};
       let tap; const document = { addEventListener: (n, f) => { tap = f; } };
     """ + APP[i:APP.index("\n});\n", i) + 5] + """
       Object.values(RETRY_DRAWS).forEach((n) => { window[n] = () => did.push(n); });
@@ -239,6 +240,30 @@ def test_retry_asks_again_for_the_page_it_is_on():
         return
     assert got == [["forgot", "renderRecord", True], ["forgot", "all", True], ["forgot", "load", True],
                    ["forgot", "renderRace", "load", True], [False], ["forgot", "load", True]], got
+
+
+def test_retry_never_waits_on_an_ask_that_hangs():
+    """30 December 2026: `fetch` has no timeout. With the board's ask hung (a lift, wifi to mobile), a tap on Retry inside
+    fifteen seconds joined that same ask, and inside thirty the scoreboards' own: the card came back, nothing was asked."""
+    i = APP.index("const RETRY_DRAWS")
+    src = """
+      const asks = [], window = {}, state = { view: "live", sport: "nfl", data: null }, _misses = new Set();
+      const renderAll = () => {}, crashNote = (m) => asks.push(m), hang = (n) => () => { asks.push(n); return new Promise(() => {}); };
+      const LOAD_JOIN_MS = 15000; let _loadInFlight = null, _loadKey = "", _loadAt = 0;
+      const _loadNow = hang("board");
+      let tap; const document = { addEventListener: (n, f) => { tap = f; }, getElementById: () => null };
+    """ + _fn("load") + _fn("oneAsk") + APP[i:APP.index("\n});\n", i) + 5] + """
+      window.renderLiveBoard = () => { oneAsk("live", hang("scores")); };
+      const go = async () => { load(); window.renderLiveBoard(); load(); window.renderLiveBoard();      // joined, both
+        const before = asks.splice(0);
+        tap({ target: { closest: () => ({ classList: { contains: () => false } }) } });
+        return [before, asks]; };
+    """
+    got = _node(src, "go()")
+    if got is None:
+        return
+    assert got[0] == ["board", "scores"], (got, "asked once while an ask is out, whoever draws")
+    assert sorted(got[1]) == ["board", "scores"], (got, "and a tap on Retry asks for both afresh")
 
 
 def test_most_likely_says_it_could_not_load_the_picks():
