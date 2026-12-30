@@ -530,6 +530,17 @@ def all_star_side(name) -> bool:
     return " ".join(w for w in re.findall("[a-z]+", plain) if w != "team") in ALL_STAR_SIDES
 
 
+def schools_only(board: dict) -> dict:
+    """The day's board less its all-star games. They leave it as it is read, so the build counts a day with nothing else as
+    a day with no game and looks ahead to the next one: on 8 January 2027 that is the semifinals, not the Hula Bowl."""
+    def stars(ev):
+        sides = ((ev.get("competitions") or [{}])[0]).get("competitors") or []
+        return bool(sides) and all(all_star_side((c.get("team") or {}).get("displayName")) for c in sides)
+    events = (board or {}).get("events") or []
+    kept = [ev for ev in events if not stars(ev)]
+    return board if len(kept) == len(events) else dict(board, events=kept)
+
+
 def parse_scoreboard(payload: dict,
                      conferences: dict[str, str] | None = None) -> list[dict]:
     """An ESPN scoreboard payload → the game dicts the CFB model reads.
@@ -572,10 +583,6 @@ def parse_scoreboard(payload: dict,
         # an event carrying neither an abbreviation nor an id — genuinely
         # unidentifiable, rather than merely not-FBS.
         if not home or not away or not home["abbr"] or not away["abbr"]:
-            continue
-        # AN ALL-STAR GAME IS NO COLLEGE GAME (30 December 2026): on 30 January the board would have held "National @
-        # American" with a report asking who plays in this bowl.
-        if all_star_side(home["name"]) and all_star_side(away["name"]):
             continue
 
         status = (comp.get("status") or ev.get("status") or {})
@@ -792,9 +799,9 @@ def fetch_scoreboard(date: str, ttl: int = 300) -> dict:
     url = f"{SCOREBOARD}?dates={day}&groups={FBS_GROUP}&limit=900"
     board = fetch_json(url, f"espn_cfb_{day}.json", ttl=ttl,
                        user_agent=DEFAULT_AGENT)
-    return whole_slate(board, lambda gid: fetch_json(
+    return schools_only(whole_slate(board, lambda gid: fetch_json(
         f"{SCOREBOARD}?dates={day}&groups={gid}&limit=900",
-        f"espn_cfb_{day}_g{gid}.json", ttl=ttl, user_agent=DEFAULT_AGENT))
+        f"espn_cfb_{day}_g{gid}.json", ttl=ttl, user_agent=DEFAULT_AGENT)))
 
 
 RANKINGS = BASE + "/rankings"

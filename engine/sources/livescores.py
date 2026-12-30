@@ -479,10 +479,10 @@ def fetch_rows(league: str = "nfl", ttl: int = 30, copy_only: bool = False) -> l
         # so a long one is filled in from each FBS conference's own board.
         # Those pages hold at least a minute: eleven asks every thirty
         # seconds is not a rate to put on the host every league reads.
-        from .cfbdata import whole_slate
-        payload = whole_slate(payload, lambda gid: json.loads(read(
+        from .cfbdata import schools_only, whole_slate
+        payload = schools_only(whole_slate(payload, lambda gid: json.loads(read(
             f"{base}?groups={gid}&limit=900", f"espn_cfb_scoreboard_g{gid}.json",
-            max(int(ttl), CFB_GROUP_TTL))))
+            max(int(ttl), CFB_GROUP_TTL)))))
     return parse_espn_rows(payload, league)
 
 

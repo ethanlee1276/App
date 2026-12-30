@@ -141,9 +141,25 @@ def test_an_all_star_game_is_no_college_game():
             for ha, n in (("home", home), ("away", away))]}]}
     stars = [("National", "American"), ("Team Kai", "Team \u02bb\u0100ina"), ("West Team", "East Team")]
     schools = [("East Carolina Pirates", "West Virginia Mountaineers"), ("North Texas Mean Green", "American")]
-    board = {"events": [ev(i, a, h) for i, (a, h) in enumerate(stars + schools)]}
-    got = [(g["away_name"], g["home_name"]) for g in cfbdata.parse_scoreboard(board)]
-    assert got == schools, got
+    days = {"20270130": stars, "20270114": stars + schools}
+    was = cfbdata.fetch_json
+    cfbdata.fetch_json = lambda url, name, **kw: {"events": [
+        ev(i, a, h) for i, (a, h) in enumerate(days[url.split("dates=")[1][:8]])]}
+    try:
+        assert cfbdata.fetch_scoreboard("2027-01-30")["events"] == [], "a day of all-star games alone is an empty day"
+        got = cfbdata.parse_scoreboard(cfbdata.fetch_scoreboard("2027-01-14"))
+    finally:
+        cfbdata.fetch_json = was
+    assert [(g["away_name"], g["home_name"]) for g in got] == schools, got
+    # The Live tab reads ESPN's scoreboard by itself: the same games stay off it.
+    was = livescores.fetch_text
+    livescores.fetch_text = lambda url, cache, **kw: json.dumps(
+        {"events": [dict(ev(i, a, h), status={"type": {"state": "in"}}) for i, (a, h) in enumerate(stars + schools)]})
+    try:
+        live = livescores.fetch_rows("cfb", ttl=30)
+    finally:
+        livescores.fetch_text = was
+    assert [r["event_id"] for r in live] == ["3", "4"], [(r["event_id"], r["away"], r["home"]) for r in live]
 
 
 def test_the_days_fetch_asks_each_conference_with_its_own_cache():
