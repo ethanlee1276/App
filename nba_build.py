@@ -2351,7 +2351,7 @@ def main() -> None:
                                           assets=board_assets(conn, args.league, cbb_ids),
                                           alt_map=alt_map,
                                           alt_sharp_map=alt_sharp_map)
-            from engine.sources.oddsapi import stamp_player_rows as _stamp_rows
+            from engine.sources.oddsapi import game_price_stamp as _game_stamp, stamp_player_rows as _stamp_rows
             _stamp_rows(recs, slate.games)                   # how old each price is: the page and the Pick of the Day ask
             # Movement, EVIDENCE-ONLY (§4). The snapshot history has been
             # written for this league all along — apply_odds_to_slate
@@ -2464,6 +2464,7 @@ def main() -> None:
                     gd["total"] = g.total
                     gd["home_ml"] = g.home_ml or None
                     gd["away_ml"] = g.away_ml or None
+                    gd.update(_game_stamp(g))
         except Exception as exc:
             print(f"⚠️  shared-schema layer skipped: {exc}")
 

@@ -2016,6 +2016,7 @@ def main() -> None:
         # college football had no line moves, no "moved against the money" note and no close for its game bets.
         _ml = lines.get("moneyline") or (None, None)
         gd["home_ml"], gd["away_ml"] = (_ml[0] or None), (_ml[1] or None)
+        gd["price_age_s"], gd["price_stale"] = lines.get("price_age_s"), bool(lines.get("price_stale"))
     # A STARTED GAME'S PREGAME LINE, back off the tape (`lines_at_kickoff`).
     _kept = lines_at_kickoff(out["games"])
     if _kept:

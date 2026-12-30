@@ -1768,6 +1768,15 @@ def player_price_stamp(game) -> dict:
     return {"price_age_s": getattr(game, "price_age_s", None), "priced_from": getattr(game, "priced_from", "") or ""}
 
 
+def game_price_stamp(game) -> dict:
+    """``{"price_age_s", "price_stale"}`` of the GAME's own lines, for its card on the board.
+
+    Only the NFL's carried it. On lines 30 hours old no hoops, hockey, college or baseball game said so: its page never
+    warned the reader, and engine/lineopen, told nothing, took them for the last line before the game, which the
+    journal keeps as the close (30 December 2026)."""
+    return {"price_age_s": getattr(game, "price_age_s", None), "price_stale": bool(getattr(game, "price_stale", False))}
+
+
 def stamp_player_rows(rows, games) -> int:
     """Every priced row of ``rows`` takes its game's `player_price_stamp`, by its club; how many did."""
     by_club = {t: g for g in games or [] for t in (g.home, g.away) if t}
