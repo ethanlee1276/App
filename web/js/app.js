@@ -22576,8 +22576,8 @@ function whyCalcKelly() {
       full Kelly <strong>${(full * 100).toFixed(1)}%</strong> of bankroll ·
       at your fraction: <strong style="color:var(--brand)">${(stakePct * 100).toFixed(2)}%</strong>${dollars}</p>
     <p style="font-size:.82em;color:var(--text-mute);margin-top:6px">Full Kelly assumes your probability is exactly right — it never is.
-      Betting a quarter to a fifth of Kelly gives up little growth and cuts drawdowns enormously;
-      the engines here stake fractional Kelly for exactly that reason. If the number feels big, your probability is too confident.</p>`;
+      A quarter of Kelly keeps a little under half the growth and a quarter of the swing. Here the price sets a pick’s stake;
+      only the UFC’s are a share of Kelly. If the number feels big, your probability is too confident.</p>`;
 }
 
 // A -110/-110 market prices to 104.76%; stripping that leaves the fair
