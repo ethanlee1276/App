@@ -49,6 +49,7 @@ const PBP_FOOTBALL = new Set(["nfl", "cfb"]);
 const icon = (n) => `<i data-icon="${n}"></i>`;
 const miniDiamond = (b) => `<svg class="lb-diamond" data-bases="${(b || []).join(",")}"></svg>`;
 const liveHoldWord = (lv) => ((lv || {}).hold ? String(lv.hold) : "");
+const holdPlaced = (h) => /^(half|end)/i.test(h);
 const pbpOrd = (n) => n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
 const pbpTime = (iso) => (iso ? "7:15 PM" : "");
 const pbpAgo = (s) => (s ? "updated 5s ago" : "");

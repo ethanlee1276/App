@@ -28071,7 +28071,8 @@ function liveCardHTML({ sport, g, bets }) {
   if (mlb && lv.outs != null) situation += ` · ${lv.outs} out${lv.outs === 1 ? "" : "s"}`;
   if (clock) situation += ` ${escapeHtml(clock)}`;
   // A held game says why, in place of a clock that is not moving.
-  if (liveHoldWord(lv)) situation += ` · ${escapeHtml(liveHoldWord(lv))}`;
+  const hold = escapeHtml(liveHoldWord(lv));
+  if (hold) situation = holdPlaced(hold) ? hold : `${situation} · ${hold}`;
   // The render's line grid (Ethan, 2026-08-11): SPREAD | TOTAL | ML as
   // columns with one row per team. Only real numbers render — the slate
   // carries the line and both moneylines, but not per-side juice, so a
@@ -29295,6 +29296,8 @@ function liveHoldWord(live) {
   const h = (live || {}).hold;
   return h ? String(h) : "";
 }
+// "Halftime" and "End of 2nd Period" say where play stopped; "Suspended" and "Delayed" need the period beside them.
+const holdPlaced = (h) => /^(half|end)/i.test(h);
 /* A LIVE GAME'S CLOCK AS IT IS SAID (30 December 2026): [period, clock]. Hockey's overtime is P4 in the files and its shootout P5,
    which has no clock ("P5 0:00", 13 files of that night); a P5 with one is the playoffs' second overtime. */
 function liveSaid(lv) {
@@ -29306,7 +29309,7 @@ function liveHoldBadgeHTML(live) {
   if (!h) return "";
   const word = h.split(/\s[\u2014-]\s/)[0].toUpperCase();
   return `<div class="status-badge live hold" title="${escapeHtml(h)}"><span class="live-dot paused"></span>${
-    escapeHtml(word)}<span class="per">${escapeHtml(liveSaid(live)[0])}</span></div>`;
+    escapeHtml(word)}<span class="per">${holdPlaced(h) ? "" : escapeHtml(liveSaid(live)[0])}</span></div>`;
 }
 function liveHoldDetailHTML(live) {
   const h = liveHoldWord(live);

@@ -140,7 +140,7 @@ def test_every_place_that_draws_a_live_game_asks_about_the_hold():
         "the board card draws a held game in one place but not the other"
     assert "badge = liveHoldBadgeHTML(live)" in card
     assert "liveDetail = liveHoldDetailHTML(live)" in card
-    assert "if (liveHoldWord(lv)) situation +=" in body("liveCardHTML"), \
+    assert "const hold = escapeHtml(liveHoldWord(lv));\n  if (hold) situation =" in body("liveCardHTML"), \
         "the live tab does not draw a held game"
     # The game page's scoreboard (pbpBoardHTML since 2026-10-27): the hold's
     # word where the quarter or inning was, its reason after, no Live chip.
@@ -184,6 +184,31 @@ def test_a_held_game_reads_delayed_not_live_and_the_dot_stops():
     assert "Delayed — Lightning" in detail, detail
     # And a game actually in play draws nothing here — the normal badge does.
     assert _render({"state": "live", "period": "Q2", "clock": "4:12"}) == "|"
+
+
+def test_a_break_is_said_once_and_a_suspended_game_says_where_it_stopped():
+    """30 December 2026: the Live tab said "P1 · End of 1st Period" and the board's card "END OF 1ST PERIOD P1" (64 hockey breaks and 23 NBA
+    ones in that night's files). And the test for a word that names the place took "SuspENDed" for one: a suspended game's score card
+    never said the inning or the quarter it stopped in."""
+    said = {h: re.sub(r"<[^>]+>", " ", (_render({"state": "live", "period": "P2", "hold": h}) or "|").split("|")[0]).split()
+            for h in ("End of 2nd Period", "Halftime", "Suspended", "Delayed")}
+    if not said["Halftime"]:
+        return
+    assert said == {"End of 2nd Period": ["END", "OF", "2ND", "PERIOD"], "Halftime": ["HALFTIME"], "Suspended": ["SUSPENDED", "P2"],
+                    "Delayed": ["DELAYED", "P2"]}, said
+    src = _js()
+    assert "if (hold) situation = holdPlaced(hold) ? hold : `${situation} · ${hold}`;" in src, "the Live tab's card"
+    mid = src[src.index("function pbpBoardMidHTML("):]
+    mid = mid[:mid.index("\n}\n") + 2]
+    harness = ('const escapeHtml = (x) => String(x == null ? "" : x), icon = () => "", miniDiamond = () => "", pbpOrd = (n) => n + "th", gpPeriodName = (lg, n) => `quarter ${n}`;\n'
+               + src[src.index("function liveHoldWord"):src.index("function liveHoldBadgeHTML")] + mid
+               + 'process.stdout.write(JSON.stringify([["mlb", "Suspended"], ["nfl", "Suspended"], ["nfl", "Halftime"], ["nfl", "End of 3rd Quarter"]].map(([lg, hold]) =>'
+               + ' pbpBoardMidHTML({ current: { half: "T", inning: 5 } }, lg, { state: "live", period: "Q3", hold }).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim())));')
+    out = subprocess.run(["node", "-"], input=harness, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-500:]
+    got = __import__("json").loads(out.stdout)
+    assert got[1:] == ["Suspended quarter 3", "Halftime", "End of 3rd Quarter"], got
+    assert got[0].startswith("Suspended") and "Top" in got[0] and "5" in got[0], got
 
 
 if __name__ == "__main__":
