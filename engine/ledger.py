@@ -4000,17 +4000,22 @@ def _grade_side_aware(b, actual: float) -> tuple[str, float]:
 def _settle_one(conn, b, actual: float, closing_line: float | None,
                 actual_minutes: float | None = None,
                 closing_odds: float | None = None) -> None:
-    """Grade one open bet and advance the bankroll."""
+    """Grade one open bet and advance the bankroll.
+
+    ONLY WHILE IT IS OPEN (30 December 2026). After a restart a build and the settle lane can grade the same bets at the
+    same time: each bet came out right and its dollars went into the bankroll twice (two passes over 300 bets, 5 runs of
+    5: 422 to 512 for 711), and the bankroll sets the dollar stake of every later bet."""
     status, pnl_u = _grade_side_aware(b, actual)
     pnl_d = round(pnl_u / b["stake_units"] * b["stake_dollars"], 2) if b["stake_units"] else 0.0
-    conn.execute(
+    graded = conn.execute(
         "UPDATE bets SET status=?, actual=?, pnl_units=?, pnl_dollars=?, "
-        "closing_line=?, actual_minutes=?, closing_odds=? WHERE id=?",
+        "closing_line=?, actual_minutes=?, closing_odds=? WHERE id=? AND status='open'",
         (status, actual, round(pnl_u, 4), pnl_d, closing_line,
          actual_minutes,
          int(closing_odds) if closing_odds is not None else None,
-         b["id"]))
-    set_cfg(conn, "bankroll", round(bankroll(conn) + pnl_d, 2))
+         b["id"])).rowcount
+    if graded:
+        set_cfg(conn, "bankroll", round(bankroll(conn) + pnl_d, 2))
 
 
 def _leg_row(rows, leg):
