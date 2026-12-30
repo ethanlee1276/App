@@ -59,6 +59,10 @@ class DataUnavailable(RuntimeError):
         self.status = status
 
 
+class NotTheFeed(DataUnavailable):
+    """The address answered, with something that is not its page (no JSON, an error's body, names nobody can read)."""
+
+
 def _status_of(exc: BaseException) -> int | None:
     """The HTTP status behind a fetch failure, if there was a response."""
     code = getattr(exc, "code", None)
@@ -330,7 +334,8 @@ def copy_age(cache_name: str, now: float | None = None) -> float | None:
 
 
 def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
-               timeout: int = 45, user_agent=USER_AGENT, headers: dict | None = None, stale_ok: bool = True):
+               timeout: int = 45, user_agent=USER_AGENT, headers: dict | None = None, stale_ok: bool = True,
+               good=None):
     """Fetch JSON, and refuse to cache anything that isn't.
 
     ``fetch_text`` writes whatever the server returned straight to disk. If
@@ -342,6 +347,8 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     So: parse first, cache second, and delete a cache entry that no longer
     parses. A poisoned cache should cost one request to recover from, not
     six hours.
+
+    ``good(page)``: a test only the page's own reader can make (`reads`); a page that fails it is not kept either.
     """
     import json as _json
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -408,12 +415,12 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
             data = _json.loads(text)
         except ValueError:
             head = text.strip()[:70].replace("\n", " ")
-            first_exc = first_exc or DataUnavailable(
+            first_exc = first_exc or NotTheFeed(
                 f"{where} did not return JSON — got {len(text)} byte(s) starting "
                 f"{head!r}. Nothing was cached.")
             continue
-        if not_the_feed(data, old, where != url or url.startswith(ESPN_API_HOST)):
-            first_exc = first_exc or DataUnavailable(
+        if not_the_feed(data, old, where != url or url.startswith(ESPN_API_HOST)) or (good and not good(data)):
+            first_exc = first_exc or NotTheFeed(
                 f"{where} answered with something other than {url}'s feed. Nothing was cached.")
             continue
         keep_copy(path, text)
@@ -509,6 +516,30 @@ def row_by_row(*keys: str):
                 return got
         return read
     return wrap
+
+
+def _listed(page, keys: tuple) -> int:
+    rows = page.get(keys[0]) if isinstance(page, dict) else None
+    if not isinstance(rows, list):
+        return 0
+    return len(rows) if len(keys) == 1 else sum(_listed(row, keys[1:]) for row in rows)
+
+
+def reads(parse, *keys: str):
+    """``fetch_json``'s ``good`` for a page of rows (``keys`` as `row_by_row`'s): the page has its list, and where rows
+    are listed ``parse`` makes something of at least one.
+
+    A PAGE WHOSE FIELDS CHANGED THEIR NAMES IS STILL A PAGE (30 December 2026). One name at a time was changed in each
+    source of the NBA's and the NHL's builds: an injury board without its "status" left nobody out, so a man ruled out
+    was picked, and a schedule without its "competitors" read "offseason" over a full board. Nothing was said."""
+    def good(page) -> bool:
+        if not isinstance(page, dict) or not isinstance(page.get(keys[0]), list):
+            return False
+        try:
+            return bool(parse(page)) or not _listed(page, keys)
+        except DataUnavailable:
+            return False
+    return good
 
 
 def fetch_csv(url: str, cache_name: str, **kw) -> list[dict]:

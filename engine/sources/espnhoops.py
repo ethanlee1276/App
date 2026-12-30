@@ -28,7 +28,7 @@ confident nonsense. Mapping by name costs nothing and cannot drift.
 from __future__ import annotations
 
 from . import fetch as _fetch
-from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable, row_by_row
+from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable, NotTheFeed, reads, row_by_row
 from .names import tidy_team_name
 from .. import divisions as _divisions
 
@@ -431,11 +431,11 @@ def fetch_scoreboard(date: str, ttl: int | None = None,
     query = SCOREBOARD_QUERY.get(league, "&limit=60")
     q = f"dates={day}{query}"
     return _espn_json(f"{_base(league)}/scoreboard?{q}", f"espn_{league}_{day}.json", ttl, [
-        (f"{_web_base(league)}/scoreboard?{q}", _has("events")),
+        (f"{_web_base(league)}/scoreboard?{q}", _games(league)),
         (CDN_CORE.format(sport=CDN_SPORT.get(league, league), page="scoreboard", query=q),
-         lambda d: _has("events")((d.get("content") or {}).get("sbData") or {})),
-        (f"{_base(league)}/scoreboard?{q}", _has("events"), OUR_AGENT),
-        (f"{_web_base(league)}/scoreboard?{q}", _has("events"), OUR_AGENT)])
+         lambda d: _games(league)((d.get("content") or {}).get("sbData") or {})),
+        (f"{_base(league)}/scoreboard?{q}", _games(league), OUR_AGENT),
+        (f"{_web_base(league)}/scoreboard?{q}", _games(league), OUR_AGENT)])
 
 
 def fetch_summary(game_id: str, ttl: int = 30 * 24 * 3600,
@@ -487,6 +487,12 @@ def _web_base(league: str) -> str:
 
 def _has(key: str):
     return lambda d: d if isinstance(d, dict) and d.get(key) is not None else None
+
+
+def _games(league: str):
+    """The scoreboard's own test: the page lists its games, and where it lists any, one of them can be read."""
+    good = reads(lambda page: parse_scoreboard(page, league), "events")
+    return lambda d: d if good(d) else None
 
 
 def _rests() -> dict:
@@ -554,10 +560,11 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
         if rests.get(key, 0) > now:
             continue
         try:
-            got = shaped(unwrap, fetch_json(door, name, ttl=ttl, user_agent=agent, stale_ok=False))
+            got = shaped(unwrap, fetch_json(door, name, ttl=ttl, user_agent=agent, stale_ok=False,
+                                            good=lambda page: shaped(unwrap, page) is not None))
         except DataUnavailable as exc:
             first = first or exc
-            _seen(key, getattr(exc, "status", None), now)
+            _seen(key, "shape" if isinstance(exc, NotTheFeed) else getattr(exc, "status", None), now)
             if getattr(exc, "status", None) in (401, 403, 429):
                 _rest(key, now)
                 rests[key] = now + ALT_REST_S

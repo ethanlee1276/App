@@ -40,7 +40,7 @@ import json
 import re
 import unicodedata
 
-from .fetch import DEFAULT_AGENT, ODD_ROW, fetch_json, DataUnavailable, row_by_row
+from .fetch import DEFAULT_AGENT, ODD_ROW, fetch_json, DataUnavailable, reads, row_by_row
 from .names import tidy_team_name
 
 BASE = "https://site.api.espn.com/apis/site/v2/sports/football/college-football"
@@ -803,7 +803,7 @@ def fetch_scoreboard(date: str, ttl: int = 300) -> dict:
     day = date.replace("-", "")
     url = f"{SCOREBOARD}?dates={day}&groups={FBS_GROUP}&limit=900"
     board = fetch_json(url, f"espn_cfb_{day}.json", ttl=ttl,
-                       user_agent=DEFAULT_AGENT)
+                       user_agent=DEFAULT_AGENT, good=reads(parse_scoreboard, "events"))
     return schools_only(whole_slate(board, lambda gid: fetch_json(
         f"{SCOREBOARD}?dates={day}&groups={gid}&limit=900",
         f"espn_cfb_{day}_g{gid}.json", ttl=ttl, user_agent=DEFAULT_AGENT)))

@@ -34,7 +34,7 @@ from __future__ import annotations
 import json
 
 from ..nhlnames import own_name
-from .fetch import fetch_json, DataUnavailable, copy_is_early, row_by_row
+from .fetch import fetch_json, DataUnavailable, copy_is_early, reads, row_by_row
 
 API = "https://api-web.nhle.com/v1"
 #: Game types kept: regular season and playoffs. 1 is preseason, 4 the
@@ -55,7 +55,8 @@ GOALIE_MARKETS = ("saves", "shots_against", "goals_against", "toi", "started")
 
 
 def fetch_score(date: str, ttl: int = 1800) -> dict:
-    return fetch_json(f"{API}/score/{date}", f"nhl_score_{date}.json", ttl=ttl)
+    return fetch_json(f"{API}/score/{date}", f"nhl_score_{date}.json", ttl=ttl, good=reads(
+        lambda page: [g for g in parse_score_day(page) if g["type"] and g["home"] and g["away"]], "games"))
 
 
 def fetch_boxscore(game_id, ttl: int = 30 * 86400) -> dict:

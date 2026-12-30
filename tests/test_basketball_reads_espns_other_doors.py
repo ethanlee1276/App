@@ -24,7 +24,9 @@ sys.path.insert(0, str(ROOT))
 
 from engine.sources import espnhoops as H, fetch as F  # noqa: E402
 
-BOARD = {"events": [{"id": "401", "status": {"type": {"state": "post", "completed": True}}}]}
+BOARD = {"events": [{"id": "401", "status": {"type": {"state": "post", "completed": True}}, "competitions": [
+    {"competitors": [{"homeAway": "home", "team": {"abbreviation": "BOS"}},
+                     {"homeAway": "away", "team": {"abbreviation": "NY"}}]}]}]}
 BOX = {"boxscore": {"players": []}, "header": {}}
 
 

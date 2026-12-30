@@ -318,7 +318,7 @@ def test_the_board_is_asked_for_packed_pages():
     assert {k.lower(): v for k, v in seen[1].items()}.get("accept-encoding") == "gzip", seen
     assert status == "ok" and page == {"injuries": []} and size == len(body)
     src = (ROOT / "engine" / "sources" / "espninjuries.py").read_text(encoding="utf-8")
-    assert "user_agent=DEFAULT_AGENT, headers=GZIP)" in src, "the board read asks for it"
+    assert "user_agent=DEFAULT_AGENT, headers=GZIP" in src, "the board read asks for it"
 
 
 def _lists(clubs, filed):
