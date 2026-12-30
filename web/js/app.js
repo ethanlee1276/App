@@ -7197,7 +7197,7 @@ function renderLivePicks() {
     `${rlHTML ? rl.foot(reportLeft.filter((r) => r.phase !== "final").length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
         card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
   + (sg ? panel([], "SGPX parlays",
-    `every SGPX parlay on today’s card, leg by leg to the final.`,
+    `every SGPX parlay (our picks from different games, combined) on today’s card, leg by leg to the final.`,
     `No ${escapeHtml(leagueNow)} SGPX parlays posted on today’s card.`,
     `${plural(sg.n, "SGPX parlay")} on today’s card, graded on the Record page.`, sg.html, sg.live, "sgpx") : "")
   + panel(likely, "Open Most Likely bets",

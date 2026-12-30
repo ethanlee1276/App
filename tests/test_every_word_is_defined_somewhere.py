@@ -13,9 +13,11 @@ import json
 import re
 import subprocess
 from pathlib import Path
+import sys
 from _app import app_js  # noqa: E402  (app.js and the rooms it loads on first use)
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 APP = app_js()
 HTML = (ROOT / "web" / "index.html").read_text()
 
@@ -36,6 +38,25 @@ def test_the_glossary_defines_every_word_the_audit_named():
                  "Brier", "Zeno", "Pikkit", "Prediction market"):
         assert term in g and len(g[term]) > 30, term
     assert "Top, Strong, Solid, Slight" in g["Most Likely"]
+
+
+def test_the_words_a_newcomer_met_undefined_are_defined():
+    """30 December 2026, the newcomer audit: counted on ten pages as a member reads them, SGPX stood 52 times, "or better"
+    after a price 61, ROI 11, EPA 11, with no line anywhere saying what they are. The take price's words keep to the rule
+    the tickets are made by."""
+    g = _glossary()
+    for term in ("SGPX", "Take at, take price", "Fair price", "American odds", "Moneyline (ML)", "Spread", "Total", "Prop",
+                 "ROI", "L5, L10", "EPA", "Call it"):
+        assert term in g and len(g[term]) > 30, term
+    from engine import gameparlays, sgpx
+    assert f"{gameparlays.TAKE_EDGE:.0%} more" in g["Take at, take price"], "the words and the rule have parted"
+    assert "TAKE_EDGE" in Path(sgpx.__file__).read_text(encoding="utf-8"), "SGPX has a rule of its own now: say so"
+
+
+def test_sgpx_says_what_it_is_where_it_stands():
+    assert '"the SGPX tickets (our strongest picks from different games, combined)"' in (
+        ROOT / "web" / "js" / "bestparlays.js").read_text(encoding="utf-8"), "Parlays' own fold"
+    assert "every SGPX parlay (our picks from different games, combined) on today’s card" in APP, "the Live tab's panel"
 
 
 def test_both_boards_carry_a_two_line_legend_with_a_glossary_door():
