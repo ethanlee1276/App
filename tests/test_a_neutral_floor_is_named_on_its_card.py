@@ -81,6 +81,8 @@ def test_its_card_names_the_floor_and_every_other_card_its_home_town():
         home: cardVenueBits({neutral: false, venue: {name: "TD Garden", city: "Boston"}}, false, boston),
         park: cardVenueBits({park_name: "Fenway Park"}, true, boston),
         none: cardVenueBits({}, false, {}),
+        bowl: cardVenueBits({neutral_site: true, venue: "SoFi Stadium"}, false, {loc: "Chicago"}),
+        ownField: cardVenueBits({neutral_site: false, venue: "Soldier Field"}, false, {loc: "Chicago"}),
         words: [venueWords("TD Garden"), venueWords({name: "TD Garden", city: "Boston", state: "MA"}), venueWords(null)],
       };
       console.log(JSON.stringify(out));"""
@@ -90,6 +92,8 @@ def test_its_card_names_the_floor_and_every_other_card_its_home_town():
     assert got["home"] == ["Boston"], got
     assert got["park"] == ["Fenway Park", "Boston"], got
     assert got["none"] == [], got
+    # 30 December 2026: the Super Bowl's card read "Chicago", its listed home side's town, on a wide screen.
+    assert got["bowl"] == ["SoFi Stadium"] and got["ownField"] == ["Chicago"], got
     assert got["words"] == ["TD Garden", "TD Garden · Boston", ""], got
 
 

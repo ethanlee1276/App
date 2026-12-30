@@ -8765,7 +8765,7 @@ function gameBetCount(g) {
 function cardVenueBits(g, mlb, homeTeam) {
   const out = [];
   if (mlb && g.park_name) out.push(String(g.park_name));
-  if (g.neutral) {
+  if (g.neutral || g.neutral_site) {                      // football's board says neutral_site: the Super Bowl
     const at = venueWords(g.venue);
     out.push(at || "Neutral site");
     return out;
