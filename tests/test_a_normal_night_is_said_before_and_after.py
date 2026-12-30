@@ -311,6 +311,21 @@ def test_an_opened_day_says_what_sank_it_and_what_carried_it():
     assert "tix.length > REC_DAY_OPEN_MAX ? recDaySankHTML(tix)" in body[:body.index("\n}\n")], "a day of a few shows them all anyway"
 
 
+def test_a_day_still_opens_where_the_drawings_of_a_settled_ticket_did_not_arrive():
+    """js/settled.js comes beside the Record's own file and never holds it back (app.js ROOM_WITH): a day opened after it was
+    lost on a bad connection shows its parlays plainly, as it did before, not "Loading" for good."""
+    tix = [dict(_ticket("lost", _leg("Marc", "lost"), _leg(f"P{i}", "won")), part="parlays", kind="game_two", pnl_units=-1) for i in range(9)]
+    given = (f"const tix = {json.dumps(tix)}, MINUS = '-', recLg = (x) => x, recCalU = String, tlUnits = String, gpKindWord = (k) => k,"
+             " recShowFirst = (l) => l.join(''), icon = () => '', escapeAttr = String, recCalBook = () => ({ tap: 'picks and parlays' });\n"
+             + _js("app", "escapeHtml", "toneOf") + _js("record", "REC_DAY_OPEN_MAX", "recCalDayBodyHTML", "recDayBets", "recBetSaid",
+                                                        "recDaySankHTML", "gpSettledTicketHTML"))
+    if not shutil.which("node"):
+        print("      (skipped: node is not installed here)")
+        return
+    got = _run(given + "console.log(JSON.stringify(recCalDayBodyHTML([], 'report', tix)));")
+    assert got.count('class="rl-row lost"') == 9 and "What sank it" not in got, got[:300]
+
+
 def test_the_page_and_the_record_make_the_same_sum():
     rng, tickets = random.Random(30), []
     for _ in range(60):

@@ -1042,6 +1042,8 @@ function recBetSaid(b) {
   return `${b.team ? `${teamNameIn(b.sport, b.team)}, a player` : "A college player"} ${what}`;
 }
 function recDaySankHTML(tix) {
+  // Drawn with js/settled.js's pieces: where that file did not arrive the day opens without this part (gpSettledTicketHTML).
+  if (typeof settledFaceHTML !== "function") return "";
   const bets = recDayBets(tix), side = (word, list, st, how) => (list.length ? `<h4 class="rc-h4">${word}</h4>
     <ol class="st-legs">${list.slice(0, 3).map((b) => {
       const hide = st === "lost" && ["cfb", "cbb"].includes(b.sport);
