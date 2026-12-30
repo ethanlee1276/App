@@ -1211,14 +1211,16 @@ def _previous(out_dir: Path, league: str) -> dict | None:
 
 def _carry_rink(games: list[dict], prev: dict | None) -> None:
     """A hockey game in progress keeps the card rows the league's feed gave
-    it last pass (`rink_plays`) until this pass's rink pass gives fresh ones,
-    so a pass the feed does not answer never turns its card back to ESPN's
-    labels for a moment."""
+    it last pass (`rink_plays`) and its players' lines (`players`) until this
+    pass's rink and box passes give fresh ones, so a pass the feed does not
+    answer never turns its card back to ESPN's labels for a moment, nor a
+    pick's count back to "in play"."""
     was = {str(g.get("event_id") or ""): g for g in ((prev or {}).get("games") or []) if isinstance(g, dict)}
     for g in games or []:
         old = was.get(str(g.get("event_id") or "")) or {}
-        if (g.get("live") or {}).get("state") == "live" and old.get("rink_plays") and not g.get("rink_plays"):
-            g["rink_plays"] = old["rink_plays"]
+        for k in ("rink_plays", "players"):
+            if (g.get("live") or {}).get("state") == "live" and old.get(k) and not g.get(k):
+                g[k] = old[k]
 
 
 def write(league: str, out_dir: Path = OUT) -> dict:
@@ -1257,9 +1259,10 @@ def write(league: str, out_dir: Path = OUT) -> dict:
                 payload["rink_note"] = note
         except Exception:                                    # noqa: BLE001
             pass
-        # The card again, with the rows the rink pass just read (card_rink):
-        # the scoreboard went out first and stays out if this write fails.
-        if any(g.get("rink_plays") for g in payload.get("games") or []):
+        # The card again, with the rows the rink pass just read (card_rink)
+        # and the box pass's lines: the scoreboard went out first and stays
+        # out if this write fails.
+        if any(g.get("rink_plays") or g.get("players") for g in payload.get("games") or []):
             try:
                 tmp.write_text(json.dumps(payload, indent=1))
                 os.replace(tmp, out)
@@ -1289,6 +1292,11 @@ NHL_FINAL_TTL = 600
 #: ninth on read "not in the box score" on the Live tab, every final among
 #: them once eight others were being played.
 NHL_BOX_MAX_GAMES = 8
+#: What a hockey pick can be on (engine/nhl/model's SKATER_MARKETS and GOALIE_MARKETS), and so what the game's own row
+#: in live_nhl.json carries of each man (30 December 2026). The Live tab counts a pick from the lines on its game's
+#: row; hockey's had none, the lines being in NHL_BOX_FILE alone, and every hockey pick said "in play" from the first
+#: faceoff to the last. The rest of a line stays in that file.
+NHL_CARD_STATS = ("sog", "points", "goals", "assists", "blocks", "anytime_goal", "saves")
 
 
 def _et_today() -> _dt.date:
@@ -1396,6 +1404,8 @@ def nhl_box_pass(games: list[dict], out_dir: Path, fetch_day=None,
             players.append({"player": names.get(str(p.get("pid"))) or p.get("short") or "",
                             "team": p.get("team") or "", "position": p.get("position") or "",
                             "stats": {k: p[k] for k in keys if isinstance(p.get(k), (int, float))}})
+        if (g.get("live") or {}).get("state") == "live":
+            g["players"] = [dict(p, stats={k: v for k, v in p["stats"].items() if k in NHL_CARD_STATS}) for p in players]
         out_games.append({"away": g.get("away"), "home": g.get("home"), "nhl_id": r["game_id"],
                           "state": "final" if final else "live", "ended": ended, "read_at": _time.time(),
                           "players": players})

@@ -187,7 +187,7 @@ def test_a_hockey_card_carries_the_leagues_newest_events_without_its_whistles():
     assert '_merge_rink(g, rink, Path(out_dir) / "pbp")\n            g["rink_plays"] = card_rink(rink)' in rink
     write = src[src.index("def write("):src.index("#: HOCKEY'S SKATER LINES")]
     assert 'if league == "nhl":\n        _carry_rink(payload.get("games") or [], prev)' in write
-    assert 'if any(g.get("rink_plays") for g in payload.get("games") or []):' in write, "the card is written again with them"
+    assert 'if any(g.get("rink_plays") or g.get("players") for g in payload.get("games") or []):' in write, "the card is written again with them"
 
 
 def test_a_pass_the_league_does_not_answer_keeps_the_last_rows():
