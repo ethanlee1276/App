@@ -322,12 +322,13 @@ def game_view(sec, home, away):
 
 def main(argv=None) -> int:
     import argparse
-    import datetime as _dt
     ap = argparse.ArgumentParser(description="Practice reports and club honesty, measured on every stored report")
     ap.add_argument("--seasons", type=int, nargs="*", help="seasons to read (default: the last five)")
     ap.add_argument("--save", action="store_true", help="keep the table where the pick page reads it")
     a = ap.parse_args(argv)
-    year = _dt.date.today().year
+    # The season being played, not the calendar's year: in January and February it is still last autumn's (nfl_season_of).
+    from .pipeline import nfl_season_of
+    year = nfl_season_of(None)
     seasons = a.seasons or list(range(year - 5, year + 1))
     from . import db as _db
     conn = _db.connect()
