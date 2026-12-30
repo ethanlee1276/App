@@ -85,8 +85,8 @@ def test_a_hockey_loss_past_regulation_is_the_third_column_and_a_point():
     assert (rows["TOR"]["wins"], rows["TOR"]["losses"], rows["TOR"]["otl"]) == (1, 1, 1)
     assert rows["BOS"]["record"] == "2-0-1" and rows["BOS"]["points"] == 5
     assert rows["TOR"]["points"] == 3 and rows["TOR"]["games"] == 3
-    # A home record is the league's: regulation losses only.
-    assert rows["BOS"]["home"] == "2-0" and rows["TOR"]["away"] == "0-1"
+    # A home record is the league's: regulation losses, and those past it as its third number (30 December 2026).
+    assert rows["BOS"]["home"] == "2-0-0" and rows["TOR"]["away"] == "0-1-1"
     assert FD.points_banked(conn, "nhl", 2026) == ({"BOS": 5, "TOR": 3}, {"BOS": 1, "TOR": 1})
     # The simulation's outcome has no third kind: a game not won is a loss.
     assert FD.records(conn, "nhl", 2026) == {"BOS": (2, 1), "TOR": (1, 2)}
