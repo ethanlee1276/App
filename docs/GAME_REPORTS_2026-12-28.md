@@ -45,6 +45,7 @@ Each has its own switch; `off` puts the old rule back. Posted tickets never chan
 | An NBA leg needs the box scores behind it at its price | `QB_NBA_SECOND_LOOK` | see 3 above |
 | NFL last week: no overs on the first men of a team already in | `QB_FINAL_WEEK` | see below |
 | Hockey: one goal-scorer pair a game, not three (from 30 December) | `QB_ONE_GOAL_PAIR` | since 16 November the first on the card 282, +3.7u; the second and third 543, 51 won (9.4% where 13.0% was needed), −169.3u, down in each of three fortnights |
+| A game never shows the same parlay twice (from 30 December) | `QB_SAME_PARLAY_ONCE` | 7 lists of 183 college games since 16 November showed one parlay twice, word for word, none of 656 NBA, NFL and NHL games; each has a different second one now and no game has fewer |
 
 **Changed the same evening (29 December, 00:50 UTC).** The owner wants three of each on every report: "there should always be
 3 2leg td parlays and 3 3leg td parlays and 3 3leg player prop parlays and 3 2leg player prop parlays in the game reports". So

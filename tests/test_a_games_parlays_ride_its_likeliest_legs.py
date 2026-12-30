@@ -163,6 +163,26 @@ def test_college_basketballs_two_leg_parlay_stays_as_it_was_chosen():
         assert [_names(t) for t in made2["twos"]] == [want], (sport, [_names(t) for t in made2["twos"]])
 
 
+def test_a_man_at_two_numbers_does_not_make_the_same_parlay_twice():
+    """Over 15.5 and over 16.5 of one man, each beside the same second man, are one bet to the lists: with the switch on
+    the game's second place goes to a different parlay, and the count stays."""
+    leg = lambda who, p, team, line=9.5: {"player": who, "team": team, "market": "pts", "side": "OVER", "line": line,  # noqa: E731
+                                          "odds": -150, "book": "DraftKings", "p": p, "pool": "likely"}
+    legs = [leg("A", .70, "X", 15.5), leg("A", .69, "X", 16.5), leg("B", .68, "Y"), leg("C", .60, "X"), leg("D", .60, "Y")]
+    game = {"home": "X", "away": "Y"}
+    full = [GP.ticket("nfl", [legs[a], legs[b]], game) for a, b in ((0, 2), (1, 4), (3, 4))]
+    assert all(full)
+    for word, repeats in (("off", True), ("on", False)):
+        made2 = {"twos": [dict(t) for t in full]}
+        with _Env(QB_SAME_PARLAY_ONCE=word):
+            GP.likeliest_first("nfl", game, {"threes": []}, made2, legs, {GP._leg_id(l) for l in legs})
+        ids = [GP.ident(t) for t in made2["twos"]]
+        assert len(ids) == 3, (word, [_names(t) for t in made2["twos"]])
+        assert (len(set(ids)) < 3) is repeats, (word, [_names(t) for t in made2["twos"]])
+        assert _names(made2["twos"][0]) == ["A", "B"], "the likeliest leads either way"
+    assert PP.RULES["same_once"][:2] == ("QB_SAME_PARLAY_ONCE", True), "the owner's \"always 3\": one shown twice is not two"
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:

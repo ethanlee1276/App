@@ -29,6 +29,7 @@ import argparse
 import datetime as _dt
 import math
 import sys
+import time
 
 #: What the feed bills: 10 credits a market a game for a past list (two books are one region), 1 for the day's games.
 LADDER_CREDITS, GAMES_CREDITS = 10, 1
@@ -117,12 +118,23 @@ def buy(sport: str, want: dict, tix: list, budget: int, log=print) -> tuple:
     legs: dict = {}
     for t in tix:
         legs.setdefault((t["day"], t["grade"]), []).extend(t["legs"])
-    first = load()
-    start = first.remaining if first.last_seen_iso else None
+    # EVERY DROP IN WHAT IS LEFT, ADDED UP. The count taken once at the start and once now read nothing spent where the
+    # month turned over in between, or a second key came in, and one the site was writing at that moment read as no count
+    # at all: 1,605 credits went on a budget of 500 (a made-up feed, both ways).
+    count: dict = {"left": None, "spent": None}
 
     def spent():
         now = load()
-        return max(0, start - now.remaining) if start is not None and now.last_seen_iso else None
+        if now.last_seen_iso:
+            count["spent"] = (count["spent"] or 0) + max(0, (count["left"] or now.remaining) - now.remaining)
+            count["left"] = now.remaining
+        return count["spent"]
+
+    for wait in (0.5, 1.0, 0):
+        if spent() is None:                                  # the site writes that file as it buys: once more, a moment later
+            time.sleep(wait)
+    if budget and count["left"] is None:
+        return {}, None, {"left alone: what is left of the month could not be read, so no budget could be kept": len(want)}
 
     out: dict = {}
     missed: dict = {}
@@ -130,7 +142,7 @@ def buy(sport: str, want: dict, tix: list, budget: int, log=print) -> tuple:
     for (day, game), e in want.items():
         def miss(why):
             missed[why] = missed.get(why, 0) + 1
-        need = LADDER_CREDITS * len(e["keys"])
+        need = LADDER_CREDITS * len(e["keys"]) + (GAMES_CREDITS if day not in listed else 0)
         if budget and (spent() or 0) + need > budget:
             miss("left for another run: the budget was reached")
             continue

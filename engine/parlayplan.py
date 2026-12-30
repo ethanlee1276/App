@@ -103,6 +103,13 @@ RULES = {
     #: third did no better, so what was left is how many. Shown that and asked "Want me to post just one goal-scorer
     #: parlay per hockey game from now on?", the owner, the same evening: "Yes too all".
     "one_goal_pair": ("QB_ONE_GOAL_PAIR", YES, "one goal-scorer pair a hockey game"),
+    #: THE SAME PARLAY ONCE (engine/gameparlays.likeliest_first, 29 December 2026). A man's bet at two numbers is one bet
+    #: to the lists, and two tickets a number apart were both chosen; the game's own ticket then stood in for each, so a
+    #: card could show one parlay twice, word for word. The real games of 16 November to 28 December built again from the
+    #: record's own picks: 7 lists of 183 college games (1 basketball, 6 football), none in 656 NBA, NFL and NHL games.
+    #: On, each has a different parlay in the second place and no game has fewer. The owner's word of 28 December asks for
+    #: it: "there should always be 3", and one parlay shown twice is not two.
+    "same_once": ("QB_SAME_PARLAY_ONCE", YES, "a game never shows the same parlay twice"),
 }
 
 

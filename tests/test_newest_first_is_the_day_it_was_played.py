@@ -90,6 +90,13 @@ def test_a_row_without_a_day_stands_after_every_dated_one():
     assert _who(ledger.recent_settled(conn, 5)) == ["November", "No day"]
     assert ledger.newest_settled(conn)["player"] == "November"
 
+    # Inside one week too: "2026-W16" sorts above every day of it, so the row with no day stood in for the league's newest.
+    week = [("nba", "2026-12-26", "2026-12-26", "Saturday"), ("nfl", WEEK, None, "No day"), ("nfl", WEEK, "2026-12-28", "Monday")]
+    conn = _journal(week)
+    assert _who(ledger.recent_settled(conn, 5)) == ["Monday", "Saturday", "No day"]
+    assert ledger.newest_settled(conn)["player"] == "Monday", "the sign-up page names the pick the Record opens with"
+    assert ledger.newest_settled(conn, "nfl")["player"] == "Monday"
+
 
 def test_a_quiet_league_keeps_its_newest_on_the_lists_a_page_cuts_to_one_league():
     rows = [("cbb", "2026-12-25", "2026-12-25", f"Forward {i}", ledger.REPORT_CATEGORY) for i in range(2)]

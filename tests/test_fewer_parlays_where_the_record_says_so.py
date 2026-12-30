@@ -242,8 +242,11 @@ def test_the_owners_word_of_28_december_three_of_each_from_the_likeliest_legs():
                                  # asked of the owner on 29 December, each off until the answer:
                                  "league_links", "late_cap", "catch_any",
                                  # asked the same day, and yes:
-                                 "one_goal_pair"}
-        assert {k for k in PP.RULES if PP.on(k)} == {"no_day_td", "likeliest", "no_argued", "one_goal_pair"}, PP.in_force()
+                                 "one_goal_pair",
+                                 # the owner's "always 3" of 28 December again: one parlay shown twice is not two
+                                 "same_once"}
+        assert {k for k in PP.RULES if PP.on(k)} == {"no_day_td", "likeliest", "no_argued", "one_goal_pair", "same_once"}, \
+            PP.in_force()
         for sport in GP.SPORTS:
             want = {"threes": 3, "twos": 3, "scorers": 1 if sport == "nhl" else 3}
             assert {k: GP.places(k, sport) for k in GP.LOCK_KINDS} == want, sport
