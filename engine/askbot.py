@@ -4339,19 +4339,102 @@ def run_tool(name: str, args, boards: dict, prefer: str = "", data_dir=None) -> 
     return {"error": f"there is no lookup called {name}"}
 
 
-def fit(result: dict) -> str:
-    """A lookup's answer as the model reads it, at most MAX_TOOL_CHARS: the
-    longest list is halved until it fits, so what arrives is still JSON."""
-    res = dict(result)
-    text = json.dumps(res, separators=(",", ":"), default=str)
-    while len(text) > MAX_TOOL_CHARS:
-        lists = [k for k, v in res.items() if isinstance(v, list) and len(v) > 1]
-        if not lists:
-            return text[:MAX_TOOL_CHARS]
-        k = max(lists, key=lambda k: len(json.dumps(res[k], default=str)))
-        res[k] = res[k][: len(res[k]) // 2]
-        text = json.dumps(res, separators=(",", ":"), default=str)
-    return text
+#: Lists that hold one list per league (or per division): theirs are cut, never the leagues themselves.
+FIT_INSIDE = ("boards", "slates", "scoreboards", "groups")
+#: A parlay's legs are one thing: two of its three would be another parlay.
+FIT_WHOLE = ("legs",)
+#: The longest a sentence stays when an answer has no row left to give, and what the note on the cuts may take.
+FIT_TEXT, FIT_NOTE = 160, 360
+
+
+def _row_lists(node, road: str = "", key: str = "") -> list:
+    """``(its road, the list)`` for every list an answer can lose rows from: the outermost ones, except that a list with
+    one list per league, or with a single row, is entered. "slates.nba.games" is the NBA's games."""
+    if isinstance(node, dict):
+        return [x for k, v in node.items() for x in _row_lists(v, f"{road}.{k}" if road else str(k), str(k))]
+    if not isinstance(node, list) or key in FIT_WHOLE:
+        return []
+    if len(node) > 1 and key not in FIT_INSIDE:
+        return [(road, node)]
+    name = lambda v, i: next((str(v[k]) for k in ("sport", "league", "group", "game", "team") if isinstance(v, dict)  # noqa: E731
+                              and isinstance(v.get(k), str)), str(i + 1))
+    return [x for i, v in enumerate(node) for x in _row_lists(v, f"{road}.{name(v, i)}" if len(node) > 1 else road, "")]
+
+
+def _least(node, key: str = ""):
+    """The answer with each list down to its first row: the least it can say with no part of it left out."""
+    if isinstance(node, dict):
+        return {k: _least(v, str(k)) for k, v in node.items()}
+    if not isinstance(node, list) or key in FIT_WHOLE:
+        return node
+    return [_least(v) for v in (node if key in FIT_INSIDE else node[:1])]
+
+
+def _short(node):
+    """The answer with no sentence longer than FIT_TEXT."""
+    if isinstance(node, dict):
+        return {k: _short(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_short(v) for v in node]
+    return node[:FIT_TEXT - 1].rstrip() + "\u2026" if isinstance(node, str) and len(node) > FIT_TEXT else node
+
+
+def fit(result: dict, most: int = 0) -> str:
+    """A lookup's answer as the model reads it: at most ``most`` characters (MAX_TOOL_CHARS), and always whole JSON.
+
+    THE LISTS LOSE ROWS FROM THEIR ENDS, EVENLY, WHEREVER THEY SIT (30 December 2026). It halved the longest list at the top
+    and, where there was none, cut the text itself. So "what games are on tonight" came back with one league of five, "how
+    did you do yesterday" stopped inside the parlays' table before it reached yesterday, and an NFL game's report (17,000
+    characters with its matchup scan) stopped before its first pick. Every list is best first or newest first: the longest
+    lose rows first, none before the others are as long, and ``not_all_shown`` says which and how many."""
+    most = most or MAX_TOOL_CHARS
+    dump = lambda x: json.dumps(x, separators=(",", ":"), default=str)                                  # noqa: E731
+    text = dump(result)
+    if len(text) <= most:
+        return text
+    res, room = json.loads(text), most - FIT_NOTE
+    cut: dict = {}
+    # What has to go is settled first: long sentences, then the biggest part, while the answer runs over with every list
+    # down to one row. Only then do the lists lose rows, so one big table never costs every other list its own.
+    if len(dump(_least(res))) > room:
+        res = _short(res)
+    while len(dump(_least(res))) > room and len(res) > 1:
+        big = max(res, key=lambda k: len(dump(_least(res[k], k))))
+        del res[big]
+        cut[big] = "left out"
+    while len(dump(res)) > room:
+        rows = _row_lists(res)
+        if not rows:
+            break
+        over, sizes = len(dump(res)) - room, [[len(dump(v)) + 1 for v in r] for _, r in rows]
+
+        def kept(level: int) -> list:
+            """Rows each list keeps when none may run past ``level`` characters; the first always stands."""
+            out = []
+            for z in sizes:
+                n, used = 1, z[0]
+                while n < len(z) and used + z[n] <= level:
+                    used, n = used + z[n], n + 1
+                out.append(n)
+            return out
+        lo, hi = 0, max(sum(z) for z in sizes)
+        while lo < hi:                                       # the longest the lists may be and the answer still fit
+            mid = (lo + hi + 1) // 2
+            if sum(sum(z[n:]) for z, n in zip(sizes, kept(mid))) >= over:
+                lo = mid
+            else:
+                hi = mid - 1
+        for (road, r), n in zip(rows, kept(lo)):
+            if n < len(r):
+                cut[road] = f"{n} of {len(r)}"
+                del r[n:]
+    note: dict = {}
+    for road, said in sorted(cut.items(), key=lambda kv: kv[0].count(".")):
+        if len(dump({**note, road: said})) < FIT_NOTE - 20:
+            note[road] = said
+    if note:
+        res["not_all_shown"] = note
+    return dump(res)
 
 
 def tool_source(name: str, args, result: dict) -> dict | None:
