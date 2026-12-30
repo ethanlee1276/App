@@ -38,6 +38,9 @@ TABLES = {
     "unit ratings": ("SELECT MAX(CAST(period AS INTEGER)) FROM team_units WHERE sport=? "
                      "AND season=?"),
 }
+#: The ratings hold the regular season alone, on purpose (engine/sources/nflunits skips a playoff game's plays), so no
+#: playoff week is ever due from them.
+REGULAR_SEASON_ONLY = {"unit ratings"}
 
 
 def last_week_played(conn, sport: str, season: int, today: datetime.date) -> int | None:
@@ -65,8 +68,10 @@ def football_weeks(conn, sport: str = "nfl", today: datetime.date | None = None)
             tables[name] = conn.execute(q, (sport, season)).fetchone()[0]
         except Exception:                                    # noqa: BLE001
             tables[name] = None                              # a table this box never made
+    last = 18 if season >= 2021 else 17                      # the regular season's last week
     behind = [] if played is None else [
-        n for n, wk in tables.items() if wk is None or int(wk) < played]
+        n for n, wk in tables.items()
+        if wk is None or int(wk) < (min(played, last) if n in REGULAR_SEASON_ONLY else played)]
     return {"season": season, "played": played, "tables": tables, "behind": behind}
 
 

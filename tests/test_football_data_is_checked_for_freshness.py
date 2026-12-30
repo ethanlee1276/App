@@ -60,6 +60,35 @@ def test_a_week_inside_its_grace_is_not_due():
     assert r["played"] == 2 and r["behind"] == [], r
 
 
+def test_the_playoffs_never_wait_for_ratings_that_hold_none_of_them():
+    """30 December 2026: the ratings stop at week 18 by design, so from the Wednesday after the wild card to the season's
+    end every NFL page would have said "our data isn't all in yet ... This clears on its own when the data lands"."""
+    from engine.sources.nflunits import Units
+    u = Units()
+    for kind, wk in (("REG", 18), ("POST", 19)):
+        u.add({"season_type": kind, "week": str(wk), "posteam": "A", "defteam": "B", "rush": "1", "epa": "0.1",
+               "success": "1", "yards_gained": "4"})
+    assert {r["period"] for r in u.rows(2026)} == {"018"}, "the ratings count the playoffs now: freshness must too"
+
+    def january(units_through, stats_through):
+        c = _box()
+        for wk, day in ((17, "2027-01-04"), (18, "2027-01-10"), (19, "2027-01-18")):
+            c.execute("INSERT INTO games (sport, season, period, game_id, home, away, home_score, away_score, date) "
+                      "VALUES ('nfl', 2026, ?, ?, 'B', 'A', 20, 17, ?)", (f"{wk:03d}", f"A@B{wk}", day))
+            if wk <= stats_through:
+                for mk in ("rec_yds", "snap_pct"):
+                    c.execute("INSERT INTO player_game_logs (sport, season, period, game_id, player, team, market, value) "
+                              "VALUES ('nfl', 2026, ?, ?, 'P', 'A', ?, 1.0)", (f"{wk:03d}", f"A@B{wk}", mk))
+            if wk <= units_through:
+                c.execute("INSERT INTO team_units (sport, season, period, team, side, opp, plays, epa) "
+                          "VALUES ('nfl', 2026, ?, 'A', 'off', 'B', 60, 1.0)", (f"{wk:03d}",))
+        return freshness.football_weeks(c, "nfl", dt.date(2027, 1, 20))
+    r = january(18, 19)
+    assert r["played"] == 19 and r["behind"] == [], r
+    assert january(17, 19)["behind"] == ["unit ratings"], "week 18's own plays are still waited for"
+    assert january(18, 18)["behind"] == ["player stats", "snap counts"], "and the wild card's box scores"
+
+
 def test_the_doctor_the_nightly_and_the_build_ask_it():
     doctor = open(os.path.join(ROOT, "doctor.py"), encoding="utf-8").read()
     assert "check_football_weeks, check_odds_budget" in doctor
