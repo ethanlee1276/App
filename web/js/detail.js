@@ -3691,9 +3691,11 @@ let _away = { key: "", card: "", marked: 0 };
 function awaySeen() {
   try { return JSON.parse(localStorage.getItem(AWAY_KEY) || "{}") || {}; } catch (e) { return {}; }
 }
+//: A shootout's try is no play of the game. The builder says so too (espnplays.hoops_plays), but a game that ended before it did keeps its file for
+//: 36 hours: "Walk-off · Dominic James — Missed" was the play of the game (30 December 2026). An overtime's fifth period has a clock.
 function awayRows(d, league) {
   return (league === "mlb" ? (d.events || []).filter((e) => e && e.kind === "atbat") : (d.plays || []))
-    .filter((r) => r && typeof r === "object");
+    .filter((r) => r && typeof r === "object" && !(league === "nhl" && Number(r.period) === 5 && /^[0:.]*$/.test(r.clock || "")));
 }
 function awayWp(rows) {
   for (let i = rows.length - 1; i >= 0; i--) if (typeof rows[i].wp === "number") return rows[i].wp;
