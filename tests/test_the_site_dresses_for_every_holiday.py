@@ -211,6 +211,7 @@ for (const [key, , before, after] of Q.DAYS) {
 }
 const say = (y, m, d) => { const x = new Date(y, m - 1, d, 20), k = Q.looksOn(x); return k.map((l) => Q.LOOKS[l.key].say(l.day, x).filter(Boolean).join(" · ")); };
 out.said = [say(2026, 12, 30), say(2027, 1, 1), say(2027, 2, 6), say(2027, 2, 12), say(2028, 2, 12), say(2027, 12, 18), say(2027, 12, 25), say(2031, 12, 16)];
+out.holy = [say(2027, 4, 22), say(2028, 5, 5)];
 out.left = [Q.left(new Date(2026, 11, 31, 23, 59, 52)), Q.left(new Date(2026, 11, 31, 21, 0, 3)), Q.left(new Date(2026, 11, 31, 23, 17, 0))];
 const eve = Q.signHTML([{ key: "newyear", day: -1 }], new Date(2026, 11, 31, 23, 59, 52)); out.eve = eve;""")
     if got is None:
@@ -219,9 +220,24 @@ const eve = Q.signHTML([{ key: "newyear", day: -1 }], new Date(2026, 11, 31, 23,
     assert got["said"] == [["Happy New Year · 2027 is almost here", "Happy Kwanzaa · Day 5 of 7"], ["Happy New Year · Welcome to 2027", "Happy Kwanzaa · Day 7 of 7"],
                            ["Happy Lunar New Year · Year of the Goat"], ["Valentine’s Day is Sunday"], ["Valentine’s Day is Monday"], ["7 days to Christmas"],
                            ["Merry Christmas", "Happy Hanukkah · Tonight is night 2 of 8"], ["9 days to Christmas", "Happy Hanukkah · Tonight is night 8 of 8"]], got["said"]
+    # A holy day leads a light one that falls on it.
+    assert got["holy"] == [["Happy Passover", "Happy Earth Day"], ["Eid Mubarak · Happy Eid al-Adha", "Happy Cinco de Mayo"]], got["holy"]
     assert got["left"] == ["0:08", "2:59:57", "43:00"], got["left"]
     # The clock says a new second every second: it is not read out by a screen reader.
     assert 'class="hol-clock" aria-hidden="true">2027 in <b>0:08</b>' in got["eve"], got["eve"][-200:]
+
+
+def test_a_white_picture_can_be_seen_on_the_light_look():
+    """Martin Luther King Jr. Day's doves, Juneteenth's star and the white pennants were white on near-white there."""
+    got = _look("""
+const seen = (theme) => { global.document.documentElement.getAttribute = () => theme; const n = {};
+  for (const [k, L] of Object.entries(Q.LOOKS)) n[k] = [decodeURIComponent(Q.stringTile(L).base), Q.signHTML([{ key: k, day: 0 }], new Date(2027, 5, 1))].map((s) => s.split('stroke="#8592A6"').length - 1);
+  return n; };
+out.light = seen("light"); out.dark = seen(null);""")
+    if got is None:
+        return
+    assert got["light"]["mlk"] == [2, 1] and got["light"]["juneteenth"] == [1, 1] and got["light"]["july4"][0] == 1, got["light"]
+    assert got["light"]["xmas"] == [0, 0] and not any(any(v) for v in got["dark"].values()), got["dark"]
 
 
 def test_nothing_of_a_look_can_be_tapped_but_its_sign():
@@ -292,9 +308,12 @@ def test_a_browser_that_cannot_hand_its_canvas_over_gets_the_first_seconds_only(
 
 # --------------------------------------------------------------- in a browser
 def _clock(when):
-    return """(() => { const D = Date, off = new D('%s').getTime() - D.now();
+    """The page at that moment. __go(moment) moves its clock, __hide(true) puts its tab behind another."""
+    return """(() => { const D = Date; let off = new D('%s').getTime() - D.now(), hid = false;
   class ND extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }
-  window.Date = ND; })()""" % when
+  window.Date = ND; window.__go = (to) => { off = new D(to).getTime() - D.now(); };
+  Object.defineProperty(document, "hidden", { get: () => hid, configurable: true });
+  window.__hide = (h) => { hid = h; document.dispatchEvent(new Event("visibilitychange")); }; })()""" % when
 
 
 def _until(page, js, ms=15000):
@@ -305,7 +324,11 @@ def _until(page, js, ms=15000):
     raise AssertionError(f"never came true: {js}")
 
 
-def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
+SIGN = "(document.querySelector('.hol-sign') || {}).innerText || ''"
+
+
+def _in_browser(fn):
+    """fn(visit): visit(moment) is the site on a phone at that moment, on the Most Likely page."""
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
@@ -313,57 +336,225 @@ def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
     import rendercheck
     srv, port = rendercheck._serve()
     home, errors = f"http://127.0.0.1:{port}/", []
-
-    def visit(b, when, **more):
-        cx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block", timezone_id="America/New_York", **more)
-        cx.add_init_script(_clock(when))
-        cx.add_init_script("try{localStorage.setItem('qb-seen-intro','1');localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done')}catch(e){}")
-        page = cx.new_page()
-        page.asked = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("request", lambda r: page.asked.append(r.url) if "holiday" in r.url else None)
-        page.route(lambda u: not u.startswith(home), lambda r: r.abort())
-        page.route("**/data/**", lambda r: r.fulfill(status=404, body="{}"))
-        page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"paywall": False, "account_wall": False, "entitled": True})) if "billing/status" in r.request.url else r.fulfill(status=404, body="{}"))
-        page.goto(home + "?sport=nba#likely")
-        return page
-
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch()
-            # Eight seconds before midnight, 31 December, on the Most Likely page.
-            page = visit(b, "2026-12-31T23:59:50")
-            _until(page, "!!document.querySelector('.hol-clock b')")
-            assert re.fullmatch(r"0:0\d", page.evaluate("document.querySelector('.hol-clock b').textContent"))
-            assert "Happy New Year’s Eve" in page.evaluate("document.querySelector('.hol-sign').innerText")
-            under = page.evaluate("[20, 200, 370].map((x) => { const e = document.elementFromPoint(x, 66); return e ? e.className + '' : ''; }).join()")
-            assert "hol-" not in under, f"the string takes the taps of what lies under it: {under}"
-            _until(page, "/Welcome to 2027/.test((document.querySelector('.hol-sign') || {}).innerText || '')")
-            page.wait_for_timeout(1500)
-            sky = page.evaluate("QBHoliday.worn().sky.look()")
-            assert sky["going"] and sky["pieces"] > 40 and page.evaluate("QBHoliday.worn().looks[0].day") == 0, sky
-            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-            assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie, canvas.hol-sky').length") == 4
-            page.locator(".hol-board").tap()
-            _until(page, "!document.querySelector('.hol-sign')", 3000)
-            page.evaluate("document.body.style.minHeight = '4000px'; window.scrollTo(0, 600)")
-            _until(page, "document.querySelector('.hol-string').classList.contains('up')", 3000)
-            page.context.close()
-            # A phone set to less movement: the string, the hat and the sign, and nothing falls.
-            page = visit(b, "2027-12-20T12:00:00", reduced_motion="reduce")
-            _until(page, "!!document.querySelector('.hol-sign')")
-            assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
-            assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie').length") == 3
-            assert "5 days to Christmas" in page.evaluate("document.querySelector('.hol-sign').innerText")
-            page.context.close()
-            # An ordinary Wednesday: not one byte of it.
-            page = visit(b, "2027-01-20T12:00:00")
-            page.wait_for_timeout(3500)
-            assert page.asked == [] and page.evaluate("document.querySelectorAll('[class^=hol-]').length") == 0, page.asked
+
+            def visit(when, first=False, wall=False, held=None, sheet=None, extra="", at="?sport=nba#likely", **more):
+                shape = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "timezone_id": "America/New_York"}
+                cx = b.new_context(service_workers="block", **{**shape, **more})
+                cx.add_init_script(_clock(when) + ";" + extra)
+                if not first:
+                    cx.add_init_script("try{localStorage.setItem('qb-seen-intro','1');localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done')}catch(e){}")
+                page = cx.new_page()
+                page.asked = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.on("request", lambda r: page.asked.append(r.url) if "holiday" in r.url else None)
+                page.route(lambda u: not u.startswith(home), lambda r: r.abort())
+                page.route("**/data/**", lambda r: r.fulfill(status=404, body="{}"))
+                bill = json.dumps({"paywall": wall, "account_wall": wall, "entitled": not wall})
+                page.route("**/api/**", lambda r: r.fulfill(status=404, body="{}") if "billing/status" not in r.request.url
+                           else held.append(r) if held is not None else r.fulfill(status=200, content_type="application/json", body=bill))
+                if sheet is not None:                                          # the look's sheet: held back by the test
+                    page.route("**/css/holidays.css", lambda r: sheet.append(r))
+                page.goto(home + at)
+                return page
+
+            fn(visit)
             b.close()
         assert not errors, errors
     finally:
         srv.shutdown()
+
+
+def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
+    def night(visit):
+        # Eight seconds before midnight, 31 December, on the Most Likely page.
+        page = visit("2026-12-31T23:59:50")
+        _until(page, "!!document.querySelector('.hol-clock b')")
+        assert re.fullmatch(r"0:0\d", page.evaluate("document.querySelector('.hol-clock b').textContent"))
+        assert "Happy New Year’s Eve" in page.evaluate("document.querySelector('.hol-sign').innerText")
+        page.wait_for_timeout(1000)                                            # the sign has swung past
+        under = page.evaluate("[20, 200, 370].map((x) => { const e = document.elementFromPoint(x, 66); return e ? e.className + '' : ''; }).join()")
+        assert "hol-" not in under, f"the string takes the taps of what lies under it: {under}"
+        _until(page, "/Welcome to 2027/.test((document.querySelector('.hol-sign') || {}).innerText || '')")
+        page.wait_for_timeout(1500)
+        sky = page.evaluate("QBHoliday.worn().sky.look()")
+        assert sky["going"] and sky["pieces"] > 40 and page.evaluate("QBHoliday.worn().looks[0].day") == 0, sky
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie, canvas.hol-sky').length") == 4
+        page.locator(".hol-board").tap()
+        _until(page, "!document.querySelector('.hol-sign')", 3000)
+        page.evaluate("document.body.style.minHeight = '4000px'; window.scrollTo(0, 600)")
+        _until(page, "document.querySelector('.hol-string').classList.contains('up')", 3000)
+        page.context.close()
+        # A phone set to less movement: the string, the hat and the sign, and nothing falls.
+        page = visit("2027-12-20T12:00:00", reduced_motion="reduce")
+        _until(page, "!!document.querySelector('.hol-sign')")
+        assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
+        assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie').length") == 3
+        assert "5 days to Christmas" in page.evaluate("document.querySelector('.hol-sign').innerText")
+        page.context.close()
+        # An ordinary Wednesday: not one byte of it.
+        page = visit("2027-01-20T12:00:00")
+        page.wait_for_timeout(3500)
+        assert page.asked == [] and page.evaluate("document.querySelectorAll('[class^=hol-]').length") == 0, page.asked
+
+    _in_browser(night)
+
+
+def test_the_last_minute_of_the_year_is_counted_to_its_end_for_whoever_comes_in_it():
+    """Opened at 23:59:20, the day's own sign (nine seconds) took the count's place, and nothing counted the last half
+    minute of the year; back at 23:59:30 in a tab that had been behind another at 23:59, there was no count at all."""
+    def night(visit):
+        page = visit("2026-12-31T23:59:20")
+        _until(page, "!!document.querySelector('.hol-clock b')")
+        page.wait_for_timeout(1500)
+        page.evaluate("__go('2026-12-31T23:59:40')")
+        page.wait_for_timeout(9000)                                            # past the nine seconds of the day's own sign
+        assert re.search(r"2027 in\s+0:1\d", page.evaluate(SIGN)), page.evaluate(SIGN)
+        page.context.close()
+        page = visit("2026-12-31T23:50:00")
+        _until(page, SIGN)
+        page.evaluate("document.querySelector('.hol-board').click(); __hide(true); __go('2026-12-31T23:59:10')")
+        page.wait_for_timeout(1300)
+        page.evaluate("__go('2026-12-31T23:59:30'); __hide(false)")
+        _until(page, "/2027 in\\s+0:2\\d/.test(" + SIGN + ")", 3000)
+
+    _in_browser(night)
+
+
+def test_the_sign_waits_until_somebody_can_read_it():
+    """It came down once, whoever could see it: behind the first visit's tour, over the sign-up page while the server
+    had not answered yet and at midnight, in a tab opened behind another; and a year that turned in one had spent its
+    greeting and its fireworks before the reader came back."""
+    def day(visit):
+        page = visit("2026-12-31T23:50:00")
+        _until(page, SIGN)
+        page.evaluate("document.querySelector('.hol-board').click(); __hide(true); __go('2027-01-01T00:00:01')")
+        page.wait_for_timeout(2500)
+        assert not page.evaluate(SIGN), "the new year's sign came down in a tab nobody looks at"
+        page.evaluate("__go('2027-01-01T00:20:00'); __hide(false)")
+        _until(page, "/Welcome to 2027/.test(" + SIGN + ")", 3000)
+        page.context.close()
+        page = visit("2026-12-30T12:00:00", extra="__hide(true)")
+        _until(page, "!!window.QBHoliday")
+        page.wait_for_timeout(1500)
+        assert page.evaluate("document.querySelectorAll('[class^=hol-]').length") == 0, "dressed in a tab nobody has looked at"
+        page.evaluate("__hide(false)")
+        _until(page, "/2027 is almost here/.test(" + SIGN + ")", 3000)
+        page.context.close()
+        # A computer's first visit: the tour first, then the sign.
+        page = visit("2026-12-30T12:00:00", first=True, at="?sport=nba", viewport={"width": 1440, "height": 900}, is_mobile=False, has_touch=False)
+        _until(page, "!!document.getElementById('tour-overlay') && !!document.querySelector('.hol-string')")
+        page.wait_for_timeout(1500)
+        assert not page.evaluate(SIGN), "the sign came down behind the tour"
+        page.locator(".tour-never").click()
+        _until(page, "/2027 is almost here/.test(" + SIGN + ")", 3000)
+        page.context.close()
+        # The sign-up page, before the server has answered (boot.js's guess), after, and at midnight.
+        held = []
+        page = visit("2026-12-31T23:59:53", first=True, wall=True, held=held, at="?sport=nba")
+        _until(page, "!!document.querySelector('.hol-string')")
+        page.wait_for_timeout(1500)
+        assert held and page.evaluate("document.documentElement.classList.contains('on-wall')")
+        assert not page.evaluate(SIGN), "the sign lies over the sign-up page"
+        for r in held:
+            r.fulfill(status=200, content_type="application/json", body='{"paywall": true, "account_wall": true, "entitled": false}')
+        _until(page, "document.body.classList.contains('on-wall') && QBHoliday.worn().looks[0].day === 0")
+        page.wait_for_timeout(1200)
+        assert not page.evaluate(SIGN) and page.evaluate("QBHoliday.worn().sky.look()")["going"], "midnight on the sign-up page"
+
+    _in_browser(day)
+
+
+def test_a_browser_that_refuses_storage_or_a_worker_still_has_the_rest_of_the_look():
+    """With its cookies blocked a browser throws where storage is read, and one may throw where a worker is made: the
+    count of the year's last minute never came, the string never folded, and nothing was ever taken off again."""
+    def day(visit):
+        refused = "{ get() { throw new DOMException('refused', 'SecurityError'); }, configurable: true }"
+        page = visit("2026-12-31T23:59:20", extra=f"for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, {refused});")
+        _until(page, "/2027 in/.test(" + SIGN + ")", 6000)
+        page.context.close()
+        for how in ("window.Worker = class { constructor() { throw new DOMException('refused', 'SecurityError'); } };",
+                    "HTMLCanvasElement.prototype.getContext = () => null;"):
+            page = visit("2026-12-31T12:00:00", extra=how + " const SI = setInterval; window.setInterval = (f, ms) => SI(f, ms === 60000 ? 500 : ms);")
+            _until(page, "/2027 in/.test(" + SIGN + ")", 6000)
+            assert page.evaluate("document.querySelectorAll('.hol-string').length") == 1, how
+            page.evaluate("__go('2027-01-02T09:00:00')")
+            _until(page, "!document.querySelector('[class^=hol-]')", 4000)
+            page.context.close()
+
+    _in_browser(day)
+
+
+def test_nothing_is_hung_before_the_looks_sheet_is_in_and_nothing_at_all_without_it():
+    """The script and its sheet come side by side. Before the sheet (or without it) the canvas stood at the foot of the
+    page as a box of its own, 844 pixels tall, and the hat pushed the brand along the top bar."""
+    def day(visit):
+        sheet = []
+        page = visit("2026-12-30T12:00:00", sheet=sheet)
+        _until(page, "!!window.QBHoliday")
+        page.wait_for_timeout(700)
+        assert sheet and page.evaluate("document.querySelectorAll('[class^=hol-], canvas.hol-sky').length") == 0, "hung without its sheet"
+        sheet.pop().fulfill(status=200, content_type="text/css", body=CSS)
+        _until(page, "getComputedStyle(document.querySelector('canvas.hol-sky') || document.body).position === 'fixed'", 3000)
+        page.context.close()
+        page = visit("2026-12-30T12:00:00", sheet=sheet)
+        _until(page, "!!window.QBHoliday")
+        sheet.pop().fulfill(status=404, body="gone")
+        page.wait_for_timeout(1500)
+        assert page.evaluate("document.querySelectorAll('[class^=hol-], canvas.hol-sky').length") == 0
+
+    _in_browser(day)
+
+
+def test_the_last_hours_clock_lies_over_nothing_that_is_read_or_tapped():
+    """It hung 18 pixels under the bar from 23:00 to 23:59: over the last of the Picks page's four buttons once the row was
+    pinned, and over two leagues' marks. And a page that turned into the sign-up kept it."""
+    def night(visit):
+        page = visit("2026-12-31T23:10:00")
+        _until(page, "!!document.querySelector('.hol-tag') && !!document.querySelector('.view.active .picks-switch a, .view.active .picks-switch button')")
+        _until(page, SIGN)
+        page.evaluate("document.querySelector('.hol-board').click(); for (let e = document.querySelector('.view.active .picks-switch'); (e = e.parentElement) && e !== document.body;) e.style.minHeight = '3000px'")
+        page.evaluate("window.scrollTo(0, document.querySelector('.view.active .picks-switch').getBoundingClientRect().top - 40)")
+        page.wait_for_timeout(900)
+        covered = """(() => { const t = document.querySelector('.hol-tag').getBoundingClientRect(), out = new Set();
+          for (let y = t.top + 1; y < t.bottom; y += 3) for (let x = t.left + 1; x < t.right; x += 4) {     // what a tap there would meet: words or a picture
+            const e = document.elementFromPoint(x, y); if (!e || e.closest('.topbar')) continue; if (e.closest('svg, img')) out.add(e.closest('svg, img').outerHTML.slice(0, 60));
+            for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { const r = document.createRange(); r.selectNodeContents(n);
+              for (const q of r.getClientRects()) if (q.left <= x && q.right >= x && q.top <= y && q.bottom >= y) out.add(n.data.trim()); } }
+          return [...out]; })()"""
+        assert 60 < page.evaluate("document.querySelector('.view.active .picks-switch').getBoundingClientRect().top") < 66, "the row is not pinned: nothing is tested"
+        assert page.evaluate(covered) == [], page.evaluate(covered)
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(700)
+        assert page.evaluate(covered) == [], page.evaluate(covered)
+        page.evaluate("document.body.classList.add('on-wall')")
+        _until(page, "!document.querySelector('.hol-tag').getClientRects().length", 2500)
+
+    _in_browser(night)
+
+
+def test_the_year_is_counted_on_the_second_and_the_sky_wakes_for_its_last_minute():
+    """The count had a beat of its own, begun when the page was opened: midnight rang up to a second late, and a beat that
+    fell on the second's edge showed one number twice and left the next out. And whoever watched the count without
+    touching the phone (two minutes: the sky rests) watched it under an empty sky."""
+    def night(visit):
+        page = visit("2026-12-31T23:50:00")
+        _until(page, "/2027 in/.test((document.querySelector('.hol-tag') || {}).textContent || '')")
+        # From the beat the page has, to the worst place on the second: .95 past it.
+        page.evaluate("""() => { window.said = []; const see = (e, f) => { const o = new MutationObserver(() => f(o)); o.observe(e, { childList: true, subtree: true, characterData: true }); };
+          see(document.querySelector(".hol-tag"), (o) => { o.disconnect(); __go("2026-12-31T23:59:52.950"); see(document.body, () => { const c = document.querySelector(".hol-sign .hol-clock b"), t = c && c.textContent; if (t && said[said.length - 1] !== t) said.push(t); }); });
+          window.rung = new Promise((ok) => { const t = setInterval(() => { if (QBHoliday.worn().looks[0].day === 0) { clearInterval(t); ok(new Date() - new Date(2027, 0, 1)); } }, 5); }); }""")
+        page.wait_for_timeout(2500)
+        sky = page.evaluate("QBHoliday.worn().sky.look()")
+        assert sky["going"] and sky["quiet"] > .5, f"an empty sky over the last minute: {sky}"
+        late = page.evaluate("rung")
+        assert 0 <= late < 400, f"midnight rang {late} ms late"
+        assert page.evaluate("said.slice(-5).join()") == "0:05,0:04,0:03,0:02,0:01", page.evaluate("said.join()")
+
+    _in_browser(night)
 
 
 if __name__ == "__main__":

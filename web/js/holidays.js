@@ -54,13 +54,15 @@
     ["thanks", (y) => nth(y, 11, 4, 4), 2, 1], ["july4", on(7, 4), 1, 0], ["halloween", on(10, 31), 4, 0],
     ["easter", easter, 2, 0], ["love", on(2, 14), 2, 0], ["patrick", on(3, 17), 1, 0],
     ["lunar", moon("lunar"), 1, 2], ["mlk", (y) => nth(y, 1, 1, 3), 0, 0], ["presidents", (y) => nth(y, 2, 1, 3), 0, 0],
-    ["mardi", (y) => plus(y, easter(y), -47), 1, 0], ["fools", on(4, 1), 0, 0], ["mother", (y) => nth(y, 5, 0, 2), 1, 0],
+    ["mardi", (y) => plus(y, easter(y), -47), 1, 0], ["mother", (y) => nth(y, 5, 0, 2), 1, 0],
     ["memorial", (y) => nth(y, 5, 1, -1), 0, 0], ["juneteenth", on(6, 19), 0, 0], ["father", (y) => nth(y, 6, 0, 3), 1, 0],
     ["labor", (y) => nth(y, 9, 1, 1), 0, 0], ["columbus", (y) => nth(y, 10, 1, 2), 0, 0], ["veterans", on(11, 11), 0, 0],
-    ["muertos", on(11, 2), 1, 0], ["cinco", on(5, 5), 0, 0], ["earth", on(4, 22), 0, 0],
+    ["muertos", on(11, 2), 1, 0],
     ["hanukkah", moon("hanukkah"), 1, 7], ["kwanzaa", on(12, 26), 0, 6], ["passover", moon("passover"), 1, 1],
     ["rosh", moon("rosh"), 1, 1], ["eid", moon("eid"), 1, 1], ["adha", moon("adha"), 1, 1],
     ["diwali", moon("diwali"), 1, 1], ["holi", moon("holi"), 0, 1],
+    // Last, so that a holy day on the same date leads them (Passover on Earth Day in 2027, Eid al-Adha on 5 May 2028).
+    ["fools", on(4, 1), 0, 0], ["cinco", on(5, 5), 0, 0], ["earth", on(4, 22), 0, 0],
   ];
   const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   /* The looks of a day, first the one that leads: [{key, day}], day 0 its own day, -1 its eve, 1 the day after. */
@@ -136,6 +138,9 @@
   };
   const svg = (inner, w = 24, h = 24, box = `0 0 ${w} ${h}`) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${box}">${inner}</svg>`;
   const uri = (s) => `data:image/svg+xml,${encodeURIComponent(s)}`;
+  /* A white picture (a dove, a star, a pennant) has a thin grey edge on the light look: without it, it was not there. */
+  const lightLook = () => root.getAttribute("data-theme") === "light";
+  const drawn = (a, c) => (lightLook() && c.length && [1, 3, 5].every((i) => parseInt(c[0].slice(i, i + 2), 16) > 212) ? `<g stroke="#8592A6" stroke-width=".9">${ART[a](...c)}</g>` : ART[a](...c));
 
   /* ------------------------------------------------------------------ the looks
      fall: what comes down (or up, or across): `a` its picture ("paper" is confetti, "soft" a snow dot), `c` its colours,
@@ -206,7 +211,6 @@
      typed, on the pages with a moving picture of their own, in a tab nobody sees, and once nobody has touched the
      page for two minutes. */
   const UNTOUCHED_MS = 120000;
-  const lightLook = () => root.getAttribute("data-theme") === "light";
   function sky(looks) {
     const lead = LOOKS[looks[0].key], light = lightLook();
     const fall = lead.fall.concat(...looks.slice(1).filter((k) => k.day === 0 && looks[0].key !== "newyear").map((k) => LOOKS[k.key].fall.map((f) => Object.assign({}, f, { n: f.n * .7 }))));
@@ -236,7 +240,7 @@
         g.fillStyle = s; g.fillRect(0, 0, px, px); setTimeout(send, 0);
       } else {
         const img = new Image();
-        img.onload = () => { g.drawImage(img, 0, 0, px, px); send(); };
+        img.onload = () => { if (g) g.drawImage(img, 0, 0, px, px); send(); };
         img.src = uri(svg(ART[f.a](...[].concat(col)), px, px, "0 0 24 24"));
       }
       return i;
@@ -268,7 +272,7 @@
     window.addEventListener("resize", size, { passive: true }); document.addEventListener("visibilitychange", heed);
     TOUCHES.forEach((e) => window.addEventListener(e, touch, { passive: true })); HEEDS.forEach((e) => window.addEventListener(e, heed));
     document.body.appendChild(cv); heed();
-    return { stop, midnight: () => { touch(); say({ midnight: 1 }); },
+    return { stop, wake: touch, midnight: () => { touch(); say({ midnight: 1 }); },
       look: () => new Promise((ok) => { if (!over) return ok(tell ? tell({ look: 1 }) : null); over.onmessage = (e) => ok(e.data); say({ look: 1 }); }) };
   }
 
@@ -282,7 +286,7 @@
     look.hang.forEach(([a, ...c], i) => {
       const x = (i + .5) * STEP, k = (x % w) / w, y = 1 + (look.flat ? 4 : 24) * k * (1 - k), big = a === "bead" ? .42 : a === "pennant" || a === "papel" ? .62 : .58;
       const w2 = 24 * big, tilt = a === "pennant" || a === "papel" ? (k - .5) * (look.flat ? 0 : -14) : (i % 2 ? 6 : -5);
-      hung += `<g transform="translate(${(x - w2 / 2).toFixed(2)} ${(y - .4).toFixed(2)}) rotate(${tilt.toFixed(1)} ${w2 / 2} 0) scale(${big})">${ART[a](...c)}</g>`;
+      hung += `<g transform="translate(${(x - w2 / 2).toFixed(2)} ${(y - .4).toFixed(2)}) rotate(${tilt.toFixed(1)} ${w2 / 2} 0) scale(${big})">${drawn(a, c)}</g>`;
       if (look.glow) glow += `<circle cx="${x}" cy="${(y + w2 * .62).toFixed(1)}" r="9" fill="url(#g${i})" class="g"/><radialGradient id="g${i}"><stop offset="0" stop-color="${look.glow === 1 ? c[0] : look.glow}" stop-opacity=".75"/><stop offset="1" stop-color="${look.glow === 1 ? c[0] : look.glow}" stop-opacity="0"/></radialGradient>`;
     });
     const part = (odd) => glow.split("<circle").slice(1).filter((x, i) => i % 2 === odd).map((x) => `<circle${x}`).join("");
@@ -301,7 +305,7 @@
     for (let i = 0; i < n; i++) {                      // laid by the counting numbers, so that it lies the same on every page
       const [a, ...c] = look.lie[(i * 7) % look.lie.length], q = (i * 0.618) % 1, up = /tulip|candle|egg|diya|pumpkin/.test(a);
       const s = (a === "paper" ? 7 : up ? 15 : 12) + q * 4, x = i * w / n + q * 6, y = h - s * (up ? .98 : .74) + (q - .3) * 2, r = up ? (q - .5) * 16 : q * 330;
-      const one = a === "paper" ? `<rect x="7" y="3" width="10" height="17" fill="${c[0]}"/>` : ART[a](...c);
+      const one = a === "paper" ? `<rect x="7" y="3" width="10" height="17" fill="${c[0]}"/>` : drawn(a, c);
       for (const dx of x + s > w ? [0, -w] : [0]) out += `<g transform="translate(${(x + dx).toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(0)} ${s / 2} ${s / 2}) scale(${(s / 24).toFixed(3)})">${one}</g>`;
     }
     return uri(svg(out, w, h, `0 0 ${w} ${h}`));
@@ -309,13 +313,14 @@
 
   /* ------------------------------------------------------------------ putting a look on */
   const SEEN = "qb_look";                              // the day this device has read its sign for
-  let worn = null;
+  let worn = null, read = "";
   const el = (cls, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; };
-  const wall = () => document.body.classList.contains("on-wall");
+  const wall = () => !!document.querySelector(".on-wall");   // on <html> it is boot.js's guess, until the server has answered
   /* Where the top bar ends (the sign-up page has none: the string hangs from the edge), and how high the phone's
      bottom bar stands. With no bar at the foot (a phone on its side, a field being typed in) nothing lies there;
      a computer has its last line. */
   const place = () => {
+    if (!worn) return;
     const bar = document.querySelector(".topbar"), r = bar && bar.getBoundingClientRect();
     root.style.setProperty("--hol-top", `${r && r.height ? Math.max(9, Math.round(r.bottom)) : 9}px`);
     const tabs = document.getElementById("tabbar"), b = tabs && tabs.getBoundingClientRect(), pile = document.querySelector(".hol-lie");
@@ -328,12 +333,25 @@
   function signHTML(looks, date) {
     const [head, line] = words(looks[0], date), [a, c] = LOOKS[looks[0].key].crown;
     const also = looks[1] ? words(looks[1], date)[0] : "";
-    return `<span class="hol-pic" aria-hidden="true">${svg(ART[a](...c), 38, 38, "0 0 24 24")}</span><span class="hol-words"><b${head.length > 22 ? ' class="long"' : ""}>${head}</b>${
+    return `<span class="hol-pic" aria-hidden="true">${svg(drawn(a, c), 38, 38, "0 0 24 24")}</span><span class="hol-words"><b${head.length > 22 ? ' class="long"' : ""}>${head}</b>${
       isEve(looks) ? `<span class="hol-clock" aria-hidden="true">${date.getFullYear() + 1} in <b>${left(date)}</b></span>` : line ? `<span>${line}</span>` : ""}${also ? `<span>${also}</span>` : ""}</span>`;
   }
-  const left = (now) => {                              // to midnight, on the reader's own clock
-    const s = Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000)), two = (n) => String(n).padStart(2, "0");
+  // Seconds to midnight, on the reader's own clock.
+  const secs = (now) => Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000));
+  const left = (now) => {
+    const s = secs(now), two = (n) => String(n).padStart(2, "0");
     return `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${s >= 3600 ? two(Math.floor(s / 60) % 60) : Math.floor(s / 60)}:${two(s % 60)}`;
+  };
+  /* Nobody can read the sign now: a tab behind another, the sign-up page, or something fixed over the place it comes
+     down to (a sheet, a menu, the first visit's tour, a field at full screen). It waits until it can be read. */
+  const unread = () => {
+    if (document.hidden || wall()) return true;
+    const bar = parseInt(root.style.getPropertyValue("--hol-top"), 10) || 0;
+    for (let n = document.elementFromPoint(root.clientWidth / 2, bar + 50); n && n !== document.body; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (s.position === "fixed" && +s.zIndex > 39) return true;               // the sign's own layer (css .hol-sign)
+    }
+    return false;
   };
   const noSign = () => document.querySelectorAll(".hol-sign").forEach((n) => n.remove());
   function sign(html, stay) {                          // it swings down, stays a few seconds, and goes; a tap sends it off
@@ -353,29 +371,33 @@
     worn.nodes.forEach((n) => n.remove()); clearInterval(worn.clock); clearInterval(worn.lights); clearTimeout(worn.hello);
     noSign(); root.removeAttribute("data-look"); worn = null;
   }
-  /* The last hour of the year: a small clock under the bar, on every page. Its last minute is on the sign, and at
+  /* The last hour of the year: a small clock at the foot of the bar, on every page. Its last minute is on the sign, and at
      midnight the new year's look goes on with its fireworks, on whatever page is open. */
   function countdown() {
-    const now = new Date(), s = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000);
+    const now = new Date(), s = secs(now);
     if (now.getMonth() !== 11 || now.getDate() !== 31) return wear();
     let tag = document.querySelector(".hol-tag");
-    if (s <= 3600 && s > 60 && !tag && !wall()) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
-    if (tag) { if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
-    if (s <= 60 && !worn.last) { worn.last = 1; if (!wall() && !document.hidden) sign(signHTML(worn.looks, now), 0); }
+    if (s <= 3600 && s > 60 && !tag) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
+    if (tag) { tag.hidden = wall(); if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
+    // Whoever opens the page in it, or comes back to it, has the count too, and the day's own sign does not take its place.
+    if (s <= 60 && !worn.last && !unread()) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); if (worn.sky) worn.sky.wake(); }
     const clock = document.querySelector(".hol-sign .hol-clock b");
     if (clock) clock.textContent = left(now);
   }
   /* A look asked for by its name is shown as on its own day, the next one to come (?look=eve: this last evening). */
   const EVE = [{ key: "newyear", day: -1 }];
   const ownDay = (key) => { const d = new Date(); for (let i = 0; i < 400; i++) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 12); if (looksOn(x).some((k) => k.key === key && k.day === 0)) return x; } return d; };
+  // Its sheet is in (css :root names --hol-top). Bare, the canvas is a box as tall as the screen at the foot of the page.
+  const dressed = () => !!getComputedStyle(root).getPropertyValue("--hol-top");
   function wear(asked) {
-    if (!document.body) return null;
+    // In a tab nobody looks at nothing changes: a year that turned behind another window had spent its sign and its
+    // fireworks before anybody came back to it. Looked at again, it is asked again (the last lines of this file).
+    if (!document.body || document.hidden || !dressed()) return worn;
     const now = new Date(), named = asked === "eve" || LOOKS[asked];
     const looks = asked === "eve" ? EVE : named ? [{ key: asked, day: 0 }] : looksOn(now);
     const id = looks.map((k) => k.key + k.day).join() + lightLook() + calm();
     if (worn && worn.id === id) return worn;
     const midnight = worn && isEve(worn.looks) && looks.length && looks[0].key === "newyear" && looks[0].day === 0 && now - new Date(now.getFullYear(), 0, 1) < 60000;
-    const again = worn && looks.length && worn.looks[0].key === looks[0].key && worn.looks[0].day === looks[0].day;   // only dark for light
     takeOff();
     if (!looks.length) return null;
     const lead = LOOKS[looks[0].key], tile = stringTile(lead), nodes = [], date = named && asked !== "eve" ? ownDay(asked) : now;
@@ -387,20 +409,31 @@
     if (lead.lie) add("hol-lie", "", { backgroundImage: `url("${lieTile(lead)}")` });
     const home = document.getElementById("brand-home"), mark = document.getElementById("brand-logo"), [a, c, x, y, s, r] = lead.crown;
     if (home && mark) {                                // the places are for a mark of 44 pixels, a phone's
-      const k = (mark.offsetWidth || 44) / 44, hat = el("hol-crown", svg(ART[a](...c), s * k, s * k, "0 0 24 24"), "span");
+      const k = (mark.offsetWidth || 44) / 44, hat = el("hol-crown", svg(drawn(a, c), s * k, s * k, "0 0 24 24"), "span");
       hat.setAttribute("aria-hidden", "true");
       hat.style.cssText = `left:${mark.offsetLeft + x * k}px;top:${mark.offsetTop + y * k}px;transform:rotate(${r}deg)`;
       home.appendChild(hat); nodes.push(hat);
     }
-    worn = { id, looks, nodes, sky: calm() ? null : sky(looks), clock: 0, hello: 0, last: 0,
+    let falls = null;
+    if (!calm()) try { falls = sky(looks); } catch (e) { /* no canvas or no worker to be had: the rest of the look stays */ }
+    worn = { id, looks, nodes, sky: falls, clock: 0, hello: 0, last: 0,
       lights: lead.glow ? setInterval(() => { if (!document.hidden && window.scrollY <= FOLD_AT) line.classList.add("tw"); }, 15000) : 0 };
     place();
-    const eve = isEve(looks), day = `${looks[0].key}${looks[0].day}:${now.toDateString()}`, shelf = eve ? sessionStorage : localStorage;
-    let seen = ""; try { seen = shelf.getItem(SEEN) || ""; } catch (e) { /* no storage: at every visit */ }
-    if (midnight) { sign(signHTML(looks, now), 10000); if (worn.sky) worn.sky.midnight(); }
-    else if (!again && (named || seen !== day) && !wall()) worn.hello = setTimeout(() => sign(signHTML(looks, named ? date : new Date()), eve ? 9000 : 6500), 900);
-    if (!wall()) try { shelf.setItem(SEEN, day); } catch (e) { /* the same */ }
-    if (eve) { worn.clock = setInterval(asked ? () => { const b = document.querySelector(".hol-sign .hol-clock b"); if (b) b.textContent = left(new Date()); } : countdown, 1000); if (!asked) countdown(); }
+    const eve = isEve(looks), day = `${looks[0].key}${looks[0].day}:${now.toDateString()}`, shelf = () => (eve ? sessionStorage : localStorage);
+    let seen = ""; try { seen = shelf().getItem(SEEN) || ""; } catch (e) { /* no storage: at every visit */ }
+    const greet = () => {                              // the day's sign, once, and only when it can be read
+      if (eve && !asked && secs(new Date()) <= 60) return;                     // the last minute has its own (countdown)
+      if (unread()) { worn.hello = setTimeout(greet, 500); return; }
+      if (midnight && worn.sky) worn.sky.midnight();
+      sign(signHTML(looks, named ? date : new Date()), midnight ? 10000 : eve ? 9000 : 6500);
+      read = day; try { shelf().setItem(SEEN, day); } catch (e) { /* the same */ }
+    };
+    if (midnight) greet(); else if (read !== day && (named || seen !== day)) worn.hello = setTimeout(greet, 900);
+    if (eve) {                                         // as the second turns: a beat of its own skipped one now and then, and was up to a second late for midnight
+      const mine = worn, count = asked ? () => { const b = document.querySelector(".hol-sign .hol-clock b"); if (b) b.textContent = left(new Date()); } : countdown;
+      const beat = () => { count(); if (worn === mine) mine.clock = setTimeout(beat, 1015 - Date.now() % 1000); };
+      beat();
+    }
     return worn;
   }
   const FOLD_AT = 90;                                  // pixels read down: the string folds away, back at the top it hangs again
@@ -408,6 +441,8 @@
   if (!document.body) return;                          // read by a test
   const asked = (/[?&]look=([a-z0-9]+)/.exec(location.search) || [])[1];
   wear(asked);
+  // The sheet and this file are fetched side by side: where the sheet is the later one, once it is in (loadRoom answers then).
+  if (!dressed() && typeof loadRoom === "function") loadRoom("js/holidays.js", "css/holidays.css").then(() => wear(asked));
   const eyes = window.ResizeObserver && new ResizeObserver(place);
   for (const n of [document.querySelector(".topbar"), document.getElementById("tabbar")]) if (eyes && n) eyes.observe(n);
   window.addEventListener("resize", place, { passive: true });
