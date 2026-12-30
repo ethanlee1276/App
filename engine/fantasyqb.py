@@ -29,15 +29,47 @@ USUAL = {"pass_yds": 209.3, "pass_td": 1.10, "pass_int": 0.92, "rush_yds": 14.5,
 RULED = {"OUT", "IR", "DOUBTFUL", "SUSPENDED", "SUS", "PUP", "NFI", "INACTIVE", "RESERVE"}
 
 
-def order(rows, week: int) -> dict:
-    """``{team: [quarterbacks, first to last]}`` off the depth charts."""
+def order(rows, week: int, pos: tuple = ("QB",)) -> dict:
+    """``{team: [quarterbacks, first to last]}`` off the depth charts, or the men at another position (`KICKS`)."""
     from .sources.depthcharts import team_charts
     out: dict = {}
     for team, chart in ((team_charts(rows, week) if rows else {}).get("teams") or {}).items():
         for line in chart:
-            if line.get("position") == "QB":
+            if line.get("position") in pos:
                 out[team] = list(line.get("players") or [])
     return out
+
+
+#: The place kicker's name on the two schemas of the charts.
+KICKS = ("PK", "K")
+
+
+def kick(doc: dict, charts: dict, faces=None) -> list:
+    """One kicker a club, the man first on its depth chart, and the names that changed. The board's kicker is the man
+    with the most kicks this season, so on 29 December 2026 four clubs of 32 were wrong: Harrison Butker for Kansas City
+    and Dominic Zvada for the Giants, who no longer kick, and two men each for Washington and Atlanta. The new man takes
+    his club's number: 2015-2026, 455 games by a club's second kicker, 6.7 points a game where the club had scored 6.7."""
+    from .backtest import _norm
+    said = {(v.get("team"), _norm(n)): (v.get("status") or "").upper() for n, v in ((doc or {}).get("listed") or {}).items()}
+    changed, players = [], list((doc or {}).get("players") or [])
+    for team, men in sorted((charts or {}).items()):
+        have = [p for p in players if p.get("position") == "K" and p.get("team") == team]
+        now = next((m for m in men if said.get((team, _norm(m)), "") not in RULED), None)
+        if not have or not now:
+            continue
+        his = next((p for p in have if _same(p["player"], now)), None)
+        if his is None:
+            his = have[0]
+            his.update(player=now, headshot=(faces(now) if faces else "") or "", status="", practice="", injury="",
+                       play=1.0, play_source="", expected=his.get("ppr"),
+                       reasons=[{"key": "kick", "why": "Kicks for the club now: first on its depth chart"}])
+        elif len(have) == 1:
+            continue
+        players = [p for p in players if p is his or p not in have]
+        changed.append((team, his["player"]))
+    if changed:
+        doc["players"] = sorted(players, key=lambda r: (-float(r.get("expected") or 0), r["player"]))
+    return changed
 
 
 def spelled(conn, season: int, name: str) -> str:

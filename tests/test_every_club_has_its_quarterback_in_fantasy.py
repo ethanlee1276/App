@@ -116,10 +116,35 @@ def test_the_chart_is_read_in_its_own_order():
     assert Q.order(None, 17) == {}
 
 
+def _kicker(name, team, ppr, **more):
+    return {"player": name, "team": team, "position": "K", "ppr": ppr, "expected": ppr, "play": 1.0, "status": "", **more}
+
+
+def test_one_kicker_a_club_the_man_who_kicks_now():
+    """29 December 2026: Kansas City's Harrison Butker and two men each for Washington and Atlanta, off the season's kicks."""
+    doc = _doc([_kicker("Drew Stevens", "WAS", 7.6), _kicker("Riley Patterson", "WAS", 6.5), _kicker("Jake Bates", "DET", 7.3),
+                _kicker("Harrison Butker", "KC", 6.4, play=0.5, expected=3.2, status="Questionable")],
+               listed={"Out Man": {"team": "DET", "status": "Out"}}, teams=("WAS", "KC", "DET"))
+    charts = {"WAS": ["Riley Patterson", "Drew Stevens"], "KC": ["Justin Tucker", "Harrison Butker"],
+              "DET": ["Out Man", "Jake Bates"], "SEA": ["Nobody Here"]}
+    assert Q.kick(doc, charts, lambda n: "photo of " + n) == [("KC", "Justin Tucker"), ("WAS", "Riley Patterson")]
+    got = {p["team"]: p for p in doc["players"]}
+    assert len(doc["players"]) == 3 and [got[t]["player"] for t in ("WAS", "KC", "DET")] == \
+        ["Riley Patterson", "Justin Tucker", "Jake Bates"], doc["players"]
+    assert (got["KC"]["expected"], got["KC"]["play"], got["KC"]["status"]) == (6.4, 1.0, ""), "the hurt man's listing is not his"
+    assert got["KC"]["headshot"] == "photo of Justin Tucker" and got["WAS"]["ppr"] == 6.5
+    before = [dict(p) for p in doc["players"]]
+    assert Q.kick(doc, charts) == [] and doc["players"] == before, "right already: left alone"
+    rows = [{"dt": "2026-12-28T07:01:06Z", "team": "KC", "player_name": n, "pos_abb": "PK", "pos_rank": k}
+            for n, k in (("Harrison Butker", "2"), ("Justin Tucker", "1"))]
+    assert Q.order(rows, 17, Q.KICKS) == {"KC": ["Justin Tucker", "Harrison Butker"]} and Q.order(rows, 17) == {}
+
+
 def test_the_build_adds_them_before_the_week_is_published_and_no_pick_reads_them():
     hook = BUILD[BUILD.index("from engine import fantasyweek as _fw"):BUILD.index('_mem("fantasy week"')]
     assert hook.index("_fw.from_board(") < hook.index("_fqb.add(_fw_doc") < hook.index("_fw.publish("), "in that order"
     assert "scan_depth_rows, args.week), qb_changes" in hook
+    assert "_fqb.kick(_fw_doc, _fqb.order(scan_depth_rows, args.week, _fqb.KICKS)" in hook
     engine = os.path.join(ROOT, "engine")
     for folder, _dirs, files in os.walk(engine):
         for f in files:

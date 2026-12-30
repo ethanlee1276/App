@@ -1458,6 +1458,8 @@ def main() -> None:
                                    lambda n: _fqb.starts(_fqb_conn, args.season, n), _fqb_photo):
                     print(f"  Fantasy quarterback added: {_q['player']} ({_q['team']}), {_q['ppr']} points, "
                           f"{_q['play']:.0%} to play, from {_q['stand_in']} start(s)")
+                for _t, _n in _fqb.kick(_fw_doc, _fqb.order(scan_depth_rows, args.week, _fqb.KICKS), _fqb_photo):
+                    print(f"  Fantasy kicker: {_n} kicks for {_t} now")
             finally:
                 _fqb_conn.close()
         except Exception as _fqexc:                        # noqa: BLE001
