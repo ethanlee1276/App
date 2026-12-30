@@ -31,6 +31,13 @@
 #                  graded CLV against), the odds budget, the feed state and
 #                  the daily chain heads (engine/ledger.record_heads), as
 #                  dated tarballs beside the databases.
+#   shadow.db, data/models, data/push, data/unsub.key, data/built/report_archive, data/ufc_dossiers.json —
+#                  BACKED UP since 30 December 2026, when a restore was tried on a
+#                  made-up data folder and these did not come back: the forward
+#                  tests' own book, every fit the numbers rest on, the key every
+#                  phone's alerts are tied to, the key behind the unsubscribe link
+#                  in every email already sent, the finished reports, and the
+#                  fighters' notes, part of them typed by hand.
 #   web/data/    — skipped. Rebuilds from the pipeline.
 #
 # THE BACKUP API RATHER THAN `cp`. Copying a live SQLite file gets you a
@@ -53,14 +60,16 @@ KEEP="${QB_BACKUP_KEEP:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DBS=("data/accounts.db" "data/ledger.db" "data/zeno.db")
 # The small stores nothing else keeps; not at every deploy, like history.
-FEW=("crowd" "memeledger" "kalshi_trades" "analytics")
+FEW=("crowd" "memeledger" "kalshi_trades" "analytics" "shadow")
 if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then
   DBS+=("data/witness.db"); for _n in "${FEW[@]}"; do DBS+=("data/${_n}.db"); done; unset _n
 fi
 # Last: it takes minutes, and a run cut short has the rest by then.
 if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then DBS+=("data/history.db"); fi
 FILES=("data/cache/line_history.jsonl" "data/cache/odds_budget.json"
-       "data/forecast_heads.jsonl" "data/feedstate")
+       "data/forecast_heads.jsonl" "data/feedstate" "data/push" "data/unsub.key"
+       "data/ufc_dossiers.json")
+if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then FILES+=("data/models" "data/built/report_archive"); fi
 
 # /etc/qellys/env IS WHERE THIS IS CONFIGURED, and until 2026-08-22 this
 # script was the one thing that never read it. `setenv.sh` writes there,
@@ -592,6 +601,10 @@ for f in "${FILES[@]}"; do
   [[ -e "$ROOT/$f" ]] || continue
   tag="$(basename "$f" | tr '.' '_')"
   out="$DEST/${tag}-${STAMP}.tar.gz"
+  size_mb=$(du -sm "$ROOT/$f" | cut -f1); free_mb=$(df -Pm "$DEST" | awk 'NR==2 {print $4}')
+  if [[ "${size_mb:-0}" -ge "$MEASURE_MB" && "${free_mb:-0}" -lt $(( size_mb * 2 )) ]]; then
+    missed "$f" "it is ${size_mb} MB and ${free_mb} MB is free"; continue
+  fi
   # tar's 1 is "it changed as we read it": the app adds to these all night, and what was read up to then is whole.
   rc=0; tar -czf "$out.partial" -C "$ROOT" "$f" || rc=$?
   if [[ "$rc" -gt 1 ]] || { [[ "$rc" -eq 1 ]] && ! tar -tzf "$out.partial" >/dev/null 2>&1; }; then
