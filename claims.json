@@ -346,6 +346,7 @@
     "tests/test_llm_numbers_come_from_the_data.py",
     "tests/test_player_spots.py",
     "tests/test_restwatch.py",
+    "tests/test_stakes_follow_the_record.py",
     "tests/test_the_cfp_bracket.py",
     "tests/test_the_futures_page_and_the_race_agree.py",
     "tests/test_the_nba_and_nhl_playoff_races.py",
@@ -355,6 +356,7 @@
     "tests/test_the_playoff_race_is_drawn_as_a_bracket.py",
     "tests/test_the_race_pages.py",
     "tests/test_what_clinches_this_week.py",
+    "web/css/ask.css",
     "web/css/race.css",
     "web/js/race.js"
   ],
