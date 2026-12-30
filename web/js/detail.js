@@ -3543,9 +3543,14 @@ function pbpBigSaid(d, last) {
   if (PBP_FOOTBALL.has(league)) said = last.event ? footballLine(last, d, true) : "";
   else {
     const w = liveWords(league, ice ? { ...d, rink_plays: ice } : d);
-    const p = w.say && w.plays.filter((x) => x && x.event && !/substitution/i.test(x.event)).pop();
-    const got = p && w.say(p);
-    said = got ? (got.moment ? escapeHtml(got.moment) : got.html || "") : "";
+    const rows = w.say ? w.plays.filter((x) => x && x.event && !/substitution/i.test(x.event)) : [];
+    // In a break the line over it says so ("Halftime"): this is then the last play itself, not "End of the 2nd quarter".
+    for (let i = rows.length - 1, got; i >= 0; i--) {
+      got = w.say(rows[i]);
+      if (got && got.moment && (d.live || {}).hold) continue;
+      said = got ? (got.moment ? escapeHtml(got.moment) : got.html || "") : "";
+      break;
+    }
   }
   return said || escapeHtml(String(last.desc || last.event || last.text || "").slice(0, 160));
 }
@@ -3562,11 +3567,19 @@ function pbpBigHTML() {
     <button type="button" class="pbp-big-x" data-big="off" aria-label="Close the second screen">${icon("cross", 18)}</button>
     <div class="pbp-big-score">${side(d.away_abbr || d.away, scoreShown(lv) ? lv.away_score : null)}${
       side(d.home_abbr || d.home, scoreShown(lv) ? lv.home_score : null)}</div>
-    <p class="pbp-big-clock">${escapeHtml([lv.period, lv.clock].filter(Boolean).join(" · ") || (lv.state === "final" ? "Final" : ""))}</p>
+    <p class="pbp-big-clock">${escapeHtml((lv.state === "live" && lv.hold) || [lv.period, lv.clock].filter(Boolean).join(" · ") || (lv.state === "final" ? "Final" : ""))}</p>
     ${said ? `<p class="pbp-big-last">${said}</p>` : ""}
     ${wp != null && lv.state !== "final" ? `<p class="pbp-big-wp">${escapeHtml((wp >= 50 ? d.home_abbr || d.home : d.away_abbr || d.away) || "")} ${Math.abs(wp - 50) >= 49.5 ? "&gt;99" : Math.round(wp >= 50 ? wp : 100 - wp)}% to win</p>` : ""}
     ${legs.length ? `<ul class="pbp-big-legs">${legs.map(pbpLegLine).join("")}</ul>` : ""}
     ${tvDelay() ? `<p class="pbp-big-note">${tvDelay()}s behind, with your TV</p>` : ""}</div>`;
+}
+/* ONE CLOCK ON A HOCKEY GAME'S PAGE (30 December 2026). Its file carries the league's own clock beside the scoreboard's, 12 and 6 seconds
+   apart in two files of that night: the score showed the one, the arena's boards and the second screen the other. In a break the
+   scoreboard says so itself and there is no clock to show (the league's then counts down to the next period). */
+function pbpOneClock(d) {
+  const lv = (d || {}).live || {}, c = ((d || {}).rink || {}).clock || {}, period = ["", "P1", "P2", "P3", "OT"][Number(c.period) || 0];
+  if (lv.state !== "live" || lv.hold || c.intermission || !period || !c.left) return d;
+  return { ...d, live: { ...lv, period, clock: String(c.left).replace(/^0(\d:)/, "$1") } };
 }
 async function pbpBigLock(on) {
   try {
@@ -5927,6 +5940,7 @@ async function renderPbpPage(tick) {
   raw = tvHeld.raw;
   d = tvHeld.d;
   PBP_BIG.d = null;
+  d = pbpOneClock(d);
   if (tvHeld.held && d) {
     strip = (strip || []).map((g) => (String(g.event_id || g.game_pk) === String(event)
       ? { ...g, live: { ...(g.live || {}), ...(d.live || {}) } } : g));

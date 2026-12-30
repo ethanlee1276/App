@@ -144,13 +144,16 @@ def test_the_last_play_is_said_as_the_list_under_it_says_it():
     nba = {"home": "ATL", "away": "CHI", "players": [{"player": "Josh Giddey", "team": "CHI"}]}
     board = {"team": "CHI", "player": "Josh Giddey", "event": "Defensive Rebound", "period": 3, "clock": "11:12"}
     sub, tv = {"team": "CHI", "player": "Josh Giddey", "event": "Substitution", "period": 3}, {"team": "", "player": "", "event": "TV Timeout", "period": 3}
+    end = {"team": "", "player": "", "event": "End Period", "period": 2}
     nhl = {"home": "CBJ", "away": "MTL", "plays": [{"team": "CBJ", "player": "Noah Dobson", "event": "Blocked", "period": 2}],
            "rink": {"events": [{"id": 1, "kind": "sog", "team": "CBJ", "player": "Sean Monahan", "player2": "Jakub Dobes", "shot": "wrist",
                                 "sc": "1551", "period": 2, "clock": "11:22"}]}}
     cfb = {"home": "OKST", "away": "CLEM", "plays": [{"kind": "football", "team": "OKST", "event": "Pass Incompletion", "down": 2, "distance": 2, "period": 2,
                                                       "clock": "1:49", "yards": 0, "players": ["Broderick Vehrs", "Oscar Hammond"], "dir": "sl"}]}
     asks = [["nba", {**nba, "plays": [board]}], ["nba", {**nba, "plays": [board, sub]}], ["nba", {**nba, "plays": [board, tv]}], ["nhl", nhl], ["cfb", cfb],
-            ["nba", {**nba, "plays": []}], ["ufc", {"plays": [{"event": "Knock <down>"}]}]]
+            ["nba", {**nba, "plays": []}], ["ufc", {"plays": [{"event": "Knock <down>"}]}],
+            ["nba", {**nba, "plays": [board, end], "live": {"state": "live", "period": "Q2", "clock": "", "hold": "Halftime"}}],
+            ["nba", {**nba, "plays": [board, end], "live": {"state": "live", "period": "Q2", "clock": "0.0"}}]]
     got = _node("""globalThis.window = globalThis; const state = { pbp: {} };
       const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), teamNameIn = () => "";
       """ + "\n".join(decl(n) for n in ("PBP_FOOTBALL", "LIVE_WORDS", "liveWords", "FB_PERIOD", "footballWords", "FB_DIR", "footballLine"))
@@ -163,7 +166,34 @@ def test_the_last_play_is_said_as_the_list_under_it_says_it():
     assert got[3] == "<b>Sean Monahan</b> shoots (wrist), saved by <b>Jakub Dobes</b>", "the league's own events, as on the page: %r" % got[3]
     assert "<b>Broderick Vehrs</b>" in got[4] and "<b>Oscar Hammond</b>" in got[4] and "Pass Incompletion" not in got[4], got[4]
     assert got[5] == "" and got[6] == "Knock &lt;down&gt;", "no play, and a sport with no words of its own: %r" % got[5:]
+    assert got[7] == "<b>Josh Giddey</b> grabs a defensive rebound", "at the half, the last play and not the half again: %r" % got[7]
+    assert got[8] == "End of the 2nd quarter", "with no break called, the moment is what happened last: %r" % got[8]
     assert '<p class="pbp-big-last">${said}</p>' in _fn(DET, "pbpBigHTML")
+
+
+def test_a_hockey_page_has_one_clock_and_a_break_says_its_name():
+    """Montreal at Columbus at 01:23:48Z on 30 December 2026: the score read 8:29, the arena's boards and the second screen 8:35. At the
+    half of Chicago at Atlanta the second screen read "Q2" with no clock."""
+    def nhl(left, n=2, clock="8:35", inter=False, **live):
+        return {"home": "CBJ", "away": "MTL", "live": {"state": "live", "period": "P2", "clock": clock, "home_score": 1, "away_score": 3, **live},
+                "rink": {"clock": {"period": n, "left": left, "intermission": inter}}}
+    docs = [nhl("08:29"), nhl("12:04", 3, "0:00"), nhl("04:50", 4, "0:00"), nhl("00:27", 1, "", True, period="P1", hold="End of 1st Period"),
+            nhl("08:29", state="final", period="Final"), {"home": "ATL", "away": "CHI", "live": {"state": "live", "period": "Q2", "clock": "1:04"}}, None]
+    half = {"home": "ATL", "away": "CHI", "live": {"state": "live", "period": "Q2", "clock": "", "hold": "Halftime", "home_score": 44, "away_score": 50}, "plays": []}
+    got = _node("""const escapeHtml = (s) => String(s), icon = () => "", tvDelay = () => 0, PBP_ACT = { list: [] }, pbpLegLine = () => "";
+      const state = { pbp: { league: "nba" } }, PBP_FOOTBALL = new Set(["nfl"]), liveWords = (sport, g) => ({ plays: g.plays || [], say: null });
+      """ + _fn(APP, "scoreShown") + DET[DET.index("const PBP_BIG = {"):DET.index("async function pbpBigLock(")] + f"""
+      const docs = {json.dumps(docs)}, one = docs.map(pbpOneClock);
+      const big = (d) => {{ PBP_BIG.d = d; return /pbp-big-clock">([^<]*)</.exec(pbpBigHTML())[1]; }};
+      console.log(JSON.stringify({{ clocks: one.map((d) => d && [d.live.period, d.live.clock]), same: one.map((d, i) => d === docs[i]),
+        big: [one[0], one[3], {json.dumps(half)}].map(big) }}));""")
+    if got is None:
+        return
+    assert got["clocks"][:3] == [["P2", "8:29"], ["P3", "12:04"], ["OT", "4:50"]], got["clocks"]
+    assert got["same"] == [False, False, False, True, True, True, True], "a break, a final, another sport and no file are left alone: %r" % got["same"]
+    assert got["big"] == ["P2 · 8:29", "End of 1st Period", "Halftime"], got["big"]
+    page = DET[DET.index("async function renderPbpPage("):]
+    assert page.index("d = tvHeld.d;") < page.index("d = pbpOneClock(d);") < page.index("PBP_BIG.d = d;"), "before the page or the second screen reads it"
 
 
 if __name__ == "__main__":
