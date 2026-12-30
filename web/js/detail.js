@@ -5455,7 +5455,7 @@ function pbpBoardMidHTML(d, league, lv, opts) {
   const hold = lv.state === "live" && liveHoldWord(lv) ? liveHoldWord(lv) : "";
   const [word, ...why] = hold ? hold.split(/\s[\u2014-]\s/) : [""];
   // "Halftime" and "End of 3rd" already say where play stopped.
-  const stopped = (where) => (hold && !/half|end/i.test(word) ? where : "");
+  const stopped = (where) => (hold && !holdPlaced(word) ? where : "");
   const live = hold ? "" : `<span class="pbp-sb-live">${icon("dot", 8)} Live</span>`;
   const sit = (bits) => (bits.filter(Boolean).length
     ? `<span class="pbp-sb-sit">${escapeHtml(bits.filter(Boolean).join(" · "))}</span>` : "");
