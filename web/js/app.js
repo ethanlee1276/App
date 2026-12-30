@@ -11589,10 +11589,11 @@ function renderLikely() {
   // board swaps the page's plain title for its own hero, and choosing that
   // only once the board arrived drew the title and then took it away under
   // the reader: Lighthouse measured the jump at 0.12, past Google's 0.1.
-  // Only the NFL build carries the one board (nfl_build.py); the board
-  // settles it when it lands.
+  // Every league's build carries it now but the WNBA's, and a league out of season has none: guessed for the NFL
+  // alone, the NBA's, hockey's and the colleges' picks came 98px up as they landed. The board settles it when it lands.
   const lv = document.getElementById("view-likely");
-  if (lv) lv.classList.toggle("ob-on", state.data ? oneBoardOn() : state.sport === "nfl");
+  if (lv) lv.classList.toggle("ob-on", state.data ? oneBoardOn() : state.sport !== "wnba"
+    && !document.querySelector(`.sport-btn.off-season[data-sport="${state.sport}"]`));
   // A COLD LANDING ON THIS TAB. `#likely` in the address bar makes the
   // boot block's router switch here before any board has loaded, and
   // the switch renders the view it lands on — with no board that was a
