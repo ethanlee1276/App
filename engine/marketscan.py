@@ -147,7 +147,8 @@ def scan_recommendations(recs: list[dict]) -> dict:
                                      # a leg about to be voided.
                                      "suspect": profit >= ARB_SUSPECT})
                     elif inv - 1.0 <= LOW_HOLD_MAX:
-                        hold = inv - 1.0
+                        # What the books keep of the money bet, the one sum every page calls the hold.
+                        hold = 1.0 - 1.0 / inv
                         low_holds.append({**base,
                                           "hold_pct": round(hold, 4),
                                           # The number that actually matters

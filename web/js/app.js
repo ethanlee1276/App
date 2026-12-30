@@ -22519,7 +22519,7 @@ function whyCalcDevig() {
     return;
   }
   const ps = [amToProb(a), amToProb(b)];
-  const hold = ps[0] + ps[1] - 1;
+  const sum = ps[0] + ps[1], hold = 1 - 1 / sum;   // what the book keeps of the money bet, as Tools works it out
   const methods = [
     ["Multiplicative", devigMult(ps), "divide out the vig equally — quick, slightly kind to longshots"],
     ["Power", devigPower(ps), "loads more vig onto the favorite — closer to how props are priced"],
@@ -22537,7 +22537,7 @@ function whyCalcDevig() {
     : "prop-level juice — you need a real edge just to break even";
   out.innerHTML = `
     <p style="margin:8px 0 4px">Book implied: <strong>${(ps[0] * 100).toFixed(1)}%</strong> + <strong>${(ps[1] * 100).toFixed(1)}%</strong>
-      = ${( (hold + 1) * 100).toFixed(1)}% → hold <strong style="color:${hold > 0.05 ? "var(--bad)" : hold > 0.02 ? "var(--warn)" : "var(--good)"}">${(hold * 100).toFixed(2)}%</strong>
+      = ${(sum * 100).toFixed(1)}% → hold <strong style="color:${hold > 0.05 ? "var(--bad)" : hold > 0.02 ? "var(--warn)" : "var(--good)"}">${(hold * 100).toFixed(2)}%</strong>
       <span style="color:var(--text-mute)">— ${bench}.</span></p>
     <div style="overflow-x:auto;overflow-y:hidden"><table style="width:100%;border-collapse:collapse;font-size:.92em">
       <tr style="color:var(--text-mute);text-align:right">
@@ -22778,7 +22778,7 @@ async function renderWhy() {
     <div class="card" style="padding:16px;margin-bottom:14px">
       <h3 style="margin:0 0 4px">Remove the vig — three ways</h3>
       <p style="color:var(--text-mute);font-size:.85em;margin:0 0 10px">A −110/−110 line isn’t 50/50 — it’s 52.4% + 52.4% = 104.8%.
-        The extra 4.8% is the book’s hold. Enter both sides of any market:</p>
+        The extra is the book’s cut: it keeps 4.5% of the money, its hold. Enter both sides of any market:</p>
       <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
         <label>Side A <input id="dv-a" type="number" value="-115" step="5" class="calc-in"></label>
         <label>Side B <input id="dv-b" type="number" value="-105" step="5" class="calc-in"></label>

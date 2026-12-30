@@ -320,7 +320,7 @@ def test_odds_arithmetic_is_done_not_guessed():
     p = _run("odds_calc", odds=["-110", "-110", "-110"])
     assert p["parlay"]["odds"] == "+596" and p["parlay"]["payout"] == 695.79
     two = _run("odds_calc", odds=["-110", "-110"])
-    assert two["as_two_sides_of_one_market"] == {"hold": 0.0476, "fair_chances": [0.5, 0.5]}
+    assert two["as_two_sides_of_one_market"] == {"hold": 0.0455, "fair_chances": [0.5, 0.5]}
     assert "as_two_sides_of_one_market" not in _run("odds_calc", odds=["-110", "+150"]), \
         "prices that cannot be one market's two sides get no hold"
     assert _run("odds_calc", odds=["50"])["error"].startswith("50 is not American odds")
