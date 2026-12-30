@@ -206,6 +206,31 @@ def keep_copy(path: Path, text: str) -> bool:
         return False
 
 
+def not_the_file(text: str, cache_name: str, path: Path | None = None) -> str:
+    """Why an answer is not the file that was asked for, in words, or "" when it may be.
+
+    AN EMPTY PAGE IS NOT AN EMPTY TABLE (30 December 2026, made to happen with a stand-in feed). A host that is having
+    a bad minute answers 200 with nothing, with its own web page, or with half of the file, and that was kept over the
+    last good copy for the copy's whole time, twelve hours for nflverse's tables: an NFL injury report with nobody on
+    it holds nobody, and an empty roster has no club for anyone. Only what can't be right is turned away: nothing at
+    all; a web page where JSON or a table was asked for; JSON that never closes; a table with its header alone where
+    the copy has rows (a season's file gains rows, it never loses them all)."""
+    head = text[:400].lstrip("\ufeff \t\r\n").lower()
+    if not head:
+        return "an empty page"
+    if not cache_name.endswith((".json", ".csv")):
+        return ""
+    if head.startswith(("<!doctype html", "<html")):
+        return "a web page"
+    if cache_name.endswith(".json"):
+        return "half a page" if head[0] in "{[" and text.rstrip()[-1:] not in ("}", "]") else ""
+    if "\n" not in text.strip() and path is not None and path.exists():
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            if fh.readline().strip() and fh.readline().strip():
+                return "a table without a single row"
+    return ""
+
+
 def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
                timeout: int = 45, user_agent=USER_AGENT,
                headers: dict | None = None) -> str:
@@ -235,6 +260,9 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
         if url.endswith(".gz") or raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         text = raw.decode("utf-8", errors="replace")
+        odd = not_the_file(text, cache_name, path)
+        if odd:
+            raise ValueError(f"answered with {odd}, {len(raw)} byte(s)")      # the last copy, as for no answer
         STALE_SERVED.pop(cache_name, None)
         keep_copy(path, text)        # the fresh download is this caller's even when the disk would not take it
         return text
