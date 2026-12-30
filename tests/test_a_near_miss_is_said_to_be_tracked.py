@@ -1,9 +1,10 @@
 """What did not clear the Edge bar is said the way it is kept (30 December 2026).
 
-The Record said "the Edge Board is a watchlist, not tracked bets", under a page whose Edge board IS the picks we stake:
-the name had moved from an old list of every priced row to the picks. And that list, "Every market, the best we have",
-said "No stake, no journal", while since 30 November each build journals the best of what just missed on paper
-(ledger.log_prop_near_misses, a flat 0.1 unit in the looser-gates book, never in the headline).
+The Edge page has the picks we stake, then two lists of what fell short of the bar: "Every market, the best we have" and
+the Edge Board, every bet priced better than the book's number. The Record said "the Edge Board is a watchlist, not
+tracked bets", where the rest of the site calls the picks themselves the Edge board; and the first list said "No stake,
+no journal". Since 30 November each build journals the best of what just missed, on paper (ledger.log_prop_near_misses,
+a flat 0.1 unit in the looser-gates book, never in the headline), so neither was true.
 
 CONTROL: on the pages before it the first two tests fail."""
 import os
@@ -27,7 +28,7 @@ def test_the_record_does_not_call_the_edge_board_a_watchlist():
     at = REC.index('recDisclosure("What counts as a tracked bet"')
     said = REC[at:at + 1200]
     assert "watchlist" not in said, said[:900]
-    assert "so are the near misses the Edge page lists under “Every market, the best we have”" in said
+    assert "so are the near misses the Edge page lists below its picks." in said
 
 
 def test_the_list_itself_claims_no_empty_journal():

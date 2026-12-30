@@ -5000,8 +5000,8 @@ function renderAbout() {
       cannot place a bet here and no money changes hands on this site. The
       model estimates its own probability for each outcome and compares it to
       the live prices at ten books. When our number and the book’s number
-      disagree by enough to survive our own margin for error, the pick goes on
-      the Edge board with its reasons. When none does, that board says
+      disagree by enough to survive our own margin for error, the Edge page
+      posts the pick with its reasons. When none does, it says
       <em>"no qualifying plays"</em>, and it is
       the system working rather than failing. Most Likely is another list: the
       picks likeliest to hit, whether or not the price is good.</p>
@@ -5128,7 +5128,7 @@ function renderAbout() {
         <strong>Why&nbsp;us</strong> page opens the math itself, with
         calculators to check our work by hand.</p>`)}
       ${card("Built to say no", `<p>A tout must sell picks every night. This
-        site passes with reasons, and its Edge board prints "no qualifying
+        site passes with reasons, and its Edge page prints "no qualifying
         plays" when the numbers do not clear — which is exactly the night a
         subscription tout invents a lock.</p>`)}
     </div>
@@ -5160,7 +5160,8 @@ function renderAbout() {
         stopped noticing it can be wrong.</p>
         <p>Whatever survives that gets graded 0–100, and its price sets the
         stake: about 1 unit at −110, less at longer prices. Anything under the bar is
-        left off the Edge board, not shown there as a weaker suggestion.</p>`)}
+        not a pick: the Edge page lists it below the picks, says it fell short,
+        and puts no stake on it.</p>`)}
 
       ${card("We show our losses", `
         <p>Every play the model publishes is recorded at the price and time it

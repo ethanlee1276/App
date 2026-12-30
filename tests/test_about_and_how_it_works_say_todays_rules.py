@@ -60,9 +60,13 @@ def test_the_record_starts_where_the_page_says():
     assert ledger.RECORD_EPOCH == "2026-08-06" and "every pick since August 6, 2026" in ABOUT and "ever made" not in ABOUT
 
 
-def test_the_edge_board_is_the_one_that_passes_and_the_tools_have_a_builder():
+def test_the_edge_page_is_the_one_that_passes_and_the_tools_have_a_builder():
     assert "shows you nothing" not in ABOUT and "caps its slates" not in ABOUT and "how many picks can exist" not in HOW
     assert "Most Likely is another list" in ABOUT
+    # The Edge page does list what fell short, below the picks (index.html's Edge Board, app.js's best-we-have box).
+    assert "It is not shown" not in ABOUT and "the Edge page lists it below the picks, says it fell short" in ABOUT
+    app = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "that did NOT clear the bar" in app and "No qualifying plays at current numbers." in app
     assert "Parlay builder" in (ROOT / "web" / "js" / "extras.js").read_text(encoding="utf-8")
     assert "not a parlay builder" not in ABOUT
 

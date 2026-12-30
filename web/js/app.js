@@ -29396,7 +29396,7 @@ async function renderSweatZone() {
     ${parlays.map(ticket).join("")}
     ${likelyPicks.length ? `
     <div class="section-title">The sweat — Most Likely
-      <span class="sub">— the likelihood board’s rows with the same live number, tracked
+      <span class="sub">— the Most Likely picks with the same live number, tracked
       separately: flat stake, no dollar exposure, its own book on the Record page.</span></div>
     <div class="card sw-list">${likelyPicks.map(row).join("")}</div>` : ""}`;
 }
