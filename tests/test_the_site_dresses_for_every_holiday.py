@@ -324,7 +324,7 @@ def _in_browser(fn):
         with sync_playwright() as pw:
             b = pw.chromium.launch()
 
-            def visit(when, first=False, wall=False, held=None, extra="", at="?sport=nba#likely", **more):
+            def visit(when, first=False, wall=False, held=None, sheet=None, extra="", at="?sport=nba#likely", **more):
                 shape = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "timezone_id": "America/New_York"}
                 cx = b.new_context(service_workers="block", **{**shape, **more})
                 cx.add_init_script(_clock(when) + ";" + extra)
@@ -339,6 +339,8 @@ def _in_browser(fn):
                 bill = json.dumps({"paywall": wall, "account_wall": wall, "entitled": not wall})
                 page.route("**/api/**", lambda r: r.fulfill(status=404, body="{}") if "billing/status" not in r.request.url
                            else held.append(r) if held is not None else r.fulfill(status=200, content_type="application/json", body=bill))
+                if sheet is not None:                                          # the look's sheet: held back by the test
+                    page.route("**/css/holidays.css", lambda r: sheet.append(r))
                 page.goto(home + at)
                 return page
 
@@ -466,6 +468,27 @@ def test_a_browser_that_refuses_storage_or_a_worker_still_has_the_rest_of_the_lo
             page.evaluate("__go('2027-01-02T09:00:00')")
             _until(page, "!document.querySelector('[class^=hol-]')", 4000)
             page.context.close()
+
+    _in_browser(day)
+
+
+def test_nothing_is_hung_before_the_looks_sheet_is_in_and_nothing_at_all_without_it():
+    """The script and its sheet come side by side. Before the sheet (or without it) the canvas stood at the foot of the
+    page as a box of its own, 844 pixels tall, and the hat pushed the brand along the top bar."""
+    def day(visit):
+        sheet = []
+        page = visit("2026-12-30T12:00:00", sheet=sheet)
+        _until(page, "!!window.QBHoliday")
+        page.wait_for_timeout(700)
+        assert sheet and page.evaluate("document.querySelectorAll('[class^=hol-], canvas.hol-sky').length") == 0, "hung without its sheet"
+        sheet.pop().fulfill(status=200, content_type="text/css", body=CSS)
+        _until(page, "getComputedStyle(document.querySelector('canvas.hol-sky') || document.body).position === 'fixed'", 3000)
+        page.context.close()
+        page = visit("2026-12-30T12:00:00", sheet=sheet)
+        _until(page, "!!window.QBHoliday")
+        sheet.pop().fulfill(status=404, body="gone")
+        page.wait_for_timeout(1500)
+        assert page.evaluate("document.querySelectorAll('[class^=hol-], canvas.hol-sky').length") == 0
 
     _in_browser(day)
 

@@ -316,6 +316,7 @@
      bottom bar stands. With no bar at the foot (a phone on its side, a field being typed in) nothing lies there;
      a computer has its last line. */
   const place = () => {
+    if (!worn) return;
     const bar = document.querySelector(".topbar"), r = bar && bar.getBoundingClientRect();
     root.style.setProperty("--hol-top", `${r && r.height ? Math.max(9, Math.round(r.bottom)) : 9}px`);
     const tabs = document.getElementById("tabbar"), b = tabs && tabs.getBoundingClientRect(), pile = document.querySelector(".hol-lie");
@@ -382,10 +383,12 @@
   /* A look asked for by its name is shown as on its own day, the next one to come (?look=eve: this last evening). */
   const EVE = [{ key: "newyear", day: -1 }];
   const ownDay = (key) => { const d = new Date(); for (let i = 0; i < 400; i++) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 12); if (looksOn(x).some((k) => k.key === key && k.day === 0)) return x; } return d; };
+  // Its sheet is in (css :root names --hol-top). Bare, the canvas is a box as tall as the screen at the foot of the page.
+  const dressed = () => !!getComputedStyle(root).getPropertyValue("--hol-top");
   function wear(asked) {
     // In a tab nobody looks at nothing changes: a year that turned behind another window had spent its sign and its
     // fireworks before anybody came back to it. Looked at again, it is asked again (the last lines of this file).
-    if (!document.body || document.hidden) return worn;
+    if (!document.body || document.hidden || !dressed()) return worn;
     const now = new Date(), named = asked === "eve" || LOOKS[asked];
     const looks = asked === "eve" ? EVE : named ? [{ key: asked, day: 0 }] : looksOn(now);
     const id = looks.map((k) => k.key + k.day).join() + lightLook() + calm();
@@ -430,6 +433,8 @@
   if (!document.body) return;                          // read by a test
   const asked = (/[?&]look=([a-z0-9]+)/.exec(location.search) || [])[1];
   wear(asked);
+  // The sheet and this file are fetched side by side: where the sheet is the later one, once it is in (loadRoom answers then).
+  if (!dressed() && typeof loadRoom === "function") loadRoom("js/holidays.js", "css/holidays.css").then(() => wear(asked));
   const eyes = window.ResizeObserver && new ResizeObserver(place);
   for (const n of [document.querySelector(".topbar"), document.getElementById("tabbar")]) if (eyes && n) eyes.observe(n);
   window.addEventListener("resize", place, { passive: true });
