@@ -51,7 +51,7 @@ def caught(lconn, teams: list, now: float | None = None) -> dict | None:
     hit: set = set()
     for sport, abbr in teams:
         rows = lconn.execute(
-            f"SELECT status FROM bets WHERE {books} AND date >= ? AND LOWER(sport) = ? AND UPPER(team) = ? "
+            f"SELECT status FROM bets WHERE {books} AND {L.day_expr()} >= ? AND LOWER(sport) = ? AND UPPER(team) = ? "
             "AND stake_units > 0", [*bargs, since, sport, abbr]).fetchall()
         for (status,) in rows:
             s = str(status or "")

@@ -79,6 +79,24 @@ def test_the_paywall_counts_last_week_on_their_teams_and_names_none():
     assert "pwCaught(host);" in acct and '<div class="pw-caught" hidden></div>' in acct
 
 
+def test_last_week_is_last_week_for_a_football_team_too():
+    """The NFL files a pick under its week, and "2026-W17" is text from after every day of 2026 and before every day of
+    2027: read as a day, a football team's "last week" was its whole season until New Year, and nothing from 8 January."""
+    c = L.connect(Path(tempfile.mkdtemp()) / "l.db")
+    for week, played, status in (("2026-W03", "2026-09-27", "won"), ("2026-W16", "2026-12-27", "lost"), ("2026-W17", "2027-01-03", "won"),
+                                 ("2026-W17", "2027-01-03", "won"), ("2026-W18", "2027-01-10", "open")):
+        _pick(c, "nfl", "KC", week, status, player=f"P{played}{status}{c.total_changes}")
+        c.execute("UPDATE bets SET game_day=? WHERE id=last_insert_rowid()", (played,))
+    c.commit()
+
+    def told(*ymd):
+        got = SW.caught(c, [("nfl", "KC")], dt.datetime(*ymd, 14, 0, tzinfo=ET).timestamp())
+        return got and (got["w"], got["l"], got["open"])
+    assert told(2027, 1, 9) == (2, 0, 1), "week 17's two, and week 18's still to be played"
+    assert told(2026, 12, 30) == (2, 1, 1), "from 23 December on, not September's too"
+    assert told(2027, 1, 13) is None, "one pick is not a week worth saying"
+
+
 def test_the_brief_says_injuries_the_line_and_how_many_picks():
     from engine import gate
     from engine import kickoffs as KO
