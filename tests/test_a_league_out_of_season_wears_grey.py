@@ -33,6 +33,8 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -164,6 +166,37 @@ def test_the_page_greys_the_named_buttons_and_leaves_them_buttons():
     assert "if (!seasons || !Array.isArray(seasons.over)) return;" in fn, \
         "a heartbeat without the list (an older server) changes nothing"
     assert "markSeasons(hb.seasons);" in _fn("loadHeartbeat")
+
+
+def test_an_empty_board_says_the_season_is_over_also_when_the_heartbeat_comes_after_it():
+    """MLB and the WNBA in December, college from 27 January 2027: an empty board read "Nothing is scheduled ... Check back
+    closer to game time" for months. A first visit draws the board before the file that names the leagues is in."""
+    if not shutil.which("node"):
+        return
+    i = APP.index("const seasonOver = ")
+    prog = """
+      var state = {sport: "mlb", data: {games: [], recommendations: [], generated_from: "live-mlb"}}, over = false, _cycleMs = 0, drawn = 0;
+      const box = {}, LEAGUE_LABEL = {mlb: "MLB"}, escapeHtml = String, icon = () => "", boardIsReal = () => true;
+      const el = (id) => box[id] || (box[id] = {style: {}, dataset: {}, classList: {toggle() {}}, _h: "",
+        get innerHTML() { return this._h; }, set innerHTML(h) { this._h = h; drawn++; }});
+      const document = {getElementById: el, querySelector: (q) => (over && q.includes('.off-season[data-sport="mlb"]') ? {} : null)};
+      const boardFetch = async () => ({ok: true, json: async () => ({cycle_p50_s: 300, seasons: {over: ["mlb"]}})});
+      const markSeasons = (s) => { over = s.over.includes("mlb"); };
+      const say = () => el("empty-slate").innerHTML.replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim();
+      """ + APP[i:APP.index("\n", i)] + "\n" + _fn("renderEmptySlate") + "\n}\nasync " + _fn("loadHeartbeat") + """
+      }
+      (async () => {
+        renderEmptySlate(); const first = say();
+        await loadHeartbeat(); const then = say(), n = drawn;
+        await loadHeartbeat();
+        console.log(JSON.stringify([first, then, n, drawn]));
+      })();"""
+    out = subprocess.run(["node", "-"], input=prog, capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-700:]
+    first, then, n, again = json.loads(out.stdout)
+    assert first.startswith("No games on the board right now"), first
+    assert then.startswith("The MLB season is over") and "game time" not in then, then
+    assert again == n, "nothing changed, nothing redrawn"
 
 
 def test_the_grey_shows_at_both_widths_and_lifts_when_reached_for():
