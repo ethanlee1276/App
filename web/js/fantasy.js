@@ -540,8 +540,8 @@ function ffStripHTML(d) {
   const games = w ? Math.floor(Object.keys(w.teams || {}).length / 2) : 0;
   const byes = (w && w.byes) || [];
   return `<div class="ff-strip">
-    <span class="ff-strip-wk">${w ? escapeHtml(ffWeekWord(w.week)) : `${escapeHtml(String(d.season || ""))} season${
-      ffPhase(d) === "over" ? ", finished" : ""}`}</span>
+    <span class="ff-strip-wk">${w ? escapeHtml(ffWeekWord(w.week)) : `${escapeHtml(String(d.season || ""))} ${
+      ffPhase(d) === "over" ? "fantasy season, finished" : "season"}`}</span>
     ${games ? `<span class="ff-strip-k">${games} game${games === 1 ? "" : "s"}</span>` : ""}
     ${byes.length ? `<span class="ff-strip-k">On a bye: ${byes.map(nflName).map(escapeHtml).join(", ")}</span>` : ""}
   </div>`;

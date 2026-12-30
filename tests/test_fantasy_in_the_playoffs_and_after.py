@@ -126,7 +126,8 @@ def test_the_empty_rooms_say_when_they_fill():
     assert "next season’s schedule in May" in APP and "This fills when the next ones are posted" in FANTASY
     strip = _fns(["ffPhase", "ffStripHTML"], """const _ffWeek = null, ffWeekWord = String;
         console.log(JSON.stringify([18, 9].map((w) => ffStripHTML({ season: 2026, usage_through_week: w }).replace(/<[^>]+>/g, "").trim())));""")
-    assert strip == ["2026 season, finished", "2026 season"], strip
+    # Between two playoff rounds the NFL's season is not finished; the fantasy one is.
+    assert strip == ["2026 fantasy season, finished", "2026 season"], strip
 
 
 if __name__ == "__main__":
