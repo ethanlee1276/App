@@ -152,6 +152,19 @@ def clock(t: _dt.datetime | None) -> str:
 
 # --- the answer ----------------------------------------------------------------------------
 
+def _behind(row: dict) -> str:
+    """The starter a fill-in quarterback waits on (his status: "Backup to Geno Smith"), or "". He is active every
+    week, so it is the starter's name on the inactives list that says whether he plays."""
+    got = str((row or {}).get("status") or "").partition("Backup to ")
+    return got[2].strip() if not got[0] else ""
+
+
+def _may_rest(row: dict) -> bool:
+    """His club may rest him (fantasyweek.REST_SAID). It can dress him and still sit him, so being active settles
+    nothing and there is nothing to wait for."""
+    return bool((row or {}).get("rest")) or "be rested" in str((row or {}).get("status") or "")
+
+
 #: The note for a player who will not play.
 NO_POINTS = "no points this week."
 _SUFFIXES = ("jr", "sr", "ii", "iii", "iv", "v")
@@ -229,8 +242,13 @@ def _known_first(q: dict, others: list) -> bool:
 def _clock_note(q: dict, mq: dict, o: dict, mo: dict, start: str) -> str:
     """A listed player against the one he is weighed with, in the order the
     day decides it. ``start`` is the call."""
-    name, other = q["player"], o["player"]
+    name, other, starter = q["player"], o["player"], _behind(q)
     tag = f"{str(q.get('status') or 'listed').lower()}, {_pct(mq['play'])} to play"
+    if starter:
+        return _behind_note(q, mq, o, mo, start, starter)
+    if _may_rest(q):
+        return (f"{name} {'' if tag.startswith('may ') else 'is '}{tag}. A team can dress a starter and still sit him, so "
+                f"the inactives do not settle it: this is decided on the chance, and on the chance it is {start}.")
     kq, ko = kickoff(q.get("game")), kickoff(o.get("game"))
     p_if = beats(mq, mo, if_both_play=True)
     better_if = (p_if > 0.5) if p_if is not None else mq["if_plays"] > mo["if_plays"]
@@ -251,6 +269,22 @@ def _clock_note(q: dict, mq: dict, o: dict, mo: dict, start: str) -> str:
             f"locks before {name}'s inactives are out (about {told}), so this is decided on the "
             f"chance, and on the chance it is {other}. With a bench player in a game at {clock(kq)} "
             f"or later to swap in for a scratch, {name} is worth the risk.")
+
+
+def _behind_note(q: dict, mq: dict, o: dict, mo: dict, start: str, starter: str) -> str:
+    """The clock for a fill-in quarterback: he plays only if the starter in front of him sits out."""
+    name, other = q["player"], o["player"]
+    kq, ko = kickoff(q.get("game")), kickoff(o.get("game"))
+    p_if = beats(mq, mo, if_both_play=True)
+    said = f"{name} plays only if {starter} sits out, a {_pct(mq['play'])} chance"
+    if not ((p_if > 0.5) if p_if is not None else mq["if_plays"] > mo["if_plays"]):
+        return f"{said}, and even then {other} is the better start."
+    if kq is None or ko is None or kq <= ko:
+        told = "" if kq is None or ko is None else f", at about {clock(kq - _dt.timedelta(minutes=INACTIVES_MINUTES))}"
+        return (f"{said}. The team names its inactives about 90 minutes before kickoff{told}: if {starter} is out, start "
+                f"{name}; if not, {other}.")
+    return (f"{said}, and plays later ({clock(kq)}) than {other} ({clock(ko)}), who locks before that is known: this is "
+            f"decided on the chance, and on the chance it is {start}.")
 
 
 def compare(rows: list, scoring: str = "ppr") -> dict:
@@ -274,7 +308,7 @@ def compare(rows: list, scoring: str = "ppr") -> dict:
     best_if = max(live, key=lambda r: (ms[r["player"]]["if_plays"], -got.index(r)))
     mb = ms[best_if["player"]]
     rest = [r for r in got if r is not best_if]
-    conditional = 0 < mb["play"] < 1 and _known_first(best_if, rest)
+    conditional = 0 < mb["play"] < 1 and not _may_rest(best_if) and _known_first(best_if, rest)
     if conditional:
         got = [best_if] + rest
     lead, ml = got[0], ms[got[0]["player"]]
@@ -332,11 +366,13 @@ def compare(rows: list, scoring: str = "ppr") -> dict:
         p_if = top["p_if_both_play"]
         before = (f"before {second['player']}'s game locks" if len(got) == 2
                   else "before the others' games lock")
-        who = _they(lead)[0]
-        text = (f"Wait on {lead['player']} ({str(lead.get('status') or 'listed').lower()}, {_pct(ml['play'])} "
-                f"to play): the inactives are out about {told}, {before}. Active: start {who}"
+        who, starter = _they(lead)[0], _behind(lead)
+        yes, no = (f"{starter} out", f"{starter} active") if starter else ("Active", "Out")
+        tag = (f"plays only if {starter} sits out, a {_pct(ml['play'])} chance" if starter else
+               f"{str(lead.get('status') or 'listed').lower()}, {_pct(ml['play'])} to play")
+        text = (f"Wait on {lead['player']} ({tag}): the inactives are out about {told}, {before}. {yes}: start {who}"
                 + (f" ({who} outscores {second['player']} {_pct(p_if)} of the time when playing)"
-                   if p_if is not None else "") + f". Out: start {second['player']}.")
+                   if p_if is not None else "") + f". {no}: start {second['player']}.")
     elif top["p"] is None:
         text = f"Start {lead['player']}: {_pts(top['edge'])} more points this week."
     elif coin:

@@ -179,14 +179,14 @@ def test_the_report_says_who_is_in_once():
     assert "clinched" not in T._text(T._report(board)), "the last game's own list says it"
 
 
-def test_fantasy_counts_a_first_man_for_the_part_he_will_play():
+def test_fantasy_counts_a_first_man_by_the_chance_he_is_not_rested():
     rows = [{"player": n, "team": "BUF", "position": p, "market": m, "projection": v} for n, p, m, v in (
         ("Ace Thrower", "QB", "pass_yds", 250), ("Four Man", "WR", "rec_yds", 40))]
     last = _read(-5.0, {"seed": 1})
     was = {r["player"]: r for r in FW.project_players(rows)}
     now = {r["player"]: r for r in FW.project_players(rows, last_game=last)}
     assert was["Ace Thrower"]["expected"] == 10.0 and now["Ace Thrower"]["ppr"] == 10.0
-    assert now["Ace Thrower"]["expected"] < 4.0 and now["Ace Thrower"]["status"] == "May be rested", now["Ace Thrower"]
+    assert now["Ace Thrower"]["expected"] < 4.0 and now["Ace Thrower"]["status"] == "Likely to be rested", now["Ace Thrower"]
     assert now["Four Man"]["expected"] == was["Four Man"]["expected"]
     calm = {r["player"]: r for r in FW.project_players(rows, last_game=_read(-14.5, {"in": True}))}
     assert calm["Ace Thrower"]["expected"] == 10.0 and not calm["Ace Thrower"]["status"], "a club that plays on"
@@ -199,7 +199,7 @@ def test_the_weeks_file_is_built_with_it():
     ace = lambda b: next(p for p in FW.from_board(b)["players"] if p["player"] == "Ace Thrower")        # noqa: E731
     assert not ace(board)["status"]
     got = ace(dict(board, last_game=_read(-5.0, {"seed": 1})))
-    assert got["status"] == "May be rested" and got["expected"] < ace(board)["expected"], got
+    assert got["status"] == "Likely to be rested" and got["expected"] < ace(board)["expected"], got
 
 
 def test_a_receiver_who_is_rested_still_plays_a_part():

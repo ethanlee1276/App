@@ -276,8 +276,8 @@ async function renderFantasy() {
         <div><div class="gs-match">${teamMark(s.away, 22, nflMap(), "nfl")}<b>${escapeHtml(s.away)}</b>
             <span class="gs-at">@</span>
             ${teamMark(s.home, 22, nflMap(), "nfl")}<b>${escapeHtml(s.home)}</b></div>
-          <div class="subtitle">Week ${parseInt(s.week, 10) || escapeHtml(s.week)} · total ${s.total} ·
-            ${escapeHtml(s.favorite)} −${Math.abs(s.spread)} · ${escapeHtml(gsSure(s.confidence))}</div></div>
+          <div class="subtitle">${escapeHtml(ffWeekWord(parseInt(s.week, 10) || s.week))} · total ${s.total} ·
+            ${Number(s.spread) ? `${escapeHtml(s.favorite)} −${Math.abs(s.spread)}` : "no favorite"} · ${escapeHtml(gsSure(s.confidence))}</div></div>
         <span class="chip">${escapeHtml(s.archetype)}</span>
       </div>
       ${[s.home, s.away].filter((t) => coachChanged[t]).map((t) =>
@@ -302,7 +302,7 @@ async function renderFantasy() {
   // the usage table — the thing the page is FOR — sat below camp reports,
   // the waiver pulse, the offseason tracker and the draft kit.
   const _ffLead = `${ff101HTML()}${ffStripHTML(d)}`;
-  const _ffUsage = `    <div class="ls-note">Shares are of TEAM volume: targets for WR/TE/QB, carries for RB.
+  const _ffUsage = `    ${ffPhaseHTML(d, "usage")}<div class="ls-note">Shares are of TEAM volume: targets for WR/TE/QB, carries for RB.
       The delta column is the money — a riser at 42% beats a flat 60%.</div>
     <div class="section-title">Usage movers
       <span class="sub">— season vs 4-week vs last week, biggest role changes first</span></div>
@@ -319,7 +319,7 @@ async function renderFantasy() {
       ${usageRows || `${panelEmpty("No usage rows for this season yet.")}`}
     </div>
 `;
-  const _ffTrade = `    <div class="section-title">Buy low
+  const _ffTrade = `    ${ffPhaseHTML(d, "trade")}<div class="section-title">Buy low
       <span class="sub">— volume-expected points say the production is coming</span></div>
     <p class="ffr-note">Each bar: what the player has scored a game (the fill) against what the chances are worth
       (the mark): expected points (xFP) off every play where the play-by-play is in, the volume where it
@@ -335,8 +335,7 @@ async function renderFantasy() {
   const _ffScripts = `    <div class="section-title">Game scripts
       <span class="sub">— Vegas is the input: implied totals, archetypes, and confidence that
       scales with the spread</span></div>
-    <div class="cards wide">${scriptCards ||
-      `${panelEmpty("No upcoming NFL games with posted spreads and totals in the DB yet — fills when next season’s lines are ingested.")}`}</div>
+    ${ffScriptsHTML(scriptCards, Number((d.locked || {}).scripts) || 0)}
 `;
   const _ffFoot = `    <p style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:14px">Expected points are
       fit from this season’s own data (league value per target and per carry by position) —
@@ -390,7 +389,7 @@ async function renderFantasy() {
      _ffUsage],
     ["waivers", "Waivers & starts",
      "who to pick up and stream",
-     ffThroughHTML(d) + waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
+     ffPhaseHTML(d, "waivers") + ffThroughHTML(d) + waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
      + waiverPulseHTML(d.trending)],
     ["trade", "Trade targets",
      "buy low, sell high",
@@ -523,13 +522,26 @@ function ffLinked() {
    the room on the season's year and counts of usage rows, trade flags and
    game scripts: numbers nobody acts on. The fantasy apps open on the week
    (which one, how many games, who is off) and so does this. */
+/* `held`: how many game scripts the free copy of the file left out (gate.redact's `locked`). A reader without a plan was
+   told there were no games: 16 of them, on 29 December 2026. */
+function ffScriptsHTML(cards, held) {
+  if (!cards && held) {
+    return memberLockHTML(`${held} game script${held === 1 ? " is" : "s are"} for members`,
+      "How each game should go: the points each team is expected to score, how much it throws and how fast it plays.");
+  }
+  return `<div class="cards wide">${cards
+    || panelEmpty("No NFL games with a point spread and a total right now. This fills when the next ones are posted.")}</div>`;
+}
+// A week by its number, a playoff week by its round (QBWeek.weekWord).
+const ffWeekWord = (n) => (typeof QBWeek !== "undefined" && QBWeek.weekWord ? QBWeek.weekWord(n) : `Week ${n == null ? "" : n}`);
 function ffStripHTML(d) {
   const w = _ffWeek && (_ffWeek.players || []).length
     && (typeof QBWeek === "undefined" || QBWeek.current(_ffWeek)) ? _ffWeek : null;
   const games = w ? Math.floor(Object.keys(w.teams || {}).length / 2) : 0;
   const byes = (w && w.byes) || [];
   return `<div class="ff-strip">
-    <span class="ff-strip-wk">${w ? `Week ${escapeHtml(String(w.week || ""))}` : `${escapeHtml(String(d.season || ""))} season`}</span>
+    <span class="ff-strip-wk">${w ? escapeHtml(ffWeekWord(w.week)) : `${escapeHtml(String(d.season || ""))} ${
+      ffPhase(d) === "over" ? "fantasy season, finished" : "season"}`}</span>
     ${games ? `<span class="ff-strip-k">${games} game${games === 1 ? "" : "s"}</span>` : ""}
     ${byes.length ? `<span class="ff-strip-k">On a bye: ${byes.map(nflName).map(escapeHtml).join(", ")}</span>` : ""}
   </div>`;
@@ -694,11 +706,43 @@ function ffGapBar(r, top) {
     <span class="ffr-end">${escapeHtml(String(r.expected_ppg))}</span></span>`;
 }
 
+// He is on the injury report himself: a man to pick up says so (Samaje Perine stood unmarked, 29 December 2026).
+const ffListed = (r) => ((r || {}).status ? `<span class="hd-chip warn">${escapeHtml(r.status)}</span>` : "");
+
 function waiverRowHTML(r) {
   const before = r.delta != null && r.share != null ? r.share - r.delta : null;
-  return ffRow({ player: r.player, team: r.team, position: r.position, headshot: r.headshot,
+  return ffRow({ player: r.player, team: r.team, position: r.position, headshot: r.headshot, chips: ffListed(r),
                  meta: nflName(r.team), why: r.why, bar: ffShareBar(r.share, before),
                  num: pct0Or(r.share), unit: "share", tone: (r.delta || 0) > 0 ? "pos" : "" });
+}
+
+/* WHERE THE FANTASY SEASON STANDS, by the last week played (30 December 2026): "late" once most leagues have closed
+   trades for their playoffs (Weeks 15 to 17), "last" in Week 18, when most leagues have finished, and "over" from then
+   to the next season's first game. The rooms said the same words all year. */
+function ffPhase(d) {
+  const w = Number((d || {}).usage_through_week) || 0;
+  return w >= 18 ? "over" : w === 17 ? "last" : w >= 14 ? "late" : "";
+}
+function ffPhaseHTML(d, room) {
+  const said = {
+    trade: {
+      late: "Most leagues have stopped trading for the season. These lists still say who has scored more or less than his chances were worth.",
+      last: "Most leagues have finished. These lists still say who has scored more or less than his chances were worth.",
+      over: "The fantasy season is over, so there is nobody to trade for. These lists say who scored more or less than his chances were worth this season, which helps if your league keeps players for the next one.",
+    },
+    waivers: {
+      last: "Most leagues finished in Week 17. This is for a league that plays Week 18, when teams with nothing left to play for often rest their best players.",
+      over: "The fantasy season is over, so there is nobody to pick up. These lists are the last weeks\u2019 and start again in September.",
+    },
+    usage: { over: "The fantasy season is over. These are the last shares of the work, and they start again in September." },
+  }[room] || {};
+  const line = said[ffPhase(d)];
+  return line ? `<div class="ls-note ff-phase">${line}</div>` : "";
+}
+
+function ffSeasonOverHTML(d) {
+  return `<div class="card"><p style="margin:0"><b>The fantasy season is over.</b> There is no lineup to set and nobody to
+    pick up until September. How ${d.league ? `<b>${escapeHtml(d.league)}</b>` : "your league"} went is below.</p></div>`;
 }
 
 /* WHICH WEEK THESE PANELS ARE ABOUT (2026-12-15). The usage, waiver and
@@ -711,6 +755,12 @@ function ffThroughHTML(d) {
   /* The week half the clubs have played, and the next week's games already
      in, Thursday's from Friday on (2026-12-16). */
   const ahead = Number((d || {}).usage_games_ahead) || 0;
+  /* The playoffs' own games are every week from 19 on, not "7 Week 19 games" (there are six), and nobody left off
+     these lists "plays again" before September. */
+  if (wk >= 18) {
+    return `<div class="ls-note">Games through Week 18${ahead ? " and the playoffs" : ""}. A player who missed his
+      team’s last game is left off these lists.</div>`;
+  }
   const more = ahead ? `, and ${ahead === 1 ? "one" : escapeHtml(String(ahead))} Week ${
     escapeHtml(String(Number(wk) + 1))} game${ahead === 1 ? "" : "s"}` : "";
   return `<div class="ls-note">Games through Week ${escapeHtml(String(wk))}${more}. A player who missed
@@ -725,16 +775,17 @@ function waiverBoardHTML(w) {
     <div class="card ffr-list">${
       (rows || []).length ? rows.map(waiverRowHTML).join("")
                           : panelEmpty(empty)}</div>`;
-  return sec("Jobs just vacated",
-             "somebody is Out, Doubtful or on IR, and that work has to go "
-             + "somewhere. Ranked by the share the beneficiary ALREADY holds "
-             + "— the player second in line inherits the job, not the biggest name",
+  return sec("A starter is out: who gets the work",
+             `a player with a real share of his team\u2019s carries or targets is out${
+               w.missed ? `, and has missed ${plural(w.missed, "game")} at most` : ""}. The next man in line, the one with the most work first`,
              w.vacancies,
-             "Nobody at a skill position is ruled out right now.")
+             // `missed` comes with a list made from the injury report. Without it nobody was looked up, and "nobody is
+             // out" stood over a week with a starter out (30 December 2026).
+             w.missed ? "No back, receiver or tight end with a real share of the work is newly out."
+               : "Who is out is missing from this update, so nobody is named here.")
     + sec("Roles on the rise",
-          "last week\u2019s target or carry share against the prior four "
-          + "weeks. Volume is far stickier week to week than the yards it "
-          + "produces, which is why this reads share and not fantasy points",
+          "a bigger share of the team\u2019s carries or targets in the last game than in the four before. "
+          + "A share of the work lasts from week to week better than yards do",
           w.rising,
           "No share moved far enough this week to call it a role change.")
     + `<p style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:10px">${
@@ -753,22 +804,24 @@ function waiverBoardHTML(w) {
    Both inputs show on every row so the ranking can be argued with. */
 function streamerHTML(st) {
   const POS = ["RB", "WR", "TE"];
+  const taken = (st || {}).taken;      // how many at each position are left out: most leagues have them (engine/waivers.TAKEN)
   const have = POS.filter((p) => ((st || {})[p] || []).length);
   if (!have.length) return "";
-  const row = (r, p) => ffRow({ player: r.player, team: r.team, position: p, headshot: r.headshot,
+  const row = (r, p) => ffRow({ player: r.player, team: r.team, position: p, headshot: r.headshot, chips: ffListed(r),
                                 meta: `vs ${nflName(r.opponent)}`, why: r.why,
                                 num: r.score == null ? "\u2014" : r.score.toFixed(1), unit: "spot" });
-  return `<div class="section-title minor">Best spots this week
-      <span class="sub">— opportunity times environment, by position</span></div>
+  return `<div class="section-title minor">Good spots this week${taken ? ", stars left out" : ""}
+      <span class="sub">— a real share of the work, on a team expected to score${taken ? `. The top ${taken.RB} backs,
+        ${taken.WR} receivers and ${taken.TE} tight ends by points a game are not listed: most leagues have them` : ""}</span></div>
     <div class="ffr-cols">${have.map((p) => `
-      <div class="card ffr-list"><div class="ffr-group">${ffPos(p)} Best ${p} spots</div>
+      <div class="card ffr-list"><div class="ffr-group">${ffPos(p)} ${
+        { RB: "Running backs", WR: "Receivers", TE: "Tight ends" }[p]}</div>
         ${(st[p] || []).map((r) => row(r, p)).join("")}
       </div>`).join("")}</div>
     <details class="ffr-how"><summary>What the spot score is</summary>
       <p class="rank-help">The score is the player’s share of the work multiplied by the points the
-        market has the offense scoring, tilted by pass rate over
-        expectation — a run-lean offense helps its back and costs its
-        receivers. It is a ranking of SPOTS, not a projection of points.
+        betting market expects his team to score, moved a little by how much the team throws: a team that
+        runs more helps its back and costs its receivers. It is not a projection of points.
         Quarterbacks are absent on purpose: every share here is targets or
         carries, which a quarterback has neither of, and streaming one is
         nearly pure team environment — a call that needs a depth chart we
@@ -956,6 +1009,20 @@ function ffRankDisagreements(rows, limit) {
   return out.slice(0, limit || 12);
 }
 
+/* WHAT THIS ORDER IS FOR (30 December 2026): it is a draft's, a player's worth over a whole season, and it stood under
+   "Rankings" in Week 17 with nothing to say so, twelve men who were out or on injured reserve among its first 150. */
+function ffRanksForHTML(d) {
+  return `<div class="ls-note">${ffPhase(d) === "over"
+    ? "The fantasy season is over. This is a draft order, from how it went."
+    : "This is a draft order: what a player is worth over a whole season. For who to start now, open <b>This week</b>."}</div>`;
+}
+// Ruled out, in the league's own short words, off this week's injury report (fantasy_week.json `listed`).
+function ffOutChip(name) {
+  const s = String((((_ffWeek || {}).listed || {})[name] || {}).status || "").toUpperCase();
+  const word = { OUT: "Out", IR: "IR", DOUBTFUL: "Doubtful", PUP: "Out", NFI: "Out", SUSPENDED: "Suspended" }[s];
+  return word ? ` <span class="hd-chip bad">${word}</span>` : "";
+}
+
 function rankBoardHTML(ranks) {
   if (!ranks) return "";
   return `
@@ -964,6 +1031,7 @@ function rankBoardHTML(ranks) {
         where they argue. Ordered by <b>consensus</b>: the median rank
         across every source that lists the player, so a player two sources love
         outranks one that only ours does.</span></div>
+    ${ffRanksForHTML(_ffData)}
     <div class="card" id="rank-card">
       <p class="pre-note" id="rank-coverage"></p>
       <div id="rank-fight"></div>
@@ -1013,10 +1081,8 @@ function renderRankBoard() {
     cov.innerHTML = FF_RANK_SOURCES.map(([k, label]) =>
       `<span class="chip ${counts[k] ? "" : "ff-dim"}">${escapeHtml(label)}: ${
         counts[k] ? counts[k] : "—"}</span>`).join(" ")
-      + ` <span class="rank-help">A blank cell means that source doesn’t
-          list the player — not that it ranked them last. Every rookie is absent
-          from our board by construction, and scoring that as rank 999
-          would put the whole rookie class at the top of the arguments.</span>`;
+      + ` <span class="rank-help">A dash means that source doesn’t list the player, not that it ranked them
+          last.</span>`;
   }
   const fight = document.getElementById("rank-fight");
   const dis = ffRankDisagreements(rows, 10);
@@ -1070,7 +1136,7 @@ function renderRankBoard() {
       <th>Consensus</th><th>Spread</th></tr></thead><tbody>
       ${rows.slice(0, 200).map((r, i) => `<tr>
         <td class="rank-name" data-dossier="${escapeAttr(r.player)}"><span
-          class="rank-ord">${i + 1}</span>${playerAvatar(r.player, r.team || "", { size: 20, map: nflMap(), headshot: r.headshot })}${escapeHtml(r.player)}</td>
+          class="rank-ord">${i + 1}</span>${playerAvatar(r.player, r.team || "", { size: 20, map: nflMap(), headshot: r.headshot })}${escapeHtml(r.player)}${ffOutChip(r.player)}</td>
         ${shown.map(([k]) => cell(r.ranks[k])).join("")}
         <td class="rank-cons">${r.consensus == null ? "—" : r.consensus}</td>
         ${cell(r.spread)}</tr>`).join("")}
@@ -4946,6 +5012,15 @@ async function renderLeagueDesk(leagueId, userId, platform, hostId) {
      his. */
   _ffDesk = d;
   const W = typeof QBWeek !== "undefined" ? QBWeek : null;
+  /* AFTER WEEK 18 (30 December 2026) there is no lineup to set, nobody to pick up and no trade to send, and the desk
+     went on saying "Your week: what to do now" all winter. How the season went stays. */
+  if (ffPhase(_ffData) === "over") {
+    host.innerHTML = ffSeasonOverHTML(d) + ffStandingsHTML(d) + `<div id="ffs"></div>` + ffTeamsHTML(d);
+    paintMyCalendar(`<p class="rank-help">The fantasy season is over. Your calendar comes back with the NFL’s next
+      schedule.</p>`, true);
+    if (W) W.season(host, leagueId, userId, platform);
+    return;
+  }
   host.innerHTML = (W ? W.live(d) + W.todo(d) : "") + ffH2HHTML(d) + ffLineupHTML(d)
     + ffStartersBoardHTML((d.lineup || {}).starters) + (W ? W.pickups(d) : "")
     + ffScoringGapsHTML(d) + ffTradesHTML(d) + ffStandingsHTML(d) + `<div id="ffs"></div>` + ffTeamsHTML(d);
@@ -5285,12 +5360,18 @@ function ffScoringGapsHTML(d) {
 }
 
 function ffTradesHTML(d) {
-  const trades = d.trades || [];
   const sum = d.trade_summary || {};
+  /* THE WEEK DECIDES TOO (30 December 2026). Only a Sleeper league hands over its trade deadline; an ESPN or a Yahoo
+     league was offered trades through its final and past the season's end. */
+  const wk = Number(d.week || (d.projection_week || {}).week) || 0;
+  const over = wk > 17, late = wk > 14 && !over && (d.platform === "espn" || d.platform === "yahoo");
+  const trades = over ? [] : d.trades || [];
   return `
     <div class="section-title">Trades worth proposing
       <span class="sub">\u2014 only deals where BOTH starting lineups improve</span></div>
     <div class="card">
+      ${late && trades.length ? `<p class="rank-help">Most leagues stop trading before their playoffs. Check that
+        yours still does before you send one.</p>` : ""}
       ${trades.length ? trades.map((t, i) => `
         <div class="ld-trade">
           <div class="ld-trade-head">
@@ -5310,6 +5391,7 @@ function ffTradesHTML(d) {
         : sum.closed_after_week ? `<p class="rank-help">Your league\u2019s trade deadline
            was Week ${escapeHtml(String(sum.closed_after_week))}, so no trades are
            suggested.</p>`
+        : over ? `<p class="rank-help">Most leagues have finished, so no trades are suggested.</p>`
         : `<p class="rank-help">No trade improves both starting lineups right
            now. That is a real answer \u2014 a deal that only helps you is a
            request, not a trade.</p>`}

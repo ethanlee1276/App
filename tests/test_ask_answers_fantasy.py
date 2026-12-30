@@ -141,6 +141,23 @@ def test_a_rostered_player_with_no_game_is_known_not_unheard_of():
         "Carnell Tate (TEN WR) is on the roster with no NFL game logged yet: nothing to project from"
 
 
+def test_a_healthy_backup_and_a_man_who_may_be_rested_are_not_called_hurt():
+    """Their status came to Ask under "injury" (30 December 2026). The start or sit card still shows it on their line."""
+    from engine import askcards
+    def entry(status, play):
+        return AB._fantasy_week_entry({"player": status or "Fit Man", "team": "NYJ", "position": "QB", "opponent": "MIN",
+                                       "ppr": 13.0, "play": play, "status": status}, "ppr")
+    back, rest, hurt, fit = (entry("Backup to Geno Smith", 0.35), entry("May be rested", 0.44), entry("Questionable", 0.7),
+                             entry("", 1.0))
+    both = entry("Questionable, may be rested", 0.3)
+    assert "injury" not in back and back["status"] == "Backup to Geno Smith", back
+    assert "injury" not in rest and rest["status"] == "May be rested" and "injury" not in entry("Likely to be rested", 0.2)
+    assert hurt["injury"] == "Questionable" and both["injury"] == "Questionable, may be rested" and "status" not in hurt
+    assert "injury" not in fit and "status" not in fit
+    card = askcards.startsit_card({"players": [back, hurt, fit]})
+    assert [p["injury"] for p in card["players"]] == ["Backup to Geno Smith", "Questionable", None], card
+
+
 def test_this_week_s_file_answers_first_and_says_so():
     """Ethan, 2026-10-22: the board's offence, defence and game-script data
     "wrapped into" fantasy. Ask answers a player on this week's file exactly
@@ -154,12 +171,12 @@ def test_this_week_s_file_answers_first_and_says_so():
                  matchup_card={"rank": 2, "of": 32, "text": "DET allow 190 receiving yards to WRs a game"}),
             _row("Chris Olave", "receptions", 7.0)]
     doc = {"week": 8, "players": FW.project_players(rows, {("NO", "Chris Olave"): {"prob": 0.40}}),
-           "byes": ["BUF"], "listed": {}, "teams": {"NO": {"date": soon}}, "measured": FW.MEASURED}
+           "byes": ["BUF"], "over": ["NYG"], "listed": {}, "teams": {"NO": {"date": soon}}, "measured": FW.MEASURED}
     d = Path(tempfile.mkdtemp())
     (d / FW.FILE).write_text(_json.dumps(doc))
     was, AB.PAID_DIR = AB.PAID_DIR, str(d)
     try:
-        got = AB.fantasy_points(BOARDS, ["Chris Olave", "Josh Allen", "Juwan Johnson"])
+        got = AB.fantasy_points(BOARDS, ["Chris Olave", "Josh Allen", "Juwan Johnson", "Malachi Fields"])
         stale = dict(doc, teams={"NO": {"date": "2020-01-01"}})
         (d / FW.FILE).write_text(_json.dumps(stale))
         old = AB.fantasy_points(BOARDS, ["Chris Olave"])
@@ -178,6 +195,8 @@ def test_this_week_s_file_answers_first_and_says_so():
     assert olave["season"]["games"] == 4, "his season rides along"
     allen = by["Josh Allen"]
     assert allen["projected_points"] == 0.0 and allen["note"] == "BUF are on a bye this week"
+    out = by["Malachi Fields"]
+    assert out["projected_points"] == 0.0 and out["note"] == "the season is over for NYG", "out of the playoffs, not on a bye"
     assert by["Juwan Johnson"]["parts"]["rec_yds"]["from"] == "season average", "not on the week: the old path"
     assert "this week's file" in got["how"] and got["measured"].startswith("walked forward on 2023-2025")
     assert old["players"][0]["parts"]["rec_yds"]["from"] == "this week", "a finished week is not read"

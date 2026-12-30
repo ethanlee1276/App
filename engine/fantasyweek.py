@@ -57,7 +57,7 @@ from __future__ import annotations
 
 import math
 
-from .lastgame import share as last_share
+from .lastgame import HIGH as REST_LIKELY, worth as last_worth
 
 #: The board's markets that ARE fantasy components, by the component name
 #: the league desks score (`fantasy_lineup.SCORING_MARKET`'s values).
@@ -366,8 +366,8 @@ def project_players(rows: list, tds: dict | None = None, *,
                     last_game: dict | None = None) -> list:
     """Every player on the board, in fantasy terms. Pure.
 
-    ``last_game``: the clubs that may rest their first men this week (engine/lastgame.read); a first man counts for
-    the share of a game he can be expected to play.
+    ``last_game``: the clubs that may rest their first men this week (engine/lastgame.read); those men count for the
+    part of a usual week such men scored.
 
     ``rows``: the board's evaluated prop rows (`pipeline.price_props`),
     every market of every player. ``tds``: {(team, player): {"prob",
@@ -434,11 +434,14 @@ def project_players(rows: list, tds: dict | None = None, *,
         status = (main.get("injury_status") or listed.get("designation") or "").strip()
         play, play_src = play_chance(status, listed or None)
         # HIS CLUB IS ALREADY IN AND THIS IS ITS LAST GAME (engine/lastgame, 29 December 2026): he is worth the part of
-        # a game such men got, by the chance his club rests them.
-        part = last_share(last_game, team, name)
-        if play > 0 and part <= 1.0 - REST_SAID:
+        # his usual points such men scored, by the chance his club rests them.
+        part = last_worth(last_game, team, name)
+        rest = play > 0 and part <= 1.0 - REST_SAID
+        if rest:
             play, play_src = play * part, "chance the team rests its best players in its last game before the playoffs"
-            status = f"{status}, may be rested" if status else "May be rested"
+            likely = last_game[str(team).upper()]["chance"] >= REST_LIKELY
+            status = f"{status}, {'likely to' if likely else 'may'} be rested" if status else (
+                "Likely to be rested" if likely else "May be rested")
         card = main.get("matchup_card")
         row = {
             "player": name, "team": team, "opponent": p["opponent"], "position": pos,
@@ -452,6 +455,7 @@ def project_players(rows: list, tds: dict | None = None, *,
             "play": round(play, 4),
             "play_source": play_src,
             "status": status,
+            **({"rest": True} if rest else {}),
             "practice": listed.get("practice") or "",
             "injury": listed.get("injury") or "",
             "td_prob": round(float(td["prob"]), 3) if td and td.get("prob") is not None else None,
@@ -629,8 +633,7 @@ def from_board(result: dict, tds: dict | None = None, *, ideas: dict | None = No
     # In the league's own spellings (divisions.canonical): the Rams are
     # "LA" here and "LAR" on Sleeper, and a bye list that disagreed with
     # the board about one club would sit that whole team down.
-    playing = {canonical("nfl", t) for t in teams}
-    byes = sorted(t for t in _NFL if playing and t not in playing)
+    byes, over = off({canonical("nfl", t) for t in teams}, week, _NFL, _raced(season))
     import datetime as _dt
     return {
         "season": season, "week": week,
@@ -641,11 +644,51 @@ def from_board(result: dict, tds: dict | None = None, *, ideas: dict | None = No
         "players": players,
         "teams": teams,
         "byes": byes,
+        "over": over,
         "listed": listed,
+        "rest": resting((result or {}).get("last_game"), players),
         "measured": measured(),
         "measured_live": _measured_live(season),
         "scoring": "PPR, with each component kept so a league's own rules apply",
     }
+
+
+def off(playing: set, week, clubs, race: dict | None = None) -> tuple:
+    """(the clubs off this week with games still to come, the clubs whose season is over), from the clubs that play.
+
+    Every club without a game was "on a bye", the playoffs included: twenty of them in the Wild Card round (30 December
+    2026, on a made-up January). There the two top seeds are off, which `race` (the playoff page's `settled`,
+    stakes.raced) names, and the rest are done; from the round after it nobody is off. Without the page neither is
+    said."""
+    from .restwatch import LAST_WEEK
+    idle = sorted(t for t in clubs if playing and t not in playing)
+    try:
+        n = int(week)
+    except (TypeError, ValueError):
+        n = 0
+    if n <= LAST_WEEK:
+        return idle, []
+    if n > LAST_WEEK + 1:
+        return [], idle
+    top = [t for t in idle if (race or {}).get(t, {}).get("top")]
+    return top, [t for t in idle if t not in top] if top else []
+
+
+def _raced(season) -> dict:
+    """Who is in, who is out and who has the week off, off the playoff page; {} when it cannot be read."""
+    from .stakes import raced
+    return raced(season)
+
+
+def resting(last_game: dict | None, players: list) -> list:
+    """The clubs already in the playoffs in their last game before them, for the page's own box, the likeliest to rest
+    first: the chance, whether they have said so, and the men on this file it costs (`REST_SAID`), the best first. A
+    club that plays on has nobody."""
+    out, best = [], sorted(players, key=lambda p: -float(p.get("ppr") or 0))
+    for team, row in (last_game or {}).items():
+        men = [p["player"] for p in best if p.get("rest") and str(p.get("team")).upper() == team]
+        out.append({"team": team, "chance": row["chance"], "said": bool(row.get("announced")), "men": men})
+    return sorted(out, key=lambda r: (-r["chance"], r["team"]))
 
 
 def _measured_live(season) -> dict | None:
@@ -1066,6 +1109,7 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
     idx = index(doc) if has_week else {}
     defs = _defenses(doc) if has_week else {}
     byes = {canonical("nfl", t) for t in (doc or {}).get("byes") or []} if has_week else set()
+    over = {canonical("nfl", t) for t in (doc or {}).get("over") or []} if has_week else set()
     listed = {_norm(k): v for k, v in ((doc or {}).get("listed") or {}).items()} if has_week else {}
     names = list(roster_names) if roster_names is not None else list(out)
     for name in names:
@@ -1094,6 +1138,8 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
         status = (listed.get(k) or {}).get("status", "")
         if team and team in byes:
             out[name] = _zeroed(base, {"bye": True, "expected": 0.0})
+        elif team and team in over:
+            out[name] = _zeroed(base, {"status": "season over", "expected": 0.0, "play": 0.0})
         elif is_out(status):
             out[name] = _zeroed(base, {"status": out_label(status), "expected": 0.0, "play": 0.0})
         elif base:

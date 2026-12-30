@@ -123,7 +123,17 @@ def _upcoming_schedule(season: int) -> list[dict]:
         return []
 
 
-def _waiver_board(usage: list[dict]) -> dict:
+def _injury_rows() -> list[dict]:
+    """The NFL's rows of the injuries board already on disk, or none."""
+    try:
+        with open("web/data/injuries.json", encoding="utf-8") as fh:
+            return (json.load(fh).get("sports") or {}).get("nfl") or []
+    except (OSError, ValueError):
+        return []
+
+
+def _waiver_board(usage: list[dict], rows: list[dict], everyone: list[dict] | None = None,
+                  held: dict | None = None) -> dict:
     """The waiver sections, or an empty board with the reason.
 
     The injury feed is read off the file the injuries build already
@@ -132,16 +142,11 @@ def _waiver_board(usage: list[dict]) -> dict:
     fact. Missing file → the rising half still works, which is the half
     that needs no injuries at all.
     """
-    rows: list[dict] = []
-    try:
-        with open("web/data/injuries.json", encoding="utf-8") as fh:
-            rows = (json.load(fh).get("sports") or {}).get("nfl") or []
-    except (OSError, ValueError):
-        rows = []
-    board = waivers.board(usage, rows)
+    board = waivers.board(usage, rows, everyone=everyone, held=held)
     if not rows:
         board["note"] += (" The injury board was unreadable this build, so "
                           "only the rising-role half is shown.")
+        board["missed"] = None                  # the first list has no rule to state: the page says it could not read who is out
     return board
 
 
@@ -189,7 +194,10 @@ def main() -> None:
                      "lookback_hours": 24}
                     if adds is not None or drops is not None else None)
         _clock.mark("schedule + moves")
-        usage = fantasy.usage_board(conn, season)
+        # EVERYBODY WHO PLAYED HIS CLUB'S LATEST GAME, and the sixty biggest movers of them: who is behind a man ruled
+        # out, and who has a good spot, are asked of all of them (engine/waivers, 30 December 2026).
+        everyone = fantasy.usage_board(conn, season, limit=10 ** 6)
+        usage = everyone[:fantasy.BOARD_LIMIT]
         buy_sell = fantasy.buy_sell_board(conn, season)
         _clock.mark("usage + buy and sell")
         # Faces ride along from the roster file already on disk — the DB
@@ -208,7 +216,7 @@ def main() -> None:
         # draft both pass r.headshot to the avatar, but the field never
         # existed on kit rows, so every one fell back to the drawn chip
         # even on a machine with the photos stored.
-        _face_rows = [usage, buy_sell.get("buy_low") or [],
+        _face_rows = [everyone, buy_sell.get("buy_low") or [],
                       buy_sell.get("sell_high") or [],
                       (trending or {}).get("adds") or [],
                       (trending or {}).get("drops") or [],
@@ -229,6 +237,7 @@ def main() -> None:
             for rows in (usage, buy_sell.get("buy_low") or [],
                          buy_sell.get("sell_high") or []):
                 offseason.stamp_current_teams(rows, idx, moves=moves, seen=seen)
+            offseason.stamp_current_teams(everyone[len(usage):], idx, moves=[], seen=set())
             moves.sort(key=lambda m: m["player"])
         # The launch-time roster check, visible in the terminal every cycle.
         synced = off.get("rosters_synced_at")
@@ -259,6 +268,7 @@ def main() -> None:
         _clock.mark("camp watch")
         weekly = fantasy._weekly(conn, season)
         through = fantasy.games_through(weekly)
+        hurt = _injury_rows()
         out = {
             "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
             "season": season,
@@ -281,11 +291,13 @@ def main() -> None:
             # the usage rows already computed above plus the injury board
             # already on disk, so it costs nothing and cannot be staler
             # than the page around it.
-            "waivers": _waiver_board(usage),
+            "waivers": _waiver_board(usage, hurt, everyone, fantasy.jobs(weekly)),
             # The start/sit half: share x the market's implied team
             # total, tilted by pass-rate over expectation. A different
             # question from "who to add", off the same two boards.
-            "streamers": waivers.streamers(usage, fantasy.game_scripts(conn)),
+            # (``taken``: how many at each position are left out, for the page to say)
+            "streamers": waivers.streamers(everyone, fantasy.game_scripts(conn), injuries=hurt,
+                                           skip=waivers.taken(everyone)) | {"taken": waivers.TAKEN},
             "scripts": fantasy.game_scripts(conn),
             # Calendar dates for every unplayed game — the scripts carry
             # the market's read per matchup, the schedule says WHEN, and

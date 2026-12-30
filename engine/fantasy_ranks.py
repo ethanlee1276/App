@@ -168,6 +168,7 @@ def from_sleeper(players: dict, positions=("QB", "RB", "WR", "TE")) -> dict:
     than sorted to the end, because unranked is not rank 9,999,999.
     """
     rows = []
+    clubs = any(isinstance(p, dict) and p.get("team") for p in (players or {}).values())
     for p in (players or {}).values():
         if not isinstance(p, dict):
             continue
@@ -182,6 +183,12 @@ def from_sleeper(players: dict, positions=("QB", "RB", "WR", "TE")) -> dict:
         # false only: an absent flag keeps the row, the same
         # join-failure-never-erases rule the kit drop follows.
         if p.get("active") is False:
+            continue
+        # AND SOME OF THEM STAY "ACTIVE", ON NO CLUB (30 December 2026): Todd Gurley stood 37th on the page's Rankings,
+        # with Tom Brady, Drew Brees, Antonio Brown and Rob Gronkowski under him. The draft board and the market's
+        # placements already ask for a club (fantasy_draft, draftmarket.place_missing); a free agent is back the day he
+        # signs. A list that names no clubs at all keeps everybody.
+        if clubs and not p.get("team"):
             continue
         rank = p.get("search_rank")
         if not isinstance(rank, (int, float)) or rank <= 0 or rank >= 100000:

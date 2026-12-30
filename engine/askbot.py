@@ -3946,7 +3946,11 @@ def _fantasy_week_entry(row: dict, key: str) -> dict:
         entry["chance_to_play"] = round(play, 2)
         entry["chance_from"] = row.get("play_source") or ""
     if row.get("status"):
-        entry["injury"] = row["status"] + (f", {row['practice']} in practice" if row.get("practice") else "")
+        # A healthy backup, and a star who may be rested in week 18, have a status and no injury: under "injury" Ask was
+        # told both were hurt (30 December 2026).
+        well = row["status"].startswith("Backup to ") or row["status"] in ("May be rested", "Likely to be rested")
+        entry["status" if well else "injury"] = row["status"] + (
+            f", {row['practice']} in practice" if row.get("practice") else "")
     if row.get("range"):
         entry["eight_in_ten_weeks_ppr"] = row["range"]
     m = row.get("matchup") or {}
@@ -3995,6 +3999,7 @@ def fantasy_points(boards: dict, players: list, scoring: str = "ppr") -> dict:
     from engine.divisions import canonical
     week_idx = FW.index(week) if week else {}
     byes = {canonical("nfl", t) for t in (week or {}).get("byes") or []}
+    over = {canonical("nfl", t) for t in (week or {}).get("over") or []}
     listed = {_wnorm(k): v for k, v in ((week or {}).get("listed") or {}).items()}
     used_week = False
     week_rows: list = []
@@ -4023,9 +4028,10 @@ def fantasy_points(boards: dict, players: list, scoring: str = "ppr") -> dict:
                 team = canonical("nfl", (_fantasy_roster().get(name) or {}).get("team")
                                  or _fantasy_team(conn, name))
                 out_status = (listed.get(_wnorm(name)) or {}).get("status", "")
-                if (team and team in byes) or out_status.upper() in FW.OUT_STATUSES:
+                if (team and team in (byes | over)) or out_status.upper() in FW.OUT_STATUSES:
                     entry = {"player": name, "team": team or None, "projected_points": 0.0,
                              "note": (f"{team} are on a bye this week" if team in byes
+                                      else f"the season is over for {team}" if team in over
                                       else f"ruled out this week ({out_status})")}
                     if season.get("games"):
                         entry["season"] = {"season": season.get("season"), "games": season["games"],

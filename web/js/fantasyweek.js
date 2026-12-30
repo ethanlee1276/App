@@ -42,6 +42,13 @@
     return days[days.length - 1] >= slateDay();
   }
 
+  /* THE PLAYOFFS GO BY THEIR ROUNDS (30 December 2026): their weeks are 19 to 22 in the file, and "Week 19 in fantasy
+     points" is no week a reader has heard of. */
+  const LAST_WEEK = 18, SUPER_BOWL = 22;
+  const ROUND = { 19: "Wild Card round", 20: "Divisional round", 21: "Conference championship", 22: "Super Bowl" };
+  const weekWord = (n) => ROUND[Number(n)] || `Week ${n == null ? "" : n}`;
+  const theWeek = (n) => (Number(n) > LAST_WEEK ? "The " : "") + weekWord(n);
+
   /* "vs Steelers" / "at Steelers": from a board row's game, or a card's
      own `home` flag. */
   function vs(r) {
@@ -290,6 +297,27 @@
                      "our projections, PPR scoring; tap a player for the whole week");
   }
 
+  /* WHO MAY BE RESTED (30 December 2026): in the last week a healthy star may sit, because his team is already in the
+     playoffs. Said before anything else, a team a row, likeliest first, until its game starts. */
+  const REST_MEN = 4;
+  function restHTML(w) {
+    const now = Date.now(), players = (w || {}).players || [];
+    const rows = ((w || {}).rest || []).filter((t) => { const k = kickMs(((w || {}).teams || {})[t.team]); return k == null || k > now; });
+    const may = rows.filter((t) => (t.men || []).length), stay = rows.filter((t) => !(t.men || []).length);
+    if (!may.length) return "";
+    const names = (t) => t.men.slice(0, REST_MEN).join(", ") + (t.men.length > REST_MEN ? ` and ${t.men.length - REST_MEN} more` : "");
+    const next = (t) => (players.find((r) => r.team === t.team && /^Backup to/.test(r.status || "")) || {}).player;
+    return `<div class="card ffw-doubt ffw-rest"><div class="ffw-doubt-h"><b>These stars may not play this week</b>
+      <span>Their teams are already in the playoffs and have one game left before them. A player who is rested scores
+        next to nothing, so every number below counts the chance of it.</span></div>
+      ${may.map((t) => `<div class="ffr"><span class="ffr-face">${teamMark(t.team, 40, nflMap(), "nfl")}</span>
+        <span class="ffr-main"><span class="ffr-name"><b>${escapeHtml(nflName(t.team))}</b></span>
+          <span class="ffr-meta"><span>${escapeHtml(names(t))}${next(t) ? `. ${escapeHtml(next(t))} would play quarterback` : ""}</span></span></span>
+        <span class="ffr-pts"><b>${Math.round(t.chance * 100)}%</b><span>${t.said ? "said to rest" : "to rest them"}</span></span></div>`).join("")}
+      ${stay.length ? `<p class="ffw-rest-on">Already in too, but we expect their starters to play: ${
+        escapeHtml(stay.map((t) => nflName(t.team)).join(", "))}.</p>` : ""}</div>`;
+  }
+
   /* CHECK BEFORE KICKOFF: the listed players who matter most, worth DOUBT_MIN or more if they play and not kicked off yet.
      The list below says it too, a chip at a time; a lineup needs it in one place. */
   const DOUBT_MIN = 8, DOUBTS = 3;
@@ -297,7 +325,8 @@
     const now = Date.now();
     const rows = ((w || {}).players || []).filter((r) => {
       const t = kickMs(r.game);
-      return r.play > 0 && r.play < 1 && Number(r.ppr) >= DOUBT_MIN && (t == null || t > now);
+      return r.play > 0 && r.play < 1 && !r.rest && !/^Backup to/.test(r.status || "")          // neither is hurt (restHTML, fantasyqb)
+        && Number(r.ppr) >= DOUBT_MIN && (t == null || t > now);
     }).sort((a, b) => Number(b.ppr) - Number(a.ppr)).slice(0, DOUBTS);
     if (!rows.length) return "";
     const seen = { Full: "practiced in full", Limited: "limited in practice", DNP: "did not practice" };
@@ -352,6 +381,14 @@
 
   // `first`: write no more rows than this now (the tap on "Show all"); the rest are drip()'s.
   function room(w, first) {
+    /* THE SEASON IS OVER, from the last whistle of the Super Bowl to the first week's board in September (30 December
+       2026): it said "Next week's projections build with the next NFL board", for seven months. */
+    if (w && Number(w.week) >= SUPER_BOWL && !current(w)) {
+      return `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
+        <div class="es-title">The season is over</div>
+        <div class="es-sub">Every player’s week comes back in September, with the first games. Until then,
+          <b>Mock draft</b> is for practice and <b>Rankings</b> has our draft order.</div></div>`;
+    }
     if (!w) {
       return `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
         <div class="es-title">This week’s projections are not built yet</div>
@@ -369,8 +406,9 @@
     }
     if (!current(w)) {
       return `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
-        <div class="es-title">Week ${escapeHtml(String(w.week || ""))}’s games are over</div>
-        <div class="es-sub">Next week’s projections build with the next NFL board.</div></div>`;
+        <div class="es-title">${Number(w.week) > LAST_WEEK ? `${escapeHtml(theWeek(w.week))} is over`
+          : `Week ${escapeHtml(String(w.week || ""))}’s games are over`}</div>
+        <div class="es-sub">The next ${Number(w.week) >= LAST_WEEK ? "round" : "week"}’s projections build with the next NFL board.</div></div>`;
     }
     const all = w.players || [];
     const tabs = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"]
@@ -383,9 +421,10 @@
     // The byes are on the room's own first line (fantasy.js ffStripHTML);
     // how the numbers are built folds under the list, where a reader who
     // wants it looks, rather than standing between the reader and them.
-    return `
+    return `${Number(w.week) > LAST_WEEK ? `<div class="ls-note ff-phase">Most fantasy leagues have finished. This is for a
+      playoff contest: only players whose team is still playing are here.</div>` : ""}${restHTML(w)}
       <div class="ffw-top">${bestHTML(w)}<div class="ffw-side">${compareHTML(w)}${doubtHTML(w)}</div></div>
-      <div class="section-title">Week ${escapeHtml(String(w.week || ""))} in fantasy points
+      <div class="section-title">${escapeHtml(weekWord(w.week))} in fantasy points
         <span class="sub">— every player on the NFL board, PPR, at the chance each plays</span></div>
       ${builtLine(w)}
       ${w.locked && w.locked["players[].fields"] ? `<p class="rank-help">${icon("lock", 12)} Members also see each
@@ -490,6 +529,7 @@
     const row = (w.players || []).find((r) => ffNorm(r.player) === k);
     if (row) return row;
     if (team && (w.byes || []).includes(team)) return { bye: true, team };
+    if (team && (w.over || []).includes(team)) return { over: true, team };
     return null;
   }
 
@@ -498,6 +538,7 @@
       return `<p class="ffd-note">On a bye this week — worth nothing to a lineup until
         ${escapeHtml(nflName(r.team) || "the team")} play again.</p>`;
     }
+    if (r.over) return `<p class="ffd-note">The season is over for ${escapeHtml(nflName(r.team) || "the team")}.</p>`;
     const stat = (k, v) => v == null || v === "" ? ""
       : `<span class="ffd-stat"><span class="k">${k}</span><b>${v}</b></span>`;
     const why = reasons(r, 3);
@@ -1240,6 +1281,6 @@
       average.</p>`;
   }
 
-  window.QBWeek = { room, bind, rowFor, dossier, pickups, basis, seat, current, h2hNote, callNote, todo, todoBind,
+  window.QBWeek = { room, weekWord, bind, rowFor, dossier, pickups, basis, seat, current, h2hNote, callNote, todo, todoBind,
                     season, live: liveHTML, field: lineupField, daily, dailyBind, dailyName, pos: posBadge };
 })();

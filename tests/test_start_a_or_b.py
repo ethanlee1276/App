@@ -136,6 +136,39 @@ def test_a_listed_player_who_loses_even_when_he_plays():
     assert "Back A is questionable, 60% to play, and even if they play, Back B is the better start." in got["notes"]
 
 
+def test_a_fill_in_quarterback_waits_on_the_starter_not_on_himself():
+    """"Backup to Geno Smith" (engine/fantasyqb) is active every week: he plays only if the starter sits. The call said
+    "Active: start him", which would have started him every time (30 December 2026)."""
+    fill = _row("Cade Klubnik", team="NYJ", pos="QB", ppr=13.2, play=0.35, status="Backup to Geno Smith", stand_in=0)
+    late = _row("Old Arm", team="LV", pos="QB", ppr=11.0, ko="16:25")
+    call = C.compare([fill, late])["call"]
+    assert call["conditional"] and call["if_out"] == "Old Arm", call
+    assert call["text"].startswith("Wait on Cade Klubnik (plays only if Geno Smith sits out, a 35% chance): "), call["text"]
+    assert "Geno Smith out: start Klubnik" in call["text"] and "Geno Smith active: start Old Arm." in call["text"], call["text"]
+    assert not re.search(r"(?<!Smith )active: start|backup to geno", call["text"], re.I), call["text"]
+    # He loses to the other man even as the starter; he plays after the other has locked; the clock is not known.
+    best = C.compare([fill, _row("Good Arm", team="LV", pos="QB", ppr=19.0, ko="16:25")])
+    assert best["notes"][0] == ("Cade Klubnik plays only if Geno Smith sits out, a 35% chance, and even then Good Arm is "
+                                "the better start."), best["notes"]
+    early = C.compare([dict(fill, game=dict(fill["game"], kickoff="20:20")), _row("Old Arm", team="LV", pos="QB", ppr=11.0)])
+    assert early["call"]["start"] == "Old Arm" and "who locks before that is known" in early["notes"][0], early["notes"]
+    blind = C.compare([dict(fill, game={}), late])
+    assert "if Geno Smith is out, start Cade Klubnik; if not, Old Arm." in blind["notes"][0], blind["notes"]
+
+
+def test_being_active_does_not_settle_a_man_his_club_may_rest():
+    """A club that is already in can dress its starter and sit him, so there is nothing to wait for."""
+    for status in ("Likely to be rested", "May be rested", "QUESTIONABLE, may be rested"):
+        star = _row("Rested Arm", team="BUF", pos="QB", ppr=24.7, play=0.3, status=status, rest=True)
+        out = C.compare([star, _row("Old Arm", team="LV", pos="QB", ppr=14.0, ko="16:25")])
+        assert not out["call"]["conditional"] and out["call"]["start"] == "Old Arm", (status, out["call"])
+        note = next(n for n in out["notes"] if n.startswith("Rested Arm"))
+        assert "the inactives do not settle it" in note and "is may" not in note and "Active:" not in note, note
+    hurt = _row("Hurt Arm", team="BUF", pos="QB", ppr=24.7, play=0.3, status="Questionable")
+    assert C.compare([hurt, _row("Old Arm", team="LV", pos="QB", ppr=14.0, ko="16:25")])["call"]["conditional"], (
+        "a hurt man is still waited on")
+
+
 def test_an_out_player_is_out_and_said_once():
     got = C.compare([_row("Gone", pos="WR", ppr=14.0, play=0.0, status="Out"), _row("Here", pos="WR", ppr=8.0)])
     assert got["call"]["text"] == "Start Here: Gone is out."

@@ -81,6 +81,17 @@ def test_a_listed_man_still_reads_as_listed():
     assert TD._why_unsure({"play": 0.8}) == "is on the injury report", "on the report with no designation"
 
 
+def test_a_fill_in_and_a_man_who_may_be_rested_read_as_sentences():
+    """The two statuses the week's file gives healthy men (fantasyqb, fantasyweek.REST_SAID). The list said "Star Back is
+    may be rested: 60% to play" and "is backup to geno smith: 35% to play" (30 December 2026)."""
+    for status, want in (("May be rested", "may be rested"), ("Likely to be rested", "is likely to be rested"),
+                         ("QUESTIONABLE, may be rested", "is questionable and may be rested"),
+                         ("Backup to Geno Smith", "plays only if Geno Smith sits out")):
+        lineup = {"starters": [{"player": "Star Back", "position": "RB", "week": {"status": status, "play": 0.6}}], "bench": []}
+        titles = [t["title"] for t in TD.build(lineup=lineup) if t["kind"] == "risk"]
+        assert titles == [f"Star Back {want}: 60% to play"], (status, titles)
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
