@@ -862,13 +862,64 @@
         b.result === "win" ? "Won" : b.result === "loss" ? "Lost" : "Push"}</b>${b.paid_odds ? ` at ${esc(price(b.paid_odds))} (a leg pushed or did not play)` : ""}. ${esc(missedWords(b))} If your book graded it differently, change it on My Bets.</div>`
       : b.settle_note ? `<div class="pgr-now s-open">${esc(b.settle_note)} on My Bets.</div>` : "";
     if (!c) {
-      return `<div class="pgr-card pgr-track-card">${head}${done}<p class="pgr-foot">${got && got.error ? esc(got.error) : "Reading the live line…"}</p></div>`;
+      return `<div class="pgr-card pgr-track-card" data-slip="${esc(b.id)}">${head}${done}<p class="pgr-foot">${got && got.error ? esc(got.error) : "Reading the live line…"}</p></div>`;
     }
     const first = !c.now && c.first_kickoff && kick(c.first_kickoff)
       ? `<div class="pgr-now">Nothing has started · first game ${esc(kick(c.first_kickoff))}</div>` : "";
-    return `<div class="pgr-card pgr-track-card">${head}${done || lastHTML(c) + (nowHTML(c.now, b.id) || first)}${b.result === "pending" ? sweatHTML(b.id, c.now) + hedgeHTML(c.hedge) + cashoutHTML(c.cashout) : ""}
+    return `<div class="pgr-card pgr-track-card" data-slip="${esc(b.id)}">${head}${done || lastHTML(c) + (nowHTML(c.now, b.id) || first)}${b.result === "pending" ? sweatHTML(b.id, c.now) + hedgeHTML(c.hedge) + cashoutHTML(c.cashout) : ""}
       <ol class="pgr-legs">${(c.legs || []).map(trackLegHTML).join("")}</ol>${b.result === "pending" ? lockHTML(b.id) : ""}</div>`;
   }
+  /* YOUR OWN SLIPS FIRST (30 December 2026). The reader's own ticket stood under the whole scoreboard, and on a full
+     night that is a long way down a phone. While one of theirs is in play it has a line at the top of the tab: a dot for
+     each leg (won, off the ticket, in play, still to come), what is left in words, our chance for the rest, and a tap goes
+     down to its card. The ones nearest to being decided come first. Nothing in play, no line: a slip that waits for its
+     game, or is settled, is said on its card. A game kept for later (app.js spoiledG) keeps its slip off the line too. */
+  const MINE_SHOW = 3;
+  const hidden = (c) => typeof spoiledG === "function"
+    && (c.legs || []).some((l) => l.live && spoiledG(String(l.league || l.sport || "").toLowerCase(), l.live));
+  function mineWords(c) {
+    const n = c.now, legs = c.legs || [], open = legs.filter((l) => !(l.live && l.live.result));
+    if (open.length !== 1) {
+      return [["won", "won"], ["push", "pushed"], ["void", "did not play"], ["live", "in play"], ["start", "yet to start"]]
+        .filter(([k]) => n[k]).map(([k, w]) => `${n[k]} ${w}`).join(" · ");
+    }
+    const l = open[0], g = l.live || {}, on = g.state === "live";
+    const line = l.market === "anytime_td" || l.market === "anytime_goal" ? 0.5 : Number(l.line);
+    const need = g.current == null || l.market === "moneyline" || l.market === "spread" ? "" : needWords(l, g.current, line);
+    const at = !on ? "yet to start" : need ? `at ${num(g.current)}, ${need.replace(/^./, (x) => x.toLowerCase())}`
+      : g.home_score != null && g.away_score != null ? `${g.away} ${g.away_score} – ${g.home_score} ${g.home}` : "in play";
+    return legs.length > 1 ? `Last leg: ${legName(l)}, ${at}` : at.replace(/^./, (x) => x.toUpperCase());
+  }
+  function mineHTML(show, cards = T.cards) {
+    const on = show.map((b) => [b, (cards[b.id] || {}).slip]).filter(([b, c]) => b.result === "pending" && c && c.now
+      && c.now.status === "open" && !hidden(c)).sort((x, y) => x[1].now.left - y[1].now.left);
+    if (!on.length) return "";
+    const dot = (l) => { const g = l.live || {}; return `<i class="${g.result === "won" ? "w" : g.result ? "off" : g.state === "live" ? "on" : ""}"></i>`; };
+    return `<div class="mine-h">${on.length > 1 ? "Your slips in play" : "Your slip in play"}</div>${on.slice(0, MINE_SHOW).map(([b, c]) => `
+      <button type="button" class="mine-row" data-mine="${esc(b.id)}"><span class="mine-dots" aria-hidden="true">${(c.legs || []).map(dot).join("")}</span>
+        <span class="mine-t"><b>${esc(b.desc)}</b><span>${esc(mineWords(c))}</span></span>${
+        c.now.chance == null ? "" : `<span class="mine-p"><b>${pct(c.now.chance)}</b><span>our chance</span></span>`}</button>`).join("")}${
+      on.length > MINE_SHOW ? `<p class="mine-more">${on.length - MINE_SHOW} more under the scores.</p>` : ""}`;
+  }
+  function mineDraw(show) {
+    const view = T.host && T.host.parentNode;
+    if (!view) return;
+    let top = view.querySelector(".mine-top");
+    const html = mineHTML(show);
+    if (!html) { if (top) top.remove(); return; }
+    if (!top) {
+      top = document.createElement("section");
+      top.className = "mine-top";
+      top.setAttribute("aria-label", "Your slips in play");
+      view.insertBefore(top, view.firstChild);
+    }
+    if (top._html === html) return;                   // the same words: a finger on its way down lands
+    const at = top.contains(document.activeElement) && document.activeElement.dataset.mine;
+    top.innerHTML = top._html = html;
+    const back = at && [...top.querySelectorAll("[data-mine]")].find((x) => x.dataset.mine === at);
+    if (back) back.focus({ preventScroll: true });
+  }
+
   /* ON MY LOCK SCREEN (engine/pushmine, deploy/ios/native): in the iOS app,
      a saved parlay can sit on the lock screen and in the Dynamic Island as
      a Live Activity. The app starts it and hands back the activity's own
@@ -911,6 +962,7 @@
     const show = tracked(T.ctx.load()).filter((b) => b.result === "pending"
       || (b.settled_by === "box" && now - Date.parse(b.settled_at || "") < SETTLED_SHOWN_MS))
       .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    mineDraw(show);
     if (!show.length) { host.innerHTML = ""; return; }
     // Typing a hedge price is not interrupted by the minute's redraw.
     const typing = document.activeElement && host.contains(document.activeElement) && document.activeElement.matches("[data-hedge],[data-cash]");
@@ -1001,6 +1053,13 @@
       if (btn) save(btn);
       const lk = e.target && e.target.closest && e.target.closest("[data-lock-slip]");
       if (lk) lock(lk);
+      const mine = e.target && e.target.closest && e.target.closest("[data-mine]");
+      const card = mine && [...document.querySelectorAll("#live-slips [data-slip]")].find((x) => x.dataset.slip === mine.dataset.mine);
+      if (card) {
+        card.tabIndex = -1;
+        card.focus({ preventScroll: true });
+        card.scrollIntoView({ block: "start", behavior: window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
     });
     document.addEventListener("change", (e) => {
       const t = e.target;
@@ -1008,5 +1067,5 @@
     });
   }
 
-  window.QBSlip = { send, card, shrink, track, hedgeOut, cashOut, slipKey, entryOf, settleOne, legName, missedWords, lastLeg, lastHTML, sweatHTML };
+  window.QBSlip = { send, card, shrink, track, mineHTML, hedgeOut, cashOut, slipKey, entryOf, settleOne, legName, missedWords, lastLeg, lastHTML, sweatHTML };
 })();

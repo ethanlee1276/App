@@ -188,6 +188,28 @@
   .pgr-track { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); align-items: start; }
 }
 
+/* YOUR OWN SLIPS, FIRST ON THE LIVE TAB while they are in play (slip.js mineHTML): a line each, over the scores. */
+.mine-top { margin: 0 0 16px; padding: 10px 6px 6px; border-radius: var(--radius); background: color-mix(in oklab, var(--brand) 9%, var(--panel)); box-shadow: 0 6px 20px rgb(0 0 0 / .16); }
+.mine-h { padding: 0 8px 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--brand-2); }
+.mine-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 8px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.mine-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+@media (hover: hover) { .mine-row:hover { background: color-mix(in oklab, var(--brand) 10%, transparent); } }
+.mine-dots { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, 9px); gap: 4px; flex: none; min-width: 9px; align-content: center; }
+.mine-dots i { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in oklab, var(--text-mute) 45%, transparent); }
+.mine-dots .w { background: var(--good); }
+.mine-dots .on { background: var(--brand); }
+.mine-dots .off { opacity: .45; }
+@media (prefers-reduced-motion: no-preference) { .mine-dots .on { animation: pgrPulse 1.6s ease-in-out infinite; } }
+.mine-t { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; }
+.mine-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
+.mine-t span { font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-dim); overflow-wrap: break-word; }
+.mine-p { flex: none; display: grid; justify-items: end; font-size: var(--fs-2xs); color: var(--text-mute); }
+.mine-p b { font-size: var(--fs-lg); color: var(--text); font-variant-numeric: tabular-nums; }
+.mine-more { margin: 2px 8px 6px; font-size: var(--fs-xs); color: var(--text-mute); }
+.pgr-track-card { scroll-margin-top: calc(var(--topbar-h) + 84px); }
+.pgr-track-card:focus { outline: none; }
+
 /* The sweat meter (slip.js sweatHTML): the ticket's live chance for the
    rest as a half-dial, its word and how far it moved since the last read. */
 .pgr-sweat { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px 10px; border-radius: var(--radius-sm);
