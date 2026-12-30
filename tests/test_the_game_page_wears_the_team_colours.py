@@ -96,6 +96,7 @@ const teamsIn = (lg) => TABLES[lg] || {};
 const teamNameIn = (lg, a) => (teamsIn(lg)[a] || {}).nick || a;
 const PBP_FOOTBALL = new Set(["nfl", "cfb"]);
 const liveHoldWord = (lv) => ((lv || {}).hold ? String(lv.hold) : "");
+const liveSaid = (lv) => [lv.period || "", lv.clock || ""];
 const pbpTime = (iso) => (iso ? "1:00 PM" : "");
 const pbpOrd = (n) => n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
 const MINUS = "−";

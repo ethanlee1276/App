@@ -4321,7 +4321,7 @@ function potdLiveStrip(row) {
   const score = (g.home_score != null && g.away_score != null)
     ? `${escapeHtml(teamName(g.away))} ${g.away_score}–${g.home_score} ${escapeHtml(teamName(g.home))}`
     : `${escapeHtml(teamName(g.away))} at ${escapeHtml(teamName(g.home))}`;
-  const per = g.period ? ` · ${escapeHtml(String(g.period))}` : "";
+  const per = g.period ? ` · ${escapeHtml(liveSaid(g)[0])}` : "";
   /* WHAT THE TICKET IS WORTH FROM HERE, when the row carries it — the
      same number the Live tab draws, under the same rule: a certainty is
      not a forecast, so 0 and 1 print nothing and let the words beside
@@ -8710,13 +8710,13 @@ function gameCard(g, i) {
     badge = liveHoldBadgeHTML(live);
   } else if (isLive) {
     badge = `<div class="status-badge live"><span class="live-dot"></span>LIVE
-      <span class="per">${escapeHtml(live.period)}${live.clock ? " " + escapeHtml(live.clock) : ""}</span>${
+      <span class="per">${escapeHtml(liveSaid(live).join(" ").trim())}</span>${
       // The card's door leads to the play-by-play while the game is on
       // (Ethan, 2026-09-05), and the badge says so rather than leaving
       // the reader to find out by tapping.
       LIVE_FAST[state.sport] ? `<span class="gc-pbp">play-by-play →</span>` : ""}</div>`;
   } else if (isFinal) {
-    badge = `<div class="status-badge final">FINAL${live.period && live.period !== "Final" ? " · " + escapeHtml(live.period) : ""}</div>`;
+    badge = `<div class="status-badge final">${escapeHtml(live.period || "Final")}</div>`;
   }
   if (hid && (isLive || isFinal)) badge = `<div class="status-badge">Spoiler-free</div>`;
   // MLB live: the count and the outs. The runners are on the park art
@@ -27498,9 +27498,10 @@ function renderRail() {
         const fav = spreadFav(g);
         const sp = (side) => g.spread == null ? ""
           : `${side} ${side === fav ? "−" : "+"}${Math.abs(g.spread).toFixed(1)}`;
-        const situation = [escapeHtml(lv.period || ""),
+        const [per, clock] = liveSaid(lv);
+        const situation = [escapeHtml(per),
           mlb && lv.outs != null ? `${lv.outs} out${lv.outs === 1 ? "" : "s"}` : "",
-          lv.clock ? escapeHtml(lv.clock) : ""].filter(Boolean).join("<br>");
+          escapeHtml(clock)].filter(Boolean).join("<br>");
         return `<div class="rlv">
           <div class="rlv-head"><span class="chip">${escapeHtml(state.sport.toUpperCase())}</span>
             <span class="rlv-live"><span class="live-dot"></span>LIVE</span></div>
@@ -28169,9 +28170,10 @@ function liveCardHTML({ sport, g, bets }) {
   const teams = teamsForSport(sport);
   const mark = (abbr) => teamMark(abbr, 34, teams, sport);
   const mlb = sport === "mlb";
-  let situation = escapeHtml(lv.period || "");
+  const [per, clock] = liveSaid(lv);
+  let situation = escapeHtml(per);
   if (mlb && lv.outs != null) situation += ` · ${lv.outs} out${lv.outs === 1 ? "" : "s"}`;
-  if (lv.clock) situation += ` ${escapeHtml(lv.clock)}`;
+  if (clock) situation += ` ${escapeHtml(clock)}`;
   // A held game says why, in place of a clock that is not moving.
   if (liveHoldWord(lv)) situation += ` · ${escapeHtml(liveHoldWord(lv))}`;
   // The render's line grid (Ethan, 2026-08-11): SPREAD | TOTAL | ML as
@@ -29398,12 +29400,18 @@ function liveHoldWord(live) {
   const h = (live || {}).hold;
   return h ? String(h) : "";
 }
+/* A LIVE GAME'S CLOCK AS IT IS SAID (30 December 2026): [period, clock]. Hockey's overtime is P4 in the files and its shootout P5,
+   which has no clock ("P5 0:00", 13 files of that night); a P5 with one is the playoffs' second overtime. */
+function liveSaid(lv) {
+  const c = lv.clock || "", n = +(/^P([4-9])$/.exec(lv.period) || [])[1];
+  return n === 5 && !/[1-9]/.test(c) ? ["SO", ""] : [n ? (n > 4 ? n - 3 : "") + "OT" : lv.period || "", c];
+}
 function liveHoldBadgeHTML(live) {
   const h = liveHoldWord(live);
   if (!h) return "";
   const word = h.split(/\s[\u2014-]\s/)[0].toUpperCase();
   return `<div class="status-badge live hold" title="${escapeHtml(h)}"><span class="live-dot paused"></span>${
-    escapeHtml(word)}<span class="per">${escapeHtml(live.period || "")}</span></div>`;
+    escapeHtml(word)}<span class="per">${escapeHtml(liveSaid(live)[0])}</span></div>`;
 }
 function liveHoldDetailHTML(live) {
   const h = liveHoldWord(live);
@@ -30321,7 +30329,7 @@ function deckGameHTML(x) {
   const hold = liveHoldWord(lv);
   const row = (abbr, score) => `<div class="hd-team"><span>${teamMarkIn(x.sport, abbr, 22)}<em>${
     escapeHtml(teamNameIn(x.sport, abbr))}</em></span><b>${score != null ? score : "–"}</b></div>`;
-  const sit = hid ? "Spoiler-free" : [lv.period, lv.clock].filter(Boolean).map((s) => escapeHtml(String(s))).join(" · ");
+  const sit = hid ? "Spoiler-free" : liveSaid(lv).filter(Boolean).map(escapeHtml).join(" · ");
   // v3: the thin win-probability bar every book's live card carries —
   // drawn only when the fast scoreboard read the clock and priced one
   // (livescore_build._win_prob returns None otherwise), never a coin flip.

@@ -982,7 +982,7 @@
       mid: on ? midHTML(d, k) : "",
       down: k.pp ? `PP ${d[k.pp.side]}${k.pp.left != null && k.pp.left > 0 ? ` ${mmss(k.pp.left)}` : ""}` : "",
       // The league's own clock, where the file carries it: the period, the time left, an intermission.
-      live: lv.state === "live" && per ? { period: `P${per}`, clock: String(c.left || lv.clock || "").replace(/^0(\d:)/, "$1"),
+      live: lv.state === "live" && per ? { period: `P${per}`, clock: String(c.type === "SO" ? "" : c.left || lv.clock || "").replace(/^0(\d:)/, "$1"),
                                            ...(c.intermission && !lv.hold ? { hold: "Intermission" } : {}) } : null,
       wire,
     };
