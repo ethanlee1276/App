@@ -296,6 +296,30 @@
 .gr-parlays { display: grid; gap: 10px; margin: 6px 0 10px; }
 /* A leg on more than one of a game's parlays, said once above them (js/report.js sharedLegs). */
 .gr-parlay-both { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-dim); max-width: var(--measure-wide); }
+/* HOW YOU SEE IT (30 December 2026; js/report.js seeRowHTML): five kinds of game to tap, how often each happens drawn along
+   its foot, over a game's parlays here and on the Parlays page. Three and two on a phone, one line on a wide page. */
+.gr-see { margin: 6px 0 14px; }
+.gr-see-q { margin: 0 0 8px; color: var(--text); font-size: var(--fs-sm); font-weight: 700; }
+.gr-see-rows { display: grid; gap: 8px; }
+.gr-see-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.gr-see-b { position: relative; flex: 1 1 84px; min-width: min-content; min-height: 60px; padding: 9px 10px 15px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 3px; border: 0; border-radius: 12px; text-align: left;
+  background: var(--fill-subtle); color: var(--text-mute); font: inherit; font-size: var(--fs-sm); line-height: var(--lh-snug); cursor: pointer; }
+.gr-see-b b { font-weight: 700; color: var(--text); }
+.gr-see-b span { display: flex; align-items: center; gap: 5px; color: var(--text-dim); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.gr-see-b i { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 3px; border-radius: 3px; background: color-mix(in oklab, var(--text) 10%, transparent); }
+.gr-see-b i::after { content: ""; display: block; width: var(--n); height: 100%; border-radius: 3px; background: color-mix(in oklab, var(--text) 42%, transparent); }
+.gr-see-b[aria-pressed="true"] { background: color-mix(in oklab, var(--brand) 18%, transparent); }
+.gr-see-b[aria-pressed="true"] i::after { background: var(--brand); }
+.gr-see-say, .gr-see-note, .gr-see-none { margin: 8px 0 0; max-width: var(--measure-wide); color: var(--text-mute); font-size: var(--fs-sm); }
+.gr-see-note { margin-top: 4px; color: var(--text-dim); font-size: var(--fs-xs); }
+.gr-see-none { margin: 0 0 8px; color: var(--text-dim); }
+.gr-see-line { margin: 6px 0 0; color: var(--text-mute); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.gr-see-line b { color: var(--text); }
+.gr-see-line b.up { color: var(--good); }
+.gr-see-line b.down { color: var(--bad); }
+@media (max-width: 359px) { .gr-see-b span > :not(b) { display: none; } }
+@media (min-width: 760px) { .gr-see-rows { grid-template-columns: 3fr 2fr; } }
 .gr-parlay { border-radius: 10px; padding: 10px 12px; background: var(--panel-2); }
 .gr-parlay-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 /* Bet the whole ticket (js/report.js parlayBet): the Bet it button at the head's end. */

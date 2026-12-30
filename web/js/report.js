@@ -735,6 +735,153 @@
     return at.length ? { at, words: `What it turned out to be: ${said.join(" and ")}. The outlined columns are that kind of game.` } : none;
   }
 
+  /* HOW YOU SEE IT (30 December 2026). Every reader has a view on the game, and its parlays stood in one order for all of
+     them. Tap a kind of game and they go best fit first, each with two numbers side by side: as posted, and if you are
+     right. Both come with the parlay (engine/scriptodds: its chance in each kind of game, measured on past seasons), so a
+     tap asks nobody for anything. Nothing we posted changes, only the order on this screen while a button is pressed; a
+     second tap gives ours back. One piece of code for a game's own report and the Parlays page's By game tab.
+     ``kinds``: the game's half (scriptodds.head): how often each kind of game happens here, the favorite's biggest win first
+     to the underdog's, then a low-scoring and a high-scoring one. "By 8 or more" starts where the report's own words start
+     it (scriptodds.could: the last cut but one, 3 in hockey), and what is under it is close. */
+  const SEE = new Map();     // a game: the button pressed, on either page, for this visit
+  const SEE_MOVES = 5;       // points some parlay has to move under a button for the buttons to be worth their place
+  const SEE_HINT = "Tap one: the parlays below go best fit first, size by size, each with its chance if you are right.";
+  /* WHAT A CALL IS WORTH, said under it (measured 30 December 2026 on our own graded parlays, 16 November to 28 December:
+     5,456 of them in 824 games of five leagues, every button called on every game). When the call was right the parlays it
+     moved up 5 points or more had been posted at 29.7 in 100, we said 39.5 and 43.4 landed (1,212 times; 40.6 and 47.5 in
+     the two halves); when it was wrong they landed 28.5 where we had posted 30.3 (4,102). For somebody who calls each kind
+     of game as often as it happens, the first of the list landed no more than the first of ours (two-leg 43.6 and 44.9 in
+     100, three-leg 30.9 and 31.4), so it says that as well. */
+  const SEE_NOTE = "Checked on 824 finished games: when the call was right, the parlays it lifted 5 points or more landed 43 times in 100, where we had posted 30. When it was wrong, 28. No strong view? Our own order did as well.";
+  function seeButtons(kinds, sport) {
+    const h = kinds || {}, often = (h.often || []).map(Number), cuts = (h.cuts || []).map(Number), k = cuts.length, m = 2 * k;
+    if (k < 2 || !h.fav || !h.dog || often.length < m || !often.every((x) => x >= 0)) return [];
+    const by = cuts[k - 2], near = by - 1, unit = { nhl: " goals", mlb: " runs" }[sport] || "";
+    const club = (t) => (typeof teamNameIn === "function" ? teamNameIn(sport, t) : teamName(t));
+    const at = (a, b) => often.map((x, i) => i).slice(a, b), win = (t) => `${club(t)} by ${by} or more`;
+    const close = near > 2 ? `${near} or fewer` : near > 1 ? "1 or 2" : "1";
+    const out = [{ key: "fav", team: h.fav, at: at(0, k - 1), label: win(h.fav), say: win(h.fav) },
+      { key: "close", at: at(k - 1, k + 1), label: `Decided by ${close}`, say: `A game decided by ${close}` },
+      { key: "dog", team: h.dog, at: at(k + 1, m), label: win(h.dog), say: win(h.dog) }];
+    if (h.low != null && often.length > m) {
+      out.push({ key: "low", at: [m], label: `Low-scoring, ${Math.floor(Number(h.low))}${unit} or fewer`, say: "A low-scoring game" });
+    }
+    if (h.high != null && often.length > m + 1) {
+      out.push({ key: "high", at: [m + 1], label: `High-scoring, ${Math.ceil(Number(h.high))}${unit} or more`, say: "A high-scoring game" });
+    }
+    out.forEach((b) => { b.share = Math.round(100 * b.at.reduce((n, i) => n + often[i], 0)); });
+    out[1].share = Math.max(0, 100 - out[0].share - out[2].share);    // who wins by how much: the three say 100
+    return out;
+  }
+  /* A parlay's chance if the call is right: its chances in the button's columns, each weighed by how often it happens. */
+  function seeChance(p, fav, kinds, b) {
+    const h = kinds || {}, often = (h.often || []).map(Number), m = 2 * (h.cuts || []).length;
+    let q = (p || []).map(Number);
+    if (!b || !q.length || q.length !== often.length || !q.every((x) => x >= 0)) return null;
+    // Posted while the other side was the favorite: its winning columns are turned round (scriptodds.turned).
+    if (fav && fav !== h.fav) q = q.slice(0, m).reverse().concat(q.slice(m));
+    const w = b.at.reduce((n, i) => n + often[i], 0);
+    return w > 0 ? Math.round(100 * b.at.reduce((n, i) => n + q[i] * often[i], 0) / w) : null;
+  }
+  //: What a card carries for it: the block it stays in, its chance as posted, then its chance under each button.
+  function seeTag(kinds, sport, t) {
+    const now = seeButtons(kinds, sport).map((b) => seeChance(t.p, t.fav, kinds, b));
+    return `${t.g || 0}|${t.as}|${now.length && now.every((x) => x != null) ? now.join(",") : ""}`;
+  }
+  //: …read back under the nth button (none pressed: -1, and no second number).
+  function seeRead(tag, n) {
+    const [g, as, now] = String(tag).split("|");
+    return { g: Number(g), as, now: now && n >= 0 ? Number(now.split(",")[n]) : null };
+  }
+  /* The places of one list's cards (``tags``, in our own order) once the nth button is pressed: best fit first inside each
+     block, one we have not measured at the block's end, and with none pressed our own order as it stood. */
+  function seeOrder(tags, n) {
+    const xs = tags.map((t) => seeRead(t, n)), fit = (i) => (xs[i].now == null ? -1 : xs[i].now), at = xs.map((x, i) => i);
+    return n < 0 ? at : at.sort((a, b) => xs[a].g - xs[b].g || fit(b) - fit(a) || a - b);
+  }
+  /* The row above a game's parlays (``ts``: {as, p, fav} each). "" with fewer than two we have measured; one quiet line
+     where no button moves any of them. */
+  function seeRowHTML(kinds, sport, ts, key) {
+    const btns = seeButtons(kinds, sport);
+    const read = (ts || []).map((t) => [t.as, btns.map((b) => seeChance(t.p, t.fav, kinds, b))])
+      .filter(([, now]) => now.length && now.every((x) => x != null));
+    if (read.length < 2) return "";
+    if (!read.some(([as, now]) => now.some((x) => Math.abs(x - as) >= SEE_MOVES))) {
+      return `<p class="gr-see-none">How this game goes changes little for these parlays.</p>`;
+    }
+    const mark = (b) => (b.team && typeof teamMarkIn === "function" ? teamMarkIn(sport, b.team, 18) : "");
+    const one = (b) => `<button type="button" class="gr-see-b" data-see-b="${b.key}" data-say="${
+      escapeAttr(`${b.say} happens about ${b.share} times in 100 here.`)}" aria-pressed="false"><b>${escapeHtml(b.label)}</b><span>${
+      mark(b)}${b.share} in 100</span><i aria-hidden="true" style="--n:${b.share}%"></i></button>`;
+    const row = (xs) => (xs.length ? `<div class="gr-see-row">${xs.map(one).join("")}</div>` : "");
+    return `<div class="gr-see" data-gr-see="${escapeAttr(key)}" role="group" aria-label="How do you see this game?">
+      <p class="gr-see-q">How do you see this game?</p><div class="gr-see-rows">${row(btns.slice(0, 3))}${row(btns.slice(3))}</div>
+      <p class="gr-see-say" role="status">${SEE_HINT}</p><p class="gr-see-note" hidden>${SEE_NOTE}</p></div>`;
+  }
+  /* What is pressed, put on the page: the cards move inside their own block (three-leg, two-leg, scorers; one with a man
+     ruled out stays last), and each says its two numbers. The cards themselves move, so what is open in one stays open. */
+  function seeShow(row, glide) {
+    const on = SEE.get(row.dataset.grSee), btns = [...row.querySelectorAll("[data-see-b]")], n = btns.findIndex((b) => b.dataset.seeB === on);
+    btns.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n)));
+    row.querySelector(".gr-see-say").textContent = n < 0 ? SEE_HINT
+      : `${btns[n].dataset.say} The parlays below go best fit first, size by size. Tap it again for our order.`;
+    row.querySelector(".gr-see-note").hidden = n < 0;
+    const cards = [...(row.closest(".bp-game-sec, .gr-sec") || document).querySelectorAll("[data-see]")], lists = new Map();
+    const from = glide ? cards.map((c) => c.getBoundingClientRect()) : [];
+    cards.forEach((c, i) => {
+      if (c._seeAt == null) c._seeAt = i;
+      lists.set(c.parentElement, (lists.get(c.parentElement) || []).concat(c));
+    });
+    lists.forEach((cs, list) => {
+      const ours = cs.slice().sort((a, b) => a._seeAt - b._seeAt), want = seeOrder(ours.map((c) => c.dataset.see), n).map((i) => ours[i]);
+      if (want.some((c, i) => c !== cs[i])) want.forEach((c) => list.appendChild(c));
+      want.forEach((c, i) => {
+        const { as, now } = seeRead(c.dataset.see, n), rank = c.querySelector(".bp-rank");
+        let line = c.querySelector(".gr-see-line");
+        if (rank) { rank.textContent = String(i + 1); rank.setAttribute("aria-label", `Number ${i + 1}`); }
+        if (now == null) { if (line) line.remove(); return; }
+        if (!line) {
+          line = document.createElement("p");
+          line.className = "gr-see-line";
+          (c.querySelector(".gr-parlay-odds, .bp-posted") || c.firstElementChild).after(line);
+        }
+        line.innerHTML = `<span>${as}% as posted.</span> <span><b class="${now > as ? "up" : now < as ? "down" : ""}">${now}%</b> if you are right.</span>`;
+      });
+    });
+    if (!glide) return;
+    cards.forEach((c, i) => {
+      const to = c.getBoundingClientRect(), x = from[i].left - to.left, y = from[i].top - to.top;
+      if (Math.abs(x) + Math.abs(y) > 2 && typeof c.animate === "function") {
+        c.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.2, .7, .2, 1)" });
+      }
+    });
+  }
+  function seeTap(b) {
+    const row = b.closest("[data-gr-see]"), key = row && row.dataset.grSee;
+    if (!key) return;
+    if (SEE.get(key) === b.dataset.seeB) SEE.delete(key);
+    else SEE.set(key, b.dataset.seeB);
+    seeShow(row, !(typeof reduceMotion !== "undefined" && reduceMotion));
+  }
+  /* A report's: the game's half off its own grid (engine/gamereport.sec_kinds), for the parlays drawn while it stands here,
+     and none once the game has begun. */
+  let SEE_AT = null;
+  const seeOf = (r) => (CLOSED ? null : (((r.sections || []).find((s) => s && s.key === "kinds") || {}).blocks || [])
+    .map((b) => b && b.heat).find(Boolean) || null);
+  const seeItem = (t, out) => {
+    const m = /^(\d{1,3})% by our numbers/.exec(String(t.price_line || ""));      // the number its own card prints
+    return { g: out ? 1 : 0, as: m ? Number(m[1]) : Math.round(100 * Number(t.joint || 0)), p: t.kinds, fav: t.kinds_fav };
+  };
+  /* The Parlays page's: the slot above a game's cards filled and each card given its numbers (js/bestparlays.js draws both
+     before this file is in). ``ts``: a parlay each, in the order of the cards. */
+  function seePut(slot, kinds, sport, key, ts) {
+    slot.innerHTML = seeRowHTML(kinds, sport, ts, key);
+    const row = slot.querySelector("[data-gr-see]"), box = slot.parentElement;
+    if (!row || !box) return;
+    [...box.querySelectorAll(".bp-card")].forEach((c, i) => { if (ts[i]) c.dataset.see = seeTag(kinds, sport, ts[i]); });
+    if (SEE.has(key)) seeShow(row);
+  }
+
   /* THE SAFER VERSION OF A PARLAY (29 December 2026; engine/saferlines). The owner's research for the Giants at Lions game
      asked for less of the same men than our report did: six of its seven legs came in, and every player-prop parlay of
      ours lost. So under each two- and three-leg parlay stand the same men at easier numbers, all at one book, with how
@@ -1025,7 +1172,7 @@
         const done = !cross && settled(t);
         if (done) return done;
         const news = (t.legs || []).map((l) => newsOn(l, t)), outs = news.filter((n) => n && n.out);
-        return `<div class="gr-parlay">
+        return `<div class="gr-parlay"${SEE_AT && !cross ? ` data-see="${escapeAttr(seeTag(SEE_AT.kinds, SEE_AT.sport, seeItem(t, outs.length)))}"` : ""}>
         <div class="gr-parlay-head"><span class="gr-parlay-title"><b>${escapeHtml(t.title || "")}</b>${t.cls
           ? ` <span class="gr-parlay-class ${escapeAttr(t.cls)}">${escapeHtml(t.cls_label || "")}</span>` : ""}</span>${
           cross ? "" : ticketTag(t.legs)}${!CLOSED ? mainsHTML(t.mains) : ""}${(t.bet_legs || []).length && !CLOSED && !t.one_book_gone && !(cross && sgpxGoing(t)) && !outs.length
@@ -1180,6 +1327,8 @@
   const shown = new Map();
   if (typeof document !== "undefined") {
     document.addEventListener("click", (e) => {
+      const see = e.target.closest && e.target.closest("[data-see-b]");
+      if (see && see.dataset && see.dataset.seeB) { seeTap(see); return; }
       const all = e.target.closest && e.target.closest("[data-gr-all]");
       if (all && all.dataset && all.dataset.grAll) {
         // EVERY SECTION AT ONCE: open them all, or fold them back.
@@ -1442,7 +1591,15 @@
             bet_legs: ((gp[{ three: "threes", two: "twos" }[b.kind] || "scorers"] || [])
               .filter((t) => !/^scorers/.test(b.kind) || ((t.legs || []).length === 3) === (b.kind === "scorers3"))[i] || {}).legs || [] })) }));
       }
-      const inner = `${blocks.map(block).join("")}${extra}`;
+      // How the reader sees the game, over its parlays: a tap lines them all up by it (seeRowHTML).
+      const kinds = s.key === "parlays" && !fight ? seeOf(r) : null, seeKey = `${sport}|${r.game}|${String(r.date || "").slice(0, 10)}`;
+      const see = kinds ? seeRowHTML(kinds, sport, blocks.filter((b) => b && b.type === "parlays").flatMap((b) => b.items || [])
+        .map((t) => seeItem(t)), seeKey) : "";
+      SEE_AT = see ? { kinds, sport } : null;
+      const inner = `${see}${blocks.map(block).join("")}${extra}`;
+      SEE_AT = null;
+      // Drawn again with a button pressed (news, a price): what was pressed stands before the page is painted.
+      if (see && SEE.has(seeKey)) Promise.resolve().then(() => document.querySelectorAll("[data-gr-see]").forEach((x) => seeShow(x)));
       // ONE SECTION OPEN, THE REST ONE TAP AWAY (Ethan, 2026-11-15: "it still
       // feels all cluttered and hard to digest everything"). The short
       // version reads first; every other section folds to its title, and
@@ -1951,4 +2108,6 @@
   Object.assign(window.QBReport, { kindsHTML });
   // …and the news on a posted leg, for the pages with cards of their own (Parlays, Simple, Report Picks).
   Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch, outOf, outOfHTML, sharedLegs });
+  // …and how the reader sees a game, above its cards on the Parlays page.
+  Object.assign(window.QBReport, { seeButtons, seeChance, seeTag, seeOrder, seeRowHTML, seePut });
 })();
