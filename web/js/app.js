@@ -24476,7 +24476,7 @@ function cardStage(x) {
     });
 }
 
-function cardFooter(x) {
+function cardFooter(x, claim) {
   x.strokeStyle = "rgba(232,228,217,.12)";
   x.lineWidth = 1;
   x.beginPath();
@@ -24487,13 +24487,22 @@ function cardFooter(x) {
   x.textBaseline = "alphabetic";
   x.fillStyle = "rgba(232,228,217,.45)";
   x.font = cardFont(22, 400);
-  // The site's whole claim, on every card that leaves it.
-  x.fillText("Journaled at this price · graded in public", 48, 580);
+  // The site's whole claim, on every card that leaves it; a board row's own words come with it (shareCardData).
+  x.fillText(claim || "Journaled at this price · graded in public", 48, 580);
   x.textAlign = "right";
   x.fillStyle = "rgba(255,176,0,.8)";
   x.font = cardFont(24, 600);
   x.fillText("qellysbook.com", CARD_W - 48, 580);
   x.textAlign = "left";
+}
+
+/* A ROW WITH A PAGE IS NOT ALWAYS A PICK (30 December 2026): a prop the board passed on has a page and a picture too, and
+   the picture said "Journaled at this price". Ours are the Edge picks, the Long Shots and the Most Likely list. */
+function isOurPick(r) {
+  const d = state.data || {}, id = r.player ? propId : gameBetId;
+  return !!r.recommended || (d.long_shots || []).includes(r)
+    || [...(d.most_likely || []), ...((d.likely_board || {}).rows || [])].some((g) => (g.kind === "game") === !r.player
+      && id(g.market === "anytime_td" ? { ...g, line: r.line } : g) === id(r));
 }
 
 /* One shape for both kinds of pick, so the drawing does not need to know
@@ -24525,6 +24534,9 @@ function shareCardData(r) {
     hit: r.hit_prob != null ? `${Math.round(r.hit_prob * 100)}%` : "",
     headshot: r.headshot || "",
     team: r.team || "",
+    // Not "at this price": the journal keeps the price a pick went up at, and this row's may have moved since.
+    claim: isOurPick(r) ? "One of our picks · every one graded in public"
+      : "Not one of our picks · our number beside the book’s",
   };
 }
 
@@ -24668,7 +24680,7 @@ async function shareCardCanvas(d) {
   });
 
   if (logo) x.drawImage(logo, CARD_W - 142, 42, 96, 96);
-  cardFooter(x);
+  cardFooter(x, d.claim);
   return c;
 }
 
