@@ -44,6 +44,19 @@ HEURISTIC_CAP = 9.0
 #: A play rated this or higher is a big play wherever "big" is asked
 #: (the Live tab's feed, the chat's Big plays), whatever kind it is.
 BIG = 4.5
+#: A PLAY OF THE GAME MOVED THE GAME (30 December 2026). Nine of that night's first thirteen college finals named the
+#: opening tip, "Play of the game: Jumpball 1.2": the first row has no play before it to measure a swing from, so it
+#: carries a reading of its kind, and in a rout that beat every measured play. The best of the measured ones is the
+#: play now, named from a swing of about four points up: the thirteen's best read 0.1 to 0.6 in those nine routs, 1.6
+#: for a free throw at 79-86 with 42 seconds left, then 3.8, 5.1 and 5.4. detail.js recapFacts keeps the same rule.
+POG_MIN = 2.0
+
+
+def play_of_the_game(rows) -> dict | None:
+    """The row that moved a finished game most, or None when none of them did."""
+    rows = [r for r in rows or [] if isinstance(r, dict) and isinstance(r.get("rating"), (int, float))]
+    best = max([r for r in rows if "wpa" in r] or rows, key=lambda r: r["rating"], default=None)
+    return best if best is not None and best["rating"] >= POG_MIN else None
 
 
 def espn_win_chances(payload: dict) -> dict[str, float]:
