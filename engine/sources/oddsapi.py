@@ -1073,6 +1073,41 @@ def _read_cached_json(path):
         return None
 
 
+def _not_prices(data, url: str, old=None) -> bool:
+    """True for an answer that is not what ``url`` asks for, or that would wipe what the last one held.
+
+    A 200 IS NOT ALWAYS PRICES (30 December 2026, made to happen with a made-up feed): an empty page, a page of HTML,
+    half a page, or an error in place of a game's prices was written over the last good copy BEFORE it was read, and
+    the reader then died of it (a JSONDecodeError, which no build catches), on that build and on every free one after
+    it. One game is a dictionary with its list of books, a league is a list, the past comes under "data". And an EMPTY
+    list never replaces one that still holds a game to come: a feed that has lost its games is not a night without any."""
+    where = url.split("?")[0]
+    if "/historical/" in where:
+        return not isinstance(data, dict) or "data" not in data
+    if "/events/" in where:
+        return not isinstance(data, dict) or not isinstance(data.get("bookmakers"), list)
+    if not isinstance(data, list):
+        return data is None or where.endswith(("/odds", "/events"))
+    return (not data and isinstance(old, list)
+            and any(isinstance(e, dict) and starts_after(e, time.time()) for e in old))
+
+
+def _keep(path, body: str) -> bool:
+    """Write a fresh answer BESIDE the last good one, then swap it in, as `fetch.fetch_text` does: a full disk or a
+    restart in the middle of the write leaves the last good prices whole. False when it could not be kept."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(body)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return False
+
+
 def _request(url: str, cache_name: str, ttl: int = 300,
              timeout: int = 30, cache_only: bool = False) -> tuple[object, Quota]:
     """GET JSON with a short cache. Returns (parsed_json, quota).
@@ -1088,12 +1123,12 @@ def _request(url: str, cache_name: str, ttl: int = 300,
     path = CACHE_DIR / cache_name
     if cache_only:
         cached = _read_cached_json(path) if path.exists() else None
-        if cached is not None:
+        if cached is not None and not _not_prices(cached, url):
             return cached, Quota()
         raise OddsAPIError(f"no cached odds yet for {cache_name}")
     if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
         fresh = _read_cached_json(path)
-        if fresh is not None:
+        if fresh is not None and not _not_prices(fresh, url):
             return fresh, Quota()
 
     try:
@@ -1140,13 +1175,24 @@ def _request(url: str, cache_name: str, ttl: int = 300,
             return stale, Quota()
         raise OddsAPIError(f"Odds API request failed: {exc}") from exc
 
+    # READ BEFORE IT IS KEPT (`_not_prices`): anything but prices is an ask that failed, answered like one.
+    last = _read_cached_json(path) if path.exists() else None
+    try:
+        data = json.loads(body)
+    except ValueError:
+        data = None
+    if _not_prices(data, url, last):
+        if last is not None and not _not_prices(last, url):
+            return last, Quota()
+        raise OddsAPIError(f"Odds API answered with something that is not prices: {len(body)} byte(s) starting "
+                           f"{body.strip()[:60]!r}")
     if "includeLinks=true" in url:
         # BET IT (engine/betlinks): the bet-slip links go to their own small
         # sidecar and the paid cache keeps the body without them.
         from .. import betlinks
         body = betlinks.bank(body, cache_name, cache_dir=CACHE_DIR)
-    path.write_text(body)
-    _name_pull(cache_name)
+    if _keep(path, body):
+        _name_pull(cache_name)
     # Record what the API says is left so the budgeter schedules against the
     # real account rather than an assumption.
     #
