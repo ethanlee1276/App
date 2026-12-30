@@ -212,7 +212,10 @@ def test_ask_reads_the_scan_for_a_named_game_only():
     assert ms["props_under_the_microscope"][0]["clears"] is True
     assert "moves none of our numbers" in AB.SYSTEM
     src = open(os.path.join(ROOT, "engine", "askbot.py"), encoding="utf-8").read()
-    assert 'facts["games"] = [game_facts(boards[s], g, scan=True)' in src
+    # A question that names a game carries it (its report where it has one, since 30 December 2026: _game_asked).
+    assert 'facts["games"] = [_game_asked(boards[s], g, s, data_dir, GAME_ROOM[len(games)])' in src
+    asked = AB._game_asked(b, g, "nfl", None, AB.GAME_ROOM[1])
+    assert asked["matchup_scan"]["mismatches"], "no report written yet: its scan"
 
 
 def test_the_pick_page_carries_the_players_read():

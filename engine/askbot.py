@@ -161,6 +161,14 @@ def _lg_in(sport: str) -> str:
 MAX_TOOL_ROUNDS = 3
 MAX_TOOL_CALLS = 6
 MAX_TOOL_CHARS = 6000
+#: A game's report may take twice that: a football one carries twelve parlays, each with its safer version, a dozen picks and
+#: its own words. At Sonnet 5's price for reading ($2 a million tokens) the whole of it is about three quarters of a cent.
+TOOL_ROOM = {"game_report": 13000}
+#: The room each game a question names has in the question's own facts, by how many it names.
+GAME_ROOM = {1: 13000, 2: 8000, 3: 6000}
+#: What a question about tonight's weather needs of each game, and how many games it may name.
+WEATHER_KEYS = ("game", "date", "kickoff", "roof", "park", "weather", "weather_read", "stadium_note", "park_factors")
+WEATHER_GAMES = 20
 #: A search the API paused mid-turn is resumed at most this many times.
 MAX_CONTINUATIONS = 2
 
@@ -557,15 +565,18 @@ TOOLS = [
           {"sport": _SPORT_ARG, "team": {"type": "string", "description": "Optional: one team."},
            "limit": {"type": "integer"}}, "sport"),
     _tool("game_report",
-          "One game's written report, found by a team (and its opponent): for a game on tonight's boards, "
-          "who we think wins and why, the short version, what changed, the angles, the red zone, how the "
-          "game should go, the injuries and form, and the report's own picks, parlays and scorer pairs; for a "
-          "finished game (the newest one, when the team has no game tonight), the final, how the report did "
-          "— the call right or wrong, how many reads held, the injury report — what it had said, and each "
-          "of its picks and parlays won or lost with the number each finished with. For any question about "
-          "a game's report, what we said about a game, or how our picks did in a game.",
+          "One game's report, found by a team (and its opponent). For a game on tonight's boards: the report's own picks "
+          "and every parlay it carries, likeliest first by kind (two-leg, three-leg, touchdown or goal-scorer), each "
+          "parlay with its price to take, the game that hurts it most, what its card warns of (playable false: its card "
+          "says to pass unless a book pays take_it_at) and its safer version (not one of our bets); what we left off and "
+          "why (not picks); then who we think wins and why, the short version, what changed, the injuries, form, how the "
+          "game should go and what each club still plays for. For a finished game (the newest, when the team has no game "
+          "tonight; finished true when it has another one coming): the final, how the report did, and each pick and parlay "
+          "won or lost with the number each finished with. For who do you like, the picks or the best parlay in a game, "
+          "any question about a game's report, and how our picks did in a game.",
           {"team": {"type": "string", "description": "A team, by name, city or code."},
            "opponent": {"type": "string", "description": "Optional: the other team."},
+           "finished": {"type": "boolean", "description": "True for the team's newest game that is over."},
            "sport": _SPORT_ARG}, "team"),
     _tool("injuries",
           "The injury board: one team's list, one player's status, or a league's. For is a player playing, who is "
@@ -1312,9 +1323,24 @@ def _report_all(sec: dict | None) -> list:
     return out
 
 
-#: The sections Ask reads from an MLB, NHL or basketball report, in order.
-LEAGUE_REPORT_KEYS = ("facts", "pitching", "tape", "goalies", "carry", "defense", "watch", "weather",
-                      "injuries", "before")
+def _report_injuries(sec: dict | None) -> list:
+    """The injury section by club ("Lions: Blake Miller (T) \u2014 out. ..."); the practice report has a part of its own."""
+    out, club = [], ""
+    for b in (sec or {}).get("blocks") or []:
+        if not isinstance(b, dict):
+            continue
+        if b.get("type") == "h":
+            club = str(b.get("text") or "")
+        elif b.get("type") == "list" and club != "The practice report":
+            out += [(f"{club}: {x}" if club else str(x))[:240] for x in b.get("items") or []]
+    return out
+
+
+#: The sections Ask reads from an MLB, NHL or basketball report, the least needed last (they go first when it runs over).
+#: What the absences change, how the game should go, hockey's lines, who scores first, double-doubles and the last
+#: meetings were written after this list was, and Ask never saw them (30 December 2026).
+LEAGUE_REPORT_KEYS = ("facts", "pitching", "goalies", "absences", "injuries", "script", "tape", "watch", "carry", "defense",
+                      "weather", "lines", "scorers", "doubles", "meetings", "before")
 #: Lines Ask keeps of one such section. The basketball tape runs longer: a
 #: fourteen-row table, then the key matchups it leads to (2026-10-20 — at
 #: fourteen, Ask saw the table and never the matchups).
@@ -1346,13 +1372,54 @@ def _report_call(sec: dict | None) -> dict:
     return {k: v for k, v in out.items() if v not in (None, "", [])}
 
 
-#: What goes first when an NFL or college football report is over Ask's budget.
-REPORT_DROP = ("kicking_air", "tempo", "roles_on_the_move", "coaching_and_schedule", "last_meetings",
-               "how_it_should_go", "red_zone", "practice_report", "angles", "what_changed")
+#: A football report's parts, the most asked for first: when it runs over Ask's room, each says its first REPORT_FIRST lines
+#: in this order, then the rest of its own in the same order, while there is room.
+REPORT_PARTS = ("who_we_think_wins", "short_version", "what_each_club_plays_for", "what_changed", "what_decides_it",
+                "injuries", "angles", "how_it_should_go", "game_facts", "coaching_and_schedule", "practice_report", "red_zone",
+                "last_meetings", "player_form", "roles_on_the_move", "tempo", "kicking_air")
+REPORT_FIRST = 3
+#: The schedule's lines on who is in, who is out and who may rest.
+PLAYS_FOR = re.compile(r"clinched|playoff|\bseed\b", re.I)
 
 
-def report_facts(board: dict, g: dict) -> dict:
-    """A game's written report as Ask is shown it: the short version, what
+def _in_room(parts: dict, order, room: int) -> dict:
+    """``parts`` (a name: its lines, or one thing said whole) cut to ``room`` characters.
+
+    A LITTLE OF EACH, THEN ALL OF THE FIRST (30 December 2026). A part went in whole or not at all, so once the parlays
+    stood in the same answer a football report had room for its short version and nothing on who was hurt."""
+    size = lambda x: len(json.dumps(x, ensure_ascii=False, separators=(",", ":"), default=str))      # noqa: E731
+    names = [k for k in order if parts.get(k)] + [k for k in parts if parts.get(k) and k not in order]
+    if size({k: parts[k] for k in names}) <= room:
+        return {k: parts[k] for k in names}
+    took: dict = {}
+    used = 2
+
+    def take(k: str, upto: int) -> None:
+        nonlocal used
+        v = parts[k]
+        items = list(v.items()) if isinstance(v, dict) and k == "player_form" else v if isinstance(v, list) else None
+        if items is None:                                    # one thing (the call): whole, or not at all
+            if k not in took and used + size(v) + len(k) + 4 <= room:
+                took[k] = v
+                used += size(v) + len(k) + 4
+            return
+        have = len(took.get(k) or ())
+        for x in items[have:upto]:
+            need = size(x) + 1 + (0 if k in took else len(k) + 6)
+            if used + need > room:
+                return
+            took.setdefault(k, []).append(x)
+            used += need
+    for upto in (REPORT_FIRST, 10 ** 6):
+        for k in names:
+            take(k, upto)
+    if isinstance(took.get("player_form"), list):
+        took["player_form"] = dict(took["player_form"])
+    return {k: took[k] for k in names if k in took}
+
+
+def report_facts(board: dict, g: dict, room: int = 0) -> dict:
+    """A game's written report as Ask is shown it, in ``room`` characters (REPORT_CHARS): the short version, what
     has changed since it was first written, the last meetings, coaching and
     the schedule with the coaches' calls, each team's tempo, the practice
     report, role changes, the kicking air and every named player's form.
@@ -1363,6 +1430,7 @@ def report_facts(board: dict, g: dict) -> dict:
                None)
     if not rep:
         return {}
+    room = room or REPORT_CHARS
     secs = {x.get("key"): x for x in rep.get("sections") or [] if isinstance(x, dict)}
     if str(rep.get("sport") or "nfl") not in ("nfl", "cfb"):
         # MLB, the NHL, the NBA and the WNBA (engine/leaguereport): the
@@ -1375,21 +1443,22 @@ def report_facts(board: dict, g: dict) -> dict:
             lines = _report_all(secs.get(key))
             if lines:
                 out[key] = lines[:REPORT_LINES.get(key, REPORT_SECTION_LINES)]
-        out = {k: v for k, v in out.items() if v}
-        for key in reversed(LEAGUE_REPORT_KEYS):
-            if len(json.dumps(out, ensure_ascii=False)) <= REPORT_CHARS:
-                break
-            out.pop(key, None)
-        return out
+        return _in_room(out, ("who_we_think_wins", "short_version", "what_changed", *LEAGUE_REPORT_KEYS), room)
+    context = _report_texts(secs.get("context"))
     out: dict = {
         "who_we_think_wins": _report_call(secs.get("verdict")),
         "short_version": _report_texts(secs.get("short"))[:10],
         "what_changed": _report_changes(secs.get("changes"))[:10],
+        # A quarterback who may not play: the game both ways (engine/qbscenario).
+        "what_decides_it": _report_texts(secs.get("swing"))[:6],
+        "game_facts": _report_texts(secs.get("facts"))[:8],
+        "injuries": _report_injuries(secs.get("injuries"))[:14],
         "angles": _report_texts(secs.get("angles"))[:8],
         "red_zone": _report_texts(secs.get("redzone"))[:6],
         "how_it_should_go": _report_texts(secs.get("scripts"))[:5],
         "last_meetings": _report_texts(secs.get("meetings"))[:7],
-        "coaching_and_schedule": _report_texts(secs.get("context"))[:12],
+        "what_each_club_plays_for": [t for t in context if PLAYS_FOR.search(t)][:6],
+        "coaching_and_schedule": [t for t in context if not PLAYS_FOR.search(t)][:12],
         "tempo": [t for t in _report_texts(secs.get("identity")) if t.startswith("Tempo:")],
         "practice_report": _report_texts(secs.get("injuries"), "The practice report")[:8],
         "roles_on_the_move": _report_texts(secs.get("watch"), "Roles on the move")[:6],
@@ -1403,16 +1472,7 @@ def report_facts(board: dict, g: dict) -> dict:
                     if isinstance(it, dict) and it.get("form") and it.get("player") not in form:
                         form[it["player"]] = [f"{k}: {' | '.join(v)}" for k, v in it["form"]][:4]
     out["player_form"] = dict(list(form.items())[:REPORT_FORM_PLAYERS])
-    out = {k: v for k, v in out.items() if v}
-    while len(json.dumps(out, ensure_ascii=False)) > REPORT_CHARS and out.get("player_form"):
-        out["player_form"].popitem()
-        if not out["player_form"]:
-            out.pop("player_form")
-    for key in REPORT_DROP:
-        if len(json.dumps(out, ensure_ascii=False)) <= REPORT_CHARS:
-            break
-        out.pop(key, None)
-    return out
+    return _in_room(out, REPORT_PARTS, room)
 
 
 def game_facts(board: dict, g: dict, scan: bool = False) -> dict:
@@ -2420,7 +2480,7 @@ def our_picks(boards: dict, kind: str = "best_bets", sport: str = "", limit=None
                 for key, pool in (("twos", "two-leg"), ("threes", "three-leg"), ("scorers", "scorer pair")):
                     for t in g.get(key) or []:
                         if isinstance(t, dict):
-                            rows.append((-float(t.get("joint") or 0), _game_ticket(t, s, _pool_word(pool, t), g)))
+                            rows.append((-float(t.get("joint") or 0), _game_ticket(t, s, _pool_word(pool, t, s), g)))
             continue
         if kind == "pick_of_the_day":
             p = b.get("pick_of_the_day")
@@ -2886,7 +2946,9 @@ def record_split_answer(sport: str, split: str, market: str = "", side: str = ""
 #: A finished game's report picks and tickets Ask lists (each with its result), and the
 #: newest finished games a league's record lists.
 REPORT_PICKS_SHOWN = 12
-REPORT_TICKETS_SHOWN = 7
+#: EVERY PARLAY A REPORT CARRIES (30 December 2026): three two-leg, three three-leg and, in football, three and three
+#: touchdown parlays. It was seven, from when a report had one touchdown pair, so two of its three were never seen.
+REPORT_TICKETS_SHOWN = 12
 REPORT_GAMES_SHOWN = 8
 #: A kept report's parts Ask reads beside its fact check; the rest is the night before's.
 REPORT_KEPT_PARTS = ("who_we_think_wins", "short_version", "angles")
@@ -2896,9 +2958,15 @@ PARLAY_KIND_WORDS = {"three": "three-leg parlay", "two": "two-leg parlay", **dic
                      "scorers3": "three-leg touchdown parlay"}
 
 
-def _pool_word(pool: str, t: dict) -> str:
-    """A ticket's kind in words: three scorers are a parlay, not a pair (gameparlays.TD3_TOTAL)."""
-    return "three-leg touchdown parlay" if pool == "scorer pair" and len(t.get("legs") or []) == 3 else pool
+def _pool_word(pool: str, t: dict, league: str = "") -> str:
+    """A ticket's kind in words: three scorers are a parlay, not a pair (gameparlays.TD3_TOTAL), and in a league's own
+    answer a pair is what its page calls it, a touchdown or a goal-scorer parlay."""
+    if pool != "scorer pair":
+        return pool
+    if len(t.get("legs") or []) == 3:
+        return "three-leg touchdown parlay"
+    return {"nfl": "two-leg touchdown parlay", "cfb": "two-leg touchdown parlay",
+            "nhl": "two-leg goal-scorer parlay"}.get(league, pool)
 
 
 def _archive_dir():
@@ -2961,31 +3029,101 @@ def _how_it_did(row: dict) -> dict:
     return out
 
 
-def _report_tonight(board: dict, rep: dict, league: str) -> dict:
-    """A game on tonight's board: its facts and report as Ask reads any named game, the report's own
-    picks and its parlays and scorer pairs."""
+def _report_ticket(t: dict, league: str, pool: str, g: dict) -> dict:
+    """A parlay as its own report's answer tells it: `_game_ticket` without what the answer says once for them all (twelve
+    parlays share one league, one game and one note), and with the safer version its card shows under it (engine/saferlines)."""
+    out = {k: v for k, v in _game_ticket(t, league, pool, g).items() if k not in ("league", "game", "staked", "fair_price")}
+    if "what_each_kind_of_game_does_to_it" in out:
+        out["by_kind_of_game"] = out.pop("what_each_kind_of_game_does_to_it")
+    # The card's longest sentence, "pay +192, short of the +204 this needs ... pass": both numbers, said once.
+    if out.get("playable") is False and t.get("naive_words"):
+        out["pays_about"] = t["naive_words"]
+        said = [c for c in out.pop("its_card_says", []) if "own prices multiplied pay" not in c]
+        if said:
+            out["its_card_says"] = said
+    safer = t.get("safer") if isinstance(t.get("safer"), dict) else None
+    if safer and safer.get("legs"):
+        legs = " + ".join(f"{l.get('pick')} ({int(l['odds']):+d})" if isinstance(l.get("odds"), (int, float))
+                          else str(l.get("pick")) for l in safer["legs"] if isinstance(l, dict))
+        out["safer_version"] = (
+            f"{legs}: {round(100 * float(safer.get('joint') or 0))}% to land, pays about {safer.get('pays')} at "
+            f"{safer.get('book')}" + (f", worth it at {safer['take']} or better" if safer.get("take") else ""))
+    return out
+
+
+def _report_left(rep: dict) -> list:
+    """The report's "What we left off, and why" (engine/leftoff): each line with its label, never a pick of ours."""
+    sec = next((x for x in rep.get("sections") or [] if isinstance(x, dict) and x.get("key") == "left"), None)
+    return [f"{v['label']}: {v['title']}" + (f" ({v['price']})" if v.get("price") else "")
+            + (f", {round(100 * float(v['chance']))}%" if v.get("chance") else "") + f". {v.get('why') or ''}".rstrip()
+            for b in (sec or {}).get("blocks") or [] if isinstance(b, dict) and b.get("type") == "left"
+            for v in b.get("items") or [] if isinstance(v, dict) and v.get("label") and v.get("title")]
+
+
+def _game_asked(board: dict, g: dict, league: str, data_dir, room: int) -> dict:
+    """A game the question names, for the question's own facts: its report as `game_report` answers it (its picks and its
+    parlays first), or its lines, weather and scan where the board has written none.
+
+    THE REPORT, NOT THE SCAN (30 December 2026). It was the unit ranks, the game plan and the report's words, up to 22,000
+    characters a game and not one of our picks or parlays: "who do you like in the Lions game" needed a second look-up
+    to answer, with all of that read twice."""
+    rep = next((r for r in board.get("game_reports") or [] if isinstance(r, dict)
+                and r.get("home") == g.get("home") and r.get("away") == g.get("away")), None)
+    return json.loads(fit(_report_tonight(board, rep, league, data_dir, room) if rep
+                          else game_facts(board, g, scan=True), room))
+
+
+def _report_tonight(board: dict, rep: dict, league: str, data_dir=None, room: int = 0) -> dict:
+    """A game on tonight's board: its report's own picks and every parlay, what it left off, then its words, and the
+    matchup scan and the game plan where there is still room.
+
+    THE PICKS FIRST (30 December 2026). The scan and the plan stood in front of them, and an answer is cut at a length: a
+    member who asked for the Lions' parlays got 6,000 characters of unit ranks and no parlay at all."""
     from engine.reportkeep import parlays_for
     home, away = rep.get("home"), rep.get("away")
     g = next((x for x in board.get("games") or [] if isinstance(x, dict)
               and x.get("home") == home and x.get("away") == away), None) or {"home": home, "away": away}
-    out = {"league": league, "status": "not finished", **game_facts(board, g, scan=True)}
+    out = {"league": league, "status": "not finished", **game_facts(board, g)}
+    # Under way, or over and not graded yet: the scoreboard says which (the report itself stays as it stood at the start).
+    now = next((x for x in _live_games(league, data_dir)[0] if x["_key"] == (str(away), str(home))), None)
+    if now and now.get("state") not in ("", "pre", "scheduled"):
+        out["now"] = {k: now[k] for k in ("state", "score", "period", "clock", "detail") if k in now}
+        if now["state"] in ("post", "final"):
+            out["status"] = "over, its picks and parlays not graded yet"
+        elif now["state"] in ("live", "in"):
+            out["status"] = "under way: the report, its picks and its parlays stand as they did at the start"
     # A read, not a bet (gamereport.READ_ONLY, ZT), said so: a market we can rank but not price.
     picks = [dict(compact(b), **({"read_not_a_bet": "a market we can rank but not price yet; "
                                                      "not counted on the record"} if b.get("read_only") else {}))
              for b in board.get("report_bets") or []
              if isinstance(b, dict) and b.get("home") == home and b.get("away") == away]
     if picks:
-        out["report_picks"] = picks[:REPORT_PICKS_SHOWN]
+        out["report_picks"] = [{k: v for k, v in x.items() if k not in ("game_date", "matchup", "market", "opponent")}
+                               for x in picks[:REPORT_PICKS_SHOWN]]
     gp = parlays_for(board, g) or {}
-    tix = [_game_ticket(t, league, _pool_word(pool, t), gp) for key, pool in TICKET_POOLS for t in gp.get(key) or []
+    tix = [_report_ticket(t, league, _pool_word(pool, t, league), gp) for key, pool in TICKET_POOLS for t in gp.get(key) or []
            if isinstance(t, dict)]
     if tix:
         out["report_parlays"] = tix[:REPORT_TICKETS_SHOWN]
+        if any(t.get("safer_version") for t in tix):
+            out["safer_version_note"] = ("the same players at easier numbers, shown beside ours: not one of our bets, and "
+                                         "counted apart on the Record")
     # Why the game has no three-leg parlay, or none yet, in the report's own words
     # (gameparlays: props still to be bought or posted, too few of the report's picks priced, none that fit).
     why = gp.get("threes_note") or gp.get("props_note")
     if isinstance(why, str) and why:
         out["report_parlays_note"] = why
+    left = _report_left(rep)
+    if left:
+        out["left_off_and_why_not_picks"] = left
+    size = lambda x: len(json.dumps(x, separators=(",", ":"), default=str))                          # noqa: E731
+    room = (room or TOOL_ROOM["game_report"]) - FIT_NOTE
+    said = report_facts(board, g, max(2400, min(REPORT_CHARS, room - size(out) - 40)))
+    if said:
+        out["game_report"] = said
+    for key, part in (("game_plan", plan_facts(board, g)), ("matchup_scan", scan_facts(board, g))):
+        if part and size(out) + size(part) + 20 <= room:
+            out[key] = part
     return out
 
 
@@ -3016,12 +3154,12 @@ def _report_finished(league: str, wanted) -> dict | None:
                                     where=where).get(f"{day}|{away}|{home}") or {}
     if marks.get("picks"):
         out["report_picks"] = [_graded(x) for x in marks["picks"][:REPORT_PICKS_SHOWN]]
-    tix = [{"ticket": pool, "result": t.get("status") or "waiting", "legs": [_graded(x) for x in t.get("legs") or []]}
+    tix = [{"ticket": _pool_word(pool, t, league), "result": t.get("status") or "waiting", "legs": [_graded(x) for x in t.get("legs") or []]}
            for key, pool in TICKET_POOLS for t in marks.get(key) or []]
     if tix:
         out["report_parlays"] = tix[:REPORT_TICKETS_SHOWN]
     # A size the league had on paper was never posted (reportoutcome._own_tickets, GPWIN2).
-    paper = [{"ticket": pool, "result": t.get("status") or "waiting", "legs": [_graded(x) for x in t.get("legs") or []]}
+    paper = [{"ticket": _pool_word(pool, t, league), "result": t.get("status") or "waiting", "legs": [_graded(x) for x in t.get("legs") or []]}
              for key, pool in TICKET_POOLS for t in (marks.get("paper") or {}).get(key) or []]
     if paper:
         out["parlays_on_paper_never_posted"] = paper[:REPORT_TICKETS_SHOWN]
@@ -3036,9 +3174,10 @@ def _report_finished(league: str, wanted) -> dict | None:
     return out
 
 
-def game_report(boards: dict, team: str, sport: str = "", opponent: str = "", prefer: str = "") -> dict:
+def game_report(boards: dict, team: str, sport: str = "", opponent: str = "", prefer: str = "",
+                finished: bool = False, data_dir=None) -> dict:
     """One game's report, found by a team (and its opponent): tonight's when the team plays on a board,
-    else its newest finished game, with how the report did."""
+    else its newest finished game, with how the report did (``finished``: that one, whatever is coming)."""
     if not team:
         return {"error": "which team's game?"}
     for league in _leagues_for(sport, prefer):
@@ -3050,8 +3189,8 @@ def game_report(boards: dict, team: str, sport: str = "", opponent: str = "", pr
         board = boards.get(league) or {}
         rep = next((r for r in board.get("game_reports") or [] if isinstance(r, dict)
                     and wanted(r.get("home"), r.get("away"))), None)
-        if rep:
-            return _report_tonight(board, rep, league)
+        if rep and not finished:
+            return _report_tonight(board, rep, league, data_dir)
         done = _report_finished(league, wanted)
         if done:
             return done
@@ -4329,7 +4468,7 @@ def run_tool(name: str, args, boards: dict, prefer: str = "", data_dir=None) -> 
         if name == "defense_vs_position":
             return defense_vs_position(arg("position"), arg("team"))
         if name == "game_report":
-            return game_report(boards, arg("team"), sport, arg("opponent"), prefer)
+            return game_report(boards, arg("team"), sport, arg("opponent"), prefer, bool(a.get("finished")), data_dir)
         if name == "report_record":
             return report_record(sport, prefer)
         if name == "playoff_race":
@@ -4805,11 +4944,15 @@ def build_request(board: dict, question: str, history=None, pick: str = "",
             continue
         games += [(s, g) for g in named_games(boards[s], question if s == sport else "", mine)]
     games = games[:MAX_GAMES]
-    if "weather" in want and not games:
-        games = [(sport, g) for g in boards[sport].get("games") or [] if isinstance(g, dict)][:12]
     if games:
-        facts["games"] = [game_facts(boards[s], g, scan=True) for s, g in games]
+        facts["games"] = [_game_asked(boards[s], g, s, data_dir, GAME_ROOM[len(games)]) for s, g in games]
         sources += [{"label": f"{_game_label(g)}, lines and weather", "prop": ""} for _, g in games]
+    elif "weather" in want:
+        # THE WEATHER AND NOTHING ELSE (30 December 2026). "Weather tonight" sent the scan, the plan and the report of
+        # twelve games with it: 153,000 characters, about eight cents a question.
+        out = [(g, game_facts(boards[sport], g)) for g in boards[sport].get("games") or [] if isinstance(g, dict)]
+        facts["games"] = [{k: x[k] for k in WEATHER_KEYS if k in x} for _, x in out[:WEATHER_GAMES]]
+        sources += [{"label": f"{_game_label(g)}, lines and weather", "prop": ""} for g, _ in out[:WEATHER_GAMES]]
     if "record" in want:
         named = [s for s, rx in LEAGUE_WORDS.items() if re.search(rx, question.lower())]
         rec = record_facts(_load_json(data_dir / "record.json"), (named or [sport])[0])
@@ -5143,7 +5286,7 @@ def converse(client, model: str, req: dict, rounds: list) -> tuple:
                 src = tool_source(getattr(b, "name", ""), getattr(b, "input", None), out)
                 if src and src not in sources:
                     sources.append(src)
-            results.append({"type": "tool_result", "tool_use_id": getattr(b, "id", ""), "content": fit(out),
+            results.append({"type": "tool_result", "tool_use_id": getattr(b, "id", ""), "content": fit(out, TOOL_ROOM.get(getattr(b, "name", ""), 0)),
                             **({"is_error": True} if out.get("error") else {})})
         messages = messages + [{"role": "assistant", "content": list(response.content)},
                                {"role": "user", "content": results}]

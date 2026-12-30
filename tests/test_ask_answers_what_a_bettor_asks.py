@@ -199,7 +199,7 @@ def test_our_picks_by_kind_on_one_board_or_all():
                           "game": "DET @ NYJ", "fair_price": "+245", "take_it_at": "+280",
                           "legs": ["Jahmyr Gibbs OVER 80.5 Rushing Yards (-112)",
                                    "Amon-Ra St. Brown OVER 4.5 Receptions (-190)"]}, tickets[0]
-    assert [t["pool"] for t in tickets] == ["three-leg", "scorer pair"], "likeliest first, the old two-leg block unread"
+    assert [t["pool"] for t in tickets] == ["three-leg", "two-leg touchdown parlay"], "likeliest first, the old two-leg block unread"
     assert _run("our_picks", kind="pick_of_the_day")["rows"][0]["player"] == "Jahmyr Gibbs"
     ufc = _run("our_picks", kind="best_bets", sport="ufc")
     assert ufc["rows"][0]["pick"] == "Alex Pereira" and ufc["rows"][0]["odds"] == 110
