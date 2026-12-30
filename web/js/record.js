@@ -5696,13 +5696,15 @@ const REC_YEAR = 2026;
    1. docs/CHATS.md 28 December 22:06 UTC; engine/clinch.py and engine/nflrace.py (0752ce0e). 9,999 of 10,000 played-out
       seasons read as 100%, and three of the league's tiebreakers were never asked: with them it was 94%.
    2. docs/CHATS.md 29 December ("Beat the close"); engine/ledger.py (d71d0546). The record files of that day at 6:36 AM
-      and 1:46 PM Eastern, over the same 22,279 picks: 9,273 and 749 before, 5,413 and 3,817 after.
+      and 1:46 PM Eastern, over the same 22,279 picks: 9,273 and 749 before, 5,413 and 3,817 after. 4,462 that had been
+      counted one way or the other are not any more: an easier number with no price of its own at the close says nothing.
    3. docs/CHATS.md 29 December 06:55 UTC; engine/touchdowns.py (d29ac354). A straight line gave a team at 15 points
-      (22.6 / 15) to the .34 = 1.15 times the touchdowns that the points' power of 1.34 gives it. */
+      (22.6 / 15) to the .34 = 1.15 times the touchdowns that the points' power of 1.34 gives it. That is the fit over
+      5,244 games of a team, so "about": the ones at 14.8 points alone said 1.18 (1.57 against 1.33 scored). */
 const REC_YEAR_WRONG = [
   "We gave NFL teams a 100% chance of the playoffs before they had clinched. Seattle read 100% and should have read 94%. Fixed December 28.",
-  "We counted 9,273 of our Most Likely picks as better than the closing line and 749 as worse, because we took an easier number for a line that had moved our way. Counted right, it was 5,413 and 3,817. Fixed December 29.",
-  "We expected too many touchdowns from low-scoring NFL teams: 15% too many from one expected to score 15 points. Fixed December 29.",
+  "We counted 9,273 of our Most Likely picks as better than the closing line and 749 as worse, because we mistook an easier number for a line that had moved our way. Counted right, it was 5,413 and 3,817. Fixed December 29.",
+  "We expected too many touchdowns from low-scoring NFL teams: about 15% too many from one expected to score 15 points. Fixed December 29.",
 ];
 //: "card" on its own dates, "fold" after them, "" before: by the calendar of the reader, not of the games.
 function recYearWhen(now) {

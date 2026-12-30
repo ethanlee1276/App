@@ -211,8 +211,9 @@ def test_what_we_had_wrong_is_three_dated_lines_with_the_numbers_of_the_day():
     assert len(lines) == 3 and all(re.search(r" Fixed December (28|29)\.$", x) and "\u2014" not in x for x in lines), lines
     assert "Seattle read 100% and should have read 94%" in lines[0]
     assert all(n in lines[1] for n in ("9,273", "749", "5,413", "3,817"))
+    assert "because we mistook an easier number for a line that had moved our way" in lines[1], "\"took a number\" is a bet here"
     # The straight line against the measured power (engine/touchdowns, 29 December): 22.6 points an average team, power 1.34.
-    assert f"{round(100 * ((22.6 / 15) ** 0.34 - 1))}% too many from one expected to score 15 points" in lines[2]
+    assert f"about {round(100 * ((22.6 / 15) ** 0.34 - 1))}% too many from one expected to score 15 points" in lines[2]
     said = _text(_card())
     assert all(x in said for x in lines), "each word for word on the card"
 
