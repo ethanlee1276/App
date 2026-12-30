@@ -114,6 +114,14 @@ def _room_for(name: str, cache_dir=None, cap: int = CACHE_CAP) -> str:
     return name
 
 
+def in_play(season: int) -> int:
+    """``season``, or the one being played when that is earlier. A page that names no season gets the calendar's year
+    (server.py), and from New Year's Day that is a season ESPN has no league of: on 1 January 2027, with the fantasy
+    finals on Sunday, every ESPN league would have answered nothing."""
+    from ..pipeline import nfl_season_of
+    return min(int(season), nfl_season_of(None))
+
+
 def fetch_league(season: int, league_id: str, ttl: int = TTL) -> dict:
     """The raw league payload, cached to disk before anything reads it.
 
@@ -121,6 +129,7 @@ def fetch_league(season: int, league_id: str, ttl: int = TTL) -> dict:
     the setting to change, because "unauthorized" on its own sends the
     reader looking for a password field this app does not have.
     """
+    season = in_play(season)
     name = _room_for(f"espn_ffl_{season}_{league_id}.json")
     last = None
     for host in (BASE, FALLBACK):
@@ -274,7 +283,7 @@ def league(season: int, league_id: str, ttl: int = TTL) -> dict:
         "platform": "espn",
         "name": ((payload.get("settings") or {}).get("name")
                  or f"ESPN league {league_id}"),
-        "season": int(season),
+        "season": in_play(season),
         "slots": parse_slots(payload),
         "scoring": sc["scoring"],
         "unmapped": sc["unmapped"],

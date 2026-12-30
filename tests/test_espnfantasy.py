@@ -454,6 +454,40 @@ def test_the_empty_state_still_says_what_is_missing():
     assert ".ff-sync-alone" in css, "unstyled section"
 
 
+def test_a_league_still_answers_on_new_years_day():
+    """The desk names no season, so the server asks for the calendar's year:
+    from 1 January 2027 that is a season ESPN has no league of, and the
+    fantasy finals are on the 3rd."""
+    import datetime
+    from unittest import mock
+
+    def espn(url, name, **_k):
+        if "/seasons/2026/" not in url and "/seasons/2025/" not in url:
+            raise DataUnavailable(f"Could not fetch {url}: HTTP Error 404: Not Found")
+        return __import__("json").dumps(PAYLOAD)
+
+    def ask(day, season):
+        class _Day(datetime.date):
+            @classmethod
+            def today(cls):
+                return cls(*day)
+        with mock.patch("datetime.date", _Day), mock.patch.object(ef, "fetch_text", espn), \
+                mock.patch.object(ef, "_room_for", lambda name, *a, **k: name):
+            season = season or datetime.date.today().year             # server.py `_league_desk_espn`
+            got = ef.league(season, "77")
+            return got["name"], got["season"], ef.owner_of(ef.fetch_league(season, "77"), "{ABC}")
+
+    for day in ((2026, 12, 31), (2027, 1, 1), (2027, 1, 4), (2027, 2, 14)):
+        assert ask(day, None) == ("The League", 2026, "Mine"), day
+    assert ask((2027, 1, 1), 2025) == ("The League", 2025, "Mine"), "a season asked for by name is that season"
+    try:
+        ask((2027, 3, 11), None)
+    except DataUnavailable:
+        pass
+    else:
+        raise AssertionError("from March the new season is asked for, as before")
+
+
 def test_a_new_league_makes_room_and_one_kept_costs_nothing():
     import tempfile
     from pathlib import Path
