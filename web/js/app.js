@@ -29085,7 +29085,8 @@ function playsHTML(g) {
       ${at}${bubble(p)}</div>`;
   };
   const d = g.drive;
-  const driveLine = d && d.team ? `<div class="lb-drive">${escapeHtml(d.team)} drive
+  // A drive that is over is told by its plays: at half time this said "OKST drive, 1 play, -2 yd" (29 December 2026).
+  const driveLine = d && d.team && !d.result ? `<div class="lb-drive">${escapeHtml(d.team)} drive
       · ${d.plays} play${d.plays === 1 ? "" : "s"} · ${d.yards} yd${
       d.elapsed ? ` · ${escapeHtml(d.elapsed)}` : ""}</div>` : "";
   const row = (p) => {

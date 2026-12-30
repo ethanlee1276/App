@@ -420,6 +420,7 @@ def football_drives(payload: dict, league: str = "cfb",
         result = _drive_result(drive)
         if result:
             entry["result"] = result
+        _underway(entry, drive)
         if did not in by_id:
             order.append(did)
         by_id[did] = entry
@@ -442,6 +443,22 @@ def _drive_result(drive: dict) -> str:
         if v and len(v) <= _RESULT_MAX:
             return v
     return ""
+
+
+def _underway(out: dict, drive: dict) -> None:
+    """A drive still being played, without ESPN's two placeholders: until it ends its time is filed "0:00" and its start
+    as yard line 0, a goal line. All seven running drives recorded on 29 December 2026 (Oklahoma State at Clemson) had
+    both, and each had its real ones once it was over; the cards said "2 plays, 0 yards, 0:00" and the field under the
+    score drew the drive from the goal line. The start is the first snap's own spot (a kickoff is filed "1st and 10" too,
+    at the spot it was kicked from), and the time is left out."""
+    if out.get("result"):
+        return
+    if out["elapsed"] == "0:00":
+        out["elapsed"] = ""
+    if not out["start_yard_line"]:
+        snaps = (p.get("start") or {} for p in drive.get("plays") or [] if isinstance(p, dict)
+                 and "kickoff" not in str((p.get("type") or {}).get("text") or "").lower())
+        out["start_yard_line"] = next((_int(s.get("yardLine")) for s in snaps if _int(s.get("down"))), None)
 
 
 def current_drive(payload: dict, league: str = "cfb") -> dict | None:
@@ -469,6 +486,7 @@ def current_drive(payload: dict, league: str = "cfb") -> dict | None:
     result = _drive_result(cur)
     if result:
         out["result"] = result
+    _underway(out, cur)
     return out
 
 
