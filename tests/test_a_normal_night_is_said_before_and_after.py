@@ -377,13 +377,19 @@ def test_a_visitors_parlays_page_holds_no_number_of_a_members():
 def test_ask_can_say_whether_last_night_was_a_normal_one():
     days = [{"date": "2026-12-27", "night": {"n": 90, "w": 26, "said": 28.4, "lo": 18, "hi": 39}},
             {"date": "2026-12-28", "night": {"n": 160, "w": 25, "said": 45.68, "lo": 29, "hi": 62}},
-            {"date": "2026-12-29", "night": {"n": 40, "w": 12, "open": 62}}]
+            # tonight, as the engine writes it: a number for the ones graded so far, and the rest still open
+            {"date": "2026-12-29", "night": {"n": 40, "w": 5, "said": 11.9, "lo": 7, "hi": 17, "open": 62}}]
     few = [{"date": "2026-12-28", "night": {"n": 11, "w": 1, "said": 3.2}}]
     record = {"overall": {"settled": 9}, "report_calendar": {"all": {"days": days}, "nfl": {"days": few}, "nba": {"days": days[:1]}}}
-    of = lambda sport="", rec=record: askbot.record_facts(rec, sport).get("last_night_of_parlays_all_graded")   # noqa: E731
+    of = lambda sport="", rec=record, day="2026-12-29": askbot.record_facts(rec, sport, day).get("last_night_of_parlays_all_graded")   # noqa: E731
     assert of() == {"date": "2026-12-28", "parlays": 160, "landed": 25, "our_chances_said_about": 46,
                     "a_normal_night_lands": "29 to 62", "it_was": "fewer than a normal night"}, "not the night still being played"
     assert of("nba")["it_was"] == "a normal night" and of("nfl") == {"date": "2026-12-28", "parlays": 11, "landed": 1, "our_chances_said_about": 3}
+    assert of(day="2026-12-30")["date"] == "2026-12-28", "the morning after, with 62 of it still open, it is not told either"
+    days[-1]["night"].pop("open")
+    assert of()["date"] == "2026-12-28", "an evening whose first games are all graded and whose late ones have not begun is not over"
+    assert of(day="2026-12-30") == {"date": "2026-12-29", "parlays": 40, "landed": 5, "our_chances_said_about": 12,
+                                    "a_normal_night_lands": "7 to 17", "it_was": "fewer than a normal night"}, "and when it is, it is"
     assert of("cbb") is None and of(rec={"overall": {"settled": 9}, "report_calendar": {"all": {"days": [{"date": "2026-12-28"}]}}}) is None
     said = askbot.SITE_GUIDE[askbot.SITE_GUIDE.index("- The Record page"):askbot.SITE_GUIDE.index("- Zeno:")]
     assert "whether the last night's parlays were a normal night" in said and "one night says nothing about the next" in said, said
