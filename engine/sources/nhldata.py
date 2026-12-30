@@ -263,7 +263,8 @@ def refresh_rosters(conn, date: str, teams=TEAMS, fetch=fetch_roster, out_dir=No
     photo address carries the SEASON and the TEAM, so every trade and every
     new season left a face behind. One roster call per club (32 a day)
     re-states every current player's photo, and the day's rosters are kept
-    in ROSTER_FILE for the board. A club whose call fails keeps yesterday's."""
+    in ROSTER_FILE for the board. A club whose call fails, or answers with
+    nobody on it, keeps yesterday's."""
     import json as _json
     from pathlib import Path as _P
     from .. import db
@@ -272,6 +273,9 @@ def refresh_rosters(conn, date: str, teams=TEAMS, fetch=fetch_roster, out_dir=No
         try:
             players = parse_roster(fetch(team), team)
         except DataUnavailable:
+            failed.append(team)
+            continue
+        if not players:                 # a club has players: the page changed or came empty, and yesterday's stands
             failed.append(team)
             continue
         roster[team] = [{"name": p["name"], "pid": p["pid"], "position": p["position"]} for p in players]
