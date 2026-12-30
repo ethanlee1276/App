@@ -59,6 +59,8 @@ ACTOR = {"faceoff": "winningPlayerId", "hit": "hittingPlayerId", "giveaway": "pl
 SECOND = {"faceoff": ("losingPlayerId", "lost"), "hit": ("hitteePlayerId", "hit"),
           "block": ("blockingPlayerId", "blocked"), "penalty": ("drawnByPlayerId", "drawn"),
           "sog": ("goalieInNetId", "goalie"), "goal": ("goalieInNetId", "goalie")}
+#: How a shootout's try ended, by the league's name for the play.
+TRIES = {"goal": "goal", "shot-on-goal": "sog", "missed-shot": "miss", "failed-shot-attempt": "fail"}
 PERIOD_S = 1200
 #: A feed spot is kept inside the boards, with a foot to spare for rounding.
 HALF_LENGTH, HALF_WIDTH = 101.0, 43.5
@@ -173,9 +175,17 @@ def rink_rows(payload: dict) -> list[dict]:
     rows = []
     for pl in plays:
         per = pl.get("periodDescriptor") or {}
-        if str(per.get("periodType") or "") == "SO":
-            continue
         period = _int(per.get("number")) or 0
+        if str(per.get("periodType") or "") == "SO":
+            # A try is no shot of the game: no spot and no count, in a kind of its own. It is how the game was decided, and
+            # until 30 December 2026 the page's newest play stayed "End of overtime" through the whole shootout.
+            res, d = TRIES.get(str(pl.get("typeDescKey") or "")), pl.get("details") or {}
+            who, goalie = d.get("scoringPlayerId") or d.get("shootingPlayerId"), d.get("goalieInNetId")
+            if res and who:
+                rows.append({"id": _int(pl.get("eventId")) or 0, "period": period, "clock": "", "elapsed": rows[-1]["elapsed"] if rows else 0,
+                             "kind": "try", "res": res, "team": team_of(who) or abbr.get(d.get("eventOwnerTeamId"), ""), "player": name_of(who),
+                             **({"player2": name_of(goalie), "role2": "goalie"} if goalie else {})})
+            continue
         kind = KINDS.get(str(pl.get("typeDescKey") or ""), "other")
         d = pl.get("details") or {}
         actor = d.get(ACTOR[kind]) if kind in ACTOR else None
