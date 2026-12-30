@@ -547,6 +547,8 @@ function teamMark(abbr, size = 20, src = null, sport = null) {
   const league = sport || (typeof src === "string" ? src : "")
     || (typeof state !== "undefined" ? state.sport : "") || "nfl";
   const url = logoUrl(t.id || abbr, league, size);
+  // A small school is keyed by ESPN's number ("espn:131649"): its own letters, never "esp" (29 December 2026).
+  const own = t.abbr || (/^espn:/.test(abbr) ? t.nick : abbr);
   /* The monogram stays underneath, and STEPS ASIDE once a real logo
      paints. Ethan, 2026-08-12, with the rows circled: "the logos overlap
      whatever is underneath". A team logo is a transparent PNG, so the
@@ -562,7 +564,7 @@ function teamMark(abbr, size = 20, src = null, sport = null) {
             data-onerr="remove">`
     : "";
   return `<span class="team-mark-wrap" style="width:${size}px;height:${size}px"
-                role="img" aria-label="${escapeAttr(abbr)}">
+                role="img" aria-label="${escapeAttr(own)}">
   <svg class="team-mark" width="${size}" height="${size}" viewBox="0 0 24 24"
        aria-hidden="true" focusable="false">
     <defs>
@@ -576,7 +578,7 @@ function teamMark(abbr, size = 20, src = null, sport = null) {
     <path d="M1 16 L23 7 L23 10.4 L1 19.4 Z" fill="${t.secondary}" opacity="0.4"/>
     <text x="12" y="15.8" text-anchor="middle" font-family="system-ui, sans-serif"
           font-size="8" font-weight="800"
-          fill="${idealText(t.primary)}">${escapeAttr(String(abbr).slice(0, 3))}</text>
+          fill="${idealText(t.primary)}">${escapeAttr(String(own).slice(0, 3))}</text>
   </svg>${img}</span>`;
 }
 
