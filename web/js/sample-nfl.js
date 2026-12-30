@@ -14,8 +14,9 @@
         // Use the intro actions and page headings. Account owns its layout classes.
         const heading = host.querySelector("h1");
         const plans = host.id === "view-paywall";
+        // Not once the account is made: it stood between "Follow your teams" and its own sentence, a way out mid-step.
         const anchor = plans ? heading?.closest('[role="region"]')
-          : host.querySelector('[data-intro="next"], [data-intro="done"]') || heading;
+          : host.querySelector('[data-intro="next"], [data-intro="done"]') || (host.querySelector(".acct-email") && heading);
         if (!anchor || host.querySelector(".sample-link")) return;
         const link = document.createElement("a");
         link.className = "btn ghost sample-link";
