@@ -336,6 +336,7 @@ function hearPage(view) {
     t.setAttribute("role", "heading");
     t.setAttribute("aria-level", level);
   });
+  whAnswers(view);
   if (view !== whView()) return;
   clearTimeout(_whWide);
   _whWide = setTimeout(whWide, 500, view);
@@ -345,6 +346,13 @@ function hearPage(view) {
   // What the keys stood on was drawn again: the same thing in its new drawing.
   const was = _whLast, now = document.activeElement;
   if (was && was.key === _whAt && !was.el.isConnected && (!now || now === document.body)) whPut([whAgain(view, was)]);
+}
+//: What a form with a password answers under its button ("That email already has an account") is said as well as shown.
+//: The account page's own note is the time of the last sync: that one stays quiet.
+function whAnswers(view) {
+  view.querySelectorAll(".acct-note:not([role])").forEach((n) => {
+    if ((n.closest(".card") || n.parentElement.parentElement || view).querySelector('input[type="password"]')) n.setAttribute("role", "status");
+  });
 }
 //: A table wider than its box, with nothing in it to stand on, takes the keys itself: the arrows then move it.
 function whWide(view) {

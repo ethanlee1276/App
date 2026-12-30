@@ -11,3 +11,6 @@
 .hp-skip { position: fixed; top: 8px; left: 8px; z-index: 95; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px;
   font: inherit; font-weight: 700; color: var(--brand-ink); background: var(--brand-solid); cursor: pointer; }
 .hp-skip:not(:focus) { opacity: 0; pointer-events: none; }
+/* A form's answer line is there before it speaks: a screen reader does not say a line that was not on the page. Empty, it
+   takes no room (motion.js whAnswers). */
+.view .acct-note[role="status"]:empty { display: block; position: absolute; }
