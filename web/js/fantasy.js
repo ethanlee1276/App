@@ -1010,7 +1010,7 @@ function ffRankDisagreements(rows, limit) {
    "Rankings" in Week 17 with nothing to say so, twelve men who were out or on injured reserve among its first 150. */
 function ffRanksForHTML(d) {
   return `<div class="ls-note">${ffPhase(d) === "over"
-    ? "The fantasy season is over. This is a draft order, from how it went; next season\u2019s comes in August."
+    ? "The fantasy season is over. This is a draft order, from how it went."
     : "This is a draft order: what a player is worth over a whole season. For who to start now, open <b>This week</b>."}</div>`;
 }
 // Ruled out, in the league's own short words, off this week's injury report (fantasy_week.json `listed`).

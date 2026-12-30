@@ -62,6 +62,8 @@ def test_the_page_says_the_order_is_for_a_draft_and_marks_who_is_out():
     now, after, ir, out, q, none = got
     assert "draft order" in now and "open <b>This week</b>" in now
     assert "The fantasy season is over" in after and "This week" not in after
+    # It added "next season's comes in August": nothing in the build turns the order over on a date, so none is promised.
+    assert "from how it went" in after and "August" not in after and "next season" not in after, after
     assert ">IR<" in ir and ">Out<" in out and q == "" and none == ""
     room = _fn("rankBoardHTML")
     assert room.index("ffRanksForHTML(_ffData)") < room.index("rank-card"), "said before the table"
