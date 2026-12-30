@@ -5921,7 +5921,7 @@ function marketBestHTML(sig) {
   return `
     <div class="section-title minor">Every market, the best we have
       <span class="sub">— the top row in each market by EV, the Edge Board’s own order, that did NOT clear the bar.
-      Shown so the board is readable, not because we would bet them. No stake, no journal.</span></div>
+      Shown so the board is readable, not because we would bet them. No stake.</span></div>
     <div class="card" style="padding:0;--tone:var(--text-mute)">
       ${rows.map(row).join("")}
     </div>`;

@@ -98,7 +98,8 @@ def test_the_staked_gate_still_demands_recommended():
 def test_the_box_says_it_is_not_a_bet():
     body = _fn("marketBestHTML")
     assert "did NOT clear the bar" in body
-    assert "No stake, no journal" in body
+    # "No stake, no journal" until 30 December 2026: since 30 November the best near misses ARE journaled, on paper.
+    assert "No stake." in body and "no journal" not in body
     assert "would bet them" in body
 
 

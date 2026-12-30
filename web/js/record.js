@@ -4415,8 +4415,8 @@ async function renderRecord() {
       spread &amp; totals, sharp-anchor and model alike) — at the real book price
       shown when it was recommended. One entry per player &amp; market per day.
       Long Shots and stale-line flags are tracked in their own buckets at a flat
-      0.1u — never mixed into this record — and the Edge Board is a watchlist,
-      not tracked bets.${/* THE PAPER BOOK, disclosed here rather than in a
+      0.1u — never mixed into this record — and so are the near misses the Edge
+      page lists under “Every market, the best we have”.${/* THE PAPER BOOK, disclosed here rather than in a
         panel of its own. It used to open the Receipts tab as a two-row
         split with standard errors and a hundred-row list beneath it, which
         Ethan removed for the space — but the FACT it carried has to
