@@ -8776,8 +8776,11 @@ function gameCard(g, i) {
         n} pick${n === 1 ? "" : "s"}</span>` : "";
   // The card's name stands in for everything on it, so a screen reader
   // hears what a glance gets: when it starts and how many picks it holds.
+  // Once it has started: the score, in the order the two are named, and the clock (30 December 2026; it said neither).
+  const said = !isLive && !isFinal ? "" : [live.home_score != null ? `${live.away_score} to ${live.home_score}` : "",
+    hid ? "spoiler-free" : isFinal ? live.period || "Final" : liveHoldWord(live) || liveSaid(live).join(" ").trim()].filter(Boolean).join(", ");
   const when = !isLive && !isFinal ? whenLabel(g.date, g.kickoff) : "";
-  const doorFacts = escapeHtml((when ? `, ${when.replace(/\s*·\s*/g, ", ")}` : "")
+  const doorFacts = escapeHtml((said ? `, ${said}` : "") + (when ? `, ${when.replace(/\s*·\s*/g, ", ")}` : "")
     + (n ? `, ${n} pick${n === 1 ? "" : "s"}` : ""));
   return `
     <article class="game-card tilt ${isLive ? "is-live" : ""}" data-gid="${escapeHtml(gameId(g))}"
