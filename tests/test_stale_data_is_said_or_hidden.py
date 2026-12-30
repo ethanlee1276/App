@@ -83,6 +83,29 @@ def test_a_late_board_says_so_and_a_badly_late_one_withholds_its_picks():
     assert "display: none" in rule
 
 
+def test_a_finished_season_rests_instead_of_crying_stale():
+    """Nothing rebuilds the NFL's board after the Super Bowl (launch.refresh_nfl keeps the last one), so from the next day to
+    August every NFL page opened with "The build that feeds this page has not run since then"."""
+    over = next(line for line in APP.splitlines() if line.startswith("const seasonOver = "))
+    got = _node("""
+      const HOUR = 3600000, say = (gone, age) => { over = gone; host.innerHTML = ""; host._staleHTML = null; host.hidden = null;
+        renderStaleBar(age, "34h"); return [host.hidden, host.innerHTML.replace(/\\s+/g, " ")]; };
+      return { over: say(["nfl"], 34 * HOUR), stuck: say([], 34 * HOUR), other: say(["mlb"], 34 * HOUR), fresh: say(["nfl"], 60000) };""",
+                "staleWrite", "renderStaleBar",
+                pre="""var state={sport:"nfl", data:{}}, over=[], LEAGUE_LABEL={nfl:"NFL"}, OFF_LEAGUE_VIEWS=[], STALE_LOUD_MS=12*3600000,
+                  _staleArgs, host={classList:{remove(){}, toggle(){}}}; var wireDown=()=>[], slateNotice=()=>null, dataBehind=()=>null,
+                  boardViewNow=()=>true, withholdAfterMs=()=>3600000, staleAfterMs=()=>1800000;
+                  var document={getElementById:()=>host, querySelector:(q)=>over.find((s)=>q===`.sport-btn.off-season[data-sport="${s}"]`)};
+                  """ + over)
+    if got is None:
+        return
+    assert got["over"][0] is False and "The NFL season is over." in got["over"][1] and "has not run" not in got["over"][1], got
+    for k in ("stuck", "other"):
+        assert got[k][0] is False and "has not run since then" in got[k][1], (k, got[k])
+    assert got["fresh"] == [True, ""], got
+    assert "> staleAfterMs() && !seasonOver();" in _fn("updateAgo"), "the chip beside it does not say Stale either"
+
+
 def test_the_withhold_waits_for_a_slow_machine():
     got = _node("""
       _cycleMs = null; const a = withholdAfterMs();

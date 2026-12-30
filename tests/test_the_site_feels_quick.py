@@ -191,7 +191,7 @@ def test_the_freshness_chip_is_written_only_when_it_changes():
 def test_the_stale_bar_has_one_writer_that_skips_a_repeat():
     bar = _fn("renderStaleBar")
     assert "host.innerHTML" not in bar, "every write goes through staleWrite"
-    assert bar.count("staleWrite(host, ") == 10
+    assert bar.count("staleWrite(host, ") == 11
     write = _fn("staleWrite")
     assert "if (host._staleHTML === html) return;" in write
     notice = _fn("slateNotice")

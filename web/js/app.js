@@ -3804,6 +3804,9 @@ function staleWrite(host, html) {
   host.innerHTML = html;
 }
 
+/* OVER, NOT STUCK (30 December 2026): nothing rebuilds the NFL's board once its last game is played, so from the day after
+   the Super Bowl to August its page said its build had not run. markSeasons greys the league; the bar and the chip rest. */
+const seasonOver = () => !!document.querySelector(`.sport-btn.off-season[data-sport="${state.sport}"]`);
 function renderStaleBar(ageMs, ago) {
   _staleArgs = [ageMs, ago];
   const host = document.getElementById("stalebar");
@@ -3867,6 +3870,12 @@ function renderStaleBar(ageMs, ago) {
     return;
   }
   const bad = ageMs != null && ageMs > STALE_LOUD_MS;
+  if (bad && seasonOver()) {
+    host.hidden = false;
+    staleWrite(host, `<span><b>The ${escapeHtml(LEAGUE_LABEL[state.sport] || state.sport)} season is over.</b> This is its last
+      board; the picks come back with the next season. The <a href="#record">record</a> is current.</span>`);
+    return;
+  }
   if (!bad && notice) {
     host.hidden = false;
     staleWrite(host, slateNoticeHTML(notice));
@@ -3930,7 +3939,7 @@ function updateAgo() {
     : s < 3600 ? `${Math.round(s / 60)}m`
     : s < 172800 ? `${Math.round(s / 3600)}h`
     : `${Math.round(s / 86400)}d`;
-  const stale = known && (Date.now() - state.builtAt) > staleAfterMs();
+  const stale = known && (Date.now() - state.builtAt) > staleAfterMs() && !seasonOver();
   // Same wording either way so the chip's width barely moves; the live dot
   // is what says "and it's polling because games are running".
   // Two widths of the same fact: the sentence for desktop, the bare age
