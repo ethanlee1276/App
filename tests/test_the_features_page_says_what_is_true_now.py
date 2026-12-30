@@ -8,6 +8,8 @@
 * Game Lines opened the Futures page, and Futures had no row of its own.
 * Fast scoreboards: "a twelve-second loop". Twelve is the fight card's; the scores' has been five since 25 October.
 * Crypto: "the top 100 coins". The list is 250 long.
+* Weekly pick'em (a sixth, found the same day): "against the spread", NFL and college only. It is picking the winner,
+  in every league (engine/pickem.py), as its own page says.
 
 The figures are read from the code that sets them, so a change there that forgets the page fails.
 CONTROL: the page before fails every test; so do a row with either old figure, Game Lines without its tab, and a tab
@@ -53,6 +55,15 @@ def test_a_row_claims_only_what_the_site_does():
     assert "same small stake" in shots and "a record of their own" in shots, shots
     assert "only" not in edge, "other boards have carried stakes, and are counted in units"
     assert "what was held back and why" in edge, edge
+
+
+def test_the_pickem_row_plays_the_game_its_page_does():
+    from engine import pickem
+    row = _rows()["Weekly pick’em"][0]
+    own = (ROOT / "web" / "js" / "social.js").read_text(encoding="utf-8")
+    assert "pick the winner of every game on the board" in own and "ick the winner of every game on the board" in row, row
+    assert "spread" not in row, "nothing in the pick'em is graded against a line"
+    assert len(pickem.SPORTS) > 2 and "in every league" in row, (pickem.SPORTS, row)
 
 
 def test_game_lines_and_futures_each_open_their_own_page():

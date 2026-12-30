@@ -196,7 +196,7 @@ const FEATURES = [
   // karma week on — pick'em, Call it, the trivia, the vote, the ladders —
   // had never been written up here.
   ["Play along", "Free games — no stake, no prize",
-   [["Weekly pick’em", "Every NFL and college game against the spread, every week: standings for everyone and for your friends, private groups with an invite link, a push before picks lock, Tuesday’s recap and a season record on your profile. On The Feed’s Pick’em tab.", "feed"],
+   [["Weekly pick’em", "Pick the winner of every game on the board, in every league, free every week: standings for everyone and for your friends, private groups with an invite link, a push before football’s picks lock, Tuesday’s recap and a season record on your profile. On The Feed’s Pick’em tab.", "feed"],
     ["Call it", "In any game’s room, call what happens next and see the room’s calls beside yours.", "live"],
     ["Today’s question and trivia", "One question a day for everybody, and quick trivia in a live game’s stoppages.", "live"],
     ["Player of the game", "When a game goes final its room votes on who won it.", "live"],
