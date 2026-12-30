@@ -849,6 +849,14 @@ function renderPropPage() {
     if (lkRow || b) return renderGameBetPage(lkRow || b);
   }
   const t = pickTermsFor(state.propId, state.propLikely, state.propLikelyId, state.propBet);
+  /* STILL ON ITS WAY IS NOT "NOT THERE" (30 December 2026). A shared pick's link is opened before its board has come: for
+     as long as that took, seconds on a slow phone, the first thing it said was "That pick is not on tonight’s board".
+     The light copy comes first and does not carry every pick: only the whole board can say so. */
+  if (!t && (!state.data || (state.lightBoard && _loadInFlight))) {
+    host.innerHTML = `<p class="loading">Loading this pick…</p>`;
+    if (state.data) _loadInFlight.finally(() => { if (state.view === "prop") renderPropPage(); });
+    return;
+  }
   if (!t) {
     // A bookmarked or stale link. Say so — a blank page reads as broken.
     host.innerHTML = (state.data || {}).unread

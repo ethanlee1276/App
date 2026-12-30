@@ -63,6 +63,10 @@ function startSport(today) {
   const leagues = ["nfl", "mlb", "nba", "wnba", "cfb", "nhl", "cbb"];
   const asked = new URLSearchParams(location.search).get("sport");
   if (leagues.includes(asked)) return asked;
+  try {                                  // a page read again (a reload, a phone that had put it away): the league it was on
+    const was = (history.state || {}).lg;
+    if (leagues.includes(was)) return was;
+  } catch (e) { /* the league last used */ }
   try {
     const kept = localStorage.getItem("qb.sport");
     if (leagues.includes(kept)) return kept;
@@ -853,7 +857,7 @@ function applySport() {
   document.querySelectorAll(".sb-race").forEach((el) => {
     el.textContent = state.sport === "cbb" ? "NCAA tournament" : "Playoff race";
   });
-  if (hidden.includes(state.view)) switchView("recommended");
+  if (hidden.includes(state.view) && !_leagueStep) switchView("recommended");
   const gt = document.getElementById("games-title");
   // innerHTML, not textContent: this is the page's hero and it carries a
   // subtitle. Assigning textContent silently deleted the .sub span.
@@ -869,6 +873,14 @@ function applySport() {
 function sportRowLeague() {
   const g = state.view === "pbp" && state.pbp;
   return g && SPORT_META[g.league] ? g.league : state.view === "players" ? searchLeague() : state.sport;
+}
+// The roster tab is per-sport: a team abbreviation and a player search from
+// the league you just left mean nothing in the one you just entered.
+function rosterClear() {
+  state.rosterQuery = "";
+  _rosterOpen = null;
+  const box = document.getElementById("roster-search");
+  if (box) box.value = "";
 }
 function markSportRow(lit = sportRowLeague()) {
   document.querySelectorAll(".sport-btn").forEach((b) => setSelected(b, !!b.dataset.sport && b.dataset.sport === lit));
@@ -23438,17 +23450,48 @@ function markBackNav() { _backNavAt = Date.now(); }
    of the browser's to another # that brings no hashchange is told to the router here, once.
    tests/test_back_works_after_a_link_with_a_question_mark.py. */
 var _hashWas = typeof location === "undefined" ? "" : location.hash;
+/* A PAGE OF THE BROWSER'S HISTORY KNOWS ITS LEAGUE (30 December 2026). An address like "#game/bos-nyk-1230" or "#standings"
+   names no league, so Back from an NFL page to the NBA game read before it said "That game isn’t on the current slate",
+   and Back to the NBA's standings showed the NFL's. Every entry carries the league it was drawn for (a touch that names
+   no address keeps the one it has: the page being left is told how it looked after a door has already changed league),
+   and a step of the browser's puts that league and its board back before the router opens the page.
+   tests/test_back_brings_the_league_back.py. */
+var _leagueStep = false;       // such a step is under way: where it lands is the router's to open (applySport)
+function withLeague(st, keep) {
+  return Object.assign({}, st, { lg: (keep && ((st || {}).lg || (history.state || {}).lg)) || state.sport });
+}
+function leagueOfStep() {
+  const lg = (history.state || {}).lg, meta = SPORT_META[lg];
+  if (!meta || lg === state.sport || !SPORT_CODES.includes(lg)) return false;
+  const held = boardMemGet(meta) || lightMemGet(meta);
+  state.sport = lg;
+  state.data = held ? held.data : null;           // never the league just left's: a page with no board yet says it is loading
+  _boardFor = meta.api;
+  state.lightBoard = !!(held && held.data.light === true);
+  state.builtAt = held ? held.builtAt : null;
+  rosterClear();
+  _leagueStep = true;
+  try { applySport(); } finally { _leagueStep = false; }
+  return true;
+}
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("popstate", () => { _backNavAt = Date.now(); _routerNavAt = Date.now();
     const at = _backNavAt, moved = location.hash !== _hashWas;
     if (moved && typeof sheetsDown === "function") sheetsDown();   // first: the page is left at its own height, not a locked one's
     _hashWas = location.hash;
-    if (moved) setTimeout(() => { if (_hashSeenAt < at) window.dispatchEvent(new HashChangeEvent("hashchange")); }, 60);
+    const league = leagueOfStep(), draw = () => { if (league) { renderAll(); load(!!state.data); } };
+    if (moved) setTimeout(() => { if (_hashSeenAt < at) window.dispatchEvent(new HashChangeEvent("hashchange")); draw(); }, 60);
+    else draw();
   });
-  window.addEventListener("hashchange", () => { _hashWas = location.hash; });
+  window.addEventListener("hashchange", () => { _hashWas = location.hash;
+    setTimeout(() => { if (!(history.state || {}).lg) history.replaceState(history.state, ""); }, 0);   // a link's own entry, once the router has read it
+  });
   ["pushState", "replaceState"].forEach((step) => {
     const own = history[step];
-    history[step] = function () { own.apply(history, arguments); _hashWas = location.hash; };
+    history[step] = function (st, title, url) {
+      own.call(history, withLeague(st, step === "replaceState" && url == null), title, url);
+      _hashWas = location.hash;
+    };
   });
   ["touchstart", "wheel", "keydown"].forEach((ev) =>
     window.addEventListener(ev, () => { _touchedAt = Date.now(); }, { passive: true }));
@@ -26832,13 +26875,7 @@ function bind() {
       state.playerSlug = "";
       const search = document.getElementById("player-search");
       if (search) search.value = "";
-      // The roster tab is per-sport now: a team abbreviation and a player
-      // search from the league you just left mean nothing in the one you
-      // just entered.
-      state.rosterQuery = "";
-      _rosterOpen = null;
-      const rsearch = document.getElementById("roster-search");
-      if (rsearch) rsearch.value = "";
+      rosterClear();
       const url = new URL(location.href);
       url.searchParams.set("sport", state.sport);
       // A player's address names someone in the league just left, and the page under it is now the new
@@ -26946,6 +26983,7 @@ adoptViewMode();
 applySport();
 updateUnitNote();
 initialView();
+try { history.replaceState(Object.assign({}, history.state, { lg: state.sport }), ""); } catch (e) { /* file:// */ }   // the first entry's league
 watchSectionSubs();
 // Back where the reader was if this load replaced the page they put away (FOLDKEEP1).
 placeRestore();

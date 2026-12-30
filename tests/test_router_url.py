@@ -52,10 +52,12 @@ def _boot_harness():
 
 #: Swaps the stub's inert history for one that remembers, so the test can
 #: see WHICH call was made and with what — `pushState` here would trap the
-#: Back button on the bad URL, so telling them apart is the point.
+#: Back button on the bad URL, so telling them apart is the point. A call
+#: that names no address leaves the bar alone (the entry's league, app.js
+#: withLeague, 30 December 2026): not one of them.
 _RECORDER = """globalThis.history = {
   calls: [],
-  replaceState: function (s, t, u) { this.calls.push(["replace", u]); },
+  replaceState: function (s, t, u) { if (u != null) this.calls.push(["replace", u]); },
   pushState: function (s, t, u) { this.calls.push(["push", u]); },
 };"""
 
