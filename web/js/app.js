@@ -18023,6 +18023,7 @@ function renderWeather() {
         <a href="https://www.met.no/en" target="_blank" rel="noopener">Weather data from MET Norway</a>.</p>` : "";
   host.innerHTML = (games.length ? `<div class="card" style="padding:0">
       ${games.map(row).join("")}</div>${metno}` : (state.data || {}).unread ? outageHTML("the weather", state.sport) :
+    !state.data ? `<p class="loading">Loading the slate…</p>` :      // its board is on the way: not "No conditions to report"
     `<div class="empty-slate"><div class="es-icon">${icon("cloud", 30)}</div>
       <div class="es-title">No conditions to report</div>
       <div class="es-sub">The slate carries a weather reading for every outdoor game once
