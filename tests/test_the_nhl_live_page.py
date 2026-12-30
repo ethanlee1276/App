@@ -165,7 +165,7 @@ def test_every_event_lands_on_the_ice_turned_so_home_attacks_the_right():
     so = _pbp()
     so["plays"].append(_pl(18, "shot-on-goal", 5, 0, ptype="SO", xCoord=80, yCoord=0, eventOwnerTeamId=HOME_ID,
                            shootingPlayerId=PAST))
-    assert 18 not in {r["id"] for r in R.rink_rows(so)}, "a shootout is not play on the ice"
+    assert not {r["kind"] for r in R.rink_rows(so) if r["id"] == 18} & {"sog", "goal", "miss"}, "a shootout is not play on the ice"
 
 
 def test_a_play_is_its_players_side_and_a_block_names_both():
@@ -638,6 +638,42 @@ def test_a_play_reads_as_the_feeds_codes_and_names():
     assert face == {"title": "Faceoff", "sub": "Won by #93 Mika Zibanejad over #28 Elias Lindholm"}
     assert stop == {"title": "Stoppage", "sub": ""}, "the sentence never reached the page"
     assert miss["sub"] == "#88 David Pastrnak · slap · wide of net" and first["title"] == "Faceoff"
+
+
+def test_a_shootouts_tries_are_on_the_page_and_count_for_nothing():
+    """Nashville at Tampa Bay, 30 December 2026: from the end of overtime (02:52Z) to the final (03:01Z) the newest play on its page stayed
+    "End of overtime", and afterwards nothing on it said who had won it: the league's shootout plays were dropped (nhlrink.rink_rows)."""
+    pbp = _pbp()
+    before = R.rink_rows(pbp)
+    spot = dict(ptype="SO", sc="1010", xCoord=80, yCoord=2, shotType="wrist")
+    pbp["plays"] += [_pl(21, "period-start", 5, 0, ptype="SO"),
+                     _pl(22, "goal", 5, 0, eventOwnerTeamId=HOME_ID, scoringPlayerId=PAST, goalieInNetId=SHES, awayScore=0, homeScore=2, **spot),
+                     _pl(23, "shot-on-goal", 5, 0, eventOwnerTeamId=AWAY_ID, shootingPlayerId=PANA, goalieInNetId=SWAY, **spot),
+                     _pl(24, "missed-shot", 5, 0, eventOwnerTeamId=HOME_ID, shootingPlayerId=MARCH, goalieInNetId=SHES, reason="wide-of-net", **spot),
+                     _pl(25, "failed-shot-attempt", 5, 0, eventOwnerTeamId=AWAY_ID, shootingPlayerId=ZIB, **spot),
+                     _pl(26, "shot-on-goal", 5, 0, eventOwnerTeamId=AWAY_ID, **spot),                          # nobody named yet
+                     _pl(27, "shootout-complete", 5, 0, ptype="SO"), _pl(28, "period-end", 5, 0, ptype="SO")]
+    rows = R.rink_rows(pbp)
+    tries = rows[len(before):]
+    assert rows[:len(before)] == before and [(r["id"], r["kind"], r["res"], r["team"], r["period"], r["clock"]) for r in tries] == [
+        (22, "try", "goal", "BOS", 5, ""), (23, "try", "sog", "NYR", 5, ""), (24, "try", "miss", "BOS", 5, ""), (25, "try", "fail", "NYR", 5, "")], tries
+    assert not any(k in r for r in tries for k in ("x", "y", "score", "sog", "sc", "shot")), "no spot on the ice, no score and no count"
+    assert {r["elapsed"] for r in tries} == {before[-1]["elapsed"]}, "a shootout takes no game time"
+    assert not any("xg" in r for r in R.rink_doc(pbp, None, lambda s: 0.1)["events"] if r["kind"] == "try"), "and no expected goals"
+    plain, doc = _deep(), _deep()
+    doc["rink"]["events"] = [*plain["rink"]["events"], *tries]
+    doc["live"].update(period="P5", clock="")
+    got = _node(f"const a = {json.dumps(plain)}, b = {json.dumps(doc)}; return [a, b].map((d) => [Q.teamStats(d), Q.flow(d), Q.quiet(d)]);")
+    if got is None:
+        return
+    assert got[0] == got[1], "a try is no shot, no goal and no attempt of the game"
+    P = _parts(doc)
+    assert [re.sub(r"<[^>]+>", "", s["html"]) for s in P["says"][-4:]] == [
+        "David Pastrnak scores in the shootout", "Artemi Panarin is stopped by Jeremy Swayman in the shootout",
+        "Brad Marchand misses in the shootout", "Mika Zibanejad does not score in the shootout"], P["says"][-4:]
+    assert [(r["period"], r["clock"], r["scoring"], r["away_score"]) for r in P["rows"][-4:]] == [(5, "", False, None)] * 4
+    now = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", P["now"]))
+    assert "Last play · SO" in now and "Mika Zibanejad does not score in the shootout." in now, now[:300]
 
 
 # --- the parts it hands the page -----------------------------------------------------
