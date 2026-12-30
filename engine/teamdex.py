@@ -127,8 +127,9 @@ def _finals(conn, sport: str, where: str = "", args=()) -> list[dict]:
     fast one that covers most of them and a second guard at each caller
     to cover the rest.
     """
+    hockey = sport == "nhl"
     q = ("SELECT season, period, date, home, away, home_score, away_score, "
-         "spread, total, game_id FROM games WHERE sport=?"
+         "spread, total, game_id" + (", extra" if hockey else "") + " FROM games WHERE sport=?"
          + (" AND " + where if where else "")
          + " ORDER BY season DESC, period DESC")
     try:
@@ -136,9 +137,14 @@ def _finals(conn, sport: str, where: str = "", args=()) -> list[dict]:
     except Exception:                                         # noqa: BLE001
         return []
     from .gamemarket import FIXED_LINE
+    from .standings import NHL_PLAYOFF_TYPE, PAST_REGULATION, _hockey
     out = []
     for r in rows:
         g = dict(r)
+        if hockey:
+            kind, ended = _hockey(g)                  # lost past regulation, it is the third number of the record
+            g["past"] = ended in PAST_REGULATION and kind != NHL_PLAYOFF_TYPE
+            g.pop("extra", None)
         if _num(g.get("home_score")) is None or _num(g.get("away_score")) is None:
             continue
         if sport in FIXED_LINE:
@@ -405,7 +411,7 @@ def _add(acc: dict, mine: float, theirs: float, at_home: bool, g: dict):
     acc["points_against"] += theirs
     if mine > theirs:
         acc["wins"] += 1
-    elif mine < theirs:
+    elif mine < theirs and not g.get("past"):
         acc["losses"] += 1
     else:
         acc["ties"] += 1
@@ -462,7 +468,11 @@ def season_table(conn, sport: str, season: int) -> dict:
     if hit and hit[1] == stamp and _time.time() - hit[0] < SEASON_TABLE_TTL:
         return hit[2]
     out: dict = {}
+    from .nbacup import FINALS
+    cup = FINALS.get(int(season)) if sport == "nba" else None      # played, and in nobody's record (standings._regular)
     for g in _finals(conn, sport, "season=?", (season,)):
+        if cup and str(g["period"])[:10] == cup:
+            continue
         h, a = _num(g["home_score"]), _num(g["away_score"])
         for team, mine, theirs, at_home in ((g["home"], h, a, True),
                                             (g["away"], a, h, False)):

@@ -87,6 +87,35 @@ def test_a_tie_is_in_the_home_or_the_road_record_too():
     assert (tbl["record"], tbl["home"], tbl["away"]) == ("0-1-2", "0-0-1", "0-1-1"), tbl
 
 
+def test_a_team_page_has_the_tables_record_for_the_season():
+    """30 December 2026, live: Edmonton 28-9-4 at the top of its page and 28-13 under "Season by season"; Boston 24-8 and
+    25-8. The season's table counts an overtime loss as the league does, and leaves out the NBA Cup's final."""
+    from engine import nbacup, teamdex
+    so = '{"ended_in": "SO"}'
+    nhl = _book([_game("nhl", 2026, "2026-10-10", "CGY", "EDM", 2, 3), _game("nhl", 2026, "2026-10-12", "EDM", "CGY", 1, 2, so),
+                 _game("nhl", 2026, "2026-10-14", "VAN", "EDM", 5, 1), _game("nhl", 2026, "2026-10-16", "EDM", "VAN", 4, 3, so)])
+    nba = _book([_game("nba", 2026, "2026-12-01", "SAS", "BOS", 101, 111), _game("nba", 2026, "2026-12-03", "BOS", "SAS", 90, 99),
+                 _game("nba", 2026, nbacup.FINALS[2026], "SAS", "BOS", 100, 110)])
+    three = lambda r: (r + "-0").split("-")[:3]                                                        # noqa: E731
+    for conn, sport, clubs in ((nhl, "nhl", ("EDM", "CGY", "VAN")), (nba, "nba", ("BOS", "SAS"))):
+        table = _records(standings.compute(conn, sport, season=2026, today="2026-12-30"))
+        for t in clubs:
+            page = teamdex.profile(conn, sport, t)["seasons"][0]
+            assert [three(page["record"]), page["pf_per_game"], page["games"]] == [
+                three(table[t]["record"]), table[t]["pf_per_game"], table[t]["games"]], (t, page, table[t])
+    assert teamdex.profile(nhl, "nhl", "EDM")["seasons"][0]["record"] == "2-1-1"
+    assert teamdex.profile(nba, "nba", "BOS")["seasons"][0]["record"] == "1-1"
+    # In the playoffs a game lost in overtime is a game lost.
+    late = _book([_game("nhl", 2025, "2026-05-01", "EDM", "CGY", 1, 2, '{"ended_in": "OT", "type": 3}')])
+    assert teamdex.profile(late, "nhl", "EDM")["seasons"][0]["record"] == "0-1"
+    # The final was played: it is on the schedule and in the meetings.
+    assert len(teamdex.season_schedule(nba, "nba", "BOS")["games"]) == 3
+    assert teamdex.head_to_head(nba, "nba", "BOS", "SAS")["summary"]["record"] == "2-1"
+    # Every season's record has its playoffs in it, and the page says so.
+    more = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
+    assert "every game we hold, the playoffs too: record," in more
+
+
 def test_a_hockey_clubs_form_reads_the_same_on_both_pages():
     """The race page (our count) had Tampa Bay's streak as a dash after an overtime loss, where Standings (the league's)
     had L1, and ten clubs' last ten as "8-2" where Standings had "8-2-0"."""

@@ -2796,9 +2796,9 @@ function teamSeasonsHTML(p, sport) {
   if (!rows.length) return "";
   return `
     <div class="section-title">Season by season
-      <span class="sub">— record, points a game either way, and where each
-      unit ranked IN THAT SEASON. A rank without the field it came from is
-      not a fact anybody can use.</span></div>
+      <span class="sub">— every game we hold, the playoffs too: record,
+      points a game either way, and where each unit ranked IN THAT SEASON. A
+      rank without the field it came from is not a fact anybody can use.</span></div>
     <div class="rank-scroll"><table class="rank-table"><thead><tr>
       <th>Season</th><th>Record</th><th>Scored</th><th>Allowed</th>
       <th>Offense</th><th>Defense</th><th>ATS</th><th>O/U</th>
