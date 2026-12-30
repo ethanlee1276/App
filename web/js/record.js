@@ -5816,7 +5816,7 @@ function recYearHTML(year, now, fold) {
   const lost = s.out.u == null ? null : units(s.out.u), many = s.out.n !== 1;
   const out = !s.out.n ? "" : `<p class="ry-note">This record starts on ${recYearDate(year.d.record_epoch || s.from)}. The ${plural(s.out.n, "pick")} before that ${
     !lost ? "" : `${lost < 0 ? "lost" : "won"} ${Math.abs(lost).toFixed(1)} units and `}${many ? "are" : "is"} not counted here.${
-    s.out.bench ? ` Neither ${s.out.bench === 1 ? "is" : "are"} ${s.out.bench} from a league we are rebuilding.` : ""}</p>`;
+    s.out.bench ? ` Neither ${s.out.bench === 1 ? "is" : "are"} ${s.out.bench} from a league whose model is being rebuilt.` : ""}</p>`;
   const body = `<p class="ry-sub">${recYearSpan(s.from, s.to)}. The bad nights are as large as the good ones.</p>
     ${s.worst ? `<div class="ry-two">${night(s.worst, "Worst night", "neg")}${night(s.best, "Best night", "pos")}</div>` : ""}
     <div class="ry-cols"><div>

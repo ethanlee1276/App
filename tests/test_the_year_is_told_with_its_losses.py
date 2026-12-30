@@ -177,7 +177,7 @@ def test_the_counts_are_the_files_own_days_added_up():
                  "Game report picks 60.0% 65.8% \u22123.0", "Staked picks 58.3% 55.0% +1.1", "Most Likely 62.0% 63.2% \u22122.1",
                  "Pick of the Day, to date 52.5% 57.5% \u22129.6",
                  "This record starts on August 6. The 241 picks before that lost 26.7 units and are not counted here. "
-                 "Neither are 69 from a league we are rebuilding."):
+                 "Neither are 69 from a league whose model is being rebuilt."):
         assert line in said, (line, said)
     # A file from before the days said what their prices needed (engine/ledger.report_calendar) has a dash there, never a guess.
     rec = _record([{k: v for k, v in p.items() if k not in ("be_sum", "be_n")} for p in NIGHTS])
