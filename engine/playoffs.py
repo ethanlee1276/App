@@ -8,7 +8,8 @@ only ever draws what happened:
 * a matchup exists because two teams played each other in the postseason
   window, not because a seeding rule says they should;
 * a series score is the count of games each side won, so a 2-1 is a 2-1
-  and an unfinished series says how many games are in the book;
+  and an unfinished series says how many games are in the book; a round
+  that is one game (`ONE_GAME`) carries that game's points as well;
 * rounds are derived from the games themselves — a matchup sits in the
   round after every earlier matchup it shares a team with. That ordering
   falls out of who played whom, so it stays right through byes, reseeding
@@ -51,6 +52,9 @@ POSTSEASON = {
     # season, as every school's record does.
     "cbb":  ("date", (3, 17), True),
 }
+
+#: One game settles a round here: the page shows its final score, where "1 to 0" told a reader nothing (30 December 2026).
+ONE_GAME = ("nfl", "cfb", "cbb")
 
 ROUND_NAMES = {
     "nfl": ["Wild Card", "Divisional", "Conference Championship", "Super Bowl"],
@@ -143,6 +147,7 @@ def _matchups(sport: str, rows) -> list[dict]:
             "games": 0, "first": str(r["period"]), "last": str(r["period"]),
         })
         hs, as_ = float(r["home_score"]), float(r["away_score"])
+        m["points"] = {home: int(hs), away: int(as_)}
         if hs > as_:
             m["wins"][home] += 1
         elif as_ > hs:
@@ -215,6 +220,8 @@ def bracket(conn, sport: str, season: int | None = None,
             "teams": m["teams"], "score": [wa, wb], "games": m["games"],
             "leader": lead, "first": m["first"], "last": m["last"],
             "label": f"{a} {wa}–{wb} {b}",
+            **({"points": [m["points"][a], m["points"][b]]}
+               if m["games"] == 1 and (sport in ONE_GAME or m["name"] == "Play-In") else {}),
         })
     rounds = [{"round": i, "name": key[1], "matchups": by_round[key]} for i, key in enumerate(sorted(by_round), 1)]
 

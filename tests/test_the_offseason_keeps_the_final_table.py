@@ -130,7 +130,7 @@ def test_the_page_draws_the_final_under_the_wait():
         return src[j:src.index("\n}\n", j) + 2]
 
     prog = "\n".join([_fn(APP, "escapeHtml"), _fn(VISUALS, "escapeAttr"), _fn(APP, "pluralWord"), _fn(APP, "plural"),
-                      _fn(MORE, "stdGroupsHTML"), _fn(MORE, "standingsGroupHTML"), _fn(MORE, "bracketHTML"),
+                      _fn(MORE, "stdGroupsHTML"), _fn(MORE, "standingsGroupHTML"), _fn(MORE, "bracketHTML"), _fn(MORE, "brkSub"),
                       _fn(MORE, "finalStandingsHTML")]) + """
       var _stdGroup = "", state = {sport: "mlb"};
       const icon = () => "";
@@ -148,6 +148,7 @@ def test_the_page_draws_the_final_under_the_wait():
     assert out.returncode == 0, out.stderr
     plain, football = json.loads(out.stdout)
     assert plain.startswith("The 2027 MLB season has not started yet."), plain[:120]
+    assert "Series scores are games won. World Series" in plain, plain
     assert "2026 postseason · final" in plain and "World Series LAD 4 NYY 1" in plain, plain
     assert "2026 final standings — the league’s own final records · 3 groups" in plain, plain
     assert "All AL East AL Central AL West" in plain, "three groups get their chips"

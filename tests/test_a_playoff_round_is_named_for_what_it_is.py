@@ -9,6 +9,8 @@ first round under "NBA Finals", and hockey's page said "No postseason defined fo
 college night when both teams are in the playoff, and a series' place counted from the first round.
 """
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -97,6 +99,36 @@ def test_a_series_counts_its_rounds_from_the_first():
     more = first + [("2027-05-03", "BOS", "PHI", 100, 90)]
     assert [n for n, _m in _said(playoffs.bracket(_games("nba", more), "nba", 2026, "2027-05-04"))] == [
         "Play-In", "First Round", "Conference Semifinals"]
+
+
+def test_a_one_game_round_shows_its_final_score_and_a_series_its_games():
+    """Every NFL playoff game and every bowl on the page read "1" and "0" (seen on the live college page, 30 December 2026)."""
+    at = lambda b, name: next(r for r in b["rounds"] if r["name"] == name)["matchups"]                       # noqa: E731
+    nfl = playoffs.bracket(_games("nfl", WEEKS[0]), "nfl", 2026, "2027-01-19")
+    assert [(m["teams"], m["points"], m["score"]) for m in at(nfl, "Wild Card")] == [
+        (["CAR", "MIN"], [20, 23], [0, 1]), (["CIN", "KC"], [27, 35], [0, 1])]
+    bowls = playoffs.bracket(_games("cfb", BOWLS), "cfb", 2026, "2026-12-30", {"teams": TWELVE, "nights": cfprace.PLAYOFF_NIGHTS})
+    assert next(m for m in at(bowls, "Bowl games") if m["teams"] == ["ALA", "CIN"])["points"] == [40, 20]
+    spring = playoffs.bracket(_games("nba", [("2027-04-13", "PHI", "ORL", 100, 90), ("2027-04-17", "BOS", "MIA", 110, 100),
+                                             ("2027-04-19", "BOS", "MIA", 90, 100)]), "nba", 2026, "2027-04-20")
+    assert at(spring, "Play-In")[0]["points"] == [90, 100] and "points" not in at(spring, "First Round")[0]
+    assert at(spring, "First Round")[0]["score"] == [1, 1]
+    js = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
+    if not shutil.which("node"):
+        return
+    src = js[js.index("function brkSub("):js.index("function seedsHTML(")]
+    out = subprocess.run(["node", "-"], input="const escapeHtml = String;\n" + src + f"""
+      const words = (b) => bracketHTML(b).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim();
+      const [nfl, nba] = {json.dumps([nfl, spring])};
+      console.log(JSON.stringify([words(nfl), brkSub(nfl), brkSub(nba), brkSub(nba, true), words(nba)]));""",
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-600:]
+    got = json.loads(out.stdout)
+    assert got[0] == "Wild Card CAR 20 MIN 23 CIN 27 KC 35", got[0]
+    assert got[1] == "every game here was played, with its final score."
+    assert "games won, so an unfinished series" in got[2] and got[3].endswith("Series scores are games won."), got[2:4]
+    assert got[4].endswith("First Round BOS 1 MIA 1"), got[4]
+    assert js.count("${brkSub(b") == 2, "the season under way and the finished one"
 
 
 def test_hockeys_are_the_games_the_league_calls_playoff_games():
