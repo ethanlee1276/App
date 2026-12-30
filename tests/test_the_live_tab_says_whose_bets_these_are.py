@@ -72,6 +72,7 @@ def tap_chip(chip, sport="mlb", bar=("mlb", "nfl", "cfb")):
     const SPORT_META = {{ mlb: {{ logo: "" }}, nfl: {{ logo: "" }}, cfb: {{ logo: "" }} }};
     const SPORT_CODES = ["mlb", "nfl", "cfb", "nba", "wnba"];
     let _liveChip = "all", _liveChipSport = null, _liveFeedState = {{}};
+    const paintVenueBands = () => {{}};      // the picture behind the title, asked for once the row is drawn
     {_fn("escapeHtml")}
     const icon = () => "";
     const liveFeedWhyHTML = () => "", liveLostHTML = () => "";
