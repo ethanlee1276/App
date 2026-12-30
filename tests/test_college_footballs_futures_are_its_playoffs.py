@@ -32,10 +32,11 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import futures_build as FB                                        # noqa: E402
-import test_the_cfp_bracket as T                                  # noqa: E402
 from engine import cfprace as C                                   # noqa: E402
 from engine import futures as FU                                  # noqa: E402
 from engine import gate                                           # noqa: E402
+
+T = __import__("test_the_cfp_bracket")                            # the playoff's own made-up season (a sibling test file)
 
 APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
 
