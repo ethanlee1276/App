@@ -49,6 +49,7 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -87,6 +88,8 @@ TIMEOUT_S = 10
 #: A receipt is a few hundred bytes; the OpenTimestamps client reads no more than this of one.
 MAX_RECEIPT = 10000
 EXPORT_DAYS = 45
+#: A calendar day, as against an NFL week's label ("2026-W17").
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS anchors (
@@ -438,10 +441,17 @@ def export_payload(ledger_conn, store=None, now: _dt.datetime | None = None, day
 
     since = (now - _dt.timedelta(days=days)).strftime("%Y-%m-%d")
     today = _today_et(now)
+    # THE DAY THE GAME IS PLAYED, NEVER THE LABEL THE PICK IS FILED UNDER. An NFL pick's `date` is its week
+    # ("2026-W17"), which as text comes after every day of 2026 and before every day of 2027: until New Year no NFL
+    # pick was ever listed here, and from 1 January every one of them would have been, Sunday's before Sunday, in a
+    # file anybody can read. The day is the journal's own (`game_day`); a pick with no day is counted and never shown.
+    from . import ledger as _led
+    played = f"COALESCE({_led.day_expr('b')}, f.date)"
     try:
         rows = ledger_conn.execute(
-            "SELECT seq, sealed_ts, sport, date, player, market, side, line, odds, category, lead_min "
-            "FROM forecast_log WHERE date >= ? ORDER BY seq", (since,)).fetchall()
+            f"SELECT f.seq, f.sealed_ts, f.sport, {played} AS date, f.player, f.market, f.side, f.line, f.odds, "
+            "f.category, f.lead_min FROM forecast_log f LEFT JOIN bets b ON b.id = f.bet_id "
+            f"WHERE {played} >= ? ORDER BY f.seq", (since,)).fetchall()
     except sqlite3.Error:
         rows = []
     by_day: dict = {}
@@ -455,7 +465,7 @@ def export_payload(ledger_conn, store=None, now: _dt.datetime | None = None, day
             d["anchored"] += 1
             if a["status"] == "bitcoin":
                 d["bitcoin"] += 1
-        if r["date"] < today:
+        if _DAY.match(str(r["date"] or "")) and r["date"] < today:
             d["picks"].append({"seq": r["seq"], "sealed": r["sealed_ts"], "sport": r["sport"],
                                "player": r["player"], "market": r["market"], "side": r["side"],
                                "line": r["line"], "odds": r["odds"], "category": r["category"],

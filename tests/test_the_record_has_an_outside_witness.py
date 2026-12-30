@@ -73,14 +73,18 @@ def test_walk_reads_pending_and_bitcoin_attestations_and_forks():
 # ─── a ledger with a forecast chain, and a calendar that answers ───────────
 
 def _ledger(dates):
+    """A ledger with one pick sealed for each of ``dates``: the day it is filed under, or (label, the game's day)."""
     d = tempfile.mkdtemp()
     conn = sqlite3.connect(Path(d) / "ledger.db")
     conn.row_factory = sqlite3.Row
     conn.executescript("""CREATE TABLE forecast_log (seq INTEGER PRIMARY KEY AUTOINCREMENT,
         sealed_ts TEXT, bet_id INTEGER, ts TEXT, sport TEXT, date TEXT, player TEXT, market TEXT, side TEXT,
-        line REAL, odds INTEGER, hit_prob REAL, category TEXT, lead_min REAL, v INTEGER, prev_hash TEXT, hash TEXT)""")
+        line REAL, odds INTEGER, hit_prob REAL, category TEXT, lead_min REAL, v INTEGER, prev_hash TEXT, hash TEXT);
+        CREATE TABLE bets (id INTEGER PRIMARY KEY, date TEXT, game_day TEXT)""")
     prev = "0" * 64
     for i, day in enumerate(dates):
+        day, played = day if isinstance(day, tuple) else (day, None)
+        conn.execute("INSERT INTO bets VALUES (?,?,?)", (i + 1, day, played))
         h = hashlib.sha256(f"{prev}{i}".encode()).hexdigest()
         conn.execute("INSERT INTO forecast_log (sealed_ts, bet_id, ts, sport, date, player, market, side, line, odds, "
                      "hit_prob, category, lead_min, v, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,2,?,?)",
@@ -265,6 +269,31 @@ def test_the_export_reveals_picks_only_for_days_whose_games_are_over():
     assert "posted publicly" not in W.export_payload(conn, store, NOW)["how"]
     more = (ROOT / "web" / "js" / "more.js").read_text()
     assert '${(w.anchors || []).some((a) => a.posted) ? ", and posted publicly" : ""}' in more and "and posted publicly." not in more
+
+
+def test_an_nfl_pick_is_shown_after_its_game_and_never_before_it():
+    """The NFL files a pick under its week, and "2026-W17" is text that comes before every day of 2027: at midnight on
+    1 January the free file would have listed week 17's picks, three days before most of them were played (made to
+    happen on a ledger of week 18's picks with the clock on 7 January: 327 of 327 open picks listed, each with its side,
+    its line and its price)."""
+    dates = [("2026-W16", "2026-12-27"), ("2026-W17", "2026-12-31"), ("2026-W17", "2027-01-03"), ("2026-W18", "2027-01-10"),
+             ("2026-W17", None), "2027-01-01", ("2026-W01", "2026-09-10")]
+    conn, d = _ledger(dates)
+    store = W.connect(d / "witness.db")
+
+    def days(*ymdh):
+        p = W.export_payload(conn, store, dt.datetime(*ymdh, tzinfo=dt.timezone.utc))
+        return {x["date"]: (x["n"], [y["player"] for y in x["picks"]]) for x in p["days"]}
+    new_years_eve, new_year = days(2027, 1, 1, 4), days(2027, 1, 1, 6)            # 11 PM Eastern, and 1 AM
+    told = {who for _n, picks in new_year.values() for who in picks}
+    assert not told & {"P2", "P3", "P4", "P5"}, f"picks on games still to be played, in a free file: {sorted(told)}"
+    assert new_years_eve["2026-12-27"] == (1, ["P0"]), "a week whose games are over is shown, as the page says"
+    assert new_years_eve["2026-12-31"] == (1, []) and new_year["2026-12-31"] == (1, ["P1"])
+    assert new_year["2027-01-01"] == (1, []), "tonight's picks are counted, not shown"
+    assert new_year["2027-01-03"] == (1, []) and new_year["2027-01-10"] == (1, []), "Sunday's picks before Sunday"
+    assert not [v for k, v in {**new_years_eve, **new_year}.items() if "W" in k and v[1]], "a pick with no day is never shown"
+    assert "2026-09-10" not in new_year and "2026-W01" not in new_year, "September is not in the last 45 days"
+    assert days(2027, 1, 4, 6)["2027-01-03"] == (1, ["P2"]) and days(2027, 2, 14, 18)["2027-01-10"] == (1, ["P3"])
 
 
 def test_run_does_all_three_and_survives_an_empty_chain():
