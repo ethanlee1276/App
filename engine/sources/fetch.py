@@ -229,16 +229,41 @@ def not_the_file(text: str, cache_name: str, path: Path | None = None) -> str:
         return "a web page"
     if cache_name.endswith(".json"):
         return "half a page" if head[0] in "{[" and text.rstrip()[-1:] not in ("}", "]") else ""
-    if "\n" not in text.strip() and path is not None and path.exists():
+    if path is None or not path.exists():
+        return ""
+    if "\n" not in text.strip():
         with open(path, encoding="utf-8", errors="replace") as fh:
             if fh.readline().strip() and fh.readline().strip():
                 return "a table without a single row"
+    # ITS LAST LINE HAS NO END AND TOO FEW COLUMNS: the table was cut on its way. The whole one we have stays; `fetch_csv`
+    # downloads again when there was none.
+    if text[-1:] not in "\r\n" and _columns(text[text.rfind("\n") + 1:]) < _columns(text[:text.find("\n")]):
+        return "a table cut short"
     return ""
+
+
+def _columns(line: str) -> int:
+    return len(next(csv.reader([line]), []))
+
+
+def has_columns(*needs):
+    """``fetch_text``'s ``good`` for a table: what it lacks, in words, or "". One of ``needs`` may be a tuple: any will do.
+
+    A TABLE THAT LOST A COLUMN IS READ AS NOUGHTS (30 December 2026: the NFL's real build, one column of nflverse's
+    tables under another name at a time). Without "receiving_yards" every receiver had caught for 0 yards, without
+    "player_display_name" the season's games belonged to nobody and the board stood on last season's, and a schedule
+    without "away_team" published two games against no one: nothing stopped and nothing said so. nflverse has renamed
+    columns before ("recent_team", "interceptions")."""
+    def good(text: str) -> str:
+        have = set(next(csv.reader([text.lstrip("\ufeff").split("\n", 1)[0].strip()]), []))
+        gone = [n if isinstance(n, str) else n[0] for n in needs if not have & ({n} if isinstance(n, str) else set(n))]
+        return "a table without its " + ", ".join(gone) if gone else ""
+    return good
 
 
 def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
                timeout: int = 45, user_agent=USER_AGENT,
-               headers: dict | None = None) -> str:
+               headers: dict | None = None, good=None) -> str:
     """Return the text body of ``url``, caching it under ``cache_name``.
 
     If a fresh cache exists it is used. On a network failure a stale cache is
@@ -248,6 +273,8 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     page compressed only (Polymarket, 2026-11-14: "send the header
     Accept-Encoding: gzip") is asked for it, and a gzip body is unpacked
     below whoever asked.
+
+    ``good(text)``: what is wrong with the page in words, or "" (`has_columns`); a wrong one is not kept.
     """
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = _cache_path(cache_name)
@@ -265,7 +292,7 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
         if url.endswith(".gz") or raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         text = raw.decode("utf-8", errors="replace")
-        odd = not_the_file(text, cache_name, path)
+        odd = not_the_file(text, cache_name, path) or (good(text) if good else "")
         if odd:
             raise ValueError(f"answered with {odd}, {len(raw)} byte(s)")      # the last copy, as for no answer
         STALE_SERVED.pop(cache_name, None)
