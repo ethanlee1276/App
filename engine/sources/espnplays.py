@@ -275,8 +275,28 @@ def football_plays(payload: dict, league: str = "cfb",
             if pid:
                 seen.add(pid)
             rows.append(_football_row(p, team, home, away, roster))
+    _stuck_clocks(rows, league)
     _rate(rows, league, payload)
     return rows[-limit:] if limit and limit > 0 else rows
+
+
+def _stuck_clocks(rows: list[dict], league: str) -> None:
+    """COLLEGE FOOTBALL'S CLOCK MOVES ONLY WHERE ITS FEED SETS IT (30 December 2026): a punt, a time-out, most scores.
+    Every play between two of those carries the clock of the last one, so Oklahoma State at Clemson had eleven plays,
+    three and a half minutes of the game, all at "Q1 13:34", and a run at 1:49 after an interception at 1:39. A clock
+    the quarter has already shown is no reading, and the row keeps its quarter alone: 81 of that game's first 107 plays.
+    A touchdown takes the clock of the kickoff after it."""
+    if league != "cfb":
+        return
+    seen: set = set()
+    for i, r in enumerate(rows):
+        at = (r["period"], r["clock"])
+        if at in seen:
+            nxt = rows[i + 1] if i + 1 < len(rows) else {}
+            up = (nxt.get("period"), nxt.get("clock"))
+            scored = r["scoring"] and "kickoff" in str(nxt.get("event")).lower() and up[0] == at[0] and up not in seen
+            r["clock"] = up[1] if scored else ""
+        seen.add(at)
 
 
 def _rate(rows: list[dict], league: str, payload: dict) -> None:
@@ -428,7 +448,9 @@ def football_drives(payload: dict, league: str = "cfb",
     # THE PAGE'S PLAYS ARE RATED TOO (30 December 2026). Only the card's six were (`football_plays`), and the page's
     # file is written from here: 0 of the 92 plays in Oklahoma State at Clemson's file had a win chance, so football's
     # page had no Win chance line, no play of the game and no big-moment alert, where basketball's had all three.
-    _rate([r for d in out for r in d["plays"]], league, payload)
+    every = [r for d in out for r in d["plays"]]
+    _stuck_clocks(every, league)
+    _rate(every, league, payload)
     return out
 
 
