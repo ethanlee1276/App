@@ -3624,6 +3624,8 @@ if (typeof document !== "undefined" && typeof document.addEventListener === "fun
     pbpBigPaint();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && PBP_BIG.on) { PBP_BIG.on = false; pbpBigPaint(); } });
+  // Leaving the game closes it, by the phone's Back button too: it stayed over the next page, its score standing still (30 December 2026).
+  if (window.addEventListener) window.addEventListener("hashchange", () => { if (PBP_BIG.on) { PBP_BIG.on = false; pbpBigPaint(); } });
   // A wake lock is let go when the page is hidden; asked for again on return.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && PBP_BIG.on) { PBP_BIG.lock = null; pbpBigLock(true); }
