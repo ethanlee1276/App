@@ -806,7 +806,8 @@ def test_save_puts_the_slip_in_my_bets_with_its_legs():
         const e = S.entryOf(card, 25, 900, key);
         BETS = [e];
         const again = S.card(card);
-        process.stdout.write(JSON.stringify({{ html, key, same: S.slipKey(flipped) === key, e, again }}));
+        const one = S.entryOf(Object.assign({{}}, card, {{ legs: card.legs.slice(0, 1) }}), 25, -140, "one");
+        process.stdout.write(JSON.stringify({{ html, key, same: S.slipKey(flipped) === key, e, again, one }}));
     """, book=True))
     if out is None:
         return
@@ -819,6 +820,7 @@ def test_save_puts_the_slip_in_my_bets_with_its_legs():
     assert e["stake"] == 25 and e["odds"] == 900 and e["book"] == "FanDuel" and e["date"] == "2026-10-18"
     assert e["sport"] == "Other", "an NFL and MLB ticket is no one sport"
     assert e["desc"].startswith("3-leg parlay: Puka Nacua Over 5.5 Receptions + ")
+    assert got["one"]["desc"] == "Puka Nacua Over 5.5 Receptions", "a single off a screenshot was a \"1-leg parlay\""
     assert e["legs"][0] == {"sport": "nfl", "player": "Puka Nacua", "team": "LA", "game": "BUF @ LA",
                             "market": "receptions", "side": "over", "line": 5.5, "odds": -140}, \
         "the board's names and codes, and the game that finds it tomorrow"
@@ -851,8 +853,21 @@ def test_the_tracker_settles_what_the_box_score_settles():
     assert got["allpush"]["b"]["result"] == "push"
     # +600 is 7.0; without the even-money leg that pushed it pays 3.5 — +250.
     assert got["pushwin"]["b"]["result"] == "win" and got["pushwin"]["b"]["paid_odds"] == 250
-    assert got["pushunknown"]["b"]["result"] == "pending" and "set the price your book paid" in got["pushunknown"]["b"]["settle_note"]
+    assert got["pushunknown"]["b"]["result"] == "pending" and got["pushunknown"]["b"]["settle_note"] == "Won with a leg pushed"
     assert got["open"]["moved"] is False and got["already"]["moved"] is False, "a settled bet is the reader's"
+
+
+def test_a_win_we_cannot_price_says_what_the_reader_can_do():
+    """It said "set the price your book paid on My Bets", which has no way to set one: its Win button pays the whole ticket."""
+    out = _node(_vm("""
+        const b = (note) => ({ id: "1", src: "slip", desc: "2-leg parlay: A ML + B ML", book: "FanDuel", stake: 10, odds: 900, result: "pending", settle_note: note });
+        process.stdout.write(JSON.stringify(["Won with a leg pushed", "won with a leg taken off: set the price your book paid"].map((n) => S.trackCardHTML(b(n), null))));
+    """).replace("'utf8')", "'utf8').replace('entryOf, settleOne', 'entryOf, trackCardHTML, settleOne')"))
+    if out is None:
+        return
+    new, kept = json.loads(out)
+    assert "Won with a leg pushed, and we hold no price for that leg. In My Bets, log the ticket at the price your book paid and delete this one: Win would count the whole price." in new, new[:900]
+    assert "won with a leg taken off, and we hold no price" in kept and "set the price" not in new + kept, kept[:900]
 
 
 def test_app_js_hooks_the_live_tab_and_my_bets_reads_the_paid_price():

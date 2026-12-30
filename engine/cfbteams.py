@@ -56,6 +56,17 @@ MAX_NAME = 80
 IDS_PATH = _feedstate.path("cfb_ids.json")
 
 
+#: A SCHOOL'S OTHER CODE, by the one its name, logo and roster are kept under (ESPN's own list of teams). ESPN's
+#: scoreboard and play files spell these three another way and the stored games hold both: on 30 December 2026 the
+#: Standings had Buffalo twice, 8-3 and 2-1, for a 9-4 season, and the race page printed "BUFF" and "AFA" for a name.
+OTHER_CODES = {"BUFF": "BUF", "AFA": "AF", "ALB": "UALB"}
+
+
+def site_code(code: str) -> str:
+    """The one code this site keeps a school under."""
+    return OTHER_CODES.get(code, code)
+
+
 def load(path: str | None = None) -> dict:
     """``{book's spelling: canonical abbreviation}``, or ``{}``.
 

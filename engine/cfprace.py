@@ -252,6 +252,12 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
             if same:
                 (cw0 if won else cl0)[i] += 1
 
+    # A TEAM'S RECORD IS PRINTED WITH ITS TITLE GAME IN, once that is final (30 December 2026: The twelve had Georgia
+    # 12-1 and the SEC's table under it 11-1, with the Standings page at 12-1). The simulation adds the title games
+    # itself, so what it starts from stays the season without them.
+    won, lost = _records(games, season)
+    whole = [(won[t], lost[t]) for t in fbs]
+
     # What an elite team would win against each schedule — the yardstick.
     elite = sorted(net, reverse=True)[ELITE_RANK - 1] if n >= ELITE_RANK else 0.0
     elite_w = [0.0] * n
@@ -440,7 +446,7 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
         }
         remaining[t] = sched
         rows.append({"team": t, "name": name(t), "conference": conf_of[i],
-                     "record": _record(w0[i], l0[i]), "conf_record": _record(cw0[i], cl0[i]),
+                     "record": _record(*whole[i]), "conf_record": _record(cw0[i], cl0[i]),
                      "rank": ranks.get(t), "_p": p_in})
     rows.sort(key=lambda r: (-r["_p"], r["rank"] or 99))
     rows = rows[:SHOWN]
@@ -484,9 +490,11 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
         "poll": poll or {"name": "the poll on the scoreboard", "kind": "scoreboard"},
         "format": {"field": FIELD, "byes": BYES, "auto": list(P4) + ["Group of Six"],
                    "first_round": [list(x) for x in FIRST_ROUND]},
-        "today": bracket_today(fbs, conf_of, w0, l0, cw0, cl0, net, ranks, name),
+        "today": bracket_today(fbs, conf_of, whole, cw0, cl0, net, ranks, name),
         "teams": rows,
-        "standings": standings(fbs, conf_of, w0, l0, cw0, cl0, ranks, name),
+        "standings": standings(fbs, conf_of, w0, l0, cw0, cl0, ranks, name, whole),
+        # In no conference table: the Standings page keeps them in its own (standings_build.cfb_conferences).
+        "independents": [t for t in fbs if confs[t] == INDEPENDENTS],
         # Each conference's champion, once its title game is final: a fact.
         "champions": {c: fbs[i] for c, i in sorted(crowned.items())},
         "games_left": len(rem),
@@ -737,7 +745,7 @@ def _leaders(fbs, conf_of, cw0, cl0, net, ranks, conf):
     return sorted(ms, key=lambda i: (cl0[i], -cw0[i], ranks.get(fbs[i], 99), -net[i]))
 
 
-def bracket_today(fbs, conf_of, w0, l0, cw0, cl0, net, ranks, name) -> dict:
+def bracket_today(fbs, conf_of, whole, cw0, cl0, net, ranks, name) -> dict:
     """The field if the season ended now: the poll as the ranking, today's
     conference leaders as the champions, the 2026 rules as the selection."""
     def rk(i):
@@ -765,23 +773,24 @@ def bracket_today(fbs, conf_of, w0, l0, cw0, cl0, net, ranks, name) -> dict:
             why.setdefault(i, "at large")
     seeds = sorted(field, key=lambda i: (rk(i), -net[i]))
     out = [{"seed": s, "team": fbs[i], "name": name(fbs[i]), "rank": ranks.get(fbs[i]),
-            "record": _record(w0[i], l0[i]), "conference": conf_of[i], "bid": why.get(i, "at large")}
+            "record": _record(*whole[i]), "conference": conf_of[i], "bid": why.get(i, "at large")}
            for s, i in enumerate(seeds, 1)]
     out_next = [i for i in pool if i not in field and ranks.get(fbs[i])][:4]
     return {"seeds": out,
             "first_four_out": [{"team": fbs[i], "name": name(fbs[i]), "rank": ranks.get(fbs[i]),
-                                "record": _record(w0[i], l0[i])} for i in out_next]}
+                                "record": _record(*whole[i])} for i in out_next]}
 
 
-def standings(fbs, conf_of, w0, l0, cw0, cl0, ranks, name) -> dict:
-    """Each Power Four and Group of Six conference, by conference record."""
+def standings(fbs, conf_of, w0, l0, cw0, cl0, ranks, name, whole) -> dict:
+    """Each Power Four and Group of Six conference, by conference record. ``whole`` is each team's record with its
+    conference's title game in, which is what the page prints; a title game is in no conference record."""
     out = {}
     for c in P4 + G6:
         ms = [i for i, x in enumerate(conf_of) if x == c]
         ms.sort(key=lambda i: (cl0[i], -cw0[i], l0[i], -w0[i], ranks.get(fbs[i], 99)))
         if ms:
             out[c] = [{"team": fbs[i], "name": name(fbs[i]), "rank": ranks.get(fbs[i]),
-                       "conf": _record(cw0[i], cl0[i]), "all": _record(w0[i], l0[i])} for i in ms]
+                       "conf": _record(cw0[i], cl0[i]), "all": _record(*whole[i])} for i in ms]
     return out
 
 
@@ -885,13 +894,16 @@ def publish(ratings: dict, fit, day: _dt.date, teams: dict | None = None,
     if not (_dt.date(season, 9, 1) <= day <= _dt.date(season + 1, *PLAYOFF_END)):
         return "playoff race: out of season, not built"
     games = load_season(season, day) + load_postseason(season, day)
+    # Each school under the code its name and logo are kept by, the poll's too.
+    from .cfbteams import site_code
+    games = [{**g, "home": site_code(g.get("home")), "away": site_code(g.get("away"))} for g in games]
     if not games:
         return "playoff race: no games read off the scoreboard, not built"
     poll = None
     ranks = None
     try:
         poll = cfbdata.parse_rankings(cfbdata.fetch_rankings())
-        ranks = poll.pop("ranks", None) or None
+        ranks = {site_code(t): n for t, n in (poll.pop("ranks", None) or {}).items()} or None
     except Exception:                                         # noqa: BLE001
         poll = None
     if not ranks:

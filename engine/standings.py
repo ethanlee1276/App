@@ -41,6 +41,7 @@ import json
 from dataclasses import dataclass, field, asdict
 
 from . import divisions
+from .cfbteams import site_code
 from .seasons import season_of
 
 # Points/runs per game are worth showing; the label differs by sport and
@@ -75,6 +76,8 @@ class Record:
     home_losses: int = 0
     away_wins: int = 0
     away_losses: int = 0
+    home_ties: int = 0                  # as `ties`: hockey's overtime losses
+    away_ties: int = 0
     streak: int = 0                     # + wins, - losses
     #: Hockey's first tiebreaker after points: wins inside sixty minutes.
     #: Counted for a points league only (`_row` drops it elsewhere).
@@ -134,6 +137,12 @@ def _in_its_season(r) -> bool:
     return _dt.date(season, 7, 1) <= d <= _dt.date(season + 1, 2, 28)
 
 
+def club(sport: str, team) -> str:
+    """The one code a table keeps a team under: the league's own, and in college football the site's."""
+    t = divisions.canonical(sport, team)
+    return site_code(t) if sport == "cfb" else t
+
+
 def _get(r, key):
     try:
         return r[key]
@@ -152,7 +161,7 @@ def once(sport: str, rows, name=None) -> list:
     if sport not in COPIES:
         return rows
     rows = [r for r in rows if _in_its_season(r)]
-    canon = name or (lambda t: divisions.canonical(sport, t))
+    canon = name or (lambda t: club(sport, t))
 
     def gid(r):
         try:
@@ -258,11 +267,14 @@ def _hockey(r) -> tuple[int | None, str]:
 def _regular(conn, sport: str, season: int):
     """The regular season's finished rows, each with whether it went past
     regulation — the one filter the table and every reader of its games
-    share. No postseason (playoffs.POSTSEASON's dates or weeks) and no
-    hockey playoff game (its stored type)."""
+    share. No postseason (playoffs.POSTSEASON's dates or weeks), no
+    hockey playoff game (its stored type) and no NBA Cup final (nbacup.FINALS:
+    the league counts it in neither club's record)."""
+    from .nbacup import FINALS
     from .playoffs import is_postseason
+    cup = FINALS.get(int(season)) if sport == "nba" else None
     for r in _finished(conn, sport, [season]):
-        if is_postseason(sport, season, r["period"]):
+        if is_postseason(sport, season, r["period"]) or (cup and str(r["period"])[:10] == cup):
             continue
         kind, ended = _hockey(r) if sport in OTL_SPORTS else (None, "")
         if kind == NHL_PLAYOFF_TYPE:
@@ -280,8 +292,8 @@ def season_games(conn, sport: str, season: int) -> list[dict]:
         hs, as_ = float(r["home_score"]), float(r["away_score"])
         if hs == as_ and sport not in TIES_EXIST:
             continue
-        out.append({"home": divisions.canonical(sport, r["home"]),
-                    "away": divisions.canonical(sport, r["away"]),
+        out.append({"home": club(sport, r["home"]),
+                    "away": club(sport, r["away"]),
                     "home_score": hs, "away_score": as_, "past_regulation": past})
     return out
 
@@ -328,7 +340,7 @@ def compute(conn, sport: str, season: int | None = None,
     table: dict[str, Record] = {}
 
     def _rec(name: str) -> Record:
-        key = divisions.canonical(sport, name)
+        key = club(sport, name)
         if key not in table:
             conf, div = divisions.group_of(sport, key)
             if conferences:
@@ -360,6 +372,8 @@ def compute(conn, sport: str, season: int | None = None,
                 outcome = "W"
             elif mine < theirs and past_regulation:
                 me.ties += 1
+                me.home_ties += at_home
+                me.away_ties += (not at_home)
                 outcome = "T"
             elif mine < theirs:
                 me.losses += 1
@@ -368,6 +382,8 @@ def compute(conn, sport: str, season: int | None = None,
                 outcome = "L"
             else:
                 me.ties += 1
+                me.home_ties += at_home
+                me.away_ties += (not at_home)
                 outcome = "T"
             me.results.append(outcome)
 
@@ -375,13 +391,15 @@ def compute(conn, sport: str, season: int | None = None,
         rec.last10 = rec.results[-10:]
         # A streak is the current run only, and a tie ENDS one rather than
         # extending it — "W4" through a tie would be a claim about form
-        # that the results do not support.
+        # that the results do not support. Hockey's "T" is an overtime loss:
+        # a run of its own, as the league counts it (Tampa Bay read "—" on the
+        # race page and L1 on Standings, 30 December 2026).
         run, last = 0, ""
         for ch in reversed(rec.results):
-            if ch == "T" or (last and ch != last):
+            if (ch == "T" and sport not in OTL_SPORTS) or (last and ch != last):
                 break
             last, run = ch, run + 1
-        rec.streak = run if last == "W" else -run if last == "L" else 0
+        rec.streak = run if last == "W" else -run if last else 0
 
     return {
         "sport": sport,
@@ -420,7 +438,7 @@ def from_feed(sport: str, rows: list[dict], season: int,
     """
     table: dict[str, Record] = {}
     for r in rows:
-        key = divisions.canonical(sport, r.get("team") or "")
+        key = club(sport, r.get("team") or "")
         if not key:
             continue
         conf, div = divisions.group_of(sport, key)
@@ -436,6 +454,7 @@ def from_feed(sport: str, rows: list[dict], season: int,
         rec.home_losses = int(r.get("home_losses") or 0)
         rec.away_wins = int(r.get("away_wins") or 0)
         rec.away_losses = int(r.get("away_losses") or 0)
+        rec.home_ties, rec.away_ties = int(r.get("home_ties") or 0), int(r.get("away_ties") or 0)
         rec.streak = int(r.get("streak") or 0)
         rec.last10_text = str(r.get("last10") or "")
         table[key] = rec
@@ -453,6 +472,65 @@ def from_feed(sport: str, rows: list[dict], season: int,
                        "table and ordered by win % then run/point "
                        "differential — not the league's official tiebreakers"),
     }
+
+
+#: What a row takes from our own count of the season (`with_own_points`).
+OWN = ("points_for", "points_against", "diff", "pf_per_game", "pa_per_game", "streak", "streak_label", "last10",
+       "last10_label")
+
+
+def with_own_points(table: dict, ours: dict) -> dict:
+    """A COLLEGE TABLE FILES THE POINTS AND THE STREAK OF THE CONFERENCE GAMES ONLY, beside the overall record
+    (`leaguestandings.parse_espn`; 30 December 2026: 218 of 365 schools had played no conference game and read DIFF 0
+    and 0.0/0.0 a game, and Virginia, 13-1, read 5.3/4.6: one night's 74-65 over fourteen games). Our own finals gave
+    364 of the 365 the league's record that day, so a school whose record they match takes its points, its streak and
+    its last ten from them. One they do not match has none of the three, and the page prints a dash."""
+    mine = {t["team"]: t for t in team_rows(ours)}
+    for group in table.get("groups") or []:
+        for t in group["teams"]:
+            o = mine.get(t["team"]) or {}
+            same = o.get("record") == t["record"]
+            t.update({k: o[k] if same else None for k in OWN})
+            if not same:
+                t.update(streak=0, streak_label="—", last10=[], last10_label="—")
+        _ranked(group["teams"])
+    table["order_note"] = f"{table.get('order_note') or ''}; points, streaks and last ten off the finals we hold"
+    return table
+
+
+#: The conferences on file make a map of the FBS from this many schools (136 in ten of them, 30 December 2026); a bowl
+#: night's slate alone names six. An independent is known by half a season: a small school visits once, three times at most.
+FBS_KNOWN, HALF_SEASON = 100, 6
+INDEPENDENTS = "Independents"
+
+
+def fbs_only(table: dict, confs: dict) -> dict:
+    """COLLEGE FOOTBALL'S TABLE IS THE FBS, IN ITS CONFERENCES (30 December 2026). The league's table has answered with
+    no teams all season, so this is our own count of every game on file, and it listed 240 schools under one heading:
+    104 of them visitors from the level below with a game or two, ranked among the rest ("fewest points allowed":
+    Montana St first, on one game). ``confs`` is `standings_build.cfb_conferences`; under FBS_KNOWN schools of it the
+    table stands as it came."""
+    from .cfprace import G6, INDEPENDENTS as NO_CONFERENCE, P4
+    own = {club("cfb", t): INDEPENDENTS if c == NO_CONFERENCE else c for t, c in (confs or {}).items()
+           if c in P4 + G6 + (NO_CONFERENCE,)}
+    if len(own) < FBS_KNOWN:
+        return table
+    groups: dict = {}
+    for t in team_rows(table):
+        conf = own.get(t["team"]) or (INDEPENDENTS if t["games"] >= HALF_SEASON else "")
+        if conf:
+            groups.setdefault(conf, []).append({**t, "conference": conf})
+    table["groups"] = [{"conference": c, "division": "", "label": c, "teams": _ranked(ts)}
+                       for c, ts in sorted(groups.items())]
+    return table
+
+
+def _ranked(teams: list) -> list:
+    """A group's rows in the table's order (`_sort_key`), each with its place."""
+    teams.sort(key=lambda t: (-t["pct"], -(t["diff"] or 0), -t["wins"], t["team"]))
+    for i, t in enumerate(teams, 1):
+        t["rank"] = i
+    return teams
 
 
 def zero_table(sport: str, season: int) -> dict:
@@ -488,6 +566,11 @@ def _grouped(sport: str, table: dict[str, Record]) -> list[dict]:
     return out
 
 
+def _wlt(sport: str, w: int, l: int, t: int) -> str:
+    """"8-6", and "8-6-1" with a tie in it; hockey's third number is always there."""
+    return f"{w}-{l}" + (f"-{t}" if t or sport in OTL_SPORTS else "")
+
+
 def _row(sport: str, rank: int, r: Record) -> dict:
     d = asdict(r)
     n = max(1, r.games)
@@ -495,17 +578,14 @@ def _row(sport: str, rank: int, r: Record) -> dict:
         "rank": rank, "games": r.games, "pct": r.pct, "diff": r.diff,
         "pf_per_game": round(r.points_for / n, 1),
         "pa_per_game": round(r.points_against / n, 1),
-        "record": (f"{r.wins}-{r.losses}"
-                   + (f"-{r.ties}" if r.ties or sport in OTL_SPORTS else "")),
-        "home": f"{r.home_wins}-{r.home_losses}",
-        "away": f"{r.away_wins}-{r.away_losses}",
+        "record": _wlt(sport, r.wins, r.losses, r.ties),
+        "home": _wlt(sport, r.home_wins, r.home_losses, r.home_ties),
+        "away": _wlt(sport, r.away_wins, r.away_losses, r.away_ties),
         "streak_label": ("—" if not r.streak else
                          f"{'W' if r.streak > 0 else 'L'}{abs(r.streak)}"),
         "last10_label": (
             r.last10_text if r.last10_text
-            else (f"{r.last10.count('W')}-{r.last10.count('L')}"
-                  + (f"-{r.last10.count('T')}"
-                     if r.last10.count('T') else "")) if r.last10
+            else _wlt(sport, *(r.last10.count(k) for k in "WLT")) if r.last10
             else "—"),
     })
     if sport in OTL_SPORTS:

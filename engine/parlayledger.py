@@ -1061,9 +1061,13 @@ def ticket_calendar(conn, since: str | None = None, nights: dict | None = None) 
                                                                                           "u": 0.0})
                 c["n"] += 1
                 c["w" if t["status"] == "won" else "l"] += 1
-                c["u"] = round(c["u"] + float(t["pnl_units"] or 0.0), 2)
+                c["u"] += float(t["pnl_units"] or 0.0)
             held.setdefault((t["sp"], t["day"]), []).append((t["id"], t["modeled_joint"], t["status"] == "won",
                                                              not t["legs_void"]))
+    # Rounded once a cell, not at every ticket (30 December 2026): a win of 0.2417u counted as 0.24u each time, and a
+    # night's sixty tickets are read beside the parlay record's own total.
+    for c in (c for days in out.values() for parts in days.values() for c in parts.values()):
+        c["u"] = round(c["u"], 2)
     if nights is not None:
         try:
             nights.update(fill_nights(conn, held))

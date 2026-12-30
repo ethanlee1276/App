@@ -1607,6 +1607,17 @@ def _avg10(x: dict, k: str):
     return round(sum(vs) / len(vs), 1) if vs else None
 
 
+def _over(x: dict | None) -> dict:
+    """{"over": 6} for a man whose averages are of six games: the sentence said "over the last ten" of a rookie too."""
+    n = len([v for v in ((x or {}).get("minutes") or [])[:10] if v is not None])
+    return {"over": n} if 0 < n < 10 else {}
+
+
+def _over_said(m: dict) -> str:
+    n = int(m.get("over") or 10)
+    return "in his last game" if n == 1 else f"a game over the last {'ten' if n == 10 else n}"
+
+
 def last_meeting(conn, sport: str, home: str, away: str, before: str, hist: dict | None = None) -> dict:
     """THE LAST TIME THESE TWO MET (the research's "direct precedent": "On
     March 28, the Pistons crushed the Timberwolves 109-87 ... Edwards,
@@ -1776,7 +1787,7 @@ def basketball_research(g: dict, *, hist: dict, gone: dict | None = None, vacanc
                   for n, b in (inh.get("beneficiaries") or {}).items()
                   if n not in out_names and (hist.get(n) or {}).get("team") == t
                   and float(b.get("delta") or 0) >= TAKER_GAIN][:TAKERS_N]
-        absences[t] = {"out": [{"player": n, "mpg": round(float(m), 1), "ppg": _avg10(hist.get(n), "pts")}
+        absences[t] = {"out": [{"player": n, "mpg": round(float(m), 1), "ppg": _avg10(hist.get(n), "pts"), **_over(hist.get(n))}
                                for n, m in gone_t],
                        "of": inh.get("player") or "", "n_out": int(inh.get("n_out") or 0),
                        "enough": bool(inh.get("enough")), "takers": takers}
@@ -1795,7 +1806,7 @@ def basketball_research(g: dict, *, hist: dict, gone: dict | None = None, vacanc
                   if n not in skip and (hist.get(n) or {}).get("team") == t
                   and float(b.get("delta") or 0) >= TAKER_GAIN][:TAKERS_N]
         maybes[t] = {"player": m["player"], "status": str(m.get("status") or "questionable"),
-                     "mpg": round(float(m.get("mpg") or 0), 1), "ppg": _avg10(hist.get(m["player"]), "pts"),
+                     "mpg": round(float(m.get("mpg") or 0), 1), "ppg": _avg10(hist.get(m["player"]), "pts"), **_over(hist.get(m["player"])),
                      "n_out": int(inh.get("n_out") or 0), "enough": bool(inh.get("enough")), "takers": takers}
     if maybes:
         out["maybe"] = maybes
@@ -1832,7 +1843,7 @@ def if_he_sits(c: Ctx, t: str, m: dict | None) -> list:
         return []
     who, n = m["player"], int(m.get("n_out") or 0)
     bits = [f"{_num(m.get('mpg'), 0)} minutes"] + ([f"{_num(m['ppg'])} points"] if m.get("ppg") else [])
-    out = [f"{who} is {m.get('status') or 'questionable'}: {' and '.join(bits)} a game over the last ten"]
+    out = [f"{who} is {m.get('status') or 'questionable'}: {' and '.join(bits)} {_over_said(m)}"]
     takers = [x for x in m.get("takers") or [] if isinstance(x, dict) and x.get("player")]
     if m.get("enough") and takers:
         out.append(f"If {who} sits: in the {n} games {who} missed this season, " + _join(
@@ -1860,7 +1871,7 @@ def nba_absences(c: Ctx) -> dict | None:
         items = []
         for x in rows:
             bits = [f"{_num(x.get('mpg'), 0)} minutes"] + ([f"{_num(x['ppg'])} points"] if x.get("ppg") else [])
-            items.append(f"{x['player']} is out: {' and '.join(bits)} a game over the last ten")
+            items.append(f"{x['player']} is out: {' and '.join(bits)} {_over_said(x)}")
         of, n = a.get("of") or "", int(a.get("n_out") or 0)
         takers = [x for x in a.get("takers") or [] if isinstance(x, dict) and x.get("player")]
         if of and a.get("enough") and takers:

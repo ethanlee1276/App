@@ -117,9 +117,21 @@ def _report(maybe):
 def test_the_report_says_if_he_sits_under_the_absences():
     text, keys = _report(_research()["maybe"])
     assert "absences" in keys, keys
-    assert "Jaylen Brown is questionable: 34 minutes and 22 points a game over the last ten." in text, text
+    assert "Jaylen Brown is questionable: 34 minutes and 22 points a game over the last 3." in text, text     # three on file
     assert ("If Jaylen Brown sits: in the 4 games Jaylen Brown missed this season, Derrick White took 22% of the "
             "Celtics' points (16% with Jaylen Brown playing).") in text, text
+
+
+def test_an_average_of_six_games_does_not_say_ten():
+    """A rookie, or a man traded in who has six games on file: "34 minutes and 22 points a game over the last ten"."""
+    hist = {name: {"team": t, "minutes": [m] * n, "pts": [p] * n} for name, t, m, p, n in (
+        ("Six Games", "BOS", 34, 22, 6), ("One Game", "BOS", 30, 9, 1), ("Twelve Games", "MIA", 30, 10, 12))}
+    got = L.basketball_research({"home": "BOS", "away": "MIA"}, hist=hist, gone={"BOS": [("One Game", 30.0)], "MIA": [("Twelve Games", 30.0)]},
+                                vacancy={}, maybe={"BOS": {"player": "Six Games", "mpg": 34.0, "status": "questionable"}})
+    text, _keys = _report(got["maybe"])
+    assert "Six Games is questionable: 34 minutes and 22 points a game over the last 6." in text, text
+    said = {x["player"]: L._over_said(x) for t in got["absences"].values() for x in t["out"]}
+    assert said == {"One Game": "in his last game", "Twelve Games": "a game over the last ten"}, got["absences"]
 
 
 def test_too_few_games_missed_says_so_and_none_says_none():

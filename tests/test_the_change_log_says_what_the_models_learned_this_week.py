@@ -6,7 +6,9 @@ in plain words, of the model changes the record drove."; docs/IDEAS.md scored it
   * the week is the seven days to the log's newest entry; older entries are not counted;
   * it says how often the numbers moved and in which league, what was fixed, refused and shipped, and lists each model
     change by its title (eight at most, the rest counted);
-  * it is written from the entries alone, and an empty or undated log draws nothing.
+  * it is written from the entries alone, and an empty or undated log draws nothing;
+  * it says "This week" only while it is (30 December 2026: the newest entry was sixteen days old, and the page still
+    called it this week). Control: on the page before it the late reading still says "This week".
 
 Run directly: `python3 tests/test_the_change_log_says_what_the_models_learned_this_week.py`
 """
@@ -50,14 +52,18 @@ def test_the_week_counts_and_names_the_model_changes():
         {"date": "2026-12-02", "kind": "model", "title": "NBA rebounds: a thing"},
         {"date": "2026-12-01", "kind": "model", "title": "MLB: last week's, not counted"},
     ]
-    code = ("const escapeHtml = (s) => String(s); const formatGameDate = (d) => d;\n" + leagues + "\n"
+    code = ("const escapeHtml = (s) => String(s); const formatGameDate = (d) => d;"
+            " let today = '2026-12-10'; Date.now = () => Date.parse(today + 'T12:00:00Z');\n" + leagues + "\n"
             + _fn("weekNoteHTML")
             + f"\nconst e = {json.dumps(entries)};"
               "\nconst many = Array.from({length: 10}, (_, i) => ({date: '2026-12-08', kind: 'model', title: 'NBA change ' + i}));"
-              "\nconsole.log(JSON.stringify([weekNoteHTML(e), weekNoteHTML([]), weekNoteHTML([{title: 'x'}]), weekNoteHTML(many)]));")
+              "\nconsole.log(JSON.stringify([weekNoteHTML(e), weekNoteHTML([]), weekNoteHTML([{title: 'x'}]), weekNoteHTML(many),"
+              "\n  (today = '2026-12-15', weekNoteHTML(e)), (today = '2026-12-16', weekNoteHTML(e))]));")
     out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
-    week, empty, undated, lots = json.loads(out.stdout)
+    week, empty, undated, lots, seventh, eighth = json.loads(out.stdout)
+    assert "This week in the models" in seventh and "This week" not in eighth, (seventh[:90], eighth[:90])
+    assert eighth.startswith('<div class="cl-week"><b>The last week logged, 2026-12-02 to 2026-12-08:</b>'), eighth
     assert week.startswith('<div class="cl-week"><b>This week in the models, 2026-12-02 to 2026-12-08:</b>'), week
     assert "the numbers moved 4 times (NFL 2, NHL 1, NBA 1); 1 fixed; 1 measured and refused." in week, week
     assert "<li>NFL Sim Games: third down is the hard down</li>" in week and "MLB" not in week, week

@@ -49,7 +49,7 @@ def _node(body):
         "const escapeHtml = (s) => String(s);",
         _const("MB_HEALTH_MIN"), _const("MB_HEALTH_W"), _const("MB_HEALTH_BLIND"),
         _const("MB_PROP_WORDS"),
-        _fn("mbDecimal"), _fn("mbMarket"), _fn("mbBetClv"), _fn("mbHealth"),
+        _fn("mbDecimal"), _fn("mbLegs"), _fn("mbMarket"), _fn("mbBetClv"), _fn("mbHealth"),
         _fn("mbHealthHTML"), body])
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
         fh.write(prog)
@@ -133,7 +133,19 @@ def test_markets_are_read_from_the_words():
         "Lions -3": ["spread", False],
         "Chiefs/Bills Over 47.5": ["total", False],
         "Yankees ML + Judge HR": ["parlays", False],
+        # The plus inside a combined stat joins no legs: each of these was a parlay (30 December 2026).
+        "Jokic Over 45.5 points + rebounds + assists": ["points + rebounds + assists", True],
+        "Jokic Over 45.5 Pts + Reb + Ast": ["points + rebounds + assists", True],
+        "Bijan Robinson Over 110.5 Rush + Rec Yards": ["combined yards", True],
+        "Aaron Judge Over 2.5 Hits + Runs + RBIs": ["batting", True],
+        "Jokic Over 45.5 Pts + Reb + Ast + Murray Over 2.5 Threes": ["parlays", False],
         "Something odd": None,
+        # A number is not a spread without its sign: every one of these was "spread" (30 December 2026), the range [+-−]
+        # in the reader running from the plus sign to the long minus with the digits in it.
+        "Scottie Scheffler top 10 finish": None,
+        "UFC 311 Makhachev": None,
+        "Nuggets +4": ["spread", False],
+        "Eagles \u22127": ["spread", False],
     }
     js = _node(f"const c = {json.dumps(list(cases))};"
                "console.log(JSON.stringify(c.map((d) => { const m = mbMarket(d); "

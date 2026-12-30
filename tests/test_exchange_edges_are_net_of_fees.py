@@ -85,6 +85,24 @@ def test_the_journal_books_the_price_paid_and_the_fee():
     conn.close()
 
 
+def test_a_win_pays_the_odds_it_is_listed_at():
+    """30 December 2026: the fee was in the odds and not in the payout. 544 wins since 30 September were paid about 7%
+    over the odds beside them on the Record, whose game-winner desk read up for it. Before the change this fails at the
+    first price: 5 cents is listed at +1775 with the fee and was paid 19 to 1."""
+    from engine import ledger as L
+    conn = L.connect(":memory:")
+    cents = range(5, 96, 5)
+    L.log_predmarket(conn, [{"rec": True, "rec_side": side, "ticker": f"KX-{side}-{c}", "sport": "nfl", "desk": "kalshi_ml",
+                             "prob": c / 100.0, "model_p": 0.5, "edge_pts": 4.0, "title": "T"}
+                            for c in cents for side in ("YES", "NO")], date="2026-12-01")
+    assert L.resolve_predmarket(conn, {f"KX-{s}-{c}": s.lower() for c in cents for s in ("YES", "NO")}) == 38
+    for r in conn.execute("SELECT * FROM bets WHERE category='predmarket'"):
+        listed = r["odds"] / 100.0 if r["odds"] > 0 else 100.0 / -r["odds"]
+        quoted = (100.0 - r["line"]) / r["line"]
+        assert r["status"] == "won" and abs(r["pnl_units"] - r["stake_units"] * listed) < 6e-5, dict(r)
+        assert r["pnl_units"] < r["stake_units"] * quoted, "the fee is not paid by a win"
+
+
 def test_the_weather_desk_is_net_too():
     import inspect
     from engine import kalshiweather as W

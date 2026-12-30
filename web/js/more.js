@@ -1165,8 +1165,7 @@ function deskSectionHTML(k) {
       model against and Polymarket rows carry no model number.
       Every row clears a written gate (edge &ge; 6 pts sports / 8 pts weather,
       a real two-sided book, live volume) and is journaled at a flat 0.1u PAPER stake.
-      ${paperLine}. Promotion to real stakes takes 100+ graded rows in profit — the same
-      bar every other bucket on this site has to clear.</span></div>
+      ${paperLine}. Promotion to real stakes takes 100+ graded rows in profit.</span></div>
     ${rows ? `<div class="card kx-table" style="padding:0">${rows}</div>`
            : `${panelEmpty("No market clears the gate right now. The desk needs: the Kalshi feed reachable at build time, a game our model prices (or a city the forecast covers), and a disagreement bigger than the bar. Each build prints which of those was missing — nothing here is ever forced.")}`}`;
 }
@@ -1968,7 +1967,7 @@ function stdDiffHTML(diff, most) {
 function standingsRowHTML(t, label) {
   const meta = (typeof teamsForSport === "function"
     ? teamsForSport(state.sport)[t.team] : null) || {};
-  const diff = t.diff > 0 ? `+${t.diff}` : `${t.diff}`;
+  const diff = t.diff == null ? "—" : t.diff > 0 ? `+${t.diff}` : `${t.diff}`;
   const cls = t.diff > 0 ? "good" : t.diff < 0 ? "bad" : "";
   const strk = t.streak > 0 ? "good" : t.streak < 0 ? "bad" : "";
   // A college's nickname is not its name ("Bulldogs"), so it keeps the full one and wraps.
@@ -1982,7 +1981,7 @@ function standingsRowHTML(t, label) {
     <span class="std-n std-rec">${escapeHtml(t.record)}</span>
     <span class="std-n">${t.points != null ? t.points : t.pct.toFixed(3).replace(/^0/, "")}</span>
     <span class="std-n std-dn ${cls}">${escapeHtml(diff)}${t.bar || ""}</span>
-    <span class="std-n std-wide">${t.pf_per_game}/${t.pa_per_game}</span>
+    <span class="std-n std-wide">${t.pf_per_game == null ? "—" : `${t.pf_per_game}/${t.pa_per_game}`}</span>
     <span class="std-n std-wide">${escapeHtml(t.home)}</span>
     <span class="std-n std-wide">${escapeHtml(t.away)}</span>
     <span class="std-n ${strk}">${escapeHtml(t.streak_label)}</span>
@@ -2797,9 +2796,9 @@ function teamSeasonsHTML(p, sport) {
   if (!rows.length) return "";
   return `
     <div class="section-title">Season by season
-      <span class="sub">— record, points a game either way, and where each
-      unit ranked IN THAT SEASON. A rank without the field it came from is
-      not a fact anybody can use.</span></div>
+      <span class="sub">— every game we hold, the playoffs too: record,
+      points a game either way, and where each unit ranked IN THAT SEASON. A
+      rank without the field it came from is not a fact anybody can use.</span></div>
     <div class="rank-scroll"><table class="rank-table"><thead><tr>
       <th>Season</th><th>Record</th><th>Scored</th><th>Allowed</th>
       <th>Offense</th><th>Defense</th><th>ATS</th><th>O/U</th>
@@ -4356,7 +4355,8 @@ async function renderUFC() {
                       ["Pushes", pushes, "var(--text-mute)"]];
       return `<div class="section-title">UFC record
           <span class="sub">— every journaled pick, graded from fight results after each card.
-          Its own bucket until it earns more.</span></div>
+          Its own bucket until it earns more.</span></div>${
+          u.each_fight_once ? `<p class="ls-note">${escapeHtml(u.each_fight_once.note)}</p>` : ""}
         <div class="ufc-record">
           <div class="stat-cards">
             ${statCardHTML("trophy", "Record", `${wins}-${losses}`,
@@ -4374,7 +4374,7 @@ async function renderUFC() {
             <div class="ufc-rb-head">Record breakdown</div>
             <div class="ufc-rb-body">
               ${donutRing(legend.map(([k, n, col]) => ({ label: k, value: n, color: col })),
-                          { caption: "Total fights",
+                          { caption: u.each_fight_once ? "Entries" : "Total fights",
                             alt: `${graded} graded: ${wins} won, ${losses} lost, ${pushes} pushed` })}
               <div class="ufc-rb-legend">
                 ${legend.map(([k, n, col]) => `<div class="urb-row">
@@ -4425,7 +4425,7 @@ async function renderUFC() {
         Friday weigh-ins: missed weight and visible cut damage aren’t fully priced for hours, and
         the weigh-in results land here automatically.</div></div>`
       : `<div class="section-title">Picks
-          <span class="sub">— cleared the clamp AND the gate · one-fifth Kelly stakes · journaled
+          <span class="sub">— cleared the clamp AND the gate · stakes an eighth to a quarter of Kelly · journaled
           at these prices and graded after the card</span></div>
         <div class="cards wide">${(d.picks || []).map(pickCard).join("")}</div>`}
     ${(() => {
@@ -4992,18 +4992,19 @@ function renderAbout() {
       open in ten tabs.</strong> Eight leagues priced nightly by named models.
       A full fantasy football suite with its own draft room. Prediction-market
       intelligence. A live meme-coin radar. And underneath all of it, the one
-      thing almost nobody else will show you: <strong>every pick this site has
-      ever made, graded in public at the price it was published — losses
+      thing almost nobody else will show you: <strong>every pick since August 6,
+      2026, graded in public at the price it was published — losses
       included.</strong></p>
 
       <p>It is an analytics tool, not a sportsbook and not a tipster. You
-      cannot place a bet here and no money changes hands on this site. The
+      cannot place a bet here and no betting money changes hands. The
       model estimates its own probability for each outcome and compares it to
       the live prices at ten books. When our number and the book’s number
-      disagree by enough to survive our own margin for error, the board shows
-      it — with the reasons on the card. When they don’t, the board says
-      <em>"no qualifying plays"</em> and shows you nothing. That happens
-      often, and it is the system working rather than failing.</p>
+      disagree by enough to survive our own margin for error, the Edge page
+      posts the pick with its reasons. When none does, it says
+      <em>"no qualifying plays"</em>, and it is
+      the system working rather than failing. Most Likely is another list: the
+      picks likeliest to hit, whether or not the price is good.</p>
     </div>
 
     <div class="section-title">Eight leagues, each measured on its own games
@@ -5057,11 +5058,12 @@ function renderAbout() {
         tonight’s board, with faces, multi-market profiles and full game
         logs.</p>`)}
       ${card("Line shopping across ten books", `<p>The same bet is not the
-        same price everywhere. The board names the book quoting the best
-        number on every pick, and the scanner hunts stale lines, arbitrage
-        pairs, middles and low-hold markets across the whole slate.</p>`)}
-      ${card("A parlay screen, not a parlay builder", `<p>Legs must earn the
-        board as singles first. Then the correlation engine — measured on
+        same price everywhere. A pick is priced at FanDuel or DraftKings,
+        whichever pays more, the other books set its fair price, and the
+        scanner hunts stale lines, arbitrage pairs, middles and low-hold
+        markets across the whole slate.</p>`)}
+      ${card("Parlays, priced as one bet", `<p>Each leg is priced on its own
+        first. Then the correlation engine — measured on
         tens of thousands of real games, refined by a per-lineup simulator —
         prices the joint honestly and publishes <strong>the price the book
         must beat</strong> for the ticket to be worth anything.</p>`)}
@@ -5126,7 +5128,7 @@ function renderAbout() {
         <strong>Why&nbsp;us</strong> page opens the math itself, with
         calculators to check our work by hand.</p>`)}
       ${card("Built to say no", `<p>A tout must sell picks every night. This
-        site caps its slates, passes with reasons, and prints "no qualifying
+        site passes with reasons, and its Edge page prints "no qualifying
         plays" when the numbers do not clear — which is exactly the night a
         subscription tout invents a lock.</p>`)}
     </div>
@@ -5156,9 +5158,10 @@ function renderAbout() {
         our number, and then <strong>deliberately shrinks our own edge</strong>
         — because a model that trusts itself completely is a model that has
         stopped noticing it can be wrong.</p>
-        <p>Whatever survives that gets graded 0–100 and sized by a fraction of
-        the Kelly criterion, a standard bankroll formula. Anything under the
-        bar is not shown as a weaker suggestion. It is not shown.</p>`)}
+        <p>Whatever survives that gets graded 0–100, and its price sets the
+        stake: about 1 unit at −110, less at longer prices. Anything under the bar is
+        not a pick: the Edge page lists it below the picks, says it fell short,
+        and puts no stake on it.</p>`)}
 
       ${card("We show our losses", `
         <p>Every play the model publishes is recorded at the price and time it
@@ -5215,8 +5218,9 @@ function renderAbout() {
             not with the NFL, MLB, NBA, WNBA, NHL, UFC, the NCAA or any team,
             school or league. Book names appear only to identify where a price
             was quoted. All trademarks belong to their owners.</li>
-          <li><strong>We take no bets, hold no money and process no
-            payments.</strong> No part of this site is a wagering service.</li>
+          <li><strong>We take no bets and hold no betting money.</strong> No
+            part of this site is a wagering service. What you can buy is a
+            software subscription, and Stripe processes its payments.</li>
           <li><strong>Prices change.</strong> Odds shown were correct when
             fetched and may be stale by the time you read them. The
             timestamp on each page tells you how old the data is — check it.
@@ -5225,7 +5229,8 @@ function renderAbout() {
             and models can be miscalibrated. Everything here is provided as-is,
             with no guarantee of accuracy or fitness for any purpose, and we
             accept no liability for losses arising from its use.</li>
-          <li><strong>Personal use.</strong> This is a private analytics tool.
+          <li><strong>Personal use.</strong> This is an analytics tool, sold
+            as a software subscription.
             It is not a licensed gambling operator or a paid tipping service,
             and nothing on it is an offer to provide one.</li>
         </ul>`,
@@ -6006,8 +6011,11 @@ async function renderMethodology() {
        ${escapeHtml(String(hair.settled))} settled picks` : ""}. Whatever is
        left after all three is the edge you see.`)}
     ${step(5, "Size it, or pass",
-      `A fraction of Kelly on what survives, capped, with per-slate limits on
-       how many picks can exist at all. "No qualifying plays tonight" is a
+      `The price sets the stake: about 1 unit at −110, less at longer prices,
+       and no stake past +130. In the NFL, the NBA and college football an
+       under carries more than an over, because our unders have paid more this
+       season. Betting more on the picks we like most lost more. (UFC stakes are an eighth to a quarter of Kelly, a
+       standard bankroll formula.) "No qualifying plays tonight" is a
        correct output, and a service that must sell picks every night can
        never produce it.`)}
 
@@ -6017,7 +6025,8 @@ async function renderMethodology() {
     <div class="card mth-fit">
       <p><b>Fitted against results:</b> the probability calibration (does
       "60%" mean 60%?), the recency blend, per-player corrections, and the
-      loss-pattern miner. Each one is refit nightly from settled picks, and
+      loss-pattern miner. What reads our own graded picks is refit as they
+      settle, the rest once a week on the stored seasons, and
       each one refuses to apply itself until it has enough of them —
       an unfitted correction is 1.0, which is the same as not being there.</p>
       <p><b>Still an assumption:</b> the structural priors each sport model
@@ -6041,8 +6050,10 @@ async function renderMethodology() {
         <li>Anything that needs a beat writer’s judgement. There is no
           sentiment layer; a rumour with a number printed on it is still a
           rumour.</li>
-        <li>In-game state. Live win probability needs play-by-play at a
-          latency we do not have, so nothing here re-prices mid-game.</li>
+        <li>Who has the ball. During a game our own win chance reads the score and
+          the clock, and a pick’s chance reads what the player has so far and
+          the time left. Neither sees the down or the timeouts, and we post no
+          bets on a game that has started.</li>
         <li>Contest ownership for DFS, which is paid and licence-restricted
           data we do not buy.</li>
         <li>Your book’s specific rules — voids, pushes on exact numbers,
@@ -6115,7 +6126,9 @@ function weekNoteHTML(entries) {
   const said = [model.length ? `the numbers moved ${model.length === 1 ? "once" : `${model.length} times`} (${where})` : "",
     n("fix") ? `${n("fix")} fixed` : "", n("refuse") ? `${n("refuse")} measured and refused` : "",
     n("ship") ? `${n("ship")} shipped` : ""].filter(Boolean);
-  return `<div class="cl-week"><b>This week in the models, ${escapeHtml(formatGameDate(from) || from)} to ${
+  // "This week" only while it is: the log's newest entry was sixteen days old on 30 December.
+  const now = Date.now() - Date.parse(`${last}T12:00:00Z`) < 7.5 * 864e5;
+  return `<div class="cl-week"><b>${now ? "This week in the models" : "The last week logged"}, ${escapeHtml(formatGameDate(from) || from)} to ${
     escapeHtml(formatGameDate(last) || last)}:</b> ${escapeHtml(said.join("; "))}.${model.length ? `<ul>${model.slice(0, 8)
     .map((e) => `<li>${escapeHtml(e.title || "")}</li>`).join("")}${model.length > 8 ? `<li>and ${model.length - 8} more below</li>` : ""}</ul>`
     : ""}</div>`;
@@ -6403,9 +6416,10 @@ async function renderFeedZone() {
          events, in the same stream as the market's churn. */
       case "settle_recap": return {
         ic: "trophy", tone: (e.net_u || 0) >= 0 ? "good" : "bad",
-        title: `${lgCode(e.sport || "mlb")} last night: ${e.w}-${e.l}${e.p ? `-${e.p}` : ""} · ${
-          e.net_u >= 0 ? "+" : ""}${e.net_u}u`,
-        cond: `${e.date} fully graded — every pick is on the Record page`,
+        // Whose line and of which day (30 December 2026): it counts the Edge picks, and football's can be two days old.
+        title: `${lgCode(e.sport || "mlb")} Edge picks${e.date ? `, ${formatGameDate(e.date) || e.date}` : ""}: ${e.w}-${e.l}${
+          e.p ? `-${e.p}` : ""} · ${e.net_u >= 0 ? "+" : ""}${e.net_u}u`,
+        cond: "Every one graded, and on the Record page",
       };
       case "card_posted": return {
         ic: "calendar", tone: "good",

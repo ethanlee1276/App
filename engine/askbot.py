@@ -3935,7 +3935,7 @@ def odds_calc(odds, stake=100) -> dict:
         # Only a pair that COULD be one market's two sides: the chances must
         # add up to at least 1 (a book's margin), and not absurdly more.
         if 1 <= p1 + p2 < 1.3:
-            out["as_two_sides_of_one_market"] = {"hold": round(p1 + p2 - 1, 4),
+            out["as_two_sides_of_one_market"] = {"hold": round(1 - 1 / (p1 + p2), 4),
                                                  "fair_chances": [round(p1 / (p1 + p2), 4), round(p2 / (p1 + p2), 4)]}
     return out
 

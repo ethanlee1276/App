@@ -36,13 +36,25 @@ OUT_DIR = Path("web/data")
 
 
 def cfb_conferences() -> dict:
-    """``{team: conference}`` from the college slate the site just built.
+    """``{team: conference}`` from what the college build just wrote: the
+    playoff race's conference tables (every FBS school, off the season's own
+    scoreboards), with the board's slate over them.
 
     134 programs realigning every summer is not a static fact, so it is
     read from the payload rather than kept in a table that is wrong by
     September. A missing slate simply means no conference grouping — the
     standings still render, under one heading.
+
+    THE SLATE ALONE NAMES WHO PLAYS THIS WEEK (30 December 2026: six schools
+    of 138), so in bowl season the page was one heading over 240 teams.
     """
+    out: dict[str, str] = {}
+    try:
+        race = json.loads((OUT_DIR / "cfp_race.json").read_text(encoding="utf-8"))
+        out = {r["team"]: conf for conf, rows in (race.get("standings") or {}).items() for r in rows}
+        out.update({t: "FBS Independents" for t in race.get("independents") or ()})
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
+        print(f"college conferences: the race page's tables could not be read ({type(exc).__name__}); the slate's only.")
     # cfb.json. This read `cfb_recommendations.json` — a file no builder
     # has ever written — so the except below caught it every single time
     # and CFB standings have been rendering under one heading instead of
@@ -52,8 +64,7 @@ def cfb_conferences() -> dict:
     try:
         blob = json.loads(p.read_text())
     except (OSError, ValueError):
-        return {}
-    out: dict[str, str] = {}
+        return out
     for g in blob.get("games") or []:
         for side in ("home", "away"):
             team = g.get(side)
@@ -276,6 +287,9 @@ def _played_table(conn, sport: str, season: int, day: str, start: str,
     # wrongly enough to reorder a division — which is what Ethan was looking
     # at. The count stays as the fallback, and the payload says which one ran.
     table, feed_error = _live_table(sport, season, confs)
+    from engine.sources.leaguestandings import GROUPED_BY_FEED
+    if table is not None and sport in GROUPED_BY_FEED:
+        table = standings.with_own_points(table, standings.compute(conn, sport, season=season, today=day))
     if table is None:
         table = standings.compute(conn, sport, season=season,
                                   today=day, conferences=confs)
@@ -293,7 +307,7 @@ def _played_table(conn, sport: str, season: int, day: str, start: str,
                 and 0 <= opened <= ZERO_TABLE_DAYS):
             table = standings.zero_table(sport, season)
             table["feed_error"] = feed_error
-    return table
+    return standings.fbs_only(table, confs) if sport == "cfb" else table
 
 
 def _counted_note(table: dict) -> str:

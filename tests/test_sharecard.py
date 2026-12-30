@@ -59,8 +59,8 @@ def test_the_logo_is_local_and_the_domain_is_on_every_card():
     body = APP[i:APP.index("\nasync function shareCard(", i)]
     assert '_cardImage("logo-qb.png", false)' in body, \
         "the logo must not be loaded cross-origin — it is ours"
-    assert "cardFooter(x)" in body
-    j = APP.index("function cardFooter(x)")
+    assert "cardFooter(x, d.claim)" in body
+    j = APP.index("function cardFooter(x, claim)")
     foot = APP[j:APP.index("\n}", j)]
     assert "qellysbook.com" in foot
 
@@ -70,7 +70,7 @@ def test_the_card_carries_the_reasoning_not_just_the_price():
     i = APP.index("async function shareCardCanvas(d)")
     body = APP[i:APP.index("\nasync function shareCard(", i)]
     assert '[["Model", d.proj], ["Hit", d.hit], ["Edge", d.edge]]' in body
-    j = APP.index("function cardFooter(x)")
+    j = APP.index("function cardFooter(x, claim)")
     foot = APP[j:APP.index("\n}", j)]
     assert "Journaled at this price · graded in public" in foot, \
         "the site's claim left the shared footer"

@@ -102,6 +102,39 @@ def test_each_leagues_parlays_are_woven_tier_by_tier_and_a_started_game_leaves()
     assert [c["title"] for c in feed["parlays"] if c["type"] == "scorers"] == ["Goal-scorer pair"]
 
 
+def test_a_leg_that_reads_lower_than_its_own_card_says_why():
+    """30 December 2026: "Jaylen Brown over 9.5 rebounds" 73% on his card and 69% on the ticket above it. A ticket counts
+    a leg at the lower of our chance and the book's; the Parlays page and the report say so, and Simple did not. The page
+    writes the line from the two chances, so a half (68.5%) reads the same in it as beside the leg."""
+    import shutil
+    import subprocess
+    boards = _boards()
+    first = boards["nhl"]["game_parlays"]["games"][0]["twos"][0]["legs"]
+    first[0].update(p=0.685, p_own=0.725)
+    first[1].update(p=0.75, p_own=0.79)
+    cards = SF.build(boards, now=NOW)["parlays"]
+    held = next(c for c in cards if any("own" in l for l in c["legs"]))
+    plain = next(c for c in cards if not any("own" in l for l in c["legs"]))
+    assert [(l["p"], l["own"]) for l in held["legs"]] == [(0.685, 0.725), (0.75, 0.79)], held
+    src = _read("web", "js", "simple.js")
+    node = shutil.which("node") or "/opt/node22/bin/node"
+    if not os.path.exists(node):
+        print("      (skipped: no node)")
+        return
+    fns = "".join(src[src.index(f"function {f}("):src.index("\n}", src.index(f"function {f}(")) + 2] + "\n"
+                  for f in ("sfHeldHTML", "sfParlayHTML", "sfSgpxHTML") if f"function {f}(" in src)
+    code = ("const _sf = {bets: []}, no = () => '', escapeHtml = String, escapeAttr = String, icon = no, sfLabel = no, sfTeam = no,"
+            " sfNews = () => [], sfOuts = () => [], sfWhat = no, sfGamePath = no, sfHeadHTML = no, sfMainsHTML = no, sfOutHTML = no,"
+            " sfFace = no, sfNewsHTML = no, sfOdds = no, " + next(x for x in src.split("\n") if x.startswith("const sfPct"))[6:] + "\n" + fns
+            + f"for (const c of {json.dumps([held, plain])}) for (const f of [sfParlayHTML, sfSgpxHTML]) console.log(JSON.stringify(f(c, false)));")
+    out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr[-600:]
+    drawn = [json.loads(x) for x in out.stdout.split("\n") if x]
+    line = "<li>Each leg counts at the lower of our chance and the book’s: A 69% (ours 73%); B 75% (ours 79%)</li></ul></details>"
+    assert [d.count(line) for d in drawn] == [1, 1, 0, 0] and all("because" in d for d in drawn), drawn[0][-700:]
+    assert ['<span class="sf-lp">69%</span>' in d for d in drawn] == [True, True, False, False]
+
+
 def test_the_picks_are_the_ones_the_most_likely_page_shows():
     feed = _feed()
     nhl = [c["player"] for c in feed["picks"] if c["sport"] == "nhl"]

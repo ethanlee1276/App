@@ -131,6 +131,32 @@ def test_the_printed_unit_is_probability_points_like_the_record_tool():
     assert "+5.45pts" in text and "+0.05pt" not in text
 
 
+def test_the_page_prints_points_and_says_how_many_closed_level():
+    """30 December 2026: the Record printed the fraction under words that call it probability points ("+0.02" for the
+    +1.61 points of bets placed two days out), and "43%" of bets beating the close beside "beats the close", with
+    nothing said of the ones that closed at the very price we took. The page's own function runs here in node.
+    CONTROL: before it nothing counts the bets that closed level; with that alone, the page prints "+0.02" for +2.1."""
+    import json
+    import shutil
+    import subprocess
+    rows = ([{"odds": 150, "closing_odds": 120, "lead_min": 90}] * 20      # +5.45 points each
+            + [{"odds": 150, "closing_odds": 150, "lead_min": 90}] * 24 + [{"odds": 150, "closing_odds": 155, "lead_min": 90}] * 6)
+    got = leadtime(_conn(rows))
+    b = [x for x in got["buckets"] if x["settled"]][0]
+    assert (b["beat_close"], b.get("level_close"), b["verdict"]) == (0.4, 0.48, "beats the close"), b
+    node = shutil.which("node")
+    if not node:
+        return
+    rec = open(os.path.join(ROOT, "web", "js", "record.js"), encoding="utf-8").read()
+    at = rec.index("function recLeadtimeSection(")
+    fn = rec[at:rec.index("\n}\n", at) + 3]
+    out = subprocess.run([node, "-"], text=True, capture_output=True, timeout=60, input=
+                         "const escapeHtml=(s)=>String(s);" + fn + "console.log(recLeadtimeSection(" + json.dumps({"main": got}) + "))")
+    assert out.returncode == 0, out.stderr[-800:]
+    assert ">+2.1</td>" in out.stdout, out.stdout
+    assert '40% <span class="mini">48% level</span>' in out.stdout, out.stdout
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

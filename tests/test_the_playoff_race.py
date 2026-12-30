@@ -73,6 +73,25 @@ def _league():
     return games, ratings, ranks
 
 
+def test_a_big_sky_visitor_is_not_in_the_american():
+    """30 December 2026: the live page's American table opened with thirteen Big Sky schools, Idaho St and Montana St
+    first with a 0-0 conference record, because ESPN's group 20 was read as the American; in every simulated season
+    two of them met for the American's title. Read here from the scoreboard's own shape to the page's table."""
+    def side(where, abbr, conf, score):
+        return {"homeAway": where, "score": str(score), "winner": where == "home",
+                "team": {"id": abbr, "abbreviation": abbr, "location": abbr, "displayName": abbr, "conferenceId": conf}}
+    board = {"events": [{"id": "9", "date": "2026-09-05T19:00Z", "season": {"year": 2026, "type": 2}, "week": {"number": 1},
+                         "competitions": [{"id": "9", "date": "2026-09-05T19:00Z", "conferenceCompetition": False,
+                                           "status": {"type": {"state": "post", "completed": True, "name": "STATUS_FINAL"}},
+                                           "competitors": [side("home", "AM3", "151", 41), side("away", "MTST", "20", 7)]}]}]}
+    games, ratings, ranks = _league()
+    game = cfbdata.parse_scoreboard(board)[0]
+    assert (game["home_conference"], game["away_conference"]) == ("American", "Big Sky"), game
+    out = cfprace.build(games + [game], ratings, 2.71, 16.5, "2026-10-29", ranks=ranks, sims=200, seed=7)
+    assert sorted(x["team"] for x in out["standings"]["American"]) == ["AM0", "AM1", "AM2", "AM3"]
+    assert "20" not in cfbdata.FBS_CONFERENCE_GROUPS
+
+
 def _race(**kw):
     games, ratings, ranks = _league()
     return cfprace.build(games, ratings, 2.71, 16.5, "2026-10-29", ranks=ranks,
@@ -194,6 +213,34 @@ def test_the_college_build_runs_it_off_its_own_ratings():
     assert "except Exception as _rx:" in block, "a race that cannot run never costs the board"
     pub = (ROOT / "engine" / "cfprace.py").read_text()
     assert "gate.publish(out, p, p.name)" in pub
+
+
+def test_a_school_is_published_under_the_code_its_name_is_kept_by():
+    """30 December 2026, live: "BUFF" and "AFA" stood in the MAC's and the Mountain West's tables with no name and no
+    logo: ESPN's scoreboard spells the two another way than its list of teams (engine/cfbteams.OTHER_CODES). The file
+    also names the independents, who stand in no conference's table."""
+    import tempfile
+    from types import SimpleNamespace
+    games, ratings, ranks = _league()
+    as_feed = lambda t: "AFA" if t == "MW0" else t                                                     # noqa: E731
+    feed = [{**g, "home": as_feed(g["home"]), "away": as_feed(g["away"])} for g in games]
+    ratings = {("AF" if t == "MW0" else t): r for t, r in ratings.items()}
+    keep = (cfprace.load_season, cfprace.load_postseason, cfbdata.fetch_rankings, cfbdata.parse_rankings)
+    cfprace.load_season, cfprace.load_postseason = (lambda s, d: feed), (lambda s, d: [])
+    cfbdata.fetch_rankings = lambda: {}
+    cfbdata.parse_rankings = lambda _p: {"name": "AP Top 25", "kind": "ap", "date": "2026-10-25",
+                                         "ranks": {as_feed(t): n for t, n in ranks.items()}}
+    out = Path(tempfile.mkdtemp()) / "cfp_race.json"
+    try:
+        said = cfprace.publish(ratings, SimpleNamespace(home_field=2.71, margin_sd=16.5), dt.date(2026, 10, 29),
+                               teams={"AF": {"nick": "Air Force", "name": "Air Force Falcons"}}, out_path=str(out))
+    finally:
+        cfprace.load_season, cfprace.load_postseason, cfbdata.fetch_rankings, cfbdata.parse_rankings = keep
+    race = json.loads(out.read_text(encoding="utf-8"))
+    assert "contenders" in said, said
+    row = [r for r in race["standings"]["Mountain West"] if r["team"] in ("AF", "AFA", "MW0")]
+    assert [(r["team"], r["name"], r["rank"]) for r in row] == [("AF", "Air Force", ranks.get("MW0"))], row
+    assert race["independents"] == ["ND"] and "AFA" not in out.read_text(encoding="utf-8")
 
 
 def test_each_day_is_read_on_the_lifetime_it_needs():

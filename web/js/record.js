@@ -1901,9 +1901,11 @@ function recLeadtimeSection(lt) {
       <td>${escapeHtml(b.label)}</td>
       <td class="num">${b.settled}</td>
       <td class="num">${b.with_close}</td>
-      <td class="num ${b.avg_clv > 0 ? "pos" : b.avg_clv < 0 ? "neg" : ""}">${
-        b.avg_clv == null ? "—" : (b.avg_clv >= 0 ? "+" : "") + b.avg_clv.toFixed(2)}</td>
-      <td class="num">${b.beat_close == null ? "—" : (b.beat_close * 100).toFixed(0) + "%"}</td>
+      ${/* In points, as the words under it say (avg_clv_pts): `avg_clv` is the fraction, and +1.61 points read "+0.02"
+             until 30 December 2026. */""}<td class="num ${b.avg_clv > 0 ? "pos" : b.avg_clv < 0 ? "neg" : ""}">${
+        b.avg_clv == null ? "—" : `${b.avg_clv >= 0 ? "+" : ""}${(b.avg_clv_pts ?? b.avg_clv * 100).toFixed(1)}`}</td>
+      <td class="num">${b.beat_close == null ? "—" : (b.beat_close * 100).toFixed(0) + "%"}${
+        b.level_close == null ? "" : ` <span class="mini">${(b.level_close * 100).toFixed(0)}% level</span>`}</td>
       <td>${b.verdict ? escapeHtml(b.verdict)
             : `<span class="mini" style="opacity:.6">needs ${got.min_n} closes</span>`}</td>
     </tr>`).join("");
@@ -1921,6 +1923,8 @@ function recLeadtimeSection(lt) {
   return `${body}
     <div class="ls-note">Positive CLV means the market moved toward our
     side after we bet — we got the better number, in probability points.
+    The verdict reads that average; “beat close” is the share of bets it moved
+    for, and many close at the very price we took.
     Beating the close persistently is the earliest sign a book earns;
     if the early buckets earn it and the late ones don’t, the finding is
     an instruction: bet sooner.</div>`;
@@ -1976,7 +1980,7 @@ function recLikelySection(lk, scope) {
   const pct = (x) => (x == null ? "—" : `${(x * 100).toFixed(1)}%`);
   const bands = (lk.bands || []).map((b) => `
     <div class="rl-row rl-cal ${b.actual >= b.claimed ? "won" : "lost"}">
-      <span class="rl-date">${(b.lo * 100).toFixed(0)}–${(b.hi * 100).toFixed(0)}%</span>
+      <span class="rl-date">${(b.lo * 100).toFixed(0)}–${(Math.min(1, b.hi) * 100).toFixed(0)}%</span>
       <span class="rl-main">said ${pct(b.claimed)} · hit <strong>${pct(b.actual)}</strong></span>
       <span class="rl-proc">${b.n} settled</span>
       <span class="rl-pnl ${toneOf(b.roi)}">${b.roi >= 0 ? "+" : ""}${(b.roi * 100).toFixed(1)}%</span>
@@ -2365,8 +2369,8 @@ function calScoreBlock(cal) {
   return `<div class="rec-block">
     <div class="rec-cards">${cards}${ece}</div>
     <p style="margin:10px 0 0;font-size:.85em;opacity:.62">Lower is better for both.
-      Scored against the closing price with the book’s cut taken out, on the same bets:
-      if our chances are not closer to what happened than the close is, on our own picks,
+      Scored against the price at the book we bet, its cut taken out, as it stood when we bet, on the same bets:
+      if our chances are not closer to what happened than that price, on our own picks,
       we have no edge to claim. Shown either way, because a site that hides this number
       is a tout with a website.</p>${disagree}</div>`;
 }
@@ -3378,6 +3382,13 @@ function recHealthSection(h) {
     ${blind}`;
 }
 
+/* The fights' own record, said wherever the UFC's entries are counted (ledger._each_fight_once, 30 December 2026: 49
+   entries read 20-29 at +20.4%, and were 32 fights, 11-21 at -3.0%). Nothing once no fight is in the journal twice. */
+function recFightsNote(u) {
+  const once = u && u.each_fight_once;
+  return once ? `<p class="rec-win-note">${escapeHtml(once.note)}</p>` : "";
+}
+
 /* UFC record — journaled fight picks in their own probation bucket,
    graded from post-card results. */
 function recUfcSection(u) {
@@ -3401,10 +3412,10 @@ function recUfcSection(u) {
       <span class="sub">— every journaled fight pick, graded from post-card results.
       Never mixed into the record above.</span></div>
     ${recDisclosure("Why these are quarantined", `Scalpy MMA’s picks journal at
-      their real prices (one-fifth Kelly stakes) and settle automatically from ESPN’s
-      fight results after each card. UFC is the newest graded module, so it earns its
+      their real prices (stakes an eighth to a quarter of Kelly) and settle automatically
+      from ESPN’s fight results after each card. UFC earns its
       way like every other signal: its own bucket, its own ROI, and no place in the
-      headline record until a real sample says it belongs there.`)}
+      headline record until a real sample says it belongs there.`)}${recFightsNote(u)}
     <div class="stats rec-kpis">
       ${recTile("Flat-stake ROI", fmtRoi(u.roi),
                 `${(u.net_units || 0) >= 0 ? "+" : ""}${(u.net_units || 0).toFixed(2)}u on ${(u.units_staked || 0).toFixed(1)}u staked`,
@@ -4041,8 +4052,8 @@ function recPotdSection(rep, scope, recent, sit) {
         rep.open ? ` — ${plural(rep.open, "pick")} riding` : ""}.</span>`;
   return `
     <div class="section-title"><span class="st-ico">${icon("target", 15)}</span>Pick of the Day
-      <span class="sub">— one pick per sport per day, priced near even money, flat staked.
-        ${escapeHtml(where)}</span></div>
+      <span class="sub">— ${scope === "ufc" ? "one pick a card" : scope ? "one pick a day" : "one pick a day in each league"}, one unit each. ${
+        escapeHtml(where)}</span></div>
     <div class="card" style="--tone:var(--brand)">
       <div>${line}</div>
       ${sitOut}
@@ -4060,9 +4071,13 @@ function recPotdSection(rep, scope, recent, sit) {
             ${escapeHtml(String(r.status || "").toUpperCase())}</span>
         </div>`).join("")}</div>` : ""}
       <p style="margin:8px 0 0;font-size:var(--fs-xs);color:var(--text-mute)">
+        ${/* THE RULE AS IT STANDS (30 December 2026): this said "priced near even money", and that a day without a pick
+             showed the board's best, two weeks after the pick became the likeliest row at -200 to +120
+             (engine/likelypotd OWNER_SWITCH); the fight card has no such list and keeps the first rule. */""}${
+        scope === "ufc" ? "" : "Since December 16, 2026 it is the pick we think is likeliest to hit, at −200 to +120; until then it was one priced near even money."}
+        ${scope && scope !== "ufc" ? "" : "The UFC’s is the price furthest off a sharp book’s."}
         Flat one unit, no dollar exposure — this book is a published claim being scored,
-        kept apart from the edge board’s money. A day when nothing clears the bar shows the
-        best available on the board and records nothing, so every row here qualified.</p>
+        kept apart from the edge board’s money. A day when nothing qualifies records nothing.</p>
     </div>`;
 }
 
@@ -4411,8 +4426,8 @@ async function renderRecord() {
       spread &amp; totals, sharp-anchor and model alike) — at the real book price
       shown when it was recommended. One entry per player &amp; market per day.
       Long Shots and stale-line flags are tracked in their own buckets at a flat
-      0.1u — never mixed into this record — and the Edge Board is a watchlist,
-      not tracked bets.${/* THE PAPER BOOK, disclosed here rather than in a
+      0.1u — never mixed into this record — and so are the near misses the Edge
+      page lists below its picks.${/* THE PAPER BOOK, disclosed here rather than in a
         panel of its own. It used to open the Receipts tab as a two-row
         split with standard errors and a hundred-row list beneath it, which
         Ethan removed for the space — but the FACT it carried has to
@@ -4495,7 +4510,8 @@ async function renderRecord() {
      picks) says once, under its headline, that "All bets" leaves it out. */
   const ownNote = scoped && src.own_book
     ? `<p class="rec-win-note">${escapeHtml(recLg(scope))}’s
-        picks keep a record of their own. They aren’t counted in All bets until a real sample says they belong there.</p>`
+        picks keep a record of their own. They aren’t counted in All bets until a real sample says they belong there.</p>${
+        recFightsNote(recordOwnBook(d, scope))}`
     : "";
   /* The summary (app.js recordTableHTML) above the tabs, so every tab reads under the same number; the week moved
      into Overview, and who Zeno is into Zeno’s own row (8 December 2026). */
@@ -4525,12 +4541,12 @@ async function renderRecord() {
   // The calendar's days are doors to their bets; a day left open on the
   // last render (a range chip, a month arrow) is reopened.
   // Each calendar's taps ask for its own book. The rows this page holds are
-  // the edge picks (`src.recent`) and the report book's newest
+  // the edge picks (`pooled.edge_recent`) and the report book's newest
   // (`d.report_recent`); the Most Likely calendar has none to fall back on.
   const calBook = recCalBookIn(src, likelyCal, reportCal);
   const calCurve = recCalBooks(src, likelyCal, reportCal)[calBook][0];
   const calRecent = calBook === "likely" ? [] : calBook === "report"
-    ? (d.report_recent || []).filter((r) => !scoped || r.sport === scope) : src.recent || [];
+    ? (d.report_recent || []).filter((r) => !scoped || r.sport === scope) : (src.pooled || {}).edge_recent || src.recent || [];
   host.querySelectorAll(".rc-day[data-date]").forEach((el) =>
     el.addEventListener("click", () => {
       recCalDayOpen(el.dataset.date, calCurve, calRecent, calBook);
@@ -4922,7 +4938,10 @@ function recClvBoard(cb) {
       <p style="margin:10px 0 0;color:var(--text-mute);font-size:var(--fs-sm)">
         CLV is measured in line points and is side-aware: an over wants the
         number to rise after we take it, an under wants it to fall, so
-        positive always means the market came to us. A row reading
+        positive always means the market came to us. “Beat” is the share
+        whose line moved our way: most prop lines never move, only their
+        price does.${t.price_beat_rate == null ? "" : ` On price, ${pct(t.price_beat_rate)} of ${
+          Number(t.with_price_close).toLocaleString()} closed shorter than the one we took.`} A row reading
         &ldquo;no closes yet&rdquo; is a market we cannot grade — not a
         market that did badly.</p>
     </div>`;
@@ -5004,6 +5023,15 @@ function recSettledRow(b, i, all) {
    price actually cashes — the difference between a statistic and a bet. */
 /* Team-form sampler — does backing HOT teams at real prices make money?
    Same quarantine pattern as the stale sampler. */
+/* A hit rate under its break-even with the units up, or over it with them down (30 December 2026: the NBA's record,
+   60.9% under 61.4% and +1.9% ROI; the stale-line sampler, 41.0% under 42.4% and +2.4%). The break-even is the average
+   of what each price asked for, and prices and stakes differ, so both are true, and beside each other they read as a
+   mistake: the tile says why. Nothing when they point the same way. */
+function rateNote(hit, need, roi) {
+  if (hit == null || need == null || !roi || Math.abs(hit - need) < 0.0005 || (hit - need) * roi > 0) return "";
+  return roi > 0 ? " · up all the same: the wins paid more" : " · down all the same: the losses cost more";
+}
+
 function recFormSection(fm) {
   if (!fm || (!fm.settled && !fm.open)) return "";
   const graded = fm.wins + fm.losses;
@@ -5029,8 +5057,8 @@ function recFormSection(fm) {
       sports, so the default assumption is the market already prices them — hot teams
       cost more to back. This bucket journals the hot team’s moneyline in every
       hot-vs-cold matchup at the price someone could actually bet, and settles it
-      against the real result. The promotion bar is the same as every sampler:
-      100+ graded, z ≥ 2, positive ROI. Clear it and form becomes a model input;
+      against the real result. The promotion bar is 100+ graded, z ≥ 2 and a
+      positive ROI. Clear it and form becomes a model input;
       miss it and we’ve learned the market has streaks covered — cheaply.`)}
     <div class="stats rec-kpis">
       ${recTile("Flat-stake ROI", (fm.roi >= 0 ? "+" : "") + (fm.roi * 100).toFixed(1) + "%",
@@ -5039,7 +5067,8 @@ function recFormSection(fm) {
       ${recTile("Sampler record", `${fm.wins}-${fm.losses}`, `${fm.open} open`)}
       ${recTile("Hit rate", graded ? hitRate.toFixed(1) + "%" : "—",
                 fm.avg_taken_implied != null
-                  ? `needs ${(fm.avg_taken_implied * 100).toFixed(1)}% to break even`
+                  ? `break-even ${(fm.avg_taken_implied * 100).toFixed(1)}% at the prices taken${
+                    rateNote(hitRate / 100, fm.avg_taken_implied, graded && fm.roi)}`
                   : "accrues as games settle")}
       ${recTile("Avg form gap", fm.avg_form_gap != null ? fm.avg_form_gap.toFixed(2) : "—",
                 "hot-vs-cold score spread sampled")}
@@ -5092,7 +5121,8 @@ function recStaleSection(st) {
                 `${st.open} open`)}
       ${recTile("Hit rate", graded ? hitRate.toFixed(1) + "%" : "—",
                 st.avg_taken_implied != null
-                  ? `needs ${(st.avg_taken_implied * 100).toFixed(1)}% to break even`
+                  ? `break-even ${(st.avg_taken_implied * 100).toFixed(1)}% at the prices taken${
+                    rateNote(hitRate / 100, st.avg_taken_implied, graded && st.roi)}`
                   : "accrues as flags settle")}
       ${recTile("Avg gap", st.avg_gap_pts != null ? st.avg_gap_pts.toFixed(1) + " pts" : "—",
                 "flagged price vs field consensus")}
@@ -5328,12 +5358,13 @@ function recordVerdictHTML(src, scopeLabel, lk, opts) {
      such, and the field's own fair (`brier_consensus`) is the benchmark
      that leads when it exists. */
   if (cal && cal.brier_model != null && cal.brier_consensus != null) {
-    const e = cal.brier_edge_consensus;
+    // …ours on the same picks (ledger brier_model_consensus); a file from before it has ours on all of them.
+    const e = cal.brier_edge_consensus, ours = cal.brier_model_consensus ?? cal.brier_model;
     lines.push(e == null ? "" : e > 0
       ? `On its own picks its chances have been closer to what happened than the books’ fair price
-         (forecast error ${cal.brier_model} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better).`
+         (forecast error ${ours} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better).`
       : `On its own picks the books’ fair price has been closer to what happened than its chances
-         (forecast error ${cal.brier_model} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better),
+         (forecast error ${ours} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better),
          so the record does not yet show an edge.`);
   }
   if (cal && cal.brier_model != null && cal.brier_market != null) {
@@ -5388,7 +5419,8 @@ function recordVerdictHTML(src, scopeLabel, lk, opts) {
       ${tile("Win rate", graded ? ((o.win_rate || 0) * 100).toFixed(1) + "%" : "—",
              o.breakeven == null
                ? "break-even ≈ 52.4% at −110"
-               : `break-even ${(o.breakeven * 100).toFixed(1)}% at the prices taken`,
+               : `break-even ${(o.breakeven * 100).toFixed(1)}% at the prices taken${
+                 rateNote(graded ? o.win_rate : null, o.breakeven, o.roi)}`,
              !graded || o.breakeven == null ? ""
                : (o.win_rate >= o.breakeven ? "good" : "warn"))}
       ${tile("CLV", o.avg_clv == null ? "—" : sign(o.avg_clv, 2) + ' <span class="unit">pts</span>',
@@ -5480,7 +5512,7 @@ function verdictBooksHTML(edge, lk, chart, lines, o, opts) {
    Ethan, 2026-09-05: "a profit calendar on record page". A month grid
    with the units won or lost each day — green or red by sign, deeper by
    size — and a tap on a day for the bets behind it. ONE BOOK A CALENDAR:
-   the edge calendar's cells are the curve's own days (`pnl_curve`: main +
+   the edge calendar's cells are the edge curve's own days (`pnl_curve`: main +
    paper, with a stake), and the Most Likely picks (2026-10-13) and the game
    report picks (2026-11-27) each have a calendar of their own behind the
    switch. No two books share a cell, for the reason they never share a
@@ -5621,9 +5653,14 @@ function recCalendarHTML(curve, state, now, opts) {
    reports posted none has none). A record without either keeps the edge
    calendar alone. Nothing when no book has a settled day. */
 /* The calendars this scope has, in the switch's order: {book: [days, state]}. */
+/* THE EDGE CALENDAR IS THE EDGE PICKS' OWN DAYS (30 December 2026). It drew `src.curve`, which has been the staked record since
+   31 October (app.js adoptPooledRecord): the Most Likely picks a league's rule staked are in it, and the Edge picks the
+   rule only tracks are not. The tap under a cell lists the Edge picks, so on the live site 108 of its 133 days opened on
+   another number of bets than the cell counts, 23 of them with the other sign: 10 December read "62 won, 60 lost, -4.4u"
+   over a list that went 13-12, +2.1u. A league with a book of its own (UFC) has no pooled record and keeps its curve. */
 function recCalBooks(src, likely, report) {
   const has = (c) => !!(c && Array.isArray(c.days));
-  const out = { edge: [src.curve, src.edge_state] };
+  const out = { edge: [((src || {}).pooled || {}).edge_curve || src.curve, src.edge_state] };
   if (has(likely)) out.likely = [likely.days, likely.state];
   if (has(report)) out.report = [report.days, report.state];
   return out;

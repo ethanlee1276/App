@@ -170,6 +170,34 @@ def test_the_panel_shows_the_number_it_declines_to_call():
     assert "r.with_close}/${r.settled}" in body
 
 
+def test_the_panel_says_what_beat_is_a_share_of():
+    """30 December 2026: "NFL Receptions 344/346 · 1% beat" read as losing to the close 99 times in 100. It is the
+    share whose LINE moved our way, and most prop lines never move: on price, 63% of those closed shorter than the one
+    we took, 56% over every market. The page's own function runs here in node; before it neither line is there."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        return
+    i = APP.index("function recClvBoard(cb)")
+    fn = APP[i:APP.index("\n}\n", i) + 3]
+    row = {"sport": "nfl", "market": "receptions", "market_label": "Receptions", "settled": 346, "with_close": 344,
+           "avg_clv": -0.068, "beat_rate": 0.01, "ready": True}
+    totals = {"settled": 2930, "with_close": 2694, "avg_clv": 0.149, "beat_rate": 0.116, "ready": True,
+              "with_price_close": 2467, "price_beat_rate": 0.56}
+    stubs = ("const escapeHtml=String, trueMinus=String, recLg=String, pct0Or=(x)=>x==null?'—':(x*100).toFixed(0)+'%';")
+    js = stubs + fn + ("console.log(JSON.stringify([%s, %s].map((t)=>recClvBoard({rows:[%s],totals:t,min_n:40})"
+                       ".replace(/\\s+/g,' '))))" % (json.dumps(totals), json.dumps(dict(totals, price_beat_rate=None)),
+                                                       json.dumps(row)))
+    out = subprocess.run([node, "-"], input=js, text=True, capture_output=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-800:]
+    whole, bare = json.loads(out.stdout)
+    assert "“Beat” is the share whose line moved our way: most prop lines never move, only their price does." in whole
+    assert "On price, 56% of 2,467 closed shorter than the one we took." in whole, whole[-700:]
+    assert "On price" not in bare
+
+
 def test_the_panel_does_not_borrow_the_record_boards_grid():
     """`.rb-row` is built for five columns and hides its CLV column on
     phones — borrowing it put this panel's verdict in the wrong slot and

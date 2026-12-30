@@ -492,10 +492,10 @@
   function kind(b) {
     if (b.src === "slip" && Array.isArray(b.legs) && b.legs.length > 1) return "Parlays";
     const d = String(b.desc || "");
-    if (/ \+ |\bparlay\b|\bsgp\b|same game/i.test(d)) return "Parlays";
+    if (/\bparlay\b|\bsgp\b|same game/i.test(d)) return "Parlays";
     if (typeof mbMarket === "function") {
       const m = mbMarket(d);
-      if (m) return m.prop ? "Player props" : "Game lines";
+      if (m) return m.market === "parlays" ? "Parlays" : m.prop ? "Player props" : "Game lines";
     }
     return /\b(over|under|o\d|u\d)/i.test(d) && /[a-z]{3,} [a-z]{3,}/i.test(d) ? "Player props" : "Game lines";
   }
@@ -681,7 +681,7 @@
       }
       return `<div class="xt-stats">${stat("Value", `${ptsTxt(r.ev)}%`, "good")}${stat("Full Kelly", pctTxt(r.full, 2))}
         ${stat("Your stake", pctTxt(r.stake, 2))}${r.dollars == null ? "" : stat("In dollars", money(r.dollars))}</div>
-        <p class="xt-fine">Full Kelly assumes your chance is exactly right, and it never is — a quarter to a tenth keeps most of the growth and far less of the swing.</p>`;
+        <p class="xt-fine">Full Kelly assumes your chance is exactly right, and it never is. Half of it keeps three quarters of the growth and half the swing; a quarter keeps a little under half the growth and a quarter of the swing.</p>`;
     },
     ev(box) {
       const d = dec(val(box, "ev-o"));

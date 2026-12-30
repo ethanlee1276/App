@@ -501,7 +501,7 @@ def test_the_record_page_draws_it_first_and_scopes_the_tap():
     assert 'host.querySelectorAll(".rc-day[data-date]")' in body
     assert "recCalDayOpen(el.dataset.date, calCurve, calRecent, calBook)" in body
     assert ('const calRecent = calBook === "likely" ? [] : calBook === "report"\n'
-            '    ? (d.report_recent || []).filter((r) => !scoped || r.sport === scope) : src.recent || [];') in body, \
+            '    ? (d.report_recent || []).filter((r) => !scoped || r.sport === scope) : (src.pooled || {}).edge_recent || src.recent || [];') in body, \
         "the page holds edge rows and the report book's newest, no Most Likely rows"
     day = _fn("recCalDayOpen")
     assert 'const sport = _recCalScope === "all" ? "" : _recCalScope;' in day

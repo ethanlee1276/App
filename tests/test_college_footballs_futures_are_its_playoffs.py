@@ -69,7 +69,7 @@ def test_the_page_is_the_twelve_and_every_chance_is_the_playoff_pages():
     assert set(_rows(d)) == set(seeds) and len(d["teams"]) == 12, "the committee's twelve, not the six with the most wins"
     # An unbeaten side the committee left out has more wins than three of the twelve, and is not on the page.
     out = next(r for r in race["teams"] if r["team"] == "MW0")
-    assert out["record"] == "3-0" and out["team"] not in _rows(d)
+    assert out["record"] == "4-0" and out["team"] not in _rows(d)          # three games and its own title game
     for t, r in _rows(d).items():
         c = race["chances"][t]
         assert (r["p_semifinals"], r["p_final"], r["p_title"]) == (c["semifinals"], c["final"], c["title"]), t

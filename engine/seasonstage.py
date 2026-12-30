@@ -62,8 +62,10 @@ DATES = {
             ("2027-03-24", "2027-03-24", "Opening Day, if the lockout ends in time", "")),
 }
 #: The first day that counts as the postseason this season, for engine/playoffs: the NBA's play-in and college's First
-#: Four came a day or two before the dates it keeps for any year.
-POSTSEASON_FROM = {("nba", 2026): "2027-04-13", ("cbb", 2026): "2027-03-16"}
+#: Four came a day or two before the dates it keeps for any year. The WNBA's 2026 season ran to 24 September, two weeks past
+#: its date there: all fifteen clubs played four games from the 17th to the 24th and only the playoffs' eight from the 27th, so
+#: the final bracket stood on the page as eight rounds, "First Round" to "Round 8" (30 December 2026).
+POSTSEASON_FROM = {("nba", 2026): "2027-04-13", ("cbb", 2026): "2027-03-16", ("wnba", 2026): "2026-09-27"}
 NAMES = {"nfl": "NFL", "cfb": "College football", "nba": "NBA", "nhl": "NHL", "cbb": "College basketball", "mlb": "MLB"}
 #: How many days before the deadline the reports speak of it.
 DEADLINE_SAID = 3

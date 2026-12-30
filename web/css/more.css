@@ -103,9 +103,9 @@
   border-bottom: var(--hairline) solid var(--border-soft); background: var(--panel-2);
 }
 .std-head, .std-row {
-  display: grid; align-items: center; gap: 8px;
+  display: grid; align-items: center; gap: 6px;
   grid-template-columns:
-    24px 34px minmax(0, 1fr) 58px 46px 48px 74px 52px 52px 42px 52px;
+    24px 34px minmax(0, 1fr) 58px 46px 48px 78px 60px 60px 42px 52px;   /* 76 px for "115.2/108.1", 57 for "25-12-4" */
   padding: 7px 14px; border-bottom: var(--hairline) solid var(--border-soft);
 }
 .std-head {
@@ -124,7 +124,7 @@
 }
 .std-name { min-width: 0; font-size: var(--fs-md); font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.std-n { text-align: right; font-size: var(--fs-sm); color: var(--text-dim);
+.std-n { text-align: right; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-dim);
   font-variant-numeric: tabular-nums; }
 .std-n.std-rec { font-weight: 700; color: var(--text); }
 .std-n.good { color: var(--good); }

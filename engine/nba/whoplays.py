@@ -157,7 +157,7 @@ def walked(conn, day: str) -> Who:
 
 def standing(conn, who: Who, day: str) -> dict:
     """`stakes.standing` before ``day``, or {} until some club has its last ten games left. Counted here, off the same
-    games as the standings page: that page counts every stored final, tonight's own and the Cup's among them."""
+    games as the standings page (`standings._regular`): that page counts tonight's own finals among them."""
     if max((len(d) for d in who.clubs.values()), default=0) < stakes.GAMES - stakes.LAST:
         return {}
     from .. import divisions, standings

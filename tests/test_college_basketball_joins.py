@@ -24,6 +24,7 @@ be wrong while every page looked fine:
 
 Run directly: `python3 tests/test_college_basketball_joins.py`
 """
+import json
 import os
 import sys
 import tempfile
@@ -267,6 +268,49 @@ def test_a_college_table_shows_the_overall_record_not_the_conference_one():
         entry, stats=[s for s in entry["stats"] if s.get("type") != "total"])]}}]}
     row = LS.parse_espn(bare, groups=True)[0]
     assert (row["wins"], row["losses"]) == (3, 1), row
+
+
+def test_a_college_teams_points_are_all_its_games_not_its_conference_games():
+    """30 December 2026, live: Virginia 13-1 with "5.3/4.6" points a game, and DIFF 0 for the 218 schools that had not
+    met a conference rival yet. ESPN's conference table files the points and the streak of those games only; the page
+    takes them from our own finals where those give the same record, and prints a dash where they do not."""
+    import standings_build as SB
+    from engine import db
+    from engine.sources import leaguestandings as LS
+    B, more = __import__("test_a_rankings_number_is_drawn"), []
+
+    def entry(code, overall, conf, points, streak):
+        return {"team": {"abbreviation": code}, "stats": [
+            {"name": "wins", "value": conf[0]}, {"name": "losses", "value": conf[1]},
+            {"name": "overall", "type": "total", "summary": overall}, {"name": "pointsFor", "value": points[0]},
+            {"name": "pointsAgainst", "value": points[1]}, {"name": "streak", "value": streak}]}
+    feed = {"children": [{"id": "2", "abbreviation": "acc", "standings": {"entries": [
+        entry("UVA", "3-1", (1, 0), (74, 65), 1), entry("DUKE", "3-1", (0, 0), (0, 0), 0),
+        entry("CLEM", "4-0", (0, 1), (65, 74), -1)]}}]}
+    for day, away, home, a, h in (("2026-11-04", "NAVY", "UVA", 60, 90), ("2026-11-08", "UVA", "HOU", 70, 80),
+                                  ("2026-11-12", "RICH", "UVA", 66, 76), ("2026-12-28", "CLEM", "UVA", 65, 74),
+                                  ("2026-11-04", "ARMY", "DUKE", 50, 90), ("2026-11-09", "DUKE", "KU", 81, 80),
+                                  ("2026-11-15", "UNC", "DUKE", 70, 75), ("2026-11-22", "DUKE", "GONZ", 60, 77)):
+        more.append({"sport": "cbb", "season": 2026, "period": day, "date": day, "game_id": f"{day}:{away}@{home}",
+                     "home": home, "away": away, "home_score": h, "away_score": a})
+    conn = db.connect(":memory:")
+    db.upsert_games(conn, more)
+    real, LS.fetch = LS.fetch, lambda sport, season: LS.parse_espn(feed, groups=True)
+    try:
+        table = SB._played_table(conn, "cbb", 2026, "2026-12-30", "2026-11-03", None)
+    finally:
+        LS.fetch = real
+    rows = {t["team"]: t for t in table["groups"][0]["teams"]}
+    said = lambda t: (t["record"], t["diff"], t["pf_per_game"], t["pa_per_game"], t["streak_label"], t["last10_label"])  # noqa: E731
+    assert said(rows["UVA"]) == ("3-1", 39.0, 77.5, 67.8, "W2", "3-1"), said(rows["UVA"])
+    assert said(rows["DUKE"]) == ("3-1", 29.0, 76.5, 69.2, "L1", "3-1"), said(rows["DUKE"])
+    # Ours holds one of Clemson's four games, so nothing is said for it; the order is the record, then the points.
+    assert said(rows["CLEM"]) == ("4-0", None, None, None, "—", "—"), said(rows["CLEM"])
+    assert [(t["rank"], t["team"]) for t in table["groups"][0]["teams"]] == [(1, "CLEM"), (2, "UVA"), (3, "DUKE")]
+    drawn = B._run("cbb", f"standingsRowHTML({json.dumps(rows['CLEM'])})")
+    if drawn is not None:
+        assert drawn.count(">—<") == 4 and "null" not in drawn, drawn         # DIFF, points a game, streak, last ten
+        assert "77.5/67.8" in B._run("cbb", f"standingsRowHTML({json.dumps(rows['UVA'])})")
 
 
 def test_one_conference_is_one_table():

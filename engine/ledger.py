@@ -3411,19 +3411,23 @@ def resolve_predmarket(conn, results: dict) -> int:
     """Grade open desk bets against exchange settlements.
 
     ``results``: {ticker: "yes" | "no"} for markets that finalized. A
-    binary market cannot push. P&L is the binary payout at the price
-    paid: winning a side bought at cost c returns (1-c)/c per unit."""
+    binary market cannot push. A win pays the odds journaled beside it,
+    which are the price paid with the exchange's fee in it.
+
+    IT PAID THE QUOTED PRICE UNTIL 30 DECEMBER 2026. The fee went into `odds` on 30 September (`log_predmarket`), and a
+    win still paid (1-c)/c on the quote in `line`: 544 wins were each paid about 7% over the odds they are listed at,
+    and the Record's game-winner desk read +8.75u over 2,392 settled where those odds give +0.26u."""
     n = 0
     for row in conn.execute(
-            "SELECT id, player, side, line, stake_units FROM bets "
+            "SELECT id, player, side, line, odds, stake_units FROM bets "
             "WHERE category='predmarket' AND status='open'").fetchall():
         res = (results.get(row["player"]) or "").lower()
         if res not in ("yes", "no"):
             continue
         won = (row["side"] or "YES").lower() == res
-        cost = max(0.01, min(0.99, (row["line"] or 50.0) / 100.0))
+        odds = float(row["odds"] or 0) or _price_to_american((row["line"] or 50.0) / 100.0)
         stake = row["stake_units"] or PREDMARKET_FLAT_STAKE
-        pnl = round(stake * (1 - cost) / cost, 4) if won else -stake
+        pnl = round(stake * (odds / 100.0 if odds > 0 else 100.0 / -odds), 4) if won else -stake
         conn.execute(
             "UPDATE bets SET status=?, pnl_units=?, pnl_dollars=0 WHERE id=?",
             ("won" if won else "lost", pnl, row["id"]))
@@ -3745,8 +3749,10 @@ def stale_verdict(conn, since: str | None = None,
         else:
             verdict, why = "promote", (f"{hit:.1%} over a {be:.1%} break-even on {n} flags, "
                                        f"z {z:+.1f}, ROI {roi:+.1%}")
-        out[r["sport"]] = {"n": n, "wins": w, "hit_rate": round(hit, 4),
-                           "break_even": round(be, 4), "se": round(se, 4),
+        # Six places: the Record prints these to a tenth beside `why`, and the NFL's 42.05...% rounded to four first
+        # read "42.0% break-even" under "the 42.1% break-even" (30 December 2026).
+        out[r["sport"]] = {"n": n, "wins": w, "hit_rate": round(hit, 6),
+                           "break_even": round(be, 6), "se": round(se, 4),
                            "z": round(z, 2), "roi": round(roi, 4),
                            "verdict": verdict, "why": why}
     return out
@@ -3879,6 +3885,14 @@ def form_report(conn, since: str | None = None) -> dict:
     return p
 
 
+#: ONE FIGHT, ONE BET (30 December 2026). The card's own date is the day of its first bout still ahead
+#: (`ufc_build.select_card`), so it moves with the clock, and a pick up from Friday to Sunday was journaled under each
+#: of those days and graded each time: 49 settled picks were 32 fights, and the record's 20-29 at +20.4% was 11-21 at
+#: -3.0% with each fight once. A pick is filed under its own bout's day, and a man with a pick inside this many days of
+#: it has that bet already: nobody fights twice in three days, and the first price is the claim.
+UFC_SAME_FIGHT_DAYS = 3
+
+
 def log_ufc_picks(conn, result: dict) -> int:
     """Journal the UFC card's picks — category='ufc', its own probation
     bucket (docs pattern: a newly opened gate earns its way into any
@@ -3888,12 +3902,19 @@ def log_ufc_picks(conn, result: dict) -> int:
     actual 1/0 — the standard grader applies. Real prices only."""
     if result.get("status") != "card" or not result.get("picks"):
         return 0
-    date = result.get("event_date", "")
+    from .simfightboard import _et_date
+    bout_day = {str(name): _et_date(b["commence"]) for b in result.get("sim_bouts") or [] if b.get("commence")
+                for name in (b.get("a"), b.get("b")) if name}
     now = datetime.datetime.utcnow().isoformat(timespec="seconds")
     n = 0
     for p in result["picks"]:
         odds = p.get("odds")
+        date = bout_day.get(str(p.get("pick"))) or result.get("event_date", "")
         if not odds or not p.get("pick") or not date:
+            continue
+        if conn.execute("SELECT 1 FROM bets WHERE category='ufc' AND player=? AND date<>? "
+                        "AND ABS(julianday(date) - julianday(?)) <= ? LIMIT 1",
+                        (p["pick"], date, date, UFC_SAME_FIGHT_DAYS)).fetchone():
             continue
         cur = _insert_bet(conn,
             "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, "
@@ -3973,11 +3994,69 @@ def settle_ufc(conn, fetch_result=None, today=None) -> int:
     return settled
 
 
+def _fights(conn, since: str | None = None) -> tuple:
+    """The settled fight picks as (each fight's first row, [(a later row of the same fight, its first row)])."""
+    rows = conn.execute("SELECT id, player, date, status, stake_units, pnl_units FROM bets WHERE category='ufc' "
+                        "AND status IN ('won','lost','push') AND stake_units > 0"
+                        + (" AND date >= ?" if since else "") + " ORDER BY date, id", (since,) if since else ()).fetchall()
+    first, kept, again = {}, [], []
+    for r in rows:
+        try:
+            day = datetime.date.fromisoformat(r["date"])
+        except (TypeError, ValueError):
+            continue
+        was = first.get(r["player"])
+        if was is None or (day - was[0]).days > UFC_SAME_FIGHT_DAYS:
+            first[r["player"]] = (day, r)
+            kept.append(r)
+        else:
+            again.append((r, was[1]))
+    return kept, again
+
+
+#: OFF UNTIL THE OWNER SAYS YES (30 December 2026). On, the settle pass retires the seventeen rows that are a fight
+#: entered again: each stays in the journal as a void naming the row it repeats (`_drop_duplicate`, what every other
+#: doubled row has become since audit P0-1), and the UFC record reads 11-21, -0.23u, -3.0% everywhere in place of
+#: 20-29, +2.45u, +20.4%. Off, the rows are left alone and the pages say the fights' own record beside the count.
+RETIRE_REPEATED_FIGHTS = False
+
+
+@_audited("ufc_repeats")
+def retire_repeated_fights(conn) -> int:
+    """Retire the rows that are a fight entered again; how many. Nothing while the switch is off, or once clean."""
+    again = _fights(conn)[1] if RETIRE_REPEATED_FIGHTS else []
+    for row, first in again:
+        _drop_duplicate(conn, row["id"], first["id"])
+    if again:
+        conn.commit()
+    return len(again)
+
+
+def _each_fight_once(conn, since: str | None = None) -> dict | None:
+    """The settled fight picks with each fight once, at its first price: {"entries", "fights", "wins", "losses",
+    "net_units", "units_staked", "roi", "note"}, or None when no fight is in the journal twice.
+
+    The rows graded again under a later day of the same weekend (UFC_SAME_FIGHT_DAYS) are still counted by every other
+    figure, because a settled row is never changed; until they are retired the pages say the fights' own record too."""
+    kept, again = _fights(conn, since)
+    if not again:
+        return None
+    won, lost = (sum(r["status"] == s for r in kept) for s in ("won", "lost"))
+    units, staked = (round(sum(r[k] or 0 for r in kept), 2) for k in ("pnl_units", "stake_units"))
+    roi = units / staked if staked else 0.0
+    note = (f"{len(kept) + len(again)} entries for {len(kept)} fights: a pick that stayed up over a weekend was entered again each day "
+            f"until 30 December. With each fight once, at its first price: {won}-{lost}, {units:+.2f}u, {roi:+.1%}."
+            .replace(" -", " \u2212"))
+    return {"entries": len(kept) + len(again), "fights": len(kept), "wins": won, "losses": lost, "net_units": units,
+            "units_staked": staked, "roi": round(roi, 4), "note": note}
+
+
 def ufc_report(conn, since: str | None = None) -> dict:
     """The UFC bucket's scoreboard — same shape the other probation
     buckets export, graded fight by fight."""
     p = performance(conn, category="ufc", since=since)
     p["recent"] = recent_settled(conn, limit=15, category="ufc", since=since)
+    p["each_fight_once"] = _each_fight_once(conn, since)
     return p
 
 
@@ -9399,10 +9478,14 @@ def era_report(conn) -> dict:
                 d["w"] += 1
             elif b["status"] == "lost":
                 d["l"] += 1
-            d["net_u"] = round(d["net_u"] + (b["pnl_units"] or 0.0), 2)
+            d["net_u"] += b["pnl_units"] or 0.0
+        # Rounded once, at the end (30 December 2026): rounded at every bet, stakes of a twentieth of a unit drifted, and
+        # the NFL's 2,571 bets read +1.87u here and +2.14u on the NFL's own Record.
+        for d in by_sport.values():
+            d["net_u"] = round(d["net_u"], 2)
         eras.append({
             "key": e["key"], "label": e["label"], "from": start, "to": end,
-            "settled": len(bets), "wins": wins, "losses": losses,
+            "settled": len(bets), "wins": wins, "losses": losses, "pushes": len(bets) - wins - losses,
             "net_units": round(net, 2),
             "roi": round(net / staked, 4) if staked else 0.0,
             "avg_clv": round(sum(clvs) / len(clvs), 3) if clvs else None,
@@ -9995,7 +10078,8 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
     as verdicts. Also scores the model's Brier against the market's own fair
     probability ON THE SAME BETS (fair = hit_prob − edge, since edge was
     stored as model-minus-fair at bet time): if we can't out-forecast the
-    de-vigged close on our own selections, the edge story is fiction.
+    price we bet at, its cut taken out, the edge story is fiction. That is
+    the price AT THE BET, not the close, and every page says so.
 
     Brier is reported alongside LOG LOSS, and the pair is the point. Both are
     strictly proper — neither can be gamed by shading probabilities toward
@@ -10052,7 +10136,7 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
     ll_model = 0.0
     ll_market = 0.0
     n_market = 0
-    se_cons = ll_cons = 0.0
+    se_cons = ll_cons = se_model_cons = 0.0
     n_cons = 0
     for r in rows:
         p = min(max(float(r["hit_prob"]), 0.0), 1.0)
@@ -10076,6 +10160,7 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
             fc = 1.0 - fc if (r["side"] or "OVER").upper() == "UNDER" else fc
             fc = min(max(fc, 0.01), 0.99)
             se_cons += (fc - won) ** 2
+            se_model_cons += (p - won) ** 2
             ll_cons += _log_loss_one(fc, won)
             n_cons += 1
     out_buckets = []
@@ -10103,8 +10188,11 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
         "brier_consensus": round(se_cons / n_cons, 4) if n_cons else None,
         "logloss_consensus": round(ll_cons / n_cons, 4) if n_cons else None,
         "n_consensus": n_cons,
-        "brier_edge_consensus": (round(se_cons / n_cons - se_model / n, 4)
-                                 if n and n_cons else None),
+        # ON THE SAME BETS (30 December 2026). Our error over every pick stood beside the field's over the picks that
+        # have a field price (2,930 against 2,058 on the record that morning), so the two could differ by which picks
+        # were counted and nothing else: ours on those same picks is what the field's is held against.
+        "brier_model_consensus": round(se_model_cons / n_cons, 4) if n_cons else None,
+        "brier_edge_consensus": round((se_cons - se_model_cons) / n_cons, 4) if n_cons else None,
         # Positive = the model out-forecasts the de-vigged market prices on
         # its own picks; negative = the market knew better.
         "brier_edge": (round(se_market / n_market - se_model / n, 4)
@@ -13272,6 +13360,9 @@ def product_lines(rec: dict) -> dict:
     x = line(ufc)
     if x:
         x["staked"] = round(float(ufc.get("units_staked") or 0.0), 2)
+        once = (rec.get("ufc_record") or {}).get("each_fight_once")
+        if once:
+            x["note"] = once["note"]        # 49 entries are 32 fights (_each_fight_once): the line says so too
         put("ufc", "ufc", x)
     return out
 

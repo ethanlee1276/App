@@ -68,6 +68,11 @@ SEASON = 2026
 GROUP_PLAY = ("2026-10-30", "2026-11-27")
 KNOCKOUTS = {"quarterfinals": "2026-12-04", "semifinals": "2026-12-08",
              "final": "2026-12-11"}
+#: THE FINAL COUNTS FOR NOTHING IN THE STANDINGS: every other Cup game is one of its two clubs' 82, the final is an
+#: 83rd. Its night in each season, by the year the season starts; nobody else plays that night. 30 December 2026: the
+#: race page had Boston 25-8 and San Antonio 29-7 with it in, where the league (and our Standings page) had 24-8 and
+#: 29-6, and the season simulation started both clubs from those.
+FINALS = {2023: "2023-12-09", 2024: "2024-12-17", 2025: "2025-12-16", 2026: KNOCKOUTS["final"]}
 #: Every night a round is played on (the quarterfinals and semifinals over
 #: two nights each, the final on one).
 KNOCKOUT_NIGHTS = {"quarterfinals": ("2026-12-04", "2026-12-05"),

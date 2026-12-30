@@ -49,7 +49,7 @@ let _recRange = 'all';
 """
 FNS = ("sameTally", "fmtRoi", "recRanges", "recRangesFor", "recRangesClosed", "recordWindowHTML", "recRangeKey",
        "recRangeFrom", "recRangeTotals", "recPageCurve", "recLikelyBuckets", "reliabilityDiagram", "moneySplitHTML",
-       "combinedLineHTML", "verdictBooksHTML", "recordVerdictHTML")
+       "combinedLineHTML", "verdictBooksHTML", "rateNote", "recordVerdictHTML")
 
 
 def _run(expr):

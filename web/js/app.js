@@ -5921,7 +5921,7 @@ function marketBestHTML(sig) {
   return `
     <div class="section-title minor">Every market, the best we have
       <span class="sub">— the top row in each market by EV, the Edge Board’s own order, that did NOT clear the bar.
-      Shown so the board is readable, not because we would bet them. No stake, no journal.</span></div>
+      Shown so the board is readable, not because we would bet them. No stake.</span></div>
     <div class="card" style="padding:0;--tone:var(--text-mute)">
       ${rows.map(row).join("")}
     </div>`;
@@ -9575,7 +9575,7 @@ async function renderDayCard() {
         <b class="${net >= 0 ? "pos" : "neg"}">${recap.w}-${recap.l}${
           recap.p ? `-${recap.p}` : ""}</b>
         <b class="${net >= 0 ? "pos" : "neg"}">${net >= 0 ? "+" : ""}${net}u</b>
-        <a class="dc-link" href="#record">graded ${icon("check", 11)}</a>
+        <a class="dc-link" href="#record">Edge picks ${icon("check", 11)}</a>
       </span>` : ""}
     ${recap && recs ? `<span class="dc-sep"></span>` : ""}
     ${recs ? `<span class="dc-half">
@@ -17603,6 +17603,7 @@ const MB_PROP_WORDS = [
   [/\b(pts|points)\s*\+\s*(reb|rebounds)\b/i, "points + rebounds"],
   [/\b(pts|points)\s*\+\s*(ast|assists)\b/i, "points + assists"],
   [/\b(reb|rebounds)\s*\+\s*(ast|assists)\b/i, "rebounds + assists"],
+  [/\b(pass|rush)(ing)?\s*\+\s*(rush|rec)/i, "combined yards"],
   [/\bpass(ing)?\s+(yds|yards)\b/i, "passing yards"],
   [/\brush(ing)?\s+(yds|yards)\b/i, "rushing yards"],
   [/\b(rec(eiving)?)\s+(yds|yards)\b/i, "receiving yards"],
@@ -17622,13 +17623,21 @@ const MB_PROP_WORDS = [
   [/\b(shots on goal|saves|goals|sacks|tackles|blocks|steals|turnovers)\b/i, "other props"],
 ];
 
+/* The legs a bet's words name: " + " joins them, and the one inside "45.5 points + rebounds + assists" is a stat's own (a
+   single bet read "3-leg parlay" on its card, 30 December 2026). */
+function mbLegs(desc) {
+  const stat = "(?:p(?:oin)?ts?|reb(?:ound)?s?|as(?:sis)?ts?|st(?:ea)?ls?|bl(?:oc)?ks?|hits?|runs?|rbis?|rush(?:ing)?|rec(?:eiving)?|pass(?:ing)?)";
+  return String(desc || "").replace(new RegExp(`\\b${stat}(?: \\+ ${stat})+\\b`, "gi"), (m) => m.replace(/ \+ /g, "\u0001"))
+    .split(" + ").map((x) => x.replace(/\u0001/g, " + "));
+}
+
 /* What market a logged bet is, read from its description. {market,
    prop} or null when the words do not say. A parlay is its own thing:
    neither a prop habit nor a main-line one. */
 function mbMarket(desc) {
   const d = String(desc || "");
   if (!d.trim()) return null;
-  if (d.includes(" + ") || /\b(parlay|sgp|same game)\b/i.test(d)) {
+  if (mbLegs(d).length > 1 || /\b(parlay|sgp|same game)\b/i.test(d)) {
     return { market: "parlays", prop: false };
   }
   for (const [re, label] of MB_PROP_WORDS) {
@@ -17637,7 +17646,7 @@ function mbMarket(desc) {
   if (/\bteam total\b/i.test(d)) return { market: "team total", prop: false };
   if (/\b(ml|moneyline|money line|to win)\b/i.test(d)) return { market: "moneyline", prop: false };
   if (/\b(over|under)\b|\b[ou]\s?\d/i.test(d)) return { market: "total", prop: false };
-  if (/\bspread\b|\b(pk|pick ?em)\b|(^|\s)[+-−]\d+(\.5)?\b/i.test(d)) {
+  if (/\bspread\b|\b(pk|pick ?em)\b|(^|\s)[+\-−]\d+(\.5)?\b/i.test(d)) {
     return { market: "spread", prop: false };
   }
   return null;
@@ -17838,19 +17847,24 @@ function mbParseStake(s) {
   return isNaN(v) ? null : v;
 }
 
+/* The day the row says. "Dec 28, 2026 9:30 PM" is the 28th: toISOString() made it the 29th for a reader in America, so
+   the same bet typed by hand counted twice. Only a stamp in UTC moves, to the site's Eastern day; midnight there is a
+   date with no time to it. */
 function mbParseDate(s) {
   const t = String(s || "").trim();
   if (!t) return null;
   const pad = (x) => String(x).padStart(2, "0");
+  const at = new Date(t), utc = /(\d+:\d\d(:\d\d(\.\d+)?)?)\s*(Z|UTC|GMT)$/i.exec(t);
+  if (utc && !isNaN(at) && /[1-9]/.test(utc[1])) return etToday(at);
   const iso = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (iso) return `${iso[1]}-${pad(iso[2])}-${pad(iso[3])}`;
   const us = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
   if (us) {
     const y = us[3].length === 2 ? "20" + us[3] : us[3];
-    return `${y}-${pad(us[1])}-${pad(us[2])}`;
+    const [m, d] = us[1] > 12 ? [us[2], us[1]] : [us[1], us[2]];                       // 28/12: the day first
+    return `${y}-${pad(m)}-${pad(d)}`;
   }
-  const d = new Date(t);
-  return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  return isNaN(at) ? null : `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
 /* "Void" pays back the stake — that is a push in this ledger. A cashout
@@ -22533,7 +22547,7 @@ function whyCalcDevig() {
     return;
   }
   const ps = [amToProb(a), amToProb(b)];
-  const hold = ps[0] + ps[1] - 1;
+  const sum = ps[0] + ps[1], hold = 1 - 1 / sum;   // what the book keeps of the money bet, as Tools works it out
   const methods = [
     ["Multiplicative", devigMult(ps), "divide out the vig equally — quick, slightly kind to longshots"],
     ["Power", devigPower(ps), "loads more vig onto the favorite — closer to how props are priced"],
@@ -22551,7 +22565,7 @@ function whyCalcDevig() {
     : "prop-level juice — you need a real edge just to break even";
   out.innerHTML = `
     <p style="margin:8px 0 4px">Book implied: <strong>${(ps[0] * 100).toFixed(1)}%</strong> + <strong>${(ps[1] * 100).toFixed(1)}%</strong>
-      = ${( (hold + 1) * 100).toFixed(1)}% → hold <strong style="color:${hold > 0.05 ? "var(--bad)" : hold > 0.02 ? "var(--warn)" : "var(--good)"}">${(hold * 100).toFixed(2)}%</strong>
+      = ${(sum * 100).toFixed(1)}% → hold <strong style="color:${hold > 0.05 ? "var(--bad)" : hold > 0.02 ? "var(--warn)" : "var(--good)"}">${(hold * 100).toFixed(2)}%</strong>
       <span style="color:var(--text-mute)">— ${bench}.</span></p>
     <div style="overflow-x:auto;overflow-y:hidden"><table style="width:100%;border-collapse:collapse;font-size:.92em">
       <tr style="color:var(--text-mute);text-align:right">
@@ -22590,8 +22604,8 @@ function whyCalcKelly() {
       full Kelly <strong>${(full * 100).toFixed(1)}%</strong> of bankroll ·
       at your fraction: <strong style="color:var(--brand)">${(stakePct * 100).toFixed(2)}%</strong>${dollars}</p>
     <p style="font-size:.82em;color:var(--text-mute);margin-top:6px">Full Kelly assumes your probability is exactly right — it never is.
-      Betting a quarter to a fifth of Kelly gives up little growth and cuts drawdowns enormously;
-      the engines here stake fractional Kelly for exactly that reason. If the number feels big, your probability is too confident.</p>`;
+      A quarter of Kelly keeps a little under half the growth and a quarter of the swing. Here the price sets a pick’s stake;
+      only the UFC’s are a share of Kelly. If the number feels big, your probability is too confident.</p>`;
 }
 
 // A -110/-110 market prices to 104.76%; stripping that leaves the fair
@@ -22704,21 +22718,24 @@ async function renderWhy() {
   const proc = (o && o.process) || {};
   const procN = (proc.good || 0) + (proc.bad || 0) + (proc.flat || 0);
   const cal = rec && rec.calibration;
-  const brierLine = cal && cal.brier_edge != null
-    ? (cal.brier_edge > 0
-      ? `on our own picks our chances have been closer to what happened than the books’ fair prices (forecast error ${cal.brier_model} against ${cal.brier_market}; lower is better)`
-      : `on our own picks the books’ fair prices have been closer to what happened than our chances (forecast error ${cal.brier_model} against ${cal.brier_market}; lower is better). Shown anyway: hiding it would make us a tout`)
-    : "accrues as picks settle";
+  // [who was closer, our error, theirs, whose price]: the books' fair price on the same picks, else the book we bet's.
+  const bt = !cal ? [] : cal.brier_model_consensus != null
+    ? [cal.brier_edge_consensus, cal.brier_model_consensus, cal.brier_consensus, "the books’ fair prices"]
+    : [cal.brier_edge, cal.brier_model, cal.brier_market, "the price at the book we bet"];
+  const [us, them] = bt[0] > 0 ? ["our chances", bt[3]] : [bt[3], "our chances"];
+  const brierLine = bt[0] == null ? "accrues as picks settle"
+    : `on our own picks ${us} came closer to what happened than ${them} (forecast error ${bt[1]} against ${bt[2]}; lower is better)${
+      bt[0] > 0 ? "" : ". Shown anyway: hiding it would make us a tout"}`;
   const tile = (k, v, sub) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>
     ${sub ? `<div style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:2px">${sub}</div>` : ""}</div>`;
   const proof = o && (o.settled || o.open)
     ? `<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
-        ${tile("Journaled record", `${o.wins}-${o.losses}-${o.pushes}`, `${o.open} open · every pick, no deletions`)}
+        ${tile("The picks we stake", `${o.wins}-${o.losses}-${o.pushes}`, `${o.open} open · none deleted`)}
         ${tile("Avg CLV", o.avg_clv == null ? "—" : (o.avg_clv >= 0 ? "+" : "") + o.avg_clv.toFixed(2) + " pts",
                "did the market move our way after we bet")}
         ${tile("Process record", procN ? `${proc.good || 0} good · ${proc.bad || 0} bad` : "—",
                procN ? `${plural(proc.lucky_wins || 0, "lucky win")} admitted` : "grades vs the closing line")}
-        ${tile("Forecast test", cal && cal.brier_edge != null ? (cal.brier_edge > 0 ? "beating the close" : "not yet") : "—", brierLine)}
+        ${tile("Forecast test", bt[0] == null ? "—" : bt[0] > 0 ? "closer" : "not yet", brierLine)}
       </div>
       <p style="margin-top:8px"><button class="btn ghost" id="why-see-record">See the full record →</button></p>`
     : gotW.failed ? outageHTML("the live record", "record")
@@ -22750,8 +22767,8 @@ async function renderWhy() {
       ${pillar(icon("book", 22), "Graded in public", `Every recommended pick journals at its real book price the moment it appears and grades
         itself against the final result — wins, losses, closing-line value, and a calibration curve that says whether "60%" meant 60%.
         Long shots are tracked in a separate bucket, never blended into the headline record.`)}
-      ${pillar(icon("cross", 22), "Built to pass", `Approval gates, humility clamps toward the market, hard pick caps, and pass lists that
-        say why each game was skipped. "No qualifying plays tonight" is a correct output here — a service that must sell picks
+      ${pillar(icon("cross", 22), "Built to pass", `Approval gates, humility clamps toward the market, a limit on what one game and one slate can risk,
+        and pass lists that say why. "No qualifying plays tonight" is a correct output here — a service that must sell picks
         every night can never say it.`)}
     </div>
 
@@ -22767,7 +22784,7 @@ async function renderWhy() {
         ${vsRow("A record you have to take on faith", "A journal that logs every pick automatically at its real price — it cannot be groomed after the fact.")}
         ${vsRow("Graded on wins and losses only", "Graded on process too: a win that closed worse than we bet is flagged as lucky; a loss that beat the close was a good bet.")}
         ${vsRow("A black-box \"algorithm\"", "Named factors on every card, red marks on the negatives, and the pricing math open on this page.")}
-        ${vsRow("More picks when business is slow", "Hard caps and pass lists. The NBA engine maxes at 4 picks a slate; UFC passes on most of every card, with reasons.")}
+        ${vsRow("More picks when business is slow", "NFL, NBA and baseball stakes are halved after a 10-unit losing run, not doubled. UFC passes on most of every card, with reasons.")}
       </table>
     </div>
 
@@ -22775,7 +22792,7 @@ async function renderWhy() {
     <div class="card" style="padding:14px 18px">
       <ul style="margin:0;padding-left:18px;line-height:1.9;color:var(--text-body)">
         <li>No guarantees, locks, or "can’t-miss" anything — that language is how touts talk, and it’s always false.</li>
-        <li>No parlay pushing — the calculator below shows exactly what parlays cost, which is why books advertise them.</li>
+        <li>No parlay without its chance — each one we post says how often it should hit and the lowest price worth taking.</li>
         <li>No hiding losses — the Record page keeps every settled pick, and the lucky wins are labeled as lucky.</li>
         <li>No placing bets and no handling money — this recommends, journals, and grades. The decisions stay yours.</li>
         <li>No secret tier where better picks live — every pick the models publish is graded on the free Record page, wins and losses alike.</li>
@@ -22789,7 +22806,7 @@ async function renderWhy() {
     <div class="card" style="padding:16px;margin-bottom:14px">
       <h3 style="margin:0 0 4px">Remove the vig — three ways</h3>
       <p style="color:var(--text-mute);font-size:.85em;margin:0 0 10px">A −110/−110 line isn’t 50/50 — it’s 52.4% + 52.4% = 104.8%.
-        The extra 4.8% is the book’s hold. Enter both sides of any market:</p>
+        The extra is the book’s cut: it keeps 4.5% of the money, its hold. Enter both sides of any market:</p>
       <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
         <label>Side A <input id="dv-a" type="number" value="-115" step="5" class="calc-in"></label>
         <label>Side B <input id="dv-b" type="number" value="-105" step="5" class="calc-in"></label>
@@ -24487,7 +24504,7 @@ function cardStage(x) {
     });
 }
 
-function cardFooter(x) {
+function cardFooter(x, claim) {
   x.strokeStyle = "rgba(232,228,217,.12)";
   x.lineWidth = 1;
   x.beginPath();
@@ -24498,13 +24515,22 @@ function cardFooter(x) {
   x.textBaseline = "alphabetic";
   x.fillStyle = "rgba(232,228,217,.45)";
   x.font = cardFont(22, 400);
-  // The site's whole claim, on every card that leaves it.
-  x.fillText("Journaled at this price · graded in public", 48, 580);
+  // The site's whole claim, on every card that leaves it; a board row's own words come with it (shareCardData).
+  x.fillText(claim || "Journaled at this price · graded in public", 48, 580);
   x.textAlign = "right";
   x.fillStyle = "rgba(255,176,0,.8)";
   x.font = cardFont(24, 600);
   x.fillText("qellysbook.com", CARD_W - 48, 580);
   x.textAlign = "left";
+}
+
+/* A ROW WITH A PAGE IS NOT ALWAYS A PICK (30 December 2026): a prop the board passed on has a page and a picture too, and
+   the picture said "Journaled at this price". Ours are the Edge picks, the Long Shots and the Most Likely list. */
+function isOurPick(r) {
+  const d = state.data || {}, id = r.player ? propId : gameBetId;
+  return !!r.recommended || (d.long_shots || []).includes(r)
+    || [...(d.most_likely || []), ...((d.likely_board || {}).rows || [])].some((g) => (g.kind === "game") === !r.player
+      && id(g.market === "anytime_td" ? { ...g, line: r.line } : g) === id(r));
 }
 
 /* One shape for both kinds of pick, so the drawing does not need to know
@@ -24536,6 +24562,9 @@ function shareCardData(r) {
     hit: r.hit_prob != null ? `${Math.round(r.hit_prob * 100)}%` : "",
     headshot: r.headshot || "",
     team: r.team || "",
+    // Not "at this price": the journal keeps the price a pick went up at, and this row's may have moved since.
+    claim: isOurPick(r) ? "One of our picks · every one graded in public"
+      : "Not one of our picks · our number beside the book’s",
   };
 }
 
@@ -24679,7 +24708,7 @@ async function shareCardCanvas(d) {
   });
 
   if (logo) x.drawImage(logo, CARD_W - 142, 42, 96, 96);
-  cardFooter(x);
+  cardFooter(x, d.claim);
   return c;
 }
 
@@ -29407,7 +29436,7 @@ async function renderSweatZone() {
     ${parlays.map(ticket).join("")}
     ${likelyPicks.length ? `
     <div class="section-title">The sweat — Most Likely
-      <span class="sub">— the likelihood board’s rows with the same live number, tracked
+      <span class="sub">— the Most Likely picks with the same live number, tracked
       separately: flat stake, no dollar exposure, its own book on the Record page.</span></div>
     <div class="card sw-list">${likelyPicks.map(row).join("")}</div>` : ""}`;
 }

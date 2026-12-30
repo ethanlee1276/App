@@ -55,7 +55,8 @@
       html += ` <span style="color:var(--bad)">Losing over this sample.</span>${up.length ? ` Up in the ${esc(lg)}: ${
         up.map(([k, x]) => `${esc(PL_NAME[k])} ${units(x.net_units)}`).join(", ")}.` : ""}`;
     }
-    return html;
+    // What the count holds, where it is not one a bet (the fight picks': ledger._each_fight_once, 30 December 2026).
+    return b.note ? `${html} ${esc(b.note)}` : html;
   }
 
   // WHERE A BET GOES FROM HERE (29 December 2026). Each of these pages ended at its last card, while its picks go on to

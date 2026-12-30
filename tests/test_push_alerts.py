@@ -233,9 +233,9 @@ def test_what_is_owed_is_counts_and_the_record_once_and_never_a_pick():
         got = PA.due({}, web=web, today=today)
         assert [m["id"] for m in got] == ["posted:nfl:2026-10-24", "settled:2026-10-23"], got
         posted, settled = got
-        assert posted["title"] == "This week’s NFL picks are up" and posted["body"].startswith("6 picks")
+        assert posted["title"] == "This week’s NFL picks are up" and posted["body"].startswith("6 Edge picks on the board")
         assert posted["url"] == "/?sport=nfl#recommended"
-        assert settled["title"] == "Last night: 8–3–1, +3.6u" and settled["url"] == "/#record"
+        assert settled["title"] == "Last night’s Edge picks: 8–3–1, +3.6u" and settled["url"] == "/#record"
         assert "Secret Player" not in json.dumps(got), "a pick's name never reaches a lock screen"
         assert PA.due({"sent": [m["id"] for m in got]}, web=web, today=today) == [], "each once"
         assert [m["id"] for m in PA.due({}, web=_web(today.isoformat(), 0, None), today=today)] == []

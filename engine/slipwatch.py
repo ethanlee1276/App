@@ -278,7 +278,7 @@ def settled(bet: dict, card: dict) -> dict | None:
     """What the Live tab writes on a ticket the box score has settled
     (web/js/slip.js `settleOne`), field for field, or None while it is
     open — and None for a win with a pushed leg whose price is not known,
-    which the page leaves for the member to set ("set the price your book
+    which the page leaves for the member to log ("at the price your book
     paid"). The bet itself is never changed: a leg pushed is paid at the
     ticket's price without it, as `paid_odds`, which My Bets' profit reads."""
     if str(bet.get("result") or "pending") != "pending":

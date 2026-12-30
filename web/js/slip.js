@@ -659,7 +659,7 @@
   function entryOf(s, stake, odds, key) {
     const legs = s.legs || [];
     const sports = [...new Set(legs.map((l) => String(l.league || l.sport || "").toUpperCase()).filter(Boolean))];
-    const desc = `${legs.length}-leg parlay: ${legs.map(legName).join(" + ")}`;
+    const desc = `${legs.length > 1 ? `${legs.length}-leg parlay: ` : ""}${legs.map(legName).join(" + ")}`;   // a single is no parlay
     return {
       id: Date.now() + "" + Math.floor(Math.random() * 1e4),
       book: s.book || "Other", sport: sports.length === 1 ? sports[0] : "Other",
@@ -730,7 +730,7 @@
       const pushed = (c.legs || []).filter((l) => ["push", "void"].includes((l.live || {}).result)).map((l) => dec(l.odds));
       const whole = dec(b.odds);
       if (!whole || !pushed.length || !pushed.every(Boolean)) {
-        b.settle_note = `won with a leg ${n.void ? "taken off" : "pushed"}: set the price your book paid`;
+        b.settle_note = `Won with a leg ${n.void ? "taken off" : "pushed"}`;
         return true;
       }
       b.result = "win";
@@ -860,7 +860,8 @@
     const done = b.result !== "pending" && b.settled_by === "box"
       ? `<div class="pgr-now s-${b.result === "win" ? "won" : b.result === "loss" ? "lost" : "open"}">Settled in My Bets from the box score: <b>${
         b.result === "win" ? "Won" : b.result === "loss" ? "Lost" : "Push"}</b>${b.paid_odds ? ` at ${esc(price(b.paid_odds))} (a leg pushed or did not play)` : ""}. ${esc(missedWords(b))} If your book graded it differently, change it on My Bets.</div>`
-      : b.settle_note ? `<div class="pgr-now s-open">${esc(b.settle_note)} on My Bets.</div>` : "";
+      // My Bets has no field for a price once a bet is in it, and its Win button pays the whole ticket (30 December 2026).
+      : b.settle_note ? `<div class="pgr-now s-open">${esc(`${String(b.settle_note).split(":")[0]}, and we hold no price for that leg. In My Bets, log the ticket at the price your book paid and delete this one: Win would count the whole price.`)}</div>` : "";
     if (!c) {
       return `<div class="pgr-card pgr-track-card" data-slip="${esc(b.id)}">${head}${done}<p class="pgr-foot">${got && got.error ? esc(got.error) : "Reading the live line…"}</p></div>`;
     }

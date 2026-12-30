@@ -134,7 +134,11 @@ def build(web: Path = WEB, today: _dt.date | None = None, took=None) -> dict:
     if ov.get("settled"):
         record = {"w": int(ov.get("wins") or 0), "l": int(ov.get("losses") or 0), "p": int(ov.get("pushes") or 0),
                   "units": round(float(ov.get("net_units") or 0), 1), "roi": round(float(ov.get("roi") or 0) * 100, 1)}
+    # ONLY WHEN IT WAS LAST NIGHT (30 December 2026): the widget and the sign-up page call this line "Last night", and
+    # until the newest night is graded the newest line is an older one's (the 28th's, at 1:33 in the morning of the 30th).
     night = digest.last_night(web)
+    if night and str(night.get("date") or "") != (today - _dt.timedelta(days=1)).isoformat():
+        night = None
     mark("night")
     tonight = []
     for sport, file, label in PA.LEAGUES:

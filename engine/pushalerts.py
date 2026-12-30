@@ -8,7 +8,7 @@ pick posts or settles" (docs/APP_STORES.md). Two kinds, each once:
 
   posted    a league's board has its picks up for the day: "Tonight's NFL
             picks are up — 6 on the board." Once per league per board date.
-  settled   last night is graded: "Last night: 7–3, +3.1u." Once per night,
+  settled   last night is graded: "Last night’s Edge picks: 7–3, +3.1u." Once per night,
             off the feed's settle_recap — the same line the site's anchor
             moment and the nightly email read (engine/digest.last_night), so
             the alert cannot disagree with the page it opens.
@@ -348,7 +348,21 @@ def _save(path: Path, data: dict) -> None:
 
 
 def _picks(board: dict) -> int:
-    return sum(1 for r in board.get("recommendations") or [] if isinstance(r, dict) and r.get("recommended"))
+    """The board's Edge picks, props and game bets: what its "On tonight" tile counts."""
+    return sum(1 for k in ("recommendations", "game_bets") for r in board.get(k) or []
+               if isinstance(r, dict) and r.get("recommended"))
+
+
+def whose(sport: str, date: str, today: _dt.date) -> str:
+    """Whose picks a board's are, by the day it is for: "This week’s" (the NFL's board is a week's), "Tonight’s", or the
+    weekday's. College football's said "Saturday’s" whatever the day, on every bowl from Monday to Friday."""
+    try:
+        day = _dt.date.fromisoformat(str(date)[:10])
+    except ValueError:
+        return "This week’s"
+    if day != today:
+        return f"{day.strftime('%A')}’s"
+    return "Today’s" if sport == "cfb" else "Tonight’s"
 
 
 def due(state: dict, web: Path = WEB, today: _dt.date | None = None) -> list[dict]:
@@ -366,10 +380,10 @@ def due(state: dict, web: Path = WEB, today: _dt.date | None = None) -> list[dic
         key = f"posted:{sport}:{date}"
         if key in sent:
             continue
-        when = "This week’s" if sport == "nfl" else "Saturday’s" if sport == "cfb" else "Tonight’s"
+        when = "This week’s" if sport == "nfl" else whose(sport, date, today)
         out.append({"id": key, "kind": "posted", "league": sport, "label": label, "n": n,
                     "title": f"{when} {label} picks are up",
-                    "body": f"{n} pick{'s' if n != 1 else ''} on the board — see them before the lines move.",
+                    "body": f"{n} Edge pick{'s' if n != 1 else ''} on the board — see {'them' if n != 1 else 'it'} before the lines move.",
                     "url": f"/?sport={sport}#recommended"})
     night = digest.last_night(web)
     if night and night.get("date") and (night["w"] or night["l"]):
@@ -381,7 +395,9 @@ def due(state: dict, web: Path = WEB, today: _dt.date | None = None) -> list[dic
             # parlays and the SGPX tickets graded that same night, each its record and its units.
             parts = digest.parts_words(digest.night_parts(night["date"], web))
             out.append({"id": key, "kind": "settled", "league": "",
-                        "title": f"Last night: {night['w']}–{night['l']}{push}, {'+' if u >= 0 else '−'}{abs(u):.1f}u",
+                        # Whose night it was and which (digest.night_name, 30 December 2026).
+                        "title": (f"{digest.night_name(night['date'], today)} Edge picks: {night['w']}–{night['l']}{push}, "
+                                  f"{'+' if u >= 0 else '−'}{abs(u):.1f}u"),
                         # A pick is graded at a book's price; a parlay at the price we said to take (parlayledger), so
                         # the line says both (29 December 2026: it said "every bet … at the price we took it").
                         "body": (f"{parts}. Picks at the price we took, parlays at the price we said to take." if parts
@@ -429,7 +445,7 @@ def potd_due(sent, web: Path = WEB, today: _dt.date | None = None) -> dict | Non
 
 def merge_posted(posted: list) -> dict:
     """Several boards' picks-are-up alerts as one line, newest board first:
-    "Picks are up: NBA, NHL and NFL" / "NBA 6 · NHL 4 · NFL 8 on the board".
+    "Picks are up: NBA, NHL and NFL" / "Edge picks: NBA 6 · NHL 4 · NFL 8. See them before the lines move."
     One alert is itself."""
     posted = list(posted or [])
     if len(posted) <= 1:
@@ -439,7 +455,7 @@ def merge_posted(posted: list) -> dict:
     counts = " · ".join(f"{lb} {m['n']}" if m.get("n") else lb for lb, m in zip(labels, posted))
     return {"id": "posted:" + "+".join(str(m.get("league") or "") for m in posted), "kind": "posted", "league": "",
             "title": f"Picks are up: {named}",
-            "body": f"{counts} on the board — see them before the lines move.",
+            "body": f"Edge picks: {counts}. See them before the lines move.",
             "url": posted[0].get("url") or "/#recommended"}
 
 

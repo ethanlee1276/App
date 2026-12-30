@@ -99,6 +99,13 @@ def _streak_from_code(code: str) -> int:
     return n if m.group(1).upper() == "W" else -n
 
 
+def _third(text) -> int:
+    """The tie in ``"6-4-1"``, 0 where none is filed: the NFL's home and road records left it out until 30 December 2026
+    (Pittsburgh 8-6-1, and 6-1 and 2-5)."""
+    parts = re.findall(r"\d+", str(text or ""))
+    return int(parts[2]) if len(parts) == 3 else 0
+
+
 def _wl(text) -> tuple[int, int]:
     """``"6-4"`` / ``"6-4-1"`` -> (6, 4). Blank or odd -> (0, 0)."""
     parts = re.findall(r"\d+", str(text or ""))
@@ -253,6 +260,8 @@ def parse_espn(payload, groups: bool = False) -> list[dict]:
             "streak": int(val("streak", 0) or 0),
             "home_wins": home_w, "home_losses": home_l,
             "away_wins": away_w, "away_losses": away_l,
+            "home_ties": _third(disp("Home") or disp("home")),
+            "away_ties": _third(disp("Road") or disp("road") or disp("away")),
             "last10": (disp("Last Ten Games") or disp("lastTen")
                        or disp("vs. Last 10") or ""),
         })
@@ -373,8 +382,9 @@ def parse_nhl(payload, season: int | None = None) -> list[dict]:
             "team": str(abbr), "wins": n("wins"), "losses": n("losses"), "ties": n("otLosses"),
             "points_for": float(n("goalFor")), "points_against": float(n("goalAgainst")),
             "streak": count if code == "W" else -count if code in ("L", "OT") else 0,
-            "home_wins": n("homeWins"), "home_losses": n("homeLosses") + n("homeOtLosses"),
-            "away_wins": n("roadWins"), "away_losses": n("roadLosses") + n("roadOtLosses"),
+            # The third number as in the record beside them: Ottawa's 24-11-5 read 13-8 and 11-8.
+            "home_wins": n("homeWins"), "home_losses": n("homeLosses"), "home_ties": n("homeOtLosses"),
+            "away_wins": n("roadWins"), "away_losses": n("roadLosses"), "away_ties": n("roadOtLosses"),
             "last10": (f"{n('l10Wins')}-{n('l10Losses')}-{n('l10OtLosses')}" if fresh else ""),
         })
     return rows
