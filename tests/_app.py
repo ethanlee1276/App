@@ -188,4 +188,8 @@ def page_builders() -> str:
         out.append(det[i:det.index("\n}\n", i) + 3])
     # On globalThis, as the page's own scripts see them (a sport's file reads them by name).
     names = [h.split()[1] for h in PAGE_BUILDER_LINES] + list(PAGE_BUILDERS)
+    # The true minus a box score's cells are written with (app.js), kept to itself: a harness may have its own MINUS.
+    app = (JS / "app.js").read_text(encoding="utf-8")
+    sign = [app[app.index("\nconst " + n) + 1:].split("\n", 1)[0] for n in ("MINUS = ", "RE_SIGN = ", "trueMinus = ")]
+    out.append("globalThis.trueMinus = (() => { " + " ".join(sign) + " return trueMinus; })();\n")
     return "".join(out) + "\n" + "\n".join(f"globalThis.{n} = {n};" for n in names) + "\n"

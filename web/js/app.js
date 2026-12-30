@@ -27422,8 +27422,8 @@ function renderRail() {
               <em>${situation}</em></div>
           </div>
           ${g.spread != null ? `<div class="rlv-lines">
-            <span>${escapeHtml(sp(g.away))}${g.away_ml != null ? ` · ${oddsTxt(g.away_ml)}` : ""}</span>
-            <span>${escapeHtml(sp(g.home))}${g.home_ml != null ? ` · ${oddsTxt(g.home_ml)}` : ""}</span>
+            <span>${escapeHtml(sp(g.away))}${g.away_ml != null ? ` · ${american(g.away_ml)}` : ""}</span>
+            <span>${escapeHtml(sp(g.home))}${g.home_ml != null ? ` · ${american(g.home_ml)}` : ""}</span>
           </div>` : ""}
         </div>`;
       }).join("")}`;
@@ -28077,7 +28077,7 @@ function liveCardHTML({ sport, g, bets }) {
   const fav = spreadFav(g);
   const sp = (side) => g.spread == null ? "—"
     : `${side === fav ? "−" : "+"}${Math.abs(g.spread).toFixed(1)}`;
-  const mlOdds = (v) => v == null ? "—" : oddsTxt(v);
+  const mlOdds = (v) => v == null ? "—" : american(v);
   const linesGrid = (g.spread != null || g.total != null
                      || g.away_ml != null || g.home_ml != null) ? `
     <div class="lb-table">
