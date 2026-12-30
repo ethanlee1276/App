@@ -644,7 +644,7 @@
      jump shot", "Alley Oop Dunk Shot" → "alley-oop dunk", "Lay Up Shot" →
      "layup"; a three says so ("3-point pull-up jump shot"). */
   const SHOT_WORDS = [[/\blay up\b/g, "layup"], [/\balley oop\b/g, "alley-oop"], [/\bfade away\b/g, "fadeaway"], [/\bpullup\b/g, "pull-up"],
-                      [/\bstep back\b/g, "step-back"], [/^layup shot putback$/, "putback layup"], [/^layup driving reverse$/, "driving reverse layup"],
+                      [/\bstep back\b/g, "step-back"], [/^layup shot putback$/, "putback layup"], [/^layup (driving|running) reverse$/, "$1 reverse layup"],
                       [/^jump shot bank$/, "bank shot"], [/\b(layup|dunk) shot\b/g, "$1"], [/^tip shot$/, "tip-in"],
                       // A shot the scorer has not named yet: "misses a no shot (default shot)" (29 December 2026).
                       [/^no shot\b.*$/, "shot"]];
@@ -670,11 +670,12 @@
     const who = p.player ? { b: p.player } : club;
     const second = (p.players || [])[1] || "", theirs = second ? k.sideOfName(second) : "";
     const mate = second && theirs === own, foe = second && theirs === other(own);
-    if (kind === "made") return [who, ` makes a ${shotWords(p)}`, ...(mate ? [", assist ", { b: second }] : [])];
-    if (kind === "miss") return [who, ` misses a ${shotWords(p)}`, ...(foe ? [", blocked by ", { b: second }] : [])];
+    const shot = kind === "made" || kind === "miss" ? shotWords(p) : "", a = /^[aeiou]/.test(shot) ? "an" : "a";      // "an alley-oop"
+    if (kind === "made") return [who, ` makes ${a} ${shot}`, ...(mate ? [", assist ", { b: second }] : [])];
+    if (kind === "miss") return [who, ` misses ${a} ${shot}`, ...(foe ? [", blocked by ", { b: second }] : [])];
     if (kind === "ft" || kind === "ftmiss") {
       const n = /(\d+) of (\d+)/.exec(ev);
-      return [who, ` ${kind === "ft" ? "makes" : "misses"} ${n ? `free throw ${n[1]} of ${n[2]}` : "a free throw"}`];
+      return [who, ` ${kind === "ft" ? "makes" : "misses"} ${n ? `free throw ${n[1]} of ${n[2]}` : /technical/i.test(ev) ? "a technical free throw" : "a free throw"}`];
     }
     if (kind === "reb") {
       const which = /offensive/i.test(ev) ? "an offensive rebound" : /defensive/i.test(ev) ? "a defensive rebound" : "a rebound";
@@ -682,7 +683,9 @@
       return p.player ? [who, ` grabs ${which}`] : ["Team rebound"];
     }
     if (kind === "to") {
-      const why = lower(ev.replace(/\s*turnover\s*/i, " ").replace(/\s+/g, " ").trim());
+      // The feed's shorthand is "Out of Bounds - Step", "- Bad Pass", "- Lost Ball": 5 of Chicago at Atlanta's 15 on 29 December 2026.
+      const why = lower(ev.replace(/\s*turnover\s*/i, " ").replace(/\s+/g, " ").trim())
+        .replace(/^out of bounds - (.+)$/, (m, how) => `${how === "step" ? "stepped" : how} out of bounds`);
       // A shot clock or an eight-second count is the team's turnover, nobody's.
       if (!p.player) return [why ? `${why.charAt(0).toUpperCase()}${why.slice(1)} turnover` : "Turnover"];
       return [who, " turns it over", why ? `: ${why}` : "", ...(foe ? [", stolen by ", { b: second }] : [])];
@@ -700,7 +703,8 @@
       const [a, b] = p.players || [];
       return a && b ? ["Jump ball: ", { b: a }, " and ", { b: b }] : ["Jump ball"];
     }
-    return [...(who ? [who, ": "] : []), lower(ev) || "play"];
+    const rest = lower(ev).replace(/ \((stands|overturned)\)$/, (m, how) => `, the call ${how === "stands" ? "stands" : "is overturned"}`) || "play";
+    return who ? [who, ": ", rest] : [`${rest.charAt(0).toUpperCase()}${rest.slice(1)}`];
   }
   //: A moment in the game, as a quiet line of its own: a period's end, a timeout.
   function momentOf(p) {
