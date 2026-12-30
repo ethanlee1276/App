@@ -6440,6 +6440,10 @@ function trackerNameKey(s) {
     .replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/\s+/g, " ").trim();
 }
 const TRACKER_TEAM_MARKETS = new Set(["moneyline", "spread", "team_total", "total"]);
+//: A bet on two or three stats together, and what it adds up: a box counts each by itself (engine/ledger.DERIVED_MARKETS,
+//: engine/boxsettle.YARD_SUMS, whose rule for a part he has none of is kept: nought, when he has another).
+const TRACKER_SUMS = { pra: "pts reb ast", pts_reb: "pts reb", pts_ast: "pts ast", reb_ast: "reb ast", stl_blk: "stl blk",
+  rush_rec_yds: "rush_yds rec_yds", pass_rush_yds: "pass_yds rush_yds rec_yds" };
 
 /* The number a bet is sitting on right now, from the fast game beside
    it: a prop's from the box rows, a team market's from the score. null
@@ -6461,8 +6465,9 @@ function trackerCurrent(r, g) {
   }
   const key = trackerNameKey(r.player);
   const row = (g.players || []).find((p) => p && trackerNameKey(p.player) === key);
-  const v = row && row.stats ? row.stats[r.market] : undefined;
-  return (typeof v === "number" && isFinite(v)) ? v : null;
+  const got = String(TRACKER_SUMS[r.market] || r.market).split(" ").map((k) => ((row || {}).stats || {})[k])
+    .filter((v) => typeof v === "number" && isFinite(v));
+  return got.length ? got.reduce((a, b) => a + b) : null;
 }
 
 function liveTrackerRows(rows) {
