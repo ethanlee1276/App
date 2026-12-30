@@ -696,6 +696,7 @@ function chatReset() {
   chatLetGo(s);
   if (s) s.remove();
   document.body.classList.remove("gch-on");
+  if (_chatLet) _chatLet();
 }
 
 /* Off a game page, the button goes; off the Live tab too (where a play's
@@ -1049,8 +1050,42 @@ const chatIcon = () => `<svg viewBox="0 0 16 16" width="16" height="16" fill="no
 
 /* ---------------- the sheet ---------------- */
 
+/* THE ROOM AND THE KEYS (30 December 2026, the access audit). On a phone the room is the whole screen, and it opened without a
+   word: the keys, and a screen reader, stayed on the page under it, all of that page away from the room; Escape did nothing,
+   and closing left them on nothing. The page under it is out of their reach now, as it is of a finger's, and they start on
+   Close. From 900 pixels (chat.css) the room stands beside the page, which stays in reach. Closed, they go back to the door
+   it was opened by. tests/test_the_chat_takes_the_keys.py. */
+let _chatLet = null;
+function chatHold(s) {
+  const from = document.activeElement, wide = window.matchMedia("(min-width: 900px)");
+  let free = !wide.matches && typeof keysHold === "function" ? keysHold(s, s.querySelector(".gch-x")) : null;
+  const beside = () => {                                 // an iPad turned on its side: the page is beside it again
+    const at = document.activeElement;
+    if (free) free();
+    free = null;
+    if (at && s.contains(at)) at.focus({ preventScroll: true });
+  };
+  if (wide.addEventListener) wide.addEventListener("change", beside);
+  _chatLet = () => {
+    _chatLet = null;
+    if (wide.removeEventListener) wide.removeEventListener("change", beside);
+    if (free) free();
+    const at = document.activeElement;
+    if (at && at !== document.body) return;
+    const door = from && from !== document.body && from.isConnected ? from : document.querySelector("#gch-fab, .gch-entry");
+    if (door) door.focus({ preventScroll: true });
+  };
+}
+/* What the others write, for somebody who only hears the room: the last two, and how many when more came at once. */
+function chatAloud(add) {
+  const el = document.querySelector("#gch-sheet .gch-said"), others = add.filter((m) => !m.own);
+  if (el && others.length) el.textContent = (others.length > 2 ? `${others.length} new messages. ` : "")
+    + others.slice(-2).map((m) => `${(m.by || {}).handle || "Somebody"}: ${m.body}`).join(". ");
+}
+
 function chatSheet() {
   let s = document.getElementById("gch-sheet");
+  const fresh = !s;
   if (!s) {
     s = document.createElement("section");
     s.id = "gch-sheet";
@@ -1061,7 +1096,7 @@ function chatSheet() {
       <nav class="gch-tabs" role="tablist"></nav>
       <div class="gch-body" tabindex="-1"></div>
       <button type="button" class="gch-newpill" hidden></button>
-      <footer class="gch-foot"></footer>`;
+      <footer class="gch-foot"></footer><p class="gch-said" role="status"></p>`;
     document.body.appendChild(s);
     s.addEventListener("click", chatClick);
     // A tap on Send leaves the focus in the box, so a phone's keyboard stays
@@ -1076,8 +1111,10 @@ function chatSheet() {
   chatDrawTabs();
   chatDrawBody();
   chatDrawFoot();
+  if (fresh) chatHold(s);
   const box = s.querySelector(".gch-input");
   if (box && window.matchMedia("(pointer: fine)").matches) box.focus();
+  else if (fresh && !s.contains(document.activeElement)) s.querySelector(".gch-x").focus({ preventScroll: true });
 }
 
 function chatClose() {
@@ -1090,6 +1127,7 @@ function chatClose() {
   if (s) s.remove();
   document.body.classList.remove("gch-on");
   chatFab();
+  if (_chatLet) _chatLet();
   chatSchedule(CHAT_IDLE_MS);
 }
 
@@ -1365,6 +1403,7 @@ function chatAppend(fresh, v) {
     if (empty) empty.remove();
     const shown = CH.msgs.filter(want).filter(chatReady);
     body.insertAdjacentHTML("beforeend", add.map((m) => chatMsgHTML(m, shown[shown.indexOf(m) - 1])).join(""));
+    chatAloud(add);
     // A thread's new replies are what it now shows (chatDrawBody `soft`).
     if (CH.thread) body._drawn = chatSig(chatThreadHTML());
   }

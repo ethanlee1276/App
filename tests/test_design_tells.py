@@ -526,7 +526,7 @@ def test_the_phone_row_gives_the_flexible_track_to_the_name_not_the_price():
     cols = rule[rule.index("grid-template-columns:"):rule.index(";")]
     # proc is the fourth area in ". date odds proc ." (the price follows the
     # day since 2026-12-28): the fourth track flexes.
-    assert "20px auto auto minmax(0, 1fr) 72px" in cols, cols
+    assert "20px auto auto minmax(0, 1fr) minmax(72px, max-content)" in cols, cols
 
 
 def test_a_long_handle_breaks_on_a_phone_instead_of_running_over_the_price():

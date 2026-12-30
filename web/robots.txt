@@ -1,8 +1,19 @@
 # Qellys Book. Every page is one document (the app routes on the hash), so
 # the site is crawled at its front door; the data files and the API are not
 # pages — some are megabytes of rosters — and are left out.
+# But for the answers the two free pages are drawn from. Without them a search
+# engine drew the front page and the Record with none of their data, and what
+# it read there was "We could not reach the data for this page. 17 boards
+# failed to load" and "Couldn't load the record" (30 December 2026). With them
+# it reads what a stranger reads: the sign-up, today's free pick, the prices
+# and the Record.
 User-agent: *
 Allow: /
+Allow: /api/billing/status
+Allow: /api/account/me
+Allow: /api/firstlook
+Allow: /data/record_head.json
+Allow: /data/record.json
 Disallow: /api/
 Disallow: /data/
 Disallow: /min/

@@ -291,3 +291,179 @@ function mvStart() {
   mvBar();
 }
 mvStart();
+
+/* ---- where you are, for whoever hears the page or walks it with the keys ---- */
+/* 30 December 2026, the access audit. Home, Parlays, Live and Fantasy had not one heading between them; every page was
+   called "Qellys Book · multi-sport betting model"; and a link in the menu changed the page without a word: the keys
+   stayed in the menu, up to forty presses from what had just opened, and after a Back they stood on nothing. So:
+   THE TITLES ARE HEADINGS. They are drawn as plain boxes (.section-title); a page's own name is the first heading.
+   THE PAGE IS NAMED, in its tab and as a region, after its own title. The front page, and an address the server named
+   itself (engine/routes.py), keep the name they came with.
+   THE KEYS GO WITH THE PAGE: to its title when it opens (which is what a screen reader then says), to the thing that was
+   left when the way back is taken, and to the same thing again when a live refresh has drawn it anew.
+   THE FIRST TAB SKIPS THE MENU.
+   No picture changes, and somebody typing, or in a sheet that holds the keys, keeps them. app.js markPageTitles calls
+   hearPage for every page it has drawn on. tests/test_a_page_says_where_you_are.py. */
+const WH_LEAD = 'h1, h2, [role="heading"][aria-level="1"], .qt-brand-t > b, .section-title.page-title';
+const WH_FRONT = ["recommended", "simple", "signup"], WH_WAIT_MS = 1500;
+const WH_NAMES = { account: "Your account", messages: "Messages", paywall: "Plans", checkout: "Checkout", reset: "New password" };
+const _whServed = typeof document !== "undefined" ? document.title : "";
+let _whFirst = null, _whAt = null, _whWant = null, _whLast = null, _whTimer = 0, _whWide = 0, _whBackAt = -WH_WAIT_MS;
+const _whLeft = {};
+const whView = () => document.querySelector(".view.active");
+//: Two players, or two games, are two pages of one view, and so are the sign-up's steps, each with its own title; a tab or
+//: a filter on one is not.
+const whKey = (view) => (/-(players|team|game|pbp|prop)$/.test(view.id) ? location.hash.split("?")[0].split("/").slice(0, 3).join("/")
+  : view.id === "view-signup" ? whLeads(view).slice(0, 1).map(whWords).concat(view.id).join() : view.id);
+//: A title's own words: not the line under it, not the buttons in it.
+const whWords = (t) => t.dataset.pageName || [...t.childNodes].map((n) => (n.nodeType === 3 ? n.data
+  : n.nodeType === 1 && !n.matches(".sub, button, svg, [aria-hidden]") ? n.textContent : "")).join(" ").replace(/\s+/g, " ").trim();
+function whTitle(view, lead) {
+  const id = view.id.slice(5), nav = document.querySelector(`.nav-btn[data-view="${id}"]`);
+  const routed = document.querySelector('meta[name="qb-route"]');
+  const name = WH_FRONT.includes(id) ? "" : WH_NAMES[id] || (lead && whWords(lead)) || (nav && nav.textContent.replace(/\s+/g, " ").trim())
+    || { game: "The game", pbp: "The game", prop: "The pick" }[id] || "";
+  if (name && view.getAttribute("aria-label") !== name) view.setAttribute("aria-label", name);
+  if (routed && whKey(view) === _whFirst) return _whServed;
+  return name ? `${name} · Qellys Book` : routed ? "Qellys Book" : _whServed;
+}
+//: The titles that show: a player's page keeps the search's own, unseen, above his name.
+const whLeads = (view) => [...view.querySelectorAll(WH_LEAD)].filter((t) => view !== whView() || t.getClientRects().length);
+function hearPage(view) {
+  const lead = whLeads(view)[0];
+  view.querySelectorAll(".section-title, .qt-brand-t > b").forEach((t) => {
+    if (t.matches("summary, button, a, label, h1, h2, h3, h4") || t.closest("summary, button, a") || t.querySelector("h1, h2, h3, h4")) return;
+    const level = t === lead ? "1" : t.matches(".minor, .subhead") ? "3" : "2";
+    if (t.getAttribute("aria-level") === level) return;
+    t.setAttribute("role", "heading");
+    t.setAttribute("aria-level", level);
+  });
+  whAnswers(view);
+  if (view !== whView()) return;
+  whStep(view);
+  clearTimeout(_whWide);
+  _whWide = setTimeout(whWide, 500, view);
+  whArrive(view);
+  const title = whTitle(view, lead);
+  if (document.title !== title) document.title = title;
+  // What the keys stood on was drawn again: the same thing in its new drawing.
+  const was = _whLast, now = document.activeElement;
+  if (was && was.key === _whAt && !was.el.isConnected && (!now || now === document.body)) whPut([whAgain(view, was)]);
+}
+//: What a form with a password answers under its button ("That email already has an account") is said as well as shown.
+//: The account page's own note is the time of the last sync: that one stays quiet.
+function whAnswers(view) {
+  view.querySelectorAll(".acct-note:not([role])").forEach((n) => {
+    if ((n.closest(".card") || n.parentElement.parentElement || view).querySelector('input[type="password"]')) n.setAttribute("role", "status");
+  });
+}
+//: The first screens a stranger meets are drawn in place of one another under one title: each one's words are said.
+let _whStep = "";
+function whStep(view) {
+  const said = view.querySelector("[data-intro]") ? [...view.querySelectorAll("p")].filter((p) => !p.closest("[aria-hidden]")) : [];
+  const step = said.length ? `${said[0].textContent}. ${said[said.length - 1].textContent}` : "";
+  if (step && _whStep && step !== _whStep) whSay(step);
+  _whStep = step;
+}
+//: A table wider than its box, with nothing in it to stand on, takes the keys itself: the arrows then move it.
+function whWide(view) {
+  view.querySelectorAll(".rank-scroll").forEach((box) => {
+    if (box.hasAttribute("tabindex") || box.scrollWidth <= box.clientWidth + 1) return;
+    if (box.querySelector("a, button, input, select, summary, [tabindex]")) return;
+    box.tabIndex = 0;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "A wide table: the arrow keys move it");
+  });
+}
+//: The page under the reader's eyes is another one than before: the keys are due in it.
+function whArrive(view) {
+  const key = whKey(view);
+  if (key === _whAt) { if (_whWant) whGo(view); return; }
+  const first = _whAt === null;
+  _whAt = key;
+  if (first) { _whFirst = key; return; }                             // a page that has just loaded is read from its top
+  _whWant = { from: document.activeElement, till: performance.now() + WH_WAIT_MS,
+    back: performance.now() - _whBackAt < WH_WAIT_MS && _whLeft[key] };
+  const later = () => { const v = whView(); if (v) whGo(v); };
+  clearTimeout(_whTimer);
+  _whTimer = setTimeout(() => { later(); _whTimer = setTimeout(later, WH_WAIT_MS); }, 60);
+}
+function whGo(view) {
+  const w = _whWant, now = document.activeElement;
+  if (!w) return;
+  const kept = now && now !== document.body && (now !== w.from || view.contains(now) || now.matches("input, textarea, select, [contenteditable]"));
+  if (kept || view.closest("[inert]")) { _whWant = null; return; }
+  const leads = whLeads(view);
+  if (!leads.length && !w.back && performance.now() < w.till) return;   // its title is still on the way
+  _whWant = null;
+  whPut([w.back && whAgain(view, w.back), ...leads, view]);
+}
+//: The first of these that takes the keys has them.
+function whPut(list) {
+  for (const el of list) {
+    if (!el) continue;
+    if (el.tabIndex < 0 && !el.hasAttribute("tabindex")) { el.tabIndex = -1; el.style.outline = "none"; }
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el) return;
+  }
+}
+//: A thing on a page that may be drawn again: itself, else the one in the same place among its like.
+function whNote(view, el) {
+  const sel = el.id ? `#${CSS.escape(el.id)}` : el.tagName.toLowerCase() + (el.classList[0] ? `.${CSS.escape(el.classList[0])}` : "");
+  return { key: _whAt, el, sel, nth: [...view.querySelectorAll(sel)].indexOf(el) };
+}
+const whAgain = (view, was) => (was.el.isConnected ? was.el : view.querySelectorAll(was.sel)[was.nth] || null);
+//: THE SEARCH. What it finds is drawn on the page below, without a word, and from the bar's own box it was some forty
+//: presses of Tab away. Once the typing stops the first thing found is said, and Enter goes to it.
+const WH_BOXES = "#nav-search-input, #player-search";
+let _whSaid = null, _whHunt = 0;
+function whSay(words) { if (_whSaid) _whSaid.textContent = words; }
+function whFound() {
+  const box = document.getElementById("player-search"), v = whView();
+  return (box && v && v.contains(box) && [...v.querySelectorAll("a[href], button")].find((b) =>
+    b.getClientRects().length && box.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) || null;
+}
+function whHunt(box, tries) {
+  clearTimeout(_whHunt);
+  if (!box.value.trim()) { whSay(""); return; }
+  _whHunt = setTimeout(() => {
+    const hit = whFound();
+    if (!hit && tries > 1) { whHunt(box, tries - 1); return; }        // the longer list is still on its way
+    whSay(hit ? `First found: ${(hit.getAttribute("aria-label") || hit.innerText).replace(/[›\s]+/g, " ").trim()}. Enter goes to it.` : "Nothing found.");
+  }, 1000);
+}
+function whStart() {
+  if (typeof MutationObserver === "undefined" || !document.body) return;
+  const views = [...document.querySelectorAll(".view")];
+  views.forEach(hearPage);
+  const turned = new MutationObserver(() => { const v = whView(); if (v && whKey(v) !== _whAt) hearPage(v); });
+  views.forEach((v) => turned.observe(v, { attributes: true, attributeFilter: ["class"] }));
+  document.addEventListener("focusin", (e) => {
+    const v = whView(), el = e.target;
+    _whLast = v && el !== v && v.contains(el) && whKey(v) === _whAt ? _whLeft[_whAt] = whNote(v, el) : null;
+  });
+  // The way back: the browser's own (a link's new step has no state yet), a page's Back button, or Escape.
+  const back = () => { _whBackAt = performance.now(); };
+  window.addEventListener("popstate", (e) => { if (e.state) back(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") back(); }, true);
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest('[data-way-back], button[id$="-back"], button[aria-label^="Back"]')) back();
+  }, true);
+  const skip = document.createElement("button");
+  skip.type = "button";
+  skip.className = "hp-skip";
+  skip.textContent = "Skip to the page";
+  skip.addEventListener("click", () => { const v = whView(); if (v) whPut([...whLeads(v), v]); });
+  _whSaid = document.createElement("p");
+  _whSaid.className = "hp-said";
+  _whSaid.setAttribute("role", "status");
+  (document.querySelector(".topbar") || document.body).prepend(skip);
+  document.body.append(_whSaid);                                      // not in the bar: the sign-up has none
+  document.addEventListener("input", (e) => { if (e.target.matches && e.target.matches(WH_BOXES)) whHunt(e.target, 3); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.matches || !e.target.matches(WH_BOXES) || !e.target.value.trim()) return;
+    const hit = whFound();
+    if (hit) { e.preventDefault(); hit.focus(); }
+  });
+}
+whStart();

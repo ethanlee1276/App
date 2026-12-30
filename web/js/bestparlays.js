@@ -803,7 +803,7 @@ async function renderBestParlays() {
       k === alSize}">${escapeHtml(label)} <span>${n}</span></button>`).join("");
   // The kinds this board has, named as their tabs are: "the reports’ player-prop parlays, touchdown parlays and SGPX".
   const kinds = [[["twos", "threes"], "the reports’ player-prop parlays"], [["scorers"], pairTitle.toLowerCase()],
-                 [["sgpx"], "the SGPX tickets"]].filter(([ts]) => al2.concat(al3).some((x) => ts.includes(x.type))).map(([, w]) => w);
+                 [["sgpx"], "the SGPX tickets (our strongest picks from different games, combined)"]].filter(([ts]) => al2.concat(al3).some((x) => ts.includes(x.type))).map(([, w]) => w);
   const kindWords = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}` : kinds[0] || "";
   const all = al.length
     ? `<div class="bp-top"><div class="bp-size-row" role="group" aria-label="Parlay size, every kind">${alChips}</div>${

@@ -30,7 +30,7 @@ def _fn(name):
 
 def test_both_names_in_the_header_are_doors():
     page = _fn("renderGamePage")
-    head = page[page.index('<div class="gp-teams">'):]
+    head = page[page.index('<div class="gp-teams"'):]
     head = head[:head.index("</div>")]
     assert head.count("gpTeamDoor(") == 2
     assert "${gpTeamDoor(g.away, g.home)} ${score(\"away\")}" in head

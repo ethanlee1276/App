@@ -24,3 +24,19 @@
   transform-origin: 0 0; background: inherit; visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .wf-copy { display: none; } }
 @media print { .wf-copy { display: none; } }
+/* PAPER UNDER A CLUB'S COLOURS IS A MID GREY (30 December 2026): a third of navy in ivory, where the quiet inks fell to
+   between 1.6 and 3.9 to 1 (a league's code, a player's tabs, the line under a title). What stands on the wash itself is
+   written in the full ink and a tone just under it; the cards on it keep their own. So are a game card's labels, which
+   stand on its picture, and the lit league, whose own colour read 3.5 on ivory and 4.0 on a
+   club's teal at night. */
+[data-theme="light"] .sport-btn.active, .team-wash .sport-btn.active, :is(.plr-on, .gp-on) .sport-btn.active {
+  color: color-mix(in oklab, var(--hue) 70%, var(--text)); }
+[data-theme="light"] .gc-mk { --text-mute: var(--text-dim); }
+[data-theme="light"].team-wash :is(.sport-btn, .section-title, .live-refresh, .gp-meta),
+[data-theme="light"] :is(.plr-on, .gp-on) :is(.sport-btn, .section-title, .live-refresh, .plr-tab) {
+  --text-dim: var(--text);
+  --text-mute: color-mix(in srgb, var(--text) 82%, var(--bg)); }
+[data-theme="light"].team-wash .sport-btn.off-season, [data-theme="light"] :is(.plr-on, .gp-on) .sport-btn.off-season {
+  --text-faint: var(--text-mute); }
+[data-theme="light"].team-wash :is(.sport-btn:not(.off-season), .gp-eyebrow),
+[data-theme="light"] :is(.plr-on, .gp-on) .sport-btn:not(.off-season) { color: var(--text); }

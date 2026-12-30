@@ -3902,8 +3902,10 @@ function renderStaleBar(ageMs, ago) {
   // all, and that is the more urgent sentence. Checked first for that
   // reason, and it is the only thing on the page that can say it —
   // every individual board can only report what it managed to load.
+  // …but not over the pages a stranger may open, which show no board (the Record says its own): a stranger, and a
+  // search engine (robots.txt), read "17 boards failed to load" above everything else (30 December 2026).
   const down = wireDown();
-  if (down.length) {
+  if (down.length && !ACCOUNT_OPEN.includes(state.view)) {
     host.hidden = false;
     staleWrite(host, `${icon("warn", 15)}
       <span><b>We could not reach the data for this page.</b>
@@ -6696,7 +6698,8 @@ function renderLivePicks() {
     host.innerHTML = memberLockHTML("Our picks on these games, live",
       // The Pick of the Day itself is free (2026-10-30); what this locks is
       // the tracking — its live chance among the rest.
-      "Members see every Edge and Most Likely pick and every game report’s picks on the games above, tracked play by play to the final with the live chance each one cashes — the Pick of the Day’s too. The Pick of the Day itself is free, on Home.");
+      "Members see every Edge and Most Likely pick and every game report’s picks on the games above, tracked play by play to the final with the live chance each one cashes — the Pick of the Day’s too. ",
+      `<a href="#potd">The Pick of the Day itself is free.</a>`);
     return;
   }
   buzzOnSettle([...(((state.data || {}).live_picks) || []),
@@ -7194,7 +7197,7 @@ function renderLivePicks() {
     `${rlHTML ? rl.foot(reportLeft.filter((r) => r.phase !== "final").length) : `${plural(reportRows.length, "game report pick")} on today’s card. A report’s
         card pick is a Most Likely pick too, so it is in that panel as well.`}${rl ? rl.also : ""}`, rlHTML, rlHTML ? rl.live : 0, "report")
   + (sg ? panel([], "SGPX parlays",
-    `every SGPX parlay on today’s card, leg by leg to the final.`,
+    `every SGPX parlay (our picks from different games, combined) on today’s card, leg by leg to the final.`,
     `No ${escapeHtml(leagueNow)} SGPX parlays posted on today’s card.`,
     `${plural(sg.n, "SGPX parlay")} on today’s card, graded on the Record page.`, sg.html, sg.live, "sgpx") : "")
   + panel(likely, "Open Most Likely bets",
@@ -8791,8 +8794,11 @@ function gameCard(g, i) {
         n} pick${n === 1 ? "" : "s"}</span>` : "";
   // The card's name stands in for everything on it, so a screen reader
   // hears what a glance gets: when it starts and how many picks it holds.
+  // Once it has started: the score, in the order the two are named, and the clock (30 December 2026; it said neither).
+  const said = !isLive && !isFinal ? "" : [live.home_score != null ? `${live.away_score} to ${live.home_score}` : "",
+    hid ? "spoiler-free" : isFinal ? live.period || "Final" : liveHoldWord(live) || liveSaid(live).join(" ").trim()].filter(Boolean).join(", ");
   const when = !isLive && !isFinal ? whenLabel(g.date, g.kickoff) : "";
-  const doorFacts = escapeHtml((when ? `, ${when.replace(/\s*·\s*/g, ", ")}` : "")
+  const doorFacts = escapeHtml((said ? `, ${said}` : "") + (when ? `, ${when.replace(/\s*·\s*/g, ", ")}` : "")
     + (n ? `, ${n} pick${n === 1 ? "" : "s"}` : ""));
   return `
     <article class="game-card tilt ${isLive ? "is-live" : ""}" data-gid="${escapeHtml(gameId(g))}"
@@ -20285,7 +20291,7 @@ function checkoutHTML() {
               person: a trial started with a card that has had one is
               cancelled at once, with nothing charged.</p>`
               : ""}
-            <p class="co-note" id="co-pay-note"></p>
+            <p class="co-note" id="co-pay-note" role="status"></p>
             <p class="co-note">Your card is entered on Stripe’s own page,
               not this one. Nothing about it reaches this server — we keep
               a customer id and whether the subscription is active, and
@@ -21683,11 +21689,16 @@ function openFfDossier(name) {
     });
   }
   const info = _ffDossierInfo(name);
-  ov.innerHTML = `<div class="ffd-card" role="dialog"
+  ov.innerHTML = `<div class="ffd-card" role="dialog" aria-modal="true"
     aria-label="Fantasy dossier: ${escapeAttr(name)}">${ffDossierHTML(info)}</div>`;
   ov.classList.add("open");
   document.body.classList.add("ffd-open");
   lockScroll(true);
+  // The keys go into the card, as into the other sheets (30 December 2026: they stayed on the page under it, so Tab
+  // never reached the card and a screen reader said nothing). Again after each drawing, which takes the button away.
+  const keys = () => { if (!ov.contains(document.activeElement)) ov.querySelector(".ffd-close").focus({ preventScroll: true }); };
+  if (!_ffdLet) _ffdLet = keysHold(ov);
+  keys();
   _ffDossierCharts(name, info.position);
   // The full page, when the profile API answers (Ethan's render,
   // 2026-08-18). The compact card above is already on screen, so a
@@ -21706,10 +21717,13 @@ function openFfDossier(name) {
     if (!ov.classList.contains("open")) return;
     card.classList.add("ffd-full");
     card.innerHTML = ffProfileHTML(p, info, bio);
+    keys();
   });
 }
 
+let _ffdLet = null;
 function closeFfDossier() {
+  if (_ffdLet) { _ffdLet(); _ffdLet = null; }
   const ov = document.getElementById("ffd-overlay");
   if (ov) ov.classList.remove("open");
   document.body.classList.remove("ffd-open");
@@ -22899,6 +22913,7 @@ function markPageTitles(root) {
       if (t !== first) t.classList.remove("page-title");
     });
     if (first) first.classList.add("page-title");
+    if (typeof hearPage === "function") hearPage(view);   // js/motion.js: the titles as headings, the page's name
   });
 }
 
@@ -23371,10 +23386,10 @@ const isWalled = () => document.body.classList.contains("walled");
 
 /* What a locked section says in place of what it holds: what is behind it,
    in a sentence, and the way to it. Never a number from behind it. */
-function memberLockHTML(title, body) {
+function memberLockHTML(title, body, more = "") {
   return `<div class="card member-lock">
     <div class="member-lock-ic" aria-hidden="true">${icon("lock", 18)}</div>
-    <div class="member-lock-copy"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}</p></div>
+    <div class="member-lock-copy"><b>${escapeHtml(title)}</b><p>${escapeHtml(body)}${more}</p></div>
     <a class="btn primary member-lock-go" href="#paywall" data-view="paywall">See the plans</a></div>`;
 }
 
@@ -26160,7 +26175,7 @@ function applyViewMode() {
       : "Switch to Qellys Book Simplified View: one feed of the best picks and parlays";
     b.textContent = simple ? "Advanced" : "Simple";
     b.title = words;
-    b.setAttribute("aria-label", words);
+    b.setAttribute("aria-label", `${b.textContent}: ${words}`);   // it is asked for by the word on it
   }
   document.querySelectorAll("[data-mode-pick]").forEach((x) =>
     x.setAttribute("aria-pressed", String(x.dataset.modePick === viewMode())));
@@ -28259,7 +28274,9 @@ function liveCardHTML({ sport, g, bets }) {
       <span class="lb-sit">${situation}</span>
       <span class="lb-league">${escapeHtml(lgCode(sport))}</span></div>
     ${watchHTML(g, sport, "lb-watch")}
-    <div class="lb-score">
+    ${/* The score as a sentence: in pieces it was heard as "TEN TEN 10 13 LV LV". */""}
+    <div class="lb-score"${hid || lv.away_score == null ? "" : ` role="img" aria-label="${
+      escapeAttr(`${teamNameIn(sport, g.away)} ${lv.away_score}, ${teamNameIn(sport, g.home)} ${lv.home_score}`)}"`}>
       <span class="lb-team">${mark(g.away)}<em>${escapeHtml(g.away_abbr || g.away)}</em></span>
       <b${lv.away_score == null ? "" : ` data-tick="ls:${escapeAttr(gameId(g))}:a" data-tick-mode="neutral"
         data-tick-v="${lv.away_score}"`}>${

@@ -244,8 +244,9 @@ def test_overtime_and_the_shootout_go_by_their_names_in_every_place_that_says_th
                                ["Top 9th", ""], ["", ""]], got["said"]
         assert got["bar"] == ["SO", "OT 4:50", "End of SO", "Final/SO", "Final/2OT", "Final"], got["bar"]
         assert got["kit"] == [{"period": "P5", "clock": ""}, {"period": "P4", "clock": "4:50"}], "the score card's own clock: %r" % got["kit"]
-    # The Live tab's card, the board's live list, its cards and its strip, the held badge and the Pick of the Day's strip.
-    assert len(re.findall(r"(?<!function )liveSaid\(", APP)) == 7, "a place that says a live clock without the one way of saying it"
+    # The Live tab's card, the board's live list, its cards (seen, and as a listener hears them) and its strip, the held badge
+    # and the Pick of the Day's strip.
+    assert len(re.findall(r"(?<!function )liveSaid\(", APP)) == 8, "a place that says a live clock without the one way of saying it"
     row = next(ln for ln in APP.splitlines() if '<div class="status-badge final">' in ln)
     end = _node("console.log(JSON.stringify(['Final', 'Final/SO', 'Final/2OT', '', 'Postponed'].map((period) => { const live = { period }; let badge;"
                 + "const escapeHtml = (s) => String(s);" + row + " return badge.replace(/<[^>]+>/g, ''); })));")

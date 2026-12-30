@@ -199,6 +199,16 @@ def test_a_free_accounts_home_is_the_free_pick():
     assert '(name === "game" || name === "prop" || name === "potd") ? "recommended"' in sw, "Home stays lit"
 
 
+def test_where_a_new_account_lands_the_free_pick_is_a_tap_away():
+    """A free account with games on lands on Live. Its one pick was named there in words alone, "free, on Home", and
+    nothing on that page or in the menu is called Home (30 December 2026)."""
+    body = _fn("renderLivePicks")
+    lock = body[body.index("memberLockHTML("):body.index("return;")]
+    assert '<a href="#potd">The Pick of the Day itself is free.</a>' in lock and "on Home" not in lock, lock[:400]
+    made = _fn("memberLockHTML")
+    assert "<p>${escapeHtml(body)}${more}</p>" in made and "(title, body, more = \"\")" in made, "the link is dropped, or read out as code"
+
+
 def test_it_reads_through_the_entitled_route():
     assert 'paidFetch("day_top_pick.json")' in PAGE
     assert "data/day_top_pick" not in PAGE, "a member would be handed the stranger's copy"

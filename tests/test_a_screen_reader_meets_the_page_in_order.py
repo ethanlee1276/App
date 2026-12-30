@@ -65,6 +65,35 @@ def test_a_game_cards_name_says_when_and_how_many_picks():
     assert "${n} pick${n === 1 ? \"\" : \"s\"}" in facts and facts.startswith("const when") and "escapeHtml(" in facts
 
 
+def test_a_live_or_finished_cards_name_says_the_score_and_the_clock():
+    """30 December 2026: the name of a live card was "Open the live play-by-play for Titans at Raiders, 3 picks". The card
+    is one button, so nothing inside it is read, and who only hears the page never got the score on Home."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        print("      (skipped: node not installed)")
+        return
+    card = _fn("gameCard")
+    i = card.index("const said = ")
+    said = card[i:card.index("  const when", i)]
+    prog = f"""
+      {_fn("liveSaid")}{_fn("liveHoldWord")}
+      const say = (live, hid) => {{ const isLive = live.state === "live", isFinal = live.state === "final"; {said} return said; }};
+      const at = {{ away_score: 10, home_score: 13 }};
+      console.log(JSON.stringify([
+        say({{ state: "live", period: "Q3", clock: "7:12", ...at }}, false),
+        say({{ state: "live", period: "Q2", clock: "0:00", hold: "Halftime", ...at }}, false),
+        say({{ state: "live", period: "P4", clock: "2:10", ...at }}, false),
+        say({{ state: "final", ...at }}, false), say({{ state: "final", period: "Final/OT", ...at }}, false),
+        say({{ state: "live" }}, true), say({{ state: "final" }}, true), say({{ state: "pre", ...at }}, false), say({{}}, false)]));"""
+    out = json.loads(subprocess.run([node, "-e", prog], capture_output=True, text=True, check=True).stdout)
+    assert out == ["10 to 13, Q3 7:12", "10 to 13, Halftime", "10 to 13, OT 2:10", "10 to 13, Final", "10 to 13, Final/OT",
+                   "spoiler-free", "spoiler-free", "", ""], out
+    assert "escapeHtml((said ? `, ${said}` : \"\")" in card, "and it is in the card's name, escaped"
+
+
 def test_in_a_browser_the_drawer_is_out_of_reach_until_it_opens():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
