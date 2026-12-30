@@ -335,8 +335,7 @@ async function renderFantasy() {
   const _ffScripts = `    <div class="section-title">Game scripts
       <span class="sub">— Vegas is the input: implied totals, archetypes, and confidence that
       scales with the spread</span></div>
-    <div class="cards wide">${scriptCards ||
-      `${panelEmpty("No NFL games with a point spread and a total right now. This fills when the next ones are posted.")}`}</div>
+    ${ffScriptsHTML(scriptCards, Number((d.locked || {}).scripts) || 0)}
 `;
   const _ffFoot = `    <p style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:14px">Expected points are
       fit from this season’s own data (league value per target and per carry by position) —
@@ -523,6 +522,16 @@ function ffLinked() {
    the room on the season's year and counts of usage rows, trade flags and
    game scripts: numbers nobody acts on. The fantasy apps open on the week
    (which one, how many games, who is off) and so does this. */
+/* `held`: how many game scripts the free copy of the file left out (gate.redact's `locked`). A reader without a plan was
+   told there were no games: 16 of them, on 29 December 2026. */
+function ffScriptsHTML(cards, held) {
+  if (!cards && held) {
+    return memberLockHTML(`${held} game script${held === 1 ? " is" : "s are"} for members`,
+      "How each game should go: the points each team is expected to score, how much it throws and how fast it plays.");
+  }
+  return `<div class="cards wide">${cards
+    || panelEmpty("No NFL games with a point spread and a total right now. This fills when the next ones are posted.")}</div>`;
+}
 // A week by its number, a playoff week by its round (QBWeek.weekWord).
 const ffWeekWord = (n) => (typeof QBWeek !== "undefined" && QBWeek.weekWord ? QBWeek.weekWord(n) : `Week ${n == null ? "" : n}`);
 function ffStripHTML(d) {
