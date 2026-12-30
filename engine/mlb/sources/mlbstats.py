@@ -600,6 +600,20 @@ def season_dates(season: int, ttl: int = 86400) -> dict:
     return parse_season_dates(_get_json(url, f"mlb_season_{int(season)}.json", ttl=ttl))
 
 
+#: The league's letters for the season's own games: the regular season and the four postseason rounds. Spring training
+#: (S), exhibitions (E) and the All-Star Game (A) are nobody's slate.
+SEASON_TYPES = ("R", "F", "D", "L", "W")
+
+
+def season_games(sched: dict) -> dict:
+    """The schedule with the season's own games alone (a row without a letter counts as one). MLB's builds wake on 4 March
+    2027 (engine/oddsplan.resting), three weeks before Opening Day, and would have put every spring training game on the
+    board with a report: nobody plays a full one, and nothing here is priced off one (engine/seasonstage)."""
+    return {**(sched or {}), "dates": [
+        {**day, "games": [g for g in day.get("games") or [] if str(g.get("gameType") or "R") in SEASON_TYPES]}
+        for day in (sched or {}).get("dates") or []]}
+
+
 def next_game_day(date: str, days: int = 5) -> str | None:
     """The first day after ``date`` (within ``days``) on which the league
     lists a game that is not postponed or cancelled — or None. One cached
@@ -609,7 +623,7 @@ def next_game_day(date: str, days: int = 5) -> str | None:
     d0 = _d.date.fromisoformat(date[:10])
     start, end = (d0 + _d.timedelta(days=1)).isoformat(), (d0 + _d.timedelta(days=max(1, days))).isoformat()
     url = f"{STATS_BASE}/schedule?sportId=1&startDate={start}&endDate={end}"
-    data = _get_json(url, f"mlb_schedule_{start}_{end}.json", ttl=900)
+    data = season_games(_get_json(url, f"mlb_schedule_{start}_{end}.json", ttl=900))
     for day in sorted(data.get("dates") or [], key=lambda x: str(x.get("date") or "")):
         for g in day.get("games") or []:
             if ((g.get("status") or {}).get("codedGameState") or "") not in DEAD_GAME_STATES:
@@ -622,7 +636,7 @@ def build_games(date: str, with_weather: bool = True) -> list[MLBGame]:
     the park is mapped, live weather."""
     url = (f"{STATS_BASE}/schedule?sportId=1&date={date}"
            f"&hydrate=probablePitcher,venue")
-    data = _get_json(url, f"mlb_schedule_{date}.json", ttl=900)
+    data = season_games(_get_json(url, f"mlb_schedule_{date}.json", ttl=900))
 
     games: list[MLBGame] = []
     for day in data.get("dates", []):

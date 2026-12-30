@@ -26,7 +26,7 @@ from ..models import (
 )
 from .mlbstats import (
     STATS_BASE, _get_json, TEAM_ID_ABBR, VENUE_PARK, PARK_COORDS, park_weather,
-    headshot_url, fetch_many,
+    headshot_url, fetch_many, season_games,
 )
 
 # Which stat group + per-game stat field feeds each market.
@@ -298,10 +298,10 @@ def build_live_slate(date: str, season: int | None = None,
     price and no prop ordering depends on one.
     """
     season = season or int(date[:4])
-    sched = _get_json(
+    sched = season_games(_get_json(
         f"{STATS_BASE}/schedule?sportId=1&date={date}"
         f"&hydrate=probablePitcher,venue",
-        f"mlb_schedule_{date}.json", ttl=600)
+        f"mlb_schedule_{date}.json", ttl=600))
 
     # Warm pass A: what the schedule alone already knows how to ask for —
     # one boxscore per game and one forecast per park. Pass 1 below reads

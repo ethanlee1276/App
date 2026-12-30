@@ -49,6 +49,34 @@ def test_the_next_game_day_skips_blank_days_and_postponed_games():
         M._get_json = real
 
 
+def test_spring_training_is_no_slate_and_opening_day_is():
+    """MLB's builds wake on 4 March 2027, with a spring game on every day of the schedule until Opening Day (24 March):
+    each would have been on the board as a real one, with a report. (30 December 2026)"""
+    from engine import oddsplan
+    from engine.mlb.sources import statslogs as SL
+    import datetime as dt
+    assert oddsplan.resting("mlb", dt.date(2027, 3, 3)) and not oddsplan.resting("mlb", dt.date(2027, 3, 4))
+
+    def game(kind, home, away):
+        return {"gamePk": home, **({"gameType": kind} if kind else {}), "gameDate": "2027-03-10T18:05:00Z", "status": {},
+                "venue": {}, "teams": {"home": {"team": {"id": home}}, "away": {"team": {"id": away}}}}
+    days = {"2027-03-10": [game("S", 147, 111), game("E", 121, 143)], "2027-03-24": [game("R", 147, 137), game("S", 121, 143)],
+            "2027-07-13": [game("A", 159, 160)], "2027-10-05": [game("D", 147, 111)], "2027-04-02": [game(None, 147, 111)]}
+    saved = M._get_json, SL._get_json, SL.fetch_boxscore, SL.projected_lineup
+    SL._get_json = lambda url, cache, **k: {"dates": [{"date": d, "games": g} for d, g in days.items() if d in url]}
+    M._get_json = lambda url, cache, **k: {"dates": [{"date": d, "games": g} for d, g in days.items()
+                                                     if url.split("startDate=")[1][:10] <= d <= url.split("endDate=")[1][:10]]}
+    SL.fetch_boxscore, SL.projected_lineup = (lambda pk: {}), (lambda team, day: [])
+    try:
+        got = {d: [(g.away, g.home) for g in SL.build_live_slate(d, hitter_markets=()).games] for d in days}
+        assert got == {"2027-03-10": [], "2027-03-24": [("SF", "NYY")], "2027-07-13": [],
+                       "2027-10-05": [("BOS", "NYY")], "2027-04-02": [("BOS", "NYY")]}, got
+        assert M.next_game_day("2027-03-09") is None, "a spring day is not the next slate"
+        assert M.next_game_day("2027-03-19") == "2027-03-24", "Opening Day is"
+    finally:
+        M._get_json, SL._get_json, SL.fetch_boxscore, SL.projected_lineup = saved
+
+
 def test_the_build_moves_to_the_next_slate_and_says_so():
     src = (ROOT / "mlb_build.py").read_text(encoding="utf-8")
     assert "MLB_LOOKAHEAD_DAYS = 5" in src
