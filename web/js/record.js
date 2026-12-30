@@ -2198,8 +2198,31 @@ function recLikelyGameLines(lk, sp) {
    boards on 31 October are a different bet with a different price; pooled
    under 395 graded home runs their first week cannot be seen. Newest kind
    first, each with its own record and units. */
-const LS_MARKET_ORDER = ["double_double", "triple_double", "first_td", "first_basket", "anytime_td",
+const LS_MARKET_ORDER = ["double_double", "triple_double", "anytime_goal", "first_td", "first_basket", "anytime_td",
   "home_runs"];
+/* THE KINDS THIS RECORD HOLDS, IN WORDS (30 December 2026). The heading named four of the seven ("first touchdowns and
+   first baskets since 31 October, home runs and anytime touchdowns before them") and said "one a game at most". Hockey's
+   goal scorers and the NBA's double-doubles joined on 8 December at up to two a game (nhl/scorers, nbadoubles), and the
+   first baskets stopped on the 14th. It reads the file now, so the next kind names itself. */
+const LS_KINDS = { double_double: "double-doubles", triple_double: "triple-doubles", anytime_goal: "goal scorers",
+  first_td: "first touchdowns", first_basket: "first baskets", anytime_td: "anytime touchdowns", home_runs: "home runs" };
+function recLongshotKinds(bm) {
+  const said = LS_MARKET_ORDER.filter((k) => (bm || {})[k]).map((k) => LS_KINDS[k]);
+  return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`
+    : said[0] || "bets that pay a lot and mostly lose";
+}
+/* What we said, what the prices needed and what hit, and which way it came out. The line gave the first three and then a
+   rule for reading them ("Model above books AND actual above implied = the board finds real value"), which a reader of a
+   losing record had to work out for themselves. */
+function recLongshotCalib(ls) {
+  const said = ls.avg_model_prob, need = ls.avg_implied_prob, hit = ls.actual_hit_rate, n = ls.calibration_n || 0;
+  if (said == null || need == null || hit == null || !n) return "";
+  const p = (x) => `<strong>${(x * 100).toFixed(1)}%</strong>`;
+  return `<div style="opacity:.7;font-size:.9em;padding:8px 14px">Over ${n.toLocaleString()} graded we said ${p(said)} on
+    average, the prices needed ${p(need)}, and ${p(hit)} hit. ${hit > need
+      ? "They have hit more often than their prices needed."
+      : "They have hit less often than their prices needed, so these have not beaten the books."}</div>`;
+}
 function recLongshotMarkets(bm) {
   const keys = Object.keys(bm || {}).sort((a, b) =>
     (LS_MARKET_ORDER.indexOf(a) + 99) % 99 - (LS_MARKET_ORDER.indexOf(b) + 99) % 99);
@@ -2219,13 +2242,7 @@ function recLongshotSection(ls) {
   if (!ls || (!ls.settled && !ls.open && !hasWatch)) return "";
   const graded = ls.wins + ls.losses;
   const hitRate = graded ? (ls.wins / graded) * 100 : 0;
-  const calib = ls.avg_model_prob != null
-    ? `<div style="opacity:.7;font-size:.9em;padding:8px 14px">
-         Calibration (picks + watchlist, ${ls.calibration_n || 0} graded): model claimed
-         <strong>${(ls.avg_model_prob * 100).toFixed(1)}%</strong>
-         on average · books implied <strong>${(ls.avg_implied_prob * 100).toFixed(1)}%</strong>
-         · actually hit <strong>${(ls.actual_hit_rate * 100).toFixed(1)}%</strong>.
-         Model above books AND actual above implied = the board finds real value.</div>` : "";
+  const calib = recLongshotCalib(ls);
   const watch = ls.watch && (ls.watch.graded || ls.watch.open)
     ? `<div class="rec-note">
          Watchlist sample — <b>closed, no longer growing</b>. This tracked every
@@ -2253,21 +2270,12 @@ function recLongshotSection(ls) {
   }).join("");
   return `
     <div class="section-title">Long Shots — tracked separately
-      <span class="sub">— first touchdowns and first baskets since 31 October, home runs
-      and anytime touchdowns before them, with their own ROI. Never mixed into the record
+      <span class="sub">— ${recLongshotKinds(ls.by_market)}, in a record of their own. Never mixed into the record
       above.</span></div>
-    ${recDisclosure("Why these are quarantined", `Only the board’s actual
-      PICKS — one a game at most — count toward this record, graded at a flat 0.1u
-      nominal stake with zero bankroll impact: a +1800 first touchdown that lands pays
-      +1.80u here. A first touchdown is graded off the game’s scoring plays minutes after
-      the final whistle. The watchlist (every real-priced home run
-      on the slate, sometimes 100+ names) is tracked separately as a calibration sample
-      and never enters this W-L: recommend a couple hundred homers a night and a handful
-      always land, which proves nothing. These markets are long shots by nature, so even
-      picks that clear the main board’s bar are quarantined here — a night of +650 darts
-      would otherwise make the headline record describe the dart board instead of the
-      picks the model stands behind. Judge the ROI and calibration over weeks, not the
-      hit column.`)}
+    ${recDisclosure("Why these have their own record", `Only the picks the board posted count here, not every name it
+      priced, each at the same small 0.1u and never off the bankroll: a first touchdown at +1800 that lands pays +1.80u.
+      Long shots lose most nights by design, so one night of +650 prices would make the record above describe these
+      instead of the picks we stand behind. Judge the units over weeks, not the number of wins.`)}
     <div class="stats rec-kpis">
       ${recTile("Flat-stake ROI", (ls.roi >= 0 ? "+" : "") + (ls.roi * 100).toFixed(1) + "%",
                 `${ls.net_units >= 0 ? "+" : ""}${(ls.net_units || 0).toFixed(2)}u on ${(ls.units_staked || 0).toFixed(1)}u staked`,

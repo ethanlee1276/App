@@ -299,7 +299,8 @@ def test_the_record_page_names_each_long_shot_and_lines_up_each_kind():
     i, j = js.index("const LS_MARKET_ORDER"), js.index("function recLongshotSection(ls)")
     body = js[j:js.index("\n}\n", j)]
     assert 'marketWord(b.market || "home_runs")' in body and 'market_label || "HR"' not in body
-    assert "recLongshotMarkets(ls.by_market)" in body and "first touchdowns and first baskets" in body
+    # The heading names the kinds the file holds, not a typed-in list (30 December 2026).
+    assert "recLongshotMarkets(ls.by_market)" in body and "recLongshotKinds(ls.by_market)" in body
     if not shutil.which("node"):
         return
     harness = js[i:j] + """
