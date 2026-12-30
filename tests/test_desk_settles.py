@@ -30,9 +30,9 @@ def _ticket(L, ticker, side="YES", line=41.0, date="2026-08-16"):
     L.execute(
         "INSERT INTO bets (ts, sport, date, game_day, player, market, side, line, "
         "odds, stake_units, stake_dollars, status, category) VALUES "
-        "(?, 'mlb', ?, ?, ?, 'kalshi_ml', ?, ?, -110, 0.1, 0, 'open', 'predmarket')",
+        "(?, 'mlb', ?, ?, ?, 'kalshi_ml', ?, ?, ?, 0.1, 0, 'open', 'predmarket')",
         (f"{date}T12:00:00", date, ledger.predmarket_event_date(ticker) or date,
-         ticker, side, line))
+         ticker, side, line, ledger._price_to_american(line / 100.0)))
     L.commit()
 
 
@@ -61,7 +61,7 @@ def test_finalised_tickets_grade_and_cancelled_ones_void():
     assert asked == [sorted(["KXMLBGAME-26AUG16NYY-YES", "KXMLBGAME-26AUG16BOS-NO",
                              "KXMLBGAME-26AUG16LAD-YES", "KXMLBGAME-26AUG16SEA-YES"])]
     won = _status(L, "KXMLBGAME-26AUG16NYY-YES")
-    assert won[0] == "won" and abs(won[2] - round(0.1 * 0.59 / 0.41, 4)) < 1e-6, won
+    assert won[0] == "won" and abs(won[2] - 0.144) < 1e-6, won      # 41c is listed at +144, and a win pays that
     assert _status(L, "KXMLBGAME-26AUG16BOS-NO")[0] == "lost"
     cancelled = _status(L, "KXMLBGAME-26AUG16LAD-YES")
     assert cancelled[0] == "void" and "cancelled" in cancelled[1]

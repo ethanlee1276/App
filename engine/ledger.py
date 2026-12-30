@@ -3411,19 +3411,23 @@ def resolve_predmarket(conn, results: dict) -> int:
     """Grade open desk bets against exchange settlements.
 
     ``results``: {ticker: "yes" | "no"} for markets that finalized. A
-    binary market cannot push. P&L is the binary payout at the price
-    paid: winning a side bought at cost c returns (1-c)/c per unit."""
+    binary market cannot push. A win pays the odds journaled beside it,
+    which are the price paid with the exchange's fee in it.
+
+    IT PAID THE QUOTED PRICE UNTIL 30 DECEMBER 2026. The fee went into `odds` on 30 September (`log_predmarket`), and a
+    win still paid (1-c)/c on the quote in `line`: 544 wins were each paid about 7% over the odds they are listed at,
+    and the Record's game-winner desk read +8.75u over 2,392 settled where those odds give +0.26u."""
     n = 0
     for row in conn.execute(
-            "SELECT id, player, side, line, stake_units FROM bets "
+            "SELECT id, player, side, line, odds, stake_units FROM bets "
             "WHERE category='predmarket' AND status='open'").fetchall():
         res = (results.get(row["player"]) or "").lower()
         if res not in ("yes", "no"):
             continue
         won = (row["side"] or "YES").lower() == res
-        cost = max(0.01, min(0.99, (row["line"] or 50.0) / 100.0))
+        odds = float(row["odds"] or 0) or _price_to_american((row["line"] or 50.0) / 100.0)
         stake = row["stake_units"] or PREDMARKET_FLAT_STAKE
-        pnl = round(stake * (1 - cost) / cost, 4) if won else -stake
+        pnl = round(stake * (odds / 100.0 if odds > 0 else 100.0 / -odds), 4) if won else -stake
         conn.execute(
             "UPDATE bets SET status=?, pnl_units=?, pnl_dollars=0 WHERE id=?",
             ("won" if won else "lost", pnl, row["id"]))

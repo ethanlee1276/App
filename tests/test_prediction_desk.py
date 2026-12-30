@@ -175,10 +175,11 @@ def test_the_paper_journal_is_flat_idempotent_and_pays_binary_math():
     assert row["stake_units"] == ledger.PREDMARKET_FLAT_STAKE
     assert row["stake_dollars"] == 0, "paper means zero dollars, always"
     assert row["line"] == 20.0                      # YES cost, in cents
-    # Resolve: YES at 20c wins -> (1-0.2)/0.2 = 4x the stake.
+    # Resolve: YES quoted at 20c cost 21.1c with the exchange's fee, listed at +373, and a win pays that (30 December
+    # 2026; it paid 4x the stake, the quote's, over the odds beside it: test_exchange_edges_are_net_of_fees).
     assert ledger.resolve_predmarket(conn, {"KXHIGHNY-B78": "yes"}) == 1
     row = conn.execute("SELECT * FROM bets WHERE category='predmarket'").fetchone()
-    assert row["status"] == "won" and abs(row["pnl_units"] - 0.4) < 1e-9
+    assert row["status"] == "won" and row["odds"] == 373 and abs(row["pnl_units"] - 0.373) < 1e-9
     # A NO recommendation pays on the complement price.
     ledger.log_predmarket(conn, [_rec(ticker="T2", rec_side="NO", prob=0.60)],
                           date="2026-08-11")
