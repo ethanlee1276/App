@@ -448,8 +448,8 @@
       case "block": return [A, "’s shot is blocked", ...(B ? [" by ", B] : [])];
       case "hit": return B ? [A, " hits ", B] : [A, " with a hit"];
       case "faceoff": return [A, " wins the faceoff", ...(B ? [" over ", B] : [])];
-      case "takeaway": return ["Takeaway by ", A];
-      case "giveaway": return ["Giveaway by ", A];
+      case "takeaway": return [A, " takes the puck away"];
+      case "giveaway": return [A, " gives the puck away"];
       case "penalty": return [`${cap(words(e.penalty)) || "Penalty"}${e.minutes ? `, ${e.minutes} min` : ""}`,
                               ...(A ? [" on ", A] : []), ...(B ? [", drawn by ", B] : [])];
       default: return null;
