@@ -20,7 +20,10 @@ the same public files the site publishes and says so, part by part, in the shape
     heartbeat's boards.<sport>.pick_fates beside record.json staked.plan), the 14 December bug;
   * `adds_up`: the record against itself (30 December 2026): won, lost and pushed against settled, every split and every
     curve against its total, the leagues against All, each calendar against the record it draws, and the line each pick
-    page prints against the Record's own.
+    page prints against the Record's own;
+  * `one_record`: a club's won and lost on the Standings page (the league's own table) against the race page's (counted
+    off the finals we hold): 30 December 2026, Boston 24-8 on one and 25-8 on the other for nineteen days, the NBA Cup's
+    final in our count and in nobody's at the league.
 
 "Far" is a z of DRIFT_Z or more on DRIFT_MIN_N picks or more (a binomial's own spread at the chance it is read
 against): a week's noise on a small market says nothing, and a report that cries wolf nightly teaches the owner to
@@ -28,18 +31,24 @@ skim it. Every finding names where to look.
 
     python3 -m engine.recordcheck                     # the live site's record.json and heartbeat
     python3 -m engine.recordcheck --file record.json --heartbeat heartbeat.json
+    python3 -m engine.recordcheck --tables DIR        # with --file: standings_<league>.json and the race files in DIR
     python3 -m engine.recordcheck --json
 
-Read-only: two GETs of public files (User-Agent qellys-check/1.0), nothing else.
+Read-only: ten GETs of public files, paced (User-Agent qellys-check/1.0), nothing else.
 """
 from __future__ import annotations
 
 import json
 import math
 import sys
+import time
 
 RECORD_URL = "https://qellysbook.com/data/record.json"
 HEARTBEAT_URL = "https://qellysbook.com/data/heartbeat.json"
+DATA_URL = "https://qellysbook.com/data/"
+#: The leagues whose race page prints every club's record, and its file. College football's keeps the records of
+#: selection day (twelve games), so it is not one of them.
+RACES = {"nfl": "nfl_race.json", "nba": "nba_race.json", "nhl": "nhl_race.json", "cbb": "ncaa_race.json"}
 AGENT = "qellys-check/1.0"
 BAD, WARN, NOTE = "bad", "warn", "note"
 #: A finding needs this many graded picks and a gap this many of its own spreads wide.
@@ -330,6 +339,45 @@ def adds_up(record: dict) -> list:
 CHECKS = (bench, adds_up, report_sides, parlay_legs, likely_sides)
 
 
+def _club_records(o) -> dict:
+    """``{club: (won, lost, tied or lost past regulation)}`` off every row of a table that names a club and its record."""
+    out: dict = {}
+    if isinstance(o, dict):
+        parts = str(o.get("record") or "").split("-")
+        if o.get("team") and len(parts) in (2, 3) and all(p.isdigit() for p in parts):
+            out[str(o["team"])] = tuple(int(p) for p in parts) + (0,) * (3 - len(parts))
+        for v in o.values():
+            out.update(_club_records(v))
+    elif isinstance(o, list):
+        for v in o:
+            out.update(_club_records(v))
+    return out
+
+
+def one_record(sport: str, standings: dict, race: dict) -> list:
+    """ONE CLUB, ONE RECORD (30 December 2026). Over the same number of games the two tables must say the same. A game
+    more on the race page, with the Standings page the newer of the two, is a game the league does not count (the NBA
+    Cup's final), or one its table has not caught up with: a wrongly counted game always moves two clubs, so one club
+    alone (college basketball's feed ran a day behind for LSU that day) says nothing."""
+    if (standings or {}).get("season") != (race or {}).get("season"):
+        return []
+    league, ours = _club_records(standings.get("groups")), _club_records(race.get("standings") or race.get("teams"))
+    part, spell = f"one record {sport}", lambda r: "-".join(str(x) for x in (r if r[2] else r[:2]))    # noqa: E731
+    both = [(t, ours[t], league[t]) for t in sorted(set(ours) & set(league)) if ours[t] != league[t]]
+    apart = [x for x in both if sum(x[1]) == sum(x[2])]
+    more = [x for x in both if sum(x[1]) > sum(x[2])]
+    newer = str(standings.get("generated_at") or "") > str(race.get("generated_at") or "")
+    say = lambda rows: ", ".join(f"{t} {spell(a)} and {spell(b)}" for t, a, b in rows[:4])              # noqa: E731
+    out = []
+    if apart:
+        out.append(_problem(part, BAD, f"{sport}: {len(apart)} club(s) with two records over the same games, the race page's "
+                                       f"and the Standings page's: {say(apart)}", "engine/standings._regular"))
+    if newer and len(more) >= 2:
+        out.append(_problem(part, BAD, f"{sport}: the race page counts a game the league does not for {len(more)} clubs: "
+                                       f"{say(more)}", "engine/standings._regular (nbacup.FINALS)"))
+    return out
+
+
 def check(record: dict, heartbeat: dict | None = None) -> list:
     """Every finding, the bad ones first. Never raises: a check that cannot read its part says so."""
     out = []
@@ -359,6 +407,15 @@ def main(argv=None) -> int:
     heartbeat = (json.load(open(hb_path, encoding="utf-8")) if hb_path else
                  (None if rec_path else _get(HEARTBEAT_URL)))
     found = check(record, heartbeat)
+    tables = arg("--tables")
+    for sport, name in RACES.items() if tables or not rec_path else ():
+        try:
+            pair = [json.load(open(f"{tables}/{f}", encoding="utf-8")) if tables else (time.sleep(2.5), _get(DATA_URL + f))[1]
+                    for f in (f"standings_{sport}.json", name)]
+            found += one_record(sport, *pair)
+        except Exception as exc:                                    # noqa: BLE001
+            found.append(_problem(f"one record {sport}", NOTE, f"{sport}: the two tables could not be read "
+                                                               f"({type(exc).__name__}: {exc})", "engine/recordcheck"))
     if "--json" in argv:
         print(json.dumps(found, indent=1))
     else:

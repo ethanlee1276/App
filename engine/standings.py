@@ -258,11 +258,14 @@ def _hockey(r) -> tuple[int | None, str]:
 def _regular(conn, sport: str, season: int):
     """The regular season's finished rows, each with whether it went past
     regulation — the one filter the table and every reader of its games
-    share. No postseason (playoffs.POSTSEASON's dates or weeks) and no
-    hockey playoff game (its stored type)."""
+    share. No postseason (playoffs.POSTSEASON's dates or weeks), no
+    hockey playoff game (its stored type) and no NBA Cup final (nbacup.FINALS:
+    the league counts it in neither club's record)."""
+    from .nbacup import FINALS
     from .playoffs import is_postseason
+    cup = FINALS.get(int(season)) if sport == "nba" else None
     for r in _finished(conn, sport, [season]):
-        if is_postseason(sport, season, r["period"]):
+        if is_postseason(sport, season, r["period"]) or (cup and str(r["period"])[:10] == cup):
             continue
         kind, ended = _hockey(r) if sport in OTL_SPORTS else (None, "")
         if kind == NHL_PLAYOFF_TYPE:
