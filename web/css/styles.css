@@ -6797,6 +6797,7 @@ body.has-deck #rail-live { display: none; }
    further down scrolls, and the tab bar is the navigation that follows. */
 
 #live-report, [id^="gp-sec-"] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
+#view-recommended > .subnav-wrap, #view-recommended > .subgroup { scroll-margin-top: calc(var(--topbar-h) + 8px); }
 
 /* Under pressure (2026-09-05): a ranked section on the standings page,
    a two-team table on the game page, a situational line on the live

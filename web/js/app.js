@@ -7694,6 +7694,18 @@ async function renderInjuryWatch() {
   groupRecommended();
 }
 
+/* THE MENU'S GAME LINES NEVER LANDS ON NOTHING (30 December 2026). The Dashboard has the tab only when the board has a
+   game-line bet; on a night without one a tap on the menu's row, or on the Features page's, opened the Dashboard's first tab and
+   said nothing. Asked for by name, the tab is there and says so. false: nothing to say yet, or said already. */
+function askGameBets() {
+  const d = state.data;
+  if (state.gbAsked === state.sport || !d || d.unread || state.lightBoard || state.view !== "recommended") return false;
+  state.gbAsked = state.sport;
+  renderGameBets();
+  groupRecommended();
+  return true;
+}
+
 function renderGameBets() {
   const bets = (state.data.game_bets || []).map((r) => ({ ...r, _ok: passesGameBet(r) }));
   // Conditionals always show — a bet you can't see isn't one you can go and
@@ -7704,8 +7716,11 @@ function renderGameBets() {
   const title = document.getElementById("gamebets-title");
   const host = document.getElementById("gamebets");
   if (!visible.length) {
-    title.style.display = "none";
-    host.innerHTML = "";
+    // Asked for by name (the menu's Game Lines) on a night without one, it says so (askGameBets).
+    const asked = state.gbAsked && state.gbAsked === state.sport;
+    title.style.display = asked ? "" : "none";
+    host.innerHTML = asked ? panelEmpty(`No moneyline, spread or total is a bet right now.${(state.data.games || []).length
+      ? " Every game’s own lines are on its card above." : ""}`, "ticket") : "";
     return;
   }
   title.style.display = "";
@@ -31270,6 +31285,11 @@ function buzzOnSettle(rows) {
   // through the subnav's own button so its state machinery all runs.
   document.querySelectorAll(".sb-subtab").forEach((b) =>
     b.addEventListener("click", () => {
+      // Locked, it opens the plans like every other locked row; it led to a free Home and said nothing.
+      if (wallBlocked(b.dataset.subtab)) {
+        closeMobileMenu("sidebar subtab");
+        return switchView(b.dataset.subtab, true);
+      }
       if (STANDALONE_MODES.includes(state.view)) exitStandaloneMode();
       if (state.view !== "recommended") switchView("recommended", true);
       closeMobileMenu("sidebar subtab");
@@ -31277,10 +31297,16 @@ function buzzOnSettle(rows) {
       // so the tab may not exist yet — retry briefly instead of racing.
       let tries = 0;
       const open = () => {
-        const tab = document.querySelector(
+        const tab = state.view === "recommended" && document.querySelector(
           `#view-recommended .subnav [data-subtab="${b.dataset.subtab}"]`);
-        if (tab) tab.click();
-        else if (++tries < 8) setTimeout(open, 150);
+        if (tab) {
+          tab.click();
+          // It stands under the games: the tap lands on the tabs, or on the room itself where a phone hides them.
+          setTimeout(() => [...document.querySelectorAll(
+            `#view-recommended > .subnav-wrap, #view-recommended > [data-subgroup="${b.dataset.subtab}"]`)]
+            .find((el) => el.getClientRects().length)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+        } else if (++tries < (state.data && !state.lightBoard ? 8 : 80)) setTimeout(open, 150);   // 80: the board is still on its way
+        else if (b.dataset.subtab === "gamebets" && askGameBets()) open();
       };
       setTimeout(open, 120);
     }));
