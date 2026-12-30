@@ -1,0 +1,137 @@
+"""The Waivers room says who gets the work when a starter is out, and only where there was work to get.
+
+29 December 2026, the week of most fantasy finals: 19 men were Out and 72 on injured reserve, and the page said "Nobody
+at a skill position is ruled out right now." The lists asked an injury row for its `position`; the site's own injury
+board writes `pos` (engine/sources/espninjuries.parse_injuries), so nobody ever matched, and every test handed the
+lists rows of its own making. These rows come out of the feed's parser. With them read, the lists named Christian
+McCaffrey as the next man up behind a third back out since October, so a job has to be a real one, lately lost
+(`waivers.JOB`, measured on 2018-2025).
+
+Run directly: `python3 tests/test_a_lost_job_names_the_man_who_gets_the_work.py`
+"""
+import os
+import sqlite3
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from engine import fantasy as FN                       # noqa: E402
+from engine import waivers as WV                       # noqa: E402
+from engine.sources.espninjuries import parse_injuries  # noqa: E402
+
+CLUB = {"TB": "Tampa Bay Buccaneers", "SF": "San Francisco 49ers", "CIN": "Cincinnati Bengals"}
+
+
+def _feed(*men):
+    """The injuries board's rows, through the feed's own parser."""
+    return parse_injuries({"injuries": [{"displayName": CLUB[team], "injuries": [
+        {"status": status, "date": "2026-12-29T18:00Z", "athlete": {"displayName": name, "position": {"abbreviation": pos}}}]}
+        for name, team, pos, status in men]})
+
+
+INJ = _feed(("Bucky Irving", "TB", "RB", "Out"), ("Isaac Guerendo", "SF", "RB", "Injured Reserve"),
+            ("Samaje Perine", "CIN", "RB", "Questionable"))
+
+
+def _logs():
+    """Sixteen weeks: Irving had most of Tampa Bay's carries until he missed week 16, Guerendo one of San Francisco's."""
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE player_game_logs(sport,season,period,player,team,opponent,position,market,value)")
+    def put(name, team, pos, wk, market, v):
+        c.execute("INSERT INTO player_game_logs VALUES('nfl',2026,?,?,?,'X',?,?,?)", (f"{wk:03d}", name, team, pos, market, v))
+    for wk in range(1, 17):
+        for name, team, n in (("Bucky Irving", "TB", 15 if wk < 16 else None), ("Sean Tucker", "TB", 5 if wk < 16 else 16),
+                              ("Josh Williams", "TB", 0 if wk < 16 else 4), ("Christian McCaffrey", "SF", 18),
+                              ("Isaac Guerendo", "SF", 1 if wk < 5 else None), ("Samaje Perine", "CIN", 6 if wk < 16 else 14),
+                              ("Chase Brown", "CIN", 14 if wk < 16 else 6)):
+            if n is not None:
+                put(name, team, "RB", wk, "carries", n)
+                put(name, team, "RB", wk, "fp_ppr", n * 0.6)
+    return c
+
+
+def _board():
+    c = _logs()
+    everyone = FN.usage_board(c, 2026, limit=10 ** 6)
+    return WV.board(everyone[:FN.BOARD_LIMIT], INJ, everyone=everyone, held=FN.jobs(FN._weekly(c, 2026))), everyone
+
+
+def test_the_feed_s_own_rows_find_the_man_behind():
+    b, _ = _board()
+    top = b["vacancies"][0]
+    assert (top["player"], top["hurt"]) == ("Sean Tucker", "Bucky Irving"), b["vacancies"]
+    assert top["why"] == "Bucky Irving is out and had 75% of the carries. This player had 80% last game", top["why"]
+    assert [(e["hurt"], e["heirs"][0]["player"]) for e in b["next_up"]] == [("Bucky Irving", "Sean Tucker")], b["next_up"]
+
+
+def test_a_man_with_no_job_leaves_nobody_one():
+    """Guerendo: one carry a game in September, on injured reserve since. McCaffrey is nobody's next man up."""
+    b, _ = _board()
+    named = [r["player"] for r in b["vacancies"]] + [h["player"] for e in b["next_up"] for h in e["heirs"]]
+    assert "Christian McCaffrey" not in named, named
+    assert FN.jobs(FN._weekly(_logs(), 2026))[("SF", "isaac guerendo")]["missed"] == 12
+
+
+def test_a_job_lost_long_ago_is_in_the_next_man_s_own_numbers():
+    c = _logs()
+    held = FN.jobs(FN._weekly(c, 2026))
+    assert held[("TB", "bucky irving")] == {"share": 0.75, "missed": 1}
+    held[("TB", "bucky irving")]["missed"] = WV.JOB_MISSED + 1
+    everyone = FN.usage_board(c, 2026, limit=10 ** 6)
+    assert WV.vacancies(INJ, everyone, held=held) == []
+    assert WV.next_up(INJ, everyone, held=held), "the injuries page still says who holds the work"
+
+
+def test_the_man_behind_need_not_be_a_big_mover():
+    """Chicago's back held his share week to week, so the sixty biggest movers never held him."""
+    c = _logs()
+    everyone = FN.usage_board(c, 2026, limit=10 ** 6)
+    short = [u for u in everyone if u["player"] != "Sean Tucker"]
+    b = WV.board(short, INJ, everyone=everyone, held=FN.jobs(FN._weekly(c, 2026)))
+    assert b["vacancies"][0]["player"] == "Sean Tucker"
+
+
+def test_a_rise_reads_as_two_shares_and_a_listed_man_says_so():
+    b, _ = _board()
+    rise = {r["player"]: r for r in b["rising"]}
+    assert rise["Samaje Perine"]["why"] == "70% of the carries last game, up from 30% over the four before"
+    assert rise["Samaje Perine"]["status"] == "Questionable"
+    assert "status" not in rise["Sean Tucker"]
+    assert "Bucky Irving" not in rise
+
+
+def test_the_good_spots_leave_out_the_stars_and_the_hurt():
+    usage = [{"player": f"Star {i}", "team": "SF", "position": "RB", "last": 0.7, "season": 0.7, "weeks": 15, "fp_pg": 25 - i * 0.1}
+             for i in range(WV.TAKEN["RB"])]
+    usage += [{"player": "Sean Tucker", "team": "TB", "position": "RB", "last": 0.8, "season": 0.3, "weeks": 15, "fp_pg": 6.0},
+              {"player": "Samaje Perine", "team": "CIN", "position": "RB", "last": 0.6, "season": 0.3, "weeks": 15, "fp_pg": 7.0},
+              {"player": "Bucky Irving", "team": "TB", "position": "RB", "last": 0.6, "season": 0.6, "weeks": 15, "fp_pg": 5.0}]
+    games = [{"home": "SF", "away": "TB", "home_implied": 28.0, "away_implied": 20.0},
+             {"home": "CIN", "away": "X", "home_implied": 30.0, "away_implied": 20.0}]
+    got = WV.streamers(usage, games, injuries=INJ, skip=WV.taken(usage))["RB"]
+    assert [(r["player"], r.get("status")) for r in got] == [("Samaje Perine", "Questionable"), ("Sean Tucker", None)], got
+    assert got[0]["why"] == "60% of the carries last game, on a team expected to score 30.0 points"
+
+
+def test_the_page_marks_a_listed_man():
+    src = open(os.path.join(ROOT, "web", "js", "fantasy.js"), encoding="utf-8").read()
+    i, j = src.index("const ffListed"), src.index("/* WHICH WEEK THESE PANELS ARE ABOUT")
+    js = """const escapeHtml = (s) => String(s), nflName = (t) => t, pct0Or = (v) => `${Math.round(v * 100)}%`, ffShareBar = () => "";
+let got = null; const ffRow = (o) => { got = o; return ""; };
+""" + src[i:j] + """
+waiverRowHTML({ player: "A", team: "CIN", status: "Questionable", share: 0.6 }); console.log(got.chips);
+waiverRowHTML({ player: "B", team: "CIN", share: 0.6 }); console.log("[" + got.chips + "]");"""
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.split("\n")[0] == '<span class="hd-chip warn">Questionable</span>' and "[]" in out.stdout, out.stdout
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for fn in fns:
+        fn()
+        print(f"  ok  {fn.__name__}")
+    print(f"\n{len(fns)} tests passed.")

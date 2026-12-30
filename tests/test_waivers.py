@@ -293,12 +293,13 @@ def test_the_panel_says_it_ranks_spots_and_not_points():
 
 def test_the_build_publishes_it_and_survives_a_missing_injury_file():
     src = _read("fantasy_build.py")
-    assert '"waivers": _waiver_board(usage)' in src
+    assert '"waivers": _waiver_board(usage, hurt, everyone, fantasy.jobs(weekly))' in src
     assert '"streamers": waivers.streamers(' in src
+    i = src.index("def _injury_rows")
+    assert "except (OSError, ValueError)" in src[i:src.index("\ndef ", i + 10)], \
+        "an unreadable injury file would take the fantasy build down"
     i = src.index("def _waiver_board")
     body = src[i:src.index("\ndef ", i + 10)]
-    assert "except (OSError, ValueError)" in body, \
-        "an unreadable injury file would take the fantasy build down"
     assert "only the rising-role half" in body, \
         "a half-empty board must say why it is half empty"
 

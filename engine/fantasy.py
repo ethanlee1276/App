@@ -241,6 +241,29 @@ def _read_pbp_weekly(conn, season: int) -> dict:
     return out
 
 
+def jobs(data: dict) -> dict:
+    """{(club, name): {"share", "missed"}} from `_weekly`'s rows: what each man had of his club's carries (a back) or
+    targets over his last four games, and how many games the club has played since his last. The waiver lists ask it
+    whether a man who is out left a real job, and lately (engine/waivers.JOB)."""
+    from .waivers import _name, team_key
+    played: dict = {}
+    for team, wk in data["teams"]:
+        played.setdefault(team, set()).add(str(wk))
+    out: dict = {}
+    for player, p in data["players"].items():
+        key = "carries" if p["position"] == "RB" else "targets"
+        weeks = sorted(p["weeks"])
+        got = [_share(p["weeks"][wk].get(key, 0.0),
+                      data["teams"].get(((p.get("clubs") or {}).get(wk) or p["team"], wk), {}).get(key, 0.0))
+               for wk in weeks[-4:]]
+        got = [g for g in got if g is not None]
+        if got:
+            out[(team_key(p["team"]), _name(player))] = {
+                "share": round(sum(got) / len(got), 3),
+                "missed": sum(1 for wk in played.get(p["team"], ()) if wk > str(weeks[-1]))}
+    return out
+
+
 def usage_board(conn, season: int, limit: int = BOARD_LIMIT) -> list[dict]:
     """Target/carry shares with the trend framing: last week vs 4-week
     average vs season, sorted so the biggest movers surface first."""
