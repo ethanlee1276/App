@@ -5054,8 +5054,8 @@ function recFormSection(fm) {
       sports, so the default assumption is the market already prices them — hot teams
       cost more to back. This bucket journals the hot team’s moneyline in every
       hot-vs-cold matchup at the price someone could actually bet, and settles it
-      against the real result. The promotion bar is the same as every sampler:
-      100+ graded, z ≥ 2, positive ROI. Clear it and form becomes a model input;
+      against the real result. The promotion bar is 100+ graded, z ≥ 2 and a
+      positive ROI. Clear it and form becomes a model input;
       miss it and we’ve learned the market has streaks covered — cheaply.`)}
     <div class="stats rec-kpis">
       ${recTile("Flat-stake ROI", (fm.roi >= 0 ? "+" : "") + (fm.roi * 100).toFixed(1) + "%",

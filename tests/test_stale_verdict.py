@@ -17,6 +17,7 @@ Run directly: `python3 tests/test_stale_verdict.py`
 
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -93,6 +94,20 @@ def test_beating_the_rate_is_not_beating_the_vig():
     r = ledger.stale_verdict(_book(rows))["nfl"]
     assert r["z"] > 2.0 and r["roi"] < 0, r
     assert r["verdict"] == "hold" and "not the vig" in r["why"], r
+
+
+def test_one_break_even_is_one_number_on_the_page():
+    """30 December 2026: the Record printed "the 42.1% break-even" and, on the same row, "vs 42.0% break-even" for the
+    NFL's 2,812 flags: the sentence off the number, the count off the number rounded to four places. And one bar for
+    each book: two sentences said "every" book's bar is a hundred graded, beside this one's two hundred.
+    CONTROL: before it this book's row reads 43.1% and 43.0%."""
+    rows = [("nfl", 150, i % 5 < 2) for i in range(100)] + [("nfl", 120, i % 5 < 2) for i in range(127)]
+    r = ledger.stale_verdict(_book(rows))["nfl"]
+    assert f"the {100 * r['break_even']:.1f}% break-even" in r["why"], r
+    assert f"hit rate {100 * r['hit_rate']:.1f}%" in r["why"], r
+    js = "".join((Path(__file__).resolve().parents[1] / "web" / "js" / f).read_text(encoding="utf-8")
+                 for f in ("record.js", "more.js"))
+    assert "same as every sampler" not in js and "bar every other bucket on this site has to clear" not in js
 
 
 def test_sports_are_judged_apart():

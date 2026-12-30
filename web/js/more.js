@@ -1165,8 +1165,7 @@ function deskSectionHTML(k) {
       model against and Polymarket rows carry no model number.
       Every row clears a written gate (edge &ge; 6 pts sports / 8 pts weather,
       a real two-sided book, live volume) and is journaled at a flat 0.1u PAPER stake.
-      ${paperLine}. Promotion to real stakes takes 100+ graded rows in profit — the same
-      bar every other bucket on this site has to clear.</span></div>
+      ${paperLine}. Promotion to real stakes takes 100+ graded rows in profit.</span></div>
     ${rows ? `<div class="card kx-table" style="padding:0">${rows}</div>`
            : `${panelEmpty("No market clears the gate right now. The desk needs: the Kalshi feed reachable at build time, a game our model prices (or a city the forecast covers), and a disagreement bigger than the bar. Each build prints which of those was missing — nothing here is ever forced.")}`}`;
 }

@@ -3749,8 +3749,10 @@ def stale_verdict(conn, since: str | None = None,
         else:
             verdict, why = "promote", (f"{hit:.1%} over a {be:.1%} break-even on {n} flags, "
                                        f"z {z:+.1f}, ROI {roi:+.1%}")
-        out[r["sport"]] = {"n": n, "wins": w, "hit_rate": round(hit, 4),
-                           "break_even": round(be, 4), "se": round(se, 4),
+        # Six places: the Record prints these to a tenth beside `why`, and the NFL's 42.05...% rounded to four first
+        # read "42.0% break-even" under "the 42.1% break-even" (30 December 2026).
+        out[r["sport"]] = {"n": n, "wins": w, "hit_rate": round(hit, 6),
+                           "break_even": round(be, 6), "se": round(se, 4),
                            "z": round(z, 2), "roi": round(roi, 4),
                            "verdict": verdict, "why": why}
     return out
