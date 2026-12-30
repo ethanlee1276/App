@@ -2703,7 +2703,7 @@ function renderGamePage() {
           (LEAGUE_LABEL[state.sport] || state.sport || "").toUpperCase(),
           g.week ? `Week ${g.week}` : "", isLive ? "Live" : isFinal ? "Final" : "",
           (g.stadium || {}).name || g.park_name || ""].filter(Boolean).join(" · "))}</div>
-        <div class="gp-teams">
+        <div class="gp-teams" role="heading" aria-level="1" data-page-name="${escapeAttr(`${teamName(g.away)} at ${teamName(g.home)}`)}">
           <span>${gpTeamDoor(g.away, g.home)} ${score("away")}</span>
           <span class="gp-at">@</span>
           <span>${gpTeamDoor(g.home, g.away)} ${score("home")}</span>
@@ -5735,9 +5735,10 @@ function pbpBoardHTML(d, league, lv, opts) {
   const tos = o.marks ? null : gpTimeouts(d, league, lv);
   const pips = tos ? { away: gpTimeoutsHTML(tos.away, tos.total, "pbp-sb-tos"), home: gpTimeoutsHTML(tos.home, tos.total, "pbp-sb-tos") } : {};
   const own = o.marks || {};
+  const named = (ha, abbr = d[ha]) => (ha === "home" ? d.home_name : d.away_name) || teamNameIn(league, abbr) || abbr || "";
   const side = (ha) => {
     const abbr = d[ha], t = table[abbr] || {};
-    const full = (ha === "home" ? d.home_name : d.away_name) || teamNameIn(league, abbr) || abbr || "";
+    const full = named(ha);
     const { big, small } = pbpSideNames(league, t, full);
     const score = ha === "home" ? lv.home_score : lv.away_score;
     const rec = (d.records || {})[abbr];
@@ -5763,6 +5764,8 @@ function pbpBoardHTML(d, league, lv, opts) {
   // win read "updated 10 hr ago" the next morning where the NFL's finals read "Sun, Nov 16".
   const ago = d.archive || lv.state === "final" ? pbpPlayedOn(d) || pbpAgo(d.generated_at) : pbpAgo(d.generated_at);
   return `<div class="card pbp-hero" style="--ca:${col.away};--ch:${col.home}">
+      ${/* The page's name, for whoever hears it: the score above it is drawn in pieces. */""}
+      <h1 class="gp-sr">${escapeHtml(`${named("away")} at ${named("home")}`)}</h1>
       ${side("away")}
       <div class="pbp-sb-mid">${pbpBoardMidHTML(d, league, lv, { noDetail: o.noDetail })}${o.mid || ""}${carrier}${ago ? `<span class="pbp-sb-ago">${escapeHtml(ago)}</span>` : ""}</div>
       ${side("home")}

@@ -22879,6 +22879,7 @@ function markPageTitles(root) {
       if (t !== first) t.classList.remove("page-title");
     });
     if (first) first.classList.add("page-title");
+    if (typeof hearPage === "function") hearPage(view);   // js/motion.js: the titles as headings, the page's name
   });
 }
 
