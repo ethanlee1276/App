@@ -11,7 +11,8 @@ that about 7 in 10 of them lose on a normal night. What these hold:
     being played, no verdict while more than 1 in 20 of the night is ungraded, nothing at all from an older file;
   * an opened day says what sank it and what carried it, a bet each, and never names a college player for a miss;
   * the Parlays page says it before the games by the very same sum, over what is posted and nothing else, however many
-    parlays a game has, and a visitor's page holds none of it.
+    parlays a game has, and a visitor's page holds none of it;
+  * Ask can say whether the last night was a normal one, from the same numbers.
 
     python3 tests/test_a_normal_night_is_said_before_and_after.py
 """
@@ -30,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from engine import gate, ledger as L, nightrange as N, parlayledger as PL  # noqa: E402
+from engine import askbot, gate, ledger as L, nightrange as N, parlayledger as PL  # noqa: E402
 
 _JS = {k: (ROOT / "web" / "js" / f"{k}.js").read_text(encoding="utf-8") for k in ("app", "record", "settled", "bestparlays")}
 
@@ -371,6 +372,21 @@ def test_a_visitors_parlays_page_holds_no_number_of_a_members():
     # …and were a member's half ever left in, the lock still comes first.
     whole = _parlays("(state.data = d, renderBestParlays(), place.innerHTML)", d=dict(board, locked=public["locked"]))
     assert whole == got[0], whole
+
+
+def test_ask_can_say_whether_last_night_was_a_normal_one():
+    days = [{"date": "2026-12-27", "night": {"n": 90, "w": 26, "said": 28.4, "lo": 18, "hi": 39}},
+            {"date": "2026-12-28", "night": {"n": 160, "w": 25, "said": 45.68, "lo": 29, "hi": 62}},
+            {"date": "2026-12-29", "night": {"n": 40, "w": 12, "open": 62}}]
+    few = [{"date": "2026-12-28", "night": {"n": 11, "w": 1, "said": 3.2}}]
+    record = {"overall": {"settled": 9}, "report_calendar": {"all": {"days": days}, "nfl": {"days": few}, "nba": {"days": days[:1]}}}
+    of = lambda sport="", rec=record: askbot.record_facts(rec, sport).get("last_night_of_parlays_all_graded")   # noqa: E731
+    assert of() == {"date": "2026-12-28", "parlays": 160, "landed": 25, "our_chances_said_about": 46,
+                    "a_normal_night_lands": "29 to 62", "it_was": "fewer than a normal night"}, "not the night still being played"
+    assert of("nba")["it_was"] == "a normal night" and of("nfl") == {"date": "2026-12-28", "parlays": 11, "landed": 1, "our_chances_said_about": 3}
+    assert of("cbb") is None and of(rec={"overall": {"settled": 9}, "report_calendar": {"all": {"days": [{"date": "2026-12-28"}]}}}) is None
+    said = askbot.SITE_GUIDE[askbot.SITE_GUIDE.index("- The Record page"):askbot.SITE_GUIDE.index("- Zeno:")]
+    assert "whether the last night's parlays were a normal night" in said and "one night says nothing about the next" in said, said
 
 
 if __name__ == "__main__":
