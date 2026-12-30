@@ -4734,7 +4734,7 @@ async function renderPickOfTheDay() {
       ${likelyWhy ? `
       <div style="margin-top:6px;font-size:var(--fs-sm);color:var(--text-mute)">
         ${likelyWhy} · one pick a league a day, priced between ${
-          american(band[0])} and ${american(band[1])} at FanDuel or DraftKings</div>` : fair != null ? (pick.evidence === "model" ? `
+          american(band[0])} and ${american(band[1])} at FanDuel or DraftKings${pick.price_why && !started ? `<br>${escapeHtml(pick.price_why)}` : ""}</div>` : fair != null ? (pick.evidence === "model" ? `
       <div style="margin-top:6px;font-size:var(--fs-sm);color:var(--text-mute)">
         <!-- A MODEL-ONLY ROW NEVER LEADS WITH ITS OWN NUMBER. Ethan,
              2026-09-15, on the MLB card: "it seems like it’s not

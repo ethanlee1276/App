@@ -12,6 +12,7 @@ game line's card reads as it did.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -19,6 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
+
+from engine import ledger, potd  # noqa: E402
 
 LT = __import__("test_the_live_tab_says_whose_bets_these_are")    # the node harness (a sibling test file)
 APP = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
@@ -47,7 +50,7 @@ def _why(pick, card=None, style=None):
     return LT._node(js)
 
 
-def _page(card, sport="nba"):
+def _page(card, sport="nba", started=False):
     """The Pick of the Day page's bet block for ``card``, with the page's own helpers and the shared ones stubbed."""
     js = f"""
     {LT._fn("escapeHtml")}
@@ -58,7 +61,7 @@ def _page(card, sport="nba"):
     const betItHTML = () => "<button>Bet it</button>";
     const pdMark = () => "";
     const pdTeamName = (s, a) => String(a || "");
-    const potdStarted = () => false;
+    const potdStarted = () => {json.dumps(started)};
     const MINUS = "\\u2212";
     {POTD[POTD.index("const PD_WITNESS = "):POTD.index(";", POTD.index("const PD_WITNESS = ")) + 1]}
     {_fn_in(POTD, "pdRingHTML")}
@@ -101,10 +104,46 @@ def test_the_page_draws_it_and_a_game_lines_card_reads_as_it_did():
     assert "our chance" not in sharp
 
 
+def _relocked(now, was, prob, on_board=True, grade=None):
+    row = {"kind": "prop", "player": "A Guard", "team": "ATL", "opponent": "BOS", "market": "ast", "side": "over", "line": 2.5,
+           "odds": now, "book": "DraftKings", "model_prob": prob, "fair_prob": prob}
+    journal = {**{k: row[k] for k in ("player", "market", "side", "line", "book", "model_prob")}, "odds": was,
+               "locked_grade": grade or ledger.LIKELY_POTD_GRADE}
+    return potd.relock({"sport": "nba", "source": "likely", "pick": None}, [row] if on_board else [],
+                       ledger.potd_row_key(row), journal)["pick"]
+
+
+def test_a_pick_that_costs_more_than_our_chance_says_why_it_is_the_pick():
+    """30 December 2026: 24 of the 27 picks since 20 December cost more than our own number, and the card said both
+    numbers under BET 1 unit with nothing between them (engine/potd._why_dear)."""
+    said = ("Picked because it is likely to hit, not because it is cheap: at \u2212210 it has to hit 68 times in 100 to "
+            "break even, and we say 65.")
+    dear = _relocked(-210, -187, .6482)
+    assert dear["price_why"] == said, dear.get("price_why")
+    assert "at \u2212190 it has to hit 66 times in 100 to break even, and we say 65." in _relocked(-190, -190, .6482)["price_why"]
+    # At today's price, not the posted one; and level or cheaper is no news, in whole points as the card prints them.
+    assert "price_why" not in _relocked(-150, -210, .6482)
+    assert "price_why" not in _relocked(-186, -186, .6482), "65.03 needed and 64.82 ours both print 65%"
+    assert "price_why" in _relocked(-187, -187, .6449), "65 needed, 64 ours"
+    assert _relocked(-150, -210, .6482, on_board=False)["price_why"] == said, "off the board it wears the price it was locked at"
+    old = _relocked(-210, -187, .6482, grade="Pick of the Day")
+    assert "price_why" not in old and "source" not in old, "a game-line pick from before the switch is no Likely pick"
+    fresh = potd.build_likely({"likely_board": {"rows": [dict(LIKELY, tier="strong", odds=-195, model_prob=.63, kind="prop", opponent="BOS",
+                                                              game_date="2026-12-29")]},
+                               "games": [{"date": "2026-12-29", "away": "BOS", "home": "IND", "kickoff": "2026-12-29T23:30:00Z"}]},
+                              "nba", "2026-12-29", now=dt.datetime(2026, 12, 29, 17, 0))
+    assert "at \u2212195 it has to hit 66 times in 100 to break even, and we say 63." in (fresh["pick"] or {}).get("price_why", ""), fresh
+    card = {"source": "likely", "pick": {**LIKELY, "odds": -210, "model_prob": .6482, "price_implied": .6774, "price_why": said}}
+    assert f'<p class="pd-fair">{said}</p>' in _page(card)
+    assert "Picked because" not in _page({**card, "result": {"status": "won"}}) and "Picked because" not in _page(card, started=True)
+    assert "Picked because" not in _page({"source": "likely", "pick": LIKELY})
+
+
 def test_the_home_card_and_the_share_card_use_it():
     home = APP[APP.index("async function renderPickOfTheDay("):]
     home = home[:home.index("\n}\n")]
     assert 'potdLikelyWhy(pick, got, "color:var(--text)")' in home
+    assert '${pick.price_why && !started ? `<br>${escapeHtml(pick.price_why)}` : ""}</div>` : fair != null' in home
     i, j = home.index("${likelyWhy ? `"), home.index("No sharp book is quoting this market")
     assert i < j, "the Likely line is asked before the model-only line"
     share = _fn_in(POTD, "pdShareData")

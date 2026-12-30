@@ -226,7 +226,7 @@ function pdBetHTML(card, sport) {
   return `<div class="pd-bet"><span class="pick-id">${pdMark(pick, sport, marks)}</span>
       <span class="pd-bet-t"><b>${potdBetText(pick, sport, marks)}</b>
         <small>${[price, pays, vs].filter(Boolean).join(" · ")}</small></span>${pdRingHTML(pick, card)}</div>
-    ${why}${pick.posted_note && !card.result ? `<p class="pd-fair">${escapeHtml(pick.posted_note + (started ? "" : pick.posted_now))}</p>` : ""}<div class="pd-acts">${inPlay}${
+    ${why}${pick.price_why && !card.result && !started ? `<p class="pd-fair">${escapeHtml(pick.price_why)}</p>` : ""}${pick.posted_note && !card.result ? `<p class="pd-fair">${escapeHtml(pick.posted_note + (started ? "" : pick.posted_now))}</p>` : ""}<div class="pd-acts">${inPlay}${
       card.result || started ? "" : betItHTML(pick, "btn primary potd-betit")}
       <button type="button" class="btn ghost pd-share" data-pd-share="${escapeAttr(sport)}">Share card</button></div>`;
 }

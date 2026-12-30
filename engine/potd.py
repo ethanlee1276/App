@@ -1260,7 +1260,7 @@ def relock(payload: dict, most_likely, locked_key, journal_pick=None) -> dict:
         else:
             out["pick"] = {**out["pick"], "source": LIKELY_SOURCE}
     if isinstance(out.get("pick"), dict):
-        out["pick"] = _posted(out["pick"], journal_pick)
+        out["pick"] = _why_dear(_posted(out["pick"], journal_pick))
     out["verdict"] = verdict(out)
     # The board's best bet is for a day this sport names no pick
     # (`board_best`); a card re-pointed at today's lock has one.
@@ -1287,6 +1287,28 @@ def _posted(pick: dict, journal_pick) -> dict:
         out["posted_note"] = (f"Posted at {said(was)}{' at ' + out['posted_book'] if out['posted_book'] else ''}, and the "
                               "record counts that price.")
         out["posted_now"] = f" It is {said(now)} now, a {'better' if payout(now) > payout(was) else 'worse'} price."
+    return out
+
+
+def _why_dear(pick: dict) -> dict:
+    """``price_why`` on a Likely pick whose price asks for more than our chance: why it is the day's pick all the same.
+
+    30 December 2026: 24 of the 27 picks since 20 December cost more than our own number, and the card said "63% our
+    chance, this price implies 66%" under BET 1 unit with nothing between the two. The rule takes the likeliest bet in
+    its price range (`shadowbook.likely_pick`), and it stands: replayed on the graded Most Likely picks of 20 October to
+    28 December, 241 league-days, its pick won 68.0% where the prices needed 61.5%, and 70.9% against 62.7% on the 79
+    days it cost more than our number; the likeliest pick that did not won 66.0% against 60.0%. So the card says which
+    kind of pick it is. Whole points, as the card prints them, at the price it shows."""
+    from .likelyboard import price_needs
+    out = {k: v for k, v in pick.items() if k != "price_why"}
+    needs, ours = price_needs(out.get("odds")), out.get("model_prob")
+    if out.get("source") != LIKELY_SOURCE or needs is None or ours is None:
+        return out
+    needs, ours = int(100 * needs + .5), int(100 * float(ours) + .5)
+    if needs > ours:
+        said = f"{int(out['odds']):+d}".replace("-", "\u2212")
+        out["price_why"] = (f"Picked because it is likely to hit, not because it is cheap: at {said} it has to hit {needs} "
+                            f"times in 100 to break even, and we say {ours}.")
     return out
 
 
@@ -1514,7 +1536,7 @@ def build_likely(result: dict, sport: str, date: str, now=None) -> dict:
             card["source"] = LIKELY_SOURCE
             from .likelyboard import TIER_LABEL
             card["tier_label"] = row.get("tier_label") or TIER_LABEL.get(row.get("tier"), "")
-            out["pick"] = card
+            out["pick"] = _why_dear(card)
         else:
             out["pick"] = None
             out["note"] = "No pick today: " + (why or "nothing on the one board in the band")
