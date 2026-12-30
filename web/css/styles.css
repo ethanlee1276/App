@@ -5531,6 +5531,9 @@ body.has-rail .shell {
      never a control. */
   .topbar { gap: 12px; }
   .brand-home { flex: 0 1 auto; min-width: 0; }
+  /* …the wordmark too, in type a size smaller: it does not wrap, so on an iPad held upright (761 to 810 px) it ran
+     under the Ask button, and to 900 px for somebody signed out (30 December 2026). */
+  .brand-words h1 { font-size: var(--fs-md); letter-spacing: .06em; }
   .slate-meta { flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
   .meta-ico, .theme-toggle { flex-shrink: 0; }
   #data-source, #slate-date { display: none; }
@@ -9035,8 +9038,8 @@ a.ask-chip.web:hover { color: var(--text); border-color: transparent; }
    and the account button's "Sign in". At 1280 px the bar ran 79 px past the screen on the game page and the Record,
    "Sign in" cut in half and the theme switch past the edge, out of reach; 29 px at 1440. The search box had already
    given way as far as it goes, so Ask goes to its mark alone while "Get picks" is showing: about 84 px back, and a
-   member's bar is as it was. */
-@media (min-width: 1280px) and (max-width: 1599px) {
+   member's bar is as it was. A tablet held upright too (30 December 2026). */
+@media (min-width: 1280px) and (max-width: 1599px), (min-width: 761px) and (max-width: 900px) {
   .slate-meta:has(#nav-up:not([hidden])) .tb-ask > span { display: none; }
   .slate-meta:has(#nav-up:not([hidden])) .tb-ask { padding: 0 9px; }
 }

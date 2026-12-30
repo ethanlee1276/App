@@ -104,10 +104,11 @@ THUMB = ("button#menu-toggle", "a#brand-home")
 
 def test_the_signed_out_desktop_bar_gives_way_and_the_page_holds_a_screen():
     # Signed out at 1280 px the bar ran 79 px past the screen ("Sign in" cut, the theme switch off the edge): Ask goes
-    # to its mark alone while "Get picks" shows, 1280 to 1599 px. And the page's floor holds at every width, not only
+    # to its mark alone while "Get picks" shows, 1280 to 1599 px (and on a tablet held upright, 761 to 900: the
+    # name ran under it, tests/test_the_name_never_runs_under_a_button.py). And the page's floor holds at every width, not only
     # on phones (a layout shift of 0.13 to 0.42 at 768 px and up as the footer was pushed down).
     css = (ROOT / "web" / "css" / "styles.css").read_text(encoding="utf-8")
-    i = css.index("@media (min-width: 1280px) and (max-width: 1599px) {\n  .slate-meta:has(#nav-up:not([hidden])) .tb-ask > span")
+    i = css.index("@media (min-width: 1280px) and (max-width: 1599px), (min-width: 761px) and (max-width: 900px) {\n  .slate-meta:has(#nav-up:not([hidden])) .tb-ask > span")
     assert ".slate-meta:has(#nav-up:not([hidden])) .tb-ask { padding: 0 9px; }" in css[i:i + 300]
     assert "\nmain { min-height: calc(100svh - var(--topbar-h)); }" in css
     assert "@media (max-width: 760px) { main { min-height" not in css
