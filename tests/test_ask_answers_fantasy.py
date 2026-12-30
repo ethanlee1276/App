@@ -154,12 +154,12 @@ def test_this_week_s_file_answers_first_and_says_so():
                  matchup_card={"rank": 2, "of": 32, "text": "DET allow 190 receiving yards to WRs a game"}),
             _row("Chris Olave", "receptions", 7.0)]
     doc = {"week": 8, "players": FW.project_players(rows, {("NO", "Chris Olave"): {"prob": 0.40}}),
-           "byes": ["BUF"], "listed": {}, "teams": {"NO": {"date": soon}}, "measured": FW.MEASURED}
+           "byes": ["BUF"], "over": ["NYG"], "listed": {}, "teams": {"NO": {"date": soon}}, "measured": FW.MEASURED}
     d = Path(tempfile.mkdtemp())
     (d / FW.FILE).write_text(_json.dumps(doc))
     was, AB.PAID_DIR = AB.PAID_DIR, str(d)
     try:
-        got = AB.fantasy_points(BOARDS, ["Chris Olave", "Josh Allen", "Juwan Johnson"])
+        got = AB.fantasy_points(BOARDS, ["Chris Olave", "Josh Allen", "Juwan Johnson", "Malachi Fields"])
         stale = dict(doc, teams={"NO": {"date": "2020-01-01"}})
         (d / FW.FILE).write_text(_json.dumps(stale))
         old = AB.fantasy_points(BOARDS, ["Chris Olave"])
@@ -178,6 +178,8 @@ def test_this_week_s_file_answers_first_and_says_so():
     assert olave["season"]["games"] == 4, "his season rides along"
     allen = by["Josh Allen"]
     assert allen["projected_points"] == 0.0 and allen["note"] == "BUF are on a bye this week"
+    out = by["Malachi Fields"]
+    assert out["projected_points"] == 0.0 and out["note"] == "the season is over for NYG", "out of the playoffs, not on a bye"
     assert by["Juwan Johnson"]["parts"]["rec_yds"]["from"] == "season average", "not on the week: the old path"
     assert "this week's file" in got["how"] and got["measured"].startswith("walked forward on 2023-2025")
     assert old["players"][0]["parts"]["rec_yds"]["from"] == "this week", "a finished week is not read"

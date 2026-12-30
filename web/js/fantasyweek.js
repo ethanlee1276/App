@@ -42,6 +42,13 @@
     return days[days.length - 1] >= slateDay();
   }
 
+  /* THE PLAYOFFS GO BY THEIR ROUNDS (30 December 2026): their weeks are 19 to 22 in the file, and "Week 19 in fantasy
+     points" is no week a reader has heard of. */
+  const LAST_WEEK = 18;
+  const ROUND = { 19: "Wild Card round", 20: "Divisional round", 21: "Conference championship", 22: "Super Bowl" };
+  const weekWord = (n) => ROUND[Number(n)] || `Week ${n == null ? "" : n}`;
+  const theWeek = (n) => (Number(n) > LAST_WEEK ? "The " : "") + weekWord(n);
+
   /* "vs Steelers" / "at Steelers": from a board row's game, or a card's
      own `home` flag. */
   function vs(r) {
@@ -391,8 +398,9 @@
     }
     if (!current(w)) {
       return `<div class="empty-slate"><div class="es-icon">${icon("trophy", 30)}</div>
-        <div class="es-title">Week ${escapeHtml(String(w.week || ""))}’s games are over</div>
-        <div class="es-sub">Next week’s projections build with the next NFL board.</div></div>`;
+        <div class="es-title">${Number(w.week) > LAST_WEEK ? `${escapeHtml(theWeek(w.week))} is over`
+          : `Week ${escapeHtml(String(w.week || ""))}’s games are over`}</div>
+        <div class="es-sub">The next ${Number(w.week) >= LAST_WEEK ? "round" : "week"}’s projections build with the next NFL board.</div></div>`;
     }
     const all = w.players || [];
     const tabs = ["ALL", "QB", "RB", "WR", "TE", "K", "DEF"]
@@ -405,9 +413,10 @@
     // The byes are on the room's own first line (fantasy.js ffStripHTML);
     // how the numbers are built folds under the list, where a reader who
     // wants it looks, rather than standing between the reader and them.
-    return `${restHTML(w)}
+    return `${Number(w.week) > LAST_WEEK ? `<div class="ls-note ff-phase">Most fantasy leagues have finished. This is for a
+      playoff contest: only players whose team is still playing are here.</div>` : ""}${restHTML(w)}
       <div class="ffw-top">${bestHTML(w)}<div class="ffw-side">${compareHTML(w)}${doubtHTML(w)}</div></div>
-      <div class="section-title">Week ${escapeHtml(String(w.week || ""))} in fantasy points
+      <div class="section-title">${escapeHtml(weekWord(w.week))} in fantasy points
         <span class="sub">— every player on the NFL board, PPR, at the chance each plays</span></div>
       ${builtLine(w)}
       ${w.locked && w.locked["players[].fields"] ? `<p class="rank-help">${icon("lock", 12)} Members also see each
@@ -512,6 +521,7 @@
     const row = (w.players || []).find((r) => ffNorm(r.player) === k);
     if (row) return row;
     if (team && (w.byes || []).includes(team)) return { bye: true, team };
+    if (team && (w.over || []).includes(team)) return { over: true, team };
     return null;
   }
 
@@ -520,6 +530,7 @@
       return `<p class="ffd-note">On a bye this week — worth nothing to a lineup until
         ${escapeHtml(nflName(r.team) || "the team")} play again.</p>`;
     }
+    if (r.over) return `<p class="ffd-note">The season is over for ${escapeHtml(nflName(r.team) || "the team")}.</p>`;
     const stat = (k, v) => v == null || v === "" ? ""
       : `<span class="ffd-stat"><span class="k">${k}</span><b>${v}</b></span>`;
     const why = reasons(r, 3);
@@ -1262,6 +1273,6 @@
       average.</p>`;
   }
 
-  window.QBWeek = { room, bind, rowFor, dossier, pickups, basis, seat, current, h2hNote, callNote, todo, todoBind,
+  window.QBWeek = { room, weekWord, bind, rowFor, dossier, pickups, basis, seat, current, h2hNote, callNote, todo, todoBind,
                     season, live: liveHTML, field: lineupField, daily, dailyBind, dailyName, pos: posBadge };
 })();

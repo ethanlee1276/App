@@ -633,8 +633,7 @@ def from_board(result: dict, tds: dict | None = None, *, ideas: dict | None = No
     # In the league's own spellings (divisions.canonical): the Rams are
     # "LA" here and "LAR" on Sleeper, and a bye list that disagreed with
     # the board about one club would sit that whole team down.
-    playing = {canonical("nfl", t) for t in teams}
-    byes = sorted(t for t in _NFL if playing and t not in playing)
+    byes, over = off({canonical("nfl", t) for t in teams}, week, _NFL, _raced(season))
     import datetime as _dt
     return {
         "season": season, "week": week,
@@ -645,12 +644,40 @@ def from_board(result: dict, tds: dict | None = None, *, ideas: dict | None = No
         "players": players,
         "teams": teams,
         "byes": byes,
+        "over": over,
         "listed": listed,
         "rest": resting((result or {}).get("last_game"), players),
         "measured": measured(),
         "measured_live": _measured_live(season),
         "scoring": "PPR, with each component kept so a league's own rules apply",
     }
+
+
+def off(playing: set, week, clubs, race: dict | None = None) -> tuple:
+    """(the clubs off this week with games still to come, the clubs whose season is over), from the clubs that play.
+
+    Every club without a game was "on a bye", the playoffs included: twenty of them in the Wild Card round (30 December
+    2026, on a made-up January). There the two top seeds are off, which `race` (the playoff page's `settled`,
+    stakes.raced) names, and the rest are done; from the round after it nobody is off. Without the page neither is
+    said."""
+    from .restwatch import LAST_WEEK
+    idle = sorted(t for t in clubs if playing and t not in playing)
+    try:
+        n = int(week)
+    except (TypeError, ValueError):
+        n = 0
+    if n <= LAST_WEEK:
+        return idle, []
+    if n > LAST_WEEK + 1:
+        return [], idle
+    top = [t for t in idle if (race or {}).get(t, {}).get("top")]
+    return top, [t for t in idle if t not in top] if top else []
+
+
+def _raced(season) -> dict:
+    """Who is in, who is out and who has the week off, off the playoff page; {} when it cannot be read."""
+    from .stakes import raced
+    return raced(season)
 
 
 def resting(last_game: dict | None, players: list) -> list:
@@ -1082,6 +1109,7 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
     idx = index(doc) if has_week else {}
     defs = _defenses(doc) if has_week else {}
     byes = {canonical("nfl", t) for t in (doc or {}).get("byes") or []} if has_week else set()
+    over = {canonical("nfl", t) for t in (doc or {}).get("over") or []} if has_week else set()
     listed = {_norm(k): v for k, v in ((doc or {}).get("listed") or {}).items()} if has_week else {}
     names = list(roster_names) if roster_names is not None else list(out)
     for name in names:
@@ -1110,6 +1138,8 @@ def with_week(means: dict, doc: dict, roster_names=None, teams: dict | None = No
         status = (listed.get(k) or {}).get("status", "")
         if team and team in byes:
             out[name] = _zeroed(base, {"bye": True, "expected": 0.0})
+        elif team and team in over:
+            out[name] = _zeroed(base, {"status": "season over", "expected": 0.0, "play": 0.0})
         elif is_out(status):
             out[name] = _zeroed(base, {"status": out_label(status), "expected": 0.0, "play": 0.0})
         elif base:

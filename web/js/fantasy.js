@@ -276,8 +276,8 @@ async function renderFantasy() {
         <div><div class="gs-match">${teamMark(s.away, 22, nflMap(), "nfl")}<b>${escapeHtml(s.away)}</b>
             <span class="gs-at">@</span>
             ${teamMark(s.home, 22, nflMap(), "nfl")}<b>${escapeHtml(s.home)}</b></div>
-          <div class="subtitle">Week ${parseInt(s.week, 10) || escapeHtml(s.week)} · total ${s.total} ·
-            ${escapeHtml(s.favorite)} −${Math.abs(s.spread)} · ${escapeHtml(gsSure(s.confidence))}</div></div>
+          <div class="subtitle">${escapeHtml(ffWeekWord(parseInt(s.week, 10) || s.week))} · total ${s.total} ·
+            ${Number(s.spread) ? `${escapeHtml(s.favorite)} −${Math.abs(s.spread)}` : "no favorite"} · ${escapeHtml(gsSure(s.confidence))}</div></div>
         <span class="chip">${escapeHtml(s.archetype)}</span>
       </div>
       ${[s.home, s.away].filter((t) => coachChanged[t]).map((t) =>
@@ -523,13 +523,15 @@ function ffLinked() {
    the room on the season's year and counts of usage rows, trade flags and
    game scripts: numbers nobody acts on. The fantasy apps open on the week
    (which one, how many games, who is off) and so does this. */
+// A week by its number, a playoff week by its round (QBWeek.weekWord).
+const ffWeekWord = (n) => (typeof QBWeek !== "undefined" && QBWeek.weekWord ? QBWeek.weekWord(n) : `Week ${n == null ? "" : n}`);
 function ffStripHTML(d) {
   const w = _ffWeek && (_ffWeek.players || []).length
     && (typeof QBWeek === "undefined" || QBWeek.current(_ffWeek)) ? _ffWeek : null;
   const games = w ? Math.floor(Object.keys(w.teams || {}).length / 2) : 0;
   const byes = (w && w.byes) || [];
   return `<div class="ff-strip">
-    <span class="ff-strip-wk">${w ? `Week ${escapeHtml(String(w.week || ""))}` : `${escapeHtml(String(d.season || ""))} season`}</span>
+    <span class="ff-strip-wk">${w ? escapeHtml(ffWeekWord(w.week)) : `${escapeHtml(String(d.season || ""))} season`}</span>
     ${games ? `<span class="ff-strip-k">${games} game${games === 1 ? "" : "s"}</span>` : ""}
     ${byes.length ? `<span class="ff-strip-k">On a bye: ${byes.map(nflName).map(escapeHtml).join(", ")}</span>` : ""}
   </div>`;
@@ -716,13 +718,13 @@ function ffPhaseHTML(d, room) {
     trade: {
       late: "Most leagues have stopped trading for the season. These lists still say who has scored more or less than his chances were worth.",
       last: "Most leagues have finished. These lists still say who has scored more or less than his chances were worth.",
-      over: "The season is over, so there is nobody to trade for. These lists say who scored more or less than his chances were worth this season, which helps if your league keeps players for the next one.",
+      over: "The fantasy season is over, so there is nobody to trade for. These lists say who scored more or less than his chances were worth this season, which helps if your league keeps players for the next one.",
     },
     waivers: {
       last: "Most leagues finished in Week 17. This is for a league that plays Week 18, when teams with nothing left to play for often rest their best players.",
-      over: "The season is over, so there is nobody to pick up. These lists are the last weeks\u2019 and start again in September.",
+      over: "The fantasy season is over, so there is nobody to pick up. These lists are the last weeks\u2019 and start again in September.",
     },
-    usage: { over: "The season is over. These are its last shares of the work, and they start again in September." },
+    usage: { over: "The fantasy season is over. These are the last shares of the work, and they start again in September." },
   }[room] || {};
   const line = said[ffPhase(d)];
   return line ? `<div class="ls-note ff-phase">${line}</div>` : "";
@@ -743,6 +745,12 @@ function ffThroughHTML(d) {
   /* The week half the clubs have played, and the next week's games already
      in, Thursday's from Friday on (2026-12-16). */
   const ahead = Number((d || {}).usage_games_ahead) || 0;
+  /* The playoffs' own games are every week from 19 on, not "7 Week 19 games" (there are six), and nobody left off
+     these lists "plays again" before September. */
+  if (wk >= 18) {
+    return `<div class="ls-note">Games through Week 18${ahead ? " and the playoffs" : ""}. A player who missed his
+      team’s last game is left off these lists.</div>`;
+  }
   const more = ahead ? `, and ${ahead === 1 ? "one" : escapeHtml(String(ahead))} Week ${
     escapeHtml(String(Number(wk) + 1))} game${ahead === 1 ? "" : "s"}` : "";
   return `<div class="ls-note">Games through Week ${escapeHtml(String(wk))}${more}. A player who missed
@@ -991,7 +999,7 @@ function ffRankDisagreements(rows, limit) {
    "Rankings" in Week 17 with nothing to say so, twelve men who were out or on injured reserve among its first 150. */
 function ffRanksForHTML(d) {
   return `<div class="ls-note">${ffPhase(d) === "over"
-    ? "The season is over. This is a draft order, from how it went; next season\u2019s comes in August."
+    ? "The fantasy season is over. This is a draft order, from how it went; next season\u2019s comes in August."
     : "This is a draft order: what a player is worth over a whole season. For who to start now, open <b>This week</b>."}</div>`;
 }
 // Ruled out, in the league's own short words, off this week's injury report (fantasy_week.json `listed`).
