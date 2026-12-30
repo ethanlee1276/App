@@ -12946,7 +12946,7 @@ function renderLongShots() {
   // full.
   note.innerHTML = `<div class="ls-note">Top ${picks.length} ${pluralWord(picks.length, "pick")}, ranked by
     <b>edge</b>, never by payout — the same ${picks.length === 1 ? "one" : picks.length}
-    featured on the Recommended page.${!watch.length ? "" : mlb
+    on the Dashboard.${!watch.length ? "" : mlb
     ? ` Topped up to three with the
     model’s most likely home run${watch.length > 1 ? "s" : ""},
     shown for context and not journaled as bets.`
@@ -17017,7 +17017,7 @@ function renderEdgeBoard() {
       <p>${noMarketExplainer()}</p>
       <p style="opacity:.7">The Edge Board lists every bet whose real price
       beats the model’s probability — including small edges and long odds that
-      don’t clear the Recommended bar. Expected value is honest math, not a
+      don’t clear the bar for a pick. Expected value is honest math, not a
       guarantee: a +5% EV bet still loses often; the edge shows up over
       hundreds of bets.</p>${boardEmptyFacts()}${boardEmptyDoors("edge")}</div>`;
     bindEmptyDoors(host);

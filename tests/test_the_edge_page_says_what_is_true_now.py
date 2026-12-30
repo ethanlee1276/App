@@ -10,7 +10,8 @@
 
 The bars and the weights are read from the engine here, so a change there that forgets the page fails.
 A fifth, the same day: a sharp pick that came without its reason was called "backtested +13.5%", a baseball replay's.
-CONTROL: the page before fails all five; so do a note that always says none, one that counts touchdowns, a record taken
+A sixth: two sentences sent a reader to "the Recommended page", which the menu calls Dashboard.
+CONTROL: the page before fails all six; so do a note that always says none, one that counts touchdowns, a record taken
 from another league, and either bar typed wrong."""
 import json
 import re
@@ -100,6 +101,17 @@ const sig = { sharpBets: [{ headline: "A", matchup: "B" }, { headline: "C", matc
 process.stdout.write(JSON.stringify(picks.map((p) => p.why)));""")
     assert got[1] == "Sharp anchor: -120 there", "the pick's own numbers when it carries them"
     assert "sharpest book" in got[0] and not re.search(r"[\d%]", got[0]), got[0]
+
+
+def test_no_page_calls_home_by_its_old_name():
+    """The Dashboard was "the Recommended page" and its bar "the Recommended bar"; the menu has said Dashboard for months,
+    so a reader sent to either looked for a page that is not there."""
+    menu = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    label = re.search(r'data-view="recommended"[^>]*>(.*?)</button>', menu, re.S).group(1)
+    assert "Dashboard" in label, "the page was renamed: the two sentences in app.js name it too"
+    said = re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", APP, flags=re.S | re.M)
+    assert "Recommended page" not in said and "Recommended bar" not in said
+    assert "on the Dashboard.${!watch.length" in APP and "don’t clear the bar for a pick" in APP
 
 
 if __name__ == "__main__":
