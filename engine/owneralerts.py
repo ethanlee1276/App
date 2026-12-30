@@ -15,6 +15,10 @@ puts the same list at its top under "Needs you":
   update    the last automatic update failed (deploy/autoupdate)
   odds      fewer than ODDS_LEFT odds credits with two or more days of the
             month to go: the boards price less until the first
+  odds-feed  the odds feed has failed every ask for ownerdesk.ODDS_DOWN_H
+            hours (ownerdesk.feeds)
+  feed-nfl  one of the NFL's own tables has not loaded for
+            ownerdesk.TABLE_LATE_H hours: the board goes on from the last copy
   crashes   CRASHES_24H or more script errors on readers' screens in a day
   server    SERVER_ERRORS_24H or more errors inside the site in a day, from its
             own record (engine/bugscan.record_server)
@@ -165,6 +169,18 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
     if low:
         out.append({"key": "odds", "title": f"{int(o['remaining']):,} odds credits left",
                     "body": f"With {int(o['days_left'])} days of the month to go, the boards price less until the 1st."})
+    fd = h.get("feeds") if isinstance(h.get("feeds"), dict) else {}
+    if fd.get("odds"):
+        out.append({"key": "odds-feed",
+                    "title": f"The odds feed has failed for {_hours(float(fd['odds']['hours']) * 3600)} hours",
+                    "body": "The boards show the last prices with their age, and stop picking on a price after six hours. "
+                            f"It says: {fd['odds'].get('why') or 'nothing'}"})
+    if fd.get("tables"):
+        late = sorted(fd["tables"].items(), key=lambda kv: -kv[1])
+        out.append({"key": "feed-nfl", "title": f"The NFL's {late[0][0]} last loaded {int(late[0][1] // 24)} days ago",
+                    "body": ("Late: " + ", ".join(f"{what} ({_hours(x * 3600)} hours)" for what, x in late)
+                             + ". The feed is down, or its file changed and we cannot read it. The board goes on from the "
+                               "last good copy, without the newest games. The NFL build's log says why.")})
     # The backups (engine/ownerdesk.backups): the nightly copies of the two
     # databases that cannot be rebuilt, the offsite leg, the weekly zip.
     # A weekly zip went missing for four weeks in October with nothing to

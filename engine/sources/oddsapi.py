@@ -33,7 +33,7 @@ from ..secrets import load_local_secrets
 # Safe at module load in this direction only: `bookvig` reaches back for
 # `BOOK_TITLES` from INSIDE its functions, deliberately, so the cycle
 # never closes while either module is still being defined.
-from .. import bookvig
+from .. import bookvig, wholefile
 from ..models import (
     SportsbookLine, PASS_YDS, PASS_TD, PASS_ATT, PASS_INT, PASS_CMP, RUSH_ATT, RUSH_YDS, REC_YDS, RECEPTIONS,
     PASS_RUSH_YDS, RUSH_REC_YDS, KICK_PTS, FG_MADE, TACKLES_AST,
@@ -1147,9 +1147,28 @@ def _keep(path, body: str) -> bool:
         return False
 
 
+#: Written while the paid feed fails us, gone with its next answer: {"since", "at", "asks", "why"}. The owner hears of it
+#: through engine/ownerdesk.feeds (30 December 2026: nothing on the box said that the feed had stopped).
+DOWN_FILE = "paid_feed_down.json"            # not "odds_...": those files are read as prices
+
+
+def _feed_failed(why: str) -> None:
+    """Note an ask the feed itself failed: since when, the newest one, how many running, and why, without the key."""
+    now, p = time.time(), CACHE_DIR / DOWN_FILE
+    was = _read_cached_json(p) if p.exists() else None
+    was = was if isinstance(was, dict) and isinstance(was.get("since"), (int, float)) else {}
+    note = {"since": was.get("since", now), "at": now, "asks": int(was.get("asks") or 0) + 1,
+            "why": re.sub(r"apiKey=[^&\s]+", "apiKey=…", why)[:200]}
+    try:
+        wholefile.put(p, json.dumps(note))
+    except OSError as exc:
+        print(f"  ⚠️  the odds feed's trouble could not be noted ({exc})")
+
+
 def _last_copy(path, url: str, why: str) -> tuple | None:
     """The last good copy as the answer to an ask that failed, marked `Quota.stale` and said in the build's log; None
     when there is none to stand in."""
+    _feed_failed(why)
     data = _read_cached_json(path) if path.exists() else None
     if data is None or _not_prices(data, url):
         return None
@@ -1251,6 +1270,8 @@ def _request(url: str, cache_name: str, ttl: int = 300,
         # sidecar and the paid cache keeps the body without them.
         from .. import betlinks
         body = betlinks.bank(body, cache_name, cache_dir=CACHE_DIR)
+    if (CACHE_DIR / DOWN_FILE).exists():
+        (CACHE_DIR / DOWN_FILE).unlink(missing_ok=True)      # it answers again
     if _keep(path, body):
         _name_pull(cache_name)
     # Record what the API says is left so the budgeter schedules against the
