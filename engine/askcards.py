@@ -59,7 +59,14 @@ def step_label(name: str, args) -> str:
     if name == "line_shop":
         return f"Comparing every book’s price for {q}" if q else "Comparing book prices"
     if name == "our_picks":
-        return "Reading our picks for tonight"
+        return {"report_picks": "Reading every game report’s picks", "parlays": "Ranking tonight’s parlays",
+                "sgpx": "Reading our SGPX parlays"}.get(_s(a.get("kind")), "Reading our picks for tonight")
+    if name == "game_report":
+        return f"Reading the {team} game report" if team else "Reading a game report"
+    if name == "report_record":
+        return "Reading how our reports have done"
+    if name == "playoff_race":
+        return f"Reading the {sport} playoff race" if sport else "Reading the playoff race"
     if name == "our_picks_live":
         return "Checking our bets in play"
     if name == "our_record":

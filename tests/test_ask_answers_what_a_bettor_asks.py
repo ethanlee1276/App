@@ -195,11 +195,13 @@ def test_our_picks_by_kind_on_one_board_or_all():
     assert _run("our_picks", kind="long_shots")["rows"][0]["player"] == "Sam LaPorta"
     assert _run("our_picks", kind="game_lines")["rows"][0]["pick_label"] == "Lions -6.5"
     tickets = _run("our_picks", kind="parlays")["rows"]
-    assert tickets[0] == {"league": "nfl", "pool": "three-leg", "model_chance": 0.29, "staked": False,
-                          "game": "DET @ NYJ", "fair_price": "+245", "take_it_at": "+280",
+    assert tickets[0] == {"league": "nfl", "pool": "three-leg parlay", "model_chance": 0.29, "game_started": True,
+                          "game": "DET @ NYJ", "take_it_at": "+280",
                           "legs": ["Jahmyr Gibbs OVER 80.5 Rushing Yards (-112)",
                                    "Amon-Ra St. Brown OVER 4.5 Receptions (-190)"]}, tickets[0]
-    assert [t["pool"] for t in tickets] == ["three-leg", "two-leg touchdown parlay"], "likeliest first, the old two-leg block unread"
+    # Said once for them all, not on each (30 December 2026).
+    assert "staked at nothing" in _run("our_picks", kind="parlays")["note"]
+    assert [t["pool"] for t in tickets] == ["three-leg parlay", "two-leg touchdown parlay"], "likeliest first, the old two-leg block unread"
     assert _run("our_picks", kind="pick_of_the_day")["rows"][0]["player"] == "Jahmyr Gibbs"
     ufc = _run("our_picks", kind="best_bets", sport="ufc")
     assert ufc["rows"][0]["pick"] == "Alex Pereira" and ufc["rows"][0]["odds"] == 110

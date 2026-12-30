@@ -212,8 +212,11 @@ LEDGER_DB = None
 #: Lookups whose answer is stale in minutes: an answer that used one is never remembered.
 NO_CACHE_TOOLS = {"live_scores", "market_moves", "news", "our_picks_live", "prediction_markets", "web_search"}
 SLATE_GAMES = 16
-PICK_KINDS = ("best_bets", "most_likely", "long_shots", "game_lines", "parlays", "pick_of_the_day",
+PICK_KINDS = ("report_picks", "parlays", "sgpx", "most_likely", "best_bets", "long_shots", "game_lines", "pick_of_the_day",
               "top_pick_today")
+#: A slot's SGPX parlays (engine/sgpx) in the Record page's words (js/record.js GP_KIND), and what "day" adds.
+SGPX_KINDS = (("props2", "SGPX two-leg parlay"), ("props", "SGPX three-leg parlay"),
+              ("tds2", "SGPX two-leg {score} parlay"), ("tds", "SGPX three-leg {score} parlay"))
 RECORD_WINDOWS = {"today": 0, "yesterday": 1, "last_7_days": 7, "last_30_days": 30, "season": None}
 #: The ways Ask may cut the record (engine/ledger.RECORD_SPLITS, held equal by
 #: tests/test_ask_cuts_the_record_by_rest_side_price_and_book.py): fixed buckets, never a query of its own.
@@ -625,16 +628,19 @@ TOOLS = [
           {"odds": {"type": "array", "items": {"type": "string"}, "description": "American odds, like -110 or +150."},
            "stake": {"type": "number", "description": "Optional: the stake (default 100)."}}, "odds"),
     _tool("our_picks",
-          "Our model's picks tonight, by kind: best_bets (staked edges), most_likely (likeliest to hit), "
+          "Our picks tonight, by kind: report_picks (the game reports' own picks, what the site runs on: the best answer to "
+          "what do you like tonight), sgpx (our SGPX parlays: the reports' strongest picks from different games in one "
+          "parlay), best_bets (staked edges), most_likely (likeliest to hit), "
           "long_shots, game_lines (spreads, totals, moneylines), parlays (each game's three three-leg and three two-leg "
           "player-prop parlays from its report, and in football and hockey its touchdown or goal-scorer parlays, "
           "likeliest first; each player-prop ticket says its class (safe: every leg 64%+ and 40%+ together; "
           "balanced: every leg 60%+ and 36%+ together; pop: 25%+ together; long: under that) and the one book "
           "that has every leg; one marked playable false is a ticket its own card "
-          "says to pass on, one marked cannot_be_placed_now has a leg whose number no book lists any more, "
-          "and game_started true is a game already under way), pick_of_the_day (each "
+          "says to pass on unless a book pays take_it_at, "
+          "one marked cannot_be_placed_now has a leg whose number no book lists any more), pick_of_the_day (each "
           "league's) or top_pick_today (the one best pick across every league, with the ones it beat) — on "
-          "one league's board or all of them, best first.",
+          "one league's board or all of them, best first. game_started true is a game already under way: say so, it can't "
+          "be bet as written. One game's picks and parlays: game_report.",
           {"kind": {"type": "string", "enum": list(PICK_KINDS)}, "sport": _ANY_SPORT,
            "limit": {"type": "integer"}}, "kind"),
     _tool("our_picks_live",
@@ -1563,9 +1569,25 @@ def _our_bets(board: dict) -> list[dict]:
             if isinstance(r, dict) and r.get("recommended")]
 
 
-def board_summary(board: dict, boards: dict | None = None) -> dict:
-    """Tonight in brief: our bets, the likeliest rows, the games — and how
-    much every other league has on tonight, so the model knows to look."""
+def _report_pick_rows(b: dict, sport: str, data_dir) -> list:
+    """``[(started?, minus its chance), row]`` for every pick of a league's game reports, likeliest first and a game already
+    under way last: what the site runs on (engine/reportbets). A read is not a bet, so it is left out."""
+    on, rows = _under_way(sport, data_dir), []
+    for r in b.get("report_bets") or []:
+        if isinstance(r, dict) and not r.get("read_only"):
+            row = {"league": sport, "game": f"{r.get('away')} @ {r.get('home')}",
+                   **{k: v for k, v in compact(r).items() if k not in ("game_date", "matchup", "market", "opponent")}}
+            begun = (str(r.get("away") or ""), str(r.get("home") or "")) in on
+            if begun:
+                row["game_started"] = True
+            rows.append(((begun, -float(r.get("model_prob") or 0)), row))
+    return sorted(rows, key=lambda x: x[0])
+
+
+def board_summary(board: dict, boards: dict | None = None, data_dir=None) -> dict:
+    """Tonight in brief: the game reports' picks (what the site runs on, 30 December 2026: until then the brief knew only
+    the staked edges and the likeliest rows), our bets, the likeliest rows, the games, and how much every other league has
+    on tonight, so the model knows to look."""
     b = board or {}
     recs = _our_bets(b)
     likely = [r for r in b.get("most_likely") or [] if isinstance(r, dict)]
@@ -1579,13 +1601,20 @@ def board_summary(board: dict, boards: dict | None = None) -> dict:
         "most_likely_total": len(likely),
         "games": [_game_label(g) for g in (b.get("games") or [])[:20] if isinstance(g, dict)],
     }
+    picks = _report_pick_rows(b, str(b.get("sport") or ""), data_dir)
+    if picks:
+        ahead = [{k: v for k, v in r.items() if k != "league"} for (begun, _), r in picks if not begun]
+        out["report_picks"] = ahead[:SUMMARY_EACH]
+        out["report_picks_total"] = {"posted": len(picks), "in_games_not_started": len(ahead)}
     qbs = _qb_changes(b)
     if qbs:
         out["starting_qb_out"] = qbs
     if boards and len(boards) > 1:
         out["every_league_tonight"] = {
             s: {"games": len([g for g in x.get("games") or [] if isinstance(g, dict)]),
-                "our_bets": len(_our_bets(x))} for s, x in sorted(boards.items())}
+                "our_bets": len(_our_bets(x)),
+                **({"report_picks": n} if (n := len(_report_pick_rows(x, s, None))) else {})}
+            for s, x in sorted(boards.items())}
     return out
 
 
@@ -2438,6 +2467,22 @@ def _game_ticket(t: dict, league: str, pool: str, g: dict) -> dict:
     return out
 
 
+def _under_way(sport: str, data_dir) -> set:
+    """``(away, home)`` of every game of the league that has started, by our own scoreboard."""
+    return {g["_key"] for g in _live_games(sport, data_dir)[0] if g.get("state") not in ("", "pre", "scheduled")}
+
+
+def _parlay_row(t: dict, league: str, pool: str, g: dict, on: bool) -> tuple:
+    """``(its place, its row)`` in a night's parlays, as the Parlays page ranks them (js/bestparlays.js bpAllRows): one that
+    can still be bet before one under way, one a single book has whole before the rest, then the likeliest."""
+    row = {"league": league, "game": _game_ticket(t, league, pool, g)["game"], **_report_ticket(t, league, pool, g)}
+    row.pop("safer_version", None)
+    if on or row.get("game_started"):
+        row["game_started"] = True
+    book = (t.get("one_book") or {}).get("book")
+    return (bool(row.get("game_started")), bool(row.get("cannot_be_placed_now")), not book, -float(t.get("joint") or 0)), row
+
+
 def our_picks(boards: dict, kind: str = "best_bets", sport: str = "", limit=None, data_dir=None,
               prefer: str = "") -> dict:
     """What our model has tonight, by kind, on one league's board or all of them."""
@@ -2468,40 +2513,74 @@ def our_picks(boards: dict, kind: str = "best_bets", sport: str = "", limit=None
     rows = []
     for s in _board_leagues(boards, sport, prefer):
         b = boards[s]
+        if kind == "report_picks":
+            # WHAT THE SITE RUNS ON (30 December 2026). Every report's own picks were on the board, and no look-up read
+            # them for a whole night: "what do you like tonight" was answered from the Edge board. A read is not a bet.
+            rows += _report_pick_rows(b, s, data_dir)
+            continue
+        if kind == "sgpx":
+            on = _under_way(s, data_dir)
+            score = "touchdown" if s in ("nfl", "cfb") else "goal-scorer"
+            for e in (b.get("sgpx") or {}).get("slots") or [] if isinstance(b.get("sgpx"), dict) else []:
+                if not isinstance(e, dict) or not e.get("posted_at"):
+                    continue                                  # built and not posted yet: not a parlay of ours
+                for key, pool in SGPX_KINDS:
+                    for t in e.get(key) or []:
+                        if not isinstance(t, dict) or len(t.get("legs") or []) < 2:
+                            continue
+                        games = [str(x) for x in t.get("games") or []]
+                        g = {"game": ", ".join(x.replace("@", " @ ") for x in games)}
+                        pool_ = pool.format(score=score).replace("SGPX", "SGPX day" if e.get("day") else "SGPX")
+                        rows.append(_parlay_row(t, s, pool_, g, any(tuple(x.split("@")) in on for x in games)))
+            continue
         if kind == "parlays":
             # EACH GAME'S PARLAYS (engine/gameparlays): the game reports' own
             # tickets, likeliest first. The Edge and Most Likely two-leg
             # tickets retired with the Parlays page (Ethan, 2026-11-16: "we
             # have replaced it with the game report picks and parlays").
+            on = _under_way(s, data_dir)
             gp = b.get("game_parlays") if isinstance(b.get("game_parlays"), dict) else {}
             for g in gp.get("games") or []:
                 if not isinstance(g, dict):
                     continue
-                for key, pool in (("twos", "two-leg"), ("threes", "three-leg"), ("scorers", "scorer pair")):
+                begun = (str(g.get("away") or ""), str(g.get("home") or "")) in on
+                for key, pool in TICKET_POOLS:
                     for t in g.get(key) or []:
                         if isinstance(t, dict):
-                            rows.append((-float(t.get("joint") or 0), _game_ticket(t, s, _pool_word(pool, t, s), g)))
+                            rows.append(_parlay_row(t, s, _pool_word(pool, t, s), g, begun))
             continue
         if kind == "pick_of_the_day":
             p = b.get("pick_of_the_day")
             if isinstance(p, dict) and p:
-                rows.append((0, {"league": s, **compact(p)}))
+                rows.append(((0,), {"league": s, **compact(p)}))
             continue
         src = {"best_bets": [r for r in b.get("recommendations") or [] if isinstance(r, dict) and r.get("recommended")],
                "most_likely": [r for r in b.get("most_likely") or [] if isinstance(r, dict)],
                "long_shots": [r for r in b.get("long_shots") or [] if isinstance(r, dict)],
                "game_lines": [r for r in b.get("game_bets") or [] if isinstance(r, dict)]}[kind]
+        under_way = _under_way(s, data_dir)
         for r in src:
             key = {"best_bets": r.get("edge"), "most_likely": r.get("model_prob") or r.get("hit_prob"),
                    "long_shots": r.get("edge"), "game_lines": r.get("win_prob") or r.get("edge")}[kind]
             lst = {"best_bets": "recommendations", "game_lines": "game_bets"}.get(kind, kind)
-            rows.append((-(float(key) if isinstance(key, (int, float)) else 0),
-                         {"league": s, **tagged(lst, r, compact(r))}))
+            row = {"league": s, **tagged(lst, r, compact(r))}
+            # A board takes a game's picks down at its next build after the start: until then the row says it has begun.
+            begun = (str(r.get("away") or ""), str(r.get("home") or "")) in under_way
+            if begun:
+                row["game_started"] = True
+            rows.append(((begun, -(float(key) if isinstance(key, (int, float)) else 0)), row))
     rows.sort(key=lambda x: x[0])
     if not rows:
-        return {"found": False, "note": f"no {kind.replace('_', ' ')} on tonight's boards"
-                + (f" for {_lg(sport)}" if sport and sport != "all" else "")}
-    return {"kind": kind, "count": len(rows), "rows": [r for _, r in rows[:_limit(limit)]]}
+        late = {"report_picks": "; each report posts its picks before its game, about 75 minutes in the NFL and 90 elsewhere",
+                "parlays": "; each report posts its parlays before its game, about 75 minutes in the NFL and 90 elsewhere",
+                "sgpx": "; they post with the day's first games"}.get(kind, "")
+        said = "SGPX parlays" if kind == "sgpx" else kind.replace("_", " ")
+        return {"found": False, "note": f"no {said} on tonight's boards"
+                + (f" for {_lg(sport)}" if sport and sport != "all" else "") + late}
+    out = {"kind": kind, "count": len(rows), "rows": [r for _, r in rows[:_limit(limit)]]}
+    if kind in ("parlays", "sgpx"):
+        out["note"] = "tracked and graded on the Record at the price each says to take, staked at nothing"
+    return out
 
 
 def line_shop(boards: dict, query: str, sport: str = "", prefer: str = "") -> dict:
@@ -3035,10 +3114,14 @@ def _report_ticket(t: dict, league: str, pool: str, g: dict) -> dict:
     out = {k: v for k, v in _game_ticket(t, league, pool, g).items() if k not in ("league", "game", "staked", "fair_price")}
     if "what_each_kind_of_game_does_to_it" in out:
         out["by_kind_of_game"] = out.pop("what_each_kind_of_game_does_to_it")
-    # The card's longest sentence, "pay +192, short of the +204 this needs ... pass": both numbers, said once.
+    # The card's longest sentence, "pay +192, short of the +204 this needs ... pass": both numbers, said once. An SGPX
+    # card's names what a book pays at its best (engine/sgpx): that number, not the legs' own prices multiplied.
     if out.get("playable") is False and t.get("naive_words"):
-        out["pays_about"] = t["naive_words"]
-        said = [c for c in out.pop("its_card_says", []) if "own prices multiplied pay" not in c]
+        said = out.pop("its_card_says", [])
+        short = next((c for c in said if "short of the" in c and " this needs" in c), "")
+        best = re.search(r"At best a book pays about ([+-]\d+)", short)
+        out["pays_about"] = best.group(1) if best else t["naive_words"]
+        said = [c for c in said if c != short]
         if said:
             out["its_card_says"] = said
     safer = t.get("safer") if isinstance(t.get("safer"), dict) else None
@@ -4593,7 +4676,9 @@ def tool_source(name: str, args, result: dict) -> dict | None:
         label = "Tonight's slate" + (f", {' and '.join(x['sport'].upper() for x in result.get('slates') or [])}"
                                      if result.get("slates") else ", UFC card")
     elif name == "our_picks":
-        label = f"Our {str(result.get('kind', 'picks')).replace('_', ' ')} tonight"
+        kind = str(result.get("kind", "picks")).replace("_", " ")
+        label = {"report picks": "The game reports’ picks tonight", "sgpx": "Our SGPX parlays tonight"}.get(
+            kind, f"Our {kind} tonight")
     elif name == "line_shop":
         label = "Book prices and line moves"
     elif name == "prop_hit_rate":
@@ -4988,7 +5073,7 @@ def build_request(board: dict, question: str, history=None, pick: str = "",
     system = [
         {"type": "text", "text": SYSTEM + "\n" + SITE_GUIDE},
         {"type": "text", "text": "Tonight's board summary, for the league the reader has open:\n"
-         + json.dumps(board_summary(board, boards), sort_keys=True, separators=(",", ":")),
+         + json.dumps(board_summary(board, boards, data_dir), sort_keys=True, separators=(",", ":")),
          "cache_control": {"type": "ephemeral"}},
     ]
     messages = clean_history(history) + [{"role": "user", "content":

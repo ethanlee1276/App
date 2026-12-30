@@ -126,9 +126,10 @@ def test_ask_answers_parlays_from_each_games_report():
         {"game": "BOS @ NYK", "home": "NYK", "away": "BOS", "twos": [{"joint": 0.61, "legs": [leg], "playable": False}]},
         {"game": "LAL @ GSW", "home": "GSW", "away": "LAL", "kept": True, "twos": [{"joint": 0.58, "legs": [leg]}]}]
     rows = askbot.our_picks(boards, kind="parlays", sport="nba")["rows"]
-    assert [r["game"] for r in rows] == ["BOS @ NYK", "LAL @ GSW", "IND @ PHI"], "likeliest first"
+    assert [r["game"] for r in rows] == ["BOS @ NYK", "IND @ PHI", "LAL @ GSW"], \
+        "likeliest first, a game already under way last (the Parlays page's order, 30 December 2026)"
     assert rows[0]["playable"] is False and "game_started" not in rows[0]
-    assert rows[1]["game_started"] is True and "playable" not in rows[1]
+    assert rows[2]["game_started"] is True and "playable" not in rows[2]
     assert "playable false is a ticket its own card says to pass on" in " ".join(
         t["description"] for t in askbot.TOOLS if t["name"] == "our_picks")
 
