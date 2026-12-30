@@ -127,6 +127,18 @@ def test_each_day_says_what_its_parlays_should_have_landed():
     assert "2026-11-28" not in days
 
 
+def test_the_longest_shot_that_landed_had_every_leg_played():
+    """On 29 November a parlay of three at 3 in 100 landed on two, its third man out: that was no 3 in 100 shot."""
+    conn = _journal()
+    _parlay(conn, "won", [("Bo", 0.5, 0.3), ("Al", 0.5, 0.3), ("Sat out", 0.5, 0.35)], day="2026-12-02", chance=0.031)
+    conn.execute("UPDATE parlays SET legs_won=2, legs_void=1 WHERE modeled_joint=0.031")
+    night = {d["date"]: d for d in L.report_calendar(conn)["all"]["days"]}["2026-12-02"]["night"]
+    assert (night["n"], night["w"], night["said"]) == (4, 2, 1.01), "it counts with the others, landed and said"
+    assert night["long"] == 0.08, night
+    conn.execute("UPDATE parlays SET legs_won=3, legs_void=0 WHERE modeled_joint=0.031")
+    assert {d["date"]: d for d in L.report_calendar(conn)["all"]["days"]}["2026-12-02"]["night"]["long"] == 0.031
+
+
 def test_a_failure_costs_the_sentence_and_not_the_calendar():
     conn, whole = _journal(), L.report_calendar(_journal())
     old, said = N.sums, io.StringIO()
@@ -299,6 +311,21 @@ def test_an_opened_day_says_what_sank_it_and_what_carried_it():
     assert "tix.length > REC_DAY_OPEN_MAX ? recDaySankHTML(tix)" in body[:body.index("\n}\n")], "a day of a few shows them all anyway"
 
 
+def test_a_day_still_opens_where_the_drawings_of_a_settled_ticket_did_not_arrive():
+    """js/settled.js comes beside the Record's own file and never holds it back (app.js ROOM_WITH): a day opened after it was
+    lost on a bad connection shows its parlays plainly, as it did before, not "Loading" for good."""
+    tix = [dict(_ticket("lost", _leg("Marc", "lost"), _leg(f"P{i}", "won")), part="parlays", kind="game_two", pnl_units=-1) for i in range(9)]
+    given = (f"const tix = {json.dumps(tix)}, MINUS = '-', recLg = (x) => x, recCalU = String, tlUnits = String, gpKindWord = (k) => k,"
+             " recShowFirst = (l) => l.join(''), icon = () => '', escapeAttr = String, recCalBook = () => ({ tap: 'picks and parlays' });\n"
+             + _js("app", "escapeHtml", "toneOf") + _js("record", "REC_DAY_OPEN_MAX", "recCalDayBodyHTML", "recDayBets", "recBetSaid",
+                                                        "recDaySankHTML", "gpSettledTicketHTML"))
+    if not shutil.which("node"):
+        print("      (skipped: node is not installed here)")
+        return
+    got = _run(given + "console.log(JSON.stringify(recCalDayBodyHTML([], 'report', tix)));")
+    assert got.count('class="rl-row lost"') == 9 and "What sank it" not in got, got[:300]
+
+
 def test_the_page_and_the_record_make_the_same_sum():
     rng, tickets = random.Random(30), []
     for _ in range(60):
@@ -377,13 +404,19 @@ def test_a_visitors_parlays_page_holds_no_number_of_a_members():
 def test_ask_can_say_whether_last_night_was_a_normal_one():
     days = [{"date": "2026-12-27", "night": {"n": 90, "w": 26, "said": 28.4, "lo": 18, "hi": 39}},
             {"date": "2026-12-28", "night": {"n": 160, "w": 25, "said": 45.68, "lo": 29, "hi": 62}},
-            {"date": "2026-12-29", "night": {"n": 40, "w": 12, "open": 62}}]
+            # tonight, as the engine writes it: a number for the ones graded so far, and the rest still open
+            {"date": "2026-12-29", "night": {"n": 40, "w": 5, "said": 11.9, "lo": 7, "hi": 17, "open": 62}}]
     few = [{"date": "2026-12-28", "night": {"n": 11, "w": 1, "said": 3.2}}]
     record = {"overall": {"settled": 9}, "report_calendar": {"all": {"days": days}, "nfl": {"days": few}, "nba": {"days": days[:1]}}}
-    of = lambda sport="", rec=record: askbot.record_facts(rec, sport).get("last_night_of_parlays_all_graded")   # noqa: E731
+    of = lambda sport="", rec=record, day="2026-12-29": askbot.record_facts(rec, sport, day).get("last_night_of_parlays_all_graded")   # noqa: E731
     assert of() == {"date": "2026-12-28", "parlays": 160, "landed": 25, "our_chances_said_about": 46,
                     "a_normal_night_lands": "29 to 62", "it_was": "fewer than a normal night"}, "not the night still being played"
     assert of("nba")["it_was"] == "a normal night" and of("nfl") == {"date": "2026-12-28", "parlays": 11, "landed": 1, "our_chances_said_about": 3}
+    assert of(day="2026-12-30")["date"] == "2026-12-28", "the morning after, with 62 of it still open, it is not told either"
+    days[-1]["night"].pop("open")
+    assert of()["date"] == "2026-12-28", "an evening whose first games are all graded and whose late ones have not begun is not over"
+    assert of(day="2026-12-30") == {"date": "2026-12-29", "parlays": 40, "landed": 5, "our_chances_said_about": 12,
+                                    "a_normal_night_lands": "7 to 17", "it_was": "fewer than a normal night"}, "and when it is, it is"
     assert of("cbb") is None and of(rec={"overall": {"settled": 9}, "report_calendar": {"all": {"days": [{"date": "2026-12-28"}]}}}) is None
     said = askbot.SITE_GUIDE[askbot.SITE_GUIDE.index("- The Record page"):askbot.SITE_GUIDE.index("- Zeno:")]
     assert "whether the last night's parlays were a normal night" in said and "one night says nothing about the next" in said, said

@@ -1042,6 +1042,8 @@ function recBetSaid(b) {
   return `${b.team ? `${teamNameIn(b.sport, b.team)}, a player` : "A college player"} ${what}`;
 }
 function recDaySankHTML(tix) {
+  // Drawn with js/settled.js's pieces: where that file did not arrive the day opens without this part (gpSettledTicketHTML).
+  if (typeof settledFaceHTML !== "function") return "";
   const bets = recDayBets(tix), side = (word, list, st, how) => (list.length ? `<h4 class="rc-h4">${word}</h4>
     <ol class="st-legs">${list.slice(0, 3).map((b) => {
       const hide = st === "lost" && ["cfb", "cbb"].includes(b.sport);
@@ -4504,6 +4506,9 @@ async function renderRecord() {
   host.querySelectorAll("[data-rc-last]").forEach((b) => b.addEventListener("click", async () => {
     _subtab.record = "receipts"; _recCalBook = b.dataset.rcLast; _recCalDay = b.dataset.date; _recCalMonth = _recCalDay.slice(0, 7);
     await renderRecord();
+    // The titles above fold their small print a beat after a render (the calendar's own is 71px on a phone). Folded before the
+    // page moves, or the day's date ends up under the bars.
+    if (typeof enhanceSectionSubs === "function") enhanceSectionSubs(host, true);
     document.getElementById("rc-day")?.scrollIntoView({ block: "start" });
   }));
   host.querySelectorAll("[data-ry-share]").forEach((b) => b.addEventListener("click", () => recYearShare(b, year)));

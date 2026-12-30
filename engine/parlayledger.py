@@ -1062,7 +1062,8 @@ def ticket_calendar(conn, since: str | None = None, nights: dict | None = None) 
                 c["n"] += 1
                 c["w" if t["status"] == "won" else "l"] += 1
                 c["u"] = round(c["u"] + float(t["pnl_units"] or 0.0), 2)
-            held.setdefault((t["sp"], t["day"]), []).append((t["id"], t["modeled_joint"], t["status"] == "won"))
+            held.setdefault((t["sp"], t["day"]), []).append((t["id"], t["modeled_joint"], t["status"] == "won",
+                                                             not t["legs_void"]))
     if nights is not None:
         try:
             nights.update(fill_nights(conn, held))
@@ -1073,18 +1074,20 @@ def ticket_calendar(conn, since: str | None = None, nights: dict | None = None) 
 
 def fill_nights(conn, held: dict) -> dict:
     """WHAT EACH NIGHT SHOULD HAVE LANDED (30 December 2026, engine/nightrange): ``{scope: {day: night}}`` over the
-    graded tickets of ``held`` ({(league, day): [(id, our chance, landed)]}, `ticket_calendar`'s), for "all" and each
-    league. A night is ``n`` and ``w`` (graded and landed), ``open`` (that day's tickets still to be graded, if any: the
+    graded tickets of ``held`` ({(league, day): [(id, our chance, landed, every leg played)]}, `ticket_calendar`'s), for
+    "all" and each league. A night is ``n`` and ``w`` (graded and landed), ``open`` (that day's tickets still to be graded, if any: the
     page keeps its verdict back), ``said`` and, from nightrange.MIN_FOR_RANGE tickets, ``lo`` and ``hi``
     (nightrange.band on each ticket's own chance and its legs'), and ``long``, our chance of the least likely one that
-    landed (0 where none did). A night with a ticket we gave no chance has the first three alone.
+    landed (0 where none did), with every leg of it played: one whose third man sat out lands on two, and the chance we
+    gave was of all three (109 of 6,910 graded to 28 December had a leg void; one of them read 3 in 100, the longest of
+    all, on two legs). A night with a ticket we gave no chance has the first three alone.
 
     0.06 s on a made-up journal of the record's size (7,000 graded tickets of 20,000 legs, among 28,000 parlays):
     the legs are read by their tickets' own ids, never the whole table, and each league's sums are made once."""
     from . import nightrange
     from .gameparlays import SOURCES, retired
     from .ledger import is_benched
-    ids = sorted(i for ts in held.values() for i, _, _ in ts)
+    ids = sorted(t[0] for ts in held.values() for t in ts)
     legs: dict = {}
     for at in range(0, len(ids), 500):
         chunk = ids[at:at + 500]
@@ -1102,9 +1105,9 @@ def fill_nights(conn, held: dict) -> dict:
             waiting.update((("all", _last_day(t)), (sp, _last_day(t))))
     nights: dict = {}
     for (sp, day), ts in held.items():
-        won = [c for _, c, landed in ts if landed]
-        known = all(c for _, c, _ in ts)
-        said, spread = nightrange.sums([(c, legs.get(i, [])) for i, c, _ in ts]) if known else (0.0, 0.0)
+        won = [(c, whole) for _, c, landed, whole in ts if landed]
+        known = all(t[1] for t in ts)
+        said, spread = nightrange.sums([(t[1], legs.get(t[0], [])) for t in ts]) if known else (0.0, 0.0)
         for scope in ("all", sp):
             x = nights.setdefault((scope, day), {"n": 0, "w": 0, "said": 0.0, "spread": 0.0, "known": True, "won": []})
             x["n"] += len(ts)
@@ -1112,7 +1115,7 @@ def fill_nights(conn, held: dict) -> dict:
             x["said"] += said
             x["spread"] += spread
             x["known"] = x["known"] and known
-            x["won"] += won
+            x["won"] += [c for c, whole in won if whole]
     out: dict = {}
     for (scope, day), x in nights.items():
         night = {"n": x["n"], "w": x["w"], **({"open": waiting[scope, day]} if waiting[scope, day] else {})}
