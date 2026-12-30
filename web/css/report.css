@@ -450,6 +450,27 @@
 .gr-watch-stake { display: block; margin-top: 2px; color: var(--text); font-size: var(--fs-xs); }
 .gr-watch-quiet { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--sp-3);
   color: var(--text-mute); font-size: var(--fs-xs); }
+/* NEW SINCE YOU LAST LOOKED (js/report.js sinceHTML, 30 December 2026): over a report its reader has had open before, what
+   it has written down since. A line has its player's face, its club's mark or a small picture of what moved; who is out
+   reads red, a doubt amber, a return green, and our own picks in the house's gold. */
+.gr-since { margin: 0 0 var(--sp-3); padding: var(--sp-3); gap: 0;
+  --tone: var(--brand);
+  --grad-tone: linear-gradient(90deg, color-mix(in oklab, var(--tone) 13%, transparent), transparent 60%);
+  background-image: var(--grad-tone), var(--grad-card); }
+.gr-since-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.gr-since-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center;
+  font-size: var(--fs-md); line-height: 1.4; }
+.gr-since-pic { display: grid; place-items: center; width: 28px; height: 28px; }
+.gr-since-said { min-width: 0; overflow-wrap: anywhere; }
+.gr-since-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--text-dim);
+  background: color-mix(in oklab, var(--text) 8%, transparent); }
+.gr-since-list li.ours { font-weight: 600; }
+.gr-since-list li.ours .gr-since-dot { color: var(--brand-2); background: color-mix(in oklab, var(--brand) 20%, transparent); }
+.gr-since-list li.down .gr-name { color: var(--bad); }
+.gr-since-list li.warn .gr-name { color: var(--warn); }
+.gr-since-list li.up .gr-name { color: var(--good); }
+.gr-since-list .gr-name { font-weight: 700; }
+.gr-since-all { align-self: flex-start; margin-top: var(--sp-2); }
 .gr-news { margin: var(--sp-1) 0; padding-left: 1.1em; }
 .gr-news li { margin: 4px 0; }
 .gr-news a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

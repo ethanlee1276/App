@@ -1329,6 +1329,12 @@
     document.addEventListener("click", (e) => {
       const see = e.target.closest && e.target.closest("[data-see-b]");
       if (see && see.dataset && see.dataset.seeB) { seeTap(see); return; }
+      const down = e.target.closest && e.target.closest("[data-gr-changes]");
+      if (down && down.dataset && down.dataset.grChanges) {
+        const sec = document.getElementById("gr-changes");
+        if (sec) { sec.open = true; sec.scrollIntoView({ block: "start", behavior: "smooth" }); }
+        return;
+      }
       const all = e.target.closest && e.target.closest("[data-gr-all]");
       if (all && all.dataset && all.dataset.grAll) {
         // EVERY SECTION AT ONCE: open them all, or fold them back.
@@ -1513,8 +1519,8 @@
     const checked = Date.parse(w.checked_at || "");
     const when = Number.isFinite(checked) ? `checked ${AGO(checked)}` : "";
     if (!ups.length && !news.length) {
-      return `<p class="gr-watch-quiet">${icon("check", 13)} No new injury moves or headlines since this report was written${
-        when ? ` · ${when}` : ""}</p>`;
+      return `<p class="gr-watch-quiet">${icon("check", 13)} ${STILL
+        || "No new injury moves or headlines since this report was written"}${when ? ` · ${when}` : ""}</p>`;
     }
     return `<div class="card gr-watch" role="status">
       <div class="gr-watch-h"><b>Since this report was written</b>${when ? `<span>${escapeHtml(when)}</span>` : ""}</div>
@@ -1529,6 +1535,156 @@
       }).join("")}</ul>` : ""}
       ${news.length ? newsListHTML(news) : ""}
     </div>`;
+  }
+
+  /* NEW SINCE YOU LAST LOOKED (30 December 2026). A report is read in the afternoon and bet in the evening, and in between
+     the prices and the injury report move: on 28 December eight of nine NBA games' lines had moved between 3:41 PM and
+     7:12 PM. "What changed" says all of it since the report was first written, folded, to a reader who has never seen the
+     report and to one who read it an hour ago alike. Somebody who comes back gets, at the top, what is new FOR THEM: what
+     the report has written down since they last had it open, and our picks if those have posted since.
+       * What they had on the screen is kept on this device only, for the sixty newest reports: when, the newest change it
+         told them, and whether our picks were up. The change's own time and not the reader's clock decides what is new: a
+         build is stamped minutes before it reaches the site.
+       * Opened again within ten minutes is the same visit (a tap away and back, a page drawn again), so the card stands.
+       * A page counts once it has stood open five seconds, and never in a tab nobody is looking at.
+       * A number that moved twice is said once, from where the reader left it, and not at all when it is back there.
+       * Who is out comes first, then the starters and lineups, the line, the forecast and the reads. */
+  const READ_KEY = "qb_report_read_v1", READ_KEEP = 60, READ_GAP_MS = 10 * 60000, READ_AFTER_MS = 5000, SINCE_MAX = 6;
+  //: This visit's report: {key, base: what the reader had on the screen before, stand: what is on it now, timer}.
+  let READING = { key: "", base: null, stand: null, timer: 0 };
+  //: The watch's quiet line for a reader who comes back to a report nothing has moved on (html, watchCardHTML).
+  let STILL = "";
+  const readNotes = () => {
+    try { const x = JSON.parse(localStorage.getItem(READ_KEY)); return x && typeof x === "object" ? x : {}; } catch (e) { return {}; }
+  };
+  const readKey = (sport, r) => `${sport}|${r.game}|${String(r.date || "").slice(0, 10)}`;
+  const etMs = (s) => (typeof stampMs === "function" ? stampMs(s) : Date.parse(s));
+  //: What a report tells its reader now: its changes, oldest first, each with its time, and when its picks posted. Null
+  //: when a change carries no time (a report from before engine/gamereport.sec_changes stamped them): nothing is known.
+  function standOf(r) {
+    const by = (k) => (r.sections || []).find((s) => s && s.key === k) || {};
+    const moves = [];
+    let at = NaN;
+    for (const b of by("changes").blocks || []) {
+      if (b && b.type === "h") {
+        at = b.at ? etMs(b.at) : NaN;
+        if (!Number.isFinite(at)) return null;
+      } else if (b && b.type === "list" && Number.isFinite(at)) {
+        moves.unshift(...(b.items || []).map((text) => ({ at, text: String(text) })));
+      }
+    }
+    return { moves, s: moves.length ? moves[moves.length - 1].at : 0, p: by("card").posted_at || "" };
+  }
+  function markRead() {
+    const { key, base, stand } = READING;
+    if (!key || typeof document === "undefined" || document.visibilityState === "hidden" || typeof state === "undefined" || state.view !== "game") return;
+    const all = readNotes();
+    all[key] = { now: { t: Date.now(), s: stand.s, p: stand.p }, was: base };
+    Object.keys(all).sort((a, b) => all[b].now.t - all[a].now.t).slice(READ_KEEP).forEach((k) => delete all[k]);
+    try { localStorage.setItem(READ_KEY, JSON.stringify(all)); } catch (e) { /* private mode: nothing kept */ }
+  }
+  //: What this reader had on the screen before this visit; the visit's own start when it is their first.
+  function readBase(sport, r, stand) {
+    const key = readKey(sport, r), now = Date.now(), kept = readNotes()[key];
+    const old = kept && kept.now && Number.isFinite(kept.now.t) ? kept : null, gone = !!old && now - old.now.t > READ_GAP_MS;
+    if (READING.key !== key || (gone && !READING.timer)) {                      // opened, or looked at again after a while
+      if (READING.timer) clearTimeout(READING.timer);
+      READING = { key, base: !old ? { t: now, s: stand.s, p: stand.p } : gone ? old.now : old.was || old.now, stand, timer: 0 };
+      if (typeof document !== "undefined" && typeof setTimeout === "function") {
+        READING.timer = setTimeout(() => { READING.timer = 0; markRead(); }, READ_AFTER_MS);
+      }
+      return READING.base;
+    }
+    READING.stand = stand;
+    if (!READING.timer) markRead();
+    return READING.base;
+  }
+  /* The moves since then as lines, each once. Every sentence is engine/reportlog.diff's own: a chain ("from A to B", then
+     "from B to C") is said from the first's beginning to the last's end. */
+  const OUT_WORD = /^(out|on injured reserve|doubtful|on the pup list|suspended|inactive)\b/i;
+  function foldMoves(moves) {
+    const lines = new Map(), man = (w) => { const m = /^(.*?)(?: \(([^)]*)\))?$/.exec(w); return { who: m[1], team: (m[2] || "").split(" ")[0] }; };
+    const set = (key, line) => { lines.delete(key); if (line) lines.set(key, line); };
+    moves.forEach(({ at, text }) => {
+      const t = text.replace(/\.$/, "");
+      let m;
+      if ((m = /^(.+?) (?:was listed (.+)|is now (.+?) \(listed (.+?) before\)|came off the injury report \(listed (.+?) before\))$/.exec(t))) {
+        const key = `inj|${m[1]}`, had = lines.get(key), from = had ? had.from : m[4] || m[5] || "", to = m[2] || m[3] || "";
+        const tone = !to ? "up" : OUT_WORD.test(to) ? "down" : "warn";
+        set(key, { at, from, to, tone, rank: tone === "down" ? 0 : 3, ...man(m[1]), same: from === to,
+                   text: `${m[1]} ${!to ? `came off the injury report (listed ${from} before)` : from ? `is now ${to} (listed ${from} before)` : `is listed ${to}`}` });
+      } else if ((m = /^(Every book took down its|The books have) props on (.+?)( again)?$/.exec(t))) {
+        const key = `props|${m[2]}`, down = !m[3], had = lines.get(key), from = had ? had.from : !down;
+        set(key, { at, from, tone: down ? "down" : "up", rank: 1, ...man(m[2]), props: down, same: from === down, text: t });
+      } else if ((m = /^(.+?) (did not practice|was limited in practice|practiced fully) \(/.exec(t))) {
+        set(`prac|${m[1]}`, { at, tone: "", rank: 6, ...man(m[1]), text: t });
+      } else if ((m = /^((?:The spread|The total|Kickoff|Our simulator|The forecast|The read on .+?) (?:moved|went)(?: \S+)? from )(.+?)( ET| to win)?$/.exec(t))) {
+        // From A to B: the one " to " between them, never the one inside "unfavorable, one to avoid".
+        const words = m[2].replace(/ to avoid/g, " to\u00a0avoid"), cut = words.indexOf(" to ");
+        const key = `move|${m[1]}`, had = lines.get(key), from = had ? had.from : words.slice(0, cut), to = words.slice(cut + 4);
+        const who = /^The read on (.+?) went/.exec(m[1]), sky = /^The forecast/.test(m[1]);
+        set(key, { at, from, tone: "", rank: who ? 7 : sky || /^Our/.test(m[1]) ? 5 : 4, ...(who ? man(who[1]) : {}), same: from === to,
+                   ico: sky ? "cloud" : /^Kick/.test(m[1]) ? "clock" : "chart", text: `${m[1]}${from} to ${to}${m[3] || ""}` });
+      } else {
+        const club = /^([A-Z][A-Z0-9&]{1,4})(?:'s| named its) /.exec(t), qb = /^(.+?) starts for (\S+) \(/.exec(t), sky = /^The first forecast/.test(t);
+        set(`else|${t}`, { at, tone: "", rank: qb ? 0 : sky ? 5 : 2, club: club ? club[1] : "", ico: sky ? "cloud" : "people", text: t,
+                           ...(qb ? { who: qb[1], team: qb[2] } : {}) });
+      }
+    });
+    // A man who is out needs no second line for the props that came down with him.
+    [...lines].forEach(([k, x]) => { const i = x.props && lines.get(`inj|${k.slice(6)}`); if (i && i.tone === "down") lines.delete(k); });
+    return [...lines.values()].filter((x) => !x.same).sort((a, b) => a.rank - b.rank || b.at - a.at);
+  }
+  //: The report's own picks and its game's parlays, all of them or one man's, as words: "5 picks and 9 parlays".
+  function betsHere(r, who) {
+    const n = (key, type, holds) => (((r.sections || []).find((s) => s && s.key === key) || {}).blocks || [])
+      .filter((b) => b && b.type === type && !b.group).flatMap((b) => b.items || []).filter((x) => x && (!who || holds(x))).length;
+    const his = (x) => !!x && slugify(x.player || "") === slugify(who);
+    const one = n("card", "picks", his), par = n("parlays", "parlays", (t) => (t.legs || []).some(his));
+    const many = (k, w) => (k ? `${k} ${w}${k === 1 ? "" : "s"}` : "");
+    return { one, n: one + par, words: [many(one, "pick"), many(par, "parlay")].filter(Boolean).join(" and ") };
+  }
+  function sinceLines(r, base, stand) {
+    const out = foldMoves(stand.moves.filter((m) => m.at > base.s));
+    if (stand.p && !base.p) {
+      const all = betsHere(r), at = Date.parse(stand.p);
+      if (all.one) {
+        out.unshift({ rank: -1, tone: "ours", ico: "ticket", text: `Our picks are in: ${all.words}${
+          Number.isFinite(at) && typeof tzTime === "function" ? `, posted ${tzTime(at)}` : ""}` });
+      }
+    }
+    return out;
+  }
+  function sinceHTML(r, sport) {
+    const stand = standOf(r);
+    STILL = "";
+    if (!stand) return "";
+    const base = readBase(sport, r, stand), lines = sinceLines(r, base, stand), ago = AGO(base.t);
+    if (!lines.length) {
+      // Said only of a report written again since they looked: one that was not knows nothing newer.
+      if (Date.now() - base.t > READ_GAP_MS && etMs(r.built_at || "") > base.t) STILL = `Nothing big has moved since you last looked, ${ago}`;
+      return "";
+    }
+    const pic = (x) => (x.who && typeof playerAvatar === "function" ? playerAvatar(x.who, x.team, { size: 28, headshot: FACES[x.who] })
+      : x.club && typeof teamMarkIn === "function" ? teamMarkIn(sport, x.club, 26) : `<i class="gr-since-dot">${icon(x.ico || "chart", 15)}</i>`);
+    const said = (x) => (x.who ? escapeHtml(x.text).replace(escapeHtml(x.who), (w) => `<span class="gr-name" data-open="player:${escapeAttr(slugify(x.who))}">${w}</span>`)
+      : escapeHtml(x.text));
+    // What we posted here with a man who is out since: the report was written again and still holds it, because it never changes.
+    const held = (x) => {
+      const h = stand.p && x.tone === "down" && x.who ? betsHere(r, x.who) : { n: 0 };
+      return h.n ? `<span class="gr-watch-stake">In ${h.words} we posted here. What we posted never changes, so don’t bet ${h.n > 1 ? "those" : "it"} as written.</span>` : "";
+    };
+    const rest = lines.length - SINCE_MAX;
+    return `<div class="card gr-since" role="status">
+      <div class="gr-watch-h"><b>New since you last looked</b><span>${escapeHtml(ago)}</span></div>
+      <ul class="gr-since-list">${lines.slice(0, SINCE_MAX).map((x) => `<li${x.tone ? ` class="${x.tone}"` : ""}><span class="gr-since-pic" aria-hidden="true">${
+        pic(x)}</span><span class="gr-since-said">${said(x)}${held(x)}</span></li>`).join("")}</ul>
+      ${rest > 0 ? `<button type="button" class="btn ghost gr-since-all" data-gr-changes="1">${rest} more under What changed</button>` : ""}</div>`;
+  }
+  //: How many of those a list can say of a report (Report Picks): since the reader last had it open, before it starts.
+  function newSince(sport, r) {
+    const kept = r && !r.kept && !begun(r) ? readNotes()[readKey(sport, r)] : null, stand = kept && kept.now ? standOf(r) : null;
+    return stand ? sinceLines(r, kept.now, stand).length : 0;
   }
 
   /* NO FEATURED BADGE (15 December 2026; the owner: "we don't need to have the featured badge ... the featured
@@ -1624,13 +1780,14 @@
         solo ? "" : `<button type="button" class="btn ghost" data-gr-share="${escapeAttr(r.game)}">Share this game</button>`}${
         folded ? `<button type="button" class="btn ghost" data-gr-all="1">Open every section</button>` : ""}</div>`;
     // The watch's newest, over the report, until the game is under way.
+    const fresh = !CLOSED && !solo ? sinceHTML(r, sport) : ((STILL = ""), "");
     const watch = extras && extras.watch && !CLOSED && !solo ? watchCardHTML(extras.watch, r.watch_at, stakesOf(r),
-      (r.sections || []).some((s) => s && s.posted_at)) : "";
+      (r.sections || []).some((s) => s && s.posted_at)) : STILL ? `<p class="gr-watch-quiet">${icon("check", 13)} ${STILL}</p>` : "";
     // Bad weather first, in red (detail.js wxAlertHTML, step AIO).
     const wx = !solo && extras && extras.wxAlert ? extras.wxAlert : "";
     // How its kinds of read have done this season, the report's first line (engine/reportrecord.top_line).
     const top = r.track_top ? `<p class="gr-track gr-track-top">${escapeHtml(r.track_top)}</p>` : "";
-    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${tools}${watch}<div class="card gr-card">${forecastHTML(r, sport, fight)}${top}${colourKey(body)}${body}</div></div>`;
+    return `<div${solo ? "" : ' id="gp-sec-report"'} class="gr">${head}${wx}${tools}${fresh}${watch}<div class="card gr-card">${forecastHTML(r, sport, fight)}${top}${colourKey(body)}${body}</div></div>`;
   }
 
   /* THE GAME AT A GLANCE (29 December 2026). The report opened on a wall of words and its answer, who wins and by what
@@ -2384,7 +2541,7 @@
   // …what each kind of game does to a game's Most Likely picks (the Most Likely page and the game's own page).
   Object.assign(window.QBReport, { kindsHTML });
   // …and the news on a posted leg, for the pages with cards of their own (Parlays, Simple, Report Picks).
-  Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch, outOf, outOfHTML, sharedLegs });
+  Object.assign(window.QBReport, { newsRead, gameNews, legNews, legNewsHTML, outWords, newsWatch, outOf, outOfHTML, sharedLegs, newSince });
   // …and how the reader sees a game, above its cards on the Parlays page.
   Object.assign(window.QBReport, { seeButtons, seeChance, seeTag, seeOrder, seeRowHTML, seePut });
   // …and who our parlays in play still need, over the Live tab's panel.

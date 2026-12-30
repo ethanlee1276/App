@@ -100,7 +100,7 @@ const FEATURES = [
   // report feature on the welcome page and all that"): the welcome page's
   // report card opens on this list, so it leads with them.
   ["The game reports", "A full report for every game, then its own grade",
-   [["Game report", "Every game in every league gets one before it starts: who we think wins and how sure we are, the matchups that decide it, who is hurt and what that changes, the red-zone roles, the last meeting and how the game should go, in plain words. It keeps watching the injury report and the news until the start.", "reportpicks"],
+   [["Game report", "Every game in every league gets one before it starts: who we think wins and how sure we are, the matchups that decide it, who is hurt and what that changes, the red-zone roles, the last meeting and how the game should go, in plain words. It keeps watching the injury report and the news until the start. Open one again later and it starts with what is new since you last looked.", "reportpicks"],
     ["The report’s picks and parlays", "Every read the numbers back becomes a pick, with its price and our chance, and the game’s likeliest ones make its parlays: three of two legs, three of three and, in football and hockey, touchdown or goal-scorer parlays too. A game with fewer says why, and a ticket that leans on a prop the report did not pick says which.", "reportpicks"],
     ["How our reports did", "After the final the report grades itself: every pick and parlay with a check or an X, the call right or wrong, the injury report checked, and why a read missed. Free on the Record.", "record"],
     ["Fact checks", "Every finished game’s pre-game numbers against the box score, with running totals, and how sure we were against how often it held.", "record"]]],

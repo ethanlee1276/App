@@ -136,6 +136,13 @@ function rpWaitWords(tix) {
   return `This game's picks post ${w ? `at ${w}` : "shortly before it starts"}, with its parlays, and never change after.`;
 }
 
+//: A report this reader has had open before says how much of it is new to them (js/report.js newSince); "" before that
+//: script is here, and the row is filled once it is (renderReportPicks).
+function rpNewWords(d, key) {
+  const R = typeof window === "undefined" ? null : window.QBReport;
+  const n = R && R.newSince ? R.newSince(state.sport, ((d || {}).game_reports || []).find((x) => x && x.game === key)) : 0;
+  return n ? `${n} new since you last looked` : "";
+}
 function rpGameHTML(d, key, bets, tix, open) {
   const g = rpGame(d, key);
   const [away, home] = key.split("@");
@@ -152,6 +159,7 @@ function rpGameHTML(d, key, bets, tix, open) {
                   tix && rpParlays(tix) ? plural(rpParlays(tix), "parlay") : "",
                   tix && (tix.scorers || []).length ? plural(tix.scorers.length, `${pair} parlay`) : ""].filter(Boolean);
   const tally = fin ? rpTallyWords(rpTally(g, bets, tix)) : "";
+  const fresh = phase === "next" ? rpNewWords(d, key) : "";
   const rows = bets.map((r) => {
     // The price grade where the league has one (engine/pricegrade): Green, Yellow or Red.
     const grade = r && r.price_grade && !r.read_only && r.price_grade.label ? r.price_grade : null;
@@ -177,7 +185,7 @@ function rpGameHTML(d, key, bets, tix, open) {
     <summary class="rpk-head">
       ${rpClubs(away, home, 30)}<span class="rpk-title"><b>${escapeHtml(teamName(away))} at ${escapeHtml(teamName(home))}</b>
         <span>${escapeHtml([when, counts.join(" · ")].filter(Boolean).join(" · "))}</span>${
-        tally ? `<span class="rpk-tally">${escapeHtml(tally)}</span>` : ""}</span>
+        tally ? `<span class="rpk-tally">${escapeHtml(tally)}</span>` : phase === "next" ? `<span class="rpk-new" data-rpk-new="${escapeAttr(key)}"${fresh ? "" : " hidden"}>${fresh}</span>` : ""}</span>
       <span class="row-fold-chev" aria-hidden="true"></span>
     </summary>
     <div class="rpk-body">
@@ -1071,6 +1079,10 @@ async function renderReportPicks() {
     // The games the reader has open are opened first (app.js), so theirs are here when the page is put back in its place:
     // opened after, theirs came a moment later and the page under the reader jumped.
     if (typeof foldsApply === "function") foldsApply(host);
+    host.querySelectorAll("[data-rpk-new][hidden]").forEach((el) => {
+      el.textContent = rpNewWords(d, el.dataset.rpkNew);
+      el.hidden = !el.textContent;
+    });
     host.querySelectorAll("[data-rpk-tix]").forEach((el) => {
       const x = byGame.get(el.dataset.rpkTix);
       if (!x || !x.tix) return;

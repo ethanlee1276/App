@@ -3543,7 +3543,8 @@ def sec_changes(c: Ctx) -> dict | None:
             "report, the forecast and the reads are where they were")])
     blocks = [_p(f"What has moved since we first wrote this report ({first} ET), newest first")]
     for e in reversed(entries):
-        blocks += [_h(f"{when_words(e.get('at'))} ET"), _list(e["changes"])]
+        # …with its own time on it: the page tells a reader who comes back what is new since (js/report.js standOf).
+        blocks += [dict(_h(f"{when_words(e.get('at'))} ET"), at=str(e.get("at") or "")), _list(e["changes"])]
     return _section("changes", "What changed", blocks)
 
 

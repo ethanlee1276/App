@@ -27,6 +27,10 @@ button.rpk-rec:empty { display: none; }
 .rpk-title b { display: block; font-size: var(--fs-lg); color: var(--text); }
 .rpk-title span { display: block; margin-top: 2px; color: var(--text-mute); font-size: var(--fs-sm); }
 .rpk-title .rpk-tally { margin-top: 3px; color: var(--text); font-weight: 600; }
+/* A report the reader has had open before has news in it for them (js/report.js newSince): the house's dot, and how many. */
+.rpk-title .rpk-new { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--brand-2); font-weight: 600; }
+.rpk-title .rpk-new[hidden] { display: none; }
+.rpk-title .rpk-new::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 .rpk-body { padding: 0 14px 14px; }
 /* A read, not a bet (js/reportpicks.js RP_READ): its chance muted, not the green of a pick we stake. */
 /* A pick's price grade (engine/pricegrade): the words in the grade's own colour. */

@@ -102,7 +102,7 @@ def test_a_move_is_written_under_its_time_right_under_the_short_version():
     assert sec["title"] == "What changed"
     assert sec["blocks"][0] == {"type": "p", "text": "What has moved since we first wrote this report "
                                                      "(Tue 9:05 AM ET), newest first."}
-    assert sec["blocks"][1] == {"type": "h", "text": "Fri 6:40 PM ET"}
+    assert sec["blocks"][1] == {"type": "h", "text": "Fri 6:40 PM ET", "at": "2026-10-23T18:40:00"}
     items = sec["blocks"][2]["items"]
     for want in ("The spread moved from DET −2.5 to DET −3.5.",
                  "The total moved from 48.5 to 47.",
