@@ -987,6 +987,20 @@ function ffRankDisagreements(rows, limit) {
   return out.slice(0, limit || 12);
 }
 
+/* WHAT THIS ORDER IS FOR (30 December 2026): it is a draft's, a player's worth over a whole season, and it stood under
+   "Rankings" in Week 17 with nothing to say so, twelve men who were out or on injured reserve among its first 150. */
+function ffRanksForHTML(d) {
+  return `<div class="ls-note">${ffPhase(d) === "over"
+    ? "The season is over. This is a draft order, from how it went; next season\u2019s comes in August."
+    : "This is a draft order: what a player is worth over a whole season. For who to start now, open <b>This week</b>."}</div>`;
+}
+// Ruled out, in the league's own short words, off this week's injury report (fantasy_week.json `listed`).
+function ffOutChip(name) {
+  const s = String((((_ffWeek || {}).listed || {})[name] || {}).status || "").toUpperCase();
+  const word = { OUT: "Out", IR: "IR", DOUBTFUL: "Doubtful", PUP: "Out", NFI: "Out", SUSPENDED: "Suspended" }[s];
+  return word ? ` <span class="hd-chip bad">${word}</span>` : "";
+}
+
 function rankBoardHTML(ranks) {
   if (!ranks) return "";
   return `
@@ -995,6 +1009,7 @@ function rankBoardHTML(ranks) {
         where they argue. Ordered by <b>consensus</b>: the median rank
         across every source that lists the player, so a player two sources love
         outranks one that only ours does.</span></div>
+    ${ffRanksForHTML(_ffData)}
     <div class="card" id="rank-card">
       <p class="pre-note" id="rank-coverage"></p>
       <div id="rank-fight"></div>
@@ -1044,10 +1059,8 @@ function renderRankBoard() {
     cov.innerHTML = FF_RANK_SOURCES.map(([k, label]) =>
       `<span class="chip ${counts[k] ? "" : "ff-dim"}">${escapeHtml(label)}: ${
         counts[k] ? counts[k] : "—"}</span>`).join(" ")
-      + ` <span class="rank-help">A blank cell means that source doesn’t
-          list the player — not that it ranked them last. Every rookie is absent
-          from our board by construction, and scoring that as rank 999
-          would put the whole rookie class at the top of the arguments.</span>`;
+      + ` <span class="rank-help">A dash means that source doesn’t list the player, not that it ranked them
+          last.</span>`;
   }
   const fight = document.getElementById("rank-fight");
   const dis = ffRankDisagreements(rows, 10);
@@ -1101,7 +1114,7 @@ function renderRankBoard() {
       <th>Consensus</th><th>Spread</th></tr></thead><tbody>
       ${rows.slice(0, 200).map((r, i) => `<tr>
         <td class="rank-name" data-dossier="${escapeAttr(r.player)}"><span
-          class="rank-ord">${i + 1}</span>${playerAvatar(r.player, r.team || "", { size: 20, map: nflMap(), headshot: r.headshot })}${escapeHtml(r.player)}</td>
+          class="rank-ord">${i + 1}</span>${playerAvatar(r.player, r.team || "", { size: 20, map: nflMap(), headshot: r.headshot })}${escapeHtml(r.player)}${ffOutChip(r.player)}</td>
         ${shown.map(([k]) => cell(r.ranks[k])).join("")}
         <td class="rank-cons">${r.consensus == null ? "—" : r.consensus}</td>
         ${cell(r.spread)}</tr>`).join("")}
