@@ -1,0 +1,1 @@
+- the Home Screen widget (engine/widgetfeed.py:132) leads with the picks we stake alone, 4,298-3,014, under a site that leads with 7,332-8,636: after the join, see what d-sums made of it
