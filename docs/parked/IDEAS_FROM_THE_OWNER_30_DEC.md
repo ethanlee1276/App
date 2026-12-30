@@ -26,3 +26,20 @@ The order after the reset:
 3. Step 2 of the spec, the filled bracket, with the title chances free. The game-by-game and the other round chances
    stay for members.
 Idea 3, the Pick of the Day, still needs the owner's OK before it is switched on.
+
+## Also for after the reset: a full audit of the site, with a ranked list of 20 things to build
+
+Sent by the owner on 30 December. Not opened here yet: no building, checking or reading ahead before Monday, 4 January
+2027, 6:00 AM Eastern. The link to the document is in the main chat. Its section "Ranked build list for Claude Code" has
+the page, the problem, the change and the finish test for each item. The top of it:
+1. Tonight's free pick and last night's graded parlay on the front page, win or lose
+2. Open the first-visit tour on a real bet
+3. Show the true record number first, never +0.0u
+4. Chance, reason and payout on the free pick
+5. The payout in dollars on every pick and ticket
+
+NOT APPROVED, so not to be built: item 6 (the Simple feed and the Pick of the Day open to visitors) and item 19 (a free
+parlay each day). The section of decisions only the owner can make is still open.
+
+The order above stands (the 76 teams, the NBA front page, the bracket); this list fits around it. The document's file
+names and its notes on the members' pages are best guesses: check them against the live code first.
