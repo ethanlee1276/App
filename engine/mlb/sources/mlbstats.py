@@ -357,7 +357,7 @@ def fetch_many(fetch, args, workers: int | None = None) -> list:
 def _get_json(url: str, cache_name: str, ttl: int = 900, timeout: int = 30) -> dict:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = CACHE_DIR / cache_name
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:         # 0 <= : see fetch.fetch_text
         fresh = _read_cached_json(path)
         if fresh is not None:
             return fresh                     # …otherwise fall through and refetch

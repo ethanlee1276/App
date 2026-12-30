@@ -279,7 +279,9 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = _cache_path(cache_name)
 
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
+    # 0 <= : a copy dated in the future was written while the box's clock ran ahead, and nothing was asked for again
+    # until that hour came (30 December 2026).
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:
         return path.read_text(encoding="utf-8", errors="replace")
 
     try:
@@ -381,7 +383,7 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = _cache_path(cache_name)
 
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:         # 0 <= : see fetch_text
         try:
             return _json.loads(path.read_text(encoding="utf-8"))
         except ValueError:

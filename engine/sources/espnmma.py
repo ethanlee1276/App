@@ -56,7 +56,7 @@ def _get_json(url: str, cache_name: str, ttl: int = _TTL) -> dict:
     global _last_fetch
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = CACHE_DIR / cache_name
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:         # 0 <= : see fetch.fetch_text
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except ValueError:

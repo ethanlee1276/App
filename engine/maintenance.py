@@ -1548,7 +1548,8 @@ def settle_open(log=print, state_path: Path | None = None,
     now = now if now is not None else _time.time()
     state = _load_state(state_path)
     last = state.get("last_settle_ts")
-    if not force and isinstance(last, (int, float)) and now - last < SETTLE_EVERY_S:
+    # 0 <= : settled "tomorrow" (the box's clock ran ahead, then was put right) is not settled just now
+    if not force and isinstance(last, (int, float)) and 0 <= now - last < SETTLE_EVERY_S:
         return 0
 
     settled = 0

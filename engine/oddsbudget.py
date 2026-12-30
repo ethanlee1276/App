@@ -1679,8 +1679,14 @@ def should_refresh(requests_per_refresh: int, now: float | None = None,
     """
     now = now if now is not None else time.time()
     state = load(path)
+    # A CLOCK THAT RAN AHEAD AND WAS PUT RIGHT left stamps in the future, and no league bought a price until that hour
+    # came (30 December 2026): a last pull more than six hours from now (how long a price is current) is no last pull,
+    # and no wait is longer than the longest.
+    ahead = now + 6 * 3600
+    state.sport_last_refresh = {k: v for k, v in state.sport_last_refresh.items() if v <= ahead}
+    state.last_refresh_ts = state.last_refresh_ts if state.last_refresh_ts <= ahead else 0.0
     retry_at = state.retry_ts(sport)
-    if retry_at and now < retry_at:
+    if retry_at and now < retry_at <= now + max(FAILED_PULL_RETRY_S, SHORT_PULL_RETRY_S):
         return False, (f"last paid pull never reached the odds API or "
                        f"bought short — retrying ~{_fmt_clock(retry_at)}")
     window = prime_window(kickoffs, now)

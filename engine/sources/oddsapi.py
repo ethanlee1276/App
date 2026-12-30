@@ -1195,7 +1195,7 @@ def _request(url: str, cache_name: str, ttl: int = 300,
         if cached is not None and not _not_prices(cached, url):
             return _readable(cached), Quota()
         raise OddsAPIError(f"no cached odds yet for {cache_name}")
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:         # 0 <= : see fetch.fetch_text
         fresh = _read_cached_json(path)
         if fresh is not None and not _not_prices(fresh, url):
             return _readable(fresh), Quota()
