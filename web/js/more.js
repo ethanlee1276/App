@@ -4992,18 +4992,19 @@ function renderAbout() {
       open in ten tabs.</strong> Eight leagues priced nightly by named models.
       A full fantasy football suite with its own draft room. Prediction-market
       intelligence. A live meme-coin radar. And underneath all of it, the one
-      thing almost nobody else will show you: <strong>every pick this site has
-      ever made, graded in public at the price it was published — losses
+      thing almost nobody else will show you: <strong>every pick since August 6,
+      2026, graded in public at the price it was published — losses
       included.</strong></p>
 
       <p>It is an analytics tool, not a sportsbook and not a tipster. You
       cannot place a bet here and no money changes hands on this site. The
       model estimates its own probability for each outcome and compares it to
       the live prices at ten books. When our number and the book’s number
-      disagree by enough to survive our own margin for error, the board shows
-      it — with the reasons on the card. When they don’t, the board says
-      <em>"no qualifying plays"</em> and shows you nothing. That happens
-      often, and it is the system working rather than failing.</p>
+      disagree by enough to survive our own margin for error, the pick goes on
+      the Edge board with its reasons. When none does, that board says
+      <em>"no qualifying plays"</em>, and it is
+      the system working rather than failing. Most Likely is another list: the
+      picks likeliest to hit, whether or not the price is good.</p>
     </div>
 
     <div class="section-title">Eight leagues, each measured on its own games
@@ -5057,11 +5058,12 @@ function renderAbout() {
         tonight’s board, with faces, multi-market profiles and full game
         logs.</p>`)}
       ${card("Line shopping across ten books", `<p>The same bet is not the
-        same price everywhere. The board names the book quoting the best
-        number on every pick, and the scanner hunts stale lines, arbitrage
-        pairs, middles and low-hold markets across the whole slate.</p>`)}
-      ${card("A parlay screen, not a parlay builder", `<p>Legs must earn the
-        board as singles first. Then the correlation engine — measured on
+        same price everywhere. A pick is priced at FanDuel or DraftKings,
+        whichever pays more, the other books set its fair price, and the
+        scanner hunts stale lines, arbitrage pairs, middles and low-hold
+        markets across the whole slate.</p>`)}
+      ${card("Parlays, priced as one bet", `<p>Each leg is priced on its own
+        first. Then the correlation engine — measured on
         tens of thousands of real games, refined by a per-lineup simulator —
         prices the joint honestly and publishes <strong>the price the book
         must beat</strong> for the ticket to be worth anything.</p>`)}
@@ -5126,7 +5128,7 @@ function renderAbout() {
         <strong>Why&nbsp;us</strong> page opens the math itself, with
         calculators to check our work by hand.</p>`)}
       ${card("Built to say no", `<p>A tout must sell picks every night. This
-        site caps its slates, passes with reasons, and prints "no qualifying
+        site passes with reasons, and its Edge board prints "no qualifying
         plays" when the numbers do not clear — which is exactly the night a
         subscription tout invents a lock.</p>`)}
     </div>
@@ -5156,9 +5158,9 @@ function renderAbout() {
         our number, and then <strong>deliberately shrinks our own edge</strong>
         — because a model that trusts itself completely is a model that has
         stopped noticing it can be wrong.</p>
-        <p>Whatever survives that gets graded 0–100 and sized by a fraction of
-        the Kelly criterion, a standard bankroll formula. Anything under the
-        bar is not shown as a weaker suggestion. It is not shown.</p>`)}
+        <p>Whatever survives that gets graded 0–100, and its price sets the
+        stake: about 1 unit at −110, less at longer prices. Anything under the bar is
+        left off the Edge board, not shown there as a weaker suggestion.</p>`)}
 
       ${card("We show our losses", `
         <p>Every play the model publishes is recorded at the price and time it
@@ -6006,8 +6008,11 @@ async function renderMethodology() {
        ${escapeHtml(String(hair.settled))} settled picks` : ""}. Whatever is
        left after all three is the edge you see.`)}
     ${step(5, "Size it, or pass",
-      `A fraction of Kelly on what survives, capped, with per-slate limits on
-       how many picks can exist at all. "No qualifying plays tonight" is a
+      `The price sets the stake: about 1 unit at −110, less at longer prices,
+       and no stake past +130. In the NFL, the NBA and college football an
+       under carries more than an over, because our unders have paid more this
+       season. Betting more on the picks we like most lost more. (UFC stakes are an eighth to a quarter of Kelly, a
+       standard bankroll formula.) "No qualifying plays tonight" is a
        correct output, and a service that must sell picks every night can
        never produce it.`)}
 
@@ -6017,7 +6022,8 @@ async function renderMethodology() {
     <div class="card mth-fit">
       <p><b>Fitted against results:</b> the probability calibration (does
       "60%" mean 60%?), the recency blend, per-player corrections, and the
-      loss-pattern miner. Each one is refit nightly from settled picks, and
+      loss-pattern miner. What reads our own graded picks is refit as they
+      settle, the rest once a week on the stored seasons, and
       each one refuses to apply itself until it has enough of them —
       an unfitted correction is 1.0, which is the same as not being there.</p>
       <p><b>Still an assumption:</b> the structural priors each sport model
@@ -6041,8 +6047,10 @@ async function renderMethodology() {
         <li>Anything that needs a beat writer’s judgement. There is no
           sentiment layer; a rumour with a number printed on it is still a
           rumour.</li>
-        <li>In-game state. Live win probability needs play-by-play at a
-          latency we do not have, so nothing here re-prices mid-game.</li>
+        <li>Who has the ball. During a game our own win chance reads the score and
+          the clock, and a pick’s chance reads what the player has so far and
+          the time left. Neither sees the down or the timeouts, and we post no
+          bets on a game that has started.</li>
         <li>Contest ownership for DFS, which is paid and licence-restricted
           data we do not buy.</li>
         <li>Your book’s specific rules — voids, pushes on exact numbers,
@@ -6115,7 +6123,9 @@ function weekNoteHTML(entries) {
   const said = [model.length ? `the numbers moved ${model.length === 1 ? "once" : `${model.length} times`} (${where})` : "",
     n("fix") ? `${n("fix")} fixed` : "", n("refuse") ? `${n("refuse")} measured and refused` : "",
     n("ship") ? `${n("ship")} shipped` : ""].filter(Boolean);
-  return `<div class="cl-week"><b>This week in the models, ${escapeHtml(formatGameDate(from) || from)} to ${
+  // "This week" only while it is: the log's newest entry was sixteen days old on 30 December.
+  const now = Date.now() - Date.parse(`${last}T12:00:00Z`) < 7.5 * 864e5;
+  return `<div class="cl-week"><b>${now ? "This week in the models" : "The last week logged"}, ${escapeHtml(formatGameDate(from) || from)} to ${
     escapeHtml(formatGameDate(last) || last)}:</b> ${escapeHtml(said.join("; "))}.${model.length ? `<ul>${model.slice(0, 8)
     .map((e) => `<li>${escapeHtml(e.title || "")}</li>`).join("")}${model.length > 8 ? `<li>and ${model.length - 8} more below</li>` : ""}</ul>`
     : ""}</div>`;
