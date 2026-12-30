@@ -257,7 +257,7 @@ def test_most_likely_says_it_could_not_load_the_picks():
         return
     assert got[0] == "COULD NOT LOAD the picks" and "Nothing to rank yet" in got[1], got
     load = _fn("_loadNow")
-    assert 'state.data.unread = e2.message !== "fallback";' in load and '"gateway" : "fallback"' in load
+    assert 'state.data.unread = e2.message !== "fallback";' in load and 'res.status === 404 ? "fallback"' in load
 
 
 def test_report_picks_and_parlays_say_they_could_not_load():
@@ -375,7 +375,7 @@ def test_the_live_tab_and_homes_strip_know_a_quiet_night_from_scores_that_did_no
       const boardFetch = fetch, deckFirstWord = () => "First game";
     """ + APP[i:APP.index("\n}\n", i) + 2] + "\n" + "\n".join(map(_fn, ("fetchAllLive", "liveUnread", "fetchFastLiveAll", "deckQuietLine"))) + """
       const go = async (a) => { say = a; _liveAll = { at: 0, games: [] }; _liveBoards = {}; _deckFast = { at: 0, games: [] }; _misses.clear();
-        await fetchAllLive(); await fetchFastLiveAll(); const was = asks; await fetchAllLive(); const held = asks - was;
+        fetchAllLive.held = {};        await fetchAllLive(); await fetchFastLiveAll(); const was = asks; await fetchAllLive(); const held = asks - was;
         _misses.forEach((f) => f()); await fetchAllLive();
         return [liveUnread("all", _liveFeedState), liveUnread("nfl", _liveFeedState), _deckFast.down, held, asks > was]; };
     """

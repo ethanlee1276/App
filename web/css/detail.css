@@ -202,7 +202,7 @@
 .gp-sim-viz[data-chart-room="held"] .gp-sim-gauge { display: block; }
 .gp-sim-viz[data-chart-room="held"] .gp-sim-hist { min-height: 170px; }
 @media (max-width: 700px) {
-  .gp-sim-viz { grid-template-columns: 1fr; }
+  .gp-sim-viz { grid-template-columns: minmax(0, 1fr); }      /* 1fr alone kept the column as wide as what stood in it */
   .gp-sim-gauge { height: 130px; }
 }
 .gp-sim-hist { display: flex; align-items: flex-end; gap: 8px;

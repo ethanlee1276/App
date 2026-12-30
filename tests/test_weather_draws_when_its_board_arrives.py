@@ -100,8 +100,14 @@ def test_in_a_browser_it_shows_the_weather_from_its_own_link_and_after_a_change_
                         return text
                     page.wait_for_timeout(200)
                 raise AssertionError(f"no {want!r} on the page: {text[:200]!r}")
+            # While its board is on the way the page says so: it said "No conditions to report", which nobody knew yet.
+            page.add_init_script("""new MutationObserver(() => { const e = document.getElementById('weather-body');
+              if (e && e.innerText.trim()) (window.__said = window.__said || new Set()).add(e.innerText.trim().slice(0, 40)); })
+              .observe(document, { childList: true, subtree: true })""")
             page.goto(f"http://127.0.0.1:{port}/?sport=nfl#weather")
             says("Ford Field")
+            said = page.evaluate("[...window.__said]")
+            assert any(s.startswith("Loading the slate") for s in said) and not any("No conditions" in s for s in said), said
             page.evaluate("document.querySelector('.sport-btn[data-sport=\"cfb\"]').click()")
             text = says("Memorial Stadium")
             assert "Ford Field" not in text, "the last league's games are still up"

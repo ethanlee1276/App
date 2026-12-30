@@ -2989,7 +2989,7 @@ async function _loadNow(quiet = false) {
       const res = await fetch(`${meta.fallback}?_=${Date.now()}`,
                               { cache: "no-store" });
       if (overtaken()) return;
-      if (!res.ok) throw new Error(BOARD_RETRY_CODES.has(res.status) ? "gateway" : "fallback");
+      if (!res.ok) throw new Error(res.status === 404 ? "fallback" : "server");
       const slate = normalizeSlate(await res.json());
       if (overtaken()) return;
       if (!(_boardFor === meta.api && locksAwayWhatWeHold(slate, state.data))) {
@@ -2997,6 +2997,7 @@ async function _loadNow(quiet = false) {
         state.data = slate;
         _boardFor = meta.api;
         state.lightBoard = false;
+        delete _boardTags[meta.api];      // the tag names another copy (below)
       }
     } catch (e2) {
       // Both copies unreachable. Holding this sport's board, the truth
@@ -3014,6 +3015,9 @@ async function _loadNow(quiet = false) {
         _boardFor = meta.api;
         // Nothing answered at all: the empty slate is ours, not the league's, and a page may say so (renderLikely).
         state.data.unread = e2.message !== "fallback";
+        // The tag of a board this tab no longer holds: asked with it, the server says "you have it" (304), and "Couldn't
+        // load" stayed up through every Retry until the league's next build (29 December 2026).
+        delete _boardTags[meta.api];
       }
     }
   }
@@ -3413,8 +3417,12 @@ async function boardFetch(url, opts) {
         thrown = new Error(`gateway ${res.status}`);
         break;
       }
-      _wire.set(key, true);
-      return res;
+      // Nor does a server's own error: fourteen pages read a 500 or a 522 as a quiet night (29 December 2026).
+      _wire.set(key, !(res.status >= 500));
+      // THE HOME PAGE FOR AN ANSWER is a file that is not there. The live site sends it, with a 200, until its new Caddy
+      // settings are in (read there on 29 December: /data/futures_wnba.json), and it was called an outage.
+      return res.ok && res.headers && /^text\/html/.test(res.headers.get("Content-Type") || "")
+        ? new Response(null, { status: 404 }) : res;
     } catch (e) {
       thrown = e;
     }
@@ -17019,7 +17027,7 @@ const STANDALONE_MODES = ["intel", "fantasy", "memes", "crypto", "ufc", "why", "
    left a baseball description in the corner of a page with nothing to do
    with baseball — and removing the line removes the bug outright. */
 
-function enterStandaloneMode(name) {
+function enterStandaloneMode(name, push) {
   // Rocket Radar is a tab of the Crypto page (15 December 2026): the Crypto tile stays lit on it.
   const lit = name === "memes" ? "crypto" : name;
   document.querySelectorAll(".sport-btn").forEach((x) =>
@@ -17052,7 +17060,9 @@ function enterStandaloneMode(name) {
   // renderRecord follows `state.sport` (its own default, in its own
   // words: "null = follow the sport you are on"); "All bets" is the
   // first chip, and a chip chosen this session is still kept.
-  switchView(name);
+  // `push`: the reader tapped Fantasy, UFC, Crypto or My Bets in the bar, a place to come Back from. It took the place of the
+  // page before it, so Back from Fantasy skipped the page it was opened from (29 December 2026).
+  switchView(name, push);
 }
 
 /* `next`: the caller opens another page in the same breath, so Home is not opened on the way (29 December 2026). From Fantasy
@@ -18015,6 +18025,7 @@ function renderWeather() {
         <a href="https://www.met.no/en" target="_blank" rel="noopener">Weather data from MET Norway</a>.</p>` : "";
   host.innerHTML = (games.length ? `<div class="card" style="padding:0">
       ${games.map(row).join("")}</div>${metno}` : (state.data || {}).unread ? outageHTML("the weather", state.sport) :
+    !state.data ? `<p class="loading">Loading the slate…</p>` :      // its board is on the way: not "No conditions to report"
     `<div class="empty-slate"><div class="es-icon">${icon("cloud", 30)}</div>
       <div class="es-title">No conditions to report</div>
       <div class="es-sub">The slate carries a weather reading for every outdoor game once
@@ -26751,7 +26762,7 @@ function bind() {
       // marked itself as the current league and un-marked the real one.
       if (!b.dataset.sport) return;
       if (b.dataset.sport === "crypto") { state.cryptoCoin = ""; state.cryptoTab = ""; }
-      if (STANDALONE_MODES.includes(b.dataset.sport)) { enterStandaloneMode(b.dataset.sport); return; }
+      if (STANDALONE_MODES.includes(b.dataset.sport)) { enterStandaloneMode(b.dataset.sport, true); return; }
       exitStandaloneMode();
       // On a game page, another league's button opens that league's game (pbpHop).
       const hop = state.view === "pbp" && state.pbp && state.pbp.league !== b.dataset.sport
@@ -27728,8 +27739,14 @@ async function fetchAllLive() {
           // `no-cache`: asked every time, a 304 when it has not moved.
           const rf = await quick;
           feed.down = !rf || rf.status !== 404;      // a file the server says is not there is not an outage (fetchJSON)
-          if (rf && rf.ok) {
-            const df = await rf.json();
+          /* A SCOREBOARD THAT MISSES A TURN KEEPS ITS GAMES FOR A MINUTE (29 December 2026). It is asked every five seconds,
+             and one ask lost in a lift took every live game off the tab for 45 seconds and more after the phone was back:
+             with no games on it the tab stopped asking. */
+          const held = fetchAllLive.held || (fetchAllLive.held = {});
+          let df = rf && rf.ok ? await rf.json().catch(() => null) : null;
+          if (df) held[sport] = { at: Date.now(), df };
+          else if (feed.down && held[sport] && Date.now() - held[sport].at < 60000) df = held[sport].df;
+          if (df) {
             feed = { ok: true, note: String(df.note || ""),
                      stamp: String(df.generated_at || ""), board };
             if (Array.isArray(df.games) && df.games.length) {
@@ -27764,7 +27781,10 @@ async function fetchAllLive() {
   _liveAll = { at: Date.now(), games: out, finals: done };
   _liveAll.bare = !tab;
   _liveAll.all = all;             // every row, any state: the game page's Watch before kickoff
-  if (Object.values(_liveFeedState).some((f) => f.down)) missed(() => { _liveAll.at = 0; });      // Retry asks again at once
+  if (Object.values(_liveFeedState).some((f) => f.down)) missed(() => {      // Retry asks again at once
+    _liveAll.at = 0;
+    if (!out.length && state.view === "live") whenStill("live", renderLiveBoard);      // and nothing ticks with no game on
+  });
   if (late.length) Promise.all(late).then(() => { _liveAll.at = 0; if (state.view === "live") whenStill("live", renderLiveBoard); });
   return out;
   });
@@ -29354,6 +29374,9 @@ async function renderLiveBoard() {
     if (typeof renderLivePicks === "function") { renderLivePicks.hold = true; setTimeout(bets, 2500); }
   }
   const games = await fetchAllLive();
+  // When each league's scores last came, for the card that says they did not (outageHTML).
+  Object.entries(fetchAllLive.held || {}).forEach(([s, h]) => { _lastGood.set(`live_${s}`, h.at);
+    _lastGood.set("live", Math.max(h.at, _lastGood.get("live") || 0)); });
   _liveDrawnSig = liveSig(games);
   liveTickArm(games);
   liveWordsLoad(games);
@@ -29425,7 +29448,7 @@ async function renderLiveBoard() {
   const darkWhy = _liveChip !== "all" && !shown.length
     ? liveFeedWhyHTML(_liveChip, _liveFeedState, Date.now()) : "";
   const nothingHere = _liveChip !== "all" && !shown.length
-    ? liveUnread(_liveChip, _liveFeedState) ? outageHTML(`the live ${lgCode(_liveChip)} scores`, "live")
+    ? liveUnread(_liveChip, _liveFeedState) ? outageHTML(`the live ${lgCode(_liveChip)} scores`, `live_${_liveChip}`)
     : `<p class="rail-quiet" style="margin:0 0 ${darkWhy ? 6 : 22}px">No ${escapeHtml(
         lgCode(_liveChip))} games in progress
         right now — ${games.length} live across the other leagues (choose All).</p>
