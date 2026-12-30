@@ -25,6 +25,12 @@ from __future__ import annotations
 MIN_GAIN = 0.5
 #: Shown at most, lineup fixes.
 MAX_FIXES = 3
+#: No trade idea after this week. Playoffs start in Week 15 on ESPN, Yahoo and Sleeper unless a league moves them, and
+#: leagues stop trading before. Only Sleeper's desk is told the league's own deadline, so on 29 December 2026, the week
+#: of most finals, the other two still had "Trade idea with ..." on the list.
+LAST_TRADE_WEEK = 14
+#: The regular season's last week, one after most leagues' final.
+LAST_WEEK = 18
 
 
 def _pts(x) -> str:
@@ -110,6 +116,13 @@ def build(*, lineup: dict | None = None, h2h: dict | None = None, pickups: dict 
     ``next_byes`` [(player, team)] of starters off next week, ``kickoffs``
     {team: {day, time}}."""
     out: list = []
+    if week and int(week) > LAST_WEEK:
+        return [{"kind": "season", "tone": "info", "title": "The fantasy season is over", "gain": None, "section": None,
+                 "detail": "Your league plays again in September. There is no lineup to set until then."}]
+    if week and int(week) == LAST_WEEK:
+        out.append({"kind": "season", "tone": "info", "title": "Most leagues finished in Week 17", "gain": None, "section": None,
+                    "detail": "The rest of this list is for a league whose final is in Week 18, when teams with nothing "
+                              "left to play for often rest their best players."})
     L = lineup or {}
     swaps = [s for s in L.get("swaps") or [] if float(s.get("gain") or 0) >= MIN_GAIN]
     # 1. A starter who will not play, then the other fixes.
@@ -181,7 +194,8 @@ def build(*, lineup: dict | None = None, h2h: dict | None = None, pickups: dict 
                     "detail": ", ".join(names) + ". Line up a replacement on this week's waivers.",
                     "gain": None, "section": "lineup"})
     # 6. A trade that helps both teams.
-    good = [t for t in trades or [] if float(t.get("my_gain") or 0) > 0 and float(t.get("their_gain") or 0) > 0]
+    good = [t for t in (trades or [] if int(week or 0) <= LAST_TRADE_WEEK else [])
+            if float(t.get("my_gain") or 0) > 0 and float(t.get("their_gain") or 0) > 0]
     if good:
         t = good[0]
         out.append({"kind": "trade", "tone": "info",

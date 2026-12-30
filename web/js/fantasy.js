@@ -302,7 +302,7 @@ async function renderFantasy() {
   // the usage table — the thing the page is FOR — sat below camp reports,
   // the waiver pulse, the offseason tracker and the draft kit.
   const _ffLead = `${ff101HTML()}${ffStripHTML(d)}`;
-  const _ffUsage = `    <div class="ls-note">Shares are of TEAM volume: targets for WR/TE/QB, carries for RB.
+  const _ffUsage = `    ${ffPhaseHTML(d, "usage")}<div class="ls-note">Shares are of TEAM volume: targets for WR/TE/QB, carries for RB.
       The delta column is the money — a riser at 42% beats a flat 60%.</div>
     <div class="section-title">Usage movers
       <span class="sub">— season vs 4-week vs last week, biggest role changes first</span></div>
@@ -319,7 +319,7 @@ async function renderFantasy() {
       ${usageRows || `${panelEmpty("No usage rows for this season yet.")}`}
     </div>
 `;
-  const _ffTrade = `    <div class="section-title">Buy low
+  const _ffTrade = `    ${ffPhaseHTML(d, "trade")}<div class="section-title">Buy low
       <span class="sub">— volume-expected points say the production is coming</span></div>
     <p class="ffr-note">Each bar: what the player has scored a game (the fill) against what the chances are worth
       (the mark): expected points (xFP) off every play where the play-by-play is in, the volume where it
@@ -390,7 +390,7 @@ async function renderFantasy() {
      _ffUsage],
     ["waivers", "Waivers & starts",
      "who to pick up and stream",
-     ffThroughHTML(d) + waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
+     ffPhaseHTML(d, "waivers") + ffThroughHTML(d) + waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)
      + waiverPulseHTML(d.trending)],
     ["trade", "Trade targets",
      "buy low, sell high",
@@ -702,6 +702,35 @@ function waiverRowHTML(r) {
   return ffRow({ player: r.player, team: r.team, position: r.position, headshot: r.headshot, chips: ffListed(r),
                  meta: nflName(r.team), why: r.why, bar: ffShareBar(r.share, before),
                  num: pct0Or(r.share), unit: "share", tone: (r.delta || 0) > 0 ? "pos" : "" });
+}
+
+/* WHERE THE FANTASY SEASON STANDS, by the last week played (30 December 2026): "late" once most leagues have closed
+   trades for their playoffs (Weeks 15 to 17), "last" in Week 18, when most leagues have finished, and "over" from then
+   to the next season's first game. The rooms said the same words all year. */
+function ffPhase(d) {
+  const w = Number((d || {}).usage_through_week) || 0;
+  return w >= 18 ? "over" : w === 17 ? "last" : w >= 14 ? "late" : "";
+}
+function ffPhaseHTML(d, room) {
+  const said = {
+    trade: {
+      late: "Most leagues have stopped trading for the season. These lists still say who has scored more or less than his chances were worth.",
+      last: "Most leagues have finished. These lists still say who has scored more or less than his chances were worth.",
+      over: "The season is over, so there is nobody to trade for. These lists say who scored more or less than his chances were worth this season, which helps if your league keeps players for the next one.",
+    },
+    waivers: {
+      last: "Most leagues finished in Week 17. This is for a league that plays Week 18, when teams with nothing left to play for often rest their best players.",
+      over: "The season is over, so there is nobody to pick up. These lists are the last weeks\u2019 and start again in September.",
+    },
+    usage: { over: "The season is over. These are its last shares of the work, and they start again in September." },
+  }[room] || {};
+  const line = said[ffPhase(d)];
+  return line ? `<div class="ls-note ff-phase">${line}</div>` : "";
+}
+
+function ffSeasonOverHTML(d) {
+  return `<div class="card"><p style="margin:0"><b>The fantasy season is over.</b> There is no lineup to set and nobody to
+    pick up until September. How ${d.league ? `<b>${escapeHtml(d.league)}</b>` : "your league"} went is below.</p></div>`;
 }
 
 /* WHICH WEEK THESE PANELS ARE ABOUT (2026-12-15). The usage, waiver and
@@ -4948,6 +4977,15 @@ async function renderLeagueDesk(leagueId, userId, platform, hostId) {
      his. */
   _ffDesk = d;
   const W = typeof QBWeek !== "undefined" ? QBWeek : null;
+  /* AFTER WEEK 18 (30 December 2026) there is no lineup to set, nobody to pick up and no trade to send, and the desk
+     went on saying "Your week: what to do now" all winter. How the season went stays. */
+  if (ffPhase(_ffData) === "over") {
+    host.innerHTML = ffSeasonOverHTML(d) + ffStandingsHTML(d) + `<div id="ffs"></div>` + ffTeamsHTML(d);
+    paintMyCalendar(`<p class="rank-help">The fantasy season is over. Your calendar comes back with the NFL’s next
+      schedule.</p>`, true);
+    if (W) W.season(host, leagueId, userId, platform);
+    return;
+  }
   host.innerHTML = (W ? W.live(d) + W.todo(d) : "") + ffH2HHTML(d) + ffLineupHTML(d)
     + ffStartersBoardHTML((d.lineup || {}).starters) + (W ? W.pickups(d) : "")
     + ffScoringGapsHTML(d) + ffTradesHTML(d) + ffStandingsHTML(d) + `<div id="ffs"></div>` + ffTeamsHTML(d);
@@ -5287,12 +5325,18 @@ function ffScoringGapsHTML(d) {
 }
 
 function ffTradesHTML(d) {
-  const trades = d.trades || [];
   const sum = d.trade_summary || {};
+  /* THE WEEK DECIDES TOO (30 December 2026). Only a Sleeper league hands over its trade deadline; an ESPN or a Yahoo
+     league was offered trades through its final and past the season's end. */
+  const wk = Number(d.week || (d.projection_week || {}).week) || 0;
+  const over = wk > 17, late = wk > 14 && !over && (d.platform === "espn" || d.platform === "yahoo");
+  const trades = over ? [] : d.trades || [];
   return `
     <div class="section-title">Trades worth proposing
       <span class="sub">\u2014 only deals where BOTH starting lineups improve</span></div>
     <div class="card">
+      ${late && trades.length ? `<p class="rank-help">Most leagues stop trading before their playoffs. Check that
+        yours still does before you send one.</p>` : ""}
       ${trades.length ? trades.map((t, i) => `
         <div class="ld-trade">
           <div class="ld-trade-head">
@@ -5312,6 +5356,7 @@ function ffTradesHTML(d) {
         : sum.closed_after_week ? `<p class="rank-help">Your league\u2019s trade deadline
            was Week ${escapeHtml(String(sum.closed_after_week))}, so no trades are
            suggested.</p>`
+        : over ? `<p class="rank-help">Most leagues have finished, so no trades are suggested.</p>`
         : `<p class="rank-help">No trade improves both starting lineups right
            now. That is a real answer \u2014 a deal that only helps you is a
            request, not a trade.</p>`}
