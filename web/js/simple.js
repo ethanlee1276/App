@@ -266,6 +266,25 @@ async function sfTopPickHTML() {
   return sports.map((s) => sfPotdCardHTML(s, leagues[s], s === lead)).join("");
 }
 
+/* THE DAY'S PICKS FOLLOW THEIR GAMES (30 December 2026). The feed loads no scoreboard, and a basketball pick carries no
+   start of its own: the NBA's still said "Bet it" at 7:43 PM, thirty-three minutes into its game, and a feed left open
+   said it all night. The scoreboards are read once the feed is drawn and again at every look (with the day's file
+   ``again``, for how each pick went), and only the row under a pick is changed. */
+async function sfPotdKeepUp(host, again) {
+  if (typeof fetchFastLiveAll !== "function" || !host.querySelector("[data-sf-potd]")) return;
+  if (again) _topPickCache = null;
+  await fetchFastLiveAll().catch(() => {});
+  const t = document.createElement("template"), who = (x) => x.querySelector(".sf-pick-what b").textContent;
+  t.innerHTML = await sfTopPickHTML();
+  t.content.querySelectorAll("[data-sf-potd]").forEach((now) => {
+    const el = host.querySelector(`[data-sf-potd="${now.dataset.sfPotd}"]`);
+    if (!el) return;
+    if (who(el) !== who(now)) { el.replaceWith(now); return; }
+    const a = el.querySelector(".sf-acts"), b = now.querySelector(".sf-acts");
+    if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML;
+  });
+}
+
 /* Its face, as every other pick on the feed has one (29 December 2026): the player's photo, a side's mark, a total's
    league. The card's own teams first (engine/potd.team_marks): this page loads no college board. */
 function sfPotdFace(pick, s, marks) {
@@ -415,6 +434,7 @@ async function renderSimple(opts = {}) {
     const sub = host.querySelector(".sf-age");
     if (sub) sub.textContent = sfAge(feed);
     sfArm();
+    sfPotdKeepUp(host, true);
     // THE SAME CARDS DRAW NOTHING: the file is rewritten every cycle, but a redraw is only for a change a reader
     // can see (a card in or out, a price or a chance moved).
     if (sig === _sf.seen) return;
@@ -449,6 +469,7 @@ async function renderSimple(opts = {}) {
   sfNewsWatch();
   sfArm();
   sfDrawn();
+  sfPotdKeepUp(host);
 }
 
 /* The injury report's news on the parlays drawn, looked at again every two minutes (js/report.js newsWatch). */

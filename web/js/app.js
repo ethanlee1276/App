@@ -4160,8 +4160,8 @@ function potdPhase(pick, d = state.data, sport = state.sport) {
     .map((t) => String(t || "").trim()).filter(Boolean));
   const mine = (g) => g && g.home && g.away && teams.has(g.home) && teams.has(g.away)
     && !(pick.game_number && g.game_number && Number(g.game_number) !== Number(pick.game_number));
-  const fast = ((typeof _liveAll !== "undefined" && _liveAll && _liveAll.all) || [])
-    .filter((e) => e && e.sport === sport).map((e) => e.g);
+  // Every scoreboard this page has read, the newest first.
+  const fast = fastReads(sport).reverse().flatMap((r) => r[1] || []);
   const games = [...fast, ...((d && d.games) || [])].filter(mine);
   const on = games.find((g) => ["live", "final"].includes(((g.live || {}).state)));
   if (on) return { state: on.live.state, row: null, game: on };
