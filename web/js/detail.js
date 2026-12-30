@@ -6480,6 +6480,12 @@ function gpLineHTML(d, league, lv) {
   const now = gpPeriodNow(league, lv);
   const done = lv.state === "final";
   const tot = (ha) => (ha === "home" ? lv.home_score : lv.away_score);
+  // The period being played is what the ones before it leave of the score: the periods ride in the play file, a step behind the scoreboard ("7" in
+  // the first quarter and 9 in all, 30 December 2026; read between two play files 16 of 94 sides did not add up, 13 of the NBA's 44).
+  if (now && league !== "mlb") ["away", "home"].forEach((ha) => {
+    const left = Number(tot(ha)) - L[ha].slice(0, now - 1).reduce((n, v) => n + v, 0);
+    if (L[ha].length >= now && tot(ha) != null && left >= 0) L[ha][now - 1] = left;
+  });
   const win = done && Number(lv.home_score) !== Number(lv.away_score)
     ? (Number(lv.home_score) > Number(lv.away_score) ? "home" : "away") : "";
   const row = (ha) => `<tr class="${win && win !== ha ? "lost" : ""}"><th scope="row"><span class="gp-ls-team">${teamMarkIn(league, d[ha], 20)}<span>${

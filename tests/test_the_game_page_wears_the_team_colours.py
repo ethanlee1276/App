@@ -241,6 +241,26 @@ def test_the_line_score_is_read_off_the_plays_when_the_file_has_none():
     assert '<td class="now">0</td>' in html and '<td class="t">15</td>' in html
 
 
+def test_the_period_being_played_adds_up_to_the_score_over_it():
+    """Brooklyn at Portland, 30 December 2026: "7" in the first quarter and 9 in all, on one line. The quarters ride in the play file and the score
+    in the scoreboard's, which is newer; between two play files 16 of 94 sides did not add up."""
+    got = _node("""
+      const row = (ls, lv, league = "nba") => (gpLineHTML({ away: "MIN", home: "DET", linescores: { MIN: ls[0], DET: ls[1] } }, league, lv) || "")
+        .split("<tr").slice(2).map((r) => [...r.matchAll(/<td[^>]*>([^<]*)<\\/td>/g)].map((m) => m[1]).join(" "));
+      const live = (period, a, h) => ({ state: "live", period, away_score: a, home_score: h });
+      return [row([[7], [12]], live("Q1", 9, 12)), row([[24, 41, 20], [17, 18, 22]], live("Q3", 86, 58)),
+              row([[24, 41, 20], [17, 18, 22]], live("Q4", 90, 60)), row([[24, 41], [17, 18]], live("Halftime", 65, 35)),
+              row([[7], [12]], live("Q1", 5, 12)).length, row([[1, 1, 2, 0], [2, 2, 0, 0]], live("SO", 5, 4), "nhl")];
+    """)
+    if got is None:
+        return
+    assert got[0] == ["9    9", "12    12"], got[0]
+    assert got[1] == ["24 41 21  86", "17 18 23  58"], "the two quarters before it are what they were"
+    assert got[2] == ["24 41 20  90", "17 18 22  60"], "a quarter the play file has not seen begin stays empty: its points could be the last one's"
+    assert got[3] == ["24 41   65", "17 18   35"] and got[4] == 2
+    assert got[5] == ["1 1 2 0 5", "2 2 0 0 4"], "a shootout is no period of its own on the scoreboard: nothing is worked out"
+
+
 def test_overtime_gets_its_column_and_a_final_dims_the_side_that_lost():
     got = _node("""
       const d = { away: "MIN", home: "DET", linescores: { MIN: [0, 7, 14, 0, 3], DET: [14, 7, 0, 0, 0] } };
