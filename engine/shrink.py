@@ -83,6 +83,8 @@ FILES = ("js/app.js", "js/visuals.js", "css/styles.css", "index.html",
          "js/playerpage.js", "css/playerpage.css",
          # The colours' cross-fade (2026-11-17), fetched after the first paint.
          "js/washfade.js", "css/washfade.css",
+         # The site dressed for a holiday (2026-12-30), fetched on those days only.
+         "js/holidays.js", "css/holidays.css", "js/holidaysky.js",
          # The marker that glides between tabs, and the bars that fill (2026-12-29), fetched by it.
          "js/motion.js", "css/motion.css", "js/emptyart.js", "css/emptyart.css",
          "css/record.css", "css/detail.css", "css/account.css", "css/more.css",

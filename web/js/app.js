@@ -840,6 +840,24 @@ function twPin() {
    once the page has loaded. */
 window.addEventListener("load", () => setTimeout(() => window.QB_STALE || loadRoom("js/washfade.js", "css/washfade.css"), 900));
 
+/* THE SITE DRESSED FOR A HOLIDAY (js/holidays.js, 30 December 2026): asked for on these days only, after the page is
+   drawn. The days are month and day as one number, from js/holidays.js's own rules (the test compares every day). */
+const LOOK_DAYS = {
+  2026: "1230-1231",
+  2027: "101 118 205-209 212-215 309-311 316-317 322-323 326-328 401 421-423 505 508-509 515-517 531 619-620 703-704 906 1001-1003 1011 1027-1102 1111 1123-1126 1215-1231",
+  2028: "101 117 125-128 212-214 221 226-229 311-312 316-317 401 410-412 414-416 422 504-506 513-514 529 617-619 703-704 904 920-922 1009 1016-1018 1027-1102 1111 1121-1124 1212-1231",
+  2029: "101 115 211-216 219 301-302 316-317 330-401 422-425 505 512-513 528 616-617 619 703-704 903 909-911 1008 1027-1102 1104-1106 1111 1120-1123 1201-1209 1215-1231",
+  2030: "101 121 202-206 210 212-214 218 304-305 316-317 320-321 401 413-415 417-422 505 511-512 527 615-616 619 703-704 902 927-929 1014 1025-1102 1111 1126-1129 1215-1231",
+  2031: "101 120 122-126 209 212-214 217 224-225 309-310 316-317 401-404 407-409 411-413 422 505 510-511 526 614-615 619 703-704 901 917-919 1013 1027-1102 1111 1113-1115 1125-1128 1209-1231",
+};
+function holidayLook() {
+  const d = new Date(), n = (d.getMonth() + 1) * 100 + d.getDate();
+  const today = (LOOK_DAYS[d.getFullYear()] || "").split(" ").some((w) => n >= +w.split("-")[0] && n <= +w.split("-").pop());
+  if ((today || /[?&]look=/.test(location.search)) && !window.QB_STALE) loadRoom("js/holidays.js", "css/holidays.css");
+}
+window.addEventListener("load", () => setTimeout(holidayLook, 1200));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) holidayLook(); });
+
 function applySport() {
   // A sport with no metadata used to throw here and leave the previous
   // league's page on screen under the new league's branding.
