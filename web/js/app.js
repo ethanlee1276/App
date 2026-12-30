@@ -27861,32 +27861,32 @@ async function fetchAllLive() {
           // `no-cache`: asked every time, a 304 when it has not moved.
           const rf = await quick;
           feed.down = !rf || rf.status !== 404;      // a file the server says is not there is not an outage (fetchJSON)
-          /* A SCOREBOARD THAT MISSES A TURN KEEPS ITS GAMES FOR A MINUTE (29 December 2026). It is asked every five seconds,
-             and one ask lost in a lift took every live game off the tab for 45 seconds and more after the phone was back:
-             with no games on it the tab stopped asking. */
+          /* A SCOREBOARD THAT MISSES A TURN KEEPS ITS GAMES (29 and 30 December 2026). It is asked every five seconds, and one
+             ask lost in a lift took every live game off the tab for 45 seconds and more after the phone was back: with no
+             games on it the tab stopped asking. For a minute it counts as read. After that it does not, and its games still
+             stand unless the board is the newer: 60-58 at Atlanta had gone back to the 50-44 its board was built with. */
           const held = fetchAllLive.held || (fetchAllLive.held = {});
           let df = rf && rf.ok ? await rf.json().catch(() => null) : null;
+          const had = !df && feed.down && held[sport];
           if (df) held[sport] = { at: Date.now(), df };
-          else if (feed.down && held[sport] && Date.now() - held[sport].at < 60000) df = held[sport].df;
-          if (df) {
-            feed = { ok: true, note: String(df.note || ""),
-                     stamp: String(df.generated_at || ""), board };
-            if (Array.isArray(df.games) && df.games.length) {
-              // MERGE, never replace. The fast file knows the score and
-              // the clock; the BOARD knows the odds grid and the live
-              // win-probability track. Wholesale replacement silently
-              // unplugged both the moment the fast loop shipped —
-              // Ethan, 2026-08-18: "the live probablility chart
-              // definitly doesnt show or work." Fast fields win where
-              // both speak (they are fresher); board-only fields
-              // survive.
-              const byKey = new Map(games.map((g) => [`${g.away}@${g.home}`, g]));
-              games = df.games.map((fg) => {
-                const bg = byKey.get(`${fg.away}@${fg.home}`);
-                return bg ? { ...bg, ...fg,
-                              live: { ...(bg.live || {}), ...(fg.live || {}) } } : fg;
-              });
-            }
+          else if (had && Date.now() - had.at < 60000) df = had.df;
+          if (df) feed = { ok: true, note: String(df.note || ""), stamp: String(df.generated_at || ""), board };
+          else if (had && !(stampMs(d.generated_at) > stampMs(had.df.generated_at))) df = had.df;
+          if (df && Array.isArray(df.games) && df.games.length) {
+            // MERGE, never replace. The fast file knows the score and
+            // the clock; the BOARD knows the odds grid and the live
+            // win-probability track. Wholesale replacement silently
+            // unplugged both the moment the fast loop shipped —
+            // Ethan, 2026-08-18: "the live probablility chart
+            // definitly doesnt show or work." Fast fields win where
+            // both speak (they are fresher); board-only fields
+            // survive.
+            const byKey = new Map(games.map((g) => [`${g.away}@${g.home}`, g]));
+            games = df.games.map((fg) => {
+              const bg = byKey.get(`${fg.away}@${fg.home}`);
+              return bg ? { ...bg, ...fg,
+                            live: { ...(bg.live || {}), ...(fg.live || {}) } } : fg;
+            });
           }
         } catch (e) {}
         _liveFeedState[sport] = feed;
