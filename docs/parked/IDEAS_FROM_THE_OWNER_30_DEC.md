@@ -13,3 +13,16 @@ first, and trust the code and the record over the plan's numbers. The link to th
    on show. The plan read 65 and 59, down 10.6 units, on the public page. This changes which picks post, so: build it
    switched off, show what it would have done on the record, then ask the owner. Read it beside the owner's earlier word
    (the Pick of the Day comes from the likely picks) and the price-age rule already built and waiting (8e103c57).
+
+## Later the same day: the bracket spec is written, and the order changed
+
+"Send it but make sure it knows not too do anything and wait for usage too reset" (the owner). So nothing is built,
+checked or read ahead before Monday, 4 January 2027, 6:00 AM Eastern. The link to the spec is in the main chat.
+
+The order after the reset:
+1. Step 1 of the spec, the 76-team repair, ahead of the NBA front page. The spec says engine/ncaarace.py assumes 68
+   teams (FIELD) and the 2027 field is 76. Not checked here yet.
+2. The NBA as the front page, ready for 15 February.
+3. Step 2 of the spec, the filled bracket, with the title chances free. The game-by-game and the other round chances
+   stay for members.
+Idea 3, the Pick of the Day, still needs the owner's OK before it is switched on.
