@@ -703,6 +703,23 @@ def test_the_page_in_a_browser_at_390_and_1280():
                     assert "Al Horford grabs a defensive rebound." in page.evaluate("document.querySelector('.gc-dv .gc-dv-said').textContent")
                     # The four views fit across a phone; nothing scrolls sideways.
                     assert page.evaluate("(() => { const v = document.querySelector('.hc-views'); return v.scrollWidth <= v.clientWidth + 1; })()")
+                    # The second screen at 118 to 124: every digit on the screen, the close button whole and clear of the names and the score.
+                    page.evaluate("document.querySelector(\"[data-big='on']\").click()")     # it is behind the three dots
+                    page.wait_for_selector("#pbp-big .pbp-big-x")
+                    for w, h in ((320, 640), (390, 844), (844, 390), (1280, 900)) if width < 600 else ((1280, 900),):
+                        page.set_viewport_size({"width": w, "height": h})
+                        big = page.evaluate("""(() => {
+                          Object.assign(PBP_BIG.d.live, { away_score: 118, home_score: 124 }); pbpBigPaint();
+                          const box = (e, text) => { const g = document.createRange(); g.selectNodeContents(e); const b = (text ? g : e).getBoundingClientRect();
+                            return [b.left, b.top, b.right, b.bottom]; };
+                          return { x: box(document.querySelector('.pbp-big-x')), said: [...document.querySelectorAll('.pbp-big-score span, .pbp-big-score b')].map((e) => box(e, true)) }; })()""")
+                        x = big["x"]
+                        assert x[0] >= 0 and x[1] >= 0 and x[2] <= w and x[3] <= h, ("the close button", w, x)
+                        assert all(b[0] >= 0 and b[2] <= w for b in big["said"]), ("a digit off the screen", w, big["said"])
+                        assert not [b for b in big["said"] if b[0] < x[2] and b[2] > x[0] and b[1] < x[3] and b[3] > x[1]], ("the button on the score", w, big)
+                    page.click(".pbp-big-x")
+                    page.set_viewport_size({"width": width, "height": 900})
+                    assert not page.query_selector("#pbp-big"), "closed again"
                     page.click("[data-hc-view='shots']")
                     page.wait_for_selector(".hc-stage.v-shots")
                     assert len(page.query_selector_all(".hc-stage.v-shots .hc-svg .hc-shot")) == 8
