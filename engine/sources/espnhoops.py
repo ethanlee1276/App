@@ -514,9 +514,15 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
     import json
     import time
     now, rests = time.time(), _rests()
-    tries = [(url, cache_name, lambda d: d, DEFAULT_AGENT)] + [
+    # The first door is read by the web door's own test (the same page), as every other door is: a page whose games
+    # had gone by another name came back as a night without any, and the board read "offseason" (30 December 2026).
+    tries = [(url, cache_name, doors[0][1] if doors else (lambda d: d), DEFAULT_AGENT)] + [
         (d[0], cache_name.replace(".json", f"_door{n}.json"), d[1], d[2] if len(d) > 2 else DEFAULT_AGENT)
         for n, d in enumerate(doors, 1)]
+
+    def shaped(unwrap, page):
+        """The page in the site API's shape, or None for one that isn't (every page of ESPN's is a dictionary)."""
+        return unwrap(page) if isinstance(page, dict) else None
 
     def taken(name):
         try:
@@ -529,7 +535,7 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
         if not path.exists() or (fresh and now - path.stat().st_mtime >= ttl):
             return None
         try:
-            return unwrap(json.loads(path.read_text(encoding="utf-8")))
+            return shaped(unwrap, json.loads(path.read_text(encoding="utf-8")))
         except ValueError:
             return None
     # THE NEWEST COPY ANSWERS, whichever door it came through (28 December 2026): a box score read again after its
@@ -546,7 +552,7 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
         if rests.get(key, 0) > now:
             continue
         try:
-            got = unwrap(fetch_json(door, name, ttl=ttl, user_agent=agent, stale_ok=False))
+            got = shaped(unwrap, fetch_json(door, name, ttl=ttl, user_agent=agent, stale_ok=False))
         except DataUnavailable as exc:
             first = first or exc
             _seen(key, getattr(exc, "status", None), now)

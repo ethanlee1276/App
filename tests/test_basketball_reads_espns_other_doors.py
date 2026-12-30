@@ -133,7 +133,7 @@ def test_each_door_is_asked_under_our_own_name_too_and_says_what_it_answered():
 
 def test_the_fetcher_can_refuse_to_answer_with_a_stale_copy():
     src = (ROOT / "engine" / "sources" / "fetch.py").read_text(encoding="utf-8")
-    assert "stale_ok: bool = True" in src and "if stale_ok and path.exists():" in src
+    assert "stale_ok: bool = True" in src and "if stale_ok and old is not None:" in src
 
 
 if __name__ == "__main__":

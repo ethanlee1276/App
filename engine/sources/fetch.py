@@ -378,51 +378,54 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     if stale_ok and url.startswith(ESPN_API_HOST):
         web = ESPN_WEB_HOST + url[len(ESPN_API_HOST):]
         doors = [web, url] if _API_RESTING_UNTIL[0] > time.time() else [url, web]
-    first_exc = None
-    text = got_from = None
+
+    def copy():
+        """The last copy, or None: there is none, or it does not parse (then it goes, and the next read asks)."""
+        try:
+            return _json.loads(path.read_text(encoding="utf-8"))
+        except OSError:
+            return None
+        except ValueError:
+            path.unlink(missing_ok=True)
+            return None
+
+    # AN ANSWER THAT IS NOT THE PAGE IS A DOOR THAT DID NOT ANSWER (30 December 2026, made to happen with a stand-in
+    # web). A 503 was answered with the last copy; a 200 that held a web page, nothing at all or half a page was raised
+    # past it, and `{}`, null or an error in JSON was kept OVER it. Only the web door's answers were looked at. With
+    # ESPN's first door open, one such answer from the injury board cost the NBA's board its list of who is out, and a
+    # man ruled out was picked again. Every door is now held to the same: the next door, then the last copy.
+    first_exc, old = None, copy()
     for where in doors:
         try:
-            text, got_from = read(where), where
-            break
+            text = read(where)
         except Exception as exc:                                      # noqa: BLE001
             first_exc = first_exc or exc
             if where.startswith(ESPN_API_HOST) and _status_of(exc) in (401, 403, 429):
                 _API_RESTING_UNTIL[0] = time.time() + API_REST_S
-    if text is None:
-        exc = first_exc
-        # ``stale_ok=False``: a refused read says so instead of answering with the last copy (espnhoops tries ESPN's
-        # other doors first, 3 December 2026).
-        if stale_ok and path.exists():
-            try:
-                return _json.loads(path.read_text(encoding="utf-8"))
-            except ValueError:
-                path.unlink(missing_ok=True)
-        raise DataUnavailable(f"Could not fetch {url}: {exc}",
-                              status=_status_of(exc)) from exc
-
-    try:
-        data = _json.loads(text)
-    except ValueError as exc:
-        if got_from != url and stale_ok and path.exists():
-            try:
-                return _json.loads(path.read_text(encoding="utf-8"))   # the other door's page was not JSON
-            except ValueError:
-                path.unlink(missing_ok=True)
-        head = text.strip()[:70].replace("\n", " ")
-        raise DataUnavailable(
-            f"{got_from} did not return JSON — got {len(text)} byte(s) starting "
-            f"{head!r}. Nothing was cached.") from exc
-    if got_from != url:
+            continue
         try:
-            old = _json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+            data = _json.loads(text)
         except ValueError:
-            old = None
-        if not_the_feed(data, old):
-            if old is not None:
-                return old
-            raise DataUnavailable(f"{got_from} answered with something other than {url}'s feed. Nothing was cached.")
-    keep_copy(path, text)
-    return data
+            head = text.strip()[:70].replace("\n", " ")
+            first_exc = first_exc or DataUnavailable(
+                f"{where} did not return JSON — got {len(text)} byte(s) starting "
+                f"{head!r}. Nothing was cached.")
+            continue
+        if not_the_feed(data, old, where != url or url.startswith(ESPN_API_HOST)):
+            first_exc = first_exc or DataUnavailable(
+                f"{where} answered with something other than {url}'s feed. Nothing was cached.")
+            continue
+        keep_copy(path, text)
+        return data
+    # ``stale_ok=False``: a refused read says so instead of answering with the last copy (espnhoops tries ESPN's
+    # other doors first, 3 December 2026).
+    if stale_ok and old is not None:
+        return old
+    exc = first_exc
+    if isinstance(exc, DataUnavailable):
+        raise exc
+    raise DataUnavailable(f"Could not fetch {url}: {exc}",
+                          status=_status_of(exc)) from exc
 
 
 #: The keys of the error ESPN answers with in place of a page ({"code": 404, "message": ...}).
@@ -430,15 +433,20 @@ _ERROR_KEYS = frozenset({"code", "message", "detail", "details", "error", "error
                          "description", "type", "timestamp", "path", "debug", "trace"})
 
 
-def not_the_feed(data, old) -> bool:
-    """True when an answer from ESPN's web door must not replace the copy the site API last gave under the same
-    name: an error body, a page sharing no top-level key with the copy, or one that empties every list the copy had
-    filled. The last is the one that matters: an injury board of nobody hurt, from a door the reader never used
-    before, would clear every Out on the site, where the old copy only keeps them (and says how old it is)."""
-    if not isinstance(data, (dict, list)):
+def not_the_feed(data, old, espn: bool = True) -> bool:
+    """True when an answer must not replace the last copy kept under the same name.
+
+    Any address, where there is a copy: null, a number or a word, nothing (``{}``), an error's own body, or a list
+    where the copy is a dictionary (or the other way about). ESPN's (``espn``): any of the first with or without a
+    copy, a page sharing no top-level key with the copy, or one that empties every list the copy had filled. The last
+    is the one that matters: an injury board of nobody hurt would clear every Out on the site, where the old copy only
+    keeps them (and says how old it is)."""
+    if not isinstance(data, (dict, list)) or (isinstance(data, dict) and (not data or set(data) <= _ERROR_KEYS)):
+        return espn or bool(old)
+    if old and isinstance(old, (dict, list)) and type(data) is not type(old):
         return True
-    if isinstance(data, dict) and (not data or set(data) <= _ERROR_KEYS):
-        return True
+    if not espn:
+        return False
     if not isinstance(old, dict) or not isinstance(data, dict) or not old:
         return False
     if not set(old) & set(data):
