@@ -4270,7 +4270,7 @@ function potdInPlayHTML(pick, d, sport) {
   const hs = g.home_score != null ? g.home_score : lv.home_score, as = g.away_score != null ? g.away_score : lv.away_score;
   const nm = (a) => escapeHtml(teamNameIn(lg, a));
   const score = g.home && g.away && hs != null && as != null ? ` · ${nm(g.away)} ${as}–${hs} ${nm(g.home)}` : "";
-  const per = lv.period || g.period;
+  const per = liveSaid({ ...g, ...lv, period: lv.period || g.period })[0];
   if (ph.state === "final") {
     return `<p class="potd-inplay done" role="status"><b>Final</b>${score} · graded on the Record page</p>`;
   }
