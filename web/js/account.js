@@ -3813,6 +3813,15 @@ async function followSave() {
   }
 }
 
+// Drawn anew at every tap, the list of teams went back to its top and the leagues to their first: both stay where the thumb
+// left them (but for a new league's list).
+function followDraw(host, newLeague) {
+  const was = [".fol-tabs", newLeague ? null : ".fol-grid"].filter(Boolean).map((q) => [q, host.querySelector(q)])
+    .map(([q, e]) => [q, e ? e.scrollLeft : 0, e ? e.scrollTop : 0]);
+  host.innerHTML = followHTML();
+  for (const [q, x, y] of was) host.querySelector(q).scrollTo({ left: x, top: y, behavior: "instant" });
+}
+
 function followBind(host) {
   if (host.dataset.folBound) return;
   host.dataset.folBound = "1";
@@ -3837,7 +3846,7 @@ function followBind(host) {
       if (f.teams.length || f.players.length) await followSave();
       return done();
     }
-    host.innerHTML = followHTML();
+    followDraw(host, act === "lg");
   });
   host.addEventListener("submit", async (e) => {
     const form = e.target.closest && e.target.closest("[data-fol-form]");
@@ -3850,7 +3859,7 @@ function followBind(host) {
       const r = await fetch(`/api/players/search?q=${encodeURIComponent(q)}&sport=${encodeURIComponent(_fol.lg)}&scope=sport`);
       _fol.hits = r.ok ? ((await r.json()).players || []).slice(0, 8) : [];
     } catch (err) { _fol.hits = []; }
-    host.innerHTML = followHTML();
+    followDraw(host);
   });
 }
 
