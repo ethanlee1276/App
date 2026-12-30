@@ -13,7 +13,8 @@ from __future__ import annotations
 import json
 import re
 
-from .fetch import fetch_text, fetch_espn_text, DataUnavailable, DEFAULT_AGENT, STALE_SERVED, _cache_path, copy_age
+from .fetch import (fetch_text, fetch_espn_text, DataUnavailable, DEFAULT_AGENT, STALE_SERVED, _cache_path, copy_age,
+                    row_by_row)
 from ..models import LiveStatus
 
 ESPN_NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
@@ -338,6 +339,7 @@ def espn_carriers(comp: dict) -> tuple[list, list]:
     return nat, loc
 
 
+@row_by_row("events")
 def parse_espn_rows(data: dict, league: str = "nfl") -> list[dict]:
     """An ESPN scoreboard payload → one row per game, sides named.
 

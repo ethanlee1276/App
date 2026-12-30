@@ -31,7 +31,7 @@ import re
 import time
 
 from ..nhlnames import by_position
-from .fetch import CACHE_DIR, DEFAULT_AGENT, fetch_json
+from .fetch import CACHE_DIR, DEFAULT_AGENT, fetch_json, row_by_row
 
 ROOT = "https://site.api.espn.com/apis/site/v2/sports"
 
@@ -400,6 +400,7 @@ def newest_word(row: dict, now: dt.datetime | None = None) -> dict | None:
     return {"word": word, "day": day, "by": reported_by(row["comment"])}
 
 
+@row_by_row("injuries", "injuries")
 def parse_injuries(payload) -> list[dict]:
     """ESPN's envelope → flat rows, one per player designation.
 

@@ -9,6 +9,7 @@ decompresses ``.gz`` payloads.
 from __future__ import annotations
 
 import csv
+import functools
 import gzip
 import io
 import os
@@ -453,6 +454,61 @@ def not_the_feed(data, old, espn: bool = True) -> bool:
         return True
     filled = [k for k, v in old.items() if isinstance(v, list) and v]
     return bool(filled) and all(not data.get(k) for k in filled)
+
+
+#: What a row its parser was not written for raises. Never DataUnavailable: that is a read that failed already.
+ODD_ROW = (AttributeError, IndexError, KeyError, TypeError, ValueError)
+_ODD_SAID: set[str] = set()
+
+
+def _each_row(parse, page, keys: tuple) -> tuple:
+    """``(what the rows give together, rows read, rows left out)``, one row of ``page[keys[0]]`` at a time."""
+    rows = page.get(keys[0]) if keys and isinstance(page, dict) else None
+    if not isinstance(rows, list):
+        return None, 0, 1
+    out, read, lost = None, 0, 0
+    for row in rows:
+        def one(r):
+            return parse({**page, keys[0]: [r]})
+        try:
+            got, n, bad = one(row), 1, 0
+        except ODD_ROW:
+            got, n, bad = _each_row(one, row, keys[1:])      # its own rows, where it has some
+        read, lost = read + n, lost + bad
+        if got:
+            out = got if out is None else ({**out, **got} if isinstance(got, dict) else out + got)
+    return out, read, lost
+
+
+def row_by_row(*keys: str):
+    """A parser of a page of rows: ONE ROW IT CANNOT READ COSTS THAT ROW, NEVER THE PAGE (30 December 2026).
+
+    One game listed as null, or with a side that has no club yet, stopped a whole league's build, and the live scores of
+    every game with it: of 7,651 changes made to one row at a time over fourteen parsers, 421 ended that way.
+    ``keys`` name the page's list of rows, then the list inside a row where one man should not cost his club
+    ("injuries", "injuries"). The page is read whole first; only a page that will not be is read row by row, and what
+    was left out is printed (once a process for the same words). With no ``keys``, or when no row can be read, the page
+    is a failed read (:class:`DataUnavailable`), which every caller answers already: it keeps what it has, and says so.
+    A page that changed its shape must never pass for a day without a game."""
+    def wrap(parse):
+        @functools.wraps(parse)
+        def read(page, *args, **kwargs):
+            try:
+                return parse(page, *args, **kwargs)
+            except ODD_ROW as exc:
+                got, n, lost = _each_row(lambda p: parse(p, *args, **kwargs), page, keys)
+                why = f"{type(exc).__name__}: {str(exc)[:80]}"
+                if not got:
+                    raise DataUnavailable(f"{parse.__module__}.{parse.__name__} could not read the page "
+                                          f"({why})") from exc
+                said = f"  {parse.__module__}.{parse.__name__}: {lost} of {n + lost} row(s) could not be read and " \
+                       f"were left out ({why})"
+                if said not in _ODD_SAID:
+                    _ODD_SAID.add(said)
+                    print(said)
+                return got
+        return read
+    return wrap
 
 
 def fetch_csv(url: str, cache_name: str, **kw) -> list[dict]:

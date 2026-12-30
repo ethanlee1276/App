@@ -28,7 +28,7 @@ confident nonsense. Mapping by name costs nothing and cannot drift.
 from __future__ import annotations
 
 from . import fetch as _fetch
-from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable
+from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable, row_by_row
 from .names import tidy_team_name
 from .. import divisions as _divisions
 
@@ -190,6 +190,7 @@ def _venue(raw) -> dict:
     return {k: v for k, v in out.items() if v}
 
 
+@row_by_row("events")
 def parse_scoreboard(payload: dict, league: str = "") -> list[dict]:
     """One day's games: ids, teams, finals.
 
@@ -303,6 +304,7 @@ def parse_scoreboard(payload: dict, league: str = "") -> list[dict]:
     return out
 
 
+@row_by_row()                 # a box that cannot be read whole is that game waiting, never a man who did not play
 def parse_summary(payload: dict) -> list[dict]:
     """A game summary → per-player stat rows.
 
@@ -678,6 +680,7 @@ def ingest_day(conn, date: str, league: str = "wnba",
             # A copy taken before the league finished correcting the day is asked for once more (`copy_is_early`).
             again = {"ttl": 0} if _fetch.copy_is_early(_box_copies(league, g["game_id"]), date) else {}
             summary = fetch_summary(g["game_id"], league=league, **again)
+            players = parse_summary(summary)
         except DataUnavailable as exc:
             result["skipped"].append(f"{league} box {g['game_id']}: {exc}")
             continue
@@ -706,7 +709,7 @@ def ingest_day(conn, date: str, league: str = "wnba",
         by_id = {g.get("home_id"): g["home"], g.get("away_id"): g["away"]}
         by_id.pop(None, None)
         by_id.pop("", None)
-        for row in parse_summary(summary):
+        for row in players:
             row = dict(row, team=(by_id.get(row.get("team_id")) or club(row["team"])
                                   if league == "cbb" else club(row["team"])))
             # Identity once per player per game, not once per market — the

@@ -40,7 +40,7 @@ import json
 import re
 import unicodedata
 
-from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable
+from .fetch import DEFAULT_AGENT, ODD_ROW, fetch_json, DataUnavailable, row_by_row
 from .names import tidy_team_name
 
 BASE = "https://site.api.espn.com/apis/site/v2/sports/football/college-football"
@@ -355,6 +355,7 @@ def conference_ids(live: dict[str, str] | None = None) -> dict[str, str]:
     return {**CONFERENCE_IDS, **(live or {})}
 
 
+@row_by_row()
 def parse_teams(payload: dict) -> dict[str, dict]:
     """``{abbr: {name, nick, primary, alt, id}}`` from ESPN's teams feed.
 
@@ -534,13 +535,17 @@ def schools_only(board: dict) -> dict:
     """The day's board less its all-star games. They leave it as it is read, so the build counts a day with nothing else as
     a day with no game and looks ahead to the next one: on 8 January 2027 that is the semifinals, not the Hula Bowl."""
     def stars(ev):
-        sides = ((ev.get("competitions") or [{}])[0]).get("competitors") or []
-        return bool(sides) and all(all_star_side((c.get("team") or {}).get("displayName")) for c in sides)
+        try:
+            sides = ((ev.get("competitions") or [{}])[0]).get("competitors") or []
+            return bool(sides) and all(all_star_side((c.get("team") or {}).get("displayName")) for c in sides)
+        except ODD_ROW:
+            return False                # parse_scoreboard leaves a row nobody can read out, and says so
     events = (board or {}).get("events") or []
     kept = [ev for ev in events if not stars(ev)]
     return board if len(kept) == len(events) else dict(board, events=kept)
 
 
+@row_by_row("events")
 def parse_scoreboard(payload: dict,
                      conferences: dict[str, str] | None = None) -> list[dict]:
     """An ESPN scoreboard payload → the game dicts the CFB model reads.
@@ -1364,6 +1369,7 @@ def mark_first_td(rows: list[dict], payload: dict) -> bool:
     return True
 
 
+@row_by_row()                 # a box that cannot be read whole is that game waiting, never a man who did not play
 def parse_summary(payload: dict) -> list[dict]:
     """A game summary → per-player rows: {player, team, position, stats,
     espn_id, headshot}. Same contract as espnhoops.parse_summary."""
@@ -1506,13 +1512,13 @@ def ingest_player_logs(conn, start: str, end: str,
     # number, the id the play file's rows carry.
     for g in one_row_a_game(rows):
         try:
-            summary = fetch_summary(str(g["game_id"]))
+            players = parse_summary(fetch_summary(str(g["game_id"])))
         except DataUnavailable as exc:
             result["skipped"].append(f"cfb box {g['game_id']}: {exc}")
             continue
         result["games"] += 1
         opp = {g["home"]: g["away"], g["away"]: g["home"]}
-        for row in parse_summary(summary):
+        for row in players:
             if row.get("espn_id") or row.get("headshot"):
                 arows.append({"sport": "cfb", "player": row["player"],
                               "espn_id": row.get("espn_id", ""),
