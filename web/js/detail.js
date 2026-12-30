@@ -7022,13 +7022,15 @@ function gpPeriodsHTML(d, league, o) {
     const rows = plays.filter((p) => Number(p.period) === per);
     const now = per === newest && lv.state === "live";
     const [ta, th] = left[per], [pa, ph] = left[pers[pers.indexOf(per) - 1]] || [0, 0];
+    // A shootout's are its tries that went in (rinkcast.js rowOf's `made`): no goals of the game, and it stood at 0 to 0 however many did.
+    const tries = rows.some((p) => p.made != null), went = (t) => rows.filter((p) => p.made && p.team === t).length;
     const name = gpPeriodName(league, per, d);
     const mark = per <= reg || league === "mlb" ? String(per) : name === "Shootout" ? "SO" : per === reg + 1 ? "OT" : `${per - reg}OT`;
     const id = `per-${per}`;
     return `<details class="card gp-dr${now ? " live" : ""}" data-gp-key="${id}"${gpOpenAttr(id, now)}>
         <summary class="gp-dr-head"><span class="gp-dr-per" aria-hidden="true">${escapeHtml(mark)}</span>
           <span class="gp-dr-t"><b>${escapeHtml(name.charAt(0).toUpperCase() + name.slice(1))}</b><span class="gp-dr-play">${
-            escapeHtml(`${aw} ${ta - pa}, ${hm} ${th - ph}`)}</span>
+            escapeHtml(tries ? `${aw} ${went(d.away)}, ${hm} ${went(d.home)}` : `${aw} ${ta - pa}, ${hm} ${th - ph}`)}</span>
             <span class="gp-dr-meta">${rows.length} play${rows.length === 1 ? "" : "s"}</span></span>
           <span class="gp-dr-score"><span>${escapeHtml(aw)} <b>${ta}</b></span><span>${escapeHtml(hm)} <b>${th}</b></span></span></summary>
         ${playsHTML({ plays: rows.slice().reverse(), home: d.home, away: d.away, home_abbr: d.home_abbr, away_abbr: d.away_abbr, league,

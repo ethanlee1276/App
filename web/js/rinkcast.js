@@ -478,7 +478,8 @@
      left, and the event itself for its words (`sayPlay`). */
   const rowOf = (e) => ({ kind: "hockey", id: e.id, period: e.period, clock: clockOf(e), team: e.team || "", player: e.player || "",
     event: e.kind || "play", scoring: e.kind === "goal", shot: false,
-    away_score: e.kind === "goal" && e.score ? e.score[0] : null, home_score: e.kind === "goal" && e.score ? e.score[1] : null, rink: e });
+    away_score: e.kind === "goal" && e.score ? e.score[0] : null, home_score: e.kind === "goal" && e.score ? e.score[1] : null, rink: e,
+    ...(e.kind === "try" ? { made: e.res === "goal" } : {}) });
   function sayPlay(e, d) {
     const m = momentOf(e, d);
     if (m) return { moment: m };
