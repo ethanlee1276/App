@@ -331,8 +331,10 @@
     return `<span class="hol-pic" aria-hidden="true">${svg(ART[a](...c), 38, 38, "0 0 24 24")}</span><span class="hol-words"><b${head.length > 22 ? ' class="long"' : ""}>${head}</b>${
       isEve(looks) ? `<span class="hol-clock" aria-hidden="true">${date.getFullYear() + 1} in <b>${left(date)}</b></span>` : line ? `<span>${line}</span>` : ""}${also ? `<span>${also}</span>` : ""}</span>`;
   }
-  const left = (now) => {                              // to midnight, on the reader's own clock
-    const s = Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000)), two = (n) => String(n).padStart(2, "0");
+  // Seconds to midnight, on the reader's own clock.
+  const secs = (now) => Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000));
+  const left = (now) => {
+    const s = secs(now), two = (n) => String(n).padStart(2, "0");
     return `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${s >= 3600 ? two(Math.floor(s / 60) % 60) : Math.floor(s / 60)}:${two(s % 60)}`;
   };
   const noSign = () => document.querySelectorAll(".hol-sign").forEach((n) => n.remove());
@@ -356,12 +358,13 @@
   /* The last hour of the year: a small clock under the bar, on every page. Its last minute is on the sign, and at
      midnight the new year's look goes on with its fireworks, on whatever page is open. */
   function countdown() {
-    const now = new Date(), s = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 1000);
+    const now = new Date(), s = secs(now);
     if (now.getMonth() !== 11 || now.getDate() !== 31) return wear();
     let tag = document.querySelector(".hol-tag");
     if (s <= 3600 && s > 60 && !tag && !wall()) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
     if (tag) { if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
-    if (s <= 60 && !worn.last) { worn.last = 1; if (!wall() && !document.hidden) sign(signHTML(worn.looks, now), 0); }
+    // Whoever opens the page in it, or comes back to it, has the count too, and the day's own sign does not take its place.
+    if (s <= 60 && !worn.last && !wall() && !document.hidden) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); }
     const clock = document.querySelector(".hol-sign .hol-clock b");
     if (clock) clock.textContent = left(now);
   }

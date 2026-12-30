@@ -292,9 +292,12 @@ def test_a_browser_that_cannot_hand_its_canvas_over_gets_the_first_seconds_only(
 
 # --------------------------------------------------------------- in a browser
 def _clock(when):
-    return """(() => { const D = Date, off = new D('%s').getTime() - D.now();
+    """The page at that moment. __go(moment) moves its clock, __hide(true) puts its tab behind another."""
+    return """(() => { const D = Date; let off = new D('%s').getTime() - D.now(), hid = false;
   class ND extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }
-  window.Date = ND; })()""" % when
+  window.Date = ND; window.__go = (to) => { off = new D(to).getTime() - D.now(); };
+  Object.defineProperty(document, "hidden", { get: () => hid, configurable: true });
+  window.__hide = (h) => { hid = h; document.dispatchEvent(new Event("visibilitychange")); }; })()""" % when
 
 
 def _until(page, js, ms=15000):
@@ -305,7 +308,11 @@ def _until(page, js, ms=15000):
     raise AssertionError(f"never came true: {js}")
 
 
-def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
+SIGN = "(document.querySelector('.hol-sign') || {}).innerText || ''"
+
+
+def _in_browser(fn):
+    """fn(visit): visit(moment) is the site on a phone at that moment, on the Most Likely page."""
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         print("      (skipped: set QB_BROWSER_TESTS=1)")
         return
@@ -313,57 +320,89 @@ def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
     import rendercheck
     srv, port = rendercheck._serve()
     home, errors = f"http://127.0.0.1:{port}/", []
-
-    def visit(b, when, **more):
-        cx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block", timezone_id="America/New_York", **more)
-        cx.add_init_script(_clock(when))
-        cx.add_init_script("try{localStorage.setItem('qb-seen-intro','1');localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done')}catch(e){}")
-        page = cx.new_page()
-        page.asked = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("request", lambda r: page.asked.append(r.url) if "holiday" in r.url else None)
-        page.route(lambda u: not u.startswith(home), lambda r: r.abort())
-        page.route("**/data/**", lambda r: r.fulfill(status=404, body="{}"))
-        page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"paywall": False, "account_wall": False, "entitled": True})) if "billing/status" in r.request.url else r.fulfill(status=404, body="{}"))
-        page.goto(home + "?sport=nba#likely")
-        return page
-
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch()
-            # Eight seconds before midnight, 31 December, on the Most Likely page.
-            page = visit(b, "2026-12-31T23:59:50")
-            _until(page, "!!document.querySelector('.hol-clock b')")
-            assert re.fullmatch(r"0:0\d", page.evaluate("document.querySelector('.hol-clock b').textContent"))
-            assert "Happy New Year’s Eve" in page.evaluate("document.querySelector('.hol-sign').innerText")
-            under = page.evaluate("[20, 200, 370].map((x) => { const e = document.elementFromPoint(x, 66); return e ? e.className + '' : ''; }).join()")
-            assert "hol-" not in under, f"the string takes the taps of what lies under it: {under}"
-            _until(page, "/Welcome to 2027/.test((document.querySelector('.hol-sign') || {}).innerText || '')")
-            page.wait_for_timeout(1500)
-            sky = page.evaluate("QBHoliday.worn().sky.look()")
-            assert sky["going"] and sky["pieces"] > 40 and page.evaluate("QBHoliday.worn().looks[0].day") == 0, sky
-            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-            assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie, canvas.hol-sky').length") == 4
-            page.locator(".hol-board").tap()
-            _until(page, "!document.querySelector('.hol-sign')", 3000)
-            page.evaluate("document.body.style.minHeight = '4000px'; window.scrollTo(0, 600)")
-            _until(page, "document.querySelector('.hol-string').classList.contains('up')", 3000)
-            page.context.close()
-            # A phone set to less movement: the string, the hat and the sign, and nothing falls.
-            page = visit(b, "2027-12-20T12:00:00", reduced_motion="reduce")
-            _until(page, "!!document.querySelector('.hol-sign')")
-            assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
-            assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie').length") == 3
-            assert "5 days to Christmas" in page.evaluate("document.querySelector('.hol-sign').innerText")
-            page.context.close()
-            # An ordinary Wednesday: not one byte of it.
-            page = visit(b, "2027-01-20T12:00:00")
-            page.wait_for_timeout(3500)
-            assert page.asked == [] and page.evaluate("document.querySelectorAll('[class^=hol-]').length") == 0, page.asked
+
+            def visit(when, first=False, wall=False, extra="", at="?sport=nba#likely", **more):
+                shape = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "timezone_id": "America/New_York"}
+                cx = b.new_context(service_workers="block", **{**shape, **more})
+                cx.add_init_script(_clock(when) + ";" + extra)
+                if not first:
+                    cx.add_init_script("try{localStorage.setItem('qb-seen-intro','1');localStorage.setItem('qb_intro_v1','1');localStorage.setItem('qb.tour','done')}catch(e){}")
+                page = cx.new_page()
+                page.asked = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.on("request", lambda r: page.asked.append(r.url) if "holiday" in r.url else None)
+                page.route(lambda u: not u.startswith(home), lambda r: r.abort())
+                page.route("**/data/**", lambda r: r.fulfill(status=404, body="{}"))
+                bill = json.dumps({"paywall": wall, "account_wall": wall, "entitled": not wall})
+                page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body=bill) if "billing/status" in r.request.url else r.fulfill(status=404, body="{}"))
+                page.goto(home + at)
+                return page
+
+            fn(visit)
             b.close()
         assert not errors, errors
     finally:
         srv.shutdown()
+
+
+def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
+    def night(visit):
+        # Eight seconds before midnight, 31 December, on the Most Likely page.
+        page = visit("2026-12-31T23:59:50")
+        _until(page, "!!document.querySelector('.hol-clock b')")
+        assert re.fullmatch(r"0:0\d", page.evaluate("document.querySelector('.hol-clock b').textContent"))
+        assert "Happy New Year’s Eve" in page.evaluate("document.querySelector('.hol-sign').innerText")
+        page.wait_for_timeout(1000)                                            # the sign has swung past
+        under = page.evaluate("[20, 200, 370].map((x) => { const e = document.elementFromPoint(x, 66); return e ? e.className + '' : ''; }).join()")
+        assert "hol-" not in under, f"the string takes the taps of what lies under it: {under}"
+        _until(page, "/Welcome to 2027/.test((document.querySelector('.hol-sign') || {}).innerText || '')")
+        page.wait_for_timeout(1500)
+        sky = page.evaluate("QBHoliday.worn().sky.look()")
+        assert sky["going"] and sky["pieces"] > 40 and page.evaluate("QBHoliday.worn().looks[0].day") == 0, sky
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie, canvas.hol-sky').length") == 4
+        page.locator(".hol-board").tap()
+        _until(page, "!document.querySelector('.hol-sign')", 3000)
+        page.evaluate("document.body.style.minHeight = '4000px'; window.scrollTo(0, 600)")
+        _until(page, "document.querySelector('.hol-string').classList.contains('up')", 3000)
+        page.context.close()
+        # A phone set to less movement: the string, the hat and the sign, and nothing falls.
+        page = visit("2027-12-20T12:00:00", reduced_motion="reduce")
+        _until(page, "!!document.querySelector('.hol-sign')")
+        assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
+        assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie').length") == 3
+        assert "5 days to Christmas" in page.evaluate("document.querySelector('.hol-sign').innerText")
+        page.context.close()
+        # An ordinary Wednesday: not one byte of it.
+        page = visit("2027-01-20T12:00:00")
+        page.wait_for_timeout(3500)
+        assert page.asked == [] and page.evaluate("document.querySelectorAll('[class^=hol-]').length") == 0, page.asked
+
+    _in_browser(night)
+
+
+def test_the_last_minute_of_the_year_is_counted_to_its_end_for_whoever_comes_in_it():
+    """Opened at 23:59:20, the day's own sign (nine seconds) took the count's place, and nothing counted the last half
+    minute of the year; back at 23:59:30 in a tab that had been behind another at 23:59, there was no count at all."""
+    def night(visit):
+        page = visit("2026-12-31T23:59:20")
+        _until(page, "!!document.querySelector('.hol-clock b')")
+        page.wait_for_timeout(1500)
+        page.evaluate("__go('2026-12-31T23:59:40')")
+        page.wait_for_timeout(9000)                                            # past the nine seconds of the day's own sign
+        assert re.search(r"2027 in\s+0:1\d", page.evaluate(SIGN)), page.evaluate(SIGN)
+        page.context.close()
+        page = visit("2026-12-31T23:50:00")
+        _until(page, SIGN)
+        page.evaluate("document.querySelector('.hol-board').click(); __hide(true); __go('2026-12-31T23:59:10')")
+        page.wait_for_timeout(1300)
+        page.evaluate("__go('2026-12-31T23:59:30'); __hide(false)")
+        _until(page, "/2027 in\\s+0:2\\d/.test(" + SIGN + ")", 3000)
+
+    _in_browser(night)
 
 
 if __name__ == "__main__":
