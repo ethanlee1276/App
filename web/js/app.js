@@ -4216,7 +4216,9 @@ function potdPhase(pick, d = state.data, sport = state.sport) {
   // Its two clubs: a side's and its opponent's, or a total's "AWAY@HOME".
   const teams = new Set([pick.team, pick.opponent, ...String(pick.player || "").split("@")]
     .map((t) => String(t || "").trim()).filter(Boolean));
-  const mine = (g) => g && g.home && g.away && teams.has(g.home) && teams.has(g.away)
+  // Not last night's game of the same two clubs, which a morning's scoreboard still holds: the pick's day, or its card's.
+  const from = Date.parse(`${pick.game_date || pick.date || (d || {}).date}T04:00Z`);
+  const mine = (g) => g && g.home && g.away && teams.has(g.home) && teams.has(g.away) && !(Date.parse((g.live || {}).start_time) < from)
     && !(pick.game_number && g.game_number && Number(g.game_number) !== Number(pick.game_number));
   // Every scoreboard this page has read, the newest first.
   const fast = fastReads(sport).reverse().flatMap((r) => r[1] || []);

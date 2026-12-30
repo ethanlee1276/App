@@ -301,11 +301,11 @@ function sfPotdCardHTML(s, card, isTop) {
   const words = typeof potdBetText === "function" ? potdBetText(pick, s, card.marks || null)
     : escapeHtml(pick.player || "");
   const res = card.result && SF_POTD_RESULT[card.result.status] ? card.result : null;
-  const started = !res && typeof potdStarted === "function" && potdStarted(pick, null, s);
+  const started = !res && typeof potdStarted === "function" && potdStarted(pick, card, s);
   const u = res ? Number(res.units || 0) : 0;
   const state = res ? `<p class="potd-inplay done" role="status"><b>${SF_POTD_RESULT[res.status]}</b>${
       res.status === "push" ? "" : ` ${u >= 0 ? "+" : "−"}${Math.abs(u).toFixed(2)}u`}</p>`
-    : started && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, null, s) : "";
+    : started && typeof potdInPlayHTML === "function" ? potdInPlayHTML(pick, card, s) : "";
   const bet = res || started || typeof betItHTML !== "function" ? "" : betItHTML(pick, "sf-betit");
   const p = pick.model_prob != null ? Number(pick.model_prob) : null;
   return `<article class="sf-card sf-top" data-sf-potd="${escapeAttr(s)}">
