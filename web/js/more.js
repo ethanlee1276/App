@@ -1967,7 +1967,7 @@ function stdDiffHTML(diff, most) {
 function standingsRowHTML(t, label) {
   const meta = (typeof teamsForSport === "function"
     ? teamsForSport(state.sport)[t.team] : null) || {};
-  const diff = t.diff > 0 ? `+${t.diff}` : `${t.diff}`;
+  const diff = t.diff == null ? "—" : t.diff > 0 ? `+${t.diff}` : `${t.diff}`;
   const cls = t.diff > 0 ? "good" : t.diff < 0 ? "bad" : "";
   const strk = t.streak > 0 ? "good" : t.streak < 0 ? "bad" : "";
   // A college's nickname is not its name ("Bulldogs"), so it keeps the full one and wraps.
@@ -1981,7 +1981,7 @@ function standingsRowHTML(t, label) {
     <span class="std-n std-rec">${escapeHtml(t.record)}</span>
     <span class="std-n">${t.points != null ? t.points : t.pct.toFixed(3).replace(/^0/, "")}</span>
     <span class="std-n std-dn ${cls}">${escapeHtml(diff)}${t.bar || ""}</span>
-    <span class="std-n std-wide">${t.pf_per_game}/${t.pa_per_game}</span>
+    <span class="std-n std-wide">${t.pf_per_game == null ? "—" : `${t.pf_per_game}/${t.pa_per_game}`}</span>
     <span class="std-n std-wide">${escapeHtml(t.home)}</span>
     <span class="std-n std-wide">${escapeHtml(t.away)}</span>
     <span class="std-n ${strk}">${escapeHtml(t.streak_label)}</span>

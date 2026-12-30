@@ -276,6 +276,9 @@ def _played_table(conn, sport: str, season: int, day: str, start: str,
     # wrongly enough to reorder a division — which is what Ethan was looking
     # at. The count stays as the fallback, and the payload says which one ran.
     table, feed_error = _live_table(sport, season, confs)
+    from engine.sources.leaguestandings import GROUPED_BY_FEED
+    if table is not None and sport in GROUPED_BY_FEED:
+        table = standings.with_own_points(table, standings.compute(conn, sport, season=season, today=day))
     if table is None:
         table = standings.compute(conn, sport, season=season,
                                   today=day, conferences=confs)

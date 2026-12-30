@@ -458,6 +458,32 @@ def from_feed(sport: str, rows: list[dict], season: int,
     }
 
 
+#: What a row takes from our own count of the season (`with_own_points`).
+OWN = ("points_for", "points_against", "diff", "pf_per_game", "pa_per_game", "streak", "streak_label", "last10",
+       "last10_label")
+
+
+def with_own_points(table: dict, ours: dict) -> dict:
+    """A COLLEGE TABLE FILES THE POINTS AND THE STREAK OF THE CONFERENCE GAMES ONLY, beside the overall record
+    (`leaguestandings.parse_espn`; 30 December 2026: 218 of 365 schools had played no conference game and read DIFF 0
+    and 0.0/0.0 a game, and Virginia, 13-1, read 5.3/4.6: one night's 74-65 over fourteen games). Our own finals gave
+    364 of the 365 the league's record that day, so a school whose record they match takes its points, its streak and
+    its last ten from them. One they do not match has none of the three, and the page prints a dash."""
+    mine = {t["team"]: t for t in team_rows(ours)}
+    for group in table.get("groups") or []:
+        for t in group["teams"]:
+            o = mine.get(t["team"]) or {}
+            same = o.get("record") == t["record"]
+            t.update({k: o[k] if same else None for k in OWN})
+            if not same:
+                t.update(streak=0, streak_label="—", last10=[], last10_label="—")
+        group["teams"].sort(key=lambda t: (-t["pct"], -(t["diff"] or 0), -t["wins"], t["team"]))
+        for i, t in enumerate(group["teams"], 1):
+            t["rank"] = i
+    table["order_note"] = f"{table.get('order_note') or ''}; points, streaks and last ten off the finals we hold"
+    return table
+
+
 def zero_table(sport: str, season: int) -> dict:
     """Every club in the league's alignment at 0-0 — the honest table for
     a season that has opened with no game finished yet. Built through
