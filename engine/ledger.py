@@ -13318,13 +13318,15 @@ def head_copy(rec: dict) -> dict:
 CALENDAR_FIELDS = ("date", "day_u", "n", "w", "l")
 
 
-def _book_calendar(conn, cats: tuple, since: str | None = None, every: bool = True) -> dict:
+def _book_calendar(conn, cats: tuple, since: str | None = None, every: bool = True, need: bool = False) -> dict:
     """``{"all": {"days", "state"}, sport: {...}}`` for the book ``cats``: its settled days through `pnl_curve`, so
     a calendar's days, stake rule, benched rule and window are the edge calendar's exactly, and the same three facts
     past its last settled day (`edge_state`). Every league with a record scope, and All bets; with ``every`` false,
-    a scope whose book has no row at all (no settled day, nothing placed) is left out."""
+    a scope whose book has no row at all (no settled day, nothing placed) is left out. With ``need``, an All bets day
+    keeps what its picks' prices had to win to break even as well (the curve's ``be_sum`` over ``be_n``)."""
     def one(sport):
-        days = [{k: p[k] for k in CALENDAR_FIELDS}
+        fields = CALENDAR_FIELDS + (("be_sum", "be_n") if need and sport is None else ())
+        days = [{k: p[k] for k in fields}
                 for p in pnl_curve(conn, sport, since=since, category=cats)]
         return {"days": days, "state": edge_state(conn, sport, since=since, category=cats)}
     out = {}
@@ -13372,9 +13374,11 @@ def report_calendar(conn, since: str | None = None) -> dict:
 
     AND WHAT A NORMAL NIGHT IS (30 December 2026, engine/nightrange): ``night`` on a day with parlays, how many of them
     our own chances said would land, the range 8 nights in 10 should fall in, and how many are still to be graded.
+    An All bets day keeps what its picks needed too (``be_sum``, ``be_n``): the report book's own ``breakeven`` is one
+    number for the whole record, and the page's card on a year needs that year's days.
 
     Page-only (RECORD_PAGE_ONLY), like the Most Likely calendar."""
-    cal = _book_calendar(conn, REPORT_BOOK, since, every=False)
+    cal = _book_calendar(conn, REPORT_BOOK, since, every=False, need=True)
     nights: dict = {}
     try:
         from . import parlayledger

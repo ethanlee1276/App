@@ -84,6 +84,18 @@ def test_the_calendar_is_the_report_book_by_game_day():
     assert L.REPORT_BOOK == (L.REPORT_CATEGORY,) == ("report",)
 
 
+def test_an_all_bets_day_says_what_its_picks_prices_needed():
+    """For a card on one year's days (30 December 2026): the report book's own break-even is one number for the whole record."""
+    conn = _ledger()
+    cal = L.report_calendar(conn)
+    got = [(p["date"], p["be_sum"], p["be_n"]) for p in cal["all"]["days"]]
+    assert got == [("2026-11-20", round(2 * 110 / 210, 4), 2), ("2026-11-21", round(125 / 225, 4), 1), ("2026-11-23", 0.5, 1)], got
+    book = L.performance(conn, None, L.REPORT_CATEGORY)
+    assert abs(sum(b for _, b, _ in got) / sum(n for *_, n in got) - book["breakeven"]) < 1e-4, "the days add up to the book's own"
+    assert not any("be_sum" in p for k, c in cal.items() if k != "all" for p in c["days"]), "All bets alone carries it"
+    assert not any("be_sum" in p for p in L.likely_calendar(conn)["all"]["days"]), "the other calendars are as they were"
+
+
 def test_a_book_with_no_row_at_all_has_no_calendar():
     conn = L.connect(":memory:")
     assert L.report_calendar(conn) == {}, "nothing posted anywhere: no calendar, not an empty one"
