@@ -9394,10 +9394,14 @@ def era_report(conn) -> dict:
                 d["w"] += 1
             elif b["status"] == "lost":
                 d["l"] += 1
-            d["net_u"] = round(d["net_u"] + (b["pnl_units"] or 0.0), 2)
+            d["net_u"] += b["pnl_units"] or 0.0
+        # Rounded once, at the end (30 December 2026): rounded at every bet, stakes of a twentieth of a unit drifted, and
+        # the NFL's 2,571 bets read +1.87u here and +2.14u on the NFL's own Record.
+        for d in by_sport.values():
+            d["net_u"] = round(d["net_u"], 2)
         eras.append({
             "key": e["key"], "label": e["label"], "from": start, "to": end,
-            "settled": len(bets), "wins": wins, "losses": losses,
+            "settled": len(bets), "wins": wins, "losses": losses, "pushes": len(bets) - wins - losses,
             "net_units": round(net, 2),
             "roi": round(net / staked, 4) if staked else 0.0,
             "avg_clv": round(sum(clvs) / len(clvs), 3) if clvs else None,

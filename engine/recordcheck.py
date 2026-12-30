@@ -17,7 +17,10 @@ the same public files the site publishes and says so, part by part, in the shape
   * `parlay_legs`: a market whose game parlay legs hit far under the chance the tickets were priced on
     (game_parlay_record ... markets);
   * `bench`: a market the record's stake plan released whose picks the tickets still count as benched (the
-    heartbeat's boards.<sport>.pick_fates beside record.json staked.plan), the 14 December bug.
+    heartbeat's boards.<sport>.pick_fates beside record.json staked.plan), the 14 December bug;
+  * `adds_up`: the record against itself (30 December 2026): won, lost and pushed against settled, every split and every
+    curve against its total, the leagues against All, each calendar against the record it draws, and the line each pick
+    page prints against the Record's own.
 
 "Far" is a z of DRIFT_Z or more on DRIFT_MIN_N picks or more (a binomial's own spread at the chance it is read
 against): a week's noise on a small market says nothing, and a report that cries wolf nightly teaches the owner to
@@ -191,7 +194,140 @@ def bench(record: dict, heartbeat: dict | None) -> list:
     return out
 
 
-CHECKS = (bench, report_sides, parlay_legs, likely_sides)
+#: The splits of a totals block that hold every bet of it, each in one place.
+SPLITS = ("by_grade", "by_market", "by_book", "by_side", "by_sport", "by_half", "by_tier")
+#: Not ours to add up: the owner's own bets as another app's file totals them.
+NOT_OURS = ("zeno",)
+_SUM_LOOK = "engine/ledger.export_json and what fills that part of it"
+
+
+def _tally(b: dict) -> dict:
+    """A total, a split's row or a day in one spelling: ``w`` won, ``l`` lost, ``n`` settled, ``u`` units (None where it
+    gives none). A row of only ``n`` and ``w`` (Most Likely's splits) counts won and lost bets in its ``n``, no pushes."""
+    b = b or {}
+    w, l = int(b.get("wins", b.get("w")) or 0), b.get("losses", b.get("l"))
+    l = int(l if l is not None else int(b.get("n") or w) - w)
+    return {"w": w, "l": l, "n": int(b.get("settled", b.get("n", w + l)) or 0),
+            "u": next((float(b[k]) for k in ("net_units", "net_u", "day_u", "u") if b.get(k) is not None), None)}
+
+
+def _apart(whole: dict, parts: list) -> str:
+    """What ``parts`` come to where that is not ``whole``, or "". Every figure in the file is rounded to a hundredth of a
+    unit, so a sum may sit half of one off for each part."""
+    t, got = _tally(whole), [_tally(p) for p in parts]
+    w, l = sum(g["w"] for g in got), sum(g["l"] for g in got)
+    if (w, l) != (t["w"], t["l"]):
+        return f"{w}-{l} where the total is {t['w']}-{t['l']}"
+    if t["u"] is not None and all(g["u"] is not None for g in got):
+        u = sum(g["u"] for g in got)
+        if abs(u - t["u"]) > 0.005 * (len(got) + 1) + 1e-6:
+            return f"{u:+.2f}u where the total is {t['u']:+.2f}u"
+    return ""
+
+
+def _blocks(o, path=""):
+    """Every totals block of the file, with where it sits."""
+    if isinstance(o, dict):
+        if {"settled", "wins", "losses"} <= set(o):
+            yield path, o
+        for k, v in o.items():
+            if path or k not in NOT_OURS:
+                yield from _blocks(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from _blocks(v, f"{path}[{i}]")
+
+
+def adds_up(record: dict) -> list:
+    """THE RECORD AGAINST ITSELF (30 December 2026). Added up by hand that day, 142 totals of the live file, and one was
+    wrong: the model versions' leagues, a quarter of a unit off the leagues' own records. The Edge calendar's cells had been
+    another count than the bets they opened on, on 108 of 133 days. Nothing scheduled adds the record up, so this does."""
+    out: list = []
+
+    def say(part: str, what: str, wrong: str) -> None:
+        if wrong:
+            out.append(_problem(f"sums.{part}", BAD, f"{what}: {wrong}.", _SUM_LOOK))
+
+    for path, b in _blocks(record):
+        t, p = _tally(b), int(b.get("pushes") or 0)
+        say(path, path, "" if t["w"] + t["l"] + p == t["n"] else
+            f"{t['n']} settled, but {t['w']} won, {t['l']} lost and {p} pushed")
+        for by in SPLITS:
+            rows = b.get(by)
+            if isinstance(rows, dict) and rows and all(isinstance(r, dict) for r in rows.values()):
+                say(f"{path}.{by}", f"{path}, split {by.replace('_', ' ')}", _apart(b, list(rows.values())))
+        if isinstance(b.get("curve"), list) and b["curve"]:
+            say(f"{path}.curve", f"{path}, its days", _apart(b, b["curve"]))
+
+    # The leagues against All, for each product and for each book a league's own page reads.
+    for name in ("likely", "report", "overunder", "potd"):
+        rows = [r for r in (record.get(f"{name}_by_sport") or {}).values() if isinstance(r, dict)]
+        if rows and isinstance(record.get(name), dict):
+            say(f"{name}.leagues", f"{name}, its leagues", _apart(record[name], rows))
+    leagues = [b for b in (record.get("by_sport") or {}).values() if isinstance(b, dict) and not b.get("own_book")]
+    for *at, name in (("overall",), ("pooled", "overall"), ("pooled", "edge"), ("pooled", "likely"),
+                      ("staked", "overall"), ("everything", "report_own"), ("everything", "game_parlays"),
+                      ("everything", "sgpx")):
+        def dig(b):
+            for k in at:
+                b = b.get(k) or {}
+            return b.get(name)
+        rows = [r for r in map(dig, leagues) if isinstance(r, dict)]
+        if rows and isinstance(dig(record), dict):
+            path = ".".join([*at, name])
+            say(f"{path}.leagues", f"{path}, its leagues", _apart(dig(record), rows))
+
+    # A calendar against the record it draws, All's days against the leagues', and the page's own three parts.
+    pooled, every = record.get("pooled") or {}, record.get("everything") or {}
+    if pooled.get("edge") and pooled.get("likely"):
+        say("pooled", "pooled, its Edge and Most Likely halves", _apart(pooled.get("overall"), [pooled["edge"], pooled["likely"]]))
+    for sport, b in [("", record)] + sorted((record.get("by_sport") or {}).items()):
+        days = ((b or {}).get("pooled") or {}).get("edge_curve")
+        if days:
+            say(f"edge calendar {sport}".strip(), f"The Edge calendar{f' ({sport})' if sport else ''}",
+                _apart(b["pooled"].get("edge"), days))
+    cal = record.get("likely_calendar") or {}
+    if (cal.get("all") or {}).get("days") and pooled.get("likely"):
+        say("likely calendar", "The Most Likely calendar", _apart(pooled["likely"], cal["all"]["days"]))
+    cal = record.get("report_calendar") or {}
+    if (cal.get("all") or {}).get("days") and record.get("report") and every.get("game_parlays"):
+        parts = [_tally(p) for p in (record["report"], every["game_parlays"], every.get("sgpx") or {})]
+        say("report calendar", "The game report calendar against its picks, parlays and SGPX",
+            _apart({k: sum(p[k] or 0 for p in parts) for k in ("w", "l", "u")}, cal["all"]["days"]))
+    for name in ("likely_calendar", "report_calendar"):
+        cal = record.get(name) or {}
+        by_day: dict = {}
+        for scope, c in cal.items():
+            for d in (c or {}).get("days") or []:
+                by_day.setdefault(str(d.get("date")), {}).setdefault(scope == "all", []).append(d)
+        bad = [f"{day} {why}" for day, got in sorted(by_day.items())
+               for why in [_apart((got.get(True) or [{}])[0], got.get(False) or [])] if why]
+        if bad:
+            say(name, f"{name}, a day's leagues against All",
+                f"{len(bad)} day{'s' if len(bad) != 1 else ''}: " + "; ".join(bad[:3]))
+
+    # The line a pick page prints under its name is the Record's own total for that league.
+    for line, rows in sorted((record.get("product_lines") or {}).items()):
+        own = {"longshots": (record.get("longshots") or {}).get("by_sport"), "ufc": {"ufc": record.get("ufc_record")},
+               "edge": {lg: (b.get("pooled") or {}).get("edge") for lg, b in (record.get("by_sport") or {}).items()},
+               "parlays": {lg: (b.get("everything") or {}).get("game_parlays")
+                           for lg, b in (record.get("by_sport") or {}).items()},
+               "sgpx": {lg: (b.get("everything") or {}).get("sgpx")
+                        for lg, b in (record.get("by_sport") or {}).items()}}.get(line, record.get(f"{line}_by_sport"))
+        for lg, r in sorted((rows or {}).items()):
+            b = (own or {}).get(lg)
+            if not isinstance(b, dict) or not isinstance(r, dict):
+                continue
+            t, said = _tally(b), _tally(r)
+            # A parlay line adds up to twelve kinds of ticket, each rounded already.
+            off = None not in (t["u"], said["u"]) and abs(t["u"] - said["u"]) > 0.005 * 13
+            say(f"line.{line}.{lg}", f"The {line} line on the {lg.upper()}'s pages",
+                f"{said['n']} settled where the Record has {t['n']}" if said["n"] != t["n"] else
+                f"{said['u']:+.2f}u where the Record has {t['u']:+.2f}u" if off else "")
+    return out
+
+
+CHECKS = (bench, adds_up, report_sides, parlay_legs, likely_sides)
 
 
 def check(record: dict, heartbeat: dict | None = None) -> list:
