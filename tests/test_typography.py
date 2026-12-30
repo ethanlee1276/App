@@ -569,7 +569,8 @@ def test_an_empty_hash_is_a_destination_and_not_a_no_op():
     """The first tab tap pushes on top of the bare URL, so backing all the
     way out lands on "/" — where the handler returned early and left the
     last tab on screen with the address bar claiming the board."""
-    fn = JS[JS.index('window.addEventListener("hashchange"'):]
+    # The router's own handler: the one-line one before it only notes where the page stands (5718582a).
+    fn = JS[JS.index('window.addEventListener("hashchange", () => {\n'):]
     fn = fn[:fn.index("\n  });")]
     assert 'switchView("recommended")' in fn
     empty = fn[fn.index("    if (!h) {\n"):]
