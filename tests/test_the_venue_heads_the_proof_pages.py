@@ -67,6 +67,8 @@ _recordScope = "ufc"; _liveChip = "ufc"; out.push(now()); console.log(out.join("
     out = subprocess.run(["node", "-e", code], capture_output=True, text=True)
     assert out.stdout.split() == ["cfb,nhl,nba", "nba,nba,nba", "nba,nba,nba", "ufc,ufc,nba"], out.stdout + out.stderr[-400:]
     record = (ROOT / "web" / "js" / "record.js").read_text()
+    # Both are set before app.js first starts the page: asked for sooner, Live's stopped every page from opening.
+    assert max(APP.index("let _recordScope = "), APP.index("let _liveChip = ")) < APP.index("function paintVenueBands("), "read before it is set"
     assert "_recordScope = b.dataset.scope;\n      paintVenueBands();" in record, "a tap on a league changes the picture"
 
 

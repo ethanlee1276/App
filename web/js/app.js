@@ -16087,6 +16087,7 @@ let _recCalMonth = null, _recCalDay = null, _recCalBook = null;
    reading four points hot and a football model four points cold average
    to a perfect calibration line nobody should trust. */
 let _recordScope = null;
+let _liveChip = "all";         // Live's own row of leagues; up here because the first drawing of the page asks for it (venueBandSport)
 
 /* ============================================================
    SUB-TABS — one page, several rooms
@@ -27803,7 +27804,6 @@ const LIVE_FAST = { mlb: "data/live_mlb.json", nfl: "data/live_nfl.json",
                     wnba: "data/live_wnba.json", nhl: "data/live_nhl.json",
                     cbb: "data/live_cbb.json" };
 let _liveAll = { at: 0, games: [], finals: [], all: [] };
-let _liveChip = "all";
 //: The sport the chip was chosen under. Ethan, 2026-09-05: "the live page
 //: is showing live mlb bets and games on the CFB button, it should be
 //: corilated to the sport you have selected." The chip defaulted to "all"
