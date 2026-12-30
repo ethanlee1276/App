@@ -236,7 +236,7 @@
         g.fillStyle = s; g.fillRect(0, 0, px, px); setTimeout(send, 0);
       } else {
         const img = new Image();
-        img.onload = () => { g.drawImage(img, 0, 0, px, px); send(); };
+        img.onload = () => { if (g) g.drawImage(img, 0, 0, px, px); send(); };
         img.src = uri(svg(ART[f.a](...[].concat(col)), px, px, "0 0 24 24"));
       }
       return i;
@@ -407,17 +407,19 @@
       hat.style.cssText = `left:${mark.offsetLeft + x * k}px;top:${mark.offsetTop + y * k}px;transform:rotate(${r}deg)`;
       home.appendChild(hat); nodes.push(hat);
     }
-    worn = { id, looks, nodes, sky: calm() ? null : sky(looks), clock: 0, hello: 0, last: 0,
+    let falls = null;
+    if (!calm()) try { falls = sky(looks); } catch (e) { /* no canvas or no worker to be had: the rest of the look stays */ }
+    worn = { id, looks, nodes, sky: falls, clock: 0, hello: 0, last: 0,
       lights: lead.glow ? setInterval(() => { if (!document.hidden && window.scrollY <= FOLD_AT) line.classList.add("tw"); }, 15000) : 0 };
     place();
-    const eve = isEve(looks), day = `${looks[0].key}${looks[0].day}:${now.toDateString()}`, shelf = eve ? sessionStorage : localStorage;
-    let seen = ""; try { seen = shelf.getItem(SEEN) || ""; } catch (e) { /* no storage: at every visit */ }
+    const eve = isEve(looks), day = `${looks[0].key}${looks[0].day}:${now.toDateString()}`, shelf = () => (eve ? sessionStorage : localStorage);
+    let seen = ""; try { seen = shelf().getItem(SEEN) || ""; } catch (e) { /* no storage: at every visit */ }
     const greet = () => {                              // the day's sign, once, and only when it can be read
       if (eve && !asked && secs(new Date()) <= 60) return;                     // the last minute has its own (countdown)
       if (unread()) { worn.hello = setTimeout(greet, 500); return; }
       if (midnight && worn.sky) worn.sky.midnight();
       sign(signHTML(looks, named ? date : new Date()), midnight ? 10000 : eve ? 9000 : 6500);
-      read = day; try { shelf.setItem(SEEN, day); } catch (e) { /* the same */ }
+      read = day; try { shelf().setItem(SEEN, day); } catch (e) { /* the same */ }
     };
     if (midnight) greet(); else if (read !== day && (named || seen !== day)) worn.hello = setTimeout(greet, 900);
     if (eve) { worn.clock = setInterval(asked ? () => { const b = document.querySelector(".hol-sign .hol-clock b"); if (b) b.textContent = left(new Date()); } : countdown, 1000); if (!asked) countdown(); }

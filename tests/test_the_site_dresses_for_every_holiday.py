@@ -450,6 +450,26 @@ def test_the_sign_waits_until_somebody_can_read_it():
     _in_browser(day)
 
 
+def test_a_browser_that_refuses_storage_or_a_worker_still_has_the_rest_of_the_look():
+    """With its cookies blocked a browser throws where storage is read, and one may throw where a worker is made: the
+    count of the year's last minute never came, the string never folded, and nothing was ever taken off again."""
+    def day(visit):
+        refused = "{ get() { throw new DOMException('refused', 'SecurityError'); }, configurable: true }"
+        page = visit("2026-12-31T23:59:20", extra=f"for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, {refused});")
+        _until(page, "/2027 in/.test(" + SIGN + ")", 6000)
+        page.context.close()
+        for how in ("window.Worker = class { constructor() { throw new DOMException('refused', 'SecurityError'); } };",
+                    "HTMLCanvasElement.prototype.getContext = () => null;"):
+            page = visit("2026-12-31T12:00:00", extra=how + " const SI = setInterval; window.setInterval = (f, ms) => SI(f, ms === 60000 ? 500 : ms);")
+            _until(page, "/2027 in/.test(" + SIGN + ")", 6000)
+            assert page.evaluate("document.querySelectorAll('.hol-string').length") == 1, how
+            page.evaluate("__go('2027-01-02T09:00:00')")
+            _until(page, "!document.querySelector('[class^=hol-]')", 4000)
+            page.context.close()
+
+    _in_browser(day)
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in sorted(globals().items()):
