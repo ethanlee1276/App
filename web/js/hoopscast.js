@@ -711,7 +711,8 @@
   //: A moment in the game, as a quiet line of its own: a period's end, a timeout.
   function momentOf(p) {
     const kind = playKind(p), ev = labelOf(p);
-    if (kind === "end") return `End of the ${periodWord(Number(p.period))}${regN(LG) === 4 && Number(p.period) <= 4 ? " quarter" : ""}`;
+    const n = Number(p.period), reg = regN(LG);
+    if (kind === "end") return /game/i.test(ev) ? "End of the game" : `End of ${n > reg ? "" : "the "}${periodWord(n)}${reg === 4 && n <= 4 ? " quarter" : ""}`;
     if (kind !== "time") return "";
     const club = p.team && !String(p.team).startsWith("espn:") ? (teamNameIn(LG, p.team) || "") : "";
     const what = /tv|official/i.test(ev) ? "Media timeout" : /full/i.test(ev) ? "Full timeout" : /short|20/i.test(ev) ? "Short timeout" : "Timeout";
