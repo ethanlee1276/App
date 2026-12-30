@@ -204,6 +204,9 @@ def test_the_sports_parts_meet_the_pages_builders_in_node():
 
 
 # --- in a browser (opt-in) ---------------------------------------------------------
+#: Where the column's cards begin and end, by class.
+EDGES = """() => Object.fromEntries([...document.querySelectorAll('.pbp-main > :is(.card, .gch-entry-slot, .pbp-tabs, .pbp-panel)')]
+  .map((e) => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width).map(([k, r]) => [k, [Math.round(r.left), Math.round(r.right)]]))"""
 SHAPE = """(() => {
   const main = document.querySelector('.pbp-layout.pbp-has-tabs.gp .pbp-main');
   if (!main) return null;
@@ -254,7 +257,7 @@ def test_in_a_browser_five_leagues_draw_the_same_page():
     chromium = os.environ.get("CHROMIUM_PATH", "/opt/pw-browsers/chromium")
     serve = lambda body: (lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(body)))
     srv, port = rendercheck._serve()
-    got = {}
+    got, wide = {}, {}
     try:
         with sync_playwright() as pw:
             kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-background-networking"]}
@@ -284,6 +287,10 @@ def test_in_a_browser_five_leagues_draw_the_same_page():
                         assert shape, f"{league} at {width}px: not the one page"
                         shape["errors"] = errors
                         got[(league, width)] = shape
+                        if width == 1280:
+                            page.set_viewport_size({"width": 1600, "height": 900})
+                            page.wait_for_timeout(200)
+                            wide[league] = page.evaluate(EDGES)
                         ctx.close()
             finally:
                 browser.close()
@@ -305,6 +312,10 @@ def test_in_a_browser_five_leagues_draw_the_same_page():
             assert g["hero"] == nfl["hero"], (at, "the score", g["hero"], nfl["hero"])
             assert g["card"] == nfl["card"], (at, "the cards and the tabs", g["card"], nfl["card"])
             assert g["rail"] == nfl["rail"], (at, "the list beside the page")
+    # On a wide screen every card of the column is as wide as the arena (30 December 2026: at 1440px the newest play, the win chance, the call and
+    # the chat stood 86px wider than the score, the arena, the tabs and the plays; at 1920px 406px).
+    for league, edges in wide.items():
+        assert len(edges) >= 6 and len({tuple(v) for v in edges.values()}) == 1, (league, "one width for the column", edges)
 
 
 if __name__ == "__main__":

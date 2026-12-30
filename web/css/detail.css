@@ -1249,6 +1249,11 @@ svg text.gp3-num.far, .gp3-arrow.far { fill-opacity: .45; }
   font: 800 var(--fs-2xs) / 1.4 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: #fff;
   background: color-mix(in oklab, var(--gp-chip-c, var(--text-mute)) 70%, #111); }
 
+/* Every card of the column is as wide as the arena. With more room than its 720px, a computer's screen or an iPad held upright, the newest play,
+   the win chance, the call and the chat kept the whole column: 86px wider than the score and the plays at 1440, 406px at 1920 (30 December 2026). */
+.gp .pbp-main > :not(.gp-stick, .gp-back, .pbp-foot) { box-sizing: border-box; width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; }
+.gp .pbp-main > .gp-back { margin-left: max(0px, (100% - 720px) / 2); }
+
 /* ---------------- the line score ---------------- */
 .gp-line { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto var(--sp-3); padding: var(--sp-2) var(--sp-3); }
 .gp-ls, .gp-odds, .gp-bx, .gp-st { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
