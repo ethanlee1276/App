@@ -22690,11 +22690,14 @@ async function renderWhy() {
   const proc = (o && o.process) || {};
   const procN = (proc.good || 0) + (proc.bad || 0) + (proc.flat || 0);
   const cal = rec && rec.calibration;
-  const brierLine = cal && cal.brier_edge != null
-    ? (cal.brier_edge > 0
-      ? `on our own picks our chances have been closer to what happened than the books’ fair prices (forecast error ${cal.brier_model} against ${cal.brier_market}; lower is better)`
-      : `on our own picks the books’ fair prices have been closer to what happened than our chances (forecast error ${cal.brier_model} against ${cal.brier_market}; lower is better). Shown anyway: hiding it would make us a tout`)
-    : "accrues as picks settle";
+  // [who was closer, our error, theirs, whose price]: the books' fair price on the same picks, else the book we bet's.
+  const bt = !cal ? [] : cal.brier_model_consensus != null
+    ? [cal.brier_edge_consensus, cal.brier_model_consensus, cal.brier_consensus, "the books’ fair prices"]
+    : [cal.brier_edge, cal.brier_model, cal.brier_market, "the price at the book we bet"];
+  const [us, them] = bt[0] > 0 ? ["our chances", bt[3]] : [bt[3], "our chances"];
+  const brierLine = bt[0] == null ? "accrues as picks settle"
+    : `on our own picks ${us} came closer to what happened than ${them} (forecast error ${bt[1]} against ${bt[2]}; lower is better)${
+      bt[0] > 0 ? "" : ". Shown anyway: hiding it would make us a tout"}`;
   const tile = (k, v, sub) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>
     ${sub ? `<div style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:2px">${sub}</div>` : ""}</div>`;
   const proof = o && (o.settled || o.open)
@@ -22704,7 +22707,7 @@ async function renderWhy() {
                "did the market move our way after we bet")}
         ${tile("Process record", procN ? `${proc.good || 0} good · ${proc.bad || 0} bad` : "—",
                procN ? `${plural(proc.lucky_wins || 0, "lucky win")} admitted` : "grades vs the closing line")}
-        ${tile("Forecast test", cal && cal.brier_edge != null ? (cal.brier_edge > 0 ? "beating the close" : "not yet") : "—", brierLine)}
+        ${tile("Forecast test", bt[0] == null ? "—" : bt[0] > 0 ? "closer" : "not yet", brierLine)}
       </div>
       <p style="margin-top:8px"><button class="btn ghost" id="why-see-record">See the full record →</button></p>`
     : gotW.failed ? outageHTML("the live record", "record")

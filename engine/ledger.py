@@ -9990,7 +9990,8 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
     as verdicts. Also scores the model's Brier against the market's own fair
     probability ON THE SAME BETS (fair = hit_prob − edge, since edge was
     stored as model-minus-fair at bet time): if we can't out-forecast the
-    de-vigged close on our own selections, the edge story is fiction.
+    price we bet at, its cut taken out, the edge story is fiction. That is
+    the price AT THE BET, not the close, and every page says so.
 
     Brier is reported alongside LOG LOSS, and the pair is the point. Both are
     strictly proper — neither can be gamed by shading probabilities toward
@@ -10047,7 +10048,7 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
     ll_model = 0.0
     ll_market = 0.0
     n_market = 0
-    se_cons = ll_cons = 0.0
+    se_cons = ll_cons = se_model_cons = 0.0
     n_cons = 0
     for r in rows:
         p = min(max(float(r["hit_prob"]), 0.0), 1.0)
@@ -10071,6 +10072,7 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
             fc = 1.0 - fc if (r["side"] or "OVER").upper() == "UNDER" else fc
             fc = min(max(fc, 0.01), 0.99)
             se_cons += (fc - won) ** 2
+            se_model_cons += (p - won) ** 2
             ll_cons += _log_loss_one(fc, won)
             n_cons += 1
     out_buckets = []
@@ -10098,8 +10100,11 @@ def calibration(conn, category: str = "main", bucket_pts: int = 5,
         "brier_consensus": round(se_cons / n_cons, 4) if n_cons else None,
         "logloss_consensus": round(ll_cons / n_cons, 4) if n_cons else None,
         "n_consensus": n_cons,
-        "brier_edge_consensus": (round(se_cons / n_cons - se_model / n, 4)
-                                 if n and n_cons else None),
+        # ON THE SAME BETS (30 December 2026). Our error over every pick stood beside the field's over the picks that
+        # have a field price (2,930 against 2,058 on the record that morning), so the two could differ by which picks
+        # were counted and nothing else: ours on those same picks is what the field's is held against.
+        "brier_model_consensus": round(se_model_cons / n_cons, 4) if n_cons else None,
+        "brier_edge_consensus": round((se_cons - se_model_cons) / n_cons, 4) if n_cons else None,
         # Positive = the model out-forecasts the de-vigged market prices on
         # its own picks; negative = the market knew better.
         "brier_edge": (round(se_market / n_market - se_model / n, 4)

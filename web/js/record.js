@@ -2365,8 +2365,8 @@ function calScoreBlock(cal) {
   return `<div class="rec-block">
     <div class="rec-cards">${cards}${ece}</div>
     <p style="margin:10px 0 0;font-size:.85em;opacity:.62">Lower is better for both.
-      Scored against the closing price with the book’s cut taken out, on the same bets:
-      if our chances are not closer to what happened than the close is, on our own picks,
+      Scored against the price at the book we bet, its cut taken out, as it stood when we bet, on the same bets:
+      if our chances are not closer to what happened than that price, on our own picks,
       we have no edge to claim. Shown either way, because a site that hides this number
       is a tout with a website.</p>${disagree}</div>`;
 }
@@ -5332,12 +5332,13 @@ function recordVerdictHTML(src, scopeLabel, lk, opts) {
      such, and the field's own fair (`brier_consensus`) is the benchmark
      that leads when it exists. */
   if (cal && cal.brier_model != null && cal.brier_consensus != null) {
-    const e = cal.brier_edge_consensus;
+    // …ours on the same picks (ledger brier_model_consensus); a file from before it has ours on all of them.
+    const e = cal.brier_edge_consensus, ours = cal.brier_model_consensus ?? cal.brier_model;
     lines.push(e == null ? "" : e > 0
       ? `On its own picks its chances have been closer to what happened than the books’ fair price
-         (forecast error ${cal.brier_model} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better).`
+         (forecast error ${ours} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better).`
       : `On its own picks the books’ fair price has been closer to what happened than its chances
-         (forecast error ${cal.brier_model} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better),
+         (forecast error ${ours} against ${cal.brier_consensus} over ${cal.n_consensus} picks; lower is better),
          so the record does not yet show an edge.`);
   }
   if (cal && cal.brier_model != null && cal.brier_market != null) {
