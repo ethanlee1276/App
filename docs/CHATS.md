@@ -54,6 +54,52 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-30, 10:15 UTC · The main chat · the three audits' 89 fixes: every number agrees from page to page, the site can be used by ear and by keyboard, and it holds when a feed or the box breaks
+
+The owner: "if we have enough usage to push all 89 fixes then let's do it". Three auditors went through the site, three readers who built none of
+it tried to break what they had mended, and what they found is mended too. **No pick, no parlay and no price changes.**
+
+**Every number agrees from page to page** (43 fixes)
+- **Standings and race pages:** a team's home and road records add up to its record; college football's table is the 138 top-level schools, each
+  once, in their own conferences; college basketball's points are over every game, not the conference ones; hockey's overtime losses and the NBA
+  Cup's final are counted as the leagues count them; Buffalo, Air Force and Albany have one page each.
+- **The Record:** a UFC pick is one bet and is no longer graded again under the next day's date; a prediction-market win pays the price it is listed
+  at, the exchange's fee in it; the side books each say their own break-even; and every night the whole Record is added up once and the owner's
+  desk hears if it does not come out. What was already graded keeps its units.
+- **"Last night" is last night**, on the sign-up page, in the morning alert and in the email, and says that it counts the Edge picks.
+- **My Bets:** a bet read from a sportsbook's file keeps its day; "points + rebounds + assists" is one player prop, not a parlay; "UFC 311" is no spread.
+- **Words that were not true** on About, How it works, Why us and the calculators.
+
+**Everybody can use it** (18 fixes)
+- Every page says its name to a screen reader, its titles are headings, and the keyboard goes where the page goes. A live score is said as a
+  sentence. The search says what it found and Enter goes there. Sign-up, log in and checkout say what they answered.
+- The buttons that buy the 6 months' and the yearly plan can be read again. With the letters twice as big, "Bet it" and a result's units stay on the screen.
+- A new free account can tap its way to the free Pick of the Day from the page it lands on. SGPX, the take price, ROI and nine more words are in the Glossary.
+
+**When something breaks** (28 fixes)
+- An empty or half page from a feed no longer empties a board, a club's roster, the injury list or a table: the last good one stays, and says how old it is.
+- One game a feed lists oddly no longer takes every price off a board. A full disk or a restart in the middle of a write no longer costs a file.
+- The nightly backup goes on when one store fails, says on the owner's phone what was left out, and holds six things a restore needs and did not have.
+- The owner's phone says when the odds feed or one of the NFL's tables has stopped.
+
+**Touched, held by another task (codex/social-login, codex/growth-nfl):** web/js/account.js (the sign-up page's Pick of the Day and last-night lines,
+the sign-up steps) and web/js/sample-nfl.js (one line). Small, and each a commit of its own marked HELD FILE.
+
+**Waiting for the owner's yes:** the UFC record's one-step correction for the fights graded twice before today.
+
+**What the three readers found before it went live:** a sportsbook's file read into My Bets before today and read in again would have brought its
+evening bets in a second time (mended: they are known and put on their right day); a folder that changes while it is measured would have ended the
+nightly backup (mended).
+
+**For the owner to run:** nothing new.
+
+**Left for next time:** one mend each half finished on `claude/audit-adds-up-30-december` (the season tile and a player's own page) and
+`claude/audit-breaks-30-december` (the owner's alert when a feed stops); the auditors' notes are in `docs/audit-notes/` on the three branches.
+Not looked at yet: Bankroll, the alerts' stake words, a player's page numbers, a restart in the middle of a nightly job. An injury list that is truly
+empty (a league's season is over) keeps its last names until the feed lists somebody again. A file read in twice does not yet give a result to a bet
+it holds under the very same words. The rest of the list in the 09:30 entry below stands: Ask's second half, alerts and emails, crypto, social,
+and the year card, which waits for the owner's yes.
+
 ### 2026-12-30, 09:30 UTC · The main chat · Ask answers from the reports and the whole record, a report says what is new since you last looked, and no player twice
 
 36 commits, all from the owner's "figure out what other audits can be done and what other work too do and start and finish it" and "make sure

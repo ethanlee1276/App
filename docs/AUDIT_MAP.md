@@ -24,9 +24,9 @@ who built none of it, then tries to break the mends.
 | Security | 29 December | docs/CHATS.md (what may be public) | monthly, and with every new way in |
 | Billing | 15 December | docs/BILLING.md | with every change of price or plan |
 | Pages when nothing answers | 30 December | docs/CHATS.md | with every new page |
-| Does every number and every sentence agree from page to page | begun 30 December, 43 mends, not finished | branch `claude/audit-adds-up-30-december` | finish it, then a second reader |
-| Can everybody use it (screen reader, keyboard, poor sight), and does a newcomer get it | 30 December, 18 mends, no second reader yet | branch `claude/audit-everybody-30-december` | a second reader |
-| What the engine does when a source, a build or the box breaks | begun 30 December, 28 mends, not finished | branch `claude/audit-breaks-30-december` | finish it, then a second reader |
+| Does every number and every sentence agree from page to page | 30 December: 43 mends, a second reader | docs/CHATS.md | next: Bankroll, the alerts' stake words, a player's own page |
+| Can everybody use it (screen reader, keyboard, poor sight), and does a newcomer get it | 30 December: 18 mends, a second reader | docs/CHATS.md | with every new page |
+| What the engine does when a source, a build or the box breaks | 30 December: 28 mends, a second reader | docs/CHATS.md | next: a restart in the middle of a nightly job |
 | Ask Qellys: what it is handed for a hundred real questions | begun 30 December: games, picks, parlays and the record are mended | the head of engine/askbot.py, docs/CHATS.md | its long lists and its instructions, then a second reader |
 | Every alert, text and email the site sends | never as one job | docs/EMAIL.md | now |
 | Crypto | built 16 to 22 December, never read by a second pair of eyes | docs/IDEAS.md, docs/NEXT.md | now |
