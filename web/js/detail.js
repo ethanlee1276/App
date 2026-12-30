@@ -3533,12 +3533,28 @@ function pbpTvHTML(d) {
    screen is kept awake while it is open, and it shows the page's own copy,
    so the TV delay holds it too. ×, Escape or leaving the game closes it. */
 const PBP_BIG = { on: false, d: null, score: "", lock: null };
+/* THE LAST PLAY IN THE WORDS THE LIST UNDER IT HAS (30 December 2026). It printed the feed's name for the kind of play and
+   left out who did it: "Defensive Rebound" for "Josh Giddey grabs a defensive rebound", "TV Timeout" for "Media timeout",
+   "Rush" for a football carry. Hockey's rows are the league's own events, as on the page. A substitution is no play. The
+   feed's own word only where the sport's file has none. Escaped. */
+function pbpBigSaid(d, last) {
+  const league = (state.pbp || {}).league || "", ice = (d.rink || {}).events;
+  let said = "";
+  if (PBP_FOOTBALL.has(league)) said = last.event ? footballLine(last, d, true) : "";
+  else {
+    const w = liveWords(league, ice ? { ...d, rink_plays: ice } : d);
+    const p = w.say && w.plays.filter((x) => x && x.event && !/substitution/i.test(x.event)).pop();
+    const got = p && w.say(p);
+    said = got ? (got.moment ? escapeHtml(got.moment) : got.html || "") : "";
+  }
+  return said || escapeHtml(String(last.desc || last.event || last.text || "").slice(0, 160));
+}
 function pbpBigHTML() {
   const d = PBP_BIG.d || {}, lv = d.live || {};
   const plays = (d.plays && d.plays.length ? d.plays : (d.events || []).filter((e) => e && e.kind === "atbat"))
     .filter((x) => x && typeof x === "object");
   const last = plays[plays.length - 1] || {};
-  const said = String(last.desc || last.event || last.text || "");
+  const said = pbpBigSaid(d, last);
   const wp = typeof last.wp === "number" ? last.wp : null;
   const legs = (PBP_ACT.list || []).flatMap((t) => t.legs || []);
   const side = (team, score) => `<div><span>${escapeHtml(team || "")}</span><b>${escapeHtml(score == null ? "–" : score)}</b></div>`;
@@ -3547,7 +3563,7 @@ function pbpBigHTML() {
     <div class="pbp-big-score">${side(d.away_abbr || d.away, scoreShown(lv) ? lv.away_score : null)}${
       side(d.home_abbr || d.home, scoreShown(lv) ? lv.home_score : null)}</div>
     <p class="pbp-big-clock">${escapeHtml([lv.period, lv.clock].filter(Boolean).join(" · ") || (lv.state === "final" ? "Final" : ""))}</p>
-    ${said ? `<p class="pbp-big-last">${escapeHtml(said.slice(0, 160))}</p>` : ""}
+    ${said ? `<p class="pbp-big-last">${said}</p>` : ""}
     ${wp != null && lv.state !== "final" ? `<p class="pbp-big-wp">${escapeHtml((wp >= 50 ? d.home_abbr || d.home : d.away_abbr || d.away) || "")} ${Math.abs(wp - 50) >= 49.5 ? "&gt;99" : Math.round(wp >= 50 ? wp : 100 - wp)}% to win</p>` : ""}
     ${legs.length ? `<ul class="pbp-big-legs">${legs.map(pbpLegLine).join("")}</ul>` : ""}
     ${tvDelay() ? `<p class="pbp-big-note">${tvDelay()}s behind, with your TV</p>` : ""}</div>`;
