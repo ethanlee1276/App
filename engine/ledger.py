@@ -3883,6 +3883,14 @@ def form_report(conn, since: str | None = None) -> dict:
     return p
 
 
+#: ONE FIGHT, ONE BET (30 December 2026). The card's own date is the day of its first bout still ahead
+#: (`ufc_build.select_card`), so it moves with the clock, and a pick up from Friday to Sunday was journaled under each
+#: of those days and graded each time: 49 settled picks were 32 fights, and the record's 20-29 at +20.4% was 11-21 at
+#: -3.0% with each fight once. A pick is filed under its own bout's day, and a man with a pick inside this many days of
+#: it has that bet already: nobody fights twice in three days, and the first price is the claim.
+UFC_SAME_FIGHT_DAYS = 3
+
+
 def log_ufc_picks(conn, result: dict) -> int:
     """Journal the UFC card's picks — category='ufc', its own probation
     bucket (docs pattern: a newly opened gate earns its way into any
@@ -3892,12 +3900,19 @@ def log_ufc_picks(conn, result: dict) -> int:
     actual 1/0 — the standard grader applies. Real prices only."""
     if result.get("status") != "card" or not result.get("picks"):
         return 0
-    date = result.get("event_date", "")
+    from .simfightboard import _et_date
+    bout_day = {str(name): _et_date(b["commence"]) for b in result.get("sim_bouts") or [] if b.get("commence")
+                for name in (b.get("a"), b.get("b")) if name}
     now = datetime.datetime.utcnow().isoformat(timespec="seconds")
     n = 0
     for p in result["picks"]:
         odds = p.get("odds")
+        date = bout_day.get(str(p.get("pick"))) or result.get("event_date", "")
         if not odds or not p.get("pick") or not date:
+            continue
+        if conn.execute("SELECT 1 FROM bets WHERE category='ufc' AND player=? AND date<>? "
+                        "AND ABS(julianday(date) - julianday(?)) <= ? LIMIT 1",
+                        (p["pick"], date, date, UFC_SAME_FIGHT_DAYS)).fetchone():
             continue
         cur = _insert_bet(conn,
             "INSERT OR IGNORE INTO bets (game_day, ts, sport, date, player, market, side, "
