@@ -105,7 +105,7 @@
     const f = sec.form || {};
     const rows = sec.books.map((b) => `<tr><td>${esc(b.book)}</td><td>${esc(num(b.line))}</td><td>${esc(num(b.recipe))}</td>
       <td>${pct(b.last1)}</td></tr>`).join("");
-    return card("How the books set the line", `Last game ${num(f.last1)} · last three ${num(f.last3)} · season ${num(f.season)} · career ${num(f.career)}`, state,
+    return card("How the books set the line", `Last game ${num(f.last1)} · last three ${num(f.last3)} · season ${num(f.season)} · every game read ${num(f.career)}`, state,
       `<div class="lb-stats"><div class="lb-stat"><span>Results expect</span><b>${esc(num(sec.expect))}</b></div>
        <div class="lb-stat"><span>Results weigh last game</span><b>${pct(sec.last1)}</b></div></div>
        <div class="lb-scroll"><table class="lb-tbl"><thead><tr><th>Book</th><th>Hung</th><th>Its recipe</th><th>Last-game weight</th></tr></thead>

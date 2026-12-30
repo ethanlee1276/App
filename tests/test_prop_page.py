@@ -145,6 +145,24 @@ def test_the_form_ladder_is_read_against_the_side_that_was_taken():
     assert "over ? v > line : v < line" in fn
 
 
+def test_a_pick_never_says_a_career_it_does_not_hold():
+    """The board's `career` is the average of the games the build read (this season's in the NFL, the last twenty or so
+    in basketball), and the pick's page printed it as "Career" beside tonight's line."""
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        print("      (skipped: no node)")
+        return
+    fn = APP[APP.index("function propFormRows("):]
+    fn = fn[:fn.index("\n}\n") + 3]
+    out = subprocess.run(["node", "-e", "const escapeHtml = (s) => String(s);" + fn
+                          + "console.log(propFormRows({ last5: 22, season: 23.5, career: 23.5, vs_opponent: 30 }, 24.5, true))"],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-600:]
+    assert "This season" in out.stdout and "vs tonight’s opponent" in out.stdout
+    assert "Career" not in out.stdout, out.stdout
+
+
 def test_the_log_table_grades_each_game_the_same_way_the_bars_do():
     fn = APP[APP.index("function propLogRows("):APP.index("function propFormRows(")]
     assert "over ? v > line : v < line" in fn

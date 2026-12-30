@@ -45,6 +45,17 @@ def _avg(vals):
     return round(sum(vals) / len(vals), 2) if vals else None
 
 
+def _season_avg(prop):
+    """This season's average a game, for the card's Season tile. ``logs`` stops at fifteen games
+    (statslogs `log_limit`), so from May on Season was the last fortnight's average, and the season's
+    own (``career_avg``: every game of its log) stood on the pick's page as "Career". A prop that came
+    without a count of games (`bookmenu`) says the games it has."""
+    mine = [g.value for g in prop.logs if str(getattr(g, "date", "") or "")[:4] == _this_year()]
+    if mine and int(getattr(prop, "career_games", 0) or 0) >= len(mine):
+        return round(float(prop.career_avg), 2)
+    return _avg(mine)
+
+
 #: How many rows the Long Shots board carries, total. Value picks first,
 #: topped up from the most-likely ranking. Three is the whole board — the
 #: page used to print every real-priced home run on the slate below the
@@ -508,10 +519,9 @@ def _rec_to_dict(rec, prop, decision, proj) -> dict:
         "form": {
             "last1": _avg(vals[:1]), "last3": _avg(vals[:3]),
             "last5": _avg(vals[:5]), "last10": _avg(vals[:10]),
-            # This season's games only (step AFI): a log reaching back past
-            # opening day is in the windows, never in Season.
-            "season": _avg([g.value for g in prop.logs
-                            if str(getattr(g, "date", "") or "")[:4] == _this_year()]),
+            # This season's games only (step AFI), and all of them
+            # (30 December 2026): see `_season_avg`.
+            "season": _season_avg(prop),
             "career": prop.career_avg,
             "vs_opponent": prop.vs_pitcher_avg,
         },

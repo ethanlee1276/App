@@ -73,10 +73,20 @@ def test_hockey_reads_its_dates_and_its_windows_read_what_they_have():
 
 def test_baseball_reads_this_year():
     src = (ROOT / "engine" / "mlb" / "pipeline.py").read_text(encoding="utf-8")
-    assert 'if str(getattr(g, "date", "") or "")[:4] == _this_year()]),' in src
+    assert '"season": _season_avg(prop),' in src
     from engine.mlb import pipeline as P
     import datetime
-    assert P._this_year() == str(datetime.date.today().year)
+    y = str(datetime.date.today().year)
+    assert P._this_year() == y
+    # A hitter's fifteen newest games at 2.0 a game, and sixty-five before them at 1.0: Season is all eighty.
+    from types import SimpleNamespace as N
+    logs = [N(value=2.0, date=f"{y}-07-{15 - i:02d}") for i in range(15)]
+    full = N(logs=logs, career_avg=round((15 * 2.0 + 65 * 1.0) / 80, 3), career_games=80)
+    assert P._season_avg(full) == 1.19, P._season_avg(full)
+    assert P._season_avg(N(logs=logs, career_avg=2.0)) == 2.0, "no count came with it: the games it has"
+    last = [N(value=5.0, date=f"{int(y) - 1}-09-{20 - i:02d}") for i in range(15)]
+    assert P._season_avg(N(logs=last, career_avg=5.0, career_games=140)) is None, "last season is not this one"
+    assert P._season_avg(N(logs=logs[:3] + last, career_avg=5.0, career_games=0)) == 2.0
 
 
 if __name__ == "__main__":

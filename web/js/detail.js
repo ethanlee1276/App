@@ -245,11 +245,16 @@ function propLogRows(r, logs, line, over, n) {
 }
 
 /* The form ladder against tonight's number. Averages on their own are
-   trivia; averages beside the line are the argument. */
+   trivia; averages beside the line are the argument.
+
+   NO CAREER ROW (30 December 2026). The board's `career` is the average of
+   the games the build read: this season's in the NFL and baseball, the last
+   twenty or so in basketball. A man in his ninth season had that printed as
+   his career beside tonight's line. */
 function propFormRows(form, line, over) {
   const LABELS = [["last1", "Last game"], ["last3", "Last 3"],
                   ["last5", "Last 5"], ["last10", "Last 10"],
-                  ["season", "This season"], ["career", "Career"],
+                  ["season", "This season"],
                   ["vs_opponent", "vs tonight’s opponent"]];
   return LABELS.map(([k, label]) => {
     const v = (form || {})[k];

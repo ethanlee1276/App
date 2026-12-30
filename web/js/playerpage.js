@@ -15,7 +15,7 @@
      News      the roster's latest note, any move between clubs, and the
                headlines that name the player or the club (headlines and
                links only);
-     Stats     season by season, and the career;
+     Stats     season by season, and every season on file together;
      Bio       the roster's facts;
      Splits    the season a game's average at a time (a baseball season's
                totals), by venue, result, month, opponent and, for a
@@ -463,7 +463,9 @@ function plrStatsHTML(d) {
     const cols = plrCols([g]);
     const rows = c.rows.map((r) => ({ label: `${plrSeasonLabel(d.sport, r.season)}${r.team ? ` · ${r.team}` : ""}`, gp: r.gp,
       values: r.values }));
-    rows.push({ label: "Career", gp: c.total.gp, values: c.total.values, sum: true });
+    // Not "Career": four veterans' live pages began in 2021 (NFL, baseball), 2023 (hockey) and 2024 (NBA), so eleven
+    // years in the league read "Career, 186 games" (30 December 2026). The Bio says from when our games are.
+    rows.push({ label: "All on file", gp: c.total.gp, values: c.total.values, sum: true });
     return `<section class="plr-card"><h3>${escapeHtml(g.title || "Season by season")} <span>${
       c.per_game ? "A game’s average" : "Totals"}</span></h3>${plrSplitTable(rows, cols, { first: "Season", avg: c.per_game })}</section>`;
   }).join("");

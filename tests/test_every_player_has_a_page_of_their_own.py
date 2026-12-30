@@ -514,7 +514,8 @@ process.stdout.write(JSON.stringify({{
     assert sl.index("Previous game") < sl.index("November") < sl.index("Away") < sl.index(">Season<")
     assert 'data-plr-go="splits">Every split</button>' in sl
     st = got["stats"]
-    assert '<td class="gl-fix">2026 · BUF</td>' in st and '<tr class="gl-sum"><td class="gl-fix">Career</td>' in st
+    assert '<td class="gl-fix">2026 · BUF</td>' in st and '<tr class="gl-sum"><td class="gl-fix">All on file</td>' in st
+    assert ">Career<" not in st, "our seasons are not his career: Nikola Jokic read 'Career, 186 games'"
     assert "Passing <span>Totals</span>" in st and '<td class="num">1,095</td>' in st
     bio = got["bio"]
     assert "<dt>College</dt><dd>Wyoming</dd>" in bio and "<dt>Experience</dt><dd>9th season</dd>" in bio
