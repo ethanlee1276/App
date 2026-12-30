@@ -72,6 +72,27 @@ def test_the_team_page_counts_the_game_once():
     assert (season["wins"], season["losses"]) == (2, 1), season
 
 
+def test_a_school_with_two_codes_has_one_page():
+    """30 December 2026, live: Buffalo's page said 3-1 with 23.5 points a game, a second page, BUFF, 7-4, for one season."""
+    conn = db.connect(":memory:")
+    db.upsert_games(conn, [_row("2026-10-03", "WMU", "BUF", 20, 17), _row("2026-10-03", "WMU", "BUFF", 20, 17),
+                           _row("2026-10-10", "BUFF", "TOL", 31, 14), _row("2026-10-17", "MASS", "BUF", 7, 38),
+                           _row("2026-10-24", "BGSU", "BUFF", 10, 13), _row("2025-10-24", "TOL", "BUFF", 10, 13) | {"season": 2025}])
+    conn.commit()
+    for asked in ("BUF", "BUFF"):
+        page = teamdex.profile(conn, "cfb", asked)
+        now, last = page["seasons"]
+        assert (page["team"], now["record"], now["points_for"], last["record"]) == ("BUF", "3-1", 99.0, "1-0"), page
+        assert [g["opponent"] for g in teamdex.season_schedule(conn, "cfb", asked)["games"]] == ["WMU", "TOL", "MASS", "BGSU"]
+        assert [g["result"] for g in teamdex.results(conn, "cfb", asked, 4)] == ["W", "W", "W", "L"]
+        assert teamdex.head_to_head(conn, "cfb", "TOL", asked)["summary"]["record"] == "0-2"
+        assert {o["team"]: o["games"] for o in teamdex.opponents(conn, "cfb", asked)} == {"TOL": 2, "WMU": 1, "MASS": 1, "BGSU": 1}
+        assert teamdex.resolve(asked, "cfb", teamdex.teams(conn, "cfb")) == ["BUF"]
+    assert "BUFF" not in teamdex.teams(conn, "cfb") and teamdex.profile(conn, "cfb", "WMU")["seasons"][0]["record"] == "1-0"
+    # Another league's own spellings are not touched: the WNBA's stored codes stay the ones it is read by.
+    assert teamdex._codes("nfl", "BUF") == ("BUF",) and teamdex._own("nfl", "BUFF") == "BUFF"
+
+
 def test_college_football_asks_for_fbs_when_the_bare_table_is_empty():
     asked = []
 

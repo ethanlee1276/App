@@ -150,7 +150,31 @@ def _finals(conn, sport: str, where: str = "", args=()) -> list[dict]:
     # A college football game filed more than once is one game (standings.once,
     # as the standings count it).
     from .standings import once
-    return once(sport, out)
+    out = once(sport, out)
+    if sport == "cfb":
+        for g in out:
+            g["home"], g["away"] = _own(sport, g["home"]), _own(sport, g["away"])
+    return out
+
+
+def _own(sport: str, team: str) -> str:
+    """The code a college football page is kept under (cfbteams.OTHER_CODES); any other league's as it came."""
+    from .cfbteams import site_code
+    return site_code(team) if sport == "cfb" else team
+
+
+def _codes(sport: str, team: str) -> tuple:
+    """Every code a team's games are filed by. 30 December 2026: Buffalo's page said 3-1 and 23.5 points a game, the four
+    of its games kept under BUF; the other eleven were on a second page, BUFF, at 7-4."""
+    from .cfbteams import OTHER_CODES
+    return (team,) + tuple(k for k, v in OTHER_CODES.items() if sport == "cfb" and v == team)
+
+
+def _side(sport: str, team: str) -> tuple:
+    """``(where, args)`` for one team's games, home or away."""
+    codes = _codes(sport, team)
+    marks = ",".join("?" * len(codes))
+    return f"(home IN ({marks}) OR away IN ({marks}))", codes * 2
 
 
 #: The league's teams, kept per database file and sport (`teams`): (when, the games' highest rowid, the list).
@@ -191,8 +215,8 @@ def teams(conn, sport: str) -> list[str]:
     for home, away, hs, as_ in rows:
         if _num(hs) is None or _num(as_) is None:
             continue
-        seen.add(home)
-        seen.add(away)
+        seen.add(_own(sport, home))
+        seen.add(_own(sport, away))
     out = sorted(x for x in seen if x)
     if path:
         _TEAMS[key] = (_time.time(), top, out)
@@ -280,7 +304,7 @@ def resolve(query: str, sport: str, known=None) -> list[str]:
     A one-character query matches nothing on the last two rules — "a"
     would otherwise return half the league.
     """
-    q = _norm(query)
+    q = _norm(_own(sport, str(query or "").strip().upper())) if sport == "cfb" else _norm(query)
     if not q:
         return []
     names = name_map(sport)
@@ -477,9 +501,9 @@ def profile(conn, sport: str, team: str) -> dict:
     a 137-team college season, and the reader cannot tell which he is
     looking at from the number.
     """
-    rows = []
+    rows, team = [], _own(sport, team)
     # The team's finals read once for both uses below (step AHI): each read walks the sport's every game.
-    finals = _finals(conn, sport, "(home=? OR away=?)", (team, team))
+    finals = _finals(conn, sport, *_side(sport, team))
     for season in sorted({g["season"] for g in finals}, reverse=True):
         table = season_table(conn, sport, season)
         if team not in table:
@@ -513,8 +537,8 @@ def opponents(conn, sport: str, team: str) -> list[dict]:
     The picker's own list. Offering all 32 clubs when we hold games
     against nineteen of them would advertise seventeen empty pages.
     """
-    counts: dict = {}
-    for g in _finals(conn, sport, "(home=? OR away=?)", (team, team)):
+    counts, team = {}, _own(sport, team)
+    for g in _finals(conn, sport, *_side(sport, team)):
         other = g["away"] if g["home"] == team else g["home"]
         if other and other != team:
             counts[other] = counts.get(other, 0) + 1
@@ -553,9 +577,12 @@ def _game_row(g: dict, team: str) -> dict:
 def head_to_head(conn, sport: str, team: str, opp: str) -> dict:
     """Every meeting, newest first, and what each one settled at."""
     games, acc = [], _blank()
+    team, opp = _own(sport, team), _own(sport, opp)
+    a, b = _codes(sport, team), _codes(sport, opp)
+    ours, theirs = ",".join("?" * len(a)), ",".join("?" * len(b))
     for g in _finals(conn, sport,
-                     "((home=? AND away=?) OR (home=? AND away=?))",
-                     (team, opp, opp, team)):
+                     f"((home IN ({ours}) AND away IN ({theirs})) OR (home IN ({theirs}) AND away IN ({ours})))",
+                     a + b + b + a):
         row = _game_row(g, team)
         _add(acc, row["points_for"], row["points_against"], row["at_home"], g)
         games.append(row)
@@ -568,8 +595,8 @@ def results(conn, sport: str, team: str, limit: int | None = None) -> list[dict]
     """A team's finals, newest first, each the way ``head_to_head``
     prints a meeting, plus who it was against. Ask Qellys reads a
     team's latest games from here (engine/askbot.py)."""
-    out = []
-    for g in _finals(conn, sport, "(home=? OR away=?)", (team, team)):
+    out, team = [], _own(sport, team)
+    for g in _finals(conn, sport, *_side(sport, team)):
         row = _game_row(g, team)
         row["opponent"] = g["away"] if row["at_home"] else g["home"]
         out.append(row)
@@ -597,10 +624,12 @@ def season_schedule(conn, sport: str, team: str, season: int | None = None) -> d
     # EVERY SEASON ON FILE (Ethan, 2026-09-28, on the Bears' schedule: "Since
     # we have 2021-2026 stats, we should be able too cycle from 2021 - 2026
     # here"). The page draws them as chips; newest first.
+    team = _own(sport, team)
+    side, codes = _side(sport, team)
     try:
         seasons = [int(r[0]) for r in conn.execute(
-            "SELECT DISTINCT season FROM games WHERE sport=? AND (home=? OR away=?) "
-            "AND season IS NOT NULL ORDER BY season DESC", (sport, team, team)).fetchall()]
+            f"SELECT DISTINCT season FROM games WHERE sport=? AND {side} "
+            "AND season IS NOT NULL ORDER BY season DESC", (sport, *codes)).fetchall()]
     except Exception:                                         # noqa: BLE001
         seasons = []
     try:
@@ -612,10 +641,10 @@ def season_schedule(conn, sport: str, team: str, season: int | None = None) -> d
             return {"season": None, "seasons": seasons, "games": []}
         rows = conn.execute(
             "SELECT season, period, date, home, away, home_score, away_score, "
-            "spread, total, game_id FROM games WHERE sport=? AND season=? AND (home=? OR away=?)",
-            (sport, season, team, team)).fetchall()
+            f"spread, total, game_id FROM games WHERE sport=? AND season=? AND {side}",
+            (sport, season, *codes)).fetchall()
         from .standings import once
-        rows = once(sport, [dict(r) for r in rows])
+        rows = [dict(r, home=_own(sport, r["home"]), away=_own(sport, r["away"])) for r in once(sport, [dict(r) for r in rows])]
     except Exception:                                         # noqa: BLE001
         return {"season": season, "seasons": seasons, "games": []}
     games = []
