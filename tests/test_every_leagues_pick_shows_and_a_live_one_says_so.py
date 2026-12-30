@@ -68,6 +68,7 @@ def _inplay(pick, data, now_iso, fast=None):
     {LT._fn("potdPhase")}
     {_line(APP, "const POTD_GAME_MS = ")}
     {LT._fn("potdClockWords")}
+    {LT._fn("liveSaid")}
     {LT._fn("potdInPlayHTML")}
     console.log(JSON.stringify(potdInPlayHTML({json.dumps(pick)}, state.data, "nfl")));
     """

@@ -48,7 +48,7 @@ let _pbpStrip = {{ at: 0, league: "", games: [] }}, _liveAll = {{ at: 0, all: []
 const escapeHtml = (s) => String(s == null ? "" : s), escapeAttr = escapeHtml, teamNameIn = (s, a) => ({{ CHI: "Bulls", ATL: "Hawks" }})[a] || a;
 const liveTrackerRows = (r) => r, tzTime = () => "7:00 PM", betItHTML = () => "[BET IT]";
 const POTD_GAME_MS = 4 * 3600 * 1000;
-{_fn(APP, "zonedInstant")}{_fn(APP, "gameStartMs")}{_fn(APP, "fastReads")}{_fn(APP, "potdPhase")}{_fn(APP, "potdStarted")}{_fn(APP, "potdClockWords")}{_fn(APP, "potdInPlayHTML")}
+{_fn(APP, "zonedInstant")}{_fn(APP, "gameStartMs")}{_fn(APP, "fastReads")}{_fn(APP, "potdPhase")}{_fn(APP, "potdStarted")}{_fn(APP, "potdClockWords")}{_fn(APP, "liveSaid")}{_fn(APP, "potdInPlayHTML")}
 let score = {json.dumps(_game(31, 25))}, reads = 0;
 const fetchFastLiveAll = async () => {{ reads++; _deckFast = {{ at: Date.now() + reads, games: [{{ sport: "nba", g: score }}] }}; }};
 // Enough of a page to draw on: its html, how often it was drawn whole, and the parts these pages look for.
@@ -74,6 +74,16 @@ def test_any_scoreboard_the_page_has_read_says_the_game_is_on_the_newest_first()
     done = json.dumps([{"sport": "nba", "g": _game(118, 121, "Final", "final")}])
     assert at(f"_liveAll = {{ at: 5, all: {old} }}; _deckFast = {{ at: 9, games: {done} }};") == ["final", 118]
     assert at(f"_liveAll = {{ at: 9, all: {done} }}; _deckFast = {{ at: 5, games: {old} }};") == ["final", 118]
+
+
+def test_overtime_and_the_shootout_go_by_name():
+    """The files say P4 and P5; Nashville at Tampa Bay on 29 December 2026 went through both (4-4, then 5-4 in the shootout)."""
+    say = lambda per, clock: _node(BASE + f"""_deckFast = {{ at: 5, games: [{{ sport: "nba", g: {json.dumps(_game(4, 4, per))} }}] }};
+      _deckFast.games[0].g.live.clock = {json.dumps(clock)};
+      console.log(JSON.stringify(potdInPlayHTML({json.dumps(PICK)}, null, "nba")));""")
+    for per, clock, want in (("P3", "0:59", "P3"), ("P4", "4:50", "OT"), ("P5", "0:00", "SO"), ("P5", "11:02", "2OT"), ("Q2", "3:00", "Q2")):
+        got = say(per, clock)
+        assert f"Bulls 4–4 Hawks · {want}</p>" in got, (per, clock, got)
 
 
 def test_the_page_asks_for_the_scores_and_then_moves_only_the_line():
