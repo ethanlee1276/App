@@ -4041,8 +4041,8 @@ function recPotdSection(rep, scope, recent, sit) {
         rep.open ? ` — ${plural(rep.open, "pick")} riding` : ""}.</span>`;
   return `
     <div class="section-title"><span class="st-ico">${icon("target", 15)}</span>Pick of the Day
-      <span class="sub">— one pick per sport per day, priced near even money, flat staked.
-        ${escapeHtml(where)}</span></div>
+      <span class="sub">— ${scope === "ufc" ? "one pick a card" : scope ? "one pick a day" : "one pick a day in each league"}, one unit each. ${
+        escapeHtml(where)}</span></div>
     <div class="card" style="--tone:var(--brand)">
       <div>${line}</div>
       ${sitOut}
@@ -4060,9 +4060,13 @@ function recPotdSection(rep, scope, recent, sit) {
             ${escapeHtml(String(r.status || "").toUpperCase())}</span>
         </div>`).join("")}</div>` : ""}
       <p style="margin:8px 0 0;font-size:var(--fs-xs);color:var(--text-mute)">
+        ${/* THE RULE AS IT STANDS (30 December 2026): this said "priced near even money", and that a day without a pick
+             showed the board's best, two weeks after the pick became the likeliest row at -200 to +120
+             (engine/likelypotd OWNER_SWITCH); the fight card has no such list and keeps the first rule. */""}${
+        scope === "ufc" ? "" : "Since December 16, 2026 it is the pick we think is likeliest to hit, at −200 to +120; until then it was one priced near even money."}
+        ${scope && scope !== "ufc" ? "" : "The UFC’s is the price furthest off a sharp book’s."}
         Flat one unit, no dollar exposure — this book is a published claim being scored,
-        kept apart from the edge board’s money. A day when nothing clears the bar shows the
-        best available on the board and records nothing, so every row here qualified.</p>
+        kept apart from the edge board’s money. A day when nothing qualifies records nothing.</p>
     </div>`;
 }
 
