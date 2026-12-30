@@ -311,8 +311,10 @@ const _whServed = typeof document !== "undefined" ? document.title : "";
 let _whFirst = null, _whAt = null, _whWant = null, _whLast = null, _whTimer = 0, _whWide = 0, _whBackAt = -WH_WAIT_MS;
 const _whLeft = {};
 const whView = () => document.querySelector(".view.active");
-//: Two players, or two games, are two pages of one view; a tab or a filter on one is not.
-const whKey = (view) => (/-(players|team|game|pbp|prop)$/.test(view.id) ? location.hash.split("?")[0].split("/").slice(0, 3).join("/") : view.id);
+//: Two players, or two games, are two pages of one view, and so are the sign-up's steps, each with its own title; a tab or
+//: a filter on one is not.
+const whKey = (view) => (/-(players|team|game|pbp|prop)$/.test(view.id) ? location.hash.split("?")[0].split("/").slice(0, 3).join("/")
+  : view.id === "view-signup" ? whLeads(view).slice(0, 1).map(whWords).concat(view.id).join() : view.id);
 //: A title's own words: not the line under it, not the buttons in it.
 const whWords = (t) => t.dataset.pageName || [...t.childNodes].map((n) => (n.nodeType === 3 ? n.data
   : n.nodeType === 1 && !n.matches(".sub, button, svg, [aria-hidden]") ? n.textContent : "")).join(" ").replace(/\s+/g, " ").trim();
@@ -338,6 +340,7 @@ function hearPage(view) {
   });
   whAnswers(view);
   if (view !== whView()) return;
+  whStep(view);
   clearTimeout(_whWide);
   _whWide = setTimeout(whWide, 500, view);
   whArrive(view);
@@ -353,6 +356,14 @@ function whAnswers(view) {
   view.querySelectorAll(".acct-note:not([role])").forEach((n) => {
     if ((n.closest(".card") || n.parentElement.parentElement || view).querySelector('input[type="password"]')) n.setAttribute("role", "status");
   });
+}
+//: The first screens a stranger meets are drawn in place of one another under one title: each one's words are said.
+let _whStep = "";
+function whStep(view) {
+  const said = view.querySelector("[data-intro]") ? [...view.querySelectorAll("p")].filter((p) => !p.closest("[aria-hidden]")) : [];
+  const step = said.length ? `${said[0].textContent}. ${said[said.length - 1].textContent}` : "";
+  if (step && _whStep && step !== _whStep) whSay(step);
+  _whStep = step;
 }
 //: A table wider than its box, with nothing in it to stand on, takes the keys itself: the arrows then move it.
 function whWide(view) {
@@ -446,8 +457,8 @@ function whStart() {
   _whSaid = document.createElement("p");
   _whSaid.className = "hp-said";
   _whSaid.setAttribute("role", "status");
-  // In the bar, which goes inert with the rest of the page when a sheet opens.
-  (document.querySelector(".topbar") || document.body).prepend(skip, _whSaid);
+  (document.querySelector(".topbar") || document.body).prepend(skip);
+  document.body.append(_whSaid);                                      // not in the bar: the sign-up has none
   document.addEventListener("input", (e) => { if (e.target.matches && e.target.matches(WH_BOXES)) whHunt(e.target, 3); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing || !e.target.matches || !e.target.matches(WH_BOXES) || !e.target.value.trim()) return;

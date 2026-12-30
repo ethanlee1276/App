@@ -111,8 +111,8 @@ def test_in_a_browser_the_keys_go_with_the_page():
                 page.evaluate("() => { document.activeElement.blur(); }")
                 page.keyboard.press("/")
                 page.keyboard.type("rams", delay=30)
-                said = "() => { const e = document.querySelector('.topbar > .hp-said'); return [e.textContent, e.getAttribute('role'), e.offsetWidth]; }"
-                page.wait_for_function("() => document.querySelector('.topbar > .hp-said').textContent", timeout=8000)
+                said = "() => { const e = document.querySelector('body > .hp-said'); return [e.textContent, e.getAttribute('role'), e.offsetWidth]; }"
+                page.wait_for_function("() => document.querySelector('body > .hp-said').textContent", timeout=8000)
                 got["search"] = {**page.evaluate(at), "said": page.evaluate(said)}
                 page.keyboard.press("Enter")
                 got["hit"] = page.evaluate(at)
