@@ -7077,7 +7077,7 @@ function renderLivePicks() {
       <span style="color:${potdEdge}">${icon('dot')}</span> Pick of the Day ${leagueTag}
       ${potdLive ? `<span class="lb-live" style="color:var(--bad);margin-left:7px">
         <span class="live-dot"></span>LIVE NOW</span>` : ""}
-      <span class="sub">— the one pick today is named after, tracked from first pitch to final</span></div>
+      <span class="sub">— today’s one pick, tracked from the start to the final</span></div>
     <div class="card potd-live${potdLive ? " is-live" : ""}"
          style="padding:0;--tone:${potdEdge};margin-bottom:14px">
       ${potdRows.map(rowHTML).join("")}
