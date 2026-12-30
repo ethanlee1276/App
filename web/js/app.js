@@ -2005,6 +2005,12 @@ function keysHold(keep, first) {
     if (back && from) from.focus({ preventScroll: true });
   };
 }
+/* A SHEET GOES WHEN ITS PAGE DOES (29 December 2026): Back with Bet it, a player's card, his fantasy card, his log or his
+   charts open drew the page before UNDER the sheet, held still. tests/test_back_takes_an_open_sheet_with_it.py. */
+function sheetsDown() {
+  betItClose(); closePeek(); closeFfDossier();
+  document.querySelectorAll("#gl-overlay.open .gl-x, #cc-overlay.open .cc-x").forEach((x) => x.click());
+}
 /* The button sits on cards that are themselves doors to the pick: a tap
    on it must not also open the card. Capture on window, so it runs
    before any card's own listener. A tap on a tile lets the new tab open
@@ -3558,7 +3564,8 @@ function outageHTML(what, key) {
 const RETRY_DRAWS = { record: "renderRecord", lab: "renderLab", intel: "renderIntel", fantasy: "renderFantasy",
   memes: "renderMemes", crypto: "renderCrypto", ufc: "renderUFC", race: "renderRace", simple: "renderSimple",
   props: "renderProps", futures: "renderFutures", standings: "renderStandings", rosters: "renderRosters",
-  injuries: "renderInjuries", potd: "renderPotdPage", live: "renderLiveBoard", zeno: "renderZeno", verify: "renderVerify" };
+  injuries: "renderInjuries", potd: "renderPotdPage", live: "renderLiveBoard", zeno: "renderZeno", verify: "renderVerify",
+  team: "teamAgain" };
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-retry]");
   if (!b || b.classList.contains("cc-retry")) return;          // a chart's own, which asks for itself (carrychart.js)
@@ -11592,10 +11599,11 @@ function renderLikely() {
   // board swaps the page's plain title for its own hero, and choosing that
   // only once the board arrived drew the title and then took it away under
   // the reader: Lighthouse measured the jump at 0.12, past Google's 0.1.
-  // Only the NFL build carries the one board (nfl_build.py); the board
-  // settles it when it lands.
+  // Every league's build carries it now but the WNBA's, and a league out of season has none: guessed for the NFL
+  // alone, the NBA's, hockey's and the colleges' picks came 98px up as they landed. The board settles it when it lands.
   const lv = document.getElementById("view-likely");
-  if (lv) lv.classList.toggle("ob-on", state.data ? oneBoardOn() : state.sport === "nfl");
+  if (lv) lv.classList.toggle("ob-on", state.data ? oneBoardOn() : state.sport !== "wnba"
+    && !document.querySelector(`.sport-btn.off-season[data-sport="${state.sport}"]`));
   // A COLD LANDING ON THIS TAB. `#likely` in the address bar makes the
   // boot block's router switch here before any board has loaded, and
   // the switch renders the view it lands on — with no board that was a
@@ -14727,7 +14735,7 @@ async function renderPlayers() {
        the wrong tab" become indistinguishable again, which was the
        whole 08-23 complaint about the last scoped box. */
     // A team the box matched is the answer, drawn above (renderTeamHits): no apology under it.
-    host.innerHTML = teamSearchHits(q).length ? "" : `<div class="empty">No
+    host.innerHTML = teamSearchHits(q).length ? "" : (state.data || {}).unread ? outageHTML("the players", state.sport) : `<div class="empty">No
       ${escapeHtml(lgCode(searchLeague()))}
       players match “${escapeHtml(state.search)}”. The search looks in one league: pick another above.</div>`;
     return;
@@ -21800,7 +21808,7 @@ async function openTeam(sport, team, vs, tab) {
     d = await r.json();
     if (!r.ok) throw new Error((d && d.error) || "team history unavailable");
   } catch (e) {
-    d = { error: String((e && e.message) || e) };
+    d = { error: String((e && e.message) || e), unread: !(d && d.error) };       // unread: nothing answered, or not with a reason
   }
   // IDENTITY-GUARDED, the same way `load` is. Two taps in a row on two
   // teams means two requests in flight, and the slow one landing second
@@ -21811,6 +21819,8 @@ async function openTeam(sport, team, vs, tab) {
   _teamState.loading = false;
   renderTeamPage();
 }
+
+function teamAgain() { openTeam(_teamState.sport, _teamState.team, _teamState.vs, _teamState.tab); }
 
 /* WHO PLAYS FOR IT, BY POSITION, AND WHAT THEY HAVE ACTUALLY DONE.
 
@@ -23384,6 +23394,7 @@ var _hashWas = typeof location === "undefined" ? "" : location.hash;
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("popstate", () => { _backNavAt = Date.now(); _routerNavAt = Date.now();
     const at = _backNavAt, moved = location.hash !== _hashWas;
+    if (moved && typeof sheetsDown === "function") sheetsDown();   // first: the page is left at its own height, not a locked one's
     _hashWas = location.hash;
     if (moved) setTimeout(() => { if (_hashSeenAt < at) window.dispatchEvent(new HashChangeEvent("hashchange")); }, 60);
   });

@@ -2909,7 +2909,8 @@ function renderTeamPage() {
   }
   const d = st.data;
   if (d.error) {
-    host.innerHTML = `<div class="warning">${icon("warn")} ${escapeHtml(d.error)}</div>`;
+    host.innerHTML = d.unread ? outageHTML("this team’s page")
+      : `<div class="warning">${icon("warn")} ${escapeHtml(d.error)}</div>`;
     return;
   }
   if (d.no_finals) {
@@ -6151,15 +6152,15 @@ async function renderVerify() {
       `through pick #${escapeHtml(String(a.seq_to))} · head <code>${escapeHtml(String(a.head || "").slice(0, 16))}…</code>
        · <a href="${proof}" download>proof (.ots)</a>${a.posted ? " · posted publicly" : ""}`);
   }).join("");
-  const days = (w.days || []).map((d) => {
-    const picks = (d.picks || []).map((p) => row(
+  /* A DAY'S PICKS ARE WRITTEN WHEN THE DAY IS OPENED (29 December 2026): every day at once were 204,000 pieces of page, folded
+     away. tests/test_the_proof_page_writes_a_day_when_it_is_opened.py. */
+  const dayPicks = (d) => (d.picks || []).map((p) => row(
       escapeHtml(`${p.player || ""} ${String(p.side || "").toLowerCase()} ${p.line == null ? "" : p.line} ${p.market || ""}`.replace(/\s+/g, " ").trim()),
       p.height ? `block ${escapeHtml(String(p.height))}` : p.anchor ? "stamped, pending" : "not yet anchored",
       p.height ? "st-good" : "st-off",
       `sealed ${when(p.sealed)}${p.lead_min != null ? ` · ${Math.round(p.lead_min)} min before the game` : ""}`, true)).join("");
-    return `<details class="st-mech"><summary>${escapeHtml(formatGameDate(d.date) || d.date)} — ${n(d.n, "pick", "picks")}, ${d.anchored} anchored, ${d.bitcoin} on Bitcoin${
-      picks ? "" : " · the picks show once the games are over"}</summary>${picks}</details>`;
-  }).join("");
+  const days = (w.days || []).map((d, i) => `<details class="st-mech" data-vday="${i}"><summary>${escapeHtml(formatGameDate(d.date) || d.date)} — ${n(d.n, "pick", "picks")}, ${d.anchored} anchored, ${d.bitcoin} on Bitcoin${
+      (d.picks || []).length ? "" : " · the picks show once the games are over"}</summary></details>`).join("");
   host.innerHTML = `<div class="card"><p>Every pick is sealed into a hash chain the moment it is journaled: each link
       covers the pick and the link before it, so nothing past can be edited or removed without changing every hash
       after it. Whenever the chain grows, its head is stamped on <b>OpenTimestamps</b> — a Bitcoin timestamp nobody,
@@ -6169,6 +6170,9 @@ async function renderVerify() {
       head shown; it needs nothing from us but the bytes of the proof.</p></div>
     <div class="section-title">Anchors</div><div class="card st-card">${anchors || "<p>None yet.</p>"}</div>
     <div class="section-title">Days</div><div class="card st-card">${days || "<p>Nothing sealed in the last 45 days.</p>"}</div>`;
+  host.querySelectorAll("[data-vday] > summary").forEach((el) => el.addEventListener("click", () => {
+    if (!el.nextSibling) el.insertAdjacentHTML("afterend", dayPicks(w.days[el.parentNode.dataset.vday]));
+  }, { once: true }));
 }
 
 /* FROM app.js, 2026-11-19 (the first visit's budget; Ethan, asked whether to raise it or trim it: "probably trim it"):

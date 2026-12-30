@@ -62,11 +62,20 @@ def test_the_five_hosts_have_their_new_names():
 def test_most_likely_chooses_its_layout_before_the_board_lands():
     i = APP.index("function renderLikely(")
     body = APP[i:APP.index("\n}\n", i)]
-    toggle = body.index('lv.classList.toggle("ob-on", state.data ? oneBoardOn() : state.sport === "nfl")')
+    toggle = body.index('lv.classList.toggle("ob-on", state.data ? oneBoardOn() : state.sport !== "wnba"')
+    # every league in season carries the one board (29 December 2026): guessed for the NFL alone, the NBA's, hockey's and
+    # the colleges' picks came 98px up the page as they landed, 0.201 on a phone. The WNBA's build makes none, and a
+    # league out of season (markSeasons) has none to come.
+    assert '&& !document.querySelector(`.sport-btn.off-season[data-sport="${state.sport}"]`))' in body
     assert toggle < body.index("if (!state.data) return;"), "chosen before the cold landing returns"
     assert body.count('classList.toggle("ob-on"') == 1
     assert ".view.ob-on > .section-title { display: none; }" in open(os.path.join(ROOT, "web", "css", "styles.css"),
                                                                        encoding="utf-8").read()
+
+
+def test_the_foots_line_waits_for_the_page_above_it():
+    css = open(os.path.join(ROOT, "web", "css", "styles.css"), encoding="utf-8").read()
+    assert ":empty + .prodnext { display: none; }" in css
 
 
 def test_in_a_browser_a_cold_link_stays_at_the_top_and_most_likely_holds_still():
@@ -97,17 +106,18 @@ def test_in_a_browser_a_cold_link_stays_at_the_top_and_most_likely_holds_still()
                 kw["executable_path"] = "/opt/pw-browsers/chromium"
             browser = pw.chromium.launch(**kw)
             try:
-                for name in CLASHED:
+                for name, sport in [(n, "nfl") for n in CLASHED] + [("likely", "nba"), ("likely", "nhl")]:
                     ctx = browser.new_context(viewport={"width": 412, "height": 823}, is_mobile=True, has_touch=True,
                                               device_scale_factor=1.75, service_workers="block")
                     page = ctx.new_page()
                     page.add_init_script(shifts)
                     page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
-                    for pat in ("**/api/recommendations*", "**/data/recommendations*.json*"):
+                    for pat in ("**/api/recommendations*", "**/data/recommendations*.json*", f"**/api/{sport}/recommendations*",
+                                f"**/data/{sport}*.json*"):
                         page.route(pat, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
-                    page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl#{name}", wait_until="load")
+                    page.goto(f"http://127.0.0.1:{port}/index.html?sport={sport}#{name}", wait_until="load")
                     page.wait_for_timeout(2500)
-                    got[name] = page.evaluate("() => ({ y: scrollY, cls: window.__cls, title: getComputedStyle(document.getElementById('likely-title')).display, hero: !!document.querySelector('#view-likely .ob-hero') })")
+                    got[name + " " + sport] = page.evaluate("() => ({ y: scrollY, cls: window.__cls, title: getComputedStyle(document.getElementById('likely-title')).display, hero: !!document.querySelector('#view-likely .ob-hero') })")
                     ctx.close()
             finally:
                 browser.close()
@@ -115,9 +125,9 @@ def test_in_a_browser_a_cold_link_stays_at_the_top_and_most_likely_holds_still()
         srv.shutdown()
     for name, g in got.items():
         assert g["y"] == 0, (f"#{name} scrolled the page", g)
-    likely = got["likely"]
-    assert likely["hero"] and likely["title"] == "none", likely
-    assert likely["cls"] < 0.05, ("Most Likely still shifts as its board lands", likely)
+    for likely in (got["likely nfl"], got["likely nba"], got["likely nhl"]):
+        assert likely["hero"] and likely["title"] == "none", got
+        assert likely["cls"] < 0.02, ("Most Likely still shifts as its board lands", got)
 
 
 if __name__ == "__main__":

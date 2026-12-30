@@ -9928,6 +9928,8 @@ button.ms-read-head { width: 100%; padding: 0; border: 0; background: none; colo
   .likely-record { min-height: 4lh; }
   .prodline:empty { min-height: 3lh; }
 }
+/* The line at a picks page's foot waits for the page: under an empty one it stood at the top, then dropped (30 December). */
+:empty + .prodnext { display: none; }
 .board-legend b { color: var(--text); }
 .board-legend a { color: var(--brand); font-weight: 700; white-space: nowrap; }
 .gloss { margin: 0; display: grid; gap: 2px; }

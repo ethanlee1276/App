@@ -464,6 +464,26 @@ QUIET = ("Nothing clears the bar", "No games live", "Nothing moving yet", "No co
          "0.00u", "No NFL games live")
 
 
+DOORS = (("game/NYG@DET", "game", "this game"), ("pick/some-body-over-1-5-receptions", "prop", "this pick"),
+         ("player/nfl/some-body", "players", "the players"), ("team/nfl/DET", "team", "this team’s page"))
+
+
+def test_a_team_page_that_did_not_come_can_be_asked_for_again():
+    """The team page is asked for by openTeam, not by the board: Retry has to ask that."""
+    assert 'team: "teamAgain"' in APP[APP.index("const RETRY_DRAWS"):][:900]
+    src = """
+      const asked = [], _teamState = { sport: "nfl", team: "DET", vs: "NYG", tab: "stats" };
+      const openTeam = (...a) => asked.push(a);
+    """ + _fn("teamAgain") + "\nteamAgain();"
+    got = _node(src, "Promise.resolve(asked)")
+    if got is None:
+        return
+    assert got == [["nfl", "DET", "NYG", "stats"]], got
+    # An answer with a reason of the server's own keeps it: only a page nobody answered for is an outage.
+    ask = _fn("openTeam")
+    assert "unread: !(d && d.error)" in ask and ask.index("d = await r.json()") < ask.index("unread: !(d && d.error)")
+
+
 def test_in_a_browser_every_page_says_it_and_retry_brings_the_page_back():
     if os.environ.get("QB_BROWSER_TESTS") != "1":
         return
@@ -518,6 +538,19 @@ def test_in_a_browser_every_page_says_it_and_retry_brings_the_page_back():
                 assert got["art"] == 1, (view, "the card has its picture, as every empty page has")
                 said = [q for q in QUIET if q in got["words"]]
                 assert not said, (view, "it also reads as a quiet night", said)
+            # A game, a pick, a player and a team opened from a link (29 December 2026): "That game isn't on the current slate",
+            # "That pick is not on tonight's board", "No NFL players match" and "Failed to fetch".
+            for href, view, what in DOORS:
+                page.evaluate("(h) => { location.hash = h; }", href)
+                want, got = f"Couldn’t load {what}", None
+                for _ in range(60):
+                    got = page.evaluate(read)
+                    if got["id"] == f"view-{view}" and want in got["titles"]:
+                        break
+                    page.wait_for_timeout(200)
+                assert got["titles"] == [want] and got["retry"] == 1, (view, got["titles"], got["words"][:300])
+                said = [q for q in ("current slate", "tonight’s board", "players match", "Failed to fetch") if q in got["words"]]
+                assert not said, (view, "it also says the thing is not there", said)
             # Retry, with the site answering again.
             page.evaluate("switchView('weather')")
             up.append(True)

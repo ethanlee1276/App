@@ -91,7 +91,7 @@ def test_the_rosters_and_the_team_page_leave_the_club_out():
 
 
 def test_the_page_says_nothing_under_a_team_it_found_and_the_chips_are_bigger():
-    assert 'host.innerHTML = teamSearchHits(q).length ? "" : `<div class="empty">No' in APP
+    assert 'host.innerHTML = teamSearchHits(q).length ? "" : (state.data || {}).unread ? outageHTML("the players", state.sport) : `<div class="empty">No' in APP
     i = APP.index("function renderTeamHits(")
     body = APP[i:APP.index("\n}\n", i)]
     assert "${teamMark(t.abbr, 26, teamsForSport(t.sport), t.sport)}" in body
