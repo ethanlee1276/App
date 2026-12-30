@@ -108,7 +108,7 @@ def load(path=None, sport: str = "nfl") -> dict:
         store = json.loads(Path(path or _store(sport)).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return store if store.get("version") == store_version(sport) else {}
+    return store if isinstance(store, dict) and store.get("version") == store_version(sport) else {}
 
 
 def gamma_for(position: str, sport: str = "nfl") -> float:

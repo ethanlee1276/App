@@ -285,7 +285,9 @@ def load(sport: str = "nfl") -> dict:
     from . import modelstate
     try:
         with open(modelstate.path(STORE)) as fh:
-            return json.load(fh).get(sport) or {}
+            got = json.load(fh)
+        got = got.get(sport) if isinstance(got, dict) else None
+        return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         return {}
 

@@ -94,7 +94,8 @@ def _store(sport: str = "nfl") -> Path:
 
 def load(path=None) -> dict:
     try:
-        return json.loads(Path(path or _store()).read_text(encoding="utf-8"))
+        got = json.loads(Path(path or _store()).read_text(encoding="utf-8"))
+        return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         return {}
 

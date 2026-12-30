@@ -108,7 +108,8 @@ def save(sport: str, verdict: dict) -> str:
 
 
 def verdict(sport: str) -> dict:
-    return load().get(str(sport).lower()) or {}
+    got = load().get(str(sport).lower())
+    return got if isinstance(got, dict) else {}
 
 
 def k_for(sport: str) -> float:

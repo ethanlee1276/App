@@ -756,7 +756,7 @@ def load(path=None) -> dict:
         return hit[1]
     try:
         blob = json.loads(path.read_text())
-        if not isinstance(blob, dict):
+        if not isinstance(blob, dict) or not isinstance(blob.get("sports") or {}, dict):
             blob = {}
     except (ValueError, OSError):
         blob = {}

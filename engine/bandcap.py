@@ -109,7 +109,8 @@ def save(res: dict, path=None) -> None:
 
 def verdict(path=None) -> dict | None:
     try:
-        return json.loads(Path(path or modelstate.path(STORE)).read_text(encoding="utf-8"))
+        got = json.loads(Path(path or modelstate.path(STORE)).read_text(encoding="utf-8"))
+        return got if isinstance(got, dict) else None
     except (OSError, ValueError):
         return None
 

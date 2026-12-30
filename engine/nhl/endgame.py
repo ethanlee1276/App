@@ -467,6 +467,7 @@ def load() -> dict:
             data = json.load(fh)
     except (OSError, ValueError):
         data = {}
+    data = data if isinstance(data, dict) else {}
     _CACHE.update(stamp=stamp, data=data)
     return data
 
