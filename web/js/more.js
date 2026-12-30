@@ -5368,6 +5368,28 @@ function scanMiddleRow(m, stake) {
   return scanPairRow(m, `${head}<span>${sub}</span>`);
 }
 
+/* WHEN THERE IS SOMETHING TO COMPARE AGAIN (30 December 2026): an empty page said nothing was out of line and left the
+   reader to guess when to come back. The hours are the ones each league's prices are bought at on a day it plays, Eastern
+   (engine/oddsbudget TOUCHPOINTS and SPORT_TOUCHPOINTS; football is bought the day before too, DAY_BEFORE_LEAGUES), and
+   tests/test_an_empty_line_shopping_page_says_when_to_look_again.py holds them to it. A game day turns at 5 AM. */
+const SCAN_HOURS = { nba: [7, 12, 18], nhl: [7, 12, 18], wnba: [7, 12, 18], cbb: [7, 12, 18] };
+const SCAN_HOURS_ELSE = [7, 12, 15, 18];
+const SCAN_DAY_BEFORE = ["nfl", "cfb"];
+function scanNext(d, sport, now) {
+  const day = (t) => etToday(t - 5 * 3600e3);
+  const starts = (d.games || []).map(gameStartMs).filter((t) => t && t > now).sort((a, b) => a - b);
+  if (!starts.length) return "";
+  const next = day(starts[0]), last = starts.filter((t) => day(t) === next).pop();
+  const reads = (SCAN_HOURS[sport] || SCAN_HOURS_ELSE)
+    .map((h) => zonedInstant(next, `${String(h).padStart(2, "0")}:00`, "America/New_York"));
+  if (next === day(now)) {
+    const again = reads.find((t) => t && t > now && t < last);
+    return again ? ` We read the books again around ${tzTime(again)}.` : "";
+  }
+  return ` The next ${lgCode(sport)} games are ${formatGameDate(next)}. Their prices come in from ${
+    SCAN_DAY_BEFORE.includes(sport) ? "the day before" : `around ${tzTime(reads[0])} that day`}.`;
+}
+
 function renderScanner() {
   const host = document.getElementById("scanner-body");
   if (!host) return;
@@ -5454,7 +5476,7 @@ function renderScanner() {
     host.innerHTML = `${freshness}<div class="hd-quiet lv-quiet"><i class="live-dot paused"></i>Nothing out of
       line right now: no stale lines, no plus-money props, no arbitrage, no middles, no low holds,
       no sharp moves. The scanner checks every refresh; gaps open when one book moves before the
-      others, and they last minutes.</div>${boardEmptyDoors("scanner")}${scanFoot}`;
+      others, and they last minutes.${scanNext(d, state.sport, Date.now())}</div>${boardEmptyDoors("scanner")}${scanFoot}`;
     bindEmptyDoors(host);
     return;
   }
