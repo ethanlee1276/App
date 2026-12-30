@@ -36,6 +36,7 @@ a proof nobody can read persuades nobody.
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import os
 import re
@@ -333,6 +334,20 @@ def last_night(web: Path = WEB) -> dict | None:
             "net_u": round(sum(float(e.get("net_u", 0) or 0) for e in night), 2)}
 
 
+def night_name(date, today: _dt.date | None = None) -> str:
+    """"Last night’s" for yesterday's line, "Sunday’s" for an older one.
+
+    A night's line comes out once its last pick is graded, which for football can be two days on; the sign-up page
+    said "Last night 11–13" of 28 December on the 30th. And WHOSE line it is goes with it, every time it is said: it
+    counts the Edge picks alone (17 of the 189 picks graded for 29 December, beside the reports' and the parlays)."""
+    today = today or _dt.date.today()
+    try:
+        day = _dt.date.fromisoformat(str(date or "")[:10])
+    except ValueError:
+        return "The last night’s"
+    return "Last night’s" if day == today - _dt.timedelta(days=1) else f"{day:%A}’s"
+
+
 #: THE NIGHT'S PARLAYS AND SGPX (9 December 2026). The owner, over the morning alert ("Last night: 30–19, +0.9u"):
 #: "these notifications should also include a record from the same game parlays and same game parlay X's and all that
 #: shit from that date. Because I know the parlays from last night from NBA made a lot of units or money, and it's not
@@ -448,7 +463,7 @@ def morning(entitled: bool = True, web: Path = WEB,
     return _wrap(subject, text, body, token)
 
 
-def nightly(web: Path = WEB, token: str = "") -> dict | None:
+def nightly(web: Path = WEB, token: str = "", today: _dt.date | None = None) -> dict | None:
     """Last night, graded. Free — it is the evidence, not the product."""
     rec = last_night(web)
     if not rec:
@@ -459,7 +474,7 @@ def nightly(web: Path = WEB, token: str = "") -> dict | None:
     net = rec["net_u"] or 0
     line = f"{rec['w']}-{rec['l']}" + (f"-{rec['p']}" if rec["p"] else "")
     sign = "+" if net >= 0 else ""
-    subject = f"Last night: {line}, {sign}{net}u"
+    subject = f"{night_name(rec['date'], today)} Edge picks: {line}, {sign}{net}u"
     # …and the night's game parlays and SGPX tickets, off the Record (night_parts)
     parts = parts_words(night_parts(rec["date"], web))
     # A parlay has no closing price to be graded against, and its price is the one we said to take (29 December 2026).
@@ -467,9 +482,9 @@ def nightly(web: Path = WEB, token: str = "") -> dict | None:
             "every parlay at the price we said to take, not a book's quote. The ones that lost are in it."
             if parts else "Every one of those is journaled at the price it was published at and graded against the close "
             "as well as the result, including the ones that lost.")
-    text = (f"{line}, {sign}{net}u.\n"
+    text = (f"Edge picks {line}, {sign}{net}u.\n"
             + (f"{parts}.\n" if parts else "") + f"\n{ours}\n\n{SITE}/record\n")
-    body = (f'<p style="font-size:22px"><b>{_esc(line)}</b> '
+    body = (f'<p style="font-size:22px">Edge picks <b>{_esc(line)}</b> '
             f'<b>{_esc(sign + str(net))}u</b></p>'
             + (f"<p><b>{_esc(parts)}</b></p>" if parts else "") + f"<p>{_esc(ours)}</p>"
             f'<p><a href="{SITE}/record">The whole record →</a></p>')

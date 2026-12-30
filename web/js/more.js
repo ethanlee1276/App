@@ -6403,9 +6403,10 @@ async function renderFeedZone() {
          events, in the same stream as the market's churn. */
       case "settle_recap": return {
         ic: "trophy", tone: (e.net_u || 0) >= 0 ? "good" : "bad",
-        title: `${lgCode(e.sport || "mlb")} last night: ${e.w}-${e.l}${e.p ? `-${e.p}` : ""} · ${
-          e.net_u >= 0 ? "+" : ""}${e.net_u}u`,
-        cond: `${e.date} fully graded — every pick is on the Record page`,
+        // Whose line and of which day (30 December 2026): it counts the Edge picks, and football's can be two days old.
+        title: `${lgCode(e.sport || "mlb")} Edge picks${e.date ? `, ${formatGameDate(e.date) || e.date}` : ""}: ${e.w}-${e.l}${
+          e.p ? `-${e.p}` : ""} · ${e.net_u >= 0 ? "+" : ""}${e.net_u}u`,
+        cond: "Every one graded, and on the Record page",
       };
       case "card_posted": return {
         ic: "calendar", tone: "good",

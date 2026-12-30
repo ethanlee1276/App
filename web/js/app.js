@@ -9560,7 +9560,7 @@ async function renderDayCard() {
         <b class="${net >= 0 ? "pos" : "neg"}">${recap.w}-${recap.l}${
           recap.p ? `-${recap.p}` : ""}</b>
         <b class="${net >= 0 ? "pos" : "neg"}">${net >= 0 ? "+" : ""}${net}u</b>
-        <a class="dc-link" href="#record">graded ${icon("check", 11)}</a>
+        <a class="dc-link" href="#record">Edge picks ${icon("check", 11)}</a>
       </span>` : ""}
     ${recap && recs ? `<span class="dc-sep"></span>` : ""}
     ${recs ? `<span class="dc-half">

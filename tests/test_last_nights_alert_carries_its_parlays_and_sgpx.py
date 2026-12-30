@@ -108,7 +108,7 @@ def test_the_alert_puts_the_nights_parlays_and_sgpx_under_the_picks_line():
     web = _web(head={"everything": _everything()}, picks=3)
     try:
         (m,) = _due(web)
-        assert m["title"] == "Last night: 30–19, +0.9u", m["title"]
+        assert m["title"] == "Last night’s Edge picks: 30–19, +0.9u", m["title"]
         assert m["body"] == ("Game parlays 31–90, +24.6u · SGPX 10–32, −14.1u. Picks at the price we took, "
                              "parlays at the price we said to take."), m["body"]
         assert "Secret Player" not in json.dumps(m), "a pick's name never reaches a lock screen"
@@ -120,7 +120,7 @@ def test_a_night_with_neither_reads_as_it_did():
     web = _web(head={"everything": {"game_parlays": {"curve": []}, "sgpx": {"curve": []}}})
     try:
         (m,) = _due(web)
-        assert m["title"] == "Last night: 30–19, +0.9u"
+        assert m["title"] == "Last night’s Edge picks: 30–19, +0.9u"
         assert m["body"] == "Every pick graded at the price we took it. The record is free to read."
     finally:
         _done(web)
@@ -129,9 +129,9 @@ def test_a_night_with_neither_reads_as_it_did():
 def test_the_nightly_email_carries_the_same_line():
     web = _web(head={"everything": _everything()})
     try:
-        msg = D.nightly(web=web, token="t")
-        assert msg["subject"] == "Last night: 30-19, +0.9u", msg["subject"]
-        assert "30-19, +0.9u.\nGame parlays 31–90, +24.6u · SGPX 10–32, −14.1u.\n" in msg["text"], msg["text"]
+        msg = D.nightly(web=web, token="t", today=dt.date(2026, 12, 9))
+        assert msg["subject"] == "Last night’s Edge picks: 30-19, +0.9u", msg["subject"]
+        assert "Edge picks 30-19, +0.9u.\nGame parlays 31–90, +24.6u · SGPX 10–32, −14.1u.\n" in msg["text"], msg["text"]
         assert "<p><b>Game parlays 31–90, +24.6u · SGPX 10–32, −14.1u</b></p>" in msg["html"]
     finally:
         _done(web)

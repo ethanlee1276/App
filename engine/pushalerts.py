@@ -8,7 +8,7 @@ pick posts or settles" (docs/APP_STORES.md). Two kinds, each once:
 
   posted    a league's board has its picks up for the day: "Tonight's NFL
             picks are up — 6 on the board." Once per league per board date.
-  settled   last night is graded: "Last night: 7–3, +3.1u." Once per night,
+  settled   last night is graded: "Last night’s Edge picks: 7–3, +3.1u." Once per night,
             off the feed's settle_recap — the same line the site's anchor
             moment and the nightly email read (engine/digest.last_night), so
             the alert cannot disagree with the page it opens.
@@ -381,7 +381,9 @@ def due(state: dict, web: Path = WEB, today: _dt.date | None = None) -> list[dic
             # parlays and the SGPX tickets graded that same night, each its record and its units.
             parts = digest.parts_words(digest.night_parts(night["date"], web))
             out.append({"id": key, "kind": "settled", "league": "",
-                        "title": f"Last night: {night['w']}–{night['l']}{push}, {'+' if u >= 0 else '−'}{abs(u):.1f}u",
+                        # Whose night it was and which (digest.night_name, 30 December 2026).
+                        "title": (f"{digest.night_name(night['date'], today)} Edge picks: {night['w']}–{night['l']}{push}, "
+                                  f"{'+' if u >= 0 else '−'}{abs(u):.1f}u"),
                         # A pick is graded at a book's price; a parlay at the price we said to take (parlayledger), so
                         # the line says both (29 December 2026: it said "every bet … at the price we took it").
                         "body": (f"{parts}. Picks at the price we took, parlays at the price we said to take." if parts
