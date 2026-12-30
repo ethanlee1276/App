@@ -17,6 +17,7 @@ and Parlays" (record.js recReportBook), in no other book's total. The Report Pic
 game by game with each game's tickets (js/reportpicks.js).
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -295,14 +296,16 @@ def test_the_page_lays_each_game_out_with_its_picks_then_its_tickets():
                               ['IND@BOS', {{ bets: d.report_bets.filter((r) => r.game === 'IND@BOS'), tix: d.game_parlays.games[0] }}],
                               ['LAL@GSW', {{ bets: [], tix: d.game_parlays.games[2] }}]]);
       const today = rpTodayHTML(d, byGame, ['NYK@PHI', 'IND@BOS', 'LAL@GSW']);
+      const only = rpTodayHTML(d, new Map([...byGame].filter(([k]) => k !== 'IND@BOS')), ['NYK@PHI', 'LAL@GSW']);
       SPOILED = true;
       const hidden = rpGameHTML(d, 'NYK@PHI', d.report_bets.filter((r) => r.game === 'NYK@PHI'), d.game_parlays.games[1], false);
       process.stdout.write(JSON.stringify([bos, phi, empty, today, hidden, rpRecordLine({json.dumps(rec)}, 'nba'),
                                            rpRecordLine({{}}, 'nba'), rpRecordLine({json.dumps(rec)}, 'nfl'),
-                                           rpRecordLine({json.dumps(rec)}, 'nhl')]));""")
+                                           rpRecordLine({json.dumps(rec)}, 'nhl'), only]));""")
     if got is None:
         return
-    bos, phi, empty, today, hidden, line, none, nfl_line, nhl_line = got
+    bos, phi, empty, today, hidden, line, none, nfl_line, nhl_line, only = got
+    assert '<details class="rpk-game" id="rpk-LAL-GSW" open>' in only and "Still to play" not in only, "with none to come, the one being played"
     assert '<details class="rpk-game" id="rpk-IND-BOS" open>' in bos and "<b>Pacers at Celtics</b>" in bos
     assert "Tonight 7:30 PM · 4 picks · 2 parlays · 1 scorer parlay" in bos
     assert 'data-gid="2026-11-16_IND@BOS">Open the report</button>' in bos, "the game opens with its report"
@@ -319,10 +322,12 @@ def test_the_page_lays_each_game_out_with_its_picks_then_its_tickets():
     assert "Final" in hidden and "100" not in hidden and "rpk-tally" not in hidden, "a game saved for later says nothing"
     assert "<b>3 games · 6 picks · 5 parlays · 1 scorer parlay</b>" in today
     assert "Finished so far: picks 1-1 · 1 of 2 tickets hit" in today
-    assert today.index(">On now <span>1</span>") < today.index(">Still to play <span>1</span>") \
+    # What can still be bet first (30 December 2026: with a game on, the page opened on that one), the chips in that order too.
+    assert today.index(">Still to play <span>1</span>") < today.index(">On now <span>1</span>") \
         < today.index(">Finished <span>1</span>"), "by where each game stands"
-    assert '<details class="rpk-game" id="rpk-LAL-GSW" open>' in today, "the first game still to go is open"
-    assert '<details class="rpk-game" id="rpk-IND-BOS">' in today and '<details class="rpk-game" id="rpk-NYK-PHI">' in today
+    assert today.index('data-rpk-jump="rpk-IND-BOS"') < today.index('data-rpk-jump="rpk-LAL-GSW"') < today.index('data-rpk-jump="rpk-NYK-PHI"')
+    assert '<details class="rpk-game" id="rpk-IND-BOS" open>' in today, "the first game still to go is open"
+    assert '<details class="rpk-game" id="rpk-LAL-GSW">' in today and '<details class="rpk-game" id="rpk-NYK-PHI">' in today
     assert 'data-rpk-jump="rpk-IND-BOS"' in today and 'data-rpk-tab="record"' in today
     assert line == "On the record so far: picks 3-2 (−0.10u) · three-leg parlays 1 of 6 hit."
     # The three-leg touchdown parlays (gameparlays.TD3_TOTAL) are the record's own kind, beside the pairs.
@@ -334,6 +339,21 @@ def test_the_page_lays_each_game_out_with_its_picks_then_its_tickets():
         "today's picks are a member's, said once (the page's title already names them)"
     assert "Every pick and parlay our game reports post" not in PAGE, \
         "the heading's line says what the page is; no second sentence under it"
+
+
+def test_a_game_past_its_start_is_not_still_to_play():
+    """The page took the board's word alone: for a build or two after the start a game under way stood under "Still to
+    play", and since 30 December 2026 the first of those is the one the page opens. A fresh scoreboard that says the ball
+    is not up holds it back (app.js gameKickedOff), and a board more than a day old is left as the build wrote it."""
+    cut = re.search(r"function rpPhase\(g\) \{.*?\n\}\n", PAGE, re.S).group(0)
+    got = _node("let KICKED = true; const gameStartMs = (g) => g.at, gameKickedOff = () => KICKED, now = Date.now();\n" + cut + """
+      const at = (ms, state) => rpPhase({ at: ms == null ? null : now + ms, live: state ? { state } : undefined });
+      const said = [at(-6e4), at(6e4), at(-9e7), at(null), rpPhase(null), at(-6e4, 'final'), at(6e4, 'live'), at(-6e4, 'pre')];
+      KICKED = false;
+      process.stdout.write(JSON.stringify([...said, at(-6e4)]));""")
+    if got is None:
+        return
+    assert got == ["live", "next", "next", "next", "next", "final", "live", "live", "next"], got
 
 
 def test_the_page_has_its_own_record_tab():

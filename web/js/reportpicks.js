@@ -89,10 +89,13 @@ function rpTicketRow(marks, name, when, t) {
         <span class="rpk-top-legs">${(t.legs || []).map((l) => `<span class="rpk-leg">${face(l)}<span>${rpBetWords(l)}</span></span>`).join("")}</span>`;
 }
 
-//: Where a game stands: "live", "final", or "next" (not started yet).
+//: Where a game stands: "live", "final", or "next" (not started yet). Its own start counts before the board says it began,
+//: by the reader's clock and for a day, unless a fresh scoreboard says the ball is not up (app.js gameKickedOff).
 function rpPhase(g) {
   const s = ((g || {}).live || {}).state;
-  return s === "live" ? "live" : s === "final" ? "final" : "next";
+  if (s === "live" || s === "final") return s;
+  const ago = g && typeof gameStartMs === "function" ? Date.now() - gameStartMs(g) : -1;
+  return ago >= 0 && ago < 864e5 && (typeof gameKickedOff !== "function" || gameKickedOff(g)) ? "live" : "next";
 }
 //: How a finished game's picks and tickets went (app.js reportResults): {w, l, hit, tickets}, or null before its final.
 /* A READ, NOT A BET (engine/gamereport.READ_ONLY, ZT; Ethan, 20 November 2026: "label the yardage
@@ -270,9 +273,11 @@ function rpSgpxTodayHTML(d) {
 
 /* TODAY'S PICKS, the first tab: what the day carries and how its finished
    games went, the likeliest tickets still to play, a chip a game, then the
-   games by where they stand (on now, still to play, finished), each folded
-   to its line, the next one open. */
-const RP_PHASES = [["live", "On now"], ["next", "Still to play"], ["final", "Finished"]];
+   games by where they stand, each folded to its line, the first one open.
+   What can still be bet stands first (30 December 2026): with a game on, the
+   page opened on that one, its picks no longer for sale, and the next to
+   start was a scroll away. A game being played has the Live tab. */
+const RP_PHASES = [["next", "Still to play"], ["live", "On now"], ["final", "Finished"]];
 function rpTodayHTML(d, byGame, keys) {
   const pair = ["nfl", "cfb"].includes(state.sport) ? "touchdown" : state.sport === "nhl" ? "goal-scorer" : "scorer";
   let picks = 0, threes = 0, scorers = 0;
@@ -294,14 +299,14 @@ function rpTodayHTML(d, byGame, keys) {
                    scorers ? plural(scorers, `${pair} parlay`) : "", sgpxN ? plural(sgpxN, "SGPX ticket") : ""]
     .filter(Boolean).join(" · ");
   const sofar = rpTallyWords(done);
-  const jump = keys.length > 1 ? `<div class="std-chips likely-jump rpk-jump">${keys.map((k) => {
+  const stand = RP_PHASES.map(([ph, title]) => [ph, title, keys.filter((k) => rpPhase(rpGame(d, k)) === ph)]);
+  const jump = keys.length > 1 ? `<div class="std-chips likely-jump rpk-jump">${stand.flatMap((x) => x[2]).map((k) => {
     const [away, home] = k.split("@");
     return `<button class="al-cat" type="button" data-rpk-jump="rpk-${escapeAttr(away)}-${escapeAttr(home)}">${
       escapeHtml(away)} @ ${escapeHtml(home)}</button>`;
   }).join("")}</div>` : "";
   let opened = false;
-  const groups = RP_PHASES.map(([ph, title]) => {
-    const ks = keys.filter((k) => rpPhase(rpGame(d, k)) === ph);
+  const groups = stand.map(([ph, title, ks]) => {
     if (!ks.length) return "";
     return `<h3 class="rpk-group">${escapeHtml(title)} <span>${ks.length}</span></h3>${ks.map((k) => {
       const open = !opened && ph !== "final";
