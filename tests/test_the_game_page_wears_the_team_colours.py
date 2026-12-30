@@ -100,7 +100,7 @@ const pbpTime = (iso) => (iso ? "1:00 PM" : "");
 const pbpOrd = (n) => n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
 const MINUS = "−";
 const american = (o) => (o > 0 ? `+${o}` : `${MINUS}${Math.abs(o)}`);
-const trueMinus = (s) => String(s).replace(/(^|[^\\w])-(?=[\\d.])/g, `$1${MINUS}`);
+const trueMinus = (s) => String(s).replace(/(^|[^\w])-(?=[\d.])/g, `$1${MINUS}`);
 let LIVE = null;
 const liveLineOf = () => LIVE;
 const lineTrackHTML = () => "<div class=\"track\"></div>";
