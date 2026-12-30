@@ -14,6 +14,7 @@ in and tallies what it refused.
 Run directly: `python3 tests/test_the_suite_has_no_network.py`
 """
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
@@ -108,6 +109,16 @@ def test_the_runner_wires_the_guard_in_and_tallies_it():
     line = run_tests.netguard_tally(log, top=2)
     assert "refused 5 time(s) in 3 file(s)" in line and line.index("test_a.py") < line.index("test_b.py"), line
     assert "and 1 more" in line
+
+
+def test_a_page_test_runs_on_a_plain_day():
+    """The holiday greeting stood over a line test_every_word_on_a_race_page_can_be_read was measuring, on every run of
+    30 December 2026 under load, and passed alone. Every page test but the look's own opens the site without it."""
+    guard = (Path(ROOT) / "tests" / "netguard" / "sitecustomize.py").read_text(encoding="utf-8")
+    app = (Path(ROOT) / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'f.name === "holidayLook"' in guard and "setTimeout(holidayLook, " in app, "the one call the guard leaves out, by name"
+    assert "test_the_site_dresses_for_every_holiday" in guard
+    assert (Path(ROOT) / "tests" / "test_the_site_dresses_for_every_holiday.py").exists(), "the look keeps its own test"
 
 
 if __name__ == "__main__":

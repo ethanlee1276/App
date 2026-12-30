@@ -121,3 +121,54 @@ socket.create_connection = _create
 socket.getaddrinfo = _resolve
 socket.socket.connect = _guarded(_sock_connect)
 socket.socket.connect_ex = _guarded(_sock_connect_ex)
+
+
+# THE HOLIDAY LOOK STAYS OUT OF EVERY OTHER PAGE TEST (30 December 2026). On a holiday the site hangs its lights and
+# greets once a day, in the middle of the screen. On the first such day the greeting landed on whatever a page test was
+# measuring: a line of the playoff race read 2.8 to 1 through it, and five page tests failed that pass on any plain day.
+# The look has a test of its own (test_the_site_dresses_for_every_holiday.py), and only that one sees it here.
+_PLAIN_DAY = """(() => { const later = window.setTimeout;
+  window.setTimeout = function (f, ...rest) { return f && f.name === "holidayLook" ? 0 : later.call(window, f, ...rest); }; })()"""
+
+
+class _PlainDay:
+    """Every page Playwright opens is told so, before its own scripts run."""
+
+    def find_spec(self, name, path=None, target=None):
+        if name != "playwright.sync_api":
+            return None
+        from importlib.util import find_spec
+        sys.meta_path.remove(self)
+        spec = find_spec(name)
+        if spec is None or spec.loader is None:
+            return spec
+        run = spec.loader.exec_module
+
+        def exec_module(module):
+            run(module)
+            browser = module.Browser
+            context, page = browser.new_context, browser.new_page
+
+            def new_context(self, *a, **k):
+                made = context(self, *a, **k)
+                made.add_init_script(_PLAIN_DAY)
+                return made
+
+            def new_page(self, *a, **k):
+                made = page(self, *a, **k)
+                made.add_init_script(_PLAIN_DAY)
+                return made
+
+            browser.new_context, browser.new_page = new_context, new_page
+
+        spec.loader.exec_module = exec_module
+        return spec
+
+
+def _plain_day():
+    # sys.argv is not set yet when this file runs; orig_argv is, from Python 3.10 (Playwright's own floor is above that).
+    if not any("test_the_site_dresses_for_every_holiday" in a for a in getattr(sys, "orig_argv", [])):
+        sys.meta_path.insert(0, _PlainDay())
+
+
+_plain_day()
