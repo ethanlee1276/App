@@ -1079,8 +1079,8 @@ def fill_nights(conn, held: dict) -> dict:
     page keeps its verdict back), ``said`` and, from nightrange.MIN_FOR_RANGE tickets, ``lo`` and ``hi``
     (nightrange.band on each ticket's own chance and its legs'), and ``long``, our chance of the least likely one that
     landed (0 where none did), with every leg of it played: one whose third man sat out lands on two, and the chance we
-    gave was of all three (109 of 6,910 graded to 28 December had a leg void; one of them read 3 in 100, the longest of
-    all, on two legs). A night with a ticket we gave no chance has the first three alone.
+    gave was of all three (108 of 7,129 graded to 28 December had a leg void; one at .031 read as the longest of all, on
+    two legs, over 21 December's three goals at .034). A night with a ticket we gave no chance has the first three alone.
 
     0.06 s on a made-up journal of the record's size (7,000 graded tickets of 20,000 legs, among 28,000 parlays):
     the legs are read by their tickets' own ids, never the whole table, and each league's sums are made once."""
