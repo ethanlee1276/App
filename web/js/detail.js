@@ -3107,7 +3107,8 @@ async function pbpActionFill(league, event) {
     box.hidden = !(PBP_ACT.list || []).length;
     if (!box.hidden && pbpActionFill.sweat !== room) { pbpActionFill.sweat = room; track("sweat", league); }
   };
-  if (PBP_ACT.room === room && PBP_ACT.list && Date.now() - PBP_ACT.at < 30000) { paint(); return; }
+  // What it said last stays up while it asks again (pbpPaceFill).
+  if (PBP_ACT.room === room && PBP_ACT.list) { paint(); if (Date.now() - PBP_ACT.at < 30000) return; }
   try {
     const r = await fetch("/api/chat/ticket", { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -3147,7 +3148,10 @@ async function pbpPaceFill(league, event) {
     const more = box.querySelector("[data-pace-all]");
     if (more) more.addEventListener("click", () => { PBP_PACE.all = !PBP_PACE.all; paint(); });
   };
-  if (PBP_PACE.key === key && PBP_PACE.doc && Date.now() - PBP_PACE.at < 30000) { paint(); return; }
+  // WHAT IT SAID LAST STAYS UP WHILE IT ASKS AGAIN (30 December 2026). Every redraw of the page begins with this card
+  // empty, and past 30 seconds it waited for the server's answer before it drew: twice a minute 680px of card went, the
+  // tabs and the plays under it jumped up by as much, and half a second later it all came back.
+  if (PBP_PACE.key === key && PBP_PACE.doc) { paint(); if (Date.now() - PBP_PACE.at < 30000) return; }
   try {
     const r = await fetch(`/api/live/pace?league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}`,
       { credentials: "same-origin" });
@@ -3180,7 +3184,9 @@ async function pbpSplitFill(league) {
   if (!box || !d || !d.home || !d.away) return;
   const key = `${league}:${d.away}@${d.home}`;
   if (PBP_SPLIT.key !== key || Date.now() - PBP_SPLIT.at > 300000) {
-    Object.assign(PBP_SPLIT, { key, at: Date.now(), v: null });
+    const again = PBP_SPLIT.key === key;
+    Object.assign(PBP_SPLIT, { key, at: Date.now(), v: again ? PBP_SPLIT.v : null });
+    if (again) pbpSplitFill(league);       // what it said last stays up while it asks again (pbpPaceFill)
     try {
       const r = await fetch(`/api/split?sport=${encodeURIComponent(league)}&away=${encodeURIComponent(d.away)}&home=${
         encodeURIComponent(d.home)}`, { credentials: "same-origin" });
