@@ -6088,7 +6088,7 @@ body.has-deck #rail-live { display: none; }
   color: var(--text-mute); }
 .lb-chip.active { background: var(--grad-brand); border-color: transparent;
   color: var(--brand-ink); box-shadow: var(--glow); }
-.lb-chip.active b { color: #fff; }
+.lb-chip.active b { color: inherit; }
 
 .lb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
   gap: 12px; margin-bottom: 30px; }
@@ -6222,7 +6222,7 @@ body.has-deck #rail-live { display: none; }
   .tb-badge { position: absolute; top: -3px; right: -3px;
     min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
     display: inline-grid; place-items: center; background: var(--bad);
-    color: #fff; font-size: var(--fs-2xs); font-weight: 800; }
+    color: var(--brand-ink); font-size: var(--fs-2xs); font-weight: 800; }
   .tb-badge[hidden] { display: none; }
   /* v3: the riding tray, floating above the bar. */
   .riding-tray { position: fixed; left: 16px; right: 16px; z-index: 54;
@@ -10834,9 +10834,10 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
    stays open. */
 .sportbar-in .sport-btn.off-season { --hue: var(--text-mute); color: var(--text-faint); }
 .sportbar-in .sport-btn.off-season:focus-visible { color: var(--hue); }
-/* The light theme's faint tier is 2.1:1 on ivory, and the names all but vanished (28 December 2026): 3.3, still
-   quieter than a league in season (5.5). */
-:root[data-theme="light"] .sport-btn.off-season { --text-faint: color-mix(in srgb, var(--text-mute) 75%, var(--bg)); }
+/* Its grey is its own tier (30 December 2026): 4.7 to 1 and up on either theme's page and on a stadium's blue, where the
+   faint tier read 3.4 at night and 1.6 by day. By day the leagues in season stand a step darker, so the two stay apart. */
+.sport-btn.off-season { --text-faint: color-mix(in srgb, var(--text-mute) 84%, var(--bg)); }
+:root[data-theme="light"] .sport-btn { --text-mute: var(--text-dim); }
 .sportbar-in .sport-btn:hover { color: var(--hue); }
 .sportbar-in .sport-btn.active { color: var(--hue); border-bottom-color: transparent; border-radius: 999px;
   background-color: color-mix(in oklab, var(--hue) 14%, transparent); }

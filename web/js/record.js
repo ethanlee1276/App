@@ -206,11 +206,11 @@ function recCurveChart(curve, opts = {}) {
         stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"
         opacity="0.35"/>
       <text x="${px}" y="${padT - 5}" text-anchor="middle" font-size="9"
-        fill="currentColor" opacity="0.5">${escapeHtml(d)}</text>`;
+        fill="currentColor" opacity="0.62">${escapeHtml(d)}</text>`;
   }).join("");
 
   const yLabel = (v) => `<text x="${padL - 8}" y="${y(v) + 3.5}" text-anchor="end" font-size="10"
-      fill="currentColor" opacity="0.45">${v >= 0 ? "+" : ""}${v.toFixed(1)}u</text>`;
+      fill="currentColor" opacity="0.62">${v >= 0 ? "+" : ""}${v.toFixed(1)}u</text>`;
   const grid = (v) => `<line x1="${padL}" y1="${y(v)}" x2="${w - padR}" y2="${y(v)}"
       stroke="currentColor" stroke-width="1" opacity="0.07"/>`;
   // The line alone floated in an empty box. Filling the area under it toward
@@ -243,8 +243,8 @@ function recCurveChart(curve, opts = {}) {
               stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.3"/>
         ${Math.abs(y(0) - y(hi)) > 14 ? yLabel(hi) : ""}${yLabel(0)}${
           lo < 0 && Math.abs(y(lo) - y(0)) > 14 ? yLabel(lo) : ""}
-        <text x="${padL}" y="${h - 8}" font-size="10" fill="currentColor" opacity="0.45">${escapeHtml(recDay(curve[0].date))}</text>
-        <text x="${w - padR}" y="${h - 8}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.45">${escapeHtml(recDay(last.date))}</text>
+        <text x="${padL}" y="${h - 8}" font-size="10" fill="currentColor" opacity="0.62">${escapeHtml(recDay(curve[0].date))}</text>
+        <text x="${w - padR}" y="${h - 8}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.62">${escapeHtml(recDay(last.date))}</text>
         <path d="M${path}" fill="none" stroke="${color}" stroke-width="2.2"
               stroke-linejoin="round" stroke-linecap="round"/>
         ${dots}
@@ -2334,7 +2334,7 @@ function scoreRule(label, model, market, edge, note) {
                 opacity:.55;margin-bottom:3px">${escapeHtml(label)}</div>
     <div style="font-size:1.05em;font-variant-numeric:tabular-nums">
       <span style="color:var(--${good ? "good" : "warn"})">${model}</span>
-      <span style="opacity:.45"> vs ${market} market</span></div>
+      <span style="opacity:.62"> vs ${market} market</span></div>
     <div style="font-size:.8em;opacity:.6;margin-top:2px">${escapeHtml(note)}</div>
   </div>`;
 }
@@ -2602,7 +2602,7 @@ function recProseSection(pz, sport) {
     return `
       <div class="rec-entry">
         <div style="font-weight:600;margin-bottom:4px">${escapeHtml(e.headline || "")}
-          <span style="opacity:.45;font-weight:400;font-size:.85em"> · ${escapeHtml(when)}</span></div>
+          <span style="opacity:.62;font-weight:400;font-size:.85em"> · ${escapeHtml(when)}</span></div>
         <p style="margin:0;font-size:.9em;line-height:1.5">${escapeHtml(note || "")}</p>
         ${!sport && Object.keys(e.by_sport || {}).length ? `
           <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">
@@ -5134,11 +5134,11 @@ function reliabilityDiagram(buckets) {
     <line x1="${x(v)}" y1="${h - pad}" x2="${x(v)}" y2="${h - pad + 4}"
           stroke="currentColor" opacity=".35"/>
     <text x="${x(v)}" y="${h - pad + 15}" text-anchor="middle" font-size="9"
-          fill="currentColor" opacity=".45">${(v * 100).toFixed(0)}</text>
+          fill="currentColor" opacity=".62">${(v * 100).toFixed(0)}</text>
     <line x1="${pad - 4}" y1="${y(v)}" x2="${pad}" y2="${y(v)}"
           stroke="currentColor" opacity=".35"/>
     <text x="${pad - 7}" y="${y(v) + 3}" text-anchor="end" font-size="9"
-          fill="currentColor" opacity=".45">${(v * 100).toFixed(0)}</text>`;
+          fill="currentColor" opacity=".62">${(v * 100).toFixed(0)}</text>`;
   const dots = pts.map((b) => {
     const r = 3 + 7 * Math.sqrt(b.n / maxN);
     const col = b.n < 20 ? "var(--text-mute)"
@@ -5159,13 +5159,13 @@ function reliabilityDiagram(buckets) {
     <line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="currentColor"
           stroke-width="1" stroke-dasharray="4 4" opacity=".4"/>
     <text x="${x(1)}" y="${y(1) - 8}" text-anchor="end" font-size="9"
-          fill="currentColor" opacity=".45">perfect</text>
+          fill="currentColor" opacity=".62">perfect</text>
     ${[0, 0.25, 0.5, 0.75, 1].map(tick).join("")}
     ${dots}
     <text x="${w / 2}" y="${h - 4}" text-anchor="middle" font-size="10"
-          fill="currentColor" opacity=".55">model said (%)</text>
+          fill="currentColor" opacity=".62">model said (%)</text>
     <text x="11" y="${h / 2}" text-anchor="middle" font-size="10" fill="currentColor"
-          opacity=".55" transform="rotate(-90 11 ${h / 2})">actually hit (%)</text>
+          opacity=".62" transform="rotate(-90 11 ${h / 2})">actually hit (%)</text>
   </svg>`;
 }
 

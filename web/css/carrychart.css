@@ -74,6 +74,8 @@
     linear-gradient(180deg, color-mix(in oklab, var(--bg) 25%, transparent) 0%, color-mix(in oklab, var(--bg) 82%, transparent) 100%); }
 .cc-hero-in { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center; gap: 10px; min-height: 172px; padding: 18px 18px; }
+/* By day the head's picture is a mid grey under the words: they take the page's full ink on it (they read 2.0 to 3.6). */
+[data-theme="light"] .cc-hero-in { --text-dim: var(--text); --brand: var(--text); --text-mute: color-mix(in srgb, var(--text) 82%, var(--bg)); }
 .cc-hero-team { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .cc-hero-team.r { justify-content: flex-end; text-align: right; }
 .cc-hero-logo { flex: 0 0 auto; display: grid; place-items: center;
@@ -320,7 +322,7 @@ button.cc-sd:hover { border-color: transparent; }
 .cc-k.tight { letter-spacing: .03em; }
 .cc-k.tight .ic { display: none; }
 .cc-tile b { display: block; margin-top: 6px; font-family: var(--font-mono); font-size: clamp(18px, 3.4vw, 24px); color: var(--text); }
-.cc-tile i { display: block; font-style: normal; font-size: 10px; color: var(--text-faint); letter-spacing: .06em; }
+.cc-tile i { display: block; font-style: normal; font-size: 10px; color: var(--text-mute); letter-spacing: .06em; }
 @media (max-width: 520px) {
   .cc-tiles, .cc-tiles-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cc-tiles-7 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
