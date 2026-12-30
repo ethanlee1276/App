@@ -69,7 +69,7 @@ def _espn_event(state="pre", home_score="54", away_score="49",
                                     "shortDetail": clock}}}]}
 
 
-def _run_main(boards, out_path):
+def _run_main(boards, out_path, league="wnba", date=DATE):
     """The real main(), network and databases stubbed, nothing else.
 
     `boards` maps ISO date -> raw ESPN scoreboard payload, or an
@@ -107,7 +107,7 @@ def _run_main(boards, out_path):
     ]
     saved = [(m, n, getattr(m, n)) for m, n, _ in patches]
     argv = sys.argv
-    sys.argv = ["nba_build.py", DATE, "--league", "wnba", "--out", out_path]
+    sys.argv = ["nba_build.py", date, "--league", league, "--out", out_path]
     try:
         for m, n, v in patches:
             setattr(m, n, v)
@@ -119,9 +119,9 @@ def _run_main(boards, out_path):
         del _edb.__dict__["_orig_connect_for_test"]
 
 
-def _board(boards):
+def _board(boards, **kw):
     out_path = os.path.join(tempfile.mkdtemp(), "wnba.json")
-    _run_main(boards, out_path)
+    _run_main(boards, out_path, **kw)
     with open(out_path) as f:
         return json.load(f)
 
@@ -178,6 +178,28 @@ def test_an_empty_day_in_a_running_season_is_a_quiet_date():
 def test_an_empty_day_with_an_empty_lookback_is_the_offseason():
     got = _board({DATE: {"events": []}})
     assert got["status"] == "offseason", got.get("status")
+
+
+# --- All-Star weekend (30 December 2026) ------------------------------------
+def test_all_star_sides_are_no_league_game():
+    """ESPN files All-Star Sunday's short games as games of the season: the board of 21 February 2027 would have held
+    "STARS at WORLD" with a report on each, and asked the odds feed for them."""
+    def game(home, away, day):
+        ev = _espn_event()
+        for side, code in zip(ev["competitions"][0]["competitors"], (home, away)):
+            side["team"] = {"abbreviation": code, "displayName": code.title()}
+        return {**ev, "id": f"{away}{home}", "date": f"{day}T22:00Z"}
+
+    star = "2027-02-21"
+    got = _board({"2027-02-18": {"events": [game("PHX", "LAL", "2027-02-18")]},
+                  star: {"events": [game("WORLD", "STARS", star), game("STRIPES", "STARS", star)]}},
+                 league="nba", date=star)
+    assert got["games"] == [] and not got.get("game_reports"), got["games"]
+    assert got["status"] == "no games today" and "All-Star" in got["note"], (got.get("status"), got.get("note"))
+    # A league game beside one keeps its board, and ESPN's own spelling of a club is a club.
+    got = _board({star: {"events": [game("WORLD", "STARS", star), game("GS", "SA", star)]}}, league="nba", date=star)
+    assert [(g["away"], g["home"]) for g in got["games"]] == [("SAS", "GSW")], got["games"]
+    assert got["status"] != "no games today", got.get("status")
 
 
 # --- the live block, through the real main() -------------------------------
