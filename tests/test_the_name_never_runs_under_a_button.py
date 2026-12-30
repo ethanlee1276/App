@@ -40,7 +40,8 @@ JS = """([up, chip]) => {
   if (!name.width) return { name: 0, hits, over };
   for (const e of document.querySelectorAll(".topbar button, .topbar a, .topbar input")) {
     const b = e.getBoundingClientRect();
-    if (e.id === "brand-home" || !b.width || !b.height || getComputedStyle(e).visibility === "hidden") continue;
+    const s = getComputedStyle(e);                         // "Skip to the page" is on the screen only while the keys stand on it
+    if (e.id === "brand-home" || !b.width || !b.height || s.visibility === "hidden" || (s.opacity === "0" && s.pointerEvents === "none")) continue;
     if (b.left < name.right - .5 && b.right > name.left + .5 && b.top < name.bottom && b.bottom > name.top) hits.push(e.id || e.className);
   }
   return { name: Math.round(name.width), hits, over };

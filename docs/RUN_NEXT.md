@@ -12,7 +12,7 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
-30 December (09:30Z, newest): NOTHING NEW TO RUN. For whoever picks the work up: what is left (Ask's second half, the year card, two half-finished mends) is the last part of that day's 10:15 and 09:30 entries in docs/CHATS.md.
+30 December (09:30Z, newest): NOTHING NEW TO RUN. For whoever picks the work up: what is left (Ask's second half, the year card, two half-finished mends) is the last part of that day's 10:35 and 09:30 entries in docs/CHATS.md.
 
 24 December: YOUR LIST IS AT THE TOP OF docs/WHEN_YOU_ARE_HOME.md, in order. New here: 01l, one read-only command for a few days from now (how the SGPX parlays built from later games are doing) and the switch that turns them off. Still waiting, and first: 01k, the web server's new settings (one write) and its two reads.
 

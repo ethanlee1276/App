@@ -54,7 +54,7 @@ or merged by the others.
 
 ## Entries
 
-### 2026-12-30, 10:15 UTC · The main chat · the three audits' 89 fixes: every number agrees from page to page, the site can be used by ear and by keyboard, and it holds when a feed or the box breaks
+### 2026-12-30, 10:35 UTC · The main chat · the three audits' 89 fixes: every number agrees from page to page, the site can be used by ear and by keyboard, and it holds when a feed or the box breaks
 
 The owner: "if we have enough usage to push all 89 fixes then let's do it". Three auditors went through the site, three readers who built none of
 it tried to break what they had mended, and what they found is mended too. **No pick, no parlay and no price changes.**

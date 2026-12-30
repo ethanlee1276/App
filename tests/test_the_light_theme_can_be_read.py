@@ -37,12 +37,14 @@ def _light(token):
 
 
 def test_a_league_out_of_season_can_be_read_in_the_light_theme():
-    m = re.search(r':root\[data-theme="light"\] \.sport-btn\.off-season \{ '
-                  r'--text-faint: color-mix\(in srgb, var\(--text-mute\) (\d+)%, var\(--bg\)\); \}', CSS)
-    assert m, "the light theme's league row wears the page's faint grey"
-    mute, bg, share = _light("text-mute"), _light("bg"), int(m.group(1)) / 100
+    """One grey for both themes since 30 December 2026, off the row's own middle tier: by day that is a step darker, so a
+    league in season and one out of it still stand apart."""
+    m = re.search(r'\n\.sport-btn\.off-season \{ --text-faint: color-mix\(in srgb, var\(--text-mute\) (\d+)%, var\(--bg\)\); \}', CSS)
+    assert m and ':root[data-theme="light"] .sport-btn { --text-mute: var(--text-dim); }' in CSS, \
+        "the light theme's league row wears the page's faint grey"
+    mute, bg, share = _light("text-dim"), _light("bg"), int(m.group(1)) / 100
     grey = "#" + "".join("%02X" % round(int(mute[i:i + 2], 16) * share + int(bg[i:i + 2], 16) * (1 - share)) for i in (1, 3, 5))
-    assert 3.0 <= _contrast(grey, bg) < _contrast(mute, bg) - 1, (grey, "read, and still the quieter one")
+    assert 4.5 <= _contrast(grey, bg) < _contrast(mute, bg) - 1, (grey, "read, and still the quieter one")
 
 
 def test_copy_link_is_the_nights_on_the_clubs_dark_band():

@@ -242,8 +242,9 @@ def test_in_a_browser_mlb_and_the_wnba_grey_and_still_open():
     # A tier's colour, read off a fresh element: it has no colour to move
     # from, so it is never caught halfway through a transition the way a
     # button can be on a busy machine (gate 81 read the NFL button mid-way).
-    tier_js = """(v) => { const p = document.createElement('span'); p.style.color = `var(${v})`;
-                          document.body.appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; }"""
+    # Out of season's faint tier is the row's own since 30 December 2026, so it is read inside such a button.
+    tier_js = """([v, at]) => { const p = document.createElement('span'); p.style.color = `var(${v})`;
+                          document.querySelector(at).appendChild(p); const c = getComputedStyle(p).color; p.remove(); return c; }"""
 
     def settled(page, sport, want):
         """The button's colour once its 120 ms colour transition has run
@@ -287,7 +288,8 @@ def test_in_a_browser_mlb_and_the_wnba_grey_and_still_open():
                     page.goto(f"http://127.0.0.1:{port}/index.html?sport=nba#recommended", wait_until="load")
                     page.wait_for_selector(".sportbar-in .sport-btn.off-season", timeout=10000)
                     where = f"{vp['width']}px"
-                    faint, mute = page.evaluate(tier_js, "--text-faint"), page.evaluate(tier_js, "--text-mute")
+                    faint = page.evaluate(tier_js, ["--text-faint", ".sportbar-in .sport-btn.off-season"])
+                    mute = page.evaluate(tier_js, ["--text-mute", "body"])
                     assert faint != mute, (faint, mute)
                     for sport in ("mlb", "wnba"):
                         got = settled(page, sport, faint)

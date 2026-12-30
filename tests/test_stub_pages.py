@@ -165,7 +165,8 @@ def test_the_bet_log_table_is_a_view_of_the_same_rows():
     for col in ("b.date", "b.desc", "b.odds", "b.stake", "mbProfit(b)"):
         assert col in body, f"table lost {col}"
     assert "mbToWin(b)" in body, "a pending row shows what it stands to return"
-    assert "legs ? `${legs.length}-leg parlay`" in body, \
+    # A saved slip's own count of legs first (its one-line name is cut at 160 characters): tests/test_mybets.py runs it.
+    assert "const legs = legsOf(b)" in body and "legs ? nLegs(b, legs)" in body, \
         "type comes from the ticket's own shape, never an invented market"
     j = APP.index("const vw = window._mbView")
     assert 'data-act="mbView" data-arg="table"' in APP and 'data-act="mbView" data-arg="cards"' in APP
