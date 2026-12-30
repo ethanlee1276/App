@@ -92,6 +92,9 @@ function glossaryHTML() {
 
    HERE, WITH ITS PAGE, since 2026-10-30: it sat in app.js, in the first
    visit, for a page most visits never open. */
+/* THE ROWS THAT ARE A TAB OF THEIR PAGE, and the tab each opens (the menu's own `data-subtab`): "Game Lines"
+   opened the Futures page until 30 December 2026, and Futures had no row of its own. */
+const FEATURE_TABS = { "Game Lines": "gamebets" };
 const FEATURES = [
   // THE GAME REPORTS, FIRST (Ethan, 2026-11-17: "we need to show the game
   // report feature on the welcome page and all that"): the welcome page's
@@ -107,11 +110,12 @@ const FEATURES = [
     ["Pick of the Day", "One bet a day in every league, the pick on its board we think is likeliest to hit, graded on the Record — free for everyone, every league side by side.", "potd"],
     ["Ask Qellys", "Ask about any team, player or game in any sport we cover — tonight’s boards, or every past game we have stored, like how two teams have done against each other — and get an answer written from our own numbers. It says so when they have nothing on it, and never tells you to bet.", "ask"],
     ["Most Likely", "The Most Likely board: ranked by how likely a bet is to hit, not by what it pays. Props, moneylines, spreads, totals, team totals and anytime-touchdown rows, each labelled with the figure it was ranked on.", "likely"],
-    ["Long Shots", "Plus-money darts sized like lottery tickets — with the +455 to +800 band tracked separately, because that is where the market charges double.", "longshots"],
+    ["Long Shots", "Bets that pay a lot and mostly lose: home runs, first touchdowns, goal scorers, double-doubles. Each is tracked at the same small stake, ranked by how far our chance beats the price and never by the payout, in a record of their own.", "longshots"],
     ["Tonight", "Every bet on tonight’s slate across every league at once, with the charts — one page instead of six tabs.", "tonight"],
     ["Over / Under", "Our over and under picks on player lines, and our call on every one. Every player line is read six ways: our number, the game’s 10,000 sim games at that very line, the game report’s read on the player, the matchup, the last ten games and the game script. A pick is where enough of them agree and none argues hard the other way, never against a side we posted on a game report, its parlays, Most Likely, Edge or the Long Shots; the price is shown beside our number, never counted. The Every line tab gives our call on every player line, game by game: the side and our chance on it, and whether it is a pick, a lean short of one, a split or a listed player held, with the reads each way.", "props"],
-    ["Edge Picks", "Where our number beats the price: the picks we stake, their cards, and the wider edge board under them. The only board we stake money on, and the only one whose ROI is quoted in money.", "edge"],
-    ["Game Lines", "Moneylines, spreads and totals with the model’s number beside the book’s — and the book actually posting each side named on the card.", "futures"],
+    ["Edge Picks", "Where our number beats the price by enough to bet: tonight’s picks with their stakes, their cards, and the wider edge board under them, which says what was held back and why.", "edge"],
+    ["Game Lines", "Moneylines, spreads and totals with our number beside the book’s — and the book actually posting each side named on the card.", "recommended"],
+    ["Futures", "The rest of the season, played out thousands of times: each team’s likely record, its chance of the playoffs and the title, and the book’s price on the title where one is posted.", "futures"],
     ["Best price per book", "Odds shopping on every card: the best number available for the side taken, book by book, so you never bet a worse price than exists.", null],
     ["Reserve tier", "A thin shelf fills from a labelled reserve rather than publishing empty. The tier says it is a reserve; it is never dressed up as a recommendation.", null],
     ["Report Picks", "Every bet our game reports post, game by game: each report’s picks, its matchup reads’ picks, its breakout candidates and fades, with the price and our chance, then the game’s parlays. It opens with how the last slate’s reports did, in one line. All of it graded under Report bets on the Record page.", "reportpicks"],
@@ -125,7 +129,7 @@ const FEATURES = [
     ["Sim Games", "Every game on the board, in every league, played 10,000 times from its line and our projections — snap by snap in football, possession by possession in basketball, shot by shot in hockey, pitch by pitch in baseball, every bout five seconds at a time: watch the typical game with its box score as it builds and the win chance after every play, or the upset, the shootout and the blowout, with every one of our picks and parlays counted across all 10,000 games.", "sim"],
     ["The sweat", "Your open bets on a live game tracked pick by pick: cleared, busted, or how many chances are left.", null],
     ["Under pressure", "Read live on the play-by-play page: how each club performs once the game tightens.", null],
-    ["Fast scoreboards", "Scores and plays ride a twelve-second loop of their own rather than the model’s build cycle. A score minutes old is not a score.", null],
+    ["Fast scoreboards", "Scores and plays are read again every few seconds while a game is on, on a loop of their own rather than the model’s build cycle. A score minutes old is not a score.", null],
     ["Remind me", "A bell on any game that has not started: one alert when it does, and nothing after.", "live"],
     ["Watch parties and crew watch", "Open a game’s room with your friends for the night, and see which of your crew is watching which game right now.", "live"]]],
 
@@ -162,7 +166,7 @@ const FEATURES = [
    [["Prediction market", "Every live market on Kalshi and Polymarket in one table, plus the desk’s own picks.", "intel"],
     ["Informed flow", "Polymarket’s public tape — who is betting, scored for anomalies, with receipts on every chip. Kalshi does not publish this.", null],
     ["Top traders", "Who is actually winning on that tape, by realised profit.", null],
-    ["Crypto markets", "The top 100 coins the way an exchange lists them — price, moves, market cap, volume — each with a chart that draws its indicators, our direction read, and the crypto press’s headlines.", "crypto"],
+    ["Crypto markets", "The top 250 coins the way an exchange lists them — price, moves, market cap, volume — each with a chart that draws its indicators, our direction read, and the crypto press’s headlines.", "crypto"],
     ["Rocket Radar", "A tab of the Crypto page: Solana meme-coin momentum and danger, on its own fast clock.", "memes"],
     ["UFC", "The fight model — the card, the styles, a written report for every fight, a page for every fighter with the fights, the face and the facts, and the live bout feed.", "ufc"]]],
 
@@ -234,7 +238,8 @@ function renderFeatures() {
           <span class="sub">— ${escapeHtml(blurb)}</span></div>
         <div class="ft-list">${rows.map(([title, desc, view]) => `
           <${view ? "button" : "div"} class="ft-row${view ? " door" : ""}"${
-            view ? ` type="button" data-ftview="${escapeAttr(view)}"` : ""}>
+            view ? ` type="button" data-ftview="${escapeAttr(view)}"${FEATURE_TABS[title]
+              ? ` data-fttab="${escapeAttr(FEATURE_TABS[title])}"` : ""}` : ""}>
             <div class="ft-row-main">
               <b>${escapeHtml(title)}</b>
               <span>${escapeHtml(desc)}</span>
@@ -244,7 +249,11 @@ function renderFeatures() {
       </section>`).join("")}
     ${glossaryHTML()}`;
   host.querySelectorAll("[data-ftview]").forEach((el) =>
-    el.addEventListener("click", () => switchView(el.dataset.ftview, true)));
+    el.addEventListener("click", () => {
+      // A tab is opened by the menu's own item for it: it goes to the page and waits for its tabs to be drawn.
+      const item = el.dataset.fttab && document.querySelector(`.sb-subtab[data-subtab="${el.dataset.fttab}"]`);
+      if (item) item.click(); else switchView(el.dataset.ftview, true);
+    }));
 }
 
 //: What the prior carries this week, in words the reader can check.
