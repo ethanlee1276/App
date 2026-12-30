@@ -238,6 +238,78 @@ def test_the_page_reads_a_file_left_live_from_the_archive():
     assert 'if ((d.live || {}).state === "live" && ((!tvHeld.held && fast && (fast.live || {}).state === "final") || ended)) {' in body
 
 
+def test_an_open_page_asks_on_until_the_games_own_file_has_the_end():
+    """30 December 2026: the scoreboard says final first, the game's file is written once more a moment later, and a page
+    left open stopped asking at the scoreboard's word: its last plays and its box score were from before the end."""
+    body = DETAIL[DETAIL.index("async function renderPbpPage("):]
+    body = body[:body.index("\n}\n")]
+    i = body.index('(fast.live || {}).state === "final") || ended)) {')
+    assert "if (Date.now() - Date.parse(d.generated_at) < 10 * 60000) again();" in body[i:body.index("d.live = { ...d.live,", i)]
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import datetime as dt
+    import rendercheck
+    sys.path.insert(0, str(ROOT / "tests"))
+    import test_the_nba_live_page as NBA
+    chromium = os.environ.get("CHROMIUM_PATH", "/opt/pw-browsers/chromium")
+    now = lambda ago=0: (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    whole = NBA._deep("final")
+    whole["live"].update(period="Final", clock="", win_prob=None)
+    before = NBA._deep("live")
+    before["plays"] = before["plays"][:-4]                   # the last copy of the game being played
+    final = dict(whole["live"])
+    srv, port = rendercheck._serve()
+    try:
+        with sync_playwright() as pw:
+            kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-background-networking"]}
+            if os.path.exists(chromium):
+                kw["executable_path"] = chromium
+            browser = pw.chromium.launch(**kw)
+            try:
+                for age, asks_on in ((40, True), (11 * 60, False)):
+                    ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block")
+                    page, errors, asked = ctx.new_page(), [], []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.route(lambda url: not url.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                    file = {"doc": dict(before, generated_at=now(age))}
+
+                    def deep(r):
+                        asked.append(1)
+                        r.fulfill(status=200, content_type="application/json", body=json.dumps(file["doc"]))
+                    page.route("**/data/pbp/nba_401810010.json*", deep)
+                    page.route("**/data/live_nba.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(
+                        {"games": [{"event_id": "401810010", "home": "BOS", "away": "LAL", "live": final}]})))
+                    page.goto(f"http://127.0.0.1:{port}/index.html#pbp/nba/401810010", wait_until="load")
+                    page.wait_for_selector(".pbp-main .pbp-hero", timeout=15000)
+                    page.wait_for_timeout(1500)
+                    assert "Final" in page.evaluate("document.querySelector('.pbp-hero').textContent"), "the scoreboard's word is on the page"
+                    page.evaluate("(document.querySelector('.pbp-tab[data-pbp-tab=\"plays\"]') || { click() {} }).click()")
+                    page.wait_for_timeout(300)
+                    rows = lambda: page.evaluate("document.querySelectorAll('.pbp-panel .lb-play').length")
+                    had, was = len(asked), rows()
+                    page.wait_for_timeout(6500)
+                    assert (len(asked) > had) is asks_on, (age, had, len(asked))
+                    if asks_on:
+                        file["doc"] = dict(whole, generated_at=now())
+                        page.wait_for_timeout(6500)
+                        assert rows() > was, ("the last plays are on the page", was, rows())
+                        had = len(asked)
+                        page.wait_for_timeout(6500)
+                        assert len(asked) == had, "the end is in: nothing more is asked for"
+                    assert not errors, errors
+                    ctx.close()
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+
+
 def test_a_final_says_the_day_it_was_played():
     js = (_fn(APP, "function utcMs(") + _fn(APP, "function formatGameDate(") + _fn(DETAIL, "function pbpPlayedOn("))
     # The page's own clock, set by the test: the year is said once it is not this one, so from New Year's Day it is.

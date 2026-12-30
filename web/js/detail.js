@@ -6018,6 +6018,10 @@ async function renderPbpPage(tick) {
   const fast = (strip || []).find((g) => String(g.event_id || g.game_pk) === String(event));
   const ended = ((d.plays || []).slice(-1)[0] || {}).event === "End of Game";
   if ((d.live || {}).state === "live" && ((!tvHeld.held && fast && (fast.live || {}).state === "final") || ended)) {
+    // The game's own file is written once more after the end, later than the scoreboard: its last plays and the whole box score.
+    // It is asked for until it says final too, for ten minutes at most (30 December 2026: a page left open stopped at the
+    // scoreboard's word and kept the box score of a moment before the end).
+    if (Date.now() - Date.parse(d.generated_at) < 10 * 60000) again();
     // The in-game win chance goes with the clock it was read at: a final
     // has no "99.9% with 0:34 left".
     d.live = { ...d.live, ...((fast || {}).live || {}), state: "final", period: "Final", clock: "", detail: "",

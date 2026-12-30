@@ -116,8 +116,9 @@ def test_groups_are_the_way_each_sport_is_read_newest_first():
 
 def test_it_refreshes_while_live_and_stops_when_the_reader_leaves():
     body = _fn("renderPbpPage")
-    # One clock for every sport's page: while the game is on, and through the hour before it starts.
-    assert 'if (lv.state === "live" || pbpStartsSoon(lv)) again();' in body and body.count("again();") == 3
+    # One clock for every sport's page: while the game is on, through the hour before it starts, and after the
+    # scoreboard's final until the game's own file has it.
+    assert 'if (lv.state === "live" || pbpStartsSoon(lv)) again();' in body and body.count("again();") == 4
     assert 'if (state.view === "pbp") renderPbpPage(true);' in body, "the timer checks the view before redrawing"
     assert 'if (state.view !== "pbp") return;' in body, "a fetch that lands after leaving draws nothing"
     assert "clearTimeout(_pbpTimer)" in body
