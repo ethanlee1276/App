@@ -54,6 +54,13 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-30, 14:05 UTC · The main chat · the holiday lights move with the page, and "2026, honestly" is on
+
+- The string of lights scrolls with the page and fades away as it goes, on every page; pulled down, it comes down with the bar.
+- "2026, honestly" is switched on (the owner: yes). It shows on the Record, All sports, from 31 December to 10 January, then folds to the foot.
+- Waiting for the week's usage: what the 11:00 entry lists under "Left for next time", and nothing else is half done on the live branch.
+- For the owner to run: nothing new.
+
 ### 2026-12-30, 11:00 UTC · The main chat · the three audits' 89 fixes: every number agrees from page to page, the site can be used by ear and by keyboard, and it holds when a feed or the box breaks
 
 The owner: "if we have enough usage to push all 89 fixes then let's do it". Three auditors went through the site, three readers who built none of

@@ -5766,9 +5766,9 @@ function recCalendarsHTML(src, likely, report) {
    of them. A parlay count carries no units, and the card says why: of 6,910 parlays graded from 16 November to 28 December
    the legs' own prices multiplied reached the price we say to take on 624.
 
-   SWITCHED OFF: THE OWNER READS THE CARD FIRST. With false the page draws none of it and is what it was; with true it
+   ON SINCE 30 DECEMBER 2026: the owner read the card and said yes. With false the page draws none of it and is what it was; with true it
    shows on the card's own dates. */
-const YEAR_CARD = false;
+const YEAR_CARD = true;
 const REC_YEAR = 2026;
 /* WHAT WE HAD WRONG: dated, as measured on the day each was mended, and not rewritten afterwards.
    1. docs/CHATS.md 28 December 22:06 UTC; engine/clinch.py and engine/nflrace.py (0752ce0e). 9,999 of 10,000 played-out
