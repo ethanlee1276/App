@@ -90,6 +90,7 @@ def render(payload, sport="mlb", top=None):
     const _liveAll = {{ all: [] }};
     {_fn("zonedInstant")}
     {_fn("gameStartMs")}
+    {_fn("fastReads")}
     {_fn("potdPhase")}
     {_fn("potdDoneStrip")}
     {_fn("potdCallStrip")}

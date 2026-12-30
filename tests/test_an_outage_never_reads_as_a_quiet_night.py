@@ -342,7 +342,8 @@ def test_the_pick_of_the_day_keeps_its_picks_when_a_refresh_fails():
     """The page reads its file again every three minutes; one read that failed put "No league has named today's pick yet"
     over the day's picks. They stay, and the file is asked for again in 20 seconds."""
     src = """
-      const box = { innerHTML: "", firstElementChild: {} }, document = { getElementById: (i) => (i === "potd-body" ? box : null) };
+      const box = { innerHTML: "", firstElementChild: {}, querySelector: () => null, querySelectorAll: () => [] };
+      const document = { getElementById: (i) => (i === "potd-body" ? box : null) };
       const state = { view: "potd" }, isWalled = () => false, outageHTML = (w) => `COULD NOT LOAD ${w}`, _lastGood = new Map();
       const pdPageHTML = (top) => (top.leagues ? `PICKS ${top.leagues}` : "No league has named today’s pick yet");
       const loadRecordOnce = async () => ({}), pdAlertWire = () => {}, pdShareWire = () => {}, MISS_KEEP_MS = 20000;

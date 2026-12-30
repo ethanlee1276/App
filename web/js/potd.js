@@ -22,7 +22,10 @@ const PD_WITNESS = { exchange: "the exchange’s price", sharp: "the sharp book�
                      market: "the market’s fair", model: "our number" };
 // The page re-reads the file while it stays open, as the boards rebuild.
 const PD_REFRESH_MS = 180000;
+// And once a minute while a pick's game is on, for its score.
+const PD_LIVE_MS = 60000;
 let _pdTimer = null, _pdLast = null;      // the last copy that came: a refresh that fails leaves the day's picks where they are
+let _pdBare = "";                         // the page as it was last drawn, its games' lines apart
 
 async function renderPotdPage() {
   const host = document.getElementById("potd-body");
@@ -32,17 +35,43 @@ async function renderPotdPage() {
   const sub = document.getElementById("potd-sub");
   if (sub) sub.textContent = walled ? "— one pick a day in every league, free" : "— every league’s pick today";
   if (!host.firstElementChild) host.innerHTML = `<div class="skeleton-card" aria-hidden="true"></div>`;
+  // THE GAMES' SCORES, ASKED FOR WITH THE PICKS (30 December 2026). This page loads no board and a basketball pick
+  // carries no start of its own, so unless the Live tab had been opened first nothing here knew its game was on: at
+  // 7:43 PM the free page still offered "Bet it" on the Hawks and Bulls, thirty-three minutes in. The page waits a second
+  // for them at the most; later ones land on the next look.
+  const scores = typeof fetchFastLiveAll === "function" ? fetchFastLiveAll().catch(() => {}) : null;
   const got = await fetchJSON(() => paidFetch("day_top_pick.json"), "potd");
   const top = got.data || (got.failed && _pdLast) || {};
   if (got.data) _pdLast = got.data;
   // The home card's own line reads the same file; keep it as fresh.
   if (top && typeof top === "object" && "pick" in top) _topPickCache = top;
   const rec = await loadRecordOnce().catch(() => ({})) || {};
+  await Promise.race([scores, new Promise((r) => setTimeout(r, 1000))]);
   if (state.view !== "potd") return;
-  host.innerHTML = got.failed && !_pdLast ? outageHTML("the Pick of the Day", "potd") : pdPageHTML(top, rec, walled);
-  pdAlertWire(host);
-  pdShareWire(host, top || {}, rec);
-  _pdTimer = setTimeout(() => { if (state.view === "potd") renderPotdPage(); }, got.failed ? MISS_KEEP_MS : PD_REFRESH_MS);
+  if (pdDraw(host, got.failed && !_pdLast ? outageHTML("the Pick of the Day", "potd") : pdPageHTML(top, rec, walled))) {
+    pdAlertWire(host);
+    pdShareWire(host, top || {}, rec);
+  }
+  const on = host.querySelector(".potd-inplay:not(.done)");
+  _pdTimer = setTimeout(() => { if (state.view === "potd") renderPotdPage(); }, got.failed ? MISS_KEEP_MS : on ? PD_LIVE_MS : PD_REFRESH_MS);
+}
+
+/* The page drawn, or, where only a score or a period moved since, those lines alone: a button never goes from under a
+   thumb for a basket. True when the whole page was drawn. */
+function pdDraw(host, html) {
+  const line = /<p class="potd-inplay[\s\S]*?<\/p>/g, bare = html.replace(line, "");
+  const drawn = host.querySelectorAll(".potd-inplay"), now = html.match(line) || [];
+  if (bare !== _pdBare || drawn.length !== now.length || !host.querySelector(".pd-card")) {
+    host.innerHTML = html;
+    _pdBare = bare;
+    return true;
+  }
+  drawn.forEach((el, i) => {
+    const t = document.createElement("template");
+    t.innerHTML = now[i];
+    if (t.innerHTML !== el.outerHTML) el.replaceWith(t.content);
+  });
+  return false;
 }
 
 /* TELL THIS PHONE WHEN IT IS UP (2026-11-03; Ethan, on the audit's "the

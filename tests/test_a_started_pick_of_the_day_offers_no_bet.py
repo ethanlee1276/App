@@ -44,6 +44,7 @@ def _phase(pick, data, now_iso, fast=None, d="state.data", sport="nfl"):
     Date.now = () => Date.parse({json.dumps(now_iso)});
     {LT._fn("zonedInstant")}
     {LT._fn("gameStartMs")}
+    {LT._fn("fastReads")}
     {LT._fn("potdPhase")}
     {LT._fn("potdStarted")}
     {LT._fn("potdLiveStrip")}
