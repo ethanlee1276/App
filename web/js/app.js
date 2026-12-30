@@ -27881,7 +27881,10 @@ async function fetchAllLive() {
           if (df) held[sport] = { at: Date.now(), df };
           else if (had && Date.now() - had.at < 60000) df = had.df;
           if (df) feed = { ok: true, note: String(df.note || ""), stamp: String(df.generated_at || ""), board };
-          else if (had && !(stampMs(d.generated_at) > stampMs(had.df.generated_at))) df = had.df;
+          else {
+            if (had && !(stampMs(d.generated_at) > stampMs(had.df.generated_at))) df = had.df;
+            feed.from = df ? had.at : stampMs(d.generated_at);      // whose scores stand now (liveLostHTML)
+          }
           if (df && Array.isArray(df.games) && df.games.length) {
             // MERGE, never replace. The fast file knows the score and
             // the clock; the BOARD knows the odds grid and the live
@@ -29474,7 +29477,17 @@ const LIVE_TICK_MS = 5000;
 let _liveTick = null;
 let _liveDrawnSig = "";
 const liveSig = (games) => JSON.stringify((games || []).map(({ sport, g }) =>
-  [sport, g.away, g.home, g.live, g.plays, g.big, g.drive, g.players, g.rink_plays]).concat([(_liveAll.finals || []).length]));
+  [sport, (_liveFeedState[sport] || {}).down, g.away, g.home, g.live, g.plays, g.big, g.drive, g.players, g.rink_plays]).concat([(_liveAll.finals || []).length]));
+/* SCORES THAT STOPPED COMING, SAID OVER THE CARDS THAT STILL SHOW THEM (30 December 2026). A scoreboard that does not
+   answer keeps its games up (fetchAllLive), and only the chip by the date changed: an old score read as the score. */
+function liveLostHTML(games, feeds) {
+  const lost = [...new Set(games.map((x) => x.sport))].filter((s) => (feeds[s] || {}).down);
+  if (!lost.length) return "";
+  const from = Math.min(...lost.map((s) => feeds[s].from || Infinity));
+  return `<p class="rail-quiet" role="status" style="margin:0 0 14px">${icon("warn", 13)} We can’t reach the live ${
+    lost.map(lgCode).join(", ").replace(/, (?=[^,]*$)/, " and ")} scores right now. ${
+    isFinite(from) ? `These are from ${tzTime(from)}. ` : ""}We keep trying.</p>`;
+}
 function liveTickArm(games) {
   clearTimeout(_liveTick);
   _liveTick = null;
@@ -29631,7 +29644,7 @@ async function renderLiveBoard() {
     ${leagueChipsHTML(chips.map((s) => ({ key: s, label: s === "all" ? "All" : lgCode(s),
                                           n: s === "all" ? games.length : (bySport[s] || 0) })),
                       { group: "lb-chips", attr: "data-chip", active: _liveChip })}
-    ${nothingHere}${shelved}`;
+    ${liveLostHTML(shown, _liveFeedState)}${nothingHere}${shelved}`;
   bets();
   host.querySelectorAll("[data-live-view]").forEach((b) =>
     b.addEventListener("click", () => {
