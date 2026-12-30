@@ -939,14 +939,19 @@ button.tr-opt { cursor: pointer; }
 /* SECOND SCREEN (pbpBigHTML): the phone beside the TV — the score as big as
    the screen allows, read across a room; the rest of the page underneath. */
 .pbp-big { position: fixed; inset: 0; z-index: 85; background: var(--bg); display: grid; place-items: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px); overflow-y: auto; }
-.pbp-big-in { width: min(100%, 720px); display: grid; gap: 14px; text-align: center; position: relative; }
-.pbp-big-x { position: absolute; top: -6px; right: -6px; width: 44px; height: 44px; border-radius: 999px; border: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 60px) 18px calc(env(safe-area-inset-bottom, 0px) + 60px); overflow-y: auto; }
+@media (max-height: 480px) { .pbp-big { padding-block: 18px; } }
+.pbp-big-in { width: min(100%, 720px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; text-align: center; }
+/* The screen's own corner. On the score's it lay over the last digit of 118 to 124, and 9px of it was off a 390px phone. */
+.pbp-big-x { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px);
+  width: 44px; height: 44px; border-radius: 999px; border: 0;
   background: var(--fill-tone); color: var(--text-body); cursor: pointer; display: grid; place-items: center; }
-.pbp-big-score { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pbp-big-score { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .pbp-big-score div { display: grid; gap: 4px; }
 .pbp-big-score span { font-size: clamp(18px, 5vw, 32px); font-weight: 800; color: var(--text-mute); letter-spacing: .04em; }
-.pbp-big-score b { font-size: clamp(72px, 24vw, 168px); line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
+/* As big as three digits a side allow: a digit is 0.645 of the size wide, so six of them, the gap and the page's sides fill the
+   phone at this size. At 24vw a 320px phone lost the end of 124. */
+.pbp-big-score b { font-size: clamp(56px, calc(25.8vw - 12.5px), 168px); line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
 .pbp-big-clock { margin: 0; font-size: clamp(20px, 6vw, 36px); font-weight: 800; font-variant-numeric: tabular-nums; }
 .pbp-big-last { margin: 0; font-size: clamp(16px, 4.4vw, 24px); line-height: var(--lh-snug); color: var(--text-body); }
 .pbp-big-wp, .pbp-big-note { margin: 0; font-size: var(--fs-sm); color: var(--text-mute); }
