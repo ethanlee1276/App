@@ -1308,7 +1308,7 @@ def main() -> None:
                 scan_depth_rows, [i.player for g in slate.games for i in g.injuries
                                   if str(i.status or "").upper() in ("OUT", "DOUBTFUL", "IR")],
                 _rn.headlines() if (result.get("playoff_picture") or {}).get("final_week") else (),
-                [i.player for g in slate.games for i in g.injuries if i.status])
+                [i.player for g in slate.games for i in g.injuries if i.status], board=args.week)
         finally:
             _lg_conn.close()
         for _c, _r in sorted(result["last_game"].items()):

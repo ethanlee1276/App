@@ -144,21 +144,23 @@ def second_passer(depth_rows, week: int) -> dict:
 
 
 def read(conn, picture: dict, games: list, race: dict | None = None, depth_rows=None, out=(), news=(),
-         listed=()) -> dict:
+         listed=(), board=None) -> dict:
     """{club: what its last game holds} for the clubs in ``picture``'s ``final_week`` (engine/restwatch), {} in every
     other week. ``games`` are the board's (home, away, spread, whether a book has posted it); ``race`` the playoff
     page's proofs (`stakes.raced`). Each: ``chance``, ``announced``, ``why`` it is in, ``seed`` where that is settled,
     ``said`` {word, title, source} where a headline in ``news`` settles it (engine/restnews; ``listed`` the men on the
     injury report, whose absence is no rest), ``open`` while the week off is still there to win, ``gap`` points short of
     its earlier lines, ``men`` [{player, pos}], ``second`` the back, receiver and tight end next behind them, and
-    ``next`` [{player, role, volume, yards}] in order of the ball they got in such games."""
+    ``next`` [{player, role, volume, yards}] in order of the ball they got in such games. ``board``: the week ``games``
+    are of, which the calendar turns; the picture's own turns when the last score of the week before is read."""
     from . import stakes
     from .restwatch import LAST_WEEK
     final = (picture or {}).get("final_week") or {}
     # (on the Monday that ends week 17 most clubs have one game left too, and the board is still last Sunday's)
-    if not final or int(picture["week"]) < LAST_WEEK:
+    week = int(board or (picture or {}).get("week") or 0)
+    if not final or week < LAST_WEEK:
         return {}
-    season, week = int(picture["season"]), int(picture["week"])
+    season = int(picture["season"])
     rated = ratings(_lines(conn, season), week)
     rooms = stakes.order(conn, season, final, out)
     regulars = stakes.order(conn, season, final, out, stakes.MIN_GAMES)

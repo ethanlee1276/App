@@ -7,7 +7,8 @@ receiver and tight end behind him kept about a third of theirs, and the page too
   - a first man counts for the chance he is NOT rested, the second man for that and a third of the rest, nobody else moves;
   - the second man is the one who has played all year, not whoever had one big game;
   - the backup quarterback counts for the whole chance his starter is rested;
-  - on the Monday that ends week 17 nobody "may be rested": most clubs have one game left, and that board is not it;
+  - on the Monday that ends week 17 nobody "may be rested": most clubs have one game left, and that board is not it; a
+    week 17 score still missing takes no warning off week 18's;
   - the page says it first, a team a row, with the chance, the names and who would play quarterback, and which teams are in
     and expected to play their starters; a man who may be rested is not in the list of the hurt; a game that has started
     drops off; week 17 says nothing.
@@ -84,6 +85,21 @@ def test_nobody_may_be_rested_on_the_monday_that_ends_week_17():
     assert _last()["BUF"]["men"] and _last(week=17) == {}, "last Sunday's board is not the last game"
     import test_who_plays_in_the_last_game_of_a_team_already_in as W
     assert W._picture(week=17)["final_week"], "the club has one game left on that Monday too"
+
+
+def test_a_week_17_score_still_missing_takes_no_warning_off_week_18():
+    """The standings turn to week 18 with week 17's last score, the board by the calendar (launch._current_nfl_week): a game
+    put off, or a score not read yet on the Tuesday, left week 18's report, pick cards and Fantasy without a word."""
+    import test_who_plays_in_the_last_game_of_a_team_already_in as W
+    games = [{"home": "BUF", "away": "NYJ", "spread": -5.0, "posted": True}]
+
+    def read(week, board):
+        return LG.read(W._conn(), W._picture(week=week), games, {"BUF": {"seed": 1}}, None, ["Gone Star"], board=board)
+    assert read(17, 18) == _last() and _last()["BUF"]["men"], read(17, 18)
+    assert read(18, 17) == {} == read(17, 17), "week 17's board, whatever the standings say"
+    build = (ROOT / "nfl_build.py").read_text(encoding="utf-8")
+    call = build[build.index('result["last_game"] = _lg.read('):]
+    assert "board=args.week)" in call[:call.index("finally:")], "the build names the board's week"
 
 
 def _page(doc, now="2027-01-09T17:00:00Z"):
