@@ -2634,6 +2634,34 @@ def off_slate_day(ev, games) -> bool:
     return bool(days) and bool(c) and c not in days
 
 
+def _instant(stamp) -> float | None:
+    """An ISO start time as epoch seconds; None when it is a bare clock ("20:20", football's), empty or unreadable."""
+    import datetime as _dt
+    try:
+        t = _dt.datetime.fromisoformat(str(stamp or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t.timestamp() if t.tzinfo is not None else None
+
+
+#: Two starts of the same two clubs this far apart are two games: a night game and the next day's first pitch are 14
+#: hours apart at the least, a day's two games seven at the most, and a rain delay moves a start by an hour or three.
+OTHER_GAME_S = 12 * 3600
+
+
+def another_days_game(ev, game) -> bool:
+    """Is this event the same two clubs' game of ANOTHER DAY than ``game``, in the same park?
+
+    A series puts the same pair on the feed's list two and three days running, home side unchanged, so neither
+    `slate_days` (a day wide either side), nor the pair, nor `same_meeting` told them apart: the later game's
+    moneyline, spread and total were written over tonight's, and one man's quotes for both days stood on one row
+    (30 December 2026, made to happen with a made-up feed; every baseball series, and basketball's and hockey's two
+    in a row). Asked with both start times in hand, and only a different Eastern day counts: a tip still "to be
+    announced" is filed at midnight of its own day."""
+    a, b = _instant((ev or {}).get("commence_time")), _instant(_field(game, "kickoff"))
+    return a is not None and b is not None and abs(a - b) >= OTHER_GAME_S and off_slate_day(ev, [game])
+
+
 def same_meeting(ev_home: str, ev_away: str, game) -> bool:
     """Is this event the same MEETING of these two teams as `game`?
 
@@ -2866,6 +2894,9 @@ def apply_board_lines_to_slate(slate, api_key: str | None = None,
         # doubleheader is a wrong price rather than a missing one.
         game = _leg_by_commence(legs, ev.get("commence_time") or "")
         if game is None:
+            continue
+        if another_days_game(ev, game):
+            result.other_day_events += 1            # tomorrow's game of the series
             continue
         # THE OTHER MEETING IS A DIFFERENT GAME. See `same_meeting`: the
         # pair lookup is orientation-blind, so a rematch matches too, and
@@ -3238,6 +3269,10 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
                  "home": ev.get("home_team", ""),
                  "away": ev.get("away_team", ""),
                  "mapped_to": [away, home]})
+            continue
+        # TOMORROW'S GAME OF A SERIES, before it is bought (`another_days_game`).
+        if another_days_game(ev, _leg_for_event(frozenset((home, away)), ev.get("commence_time") or "")):
+            result.other_day_events += 1
             continue
         # WHICH FILE TO DATE. The age below is read off the cache file
         # named by the market list actually served; the deploy-day
