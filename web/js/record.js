@@ -5797,12 +5797,14 @@ function recYearHTML(year, now, fold) {
   const door = (day, cls, html) => `<button type="button" class="${cls}" data-rc-last="report" data-date="${day}">${html}</button>`;
   const night = (p, name, tone) => { const x = recYearNightWords(p); return door(p.date, "ry-night",
     `<i>${name}</i><b class="${tone}">${x.count}</b><span>parlays landed.<br>${x.said}</span><i>${x.day}</i><u>See that day</u>`); };
-  const nights = (r, what) => `${plural(r.n, "night")} ${what}, ${recYearSpan(r.from, r.to)}.`;
+  // Joined by a word: "December 25 to 28. 8 nights over it" read as 28.8 where a phone broke the line.
+  const nights = (r, what) => `${what}, ${recYearSpan(r.from, r.to)}`;
   const lg = (x) => `${recYearLg(x.lg)}, ${recYearNum(x.w)} of ${recYearNum(x.n)} landed, we had said about ${recYearNum(x.said)}.`;
   const [top, last] = [s.leagues[0], s.leagues[s.leagues.length - 1]], shot = s.long && Math.round(s.long.long * 100);
   const facts = [
-    [s.under && nights(s.under, "under what we said"), s.over && nights(s.over, s.under ? "over it" : "over what we said")].filter(Boolean).join(" ")
-      .replace(/^./, "<b>In a row:</b> $&"),
+    [s.under && nights(s.under, `${plural(s.under.n, "night")} under what we said`),
+     s.over && nights(s.over, s.under ? `${s.over.n} over it` : `${plural(s.over.n, "night")} over what we said`)].filter(Boolean).join(", and ")
+      .replace(/^.+$/, "<b>In a row:</b> $&."),
     top && `<b>Best league for our parlays:</b> ${lg(top)} <b>Worst:</b> ${lg(last)}`,
     s.long && `<b>The longest shot that landed:</b> ${shot ? `${shot} in 100` : "under 1 in 100"} by our own chance, ${recYearDate(s.long.date)}. ${
       door(s.long.date, "ry-day", "See that day")}`,

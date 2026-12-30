@@ -171,7 +171,7 @@ def test_the_counts_are_the_files_own_days_added_up():
         return
     said = _text(said)
     for line in ("181 of 610 parlays landed, December 1 to 30. The chances we posted said about 201.",
-                 "In a row: 3 nights under what we said, December 6 to 9. 3 nights over it, December 3 to 5.",
+                 "In a row: 3 nights under what we said, December 6 to 9, and 3 over it, December 3 to 5.",
                  "Best league for our parlays: NBA, 50 of 100 landed, we had said about 30. Worst: NHL, 71 of 300 landed, we had said about 105.",
                  "The longest shot that landed: 3 in 100 by our own chance, December 4. See that day",
                  "Game report picks 60.0% 65.8% \u22123.0", "Staked picks 58.3% 55.0% +1.1", "Most Likely 62.0% 63.2% \u22122.1",
