@@ -152,6 +152,11 @@ def _lg(sport: str) -> str:
     return _COLLEGE.get(sport, str(sport or "").upper())
 
 
+def _and(words: list) -> str:
+    """"hockey", "hockey and baseball", "a, b and c"."""
+    return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
+
+
 def _lg_in(sport: str) -> str:
     """"the NBA", "college basketball" — after "in"."""
     return _COLLEGE.get(sport) or f"the {str(sport or '').upper()}"
@@ -163,7 +168,7 @@ MAX_TOOL_CALLS = 6
 MAX_TOOL_CHARS = 6000
 #: A game's report may take twice that: a football one carries twelve parlays, each with its safer version, a dozen picks and
 #: its own words. At Sonnet 5's price for reading ($2 a million tokens) the whole of it is about three quarters of a cent.
-TOOL_ROOM = {"game_report": 13000}
+TOOL_ROOM = {"game_report": 13000, "our_record": 7000}
 #: The room each game a question names has in the question's own facts, by how many it names.
 GAME_ROOM = {1: 13000, 2: 8000, 3: 6000}
 #: What a question about tonight's weather needs of each game, and how many games it may name.
@@ -218,6 +223,8 @@ PICK_KINDS = ("report_picks", "parlays", "sgpx", "most_likely", "best_bets", "lo
 SGPX_KINDS = (("props2", "SGPX two-leg parlay"), ("props", "SGPX three-leg parlay"),
               ("tds2", "SGPX two-leg {score} parlay"), ("tds", "SGPX three-leg {score} parlay"))
 RECORD_WINDOWS = {"today": 0, "yesterday": 1, "last_7_days": 7, "last_30_days": 30, "season": None}
+#: The rows a reader may ask to see behind a number (our_record ``book``): the page's three books, and the parlays.
+RECORD_BOOKS = ("report_picks", "parlays", "most_likely", "edge")
 #: The ways Ask may cut the record (engine/ledger.RECORD_SPLITS, held equal by
 #: tests/test_ask_cuts_the_record_by_rest_side_price_and_book.py): fixed buckets, never a query of its own.
 RECORD_SPLITS = ("rest", "side", "price", "book")
@@ -651,17 +658,22 @@ TOOLS = [
           "picks doing, are we winning tonight, is a report's parlay still alive.",
           {"sport": _ANY_SPORT}),
     _tool("our_record",
-          "Our public record: all bets, a league's, the Most Likely board with its calibration, the best and "
-          "worst markets, the game reports' picks (and how each kind has done: the card's picks, matchup "
-          "reads, breakout candidates, fades) and each league's game parlays (three-leg, two-leg, scorer "
-          "pairs: one set a game, with the tickets built since the 19 November rebuild said apart); a window "
-          "(today, yesterday, last_7_days, last_30_days, season); and with bets the "
-          "settled bets themselves, newest first, filterable by result and by props or game lines. With split, "
+          "Our public record. all_bets is the number the Record page leads with, and made_of what it adds up: the "
+          "picks we stake, the game reports' own picks, every game's parlays and the SGPX. Also a league's, the Most "
+          "Likely board with its calibration, the best and worst markets, the game reports' picks (and how each kind "
+          "has done: the card's picks, matchup reads, breakout candidates, fades), the parlays by kind (a league's "
+          "with the tickets built since the 19 November rebuild said apart), our best and worst night, and the "
+          "records kept apart: Pick of the Day, long shots, Over / Under. For how a night or a week went, a window or "
+          "one date: by_book tells it by game reports, Most Likely and edge bets, which are never added together. "
+          "With bets, the settled rows themselves, by book, result and props or game lines: which parlays hit last "
+          "night is window yesterday, bets, book parlays, result won. With split, "
           "the settled picks cut one way (rest: second night of a back-to-back, one day off, two or more; side: "
           "overs and unders; price: the price taken; book), narrowed first by market and side: for how do our "
           "NBA rebound unders do on back-to-backs, sport nba, market rebounds, side under, split rest.",
           {"sport": {**_SPORT_ARG, "enum": list(LEAGUES) + ["ufc"]},
            "window": {"type": "string", "enum": list(RECORD_WINDOWS)},
+           "date": {"type": "string", "description": "One day instead of a window, YYYY-MM-DD."},
+           "book": {"type": "string", "enum": list(RECORD_BOOKS), "description": "With bets: whose rows. Parlays are one day's."},
            "bets": {"type": "boolean"}, "result": {"type": "string", "enum": ["won", "lost", "push"]},
            "kind": {"type": "string", "enum": ["props", "lines"]},
            "split": {"type": "string", "enum": list(RECORD_SPLITS)},
@@ -1739,7 +1751,77 @@ def _wl(o: dict) -> dict:
         out["roi"] = round(out["roi"], 4)
     if isinstance(out.get("net_units"), float):
         out["net_units"] = round(out["net_units"], 2)
+    # A hit rate says something beside the bar its own prices set and what we had said (ledger.performance): "58.8%" alone
+    # reads as good at any price.
+    if out.get("wins") is not None and (rate := _rate(out["wins"], out.get("losses"))):
+        out["hit_rate"] = rate
+    for k, word in (("breakeven", "its_prices_needed"), ("said", "our_chances_had_said")):
+        if o.get(k):
+            out[word] = f"{100 * o[k]:.1f}%"
     return out
+
+
+def _rate(w, lo) -> str:
+    """"58.8%", a record's share won ("" with nothing decided)."""
+    w, lo = int(w or 0), int(lo or 0)
+    return f"{100 * w / (w + lo):.1f}%" if w + lo else ""
+
+
+#: What stands beside the picks we stake in the Record page's main record (js/app.js EVERYTHING_PARTS), in its words.
+MAIN_RECORD_PARTS = (("report_own", "the game reports' own picks"), ("game_parlays", "game parlays"), ("sgpx", "SGPX parlays"))
+#: What a parlay's units are, as the Record page says it (js/record.js data-rec-take).
+TAKE_PRICE_NOTE = ("parlay and SGPX units are at our take price (our fair price for the whole ticket plus 5%), not a book's "
+                   "quote: the hits are real, the units are what the tickets earn where a book pays that price")
+
+
+def _is_day(p) -> bool:
+    return isinstance(p, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(p.get("date") or "")) is not None
+
+
+def _said(t: dict) -> str:
+    """A tally in a line: "4298-3014 (58.8%), +86.82u"."""
+    w, lo = t.get("wins") or 0, t.get("losses") or 0
+    return (f"{w}-{lo}" + (f"-{t['pushes']}" if t.get("pushes") else "") + (f" ({_rate(w, lo)})" if w + lo else "")
+            + f", {float(t.get('net_units') or 0):+.2f}u")
+
+
+def _row(v: dict) -> dict:
+    """A row of a table of the record (``w``, ``l``, ``net_u``) as a tally."""
+    return {"wins": v.get("w"), "losses": v.get("l"), "net_units": v.get("net_u")}
+
+
+def _landed(t: dict) -> str:
+    """Parlays in a line: "1780 of 5745 landed (31.0%), +559.63u"."""
+    w, lo = t.get("wins") or 0, t.get("losses") or 0
+    return f"{w} of {w + lo} landed" + (f" ({_rate(w, lo)})" if w + lo else "") + f", {float(t.get('net_units') or 0):+.2f}u"
+
+
+def _main_record(src: dict) -> tuple:
+    """``(its tally, its days)``: THE NUMBER THE RECORD PAGE LEADS WITH for a scope (js/app.js everythingTotals), and what
+    it is made of. Asked for our record on 30 December 2026, Ask gave the picks we stake alone, 4,298-3,014, under a page
+    that leads with 7,332-8,636: those, the game reports' own picks, every game's parlays and the SGPX. A league that stakes
+    nothing yet leads with its Most Likely picks, as its page does (js/record.js recPageCurve); Ask said 0-0 of hockey."""
+    pooled, staked = src.get("pooled") or {}, src.get("staked") or {}
+    base, days, word = next((x for x in (
+        (staked.get("overall") or {}, staked.get("curve"), "the picks we stake"),
+        (src.get("overall") or {}, src.get("curve"), "our picks"),
+        (pooled.get("likely") or {}, pooled.get("curve"), "the Most Likely picks"),
+        (pooled.get("overall") or {}, pooled.get("curve"), "our picks")) if x[0].get("settled")), ({}, None, ""))
+    parts = [(w, t) for k, w in MAIN_RECORD_PARTS
+             if isinstance(t := (src.get("everything") or {}).get(k), dict) and t.get("settled")]
+    if not parts:
+        return _wl(base), [p for p in days or [] if _is_day(p)]
+    every = [base] + [t for _, t in parts]
+    add = lambda f: sum(float(t.get(f) or 0) for t in every)  # noqa: E731
+    risked, net = add("units_staked"), add("net_units")
+    out = {k: int(add(k)) for k in ("settled", "wins", "losses", "pushes")}
+    out.update(hit_rate=_rate(out["wins"], out["losses"]), net_units=round(net, 2),
+               **({"roi": round(net / risked, 4)} if risked else {}))
+    bar = [f"{w} {100 * base[k]:.1f}%" for k, w in (("breakeven", "their prices needed"), ("said", "our chances had said"))
+           if base.get(k)]
+    out["made_of"] = {**({word: "; ".join([_said(base)] + bar)} if base.get("settled") else {}),
+                      **{w: _said(t) if w.endswith("picks") else _landed(t) for w, t in parts}}
+    return out, [p for c in [days] + [t.get("curve") for _, t in parts] for p in c or [] if _is_day(p)]
 
 
 def record_facts(record: dict, sport: str = "", today: str = "") -> dict:
@@ -1747,34 +1829,64 @@ def record_facts(record: dict, sport: str = "", today: str = "") -> dict:
     if not record:
         return {}
     pooled = record.get("pooled") or {}
-    # The picks we stake lead since 2026-10-31 (engine/stakeplan); the
-    # pooled journal is the record as placed.
-    staked = record.get("staked") or {}
-    head = staked.get("overall") or pooled.get("overall") or record.get("overall") or {}
-    out = {"since": record.get("record_epoch"), "all_bets": _wl(head)}
-    if staked.get("overall") and pooled.get("overall"):
-        out["as_placed"] = _wl(pooled["overall"])
+    from .streak import eastern_today
+    now = today or eastern_today()
+    start = (_dt.date.fromisoformat(now) - _dt.timedelta(days=30)).isoformat()
+
+    def last_30(days: list) -> dict | None:
+        last = [p for p in days if str(p.get("date") or "") >= start]
+        if not last or any(p.get("w") is None for p in days):
+            return None
+        w, lo = sum(p["w"] for p in last), sum(p["l"] for p in last)
+        return {"wins": w, "losses": lo, "hit_rate": _rate(w, lo),
+                "net_units": round(sum(float(p.get("day_u") or 0) for p in last), 2)}
+    main, days = _main_record(record)
+    out = {"since": record.get("record_epoch"), "all_bets": main}
+    if main.get("made_of"):
+        out["made_of_note"] = ("the game reports' own picks there are the ones no other list holds; most report picks are Most "
+                               "Likely picks too, and game_report_picks counts them all")
+        out["units_note"] = TAKE_PRICE_NOTE
+    # The picks we stake lead the record since 2026-10-31 (engine/stakeplan); the pooled journal is them as placed.
+    if not sport and (record.get("staked") or {}).get("overall") and pooled.get("overall"):
+        out["as_placed"] = _said(pooled["overall"])
         out["stake_rule"] = ("Edge picks staked on the price ladder, none longer than +130 (long prices "
                              "lost in every league); Most Likely picks tracked for their hit rate and "
                              "staked only in a league whose book has beaten the price")
-    curve = staked.get("curve") or pooled.get("curve") or record.get("curve") or []
-    if curve and all(isinstance(p, dict) and p.get("w") is not None for p in curve):
-        start = (_dt.date.today() - _dt.timedelta(days=30)).isoformat()
-        last = [p for p in curve if str(p.get("date") or "") >= start]
-        if last:
-            net = sum(float(p.get("day_u") or 0) for p in last)
-            out["last_30_days"] = {"wins": sum(p["w"] for p in last), "losses": sum(p["l"] for p in last),
-                                   "net_units": round(net, 2)}
-    sp = ((record.get("by_sport") or {}).get(sport) or {}) if sport else {}
-    if sp:
-        out[f"{sport}_bets"] = _wl((sp.get("staked") or {}).get("overall")
-                                   or (sp.get("pooled") or {}).get("overall") or sp.get("overall"))
-    lk = record.get("likely") or {}
-    if lk:
-        out["most_likely_board"] = _wl(lk)
-        bands = [{"model_said": f"{int(b['lo'] * 100)}-{int(min(b['hi'], 1) * 100)}%",
-                  "hit": b.get("actual"), "bets": b.get("n")}
-                 for b in (lk.get("bands") or []) if isinstance(b, dict) and b.get("n")]
+    if month := last_30(days):
+        out["last_30_days"] = month
+    by_sport = record.get("by_sport") or {}
+    own = (by_sport.get(sport) or {}) if sport else {}
+    if own:
+        out[f"{sport}_bets"], own_days = _main_record(own)
+        main.pop("made_of", None)                             # the league's own says it
+        if month := last_30(own_days):
+            out[f"{sport}_last_30_days"] = month
+    if not sport:
+        each = {k: m for k, v in by_sport.items() if isinstance(v, dict) and (m := _main_record(v)[0]).get("settled")}
+        if each:
+            out["by_league"] = {k: _said(m) for k, m in each.items()}
+            # Why they do not add up to the main record, said where they are listed.
+            apart = [_lg(k) for k, m in each.items() if "the Most Likely picks" in (m.get("made_of") or {})]
+            if apart:
+                out["by_league_note"] = (f"{_and(apart)} stake{'s' if len(apart) == 1 else ''} nothing yet: "
+                                         f"{'its line counts its' if len(apart) == 1 else 'their lines count their'} Most Likely "
+                                         "picks, which all_bets leaves out; the UFC keeps a record of its own")
+    # DO WE BEAT THE CLOSING LINE (ledger.process_grade, the page's own three counts), of the picks the record leads with.
+    lead = next((t for t in (((own or record).get("staked") or {}).get("overall"),
+                             ((own or record).get("pooled") or {}).get("likely")) if isinstance(t, dict) and t.get("settled")), {})
+    pr = lead.get("process") or {}
+    if n := sum(pr.get(k) or 0 for k in ("good", "flat", "bad")):
+        whose = "the picks we stake" if ((own or record).get("staked") or {}).get("overall") is lead else "the Most Likely picks"
+        out["against_the_closing_line"] = (f"{whose}, {n} with a closing price: {pr.get('good') or 0} were taken at better than it "
+                                           f"closed, {pr.get('bad') or 0} at worse, {pr.get('flat') or 0} the same")
+    # A league's own Most Likely record when one is named: every league's stood there until 30 December 2026.
+    lk = ((record.get("likely_by_sport") or {}).get(sport) if sport else record.get("likely")) or {}
+    once = ((own if sport else record).get("pooled") or {}).get("likely") or {}
+    if lk or once:
+        # Each pick once, the row of the page's own table and its calendar's (ledger.likely_calendar), where the file has it.
+        out["most_likely_board"] = _wl(once if once.get("settled") else lk)
+        bands = {f"we said {int(b['lo'] * 100)}-{int(min(b['hi'], 1) * 100)}%": f"{100 * b['actual']:.1f}% of {b['n']} hit"
+                 for b in (lk.get("bands") or []) if isinstance(b, dict) and (b.get("n") or 0) >= 10 and b.get("actual") is not None}
         if bands:
             out["most_likely_calibration"] = bands
     # THE GAME REPORTS' OWN BOOK (the Report book, engine/reportbets) and each game's parlays and scorer
@@ -1785,49 +1897,23 @@ def record_facts(record: dict, sport: str = "", today: str = "") -> dict:
         # …and by where a report shows the pick (reportbets.journal's labels, PICKSRC1): its card,
         # a matchup read, a breakout candidate or a fade; the picks journaled before the labels were one kind.
         from .reportbets import GRADE_BEFORE, SOURCE_WORDS
-        kinds = {g: {"wins": v.get("w"), "losses": v.get("l"), "net_units": v.get("net_u")}
-                 for g, v in (rp.get("by_grade") or {}).items()
+        kinds = {g: _said(_row(v)) for g, v in (rp.get("by_grade") or {}).items()
                  if isinstance(v, dict) and g in SOURCE_WORDS.values() and (v.get("w") or v.get("l"))}
         if kinds:
             before = (rp.get("by_grade") or {}).get(GRADE_BEFORE) or {}
             if before.get("w") or before.get("l"):
-                kinds["earlier picks, every kind together"] = {
-                    "wins": before.get("w"), "losses": before.get("l"), "net_units": before.get("net_u")}
+                kinds["earlier picks, every kind together"] = _said(_row(before))
             out["game_report_picks_by_where_the_report_showed_them"] = kinds
     gpr = record.get("game_parlay_record") if isinstance(record.get("game_parlay_record"), dict) else {}
-    tickets = {}
-    for sp, kinds in gpr.items():
-        if sport and sp != sport or not isinstance(kinds, dict):
-            continue
-        for kind, t in kinds.items():
-            if not isinstance(t, dict):
-                continue
-            # The tickets built since the parlays were rebuilt (parlayledger.since_rules), said apart:
-            # graded or still waiting, they answer "how are the new parlays doing".
-            nr = t.get("since_rules") if isinstance(t.get("since_rules"), dict) else {}
-            if not t.get("graded") and not (nr.get("graded") or nr.get("open")):
-                continue
-            legs = t.get("legs") or {}
-            row = {"wins": t.get("wins"), "losses": t.get("losses"), "net_units": t.get("net_units"),
-                   "lost_by_one_leg": t.get("one_away"), "our_average_chance": t.get("chance"),
-                   "legs_hit": f"{legs.get('won', 0)} of {legs.get('graded', 0)}"} if t.get("graded") else {}
-            if nr.get("graded") or nr.get("open"):
-                row["since_the_rebuild"] = {k: v for k, v in (
-                    ("from", nr.get("from")), ("wins", nr.get("wins")), ("graded", nr.get("graded")),
-                    ("net_units", nr.get("net_units")), ("our_average_chance", nr.get("chance")),
-                    ("still_waiting_on_their_games", nr.get("open"))) if v not in (None, "")}
-            tickets.setdefault(sp, {})[PARLAY_KIND_WORDS.get(kind, kind)] = row
-    if tickets:
+    if tickets := _parlays_by_kind(gpr, sport):
         out["game_report_parlays"] = tickets
         # One set a game (parlayledger.mark_at_start): what the counts above are counts of.
         out["game_report_parlays_note"] = ("one set a game: the tickets each report carried when its game started; "
-                                           "versions the board replaced before then are not counted")
+                                           "versions the board replaced before then are not counted"
+                                           + ("" if sport else "; every league together, name one for its own"))
     # WAS IT A NORMAL NIGHT (engine/nightrange.py, 30 December 2026): the last night that is over with its parlays all but
     # graded, by its own date, as the page has it (js/record.js recNightWaits). A night still being played carries a number
     # for the parlays graded so far and is not told; under 20 parlays there is no range (as on the page).
-    from .streak import eastern_today
-    now = today or eastern_today()
-
     def told(d) -> bool:
         nt = (d.get("night") or {}) if isinstance(d, dict) else {}
         return nt.get("said") is not None and str(d.get("date")) < now and (nt.get("open") or 0) * 19 <= nt["n"]
@@ -1841,13 +1927,30 @@ def record_facts(record: dict, sport: str = "", today: str = "") -> dict:
             row["it_was"] = ("fewer than a normal night" if nt["w"] < nt["lo"] else
                              "more than a normal night" if nt["w"] > nt["hi"] else "a normal night")
         out["last_night_of_parlays_all_graded"] = row
+    # …and the nights a reader asks for: the best, the worst (against what our chances said, five nights or none) and the
+    # longest shot that landed. Which parlay that was is the look-up's own list for its date.
+    nights = [d for d in days if told(d) and d["night"].get("hi") is not None]
+    if len(nights) >= 5:
+        def line(d) -> str:
+            nt = d["night"]
+            units = sum(float(((d.get("parts") or {}).get(k) or {}).get("u") or 0) for k in ("parlays", "sgpx"))
+            return f"{d['date']}: {nt['w']} of {nt['n']} parlays landed, our chances said about {round(nt['said'])}, {units:+.2f}u"
+        ranked = sorted(nights, key=lambda d: d["night"]["w"] - d["night"]["said"])
+        out["parlay_nights"] = {"best_against_our_chances": line(ranked[-1]), "worst_against_our_chances": line(ranked[0])}
+        if long := min(((d["night"]["long"], d["date"]) for d in days if told(d) and d["night"].get("long")), default=None):
+            out["parlay_nights"]["longest_shot_that_landed"] = f"{long[1]}: we gave it {100 * long[0]:.3g} in 100"
+    # The markets of the record asked about, by the page's own words for them.
+    scope = own if own else record
+    head = next((t for t in ((scope.get("staked") or {}).get("overall"), (scope.get("pooled") or {}).get("likely"),
+                             (scope.get("pooled") or {}).get("overall"), scope.get("overall"))
+                 if isinstance(t, dict) and t.get("by_market")), {})
+    words = record.get("market_words") or {}
     bm = head.get("by_market") or {}
     graded = [(m, v) for m, v in bm.items() if isinstance(v, dict)
               and (v.get("w") or 0) + (v.get("l") or 0) >= 10]
     if graded:
         graded.sort(key=lambda mv: -(mv[1].get("net_u") or 0))
-        row = lambda mv: {"market": mv[0], "wins": mv[1].get("w"), "losses": mv[1].get("l"),  # noqa: E731
-                          "net_units": round(float(mv[1].get("net_u") or 0), 2)}
+        row = lambda mv: f"{words.get(mv[0]) or mv[0]} {_said(_row(mv[1]))}"  # noqa: E731
         out["best_markets"] = [row(mv) for mv in graded[:3]]
         out["worst_markets"] = [row(mv) for mv in graded[-3:][::-1]]
     return out
@@ -2933,52 +3036,33 @@ def zeno_record(window: str = "", data_dir=None) -> dict:
 
 
 def our_record(sport: str = "", window: str = "", bets: bool = False, result: str = "", kind: str = "",
-               data_dir=None, split: str = "", market: str = "", side: str = "") -> dict:
-    """Our public record: the headline, a window of days, the markets, the settled bets themselves, and (with
-    ``split``) the settled picks cut one way (ledger.record_split)."""
+               data_dir=None, split: str = "", market: str = "", side: str = "", date: str = "", book: str = "") -> dict:
+    """Our public record: the headline, a window of days or one ``date``, the markets, the settled bets themselves
+    (`settled_list`), and (with ``split``) the settled picks cut one way (ledger.record_split)."""
     rec = _load_json(Path(data_dir or ROOT / "web" / "data") / "record.json")
     if not rec:
         return {"error": "our record file is not available"}
     s = sport if sport in LEAGUES or sport == "ufc" else ""
-    out = record_facts(rec, s)
-    if window in RECORD_WINDOWS:
-        src = ((rec.get("by_sport") or {}).get(s) or {}) if s else (rec.get("pooled") or rec)
-        curve = [p for p in src.get("curve") or [] if isinstance(p, dict)]
-        days = RECORD_WINDOWS[window]
-        today = _dt.date.today()
-        if days is None:
-            pts = curve
-        elif days == 1:
-            pts = [p for p in curve if str(p.get("date")) == (today - _dt.timedelta(days=1)).isoformat()]
-        elif days == 0:
-            pts = [p for p in curve if str(p.get("date")) == today.isoformat()]
-        else:
-            pts = [p for p in curve if str(p.get("date") or "") >= (today - _dt.timedelta(days=days)).isoformat()]
-        out[window] = ({"wins": sum(p.get("w") or 0 for p in pts), "losses": sum(p.get("l") or 0 for p in pts),
-                        "net_units": round(sum(float(p.get("day_u") or 0) for p in pts), 2),
-                        "days_with_bets": len(pts)} if pts else "no settled bets in that window")
-    if bets or result or kind:
-        try:
-            from engine import ledger as L
-            path = Path(LEDGER_DB or L.DEFAULT_DB)
-            if path.exists():
-                conn = L.connect(str(path))
-                try:
-                    since = None
-                    if window in RECORD_WINDOWS and RECORD_WINDOWS[window]:
-                        since = (_dt.date.today() - _dt.timedelta(days=RECORD_WINDOWS[window])).isoformat()
-                    page = L.settled_page(conn, s or None, kind if kind in ("props", "lines") else None,
-                                          result if result in ("won", "lost", "push") else None, since)
-                finally:
-                    conn.close()
-                out["settled_bets"] = [{k: r[k] for k in ("day", "sport", "player", "market", "side", "line", "odds",
-                                                          "status", "pnl_units", "closing_odds", "clv")
-                                        if r.get(k) is not None} for r in page["rows"][:12]]
-                out["settled_bets_matching"] = page["total"]
-        except Exception as exc:                              # noqa: BLE001
-            out["settled_bets_note"] = f"the bet list could not be read ({type(exc).__name__})"
+    day = str(date or "") if _is_day({"date": date}) else ""
+    facts = record_facts(rec, s)
+    # What was asked for stands first; the whole record follows it.
+    out = ({"league": s} if s else {})
+    if day or window in RECORD_WINDOWS:
+        out["by_book"] = {**({} if day else {"window": window}), **record_window(rec, s, window, day=day)}
     if split in RECORD_SPLITS:
         out["split"] = record_split_answer(s, split, market, side, window)
+    if bets or result or kind or book:
+        try:
+            out.update(settled_list(rec, s, book, _window_days(window, day), result, kind))
+        except Exception as exc:                              # noqa: BLE001
+            out["settled_bets_note"] = f"the bet list could not be read ({type(exc).__name__})"
+    listed = "settled_bets" in out or "settled_bets_note" in out
+    # A night, a week or a list of rows is the answer: of the rest, the lines it is read beside.
+    beside = ("since", "all_bets", "units_note", "last_30_days", f"{s}_bets", f"{s}_last_30_days")
+    whole = not listed and not day and window not in RECORD_WINDOWS
+    out.update(facts if whole else {k: facts[k] for k in beside if k in facts})
+    if not listed and (apart := _records_apart(rec, s)):
+        out["kept_apart_from_all_bets"] = apart
     return out
 
 
@@ -3005,9 +3089,7 @@ def record_split_answer(sport: str, split: str, market: str = "", side: str = ""
         path = Path(LEDGER_DB or L.DEFAULT_DB)
         if not path.exists():
             return {"error": "the journal is not available"}
-        since = None
-        if window in RECORD_WINDOWS and RECORD_WINDOWS[window]:
-            since = (_dt.date.today() - _dt.timedelta(days=RECORD_WINDOWS[window])).isoformat()
+        since = _window_days(window)[0] or None if window in RECORD_WINDOWS else None
         conn = L.connect(str(path))
         try:
             got = L.record_split(conn, split, sport or None, keys or None,
@@ -3034,7 +3116,214 @@ REPORT_KEPT_PARTS = ("who_we_think_wins", "short_version", "angles")
 TICKET_POOLS = (("twos", "two-leg parlay"), ("threes", "three-leg parlay"), ("scorers", "scorer pair"))
 #: The record's own kinds (engine/gameparlays.SOURCES: "three", "two", "scorers") and a game entry's lists, in words.
 PARLAY_KIND_WORDS = {"three": "three-leg parlay", "two": "two-leg parlay", **dict(TICKET_POOLS),
-                     "scorers3": "three-leg touchdown parlay"}
+                     "scorers3": "three-leg touchdown parlay",
+                     # …and the SGPX ones (js/record.js GP_KIND), which reached Ask under their keys until 30 December 2026.
+                     "sgpx2_props": "SGPX two-leg parlay", "sgpx_props": "SGPX three-leg parlay",
+                     "sgpx2_td": "SGPX two-leg {score} parlay", "sgpx_td": "SGPX three-leg {score} parlay",
+                     "sgpx_day2_props": "SGPX day two-leg parlay", "sgpx_day_props": "SGPX day three-leg parlay",
+                     "sgpx_day2_td": "SGPX day two-leg {score} parlay", "sgpx_day_td": "SGPX day three-leg {score} parlay"}
+
+
+def _kind_word(kind: str, league: str = "") -> str:
+    """A record's kind of parlay in the words the parlays' own answers use for that league (or for every league)."""
+    score = {"nfl": "touchdown", "cfb": "touchdown", "nhl": "goal-scorer"}.get(league, "touchdown or goal-scorer")
+    if kind == "scorers":
+        return f"two-leg {score} parlay"
+    return PARLAY_KIND_WORDS.get(kind, kind).format(score=score)
+
+
+def _parlays_by_kind(gpr: dict, sport: str = "") -> dict:
+    """A LEAGUE'S PARLAYS, OR EVERY LEAGUE'S TOGETHER, BY KIND, A LINE EACH (30 December 2026): how many landed, what our
+    chances said, the units and how many lost by one leg; of one league, its legs too and the tickets built since the
+    parlays were rebuilt (parlayledger.since_rules), graded or waiting: they answer "how are the new parlays doing". A
+    table a league and a kind was 9,000 characters, more than an answer holds, so with no league named it was cut away
+    whole, and the NBA's alone would have been by the season's end."""
+    out = {}
+    per = [k for sp, k in gpr.items() if isinstance(k, dict) and (not sport or sp == sport)]
+    kinds = dict.fromkeys(["two", "three", "scorers", "scorers3", "sgpx2_props", "sgpx_props", "sgpx2_td", "sgpx_td",
+                           "sgpx_day2_props", "sgpx_day_props", "sgpx_day2_td", "sgpx_day_td"]
+                          + [k for x in per for k in x])
+
+    def tally(rows: list, legs: bool) -> str:
+        n = sum(t["graded"] for t in rows)
+        said = sum(float(t.get("chance") or 0) * t["graded"] for t in rows) / n
+        right, of = (sum((t.get("legs") or {}).get(k) or 0 for t in rows) for k in ("won", "graded"))
+        lost_by_one = [t["one_away"] for t in rows if t.get("one_away") is not None]
+        won = sum(t.get("wins") or 0 for t in rows)
+        return (f"{won} of {n} landed ({round(100 * won / n)}%, our chances said {round(100 * said)}%), "
+                f"{sum(float(t.get('net_units') or 0) for t in rows):+.2f}u"
+                + (f", {sum(lost_by_one)} lost by one leg" if lost_by_one else "")
+                + (f", {right} of {of} legs right" if legs and of else ""))
+    for kind in kinds:
+        rows = [t for x in per if isinstance(t := x.get(kind), dict)]
+        done = [t for t in rows if t.get("graded")]
+        said = [tally(done, bool(sport))] if done else []
+        new = (rows[0].get("since_rules") or {}) if sport and rows else {}
+        # Said apart where it says something else: most kinds are nearly all from after the rebuild by now.
+        if new.get("open") or new.get("graded") and new["graded"] <= 0.9 * sum(t["graded"] for t in done):
+            said.append(f"since the rebuild on {new.get('from')}: " + ", ".join(x for x in (
+                tally([new], False) if new.get("graded") else "", f"{new['open']} still waiting on their games"
+                if new.get("open") else "") if x))
+        if said:
+            out[_kind_word(kind, sport)] = "; ".join(said)
+    return out
+
+
+def _records_apart(rec: dict, sport: str) -> dict:
+    """The records the page keeps beside the main one, never in it: the Pick of the Day (with its newest results), the
+    long shots and the Over / Under page. Ask had none of them ("what's your pick of the day record?")."""
+    def of(whole, by_sport):
+        t = (rec.get(by_sport) or {}).get(sport) if sport else rec.get(whole)
+        return t if isinstance(t, dict) and t.get("settled") else None
+    out: dict = {}
+    if t := of("potd", "potd_by_sport"):
+        newest = [r for r in rec.get("potd_recent") or [] if isinstance(r, dict) and (not sport or r.get("sport") == sport)]
+        out["pick_of_the_day"] = {**_wl(t), "newest": [
+            f"{r.get('day') or r.get('date')} {_lg(str(r.get('sport') or ''))}: {_priced(r)}: {r.get('status')}" for r in newest[:5]]}
+    shots = (((rec.get("longshots") or {}).get("by_sport") or {}).get(sport) if sport else None) or {}
+    if sport and shots.get("n"):
+        out["long_shots"] = {"settled": shots["n"], "wins": shots.get("w"), "losses": shots["n"] - (shots.get("w") or 0),
+                             "net_units": shots.get("net_u")}
+    elif not sport and (rec.get("longshots") or {}).get("settled"):
+        out["long_shots"] = _wl(rec["longshots"])
+    if t := of("overunder", "overunder_by_sport"):
+        out["over_under_page"] = _wl(t)
+    return out
+
+
+def _priced(b: dict) -> str:
+    """A bet and the price it was taken at: "Jahmyr Gibbs over 80.5 Rushing Yards (-112)"."""
+    odds = b.get("odds")
+    return _bet_words(b) + (f" ({int(odds):+d})" if isinstance(odds, (int, float)) else "")
+
+
+def _window_days(window: str, day: str = "", now=None) -> tuple:
+    """A window's first and last day in the East ("" from the start): "today" before 5 AM is the evening just played
+    (engine/slateday), and ``day`` is that one day."""
+    from . import slateday
+    from .streak import eastern_today
+    at = now or _dt.datetime.now(_dt.timezone.utc)
+    today, span = eastern_today(at), RECORD_WINDOWS.get(window)
+    back = lambda n: (_dt.date.fromisoformat(today) - _dt.timedelta(days=n)).isoformat()  # noqa: E731
+    if day or window in ("today", "yesterday"):
+        one = day or (back(1) if window == "yesterday" else eastern_today(at - _dt.timedelta(hours=slateday.ROLL_HOUR)))
+        return one, one
+    return ("" if span is None else back(span)), today
+
+
+def record_window(rec: dict, sport: str, window: str, now=None, day: str = "") -> dict:
+    """A WINDOW OF DAYS, BOOK BY BOOK (30 December 2026): the three the Record page tells its last day by (js/record.js
+    recLastDayHTML) and its calendar switches between, each with its own units, never added together. Asked "how did you
+    do yesterday", Ask gave the Edge and Most Likely journals pooled, 122-67 and +0.17u for 29 December, a number no page
+    shows, and nothing of the 179 report picks and 312 parlays."""
+    first, last = _window_days(window, day, now)
+    cal = lambda k: ((rec.get(k) or {}).get(sport or "all") or {}).get("days") or []  # noqa: E731
+    src = ((rec.get("by_sport") or {}).get(sport) or {}) if sport else rec
+    edge = (src.get("staked") or {}).get("curve") or (src.get("curve") if sport == "ufc" else []) or []
+    cut = lambda days: [p for p in days if _is_day(p) and first <= p["date"] <= last]  # noqa: E731
+    tally = lambda rows: {"wins": sum(r.get("w") or 0 for r in rows), "losses": sum(r.get("l") or 0 for r in rows),  # noqa: E731
+                          "net_units": sum(float(r.get("u", r.get("day_u")) or 0) for r in rows)}
+    books: dict = {}
+    reports = cut(cal("report_calendar"))
+    parts = [d["parts"] for d in reports if isinstance(d.get("parts"), dict)]
+    rows: dict = {}
+    for key, name in (("picks", "picks"), ("parlays", "game_parlays"), ("sgpx", "sgpx_parlays")):
+        got = [p[key] for p in parts if isinstance(p.get(key), dict) and p[key].get("n")]
+        if key == "picks":                                    # a day from before the parlays has no parts: all picks
+            got += [d for d in reports if not isinstance(d.get("parts"), dict) and d.get("n")]
+        if got:
+            rows[name] = (_said if key == "picks" else _landed)(tally(got))
+    # The two kinds of parlay together, as the page's own strip tells a night (js/record.js recNightWords, nightrange).
+    nights = [d["night"] for d in reports if isinstance(d.get("night"), dict) and d["night"].get("n")]
+    if nights and "game_parlays" in rows and "sgpx_parlays" in rows:
+        landed, of = (sum(nt[k] for nt in nights) for k in ("w", "n"))
+        rows["every_parlay_together"] = f"{landed} of {of} landed ({_rate(landed, of - landed)})" + (
+            f"; our chances said about {round(sum(nt['said'] for nt in nights))}" if all(nt.get("said") for nt in nights) else "") + (
+            f", and a normal night lands {nights[0]['lo']} to {nights[0]['hi']}" if len(nights) == 1
+            and nights[0].get("lo") is not None else "")
+    waiting = sum((d.get("night") or {}).get("open") or 0 for d in reports)
+    if waiting:
+        rows["parlays_still_waiting_on_a_result"] = waiting
+    if rows:
+        books["game_reports"] = rows
+    likely, bets = cut(cal("likely_calendar")), cut(edge)
+    if likely:
+        books["most_likely"] = _said(tally(likely))
+    if bets:
+        books["edge_bets"] = _said(tally(bets))
+    days = sorted({p["date"] for p in reports + likely + bets})
+    when = {"date": first} if first == last else {"from": first or (days[0] if days else ""), "to": days[-1] if days else last}
+    if not books:
+        epoch = str(rec.get("record_epoch") or "")
+        return {**when, "note": f"before our record, which starts {epoch}" if last < epoch else "nothing of ours has settled in it"}
+    return {**when, **books, "how_to_read": "separate lists, never added together: report picks and Most Likely picks count a "
+            "tenth of a unit each, a parlay one unit at our take price (not a book's quote), edge bets their own stakes"}
+
+
+#: How many settled rows a list is cut from, newest first: a busy night holds about 200 of a kind.
+LIST_READ = 800
+#: …and how many are shown.
+LIST_SHOWN = 20
+
+
+def _settled_line(r: dict) -> str:
+    """"2026-12-29 NBA: Derrick White over 3.5 Assists (-120): won, +0.08u"."""
+    u, close = r.get("pnl_units"), r.get("closing_odds")
+    return (f"{r.get('day') or r.get('date')} {_lg(str(r.get('sport') or ''))}: {_priced(r)}: {r.get('status')}"
+            + (f", {float(u):+.2f}u" if u is not None else "")
+            + (f", closed at {int(close):+d}" if isinstance(close, (int, float)) else ""))
+
+
+def _parlay_line(t: dict) -> str:
+    """A graded parlay in a line: what it was, its game, how it ended at what price and chance, its legs, and what missed."""
+    missed = [f"{_bet_words(x)}" + (f" ({_n(x['actual'])})" if x.get("actual") is not None else "")
+              for x in t["legs"] if x.get("status") == "lost"]
+    return (f"{_lg(t['sport'])} {_kind_word(t['kind'], t['sport'])}, {re.sub('^SGPX (day )?', '', str(t.get('game') or ''))}: "
+            f"{'landed' if t['status'] == 'won' else 'lost'} at {_decimal_to_american(t['price_dec']):+d}, our chance "
+            f"{int(100 * float(t.get('chance') or 0) + .5)} in 100: {'; '.join(_bet_words(x) for x in t['legs'])}"
+            + (f". Missed: {'; '.join(missed)}" if missed else ""))
+
+
+def settled_list(rec: dict, sport: str, book: str, days: tuple, result: str, kind: str) -> dict:
+    """THE ROWS BEHIND A NUMBER (30 December 2026): "which parlays hit last night?", "what did your report picks lose
+    yesterday?". Ask could list the edge and Most Likely bets alone, the way the page's own list does (no ``book``).
+    The parlays are one day's: the day asked about, or the newest one graded in the window; those that landed longest price
+    first, those that lost nearest miss first."""
+    from engine import ledger as L
+    path = Path(LEDGER_DB or L.DEFAULT_DB)
+    if not path.exists():
+        return {}
+    first, last = days
+    result = result if result in ("won", "lost", "push") else ""
+    conn = L.connect(str(path))
+    try:
+        if book == "parlays":
+            from engine import parlayledger as PL
+            nights = [d["date"] for d in ((rec.get("report_calendar") or {}).get(sport or "all") or {}).get("days") or []
+                      if _is_day(d) and first <= d["date"] <= last and (d.get("night") or {}).get("n")]
+            day = first if first == last else max(nights, default=last)
+            got = [t for t in PL.tickets_on(conn, day, sport or None) if result in ("", t["status"]) and t.get("price_dec")]
+            lost_by = lambda t: sum(x.get("status") == "lost" for x in t["legs"])  # noqa: E731
+            got.sort(key=lambda t: (t["status"] != "won", lost_by(t), -t["price_dec"]))
+            return {"settled_bets_are": f"the game reports' parlays and the SGPX of {day}, at the price we say to take",
+                    "settled_bets": [_parlay_line(t) for t in got[:LIST_SHOWN]], "settled_bets_matching": len(got)}
+        if book in RECORD_BOOKS:
+            books = {"report_picks": L.REPORT_BOOK, "most_likely": L.LIKELY_HALF, "edge": L.edge_books_for(sport)}[book]
+            read = L.recent_settled(conn, limit=LIST_READ, category=books, sport=sport or None, since=first or None)
+            got = [r for r in read if first <= str(r.get("day") or r.get("date")) <= last
+                   and result in ("", r["status"])
+                   and (kind not in ("props", "lines") or (r["market"] in L.GAME_MARKETS) == (kind == "lines"))]
+            name = {"report_picks": "the game reports' picks", "most_likely": "the Most Likely picks", "edge": "the edge bets"}[book]
+            return {"settled_bets_are": f"{name}, newest first", "settled_bets": [_settled_line(r) for r in got[:LIST_SHOWN]],
+                    **({"settled_bets_matching": len(got)} if len(read) < LIST_READ or first == last else {})}
+        page = L.settled_page(conn, sport or None, kind if kind in ("props", "lines") else None, result or None, first or None)
+        # One day is that day alone: the page's list runs from a day on.
+        rows = [r for r in page["rows"] if first != last or str(r.get("day") or r.get("date")) == first]
+        return {"settled_bets_are": "the edge bets and the Most Likely picks, newest first",
+                "settled_bets": [_settled_line(r) for r in rows[:LIST_SHOWN]],
+                "settled_bets_matching": page["total"] if len(rows) == len(page["rows"]) else len(rows)}
+    finally:
+        conn.close()
 
 
 def _pool_word(pool: str, t: dict, league: str = "") -> str:
@@ -3061,12 +3350,26 @@ def _leagues_for(sport: str, prefer: str) -> list[str]:
     return list(dict.fromkeys(([prefer] if prefer in LEAGUES else []) + list(LEAGUES)))
 
 
+#: Bets that are a yes or a no, not a number (js/record.js sideWord).
+YES_NO_MARKETS = ("double_double", "triple_double", "first_td", "first_basket")
+
+
 def _bet_words(b: dict) -> str:
-    """A pick or a leg as the Record says it: "Christian McCaffrey over 89.5 Rushing Yards"."""
-    from engine import markets
-    m = str(b.get("market") or "")
-    line = b.get("line")
-    return " ".join(x for x in (str(b.get("player") or b.get("team") or ""), str(b.get("side") or "").lower(),
+    """A pick or a leg in words: "Christian McCaffrey over 89.5 Rushing Yards", and a scorer, a side and a yes or no as they
+    are said: "Shane Pinto to score a goal", "GB to win", "CAM -31.5" (they read "Shane Pinto over 0.5 Anytime Goal" and
+    "CAM over -31.5 Spread" until 30 December 2026)."""
+    from engine import gameparlays, markets
+    m, who, line = str(b.get("market") or ""), str(b.get("player") or b.get("team") or ""), b.get("line")
+    no = str(b.get("side") or "").lower() in ("under", "no")
+    if m in gameparlays._SCORE_WORDS:
+        return f"{who} {gameparlays.score_words(m, b.get('side'), line)}"
+    if m == "moneyline":
+        return f"{who} {'not ' if no else ''}to win"
+    if m == "spread" and isinstance(line, (int, float)):
+        return f"{who} {line:+g}"
+    if m in YES_NO_MARKETS and line in (None, 0.5):
+        return f"{who} {'no ' if no else ''}{markets.label(m)}"
+    return " ".join(x for x in (who, str(b.get("side") or "").lower(),
                                 "" if line is None else str(_n(line)), markets.label(m) if m else "") if x)
 
 
@@ -4514,7 +4817,8 @@ def run_tool(name: str, args, boards: dict, prefer: str = "", data_dir=None) -> 
             return futures(sport, arg("team"), a.get("limit"), data_dir, prefer)
         if name == "our_record":
             return our_record(sport, arg("window"), bool(a.get("bets")), arg("result"), arg("kind"), data_dir,
-                              split=arg("split"), market=arg("market"), side=arg("side"))
+                              split=arg("split"), market=arg("market"), side=arg("side"), date=arg("date"),
+                              book=arg("book"))
         if name == "zeno_record":
             return zeno_record(arg("window"), data_dir)
         if name == "odds_calc":
@@ -5497,7 +5801,9 @@ def ask(board: dict, question: str, history=None, pick: str = "", client=None,
         # general sports talk are left alone (`numcheck.about_our_record`).
         from . import numcheck
         text, _dropped = numcheck.scrub(
-            text, {"facts": req.get("facts"), "lookups": req.get("tool_outputs") or []},
+            text, {"facts": req.get("facts"), "lookups": req.get("tool_outputs") or [],
+                   # What the guide says of our picks (their dearest price, what a membership costs) is the site's own word.
+                   "guide": SITE_GUIDE},
             only=numcheck.about_our_record)
         if _dropped:
             numcheck.log_drops("ask", board_name or req.get("league") or "", _dropped)

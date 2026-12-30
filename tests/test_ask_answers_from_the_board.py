@@ -87,9 +87,12 @@ def _data_dir():
                    "curve": [{"date": ago(50), "w": 5, "l": 0, "day_u": 4.5},
                              {"date": ago(10), "w": 3, "l": 1, "day_u": 1.7},
                              {"date": ago(2), "w": 1, "l": 2, "day_u": -1.1}]},
-        "by_sport": {"nfl": {"pooled": {"overall": {"settled": 40, "wins": 22, "losses": 18, "roi": 0.01}}}},
-        "likely": {"settled": 90, "wins": 60, "losses": 30, "roi": -0.02,
-                   "bands": [{"lo": 0.6, "hi": 0.75, "n": 50, "actual": 0.64}, {"lo": 0.75, "hi": 1.01, "n": 0}]},
+        # A league named has its own markets and its own Most Likely record (every league's stood there until 30 December 2026).
+        "by_sport": {"nfl": {"pooled": {"overall": {"settled": 40, "wins": 22, "losses": 18, "roi": 0.01, "by_market": {
+            "rush_yds": {"w": 9, "l": 4, "net_u": 3.3}, "rec": {"w": 5, "l": 9, "net_u": -4.0}}}}}},
+        "likely": {"settled": 900, "wins": 600, "losses": 300},
+        "likely_by_sport": {"nfl": {"settled": 90, "wins": 60, "losses": 30, "roi": -0.02,
+                                    "bands": [{"lo": 0.6, "hi": 0.75, "n": 50, "actual": 0.64}, {"lo": 0.75, "hi": 1.01, "n": 0}]}},
     }))
     (d / "injuries.json").write_text(json.dumps({"sports": {"nfl": [
         {"player": "Travis Kelce", "team": "KC", "status": "Questionable", "injury": "ankle"},
@@ -201,13 +204,15 @@ def test_a_game_is_its_lines_weather_stadium_and_rest():
 def test_our_record_is_the_record_page_s_numbers():
     rec = AB.record_facts(json.loads((_data_dir() / "record.json").read_text()), "nfl")
     assert rec["all_bets"] == {"settled": 120, "wins": 68, "losses": 50, "pushes": 2, "roi": 0.0412,
-                               "net_units": 4.94}
-    assert rec["last_30_days"] == {"wins": 4, "losses": 3, "net_units": 0.6}, "the curve's own last 30 days"
+                               "net_units": 4.94, "hit_rate": "57.6%"}
+    assert rec["last_30_days"] == {"wins": 4, "losses": 3, "net_units": 0.6, "hit_rate": "57.1%"}, "the curve's own last 30 days"
     assert rec["nfl_bets"]["settled"] == 40
     assert rec["most_likely_board"]["wins"] == 60
-    assert rec["most_likely_calibration"] == [{"model_said": "60-75%", "hit": 0.64, "bets": 50}]
-    assert [m["market"] for m in rec["best_markets"]] == ["hits", "rec"], "10+ decisions only"
-    assert rec["worst_markets"][0]["market"] == "rec"
+    assert rec["most_likely_calibration"] == {"we said 60-75%": "64.0% of 50 hit"}
+    assert rec["best_markets"] == ["rush_yds 9-4 (69.2%), +3.30u", "rec 5-9 (35.7%), -4.00u"], "the NFL's own"
+    every = AB.record_facts(json.loads((_data_dir() / "record.json").read_text()))
+    assert [m.split()[0] for m in every["best_markets"]] == ["hits", "rec"], "10+ decisions only"
+    assert every["worst_markets"][0].startswith("rec 9-12") and every["most_likely_board"]["wins"] == 600
     assert AB.record_facts({}) == {}
 
 

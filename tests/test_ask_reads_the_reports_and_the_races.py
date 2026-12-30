@@ -213,8 +213,9 @@ def test_the_record_brings_the_report_book_and_the_game_parlays():
                                                      "legs": {"graded": 27, "won": 18}}}}}
     out = AB.record_facts(rec)
     assert out["game_report_picks"]["wins"] == 8
-    assert out["game_report_parlays"]["nfl"]["three-leg parlay"]["lost_by_one_leg"] == 4
-    assert out["game_report_parlays"]["nfl"]["three-leg parlay"]["legs_hit"] == "18 of 27"
+    # A line a kind since 30 December 2026; the legs with a league named.
+    assert out["game_report_parlays"] == {"three-leg parlay": "2 of 9 landed (22%, our chances said 24%), -1.50u, 4 lost by one leg"}
+    assert AB.record_facts(rec, "nfl")["game_report_parlays"]["three-leg parlay"].endswith("4 lost by one leg, 18 of 27 legs right")
     assert AB.record_facts(rec, "nfl")["game_report_picks"]["wins"] == 3
     assert "game_report_parlays" not in AB.record_facts(rec, "nba")
     # By where the report showed the pick (PICKSRC1): the book's own split by label, the old label last.
@@ -223,8 +224,8 @@ def test_the_record_brings_the_report_book_and_the_game_parlays():
         "Our picks": {"w": 5, "l": 1, "net_u": 0.3}, "Matchup read": {"w": 1, "l": 2, "net_u": -0.1},
         "Fade": {"w": 0, "l": 0, "net_u": 0}, "Report pick": {"w": 2, "l": 1, "net_u": 0.05}}}})
     kinds = split["game_report_picks_by_where_the_report_showed_them"]
-    assert kinds["Our picks"] == {"wins": 5, "losses": 1, "net_units": 0.3} and kinds["Matchup read"]["losses"] == 2
-    assert "Fade" not in kinds and kinds["earlier picks, every kind together"]["wins"] == 2
+    assert kinds["Our picks"] == "5-1 (83.3%), +0.30u" and kinds["Matchup read"].startswith("1-2 ")
+    assert "Fade" not in kinds and kinds["earlier picks, every kind together"].startswith("2-1 ")
     # One set a game, said once beside the counts.
     assert out["game_report_parlays_note"].startswith("one set a game: the tickets each report carried when")
     # THE RECORD'S OWN KINDS ARE "three", "two", "scorers" (engine/gameparlays.SOURCES): Ask named a real
@@ -237,13 +238,11 @@ def test_the_record_brings_the_report_book_and_the_game_parlays():
                                   "roi": 0.7, "open": 2}},
         "two": {"graded": 0, "wins": 0, "since_rules": {"from": "2026-11-19", "graded": 0, "wins": 0, "open": 4}},
         "scorers": {"graded": 0, "wins": 0, "since_rules": None}}}}
-    got = AB.record_facts(real, "nba")["game_report_parlays"]["nba"]
-    assert set(got) == {"three-leg parlay", "two-leg parlay"}, got
-    assert got["three-leg parlay"]["wins"] == 3 and got["three-leg parlay"]["since_the_rebuild"] == {
-        "from": "2026-11-19", "wins": 3, "graded": 6, "net_units": 4.2, "our_average_chance": 0.33,
-        "still_waiting_on_their_games": 2}, got["three-leg parlay"]
-    assert got["two-leg parlay"] == {"since_the_rebuild": {"from": "2026-11-19", "wins": 0, "graded": 0,
-                                                             "still_waiting_on_their_games": 4}}, got["two-leg parlay"]
+    got = AB.record_facts(real, "nba")["game_report_parlays"]
+    assert got == {
+        "three-leg parlay": "3 of 18 landed (17%, our chances said 32%), -8.40u, 9 lost by one leg, 36 of 54 legs right; since the "
+                            "rebuild on 2026-11-19: 3 of 6 landed (50%, our chances said 33%), +4.20u, 2 still waiting on their games",
+        "two-leg parlay": "since the rebuild on 2026-11-19: 4 still waiting on their games"}, got
 
 
 def test_the_playoff_race_is_read_as_its_page_draws_it():

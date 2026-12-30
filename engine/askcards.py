@@ -236,17 +236,28 @@ def prices_card(out: dict) -> dict | None:
     return card
 
 
+#: What the Record page's main record counts, and what a parlay's units are, in the page's words.
+RECORD_COUNTS = "Picks, game reports, parlays and SGPX. Parlay units are at our take price, not a book’s."
+
+
 def record_card(out: dict) -> dict | None:
-    """our_record's headline and its last thirty days."""
+    """our_record's headline and its last thirty days: the league's where one was asked about (every league's stood under
+    an answer about the NBA until 30 December 2026), and what the number counts where it counts more than single picks."""
     if not isinstance(out, dict) or out.get("error"):
         return None
-    head = out.get("all_bets") or {}
+    lg = _s(out.get("league"))
+    own = bool(lg) and bool((out.get(f"{lg}_bets") or {}).get("settled"))
+    head = out.get(f"{lg}_bets" if own else "all_bets") or {}
     if not head.get("settled"):
         return None
     card = {"kind": "record", "wins": head.get("wins"), "losses": head.get("losses"), "pushes": head.get("pushes"),
             "roi": head.get("roi"), "units": head.get("net_units"), "settled": head.get("settled"),
             "since": out.get("since")}
-    last = out.get("last_30_days")
+    if own:
+        card["league"] = {"cfb": "College football", "cbb": "College basketball"}.get(lg, lg.upper())
+    if head.get("made_of"):
+        card["counts"] = RECORD_COUNTS
+    last = out.get(f"{lg}_last_30_days" if own else "last_30_days")
     if isinstance(last, dict):
         card["last_30"] = {k: last.get(k) for k in ("wins", "losses", "net_units")}
     return card

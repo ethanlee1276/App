@@ -287,8 +287,9 @@ def test_the_page_leads_with_the_picks_we_stake():
 
 
 def test_ask_and_the_widget_read_the_staked_record():
-    ask = open(os.path.join(ROOT, "engine", "askbot.py"), encoding="utf-8").read()
-    assert 'head = staked.get("overall") or pooled.get("overall") or record.get("overall") or {}' in ask
+    from engine import askbot
+    both = {"staked": {"overall": {"settled": 9, "wins": 5, "losses": 4}}, "pooled": {"overall": {"settled": 90, "wins": 50, "losses": 40}}}
+    assert askbot.record_facts(both)["all_bets"]["settled"] == 9 and askbot.record_facts({"pooled": both["pooled"]})["all_bets"]["settled"] == 90
     widget = open(os.path.join(ROOT, "engine", "widgetfeed.py"), encoding="utf-8").read()
     assert 'ov = (rec.get("staked") or {}).get("overall") or rec.get("overall") or {}' in widget
 

@@ -137,7 +137,9 @@ BOARDS = {"nfl": NFL, "mlb": MLB}
                "curve": [{"date": AGO(40), "w": 5, "l": 0, "day_u": 4.5}, {"date": AGO(3), "w": 1, "l": 2, "day_u": -1.1},
                          {"date": AGO(1), "w": 3, "l": 1, "day_u": 1.8}]},
     "by_sport": {"nfl": {"pooled": {"overall": {"settled": 20, "wins": 12, "losses": 8}},
-                         "curve": [{"date": AGO(1), "w": 2, "l": 0, "day_u": 1.9}]}}}))
+                         "staked": {"curve": [{"date": AGO(1), "w": 2, "l": 0, "day_u": 1.9}]}}},
+    "staked": {"curve": [{"date": AGO(3), "w": 1, "l": 2, "day_u": -1.1}, {"date": AGO(1), "w": 3, "l": 1, "day_u": 1.8}]},
+    "likely_calendar": {"all": {"days": [{"date": AGO(1), "w": 9, "l": 4, "n": 13, "day_u": 0.3}]}}}))
 (PAID / "futures_nfl.json").write_text(json.dumps({"season": 2026, "prior_weight": 0.62, "teams": [
     {"team": "BUF", "wins": 2, "losses": 0, "proj_wins": 12.14, "proj_wins_lo": 9.0, "proj_wins_hi": 14.0,
      "p_playoffs": 0.884, "p_division": 0.7, "p_conference": 0.31, "p_title": 0.171},
@@ -306,14 +308,16 @@ def test_futures_title_and_playoff_chances():
 
 def test_our_record_by_window_and_the_bets_themselves():
     r = _run("our_record", window="yesterday")
-    assert r["yesterday"] == {"wins": 3, "losses": 1, "net_units": 1.8, "days_with_bets": 1}
-    assert _run("our_record", window="last_7_days")["last_7_days"]["net_units"] == 0.7
-    assert _run("our_record", sport="nfl", window="yesterday")["yesterday"]["wins"] == 2
-    assert _run("our_record", window="today")["today"] == "no settled bets in that window"
+    # Book by book since 30 December 2026 (tests/test_ask_tells_the_record_by_its_books.py), never one number of two.
+    assert r["by_book"]["edge_bets"] == "3-1 (75.0%), +1.80u" and r["by_book"]["date"] == AGO(1)
+    assert r["by_book"]["most_likely"] == "9-4 (69.2%), +0.30u"
+    assert _run("our_record", window="last_7_days")["by_book"]["edge_bets"].endswith("+0.70u")
+    assert _run("our_record", sport="nfl", window="yesterday")["by_book"]["edge_bets"].startswith("2-0 ")
+    assert _run("our_record", date=AGO(2))["by_book"]["note"] == "nothing of ours has settled in it"
     bets = _run("our_record", bets=True, window="last_7_days")
-    assert bets["settled_bets_matching"] == 2 and {b["status"] for b in bets["settled_bets"]} == {"won", "lost"}
+    assert bets["settled_bets_matching"] == 2 and {" won," in b for b in bets["settled_bets"]} == {True, False}
     lost = _run("our_record", result="lost")
-    assert [b["player"] for b in lost["settled_bets"]] == ["Sam LaPorta"]
+    assert len(lost["settled_bets"]) == 1 and "NFL: Sam LaPorta" in lost["settled_bets"][0]
 
 
 def test_odds_arithmetic_is_done_not_guessed():

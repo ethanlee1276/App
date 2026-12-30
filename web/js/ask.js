@@ -226,16 +226,18 @@ const ASK_CARD = {
     </div>`;
   },
   record(c) {
+    const n = (x) => Number(x || 0).toLocaleString("en-US");
+    const up = (x) => `${Number(x || 0) >= 0 ? "+" : ""}${
+      Number(x || 0).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}u`;
     const roi = c.roi == null ? null : Number(c.roi) * 100;
     const l30 = c.last_30 || null;
     return `<div class="ask-card ask-record">
-      <div class="ask-card-h"><b>Our record</b><span>${c.since ? `since ${escapeHtml(String(c.since))}` : "every graded pick"}</span></div>
-      <div class="ask-rec"><span><b>${c.wins ?? 0}–${c.losses ?? 0}${c.pushes ? `–${c.pushes}` : ""}</b><small>won–lost</small></span>
-        ${roi == null ? "" : `<span><b class="${roi >= 0 ? "pos" : "neg"}">${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%</b><small>ROI</small></span>`}
-        ${c.units == null ? "" : `<span><b class="${c.units >= 0 ? "pos" : "neg"}">${c.units >= 0 ? "+" : ""}${
-          Number(c.units).toFixed(1)}u</b><small>units</small></span>`}</div>
-      ${l30 ? `<div class="ask-card-f">Last 30 days: ${l30.wins ?? 0}–${l30.losses ?? 0}, ${
-        Number(l30.net_units || 0) >= 0 ? "+" : ""}${Number(l30.net_units || 0).toFixed(1)}u</div>` : ""}
+      <div class="ask-card-h"><b>${c.league ? `Our ${escapeHtml(String(c.league))} record` : "Our record"}</b><span>${c.since ? `since ${escapeHtml(String(c.since))}` : "every graded pick"}</span></div>
+      <div class="ask-rec"><span><b>${n(c.wins)}–${n(c.losses)}${c.pushes ? `–${n(c.pushes)}` : ""}</b><small>won–lost</small></span>
+        ${c.units == null ? "" : `<span><b class="${c.units >= 0 ? "pos" : "neg"}">${up(c.units)}</b><small>units</small></span>`}
+        ${roi == null ? "" : `<span><b class="${roi >= 0 ? "pos" : "neg"}">${roi >= 0 ? "+" : ""}${roi.toFixed(1)}%</b><small>ROI</small></span>`}</div>
+      ${l30 ? `<div class="ask-card-f">Last 30 days: ${n(l30.wins)}–${n(l30.losses)}, ${up(l30.net_units)}</div>` : ""}
+      ${c.counts ? `<div class="ask-card-f">${escapeHtml(String(c.counts))}</div>` : ""}
     </div>`;
   },
   startsit(c) {

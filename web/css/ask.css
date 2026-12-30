@@ -55,10 +55,11 @@
 .ask-pr small { padding: 1px 6px; border-radius: 999px; background: var(--good); color: var(--brand-ink);
   font-size: var(--fs-xs); font-weight: 800; }
 .ask-pr.best b, .ask-pr.best em { color: var(--good); }
-.ask-rec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.ask-rec span { display: flex; flex-direction: column; gap: 1px; padding: 8px; border-radius: var(--radius-sm);
+/* Each number on one line: "7,332–8,636" broke in two on a phone once the record counted every parlay. */
+.ask-rec { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-rec span { flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; padding: 8px; border-radius: var(--radius-sm);
   background: var(--fill-subtle); }
-.ask-rec b { font-family: var(--font-mono); font-size: var(--fs-lg); line-height: var(--lh-tight); color: var(--text); }
+.ask-rec b { font-family: var(--font-mono); font-size: var(--fs-md); line-height: var(--lh-tight); color: var(--text); white-space: nowrap; }
 .ask-rec b.pos { color: var(--good); }
 .ask-rec b.neg { color: var(--bad); }
 .ask-rec small { font-size: var(--fs-xs); color: var(--text-mute); }
