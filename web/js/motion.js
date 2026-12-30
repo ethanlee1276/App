@@ -346,9 +346,11 @@ function hearPage(view) {
   whArrive(view);
   const title = whTitle(view, lead);
   if (document.title !== title) document.title = title;
-  // What the keys stood on was drawn again: the same thing in its new drawing.
+  // What the keys stood on was drawn again: the same thing in its new drawing. Not a box to type in on a phone, where
+  // the keyboard would come back up over the answer just asked for.
   const was = _whLast, now = document.activeElement;
-  if (was && was.key === _whAt && !was.el.isConnected && (!now || now === document.body)) whPut([whAgain(view, was)]);
+  if (was && was.key === _whAt && !was.el.isConnected && (!now || now === document.body)
+    && !(was.el.matches("input, textarea, select") && !matchMedia("(pointer: fine)").matches)) whPut([whAgain(view, was)]);
 }
 //: What a form with a password answers under its button ("That email already has an account") is said as well as shown.
 //: The account page's own note is the time of the last sync: that one stays quiet.

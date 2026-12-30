@@ -121,6 +121,26 @@ def test_in_a_browser_the_keys_go_with_the_page():
                   document.querySelector('.shell').prepend(i); i.focus(); location.hash = '#potd'; }""")
                 page.wait_for_timeout(2200)
                 got["typing"] = page.evaluate(at)
+                # A box drawn again takes the keys back on a computer. On a phone that raised the keyboard over the answer
+                # just asked for (30 December 2026: Ask, and the sign-up's search for a player).
+                for name, kw in (("computer", {}), ("phone", {"is_mobile": True, "has_touch": True})):
+                    page = browser.new_context(viewport={"width": 390, "height": 780}, **kw).new_page()
+                    page.add_init_script("try { localStorage.setItem('qb-seen-intro', '1'); localStorage.setItem("
+                                         "'qb_intro_v1', '1'); localStorage.setItem('qb.tour', 'done'); } catch (e) {}")
+                    page.route(lambda u: not u.startswith(f"http://127.0.0.1:{port}/"), lambda r: r.abort())
+                    page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                    page.goto(f"http://127.0.0.1:{port}/index.html?sport=nfl#bestparlays", wait_until="load")
+                    page.wait_for_function("() => typeof markPageTitles === 'function'", timeout=20000)
+                    page.wait_for_timeout(900)
+                    seen = []
+                    for thing in ('<textarea class="zz"></textarea>', '<button class="zz">one</button>'):
+                        page.evaluate("""(h) => { const v = document.getElementById('view-bestparlays'), d = document.createElement('div');
+                          (document.getElementById('live') || d).remove(); d.id = 'live'; d.innerHTML = h; v.append(d); d.firstChild.focus(); }""", thing)
+                        page.keyboard.press("Shift")
+                        page.evaluate("() => { const d = document.getElementById('live'); d.innerHTML = d.innerHTML; }")
+                        page.wait_for_timeout(500)
+                        seen.append(page.evaluate("() => document.activeElement.tagName"))
+                    got[name] = seen
             finally:
                 browser.close()
     finally:
@@ -140,6 +160,7 @@ def test_in_a_browser_the_keys_go_with_the_page():
     assert words.startswith("First found: ") and "Rams" in words and role == "status" and wide <= 1, ("the search is silent", got["search"])
     assert got["hit"]["on"] == "page" and got["hit"]["id"] != "player-search", ("Enter in the search goes nowhere", got["hit"])
     assert got["typing"]["id"] == "typing" and got["typing"]["view"] == "view-potd", ("taken from somebody typing", got["typing"])
+    assert got["computer"] == ["TEXTAREA", "BUTTON"] and got["phone"] == ["BODY", "BUTTON"], (got["computer"], got["phone"])
     assert not errors, errors
 
 
