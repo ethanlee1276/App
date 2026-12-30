@@ -57,6 +57,30 @@ def test_the_nba_cup_final_is_in_nobodys_record():
     assert sorted(nbacup.FINALS) == list(range(2023, nbacup.SEASON + 1)), "a new season's Cup needs its final here"
 
 
+def test_a_college_team_has_one_record_on_the_race_page():
+    """The twelve had Georgia 12-1 and the SEC's table under it 11-1: the title game was in one and not the other."""
+    from engine import cfprace
+    T = __import__("test_the_playoff_race")
+    games, ratings, ranks = T._league()
+    for g in games:
+        if not g["completed"]:
+            g.update(completed=True, state="final", home_score=28, away_score=21)
+    day = cfprace.ccg_start(2026).isoformat()
+    title = {"home": "SE0", "away": "SE1", "home_conference": "SEC", "away_conference": "SEC", "date": day, "season": 2026,
+             "season_type": 2, "conference_game": False, "neutral_site": True, "completed": True, "state": "final",
+             "home_score": 20, "away_score": 24}
+    before = cfprace.build(games, ratings, 2.71, 16.5, "2026-12-10", ranks=ranks, sims=100, seed=7)
+    after = cfprace.build(games + [title], ratings, 2.71, 16.5, "2026-12-10", ranks=ranks, sims=100, seed=7)
+    row = lambda out, t: next(x for x in out["standings"]["SEC"] if x["team"] == t)                    # noqa: E731
+    (w, l), (w1, l1) = ([int(x) for x in row(before, t)["all"].split("-")] for t in ("SE0", "SE1"))
+    assert row(after, "SE0")["all"] == f"{w}-{l + 1}" and row(after, "SE1")["all"] == f"{w1 + 1}-{l1}", (before, after)
+    assert row(after, "SE0")["conf"] == row(before, "SE0")["conf"], "a title game is in no conference record"
+    won, lost = cfprace._records(games + [title], 2026)                 # what The twelve prints
+    printed = [x for x in after["today"]["seeds"] + after["teams"]] + [
+        {"team": x["team"], "record": x["all"]} for c in after["standings"].values() for x in c]
+    assert len(printed) > 30 and all(x["record"] == f"{won[x['team']]}-{lost[x['team']]}" for x in printed)
+
+
 def _pair(ours, league, made=("2026-12-30T01:47:49", "2026-12-30T02:58:17")):
     race = {"season": 2026, "generated_at": made[0],
             "standings": {"East": [{"team": t, "record": r} for t, r in ours.items()]}}
