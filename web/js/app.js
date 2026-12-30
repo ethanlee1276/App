@@ -4222,7 +4222,8 @@ function potdPhase(pick, d = state.data, sport = state.sport) {
   const fast = fastReads(sport).reverse().flatMap((r) => r[1] || []);
   const games = [...fast, ...((d && d.games) || [])].filter(mine);
   const on = games.find((g) => ["live", "final"].includes(((g.live || {}).state)));
-  if (on) return { state: on.live.state, row: null, game: on };
+  // Saved for later (spoiledG): where it stands, and no score.
+  if (on) return { state: on.live.state, row: null, game: spoiledG(sport, on) ? { home: on.home, away: on.away } : on };
   const own = gameStartMs({ kickoff: pick.kickoff, date: pick.game_date || pick.date });
   const start = Number.isFinite(own) ? own : (games[0] ? gameStartMs(games[0]) : null);
   return Number.isFinite(start) && Date.now() >= start

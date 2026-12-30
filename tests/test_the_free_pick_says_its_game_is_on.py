@@ -48,7 +48,9 @@ let _pbpStrip = {{ at: 0, league: "", games: [] }}, _liveAll = {{ at: 0, all: []
 const escapeHtml = (s) => String(s == null ? "" : s), escapeAttr = escapeHtml, teamNameIn = (s, a) => ({{ CHI: "Bulls", ATL: "Hawks" }})[a] || a;
 const liveTrackerRows = (r) => r, tzTime = () => "7:00 PM", betItHTML = () => "[BET IT]";
 const POTD_GAME_MS = 4 * 3600 * 1000;
-{_fn(APP, "zonedInstant")}{_fn(APP, "gameStartMs")}{_fn(APP, "fastReads")}{_fn(APP, "potdPhase")}{_fn(APP, "potdStarted")}{_fn(APP, "potdClockWords")}{_fn(APP, "liveSaid")}{_fn(APP, "potdInPlayHTML")}
+let localStorage = {{ getItem: () => null }};
+const SPOIL_KEY = "qb_spoil_v1";
+{_fn(APP, "zonedInstant")}{_fn(APP, "gameStartMs")}{_fn(APP, "fastReads")}{_fn(APP, "spoiledG")}{_fn(APP, "potdPhase")}{_fn(APP, "potdStarted")}{_fn(APP, "potdClockWords")}{_fn(APP, "liveSaid")}{_fn(APP, "potdInPlayHTML")}
 let score = {json.dumps(_game(31, 25))}, reads = 0;
 const fetchFastLiveAll = async () => {{ reads++; _deckFast = {{ at: Date.now() + reads, games: [{{ sport: "nba", g: score }}] }}; }};
 // Enough of a page to draw on: its html, how often it was drawn whole, and the parts these pages look for.
@@ -84,6 +86,22 @@ def test_overtime_and_the_shootout_go_by_name():
     for per, clock, want in (("P3", "0:59", "P3"), ("P4", "4:50", "OT"), ("P5", "0:00", "SO"), ("P5", "11:02", "2OT"), ("Q2", "3:00", "Q2")):
         got = say(per, clock)
         assert f"Bulls 4–4 Hawks · {want}</p>" in got, (per, clock, got)
+
+
+def test_a_game_saved_for_later_gives_its_score_away_on_neither_the_line_nor_the_strip():
+    kept = json.dumps({"nba_401910211": {"exp": 4102444800000, "l": "nba", "a": "CHI", "h": "ATL"}})
+    for state, word in (("live", "Game in progress"), ("final", "Final")):
+        g = dict(_game(111, 112, "Q4", state), event_id="401910211")
+        got = _node(BASE + f"""const teamName = (a) => a; {_fn(APP, "potdLiveStrip")}{_fn(APP, "potdDoneStrip")}
+          _deckFast = {{ at: 5, games: [{{ sport: "nba", g: {json.dumps(g)} }}] }};
+          const say = () => [potdInPlayHTML({json.dumps(PICK)}, null, "nba"), potdDoneStrip(potdPhase({json.dumps(PICK)}, null, "nba"))], open = say();
+          localStorage = {{ getItem: (k) => (k === SPOIL_KEY ? {json.dumps(kept)} : null) }};
+          console.log(JSON.stringify([open, say()]));""")
+        for said in got[0]:
+            assert "111–112" in said, ("a game nobody saved lost its score", state, said)
+        for said in got[1]:
+            assert said and "111" not in said and "112" not in said and "Q4" not in said, (state, said)
+        assert f"<b>{word}</b>" in got[1][0], ("its state still moves", state, got[1][0])
 
 
 def test_the_page_asks_for_the_scores_and_then_moves_only_the_line():
