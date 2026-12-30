@@ -354,17 +354,21 @@
     return false;
   };
   const noSign = () => document.querySelectorAll(".hol-sign").forEach((n) => n.remove());
-  function sign(html, stay) {                          // it swings down, stays a few seconds, and goes; a tap sends it off
+  /* It swings down, stays a few seconds, and goes; a tap or Escape sends it off. The strip is on the page a moment before
+     its words are: a screen reader says what comes into a status it knows, and is silent about one born with its words. */
+  function sign(html, stay) {
     noSign();
-    const n = el("hol-sign", `<button type="button" class="hol-board">${html}</button>`);
+    const n = el("hol-sign"), key = (e) => { if (e.key === "Escape") go(); };
+    const go = () => { document.removeEventListener("keydown", key); if (!n.isConnected || n.classList.contains("off")) return; n.classList.add("off"); setTimeout(() => n.remove(), 420); };
     n.setAttribute("role", "status");
+    n.addEventListener("click", go); document.addEventListener("keydown", key);
     document.body.appendChild(n);
-    const go = () => { if (!n.isConnected || n.classList.contains("off")) return; n.classList.add("off"); setTimeout(() => n.remove(), 420); };
-    n.firstChild.addEventListener("click", go);
+    setTimeout(() => { n.innerHTML = `<button type="button" class="hol-board">${html}</button>`; }, 90);
     if (stay) setTimeout(go, stay);
     return go;
   }
-  const calm = () => (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || !!(navigator.connection && navigator.connection.saveData);
+  // Nothing falls for a reader who asked for less movement, for the system's own high-contrast colours, or for less data.
+  const calm = () => (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)").matches) || !!(navigator.connection && navigator.connection.saveData);
   function takeOff() {
     if (!worn) return;
     if (worn.sky) worn.sky.stop();

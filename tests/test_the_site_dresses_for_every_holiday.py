@@ -390,7 +390,7 @@ def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
         page.context.close()
         # A phone set to less movement: the string, the hat and the sign, and nothing falls.
         page = visit("2027-12-20T12:00:00", reduced_motion="reduce")
-        _until(page, "!!document.querySelector('.hol-sign')")
+        _until(page, SIGN)
         assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
         assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie').length") == 3
         assert "5 days to Christmas" in page.evaluate("document.querySelector('.hol-sign').innerText")
@@ -556,6 +556,30 @@ def test_the_year_is_counted_on_the_second_and_the_sky_wakes_for_its_last_minute
 
     _in_browser(night)
 
+
+
+def test_the_sign_is_told_to_a_screen_reader_escape_sends_it_off_and_high_contrast_can_read_it():
+    """The status was born with its words, which most screen readers pass over; no key sent it off; and in a system's high
+    contrast colours, which take every gradient away, its words lay bare on the page's own under falling confetti."""
+    watch = ("window.__told = []; new MutationObserver(() => { const n = document.querySelector('.hol-sign'); if (!n) return;"
+             " const s = (n.getAttribute('role') || '') + ':' + (n.innerText ? 'words' : ''); if (__told[__told.length - 1] !== s) __told.push(s); })"
+             ".observe(document, { childList: true, subtree: true })")
+
+    def day(visit):
+        page = visit("2026-12-30T12:00:00", extra=watch)
+        _until(page, SIGN)
+        assert page.evaluate("__told") == ["status:", "status:words"], page.evaluate("__told")
+        assert page.evaluate("document.querySelectorAll('.hol-sign, [aria-hidden=true].hol-string, [aria-hidden=true].hol-lie, [aria-hidden=true].hol-crown').length") == 4
+        page.keyboard.press("Escape")
+        _until(page, "!document.querySelector('.hol-sign')", 1500)
+        page.context.close()
+        page = visit("2026-12-30T12:00:00", forced_colors="active")
+        _until(page, SIGN)
+        bare = page.evaluate("getComputedStyle(document.querySelector('.hol-board')).backgroundColor")
+        assert "rgba" not in bare, f"the sign has no ground of its own: {bare}"
+        assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
+
+    _in_browser(day)
 
 if __name__ == "__main__":
     n = 0
