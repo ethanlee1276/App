@@ -374,6 +374,6 @@ function pdPageHTML(top, rec, walled) {
         and its card lands here when it does.</div>`;
   const when = pdWhen(top.generated_at);
   const lock = walled ? memberLockHTML("Everything else on the boards is for members",
-    "Most Likely, the Edge picks, every prop and game line we price, Best Bets, the Pick of the Day tracked live with its chance to cash, and Ask Qellys open with a plan.") : "";
+    "The game reports’ picks and parlays, Most Likely, the Edge picks, every prop and game line we price, the Pick of the Day tracked live with its chance to cash, and Ask Qellys open with a plan.") : "";
   return lede + pdAlertHTML() + cards + when + lock;
 }

@@ -266,6 +266,16 @@ def test_a_reader_without_a_plan_sees_the_free_card_and_the_lock():
     assert "Aspinall" not in html and "Jon Jones" not in html
 
 
+def test_the_lock_names_the_pages_a_plan_opens():
+    """It offered "Best Bets", a page's old name (it is Edge Picks now), beside the Edge picks themselves, and left out
+    what the site runs on: the game reports' picks and parlays (30 December 2026)."""
+    lock = _render(gate.redact(_top(), "day_top_pick.json"), REC, True).split("member-lock", 1)[1]
+    assert "The game reports’ picks and parlays, Most Likely, the Edge picks" in lock, lock
+    assert "Best Bets" not in lock, lock
+    menu = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert "Best Bets" not in menu, "no page wears that name, so no lock may sell it"
+
+
 def test_a_day_with_no_card_yet_says_so():
     html = _render({"date": TODAY, "leagues": {}, "pick": None}, {}, True)
     assert "No league has named today’s pick yet" in html
