@@ -54,6 +54,12 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-30, 15:45 UTC · The main chat · the arena behind a page's title is sharp, and of the sport you are on
+
+- The picture behind the title of the Record, Live and the picks pages is drawn at the size of a phone's screen; it was a small one stretched.
+- On the Record and on Live it is the sport chosen in the page's own row: CFB shows a football stadium, whatever the bar at the top is on.
+- For the owner to run: nothing new.
+
 ### 2026-12-30, 14:05 UTC · The main chat · the holiday lights move with the page, and "2026, honestly" is on
 
 - The string of lights scrolls with the page and fades away as it goes, on every page; pulled down, it comes down with the bar.
