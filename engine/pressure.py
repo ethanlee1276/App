@@ -58,9 +58,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import divisions
 from .ingest import ESPN_KEY_PREFIX
 from .playoffs import is_postseason
+from .standings import club
 
 #: The margin, inclusive, that makes a game "one-score" for the sport.
 ONE_SCORE = {"nfl": 8, "cfb": 8, "nba": 5, "wnba": 5, "mlb": 1, "cbb": 5}
@@ -164,7 +164,7 @@ def board_closes(sport: str) -> dict:
         rows = []
     finally:
         conn.close()
-    return {(str(d)[:10], divisions.canonical(sport, str(a)), divisions.canonical(sport, str(h))): (sp, hm, am)
+    return {(str(d)[:10], club(sport, str(a)), club(sport, str(h))): (sp, hm, am)
             for d, a, h, sp, hm, am in rows}
 
 
@@ -188,7 +188,7 @@ def count(rows, sport: str, season: int, id_to_abbr: dict | None = None,
         raw = str(name or "")
         if raw.startswith(ESPN_KEY_PREFIX):
             raw = mapping.get(raw[len(ESPN_KEY_PREFIX):], raw)
-        return divisions.canonical(sport, raw)
+        return club(sport, raw)
 
     for r in rows:
         period, home, away, hs, as_, spread, extra = r[:7]

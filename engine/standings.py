@@ -41,6 +41,7 @@ import json
 from dataclasses import dataclass, field, asdict
 
 from . import divisions
+from .cfbteams import site_code
 from .seasons import season_of
 
 # Points/runs per game are worth showing; the label differs by sport and
@@ -136,6 +137,12 @@ def _in_its_season(r) -> bool:
     return _dt.date(season, 7, 1) <= d <= _dt.date(season + 1, 2, 28)
 
 
+def club(sport: str, team) -> str:
+    """The one code a table keeps a team under: the league's own, and in college football the site's."""
+    t = divisions.canonical(sport, team)
+    return site_code(t) if sport == "cfb" else t
+
+
 def _get(r, key):
     try:
         return r[key]
@@ -154,7 +161,7 @@ def once(sport: str, rows, name=None) -> list:
     if sport not in COPIES:
         return rows
     rows = [r for r in rows if _in_its_season(r)]
-    canon = name or (lambda t: divisions.canonical(sport, t))
+    canon = name or (lambda t: club(sport, t))
 
     def gid(r):
         try:
@@ -285,8 +292,8 @@ def season_games(conn, sport: str, season: int) -> list[dict]:
         hs, as_ = float(r["home_score"]), float(r["away_score"])
         if hs == as_ and sport not in TIES_EXIST:
             continue
-        out.append({"home": divisions.canonical(sport, r["home"]),
-                    "away": divisions.canonical(sport, r["away"]),
+        out.append({"home": club(sport, r["home"]),
+                    "away": club(sport, r["away"]),
                     "home_score": hs, "away_score": as_, "past_regulation": past})
     return out
 
@@ -333,7 +340,7 @@ def compute(conn, sport: str, season: int | None = None,
     table: dict[str, Record] = {}
 
     def _rec(name: str) -> Record:
-        key = divisions.canonical(sport, name)
+        key = club(sport, name)
         if key not in table:
             conf, div = divisions.group_of(sport, key)
             if conferences:
@@ -431,7 +438,7 @@ def from_feed(sport: str, rows: list[dict], season: int,
     """
     table: dict[str, Record] = {}
     for r in rows:
-        key = divisions.canonical(sport, r.get("team") or "")
+        key = club(sport, r.get("team") or "")
         if not key:
             continue
         conf, div = divisions.group_of(sport, key)
@@ -486,11 +493,44 @@ def with_own_points(table: dict, ours: dict) -> dict:
             t.update({k: o[k] if same else None for k in OWN})
             if not same:
                 t.update(streak=0, streak_label="—", last10=[], last10_label="—")
-        group["teams"].sort(key=lambda t: (-t["pct"], -(t["diff"] or 0), -t["wins"], t["team"]))
-        for i, t in enumerate(group["teams"], 1):
-            t["rank"] = i
+        _ranked(group["teams"])
     table["order_note"] = f"{table.get('order_note') or ''}; points, streaks and last ten off the finals we hold"
     return table
+
+
+#: The conferences on file make a map of the FBS from this many schools (136 in ten of them, 30 December 2026); a bowl
+#: night's slate alone names six. An independent is known by half a season: a small school visits once, three times at most.
+FBS_KNOWN, HALF_SEASON = 100, 6
+INDEPENDENTS = "Independents"
+
+
+def fbs_only(table: dict, confs: dict) -> dict:
+    """COLLEGE FOOTBALL'S TABLE IS THE FBS, IN ITS CONFERENCES (30 December 2026). The league's table has answered with
+    no teams all season, so this is our own count of every game on file, and it listed 240 schools under one heading:
+    104 of them visitors from the level below with a game or two, ranked among the rest ("fewest points allowed":
+    Montana St first, on one game). ``confs`` is `standings_build.cfb_conferences`; under FBS_KNOWN schools of it the
+    table stands as it came."""
+    from .cfprace import G6, INDEPENDENTS as NO_CONFERENCE, P4
+    own = {club("cfb", t): INDEPENDENTS if c == NO_CONFERENCE else c for t, c in (confs or {}).items()
+           if c in P4 + G6 + (NO_CONFERENCE,)}
+    if len(own) < FBS_KNOWN:
+        return table
+    groups: dict = {}
+    for t in team_rows(table):
+        conf = own.get(t["team"]) or (INDEPENDENTS if t["games"] >= HALF_SEASON else "")
+        if conf:
+            groups.setdefault(conf, []).append({**t, "conference": conf})
+    table["groups"] = [{"conference": c, "division": "", "label": c, "teams": _ranked(ts)}
+                       for c, ts in sorted(groups.items())]
+    return table
+
+
+def _ranked(teams: list) -> list:
+    """A group's rows in the table's order (`_sort_key`), each with its place."""
+    teams.sort(key=lambda t: (-t["pct"], -(t["diff"] or 0), -t["wins"], t["team"]))
+    for i, t in enumerate(teams, 1):
+        t["rank"] = i
+    return teams
 
 
 def zero_table(sport: str, season: int) -> dict:

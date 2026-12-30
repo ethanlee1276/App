@@ -47,13 +47,17 @@ def test_the_same_side_and_score_on_one_day_is_one_game():
 def test_a_different_score_a_week_apart_or_the_other_side_is_not():
     week = [_row("2026-10-03", "WMU", "BUF", 20, 17), _row("2026-10-10", "WMU", "TOL", 20, 17)]
     assert len(standings.once("cfb", week)) == 2, "a week apart: two games"
-    score = [_row("2026-10-03", "WMU", "BUF", 20, 17), _row("2026-10-03", "WMU", "BUFF", 21, 17)]
+    score = [_row("2026-10-03", "WMU", "ODU", 20, 17), _row("2026-10-03", "WMU", "OLDD", 21, 17)]
     assert len(standings.once("cfb", score)) == 2, "the copies disagree: neither is dropped on a guess"
-    sides = [_row("2026-10-03", "WMU", "BUF", 20, 17), _row("2026-10-03", "BUFF", "WMU", 17, 20)]
+    sides = [_row("2026-10-03", "WMU", "ODU", 20, 17), _row("2026-10-03", "OLDD", "WMU", 17, 20)]
     assert len(standings.once("cfb", sides)) == 2, "the other side is another reading, not this rule's"
+    # Two codes known to be one school (cfbteams.OTHER_CODES, 30 December 2026) are no guess: the pair played once.
+    known = [dict(r, home=r["home"].replace("ODU", "BUF").replace("OLDD", "BUFF"),
+                  away=r["away"].replace("OLDD", "BUFF")) for r in score[:1] + score[1:] + sides[1:]]
+    assert len(standings.once("cfb", known)) == 1, known
     nfl = [dict(r, sport="nfl") for r in week[:1] * 2]
     assert len(standings.once("nfl", nfl)) == 2, "only the leagues that file copies"
-    unscored = [{"period": "2026-10-03", "home": "BUF", "away": "WMU"}, {"period": "2026-10-03", "home": "BUFF", "away": "WMU"}]
+    unscored = [{"period": "2026-10-03", "home": "ODU", "away": "WMU"}, {"period": "2026-10-03", "home": "OLDD", "away": "WMU"}]
     assert len(standings.once("cfb", unscored)) == 2, "a row with no score is left as it is"
 
 

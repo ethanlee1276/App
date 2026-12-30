@@ -493,6 +493,8 @@ def build(games: list, ratings: dict, hfa: float, sd: float, today: str,
         "today": bracket_today(fbs, conf_of, whole, cw0, cl0, net, ranks, name),
         "teams": rows,
         "standings": standings(fbs, conf_of, w0, l0, cw0, cl0, ranks, name, whole),
+        # In no conference table: the Standings page keeps them in its own (standings_build.cfb_conferences).
+        "independents": [t for t in fbs if confs[t] == INDEPENDENTS],
         # Each conference's champion, once its title game is final: a fact.
         "champions": {c: fbs[i] for c, i in sorted(crowned.items())},
         "games_left": len(rem),
@@ -892,13 +894,16 @@ def publish(ratings: dict, fit, day: _dt.date, teams: dict | None = None,
     if not (_dt.date(season, 9, 1) <= day <= _dt.date(season + 1, *PLAYOFF_END)):
         return "playoff race: out of season, not built"
     games = load_season(season, day) + load_postseason(season, day)
+    # Each school under the code its name and logo are kept by, the poll's too.
+    from .cfbteams import site_code
+    games = [{**g, "home": site_code(g.get("home")), "away": site_code(g.get("away"))} for g in games]
     if not games:
         return "playoff race: no games read off the scoreboard, not built"
     poll = None
     ranks = None
     try:
         poll = cfbdata.parse_rankings(cfbdata.fetch_rankings())
-        ranks = poll.pop("ranks", None) or None
+        ranks = {site_code(t): n for t, n in (poll.pop("ranks", None) or {}).items()} or None
     except Exception:                                         # noqa: BLE001
         poll = None
     if not ranks:
