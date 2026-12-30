@@ -5965,7 +5965,7 @@ async function renderBestBets() {
       label: `${b.headline} · ${b.matchup} ${american(b.odds)}`,
       game: whenLabel(b.date, b.kickoff),
       metric: `${signedPct(b.ev_per_unit)} EV`, stake: b.stake_units, grade: b.grade,
-      why: anchor || "sharp-anchor price gap — backtested +13.5% against real closes" });
+      why: anchor || "it pays more than the sharpest book’s own price says it should" });
   }
   for (const b of sig.modelBets) {
     picks.push({ tag: "GAME", color: "var(--brand)", quality: b.quality || b.confidence * 10 || 0,

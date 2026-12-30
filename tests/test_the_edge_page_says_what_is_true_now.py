@@ -9,7 +9,8 @@
   its weights are its own.
 
 The bars and the weights are read from the engine here, so a change there that forgets the page fails.
-CONTROL: the page before fails all four; so do a note that always says none, one that counts touchdowns, a record taken
+A fifth, the same day: a sharp pick that came without its reason was called "backtested +13.5%", a baseball replay's.
+CONTROL: the page before fails all five; so do a note that always says none, one that counts touchdowns, a record taken
 from another league, and either bar typed wrong."""
 import json
 import re
@@ -87,6 +88,18 @@ def test_baseballs_census_names_baseballs_bar():
     from engine.mlb.quality import MLB_QUALITY_FLOOR
     assert f'quality_under_70: "quality grade under {MLB_QUALITY_FLOOR:g}"' in APP
     assert "quality_under_70" not in (ROOT / "engine" / "pipeline.py").read_text(encoding="utf-8"), "football counts its own way"
+
+
+def test_a_sharp_pick_without_its_reason_quotes_no_replay():
+    """"backtested +13.5% against real closes" was one replay of baseball's 2025 lines (engine/lineledger.py), said of a
+    pick in any league."""
+    loop = _cut("  for (const b of sig.sharpBets) {", "\n  }\n")
+    got = _node("""const picks = [], american = String, signedPct = String, betMark = () => "", whenLabel = () => "";
+const sig = { sharpBets: [{ headline: "A", matchup: "B" }, { headline: "C", matchup: "D", reasons: ["x", "Sharp anchor: -120 there"] }] };
+""" + loop + """
+process.stdout.write(JSON.stringify(picks.map((p) => p.why)));""")
+    assert got[1] == "Sharp anchor: -120 there", "the pick's own numbers when it carries them"
+    assert "sharpest book" in got[0] and not re.search(r"[\d%]", got[0]), got[0]
 
 
 if __name__ == "__main__":
