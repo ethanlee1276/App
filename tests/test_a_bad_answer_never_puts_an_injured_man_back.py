@@ -103,6 +103,23 @@ def test_any_other_feed_keeps_its_copy_too():
             assert json.loads(w.path.read_text()) == had, what
 
 
+def test_baseball_and_the_fights_keep_theirs():
+    """Two readers of their own, with the same rule since 30 December 2026: null, {}, a list or the server's own error
+    with a 200 was kept over the last good copy, and read as a night without a game."""
+    from engine.mlb.sources import mlbstats
+    from engine.sources import espnmma
+    had = {"dates": [{"games": [1]}]}
+    for module in (mlbstats, espnmma):
+        for what, body in {**BAD, "a 503": None, "baseball's own error": b'{"messageNumber": 1, "message": "oops"}'}.items():
+            with _Web(body, "own.json", had) as w:
+                kept, module.CACHE_DIR = module.CACHE_DIR, F.CACHE_DIR
+                try:
+                    assert module._get_json("https://feed.test/x", "own.json", ttl=60) == had, (module.__name__, what)
+                    assert json.loads(w.path.read_text()) == had and len(w.asked) == 1, (module.__name__, what)
+                finally:
+                    module.CACHE_DIR = kept
+
+
 def test_an_answer_that_may_be_right_is_taken():
     """A day without a game, a list that empties at a feed that is not ESPN's, a page of its own shape."""
     fine = (("https://site.api.espn.com/apis/x/scoreboard?dates=1", {"events": [], "leagues": []}, None),

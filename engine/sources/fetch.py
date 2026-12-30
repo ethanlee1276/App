@@ -467,7 +467,7 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
 
 #: The keys of the error ESPN answers with in place of a page ({"code": 404, "message": ...}).
 _ERROR_KEYS = frozenset({"code", "message", "detail", "details", "error", "errors", "status", "statusCode",
-                         "description", "type", "timestamp", "path", "debug", "trace"})
+                         "description", "type", "timestamp", "path", "debug", "trace", "messageNumber", "traceId"})
 
 
 def not_the_feed(data, old, espn: bool = True) -> bool:

@@ -35,7 +35,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from .fetch import CACHE_DIR, DataUnavailable, keep_copy
+from .fetch import CACHE_DIR, DataUnavailable, keep_copy, not_the_feed
 
 SEARCH = "https://site.web.api.espn.com/apis/search/v2?query={q}&limit=10"
 V3_STATS = ("https://site.web.api.espn.com/apis/common/v3/sports/mma/"
@@ -70,6 +70,12 @@ def _get_json(url: str, cache_name: str, ttl: int = _TTL) -> dict:
             text = resp.read().decode("utf-8", errors="replace")
         _last_fetch = time.time()
         data = json.loads(text)
+        try:
+            old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        except ValueError:
+            old = None
+        if not_the_feed(data, old, espn=False):      # null, {}, a list, an error's own body: never over the good copy
+            raise ValueError("the answer is not the table that was asked for")
         keep_copy(path, text)
         return data
     except Exception as exc:  # noqa: BLE001 — offline → stale cache or raise

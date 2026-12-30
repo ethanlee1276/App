@@ -26,7 +26,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ...sources.fetch import CACHE_DIR, USER_AGENT, DataUnavailable, _status_of
+from ...sources.fetch import CACHE_DIR, USER_AGENT, DataUnavailable, _status_of, not_the_feed
 from ..models import MLBGame, MLBWeather, Pitcher
 
 STATS_BASE = "https://statsapi.mlb.com/api/v1"
@@ -366,6 +366,9 @@ def _get_json(url: str, cache_name: str, ttl: int = 900, timeout: int = 30) -> d
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = resp.read().decode("utf-8")
         data = json.loads(body)              # parse BEFORE caching
+        # null, {}, a list, or the server's own error with a 200: never over the last good copy (30 December 2026)
+        if path.exists() and not_the_feed(data, _read_cached_json(path), espn=False):
+            raise ValueError("the answer is not the table that was asked for")
         _write_cache(path, body)             # never cache an unparseable body
         return data
     except Exception as exc:
