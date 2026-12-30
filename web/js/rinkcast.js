@@ -57,6 +57,9 @@
   const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const words = (code) => String(code || "").replace(/-/g, " ");
   const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+  // A penalty as it is called: the league's "delaying-game-puck-over-glass" read "Delaying game puck over glass" on two nights of December 2026.
+  const foul = (code) => cap(words(code).replace(/^delaying game ?(.*)/, (_, why) =>
+    `delay of game${why ? ` (${why.replace("over glass", "over the glass").replace("face off", "faceoff")})` : ""}`)) || "Penalty";
 
   /* What the reader chose on the arena, kept across the page's redraws, and
      the game it was chosen on (`game`: another game starts its run again). */
@@ -415,7 +418,7 @@
       case "faceoff": return { title: "Faceoff", sub: [`Won by ${who || esc(e.team)}`, who2 ? `over ${who2}` : ""].filter(Boolean).join(" ") };
       case "takeaway": return { title: "Takeaway", sub: who };
       case "giveaway": return { title: "Giveaway", sub: who };
-      case "penalty": return { title: "Penalty", sub: [cap(words(e.penalty)) || "Penalty", e.minutes ? `${e.minutes} min` : "", who, who2 ? `drawn by ${who2}` : ""].filter(Boolean).join(" · ") };
+      case "penalty": return { title: "Penalty", sub: [foul(e.penalty), e.minutes ? `${e.minutes} min` : "", who, who2 ? `drawn by ${who2}` : ""].filter(Boolean).join(" · ") };
       case "stoppage": return { title: STOP[e.reason] || cap(words(e.reason)) || "Stoppage", sub: "" };
       case "delayed": return { title: "Delayed penalty", sub: e.team ? `on ${esc(e.team)}` : "" };
       case "start": return { title: `Start of the ${periodWord(e.period)}`, sub: "" };
@@ -450,7 +453,7 @@
       case "faceoff": return [A, " wins the faceoff", ...(B ? [" over ", B] : [])];
       case "takeaway": return [A, " takes the puck away"];
       case "giveaway": return [A, " gives the puck away"];
-      case "penalty": return [`${cap(words(e.penalty)) || "Penalty"}${e.minutes ? `, ${e.minutes} min` : ""}`,
+      case "penalty": return [`${foul(e.penalty)}${e.minutes ? `, ${e.minutes} min` : ""}`,
                               ...(A ? [" on ", A] : []), ...(B ? [", drawn by ", B] : [])];
       default: return null;
     }
