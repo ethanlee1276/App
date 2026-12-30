@@ -3048,7 +3048,7 @@ function pbpModelWinProbHTML(d) {
       <span class="pbp-wp-tm">${escapeHtml(String(t || ""))}</span>
       <span class="pbp-wp-bar"><i style="transform:scaleX(${
         Math.max(0, Math.min(1, Number(p))).toFixed(3)})"></i></span>
-      <b>${Math.round(Number(p) * 100)}%</b></div>`).join("")}
+      <b>${p >= .995 ? "&gt;99" : p < .005 ? "&lt;1" : Math.round(Number(p) * 100)}%</b></div>`).join("")}
     ${wp.possession_blind ? `<p class="mini pbp-wp-blind">${escapeHtml(wp.caveat)}</p>` : ""}
     <p class="mini" style="opacity:.6">Ours, from the score and the clock — not a
       price, and nothing is staked on it.</p>
@@ -3532,7 +3532,7 @@ function pbpBigHTML() {
       side(d.home, scoreShown(lv) ? lv.home_score : null)}</div>
     <p class="pbp-big-clock">${escapeHtml([lv.period, lv.clock].filter(Boolean).join(" · ") || (lv.state === "final" ? "Final" : ""))}</p>
     ${said ? `<p class="pbp-big-last">${escapeHtml(said.slice(0, 160))}</p>` : ""}
-    ${wp != null ? `<p class="pbp-big-wp">${escapeHtml(wp >= 50 ? d.home || "" : d.away || "")} ${Math.round(wp >= 50 ? wp : 100 - wp)}% to win</p>` : ""}
+    ${wp != null && lv.state !== "final" ? `<p class="pbp-big-wp">${escapeHtml(wp >= 50 ? d.home || "" : d.away || "")} ${Math.abs(wp - 50) >= 49.5 ? "&gt;99" : Math.round(wp >= 50 ? wp : 100 - wp)}% to win</p>` : ""}
     ${legs.length ? `<ul class="pbp-big-legs">${legs.map(pbpLegLine).join("")}</ul>` : ""}
     ${tvDelay() ? `<p class="pbp-big-note">${tvDelay()}s behind, with your TV</p>` : ""}</div>`;
 }
@@ -3674,8 +3674,8 @@ function awayCardHTML(d, league, was) {
   const top = since.map((r, i) => [r, i]).sort((a, b) => (Number(b[0].rating) || 0) - (Number(a[0].rating) || 0))
     .slice(0, 3).sort((a, b) => a[1] - b[1]).map(([r]) => r);
   const mins = Math.round((Date.now() - was.t) / 60000);
-  const wpNow = awayWp(rows), side = (wp) => (wp >= 50 ? d.home : d.away), pct = (wp) => Math.round(wp >= 50 ? wp : 100 - wp);
-  const swing = typeof was.wp === "number" && typeof wpNow === "number" && Math.abs(wpNow - was.wp) >= 5
+  const wpNow = awayWp(rows), side = (wp) => (wp >= 50 ? d.home : d.away), pct = (wp) => (Math.abs(wp - 50) >= 49.5 ? "&gt;99" : Math.round(wp >= 50 ? wp : 100 - wp));
+  const swing = lv.state !== "final" && typeof was.wp === "number" && typeof wpNow === "number" && Math.abs(wpNow - was.wp) >= 5
     ? `<span>Win chance: ${escapeHtml(side(was.wp))} ${pct(was.wp)}% → ${escapeHtml(side(wpNow))} ${pct(wpNow)}%</span>` : "";
   const score = was.a != null && was.h != null
     ? `<span>${escapeHtml(d.away_abbr || d.away)} ${Number(was.a)}–${Number(was.h)} ${escapeHtml(d.home_abbr || d.home)} → <b>${Number(lv.away_score)}–${Number(lv.home_score)}</b></span>` : "";
@@ -4065,12 +4065,16 @@ function pbpWinChartHTML(d, league, boardGame) {
   const y = (wp) => (H - (Math.max(0, Math.min(100, wp)) / 100) * H).toFixed(1);
   const last = rows[n - 1].wp;
   const lead = last >= 50 ? d.home : d.away;
+  // Never "100% now": 41 seconds from the end of a game that was still on, the card said it (29 December 2026).
+  // Past 99.5 it is ">99%", as a bet's own row has it; after the end the card says who won.
+  const lv = d.live || {}, gap = Number(lv.home_score) - Number(lv.away_score), pct = (p) => (p >= 99.5 ? ">99" : p < 0.5 ? "<1" : Math.round(p));
+  const says = lv.state !== "final" ? `${lead || ""} ${pct(last >= 50 ? last : 100 - last)}% now` : gap ? `${(gap > 0 ? d.home : d.away) || ""} won` : "";
   const swings = rows.map((r, i) => [r, i]).filter(([r]) => Math.abs(Number(r.wpa) || 0) >= 15).slice(-8);
   const mkt = typeof pbpMarketHome === "function" ? pbpMarketHome(boardGame) : null;
   return `<div class="card pbp-wpcard"${ours ? " data-wp-ours" : ""}>
-    <div class="pbp-rail-head">Win chance <span class="mini">${escapeHtml(lead || "")} ${Math.round(last >= 50 ? last : 100 - last)}% now</span></div>
+    <div class="pbp-rail-head">Win chance <span class="mini">${escapeHtml(says)}</span></div>
     <svg class="pbp-wp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
-      aria-label="${escapeAttr(`${d.home || "Home"} win chance across the game, ${Math.round(last)}% now`)}"${timed
+      aria-label="${escapeAttr(`${d.home || "Home"} win chance across the game, ${lv.state === "final" ? says || "final" : `${pct(last)}% now`}`)}"${timed
         ? ` data-ats="${ats.join(",")}" data-wps="${rows.map((r) => Math.round(r.wp)).join(",")}"
       data-home="${escapeAttr(d.home || "")}" data-away="${escapeAttr(d.away || "")}"` : ""}>
       <line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" class="pbp-wp-mid"/>
