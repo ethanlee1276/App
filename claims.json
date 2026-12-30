@@ -236,6 +236,7 @@
     "tests/test_the_live_tabs_rows_read_in_words.py",
     "tests/test_the_live_tabs_words_fit_every_sport.py",
     "tests/test_the_long_shots_record_names_what_it_holds.py",
+    "tests/test_the_menus_game_lines_never_lands_on_nothing.py",
     "tests/test_the_mlb_board_looks_ahead_and_the_postseason_starts_when_the_league_says.py",
     "tests/test_the_name_never_runs_under_a_button.py",
     "tests/test_the_nba_live_page.py",
