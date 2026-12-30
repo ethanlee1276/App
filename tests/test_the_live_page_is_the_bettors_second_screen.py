@@ -19,7 +19,9 @@ guarantees,' link to the public track record", and "URL: /live/{sport}/
     page; anything else is not a route; Caddy hands the path to the app;
   * the page draws both cards in both layouts, the market's start line on
     the win chart, and the footer; the reader's bets in the game count as a
-    "sweat".
+    "sweat";
+  * a card stays up with what it said last while it asks again, and never
+    with another game's.
 
 Run directly: `python3 tests/test_the_live_page_is_the_bettors_second_screen.py`
 """
@@ -152,6 +154,32 @@ def test_the_page_draws_both_cards_the_market_and_the_footer():
     assert 'track("sweat", league);' in js
     assert "not our pick" in js[js.index("function pbpPaceHTML()"):js.index("async function pbpPaceFill(")]
     assert "function pbpActionFill(" in app_js()
+
+
+def test_a_card_stays_up_while_it_asks_again():
+    """30 December 2026, Chicago at Atlanta played back on a phone: past 30 seconds Prop pace waited for the server's
+    answer with its place empty. Twice in 35 seconds its 680 pixels went, the tabs and the plays under it jumped up by
+    851, and 0.4 seconds later it all came back."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        print("      (skipped: no node)")
+        return
+    js = READ("web", "js", "detail.js")
+    cut = lambda name: js[js.index(f"async function {name}("):js.index("\n}\n", js.index(f"async function {name}(")) + 3]  # noqa: E731
+    page = ("const PBP_ACT = {room: 'nba_1', at: 1, list: [1]}, PBP_PACE = {key: 'nba_1', at: 1, doc: {}, all: false},"
+            " PBP_SPLIT = {key: 'nba:BOS@LAL', at: 1, v: {sides: {share: {BOS: .6, LAL: .4}, n: 90}}}, PBP_BIG = {d: null};"
+            "const pbpActionHTML = () => 'ACTION', pbpPaceHTML = () => 'PACE', track = () => {}, escapeHtml = String, escapeAttr = String,"
+            " pbpActionMine = () => [{id: 1, desc: '', legs: []}]; let boxes, asked;"
+            "const document = {getElementById: (id) => boxes[id] = boxes[id] || {hidden: true, innerHTML: '', isConnected: true, querySelector: () => null}},"
+            " fetch = (u) => { asked += 1; return new Promise(() => {}); };"      # an answer that is still on its way
+            "const draw = (event, home) => { boxes = {}; asked = 0; PBP_BIG.d = {home, away: 'BOS'}; pbpActionFill('nba', event); pbpPaceFill('nba', event);"
+            " pbpSplitFill('nba'); return [asked, ...['action', 'pace', 'split'].map((k) => !boxes['pbp-' + k].hidden && boxes['pbp-' + k].innerHTML !== '')]; };")
+    run = lambda tail: json.loads(subprocess.run([node, "-"], input=page + "".join(map(cut, ("pbpActionFill", "pbpPaceFill", "pbpSplitFill")))  # noqa: E731
+                                                 + f"console.log(JSON.stringify({tail}))", capture_output=True, text=True, timeout=60, check=True).stdout)
+    assert run("draw('1', 'LAL')") == [3, True, True, True], "asked again, and the three cards stand meanwhile"
+    assert run("draw('2', 'MIA')") == [3, False, False, False], "another game's numbers are never shown"
 
 
 def test_the_market_line_is_the_moneylines_without_the_margin():
