@@ -611,6 +611,7 @@ def build(league: str, pbp_dir: Path | None = None,
         attach_birthdays(games, league, Path(pbp_dir).parent if pbp_dir else OUT)
     except Exception:                                        # noqa: BLE001
         pass
+    _carry_box(games, prev)
     # NO PLAYS ASKED OF A HOST THAT IS NOT ANSWERING: each live game's summary would fail as the scoreboard did (or
     # hand back its own old copy), on every pass. The page says the play feed could not be reached and keeps the
     # score; hockey's rink still comes from the league's own feed (nhl_rink_pass).
@@ -1101,12 +1102,41 @@ def _after_the_end(league: str, g: dict, payload: dict) -> bool:
     return ((comp.get("status") or {}).get("type") or {}).get("state") not in ("pre", "in")
 
 
+#: THE FINAL BOX STAYS ON THE GAME'S OWN ROW THIS LONG (30 December 2026). The Live tab counts a pick from the lines on
+#: its game's row, and a finished game's row had none: at the horn every player pick turned to "FINAL, awaiting the
+#: overnight settle" beside the number its board was built with. The page calls each one won or lost from these lines.
+#: The picks leave the tab when their board is next built after they are graded: a round of the boards took 13.6 to
+#: 28.4 minutes on the evening of the 29th, and a grading pass under one. The page is left as it was after that.
+FINAL_BOX_S = 45 * 60
+
+
+def _final_box(g: dict, rows: list) -> None:
+    """A finished game's final lines onto its row, once (``boxed_at``: when), without the men who never got on: a pick
+    on one of them is called off, not lost."""
+    if rows and not g.get("boxed_at"):
+        g["players"] = [p for p in rows if (p.get("stats") or {}).get("min", (p.get("stats") or {}).get("toi")) != 0]
+        g["boxed_at"] = round(_time.time())
+
+
+def _carry_box(games: list[dict], prev: dict | None, now: float | None = None) -> None:
+    """The final lines stay on from one pass to the next for FINAL_BOX_S; ``boxed_at`` stays all night, so they are
+    never laid on a second time."""
+    was = {str(g.get("event_id") or ""): g for g in ((prev or {}).get("games") or []) if isinstance(g, dict)}
+    now = _time.time() if now is None else now
+    for g in games or []:
+        old = was.get(str(g.get("event_id") or "")) or {}
+        if (g.get("live") or {}).get("state") == "final" and old.get("boxed_at"):
+            g["boxed_at"] = old["boxed_at"]
+            if old.get("players") and now - old["boxed_at"] < FINAL_BOX_S:
+                g["players"] = old["players"]
+
+
 def rewrite_finals(league: str, games: list, pbp_dir) -> int:
     """Write once more, as final, the play file of each game just ended whose file still says live (at most
-    FINAL_REWRITES_PER_PASS a pass, after the live games). Only the file: the game's card on the Live tab is
-    left as the scoreboard drew it. A summary that fails or was written before the end (`_after_the_end`), or a
-    hoops or hockey one with no play list, costs that game this pass and nothing else; the next pass tries it
-    again."""
+    FINAL_REWRITES_PER_PASS a pass, after the live games). The game's card on the Live tab is left as the
+    scoreboard drew it; its row takes the final lines for the picks on it (`_final_box`). A summary that fails or
+    was written before the end (`_after_the_end`), or a hoops or hockey one with no play list, costs that game this
+    pass and nothing else; the next pass tries it again."""
     from engine.sources import espnplays
     ended = left_live(games, league, pbp_dir)[:FINAL_REWRITES_PER_PASS]
     if not ended:
@@ -1126,6 +1156,7 @@ def rewrite_finals(league: str, games: list, pbp_dir) -> int:
             sides.pop("", None)
             write_pbp(league, g, payload, pbp_dir, sides=sides)
             wrote += 1
+            _final_box(g, pbp_players(league, payload, g))
         except Exception:                                    # noqa: BLE001
             continue
     return wrote
@@ -1404,8 +1435,12 @@ def nhl_box_pass(games: list[dict], out_dir: Path, fetch_day=None,
             players.append({"player": names.get(str(p.get("pid"))) or p.get("short") or "",
                             "team": p.get("team") or "", "position": p.get("position") or "",
                             "stats": {k: p[k] for k in keys if isinstance(p.get(k), (int, float))}})
+        card = [dict(p, stats={k: v for k, v in p["stats"].items() if k in NHL_CARD_STATS}) for p in players
+                if not ended or p["stats"].get("toi")]
         if (g.get("live") or {}).get("state") == "live":
-            g["players"] = [dict(p, stats={k: v for k, v in p["stats"].items() if k in NHL_CARD_STATS}) for p in players]
+            g["players"] = card
+        elif final:
+            _final_box(g, card)
         out_games.append({"away": g.get("away"), "home": g.get("home"), "nhl_id": r["game_id"],
                           "state": "final" if final else "live", "ended": ended, "read_at": _time.time(),
                           "players": players})

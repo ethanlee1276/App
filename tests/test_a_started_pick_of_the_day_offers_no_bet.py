@@ -107,7 +107,7 @@ def test_the_trackers_final_row_says_how_it_went():
     row = {"phase": "final", "status": "lost_pending", "game": {"home": "NO", "away": "GB", "home_score": 33,
                                                               "away_score": 20, "state": "final"}}
     got = _phase(PICK, {"live_potd": [row]}, "2026-12-06T23:00:00Z")
-    assert got["state"] == "final" and "<b>lost</b>, graded overnight" in got["strip"] and "GB 20–33 NO" in got["strip"]
+    assert got["state"] == "final" and "· <b>lost</b>" in got["strip"] and "GB 20–33 NO" in got["strip"]
     # A total's "AWAY@HOME" names its two clubs.
     total = {"player": "GB@NO", "market": "total", "side": "Over", "line": 44.5}
     on = _phase(total, {"games": [{"home": "NO", "away": "GB", "live": {"state": "live"}}]}, "2026-12-06T19:00:00Z")

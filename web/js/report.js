@@ -1929,7 +1929,7 @@
       live: on, sgpx: liveSgpx(doc, league, opts),
       foot: (left) => `${n(games.length, "game")} followed (${on} being played${soon ? `, ${soon} still to come` : ""}; ${
         n(count("picks"), "pick")}, ${n(count("tickets"), "parlay")})${
-        left ? ` and ${n(left, "pick")} on other games still to come` : ""} on today’s card. A report’s card pick is a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the report and followed here, and the record passes it by (a market we rank but cannot price yet). Numbers update every few seconds while a game runs; everything settles officially overnight.`,
+        left ? ` and ${n(left, "pick")} on other games still to come` : ""} on today’s card. A report’s card pick is a Most Likely pick too, so it is in that panel as well; a pick marked Read is on the report and followed here, and the record passes it by (a market we rank but cannot price yet). Numbers update every few seconds while a game runs; everything settles on the official result once its game ends.`,
       also: others.length ? ` Followed on their own leagues’ Live tabs too: ${escapeHtml(others.join(", "))}.` : "",
     };
   }
