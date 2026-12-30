@@ -27,7 +27,8 @@ def test_each_day_goes_through_the_sites_own_words():
                       (APP, "escapeHtml(formatGameDate(r.date) || r.date)"),
                       (APP, "`Last slate (${escapeHtml(formatGameDate(lastPt.date) || lastPt.date)})`"),
                       (REC, "escapeHtml(formatGameDate(era.since) || era.since)"),
-                      (MORE, "escapeHtml(formatGameDate(d.date) || d.date)"),
+                      # The proof page's days, a week's own label in words too ("NFL, week 17").
+                      (MORE, "`NFL, week ${Number(d.slice(6))}` : formatGameDate(d) || d)"), (MORE, "${escapeHtml(dayName(d.date))} — "),
                       (ACCT, "escapeHtml(formatGameDate(d) || d)")):
         assert said in src, said
     for raw in ("${escapeHtml(up.date)}", "<span>${escapeHtml(r.date)}</span>", "Last slate (${escapeHtml(lastPt.date)})",
