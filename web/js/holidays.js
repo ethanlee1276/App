@@ -309,9 +309,9 @@
 
   /* ------------------------------------------------------------------ putting a look on */
   const SEEN = "qb_look";                              // the day this device has read its sign for
-  let worn = null;
+  let worn = null, read = "";
   const el = (cls, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; };
-  const wall = () => document.body.classList.contains("on-wall");
+  const wall = () => !!document.querySelector(".on-wall");   // on <html> it is boot.js's guess, until the server has answered
   /* Where the top bar ends (the sign-up page has none: the string hangs from the edge), and how high the phone's
      bottom bar stands. With no bar at the foot (a phone on its side, a field being typed in) nothing lies there;
      a computer has its last line. */
@@ -336,6 +336,17 @@
   const left = (now) => {
     const s = secs(now), two = (n) => String(n).padStart(2, "0");
     return `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ""}${s >= 3600 ? two(Math.floor(s / 60) % 60) : Math.floor(s / 60)}:${two(s % 60)}`;
+  };
+  /* Nobody can read the sign now: a tab behind another, the sign-up page, or something fixed over the place it comes
+     down to (a sheet, a menu, the first visit's tour, a field at full screen). It waits until it can be read. */
+  const unread = () => {
+    if (document.hidden || wall()) return true;
+    const bar = parseInt(root.style.getPropertyValue("--hol-top"), 10) || 0;
+    for (let n = document.elementFromPoint(root.clientWidth / 2, bar + 50); n && n !== document.body; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (s.position === "fixed" && +s.zIndex > 39) return true;               // the sign's own layer (css .hol-sign)
+    }
+    return false;
   };
   const noSign = () => document.querySelectorAll(".hol-sign").forEach((n) => n.remove());
   function sign(html, stay) {                          // it swings down, stays a few seconds, and goes; a tap sends it off
@@ -364,7 +375,7 @@
     if (s <= 3600 && s > 60 && !tag && !wall()) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
     if (tag) { if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
     // Whoever opens the page in it, or comes back to it, has the count too, and the day's own sign does not take its place.
-    if (s <= 60 && !worn.last && !wall() && !document.hidden) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); }
+    if (s <= 60 && !worn.last && !unread()) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); }
     const clock = document.querySelector(".hol-sign .hol-clock b");
     if (clock) clock.textContent = left(now);
   }
@@ -372,13 +383,14 @@
   const EVE = [{ key: "newyear", day: -1 }];
   const ownDay = (key) => { const d = new Date(); for (let i = 0; i < 400; i++) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i, 12); if (looksOn(x).some((k) => k.key === key && k.day === 0)) return x; } return d; };
   function wear(asked) {
-    if (!document.body) return null;
+    // In a tab nobody looks at nothing changes: a year that turned behind another window had spent its sign and its
+    // fireworks before anybody came back to it. Looked at again, it is asked again (the last lines of this file).
+    if (!document.body || document.hidden) return worn;
     const now = new Date(), named = asked === "eve" || LOOKS[asked];
     const looks = asked === "eve" ? EVE : named ? [{ key: asked, day: 0 }] : looksOn(now);
     const id = looks.map((k) => k.key + k.day).join() + lightLook() + calm();
     if (worn && worn.id === id) return worn;
     const midnight = worn && isEve(worn.looks) && looks.length && looks[0].key === "newyear" && looks[0].day === 0 && now - new Date(now.getFullYear(), 0, 1) < 60000;
-    const again = worn && looks.length && worn.looks[0].key === looks[0].key && worn.looks[0].day === looks[0].day;   // only dark for light
     takeOff();
     if (!looks.length) return null;
     const lead = LOOKS[looks[0].key], tile = stringTile(lead), nodes = [], date = named && asked !== "eve" ? ownDay(asked) : now;
@@ -400,9 +412,14 @@
     place();
     const eve = isEve(looks), day = `${looks[0].key}${looks[0].day}:${now.toDateString()}`, shelf = eve ? sessionStorage : localStorage;
     let seen = ""; try { seen = shelf.getItem(SEEN) || ""; } catch (e) { /* no storage: at every visit */ }
-    if (midnight) { sign(signHTML(looks, now), 10000); if (worn.sky) worn.sky.midnight(); }
-    else if (!again && (named || seen !== day) && !wall()) worn.hello = setTimeout(() => sign(signHTML(looks, named ? date : new Date()), eve ? 9000 : 6500), 900);
-    if (!wall()) try { shelf.setItem(SEEN, day); } catch (e) { /* the same */ }
+    const greet = () => {                              // the day's sign, once, and only when it can be read
+      if (eve && !asked && secs(new Date()) <= 60) return;                     // the last minute has its own (countdown)
+      if (unread()) { worn.hello = setTimeout(greet, 500); return; }
+      if (midnight && worn.sky) worn.sky.midnight();
+      sign(signHTML(looks, named ? date : new Date()), midnight ? 10000 : eve ? 9000 : 6500);
+      read = day; try { shelf.setItem(SEEN, day); } catch (e) { /* the same */ }
+    };
+    if (midnight) greet(); else if (read !== day && (named || seen !== day)) worn.hello = setTimeout(greet, 900);
     if (eve) { worn.clock = setInterval(asked ? () => { const b = document.querySelector(".hol-sign .hol-clock b"); if (b) b.textContent = left(new Date()); } : countdown, 1000); if (!asked) countdown(); }
     return worn;
   }

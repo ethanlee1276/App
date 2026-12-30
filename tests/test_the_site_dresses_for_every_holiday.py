@@ -324,7 +324,7 @@ def _in_browser(fn):
         with sync_playwright() as pw:
             b = pw.chromium.launch()
 
-            def visit(when, first=False, wall=False, extra="", at="?sport=nba#likely", **more):
+            def visit(when, first=False, wall=False, held=None, extra="", at="?sport=nba#likely", **more):
                 shape = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "timezone_id": "America/New_York"}
                 cx = b.new_context(service_workers="block", **{**shape, **more})
                 cx.add_init_script(_clock(when) + ";" + extra)
@@ -337,7 +337,8 @@ def _in_browser(fn):
                 page.route(lambda u: not u.startswith(home), lambda r: r.abort())
                 page.route("**/data/**", lambda r: r.fulfill(status=404, body="{}"))
                 bill = json.dumps({"paywall": wall, "account_wall": wall, "entitled": not wall})
-                page.route("**/api/**", lambda r: r.fulfill(status=200, content_type="application/json", body=bill) if "billing/status" in r.request.url else r.fulfill(status=404, body="{}"))
+                page.route("**/api/**", lambda r: r.fulfill(status=404, body="{}") if "billing/status" not in r.request.url
+                           else held.append(r) if held is not None else r.fulfill(status=200, content_type="application/json", body=bill))
                 page.goto(home + at)
                 return page
 
@@ -403,6 +404,50 @@ def test_the_last_minute_of_the_year_is_counted_to_its_end_for_whoever_comes_in_
         _until(page, "/2027 in\\s+0:2\\d/.test(" + SIGN + ")", 3000)
 
     _in_browser(night)
+
+
+def test_the_sign_waits_until_somebody_can_read_it():
+    """It came down once, whoever could see it: behind the first visit's tour, over the sign-up page while the server
+    had not answered yet and at midnight, in a tab opened behind another; and a year that turned in one had spent its
+    greeting and its fireworks before the reader came back."""
+    def day(visit):
+        page = visit("2026-12-31T23:50:00")
+        _until(page, SIGN)
+        page.evaluate("document.querySelector('.hol-board').click(); __hide(true); __go('2027-01-01T00:00:01')")
+        page.wait_for_timeout(2500)
+        assert not page.evaluate(SIGN), "the new year's sign came down in a tab nobody looks at"
+        page.evaluate("__go('2027-01-01T00:20:00'); __hide(false)")
+        _until(page, "/Welcome to 2027/.test(" + SIGN + ")", 3000)
+        page.context.close()
+        page = visit("2026-12-30T12:00:00", extra="__hide(true)")
+        _until(page, "!!window.QBHoliday")
+        page.wait_for_timeout(1500)
+        assert page.evaluate("document.querySelectorAll('[class^=hol-]').length") == 0, "dressed in a tab nobody has looked at"
+        page.evaluate("__hide(false)")
+        _until(page, "/2027 is almost here/.test(" + SIGN + ")", 3000)
+        page.context.close()
+        # A computer's first visit: the tour first, then the sign.
+        page = visit("2026-12-30T12:00:00", first=True, at="?sport=nba", viewport={"width": 1440, "height": 900}, is_mobile=False, has_touch=False)
+        _until(page, "!!document.getElementById('tour-overlay') && !!document.querySelector('.hol-string')")
+        page.wait_for_timeout(1500)
+        assert not page.evaluate(SIGN), "the sign came down behind the tour"
+        page.locator(".tour-never").click()
+        _until(page, "/2027 is almost here/.test(" + SIGN + ")", 3000)
+        page.context.close()
+        # The sign-up page, before the server has answered (boot.js's guess), after, and at midnight.
+        held = []
+        page = visit("2026-12-31T23:59:53", first=True, wall=True, held=held, at="?sport=nba")
+        _until(page, "!!document.querySelector('.hol-string')")
+        page.wait_for_timeout(1500)
+        assert held and page.evaluate("document.documentElement.classList.contains('on-wall')")
+        assert not page.evaluate(SIGN), "the sign lies over the sign-up page"
+        for r in held:
+            r.fulfill(status=200, content_type="application/json", body='{"paywall": true, "account_wall": true, "entitled": false}')
+        _until(page, "document.body.classList.contains('on-wall') && QBHoliday.worn().looks[0].day === 0")
+        page.wait_for_timeout(1200)
+        assert not page.evaluate(SIGN) and page.evaluate("QBHoliday.worn().sky.look()")["going"], "midnight on the sign-up page"
+
+    _in_browser(day)
 
 
 if __name__ == "__main__":
