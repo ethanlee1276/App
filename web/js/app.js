@@ -3781,14 +3781,14 @@ function dataBehindHTML(f) {
   // Football counts weeks; college, baseball and basketball count days
   // (engine/freshness.daily, `unit: "day"`).
   const day = f.unit === "day";
-  const when = (v) => day ? formatGameDate(String(v)) : `week ${v}`;
+  const when = (v) => day ? formatGameDate(String(v)) : v > 18 ? `the ${nflWeek(v)}` : `week ${v}`;
   const parts = f.behind.map((n) => {
     const wk = (f.tables || {})[n];
     return `${DATA_TABLE_WORDS[n] || n} ${wk ? `through ${when(wk)}` : "not in for this season"}`;
   });
   const head = day ? `Games through ${escapeHtml(when(f.played))} are played, but our data isn’t all in yet:`
-    : `Week ${escapeHtml(String(f.played))} is played, but our data isn’t all in yet:`;
-  const tail = day ? "the latest games" : `week ${escapeHtml(String(f.played))}`;
+    : `${f.played > 18 ? `The ${nflWeek(f.played)}` : `Week ${escapeHtml(String(f.played))}`} is played, but our data isn’t all in yet:`;
+  const tail = day ? "the latest games" : escapeHtml(when(f.played));
   return `${icon("warn", 15)}
     <span><b>${head}</b>
     ${escapeHtml(parts.join(" · "))}. The picks and matchup reads below are built without
@@ -15715,6 +15715,8 @@ function propDepthHTML(r) {
    "Wk 21 vs SEA", last January's conference final filed as week 21, as if it came after this season's first week
    (walk 13, 2026-11-18). The team page's and the game log's tables say the same (more.js, gamelog.js). */
 const NFL_ROUND = { 19: "Wild Card", 20: "Divisional", 21: "Conference", 22: "Super Bowl" };
+//: The same in a sentence, on a ticket and on a card: "Wild Card round", never "Week 19".
+const nflWeek = (n) => ({ 19: "Wild Card round", 20: "Divisional round", 21: "Conference championship", 22: "Super Bowl" })[Number(n)] || `Week ${Number(n)}`;
 function nflWeekWord(week, sport, season) {
   return (season ? `’${String(season).slice(2)} ` : "") + ((sport === "nfl" && NFL_ROUND[week]) || `Wk ${week}`);
 }

@@ -58,8 +58,9 @@
     if (d.sport === "nhl") return on ? "Started" : "In relief";
     return on ? "Started" : "Off the bench";
   };
+  const weekTag = (w) => ({ 19: "WC", 20: "DIV", 21: "CONF", 22: "SB" })[w] || `W${w}`;       // the carry chart's words
   function gameName(g, d) {
-    const when = d.sport === "nfl" && g.week ? `W${g.week}` : (() => {
+    const when = d.sport === "nfl" && g.week ? weekTag(g.week) : (() => {
       const t = g.date ? new Date(g.date + "T12:00:00") : null;
       return t && !isNaN(t) ? t.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
     })();
@@ -123,7 +124,7 @@
       const x = PAD + slot * i + slot / 2;
       const show = every || (few && i % 2 === (n - 1) % 2) || i === 0 || i === n - 1;
       if (show) {
-        const t = d.sport === "nfl" && g.week ? `W${g.week}` : (g.date || "").slice(5).replace("-", "/");
+        const t = d.sport === "nfl" && g.week ? weekTag(g.week) : (g.date || "").slice(5).replace("-", "/");
         body += `<text class="rl-x${game && i === on ? " on" : ""}" x="${x.toFixed(1)}" y="${y + 10}" text-anchor="middle">${esc(t)}</text>`;
       }
       if (g.start != null) {

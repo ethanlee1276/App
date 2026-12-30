@@ -1197,7 +1197,7 @@ function gpKindWord(kind, sport) {
 }
 function gpDay(d) {
   const w = /^\d{4}-W(\d+)$/.exec(String(d || ""));
-  return w ? `Week ${Number(w[1])}` : (typeof formatGameDate === "function" && formatGameDate(d)) || String(d || "");
+  return w ? (w[1] > 18 ? nflWeek(w[1]) : `Week ${Number(w[1])}`) : (typeof formatGameDate === "function" && formatGameDate(d)) || String(d || "");
 }
 function gpShare(a, n) {
   return n ? `${a} of ${n}<span class="rec-gp-pct">${Math.round((100 * a) / n)}%</span>` : "—";
@@ -1652,7 +1652,7 @@ function rpPickWords(r) {
    could not be placed on its game day as its week ("NFL week 1", not "2026-W01"). */
 function recDay(s) {
   const t = String(s || "");
-  return (typeof formatGameDate === "function" && formatGameDate(t)) || t.replace(/^\d{4}-W0?(\d+)$/, "NFL week $1");
+  return (typeof formatGameDate === "function" && formatGameDate(t)) || t.replace(/^\d{4}-W0?(\d+)$/, (_, w) => (w > 18 ? `NFL ${nflWeek(w)}` : `NFL week ${w}`));
 }
 /* A SETTLED ROW'S DAY (29 December 2026). The NFL's picks are filed by week ("2026-W16") and carry their game's `day`
    beside it (engine/ledger.recent_settled); every other league's date is the day. */
