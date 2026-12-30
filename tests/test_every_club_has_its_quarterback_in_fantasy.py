@@ -1,0 +1,136 @@
+"""Fantasy names the quarterback who starts, whoever threw most this season.
+
+30 December 2026, week 17: the prop board knows each club's two busiest passers of the season and Fantasy is made of
+the board, so three clubs of 32 had no quarterback on the page (Atlanta's Daniel Jones, Philadelphia's Tanner McKee,
+Pittsburgh's Drew Allar) and nobody stood behind the Jets' questionable starter. engine/fantasyqb adds them, from the
+depth chart, at a measured number; no pick reads it.
+
+Run directly: `python3 tests/test_every_club_has_its_quarterback_in_fantasy.py`
+"""
+import os
+import sqlite3
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from engine import fantasyqb as Q             # noqa: E402
+from engine import fantasyweek as FW          # noqa: E402
+
+BUILD = open(os.path.join(ROOT, "nfl_build.py"), encoding="utf-8").read()
+GAME = {"opponent": "NO", "home": True, "date": "2027-01-03", "kickoff": "13:00"}
+
+
+def _qb(name, team, play=1.0, ppr=15.0):
+    return {"player": name, "team": team, "position": "QB", "ppr": ppr, "expected": round(ppr * play, 2), "play": play}
+
+
+def _doc(players=(), listed=None, teams=("ATL",)):
+    return {"players": [dict(p) for p in players], "listed": listed or {}, "teams": {t: dict(GAME) for t in teams}}
+
+
+def _none(_name):
+    return 0, {}
+
+
+def _names(doc):
+    return [(p["player"], p["play"]) for p in doc["players"] if p["position"] == "QB"]
+
+
+def test_the_third_man_who_starts_now_is_on_the_page():
+    doc = _doc(listed={"Michael Penix Jr.": {"team": "ATL", "status": "Ir"}})
+    new = Q.add(doc, {"ATL": ["Michael Penix Jr.", "Daniel Jones", "Andy Dalton"]}, {}, _none)
+    assert [r["player"] for r in new] == ["Daniel Jones"] and _names(doc) == [("Daniel Jones", 1.0)], _names(doc)
+    row = doc["players"][0]
+    assert row["ppr"] == row["expected"] == 13.16, "no start of his: what fill-ins usually score"
+    assert row["game"] == {"date": "2027-01-03", "kickoff": "13:00", "home": "ATL", "away": "NO"}
+    assert row["range"][0] < row["ppr"] < row["range"][1], "the page's own range for a quarterback"
+    assert "First on the depth chart" in row["reasons"][0]["why"]
+
+
+def test_his_own_starts_pull_the_number():
+    """Twelve poor starts leave him well under the usual fill-in, and two good ones only a little over."""
+    poor = {k: 12 * v * 0.5 for k, v in Q.USUAL.items()}
+    good = {k: 2 * v * 1.5 for k, v in Q.USUAL.items()}
+    usual = FW.points(Q.line(0, {}))
+    low, high = FW.points(Q.line(12, poor)), FW.points(Q.line(2, good))
+    assert abs(usual - 13.16) < 0.02
+    assert abs(low - usual * (12 * 0.5 + Q.PULL) / (12 + Q.PULL)) < 0.05 and low < usual - 4, low
+    assert usual < high < usual + 2.2, high
+
+
+def test_a_doubtful_starter_has_his_backup_behind_him():
+    doc = _doc([_qb("Geno Smith", "NYJ", 0.65, 12.6)], teams=("NYJ",))
+    Q.add(doc, {"NYJ": ["Geno Smith", "Cade Klubnik"]}, {}, _none)
+    assert _names(doc) == [("Geno Smith", 0.65), ("Cade Klubnik", 0.35)], _names(doc)
+    back = next(p for p in doc["players"] if p["player"] == "Cade Klubnik")
+    assert back["status"] == "Backup to Geno Smith" and abs(back["expected"] - back["ppr"] * 0.35) < 0.02
+    assert back["play_source"] == "chance Geno Smith sits out"
+
+
+def test_a_starter_ruled_out_hands_it_to_the_next_man_who_can_play():
+    listed = {"One Man": {"team": "PIT", "status": "Out"}, "Two Man": {"team": "PIT", "status": "Doubtful"}}
+    doc = _doc([_qb("One Man", "PIT", 0.0)], listed, ("PIT",))
+    Q.add(doc, {"PIT": ["One Man", "Two Man", "Three Man"]}, {}, _none)
+    assert ("Three Man", 1.0) in _names(doc) and "Two Man" not in dict(_names(doc)), _names(doc)
+
+
+def test_the_builds_own_quarterback_watch_is_heard_before_the_chart():
+    """engine/qbchange reads the reporters too: a man they name starts, though the chart still has another first."""
+    doc = _doc(teams=("NYG",))
+    Q.add(doc, {"NYG": ["Old First", "New Starter"]}, {"NYG": {"replacement": "New Starter"}}, _none)
+    assert _names(doc) == [("New Starter", 1.0)], _names(doc)
+
+
+def test_a_club_whose_quarterback_is_on_the_page_is_left_alone():
+    doc = _doc([_qb("Josh Dobbs", "ATL")])
+    before = [dict(p) for p in doc["players"]]
+    assert Q.add(doc, {"ATL": ["Joshua Dobbs", "Andy Dalton"]}, {}, _none) == [] and doc["players"] == before
+    # The same man under the chart's spelling is not a second one when he may not play, either.
+    doc = _doc([_qb("Josh Dobbs", "ATL", 0.5)])
+    Q.add(doc, {"ATL": ["Joshua Dobbs", "Andy Dalton"]}, {}, _none)
+    assert _names(doc) == [("Josh Dobbs", 0.5), ("Andy Dalton", 0.5)], _names(doc)
+    assert Q.add(_doc(), {}, {}, _none) == [], "no chart, nobody guessed"
+
+
+def test_only_his_starts_count_and_the_chart_may_spell_him_its_own_way():
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE player_game_logs (sport TEXT, season INT, period TEXT, player TEXT, market TEXT, value REAL)")
+    def game(week, att, yds, td, season=2026):
+        for m, v in (("pass_att", att), ("pass_yds", yds), ("pass_td", td)):
+            c.execute("INSERT INTO player_game_logs VALUES ('nfl',?,?,?,?,?)",
+                      (season, f"{season}-W{week:02d}", "Anthony Richardson", m, v))
+    game(3, 4, 20, 0)                       # came in late: not a start
+    game(10, 30, 240, 2)
+    game(11, 15, 100, 1)
+    game(9, 40, 400, 5, season=2025)        # last season's
+    n, totals = Q.starts(c, 2026, "Anthony Richardson Sr.")
+    assert n == 2 and totals["pass_yds"] == 340 and totals["pass_td"] == 3 and totals["rush_yds"] == 0, (n, totals)
+    assert Q.starts(c, 2026, "Nobody Else") == (0, {k: 0 for k in Q.USUAL})
+
+
+def test_the_chart_is_read_in_its_own_order():
+    rows = [{"dt": "2026-12-28T07:01:06Z", "team": "PHI", "player_name": n, "pos_abb": p, "pos_rank": k}
+            for n, p, k in (("Third", "QB", "3"), ("First", "QB", "1"), ("Second", "QB", "2"), ("A Back", "RB", "1"))]
+    assert Q.order(rows, 17) == {"PHI": ["First", "Second", "Third"]}
+    assert Q.order(None, 17) == {}
+
+
+def test_the_build_adds_them_before_the_week_is_published_and_no_pick_reads_them():
+    hook = BUILD[BUILD.index("from engine import fantasyweek as _fw"):BUILD.index('_mem("fantasy week"')]
+    assert hook.index("_fw.from_board(") < hook.index("_fqb.add(_fw_doc") < hook.index("_fw.publish("), "in that order"
+    assert "scan_depth_rows, args.week), qb_changes" in hook
+    engine = os.path.join(ROOT, "engine")
+    for folder, _dirs, files in os.walk(engine):
+        for f in files:
+            if f.endswith(".py") and f != "fantasyqb.py":
+                assert "fantasyqb" not in open(os.path.join(folder, f), encoding="utf-8").read(), f"{f} reads it"
+
+
+if __name__ == "__main__":
+    ran = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+            ran += 1
+    print(f"{ran} tests passed.")

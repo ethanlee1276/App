@@ -55,6 +55,7 @@ def _week():
                 _man("Tight One", "TE", 14.0), _man("Tight Two", "TE", 13.0),
                 _man("Kick One", "K", 9.0), _man("Alphas", "DEF", 8.0, team="AAA"),
                 _man("Maybe Star", "WR", 11.9, ppr=17.0, play=0.7, status="QUESTIONABLE", practice="Limited", injury="Ribs"),
+                _man("Next Man", "QB", 4.2, ppr=14.0, play=0.3, status="Backup to Maybe Star"),
                 _man("Maybe Small", "RB", 3.5, ppr=5.0, play=0.7, status="QUESTIONABLE", practice="Full", injury="Knee"),
                 _man("Maybe Gone", "RB", 11.0, ppr=16.0, play=0.7, status="QUESTIONABLE", **gone),
                 _man("Out Star", "RB", 0.0, ppr=22.0, play=0.0, status="OUT", practice="DNP", injury="Knee"),

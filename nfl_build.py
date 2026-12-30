@@ -1441,6 +1441,27 @@ def main() -> None:
                                  ideas=_ideas.LAST.get("nfl"), season=args.season,
                                  week=args.week, slate=slate, season_means=_fw_means,
                                  defenses=_fw_defs)
+        # THE QUARTERBACK THE BOARD HAS NO LINE FOR (engine/fantasyqb, 30 December 2026): the board knows a club's two
+        # busiest passers of the season, so a third man who starts now was not on the page. Fantasy only.
+        try:
+            from engine import fantasyqb as _fqb
+            from engine.db import connect as _fqb_connect
+            from engine.sources.nflverse import face_for as _fqb_face, headshot_map as _fqb_faces
+            _fqb_conn, _fqb_map = _fqb_connect(), {}
+
+            def _fqb_photo(name):
+                if not _fqb_map:
+                    _fqb_map.update(_fqb_faces(args.season) or {"": ""})
+                return _fqb_face(_fqb_map, name)
+            try:
+                for _q in _fqb.add(_fw_doc, _fqb.order(scan_depth_rows, args.week), qb_changes,
+                                   lambda n: _fqb.starts(_fqb_conn, args.season, n), _fqb_photo):
+                    print(f"  Fantasy quarterback added: {_q['player']} ({_q['team']}), {_q['ppr']} points, "
+                          f"{_q['play']:.0%} to play, from {_q['stand_in']} start(s)")
+            finally:
+                _fqb_conn.close()
+        except Exception as _fqexc:                        # noqa: BLE001
+            print(f"  ⚠️  quarterbacks the board has no line for skipped: {_fqexc}")
         _fw_t = _lap("fantasy week", "the week's file", _fw_t)
         if args.out:
             _fw.publish(_fw_doc, args.out)

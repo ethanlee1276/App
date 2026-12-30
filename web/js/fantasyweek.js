@@ -297,7 +297,8 @@
     const now = Date.now();
     const rows = ((w || {}).players || []).filter((r) => {
       const t = kickMs(r.game);
-      return r.play > 0 && r.play < 1 && Number(r.ppr) >= DOUBT_MIN && (t == null || t > now);
+      return r.play > 0 && r.play < 1 && !/^Backup to/.test(r.status || "")          // his backup is not hurt (fantasyqb)
+        && Number(r.ppr) >= DOUBT_MIN && (t == null || t > now);
     }).sort((a, b) => Number(b.ppr) - Number(a.ppr)).slice(0, DOUBTS);
     if (!rows.length) return "";
     const seen = { Full: "practiced in full", Limited: "limited in practice", DNP: "did not practice" };
