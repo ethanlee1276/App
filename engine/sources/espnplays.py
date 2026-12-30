@@ -423,7 +423,12 @@ def football_drives(payload: dict, league: str = "cfb",
         if did not in by_id:
             order.append(did)
         by_id[did] = entry
-    return [by_id[d] for d in order]
+    out = [by_id[d] for d in order]
+    # THE PAGE'S PLAYS ARE RATED TOO (30 December 2026). Only the card's six were (`football_plays`), and the page's
+    # file is written from here: 0 of the 92 plays in Oklahoma State at Clemson's file had a win chance, so football's
+    # page had no Win chance line, no play of the game and no big-moment alert, where basketball's had all three.
+    _rate([r for d in out for r in d["plays"]], league, payload)
+    return out
 
 
 #: A drive result longer than this is a sentence, not a label, and is
