@@ -138,6 +138,29 @@ process.stdout.write(JSON.stringify({{
     assert "Evil &lt;script&gt;" in got["read"] or read["label"] in got["read"]
 
 
+def test_the_heading_counts_the_coins_on_the_list():
+    """index.html's heading said "the top 100 coins" under a list of 250. The page writes the list's own count into it
+    (30 December 2026), and nothing else in the sentence moves.
+    CONTROL: without the call in renderCrypto, or with the count typed in, this fails."""
+    src = (ROOT / "web" / "js" / "crypto.js").read_text(encoding="utf-8")
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    words = re.search(r'id="view-crypto">\s*<div class="section-title">Crypto\s*<span class="sub">([^<]+)</span>', page)
+    assert words and re.search(r"top \d+ coins", words.group(1)), "the heading's sentence moved: read cxTopCount again"
+    fn = re.search(r"^function cxTopCount\(n\) \{\n.*?^\}\n", src, re.S | re.M).group(0)
+    room = src[src.index("async function renderCrypto(ask) {"):]
+    room = room[:room.index("\n}\n")]
+    call = re.search(r"^  cxTopCount\(.*\);$", room, re.M)
+    assert call and room.index("No market data yet") < call.start() < room.index("host.innerHTML = cxNavHTML(\"markets\")"), \
+        "counted once the list has come, before it is drawn"
+    js = "const t = { nodeType: 3, nodeValue: %s };\n" % json.dumps(words.group(1)) \
+        + "const document = { querySelector: (q) => q === '#view-crypto > .section-title .sub' ? { firstChild: t } : null };\n" \
+        + fn + "const d = { coins: Array.from({ length: 243 }, () => ({})) };\n" + call.group(0) \
+        + "\nprocess.stdout.write(t.nodeValue);"
+    got = subprocess.run(["node", "-"], input=js, capture_output=True, text=True, timeout=30)
+    assert got.returncode == 0, got.stderr[-600:]
+    assert got.stdout == re.sub(r"top \d+ coins", "top 243 coins", words.group(1)), got.stdout
+
+
 def test_a_free_reader_sees_the_lock_and_the_record_never_the_report():
     if not shutil.which("node"):
         return

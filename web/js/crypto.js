@@ -1539,6 +1539,13 @@ function cxWireHome(el) {
 }
 
 /* ---------- the room ---------- */
+/* HOW MANY COINS, FROM THE LIST ITSELF (30 December 2026). The heading is written in index.html and went on saying "the
+   top 100 coins" after the list grew to 250 (crypto_build.TOP). */
+function cxTopCount(n) {
+  const sub = document.querySelector("#view-crypto > .section-title .sub"), t = sub && sub.firstChild;
+  if (t && t.nodeType === 3) t.nodeValue = t.nodeValue.replace(/\btop \d+ coins\b/, `top ${n} coins`);
+}
+
 async function renderCrypto(ask) {
   const host = document.getElementById("crypto-body");
   if (!host) return;
@@ -1561,6 +1568,7 @@ async function renderCrypto(ask) {
     return;
   }
   if (!held) cxKeep(d);
+  cxTopCount(d.coins.length);
   setStandaloneSource(`Prices: ${d.list_source || "CoinGecko"} · candles: ${(d.attribution && d.attribution.candles || []).join(", ") || "—"}`,
                       `Crypto · ${cxAgo(d.updated)}`);
   const coin = state.cryptoCoin ? (d.coins || []).find((c) => c.id === state.cryptoCoin) : null;
