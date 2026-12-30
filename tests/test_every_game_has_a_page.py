@@ -457,6 +457,12 @@ def test_a_goal_is_listed_when_its_own_shot_came_first_with_the_new_score():
         return
     assert got.count('class="gc-sc"') == 2 and "Filip Forsberg" in got and "19:58" in got, got
     assert "Overtime" not in got, "and a try of the shootout is no overtime goal (espnplays.hoops_plays)"
+    # A game that ended before the builder knew a shootout: its tries are "goals", with the shootout's own score on them.
+    old = {**d, "plays": d["plays"][:-1] + [row("Goal", 1, 1, "0:00", "Ryan O'Reilly", 5), row("Goal", 2, 1, "0:00", "Filip Forsberg", 5)]}
+    was = _gct()._node(f"return QBGamecast.scoring({json.dumps(old)}, 'nhl');")
+    assert was.count('class="gc-sc"') == 2 and "Overtime" not in was, was
+    late = {**d, "plays": d["plays"][:-1] + [row("Goal", 5, 4, "3:10", "Ryan O'Reilly", 5)]}
+    assert "Ryan O'Reilly" in _gct()._node(f"return QBGamecast.scoring({json.dumps(late)}, 'nhl');"), "the second overtime of a playoff game has a clock"
 
 
 def test_the_scoring_card_has_its_own_styles_on_tokens():
