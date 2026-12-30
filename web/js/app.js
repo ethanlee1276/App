@@ -5361,8 +5361,8 @@ async function renderFutures() {
   }
   host.innerHTML = futuresDoctrine(d) + futuresTeamTable(d) + futuresTotals(d)
     + `<p class="rec-stamp">Built ${escapeHtml(formatStamp(d.generated_at))}
-       · ${plural(d.fixtures_remaining || 0, "game")} left to play
-       · ${(d.trials || 0).toLocaleString()} simulations.</p>`;
+       · ${d.champion ? "The next season opens here once its schedule is out." : `${plural(d.fixtures_remaining || 0, "game")} left to play
+       · ${(d.trials || 0).toLocaleString()} simulations.`}</p>`;
   revealChildren(host);
 }
 
@@ -5392,6 +5392,10 @@ function futuresTeamTable(d) {
   // conference's automatic bid and its "Playoff" the NCAA tournament's
   // field (engine/ncaarace.futures_payload).
   const lab = d.labels || {};
+  // And what stands in them: in its playoffs the rounds left, where the division and the wins are settled (`columns`,
+  // futures_build.as_the_race_says; null: a column the league has nothing for).
+  const col = d.columns || {};
+  const pct = (t, k, own) => (col[k] === null ? "" : fxPct(t[col[k] || own]));
   const rows = (d.teams || []).slice(0, d.rows_shown || 20).map((t) => {
     const edge = t.title_edge_pts;
     const eCls = edge == null ? "" : edge > 0 ? "pos" : edge < 0 ? "neg" : "";
@@ -5399,13 +5403,13 @@ function futuresTeamTable(d) {
       <span class="fx-team">${escapeHtml(t.name || t.team)}</span>
       <span class="fx-grp">${escapeHtml(t.conference || "")}${t.division ? " " + escapeHtml(t.division) : ""}</span>
       <span class="fx-rec">${t.wins}-${t.losses}${t.otl != null ? "-" + t.otl : ""}</span>
-      ${d.points_league && t.proj_points != null
+      ${col.proj ? `<span class="fx-proj">${t[col.proj] ?? "—"}</span>` : d.points_league && t.proj_points != null
         ? `<span class="fx-proj">${Number(t.proj_points).toFixed(0)}
         <span class="fx-band">${t.proj_points_lo}–${t.proj_points_hi}</span></span>`
         : `<span class="fx-proj">${t.proj_wins.toFixed(1)}
         <span class="fx-band">${t.proj_wins_lo}–${t.proj_wins_hi}</span></span>`}
-      <span class="fx-div">${fxPct(t.p_division)}</span>
-      <span class="fx-po">${fxPct(t.p_playoffs)}</span>
+      <span class="fx-div">${pct(t, "div", "p_division")}</span>
+      <span class="fx-po">${pct(t, "po", "p_playoffs")}</span>
       <span class="fx-ttl">${fxPct(t.p_title)}</span>
       ${priced ? `<span class="fx-odds">${t.title_odds == null ? "—" : american(t.title_odds)}</span>
       <span class="fx-edge ${eCls}">${edge == null ? "" : (edge > 0 ? "+" : "") + edge.toFixed(1)}</span>` : ""}
@@ -5413,12 +5417,12 @@ function futuresTeamTable(d) {
   }).join("");
   return `
     <div class="section-title">Season outlook
-      <span class="sub">— projected ${d.points_league ? "points" : "wins"} with a 10th–90th band, and how often each
-      finish happens across ${(d.trials || 0).toLocaleString()} simulated seasons.</span></div>
-    <div class="card fx-table${priced ? " priced" : ""}" style="padding:0">
+      <span class="sub">— ${d.sub ? escapeHtml(d.sub) : `projected ${d.points_league ? "points" : "wins"} with a 10th–90th band, and how often each
+      finish happens across ${(d.trials || 0).toLocaleString()} simulated seasons.`}</span></div>
+    <div class="card fx-table${priced ? " priced" : ""}${(d.teams || []).some((t) => t.name) ? " named" : ""}" style="padding:0">
       <div class="fx-row fx-head">
         <span class="fx-team">Team</span><span class="fx-grp">${escapeHtml(lab.group || "Group")}</span>
-        <span class="fx-rec">${d.points_league ? "W-L-OT" : "W-L"}</span><span class="fx-proj">${d.points_league ? "Pts" : "Proj"}</span>
+        <span class="fx-rec">${d.points_league ? "W-L-OT" : "W-L"}</span><span class="fx-proj">${lab.proj || (d.points_league ? "Pts" : "Proj")}</span>
         <span class="fx-div">${escapeHtml(lab.div || "Div")}</span><span class="fx-po">${escapeHtml(lab.po || "Playoff")}</span>
         <span class="fx-ttl">Title</span>
         ${priced ? `<span class="fx-odds">Book</span><span class="fx-edge">Edge</span>` : ""}

@@ -3053,17 +3053,22 @@ select.calc-in { width: auto; font-weight: 600; }
    table put it all in the group column — the abbreviation alone at the far
    left, a canyon, then the numbers. A season table wants its figures near
    their names. */
-.fx-table { overflow-x: auto; max-width: 860px; }
+.fx-table {
+  --fx-t: 54px;
+  overflow-x: auto; max-width: 860px; gap: 0;
+}
+/* A school goes by its name here, not three letters. */
+.fx-table.named { --fx-t: 118px; }
 .fx-row {
   display: grid; align-items: center; gap: 12px;
-  grid-template-columns: 54px minmax(0, 1fr) 62px 88px 54px 62px 58px;
-  padding: 8px 16px 8px 14px;
+  grid-template-columns: var(--fx-t) minmax(0, 1fr) 62px 88px 54px 62px 58px;
+  padding: 12px 16px 12px 14px;
   border-bottom: var(--hairline) solid var(--border-soft);
   font-variant-numeric: tabular-nums; font-size: var(--fs-sm);
   min-width: 560px;
 }
 .fx-table.priced .fx-row {
-  grid-template-columns: 54px minmax(0, 1fr) 62px 88px 54px 62px 58px 66px 54px;
+  grid-template-columns: var(--fx-t) minmax(0, 1fr) 62px 88px 54px 62px 58px 66px 54px;
   min-width: 680px;
 }
 .fx-row:last-child { border-bottom: none; }
@@ -3832,9 +3837,9 @@ body.pk-open { overflow: hidden; }
      :nth-of-type counted tags and matched the GROUP cell instead of the
      second percentage — the playoff column never hid, seven cells went into
      five tracks, and every row's edge wrapped onto a line of its own. */
-  .fx-row { grid-template-columns: 46px minmax(0, 1fr) 56px 56px; min-width: 0; }
+  .fx-row { grid-template-columns: minmax(0, 1fr) 72px 56px 44px; min-width: 0; }
   .fx-table.priced .fx-row {
-    grid-template-columns: 44px minmax(0, 1fr) 52px 50px; min-width: 0;
+    grid-template-columns: minmax(0, 1fr) 72px 52px 50px; min-width: 0;
   }
   .fx-grp, .fx-rec, .fx-po { display: none; }
   .fx-table.priced .fx-odds, .fx-table.priced .fx-div { display: none; }
