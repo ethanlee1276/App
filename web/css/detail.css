@@ -1250,8 +1250,10 @@ svg text.gp3-num.far, .gp3-arrow.far { fill-opacity: .45; }
   background: color-mix(in oklab, var(--gp-chip-c, var(--text-mute)) 70%, #111); }
 
 /* Every card of the column is as wide as the arena. With more room than its 720px, a computer's screen or an iPad held upright, the newest play,
-   the win chance, the call and the chat kept the whole column: 86px wider than the score and the plays at 1440, 406px at 1920 (30 December 2026). */
-.gp .pbp-main > :not(.gp-stick, .gp-back, .pbp-foot) { box-sizing: border-box; width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; }
+   the win chance, the call and the chat kept the whole column: 86px wider than the score and the plays at 1440, 406px at 1920 (30 December 2026).
+   The arena and the football field are left out: they have widths of their own, and the arena opened full must fill the window. */
+.gp .pbp-main > :not(.gp-stick, .gp-back, .pbp-foot, .gp-stage, .gp-field) { box-sizing: border-box; width: 100%; max-width: 720px;
+  margin-left: auto; margin-right: auto; }
 .gp .pbp-main > .gp-back { margin-left: max(0px, (100% - 720px) / 2); }
 
 /* ---------------- the line score ---------------- */
