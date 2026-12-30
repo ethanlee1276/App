@@ -87,6 +87,25 @@ def test_the_split_reads_the_record_as_the_record_does():
         conn.close()
 
 
+def test_the_last_seven_days_hold_the_nfl_in_january_and_not_its_whole_season_in_december():
+    """The NFL files a pick under its week, and "2026-W17" is text from after every day of 2026 and before every day of
+    2027. A window goes by the day of the game, as the Record's list of bets does (ledger.settled_page)."""
+    with tempfile.TemporaryDirectory() as d:
+        conn = ledger.connect(os.path.join(d, "ledger.db"))
+        for i, (week, played, status) in enumerate((("2026-W03", "2026-09-27", "lost"), ("2026-W17", "2027-01-03", "won"),
+                                                    ("2026-W18", "2027-01-10", "won"), ("2026-W18", "2027-01-10", "lost"))):
+            conn.execute("INSERT INTO bets (ts, sport, date, game_day, player, market, side, line, odds, stake_units, status, "
+                         "pnl_units, category) VALUES ('t','nfl',?,?,?,'rec_yds','OVER',50.5,-110,1,?,?,'main')",
+                         (week, played, f"P{i}", status, 0.91 if status == "won" else -1.0))
+        conn.commit()
+        n = {since: ledger.record_split(conn, "side", "nfl", since=since)["settled"]
+             for since in (None, "2026-12-27", "2027-01-04", "2027-01-11")}
+        assert n == {None: 4, "2026-12-27": 3, "2027-01-04": 2, "2027-01-11": 0}, n
+        page = ledger.settled_page(conn, "nfl", since="2027-01-04")["total"]
+        assert page == 2, "the list of bets says the same"
+        conn.close()
+
+
 def test_ask_answers_it_through_its_own_tool():
     with tempfile.TemporaryDirectory() as d:
         conn = _journal(d)

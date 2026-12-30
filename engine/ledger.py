@@ -8990,7 +8990,9 @@ def record_split(conn, split: str, sport: str | None = None, market: str | tuple
         q += f" AND market IN ({','.join('?' * len(keys))})"; args += list(keys)
     if side:
         q += " AND UPPER(side)=?"; args.append(str(side).upper())
-    q += " AND date >= ?"; args.append(since or RECORD_EPOCH)
+    q += " AND date >= ?"; args.append(min(since or RECORD_EPOCH, RECORD_EPOCH))
+    if since and since > RECORD_EPOCH:              # a narrower window goes by the day of the game (`settled_page`)
+        q += f" AND {day_expr()} >= ?"; args.append(since)
     acc: dict = {}
     for r in conn.execute(q, args).fetchall():
         b = acc.setdefault(split_bucket(split, r), {"w": 0, "l": 0, "p": 0, "u": 0.0, "s": 0.0, "be": [], "said": []})
