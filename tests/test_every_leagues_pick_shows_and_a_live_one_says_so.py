@@ -88,7 +88,7 @@ def test_the_line_where_bet_it_stood_says_the_game_is_on():
     fast = [{"sport": "nfl", "g": {"home": "NO", "away": "GB", "live": {"state": "final", "home_score": 33,
                                                                         "away_score": 20}}}]
     fin = _inplay(dict(PICK, kickoff=""), BOARD, "2026-12-06T22:00:00Z", fast=fast)
-    assert 'class="potd-inplay done"' in fin and "<b>Final</b> · GB 20–33 NO · graded overnight" in fin, fin
+    assert 'class="potd-inplay done"' in fin and "<b>Final</b> · GB 20–33 NO · graded on the Record page" in fin, fin
     assert "live-dot" not in fin
     # Started long ago by the clock alone: when it started, not "in progress".
     old = _inplay(PICK, BOARD, "2026-12-06T23:30:00Z")

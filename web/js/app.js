@@ -4199,7 +4199,7 @@ function potdDoneStrip(ph) {
   const hs = g.home_score != null ? g.home_score : lv.home_score, as = g.away_score != null ? g.away_score : lv.away_score;
   return `<div class="potd-live-strip potd-done"><span class="potd-live-score">${ph.state === "final" ? `<b>Final</b>${
     g.home && hs != null && as != null ? ` · ${escapeHtml(teamName(g.away))} ${as}–${hs} ${escapeHtml(teamName(g.home))}` : ""}${
-    res ? ` · <b>${res}</b>, graded overnight` : ""}` : `${potdClockWords(ph.start)}`}${
+    res ? ` · <b>${res}</b>` : ""}` : `${potdClockWords(ph.start)}`}${
     " · no longer at its posted price"}</span><a class="potd-live-door" href="#live">Live tab →</a></div>`;
 }
 
@@ -4228,7 +4228,7 @@ function potdInPlayHTML(pick, d, sport) {
   const score = g.home && g.away && hs != null && as != null ? ` · ${nm(g.away)} ${as}–${hs} ${nm(g.home)}` : "";
   const per = lv.period || g.period;
   if (ph.state === "final") {
-    return `<p class="potd-inplay done" role="status"><b>Final</b>${score} · graded overnight</p>`;
+    return `<p class="potd-inplay done" role="status"><b>Final</b>${score} · graded on the Record page</p>`;
   }
   if (ph.state !== "live" && !(Date.now() - ph.start < POTD_GAME_MS)) {
     return `<p class="potd-inplay done" role="status">${potdClockWords(ph.start)} · graded once it is final</p>`;
@@ -6461,7 +6461,8 @@ const TRACKER_TEAM_MARKETS = new Set(["moneyline", "spread", "team_total", "tota
 /* The number a bet is sitting on right now, from the fast game beside
    it: a prop's from the box rows, a team market's from the score. null
    when neither has it — a game past the box-score cap, a name the box
-   spells another way, a moneyline (the score line says it). A spread's
+   spells another way, a moneyline still being played (the score line says
+   it; at the final it is the margin, null on a tie). A spread's
    number is the bet's team's MARGIN, against the stored line, which the
    journal keeps NEGATED so the standard over grader applies (a KC −3.5
    ticket is line 3.5, side OVER: covers when the margin beats 3.5). */
@@ -6469,7 +6470,7 @@ function trackerCurrent(r, g) {
   const lv = g.live || {};
   if (TRACKER_TEAM_MARKETS.has(r.market)) {
     const hs = lv.home_score, as = lv.away_score;
-    if (hs == null || as == null || r.market === "moneyline") return null;
+    if (hs == null || as == null || (r.market === "moneyline" && (lv.state !== "final" || hs === as))) return null;
     const pickHome = r.player === g.home;
     if (r.market === "total") return Number(hs) + Number(as);
     if (r.market === "team_total") return Number(pickHome ? hs : as);
@@ -6533,6 +6534,17 @@ function trackerFastRows(rows) {
     } else if (st === "final") {
       out.phase = "final";
       if (r.status === "upcoming" || r.status === "tracking") out.status = "final_pending";
+      // WON OR LOST AT THE HORN (30 December 2026). Every pick on a game that had just ended said "FINAL, awaiting the
+      // overnight settle" beside the build's old number. The score settles a team's bet, and the final lines, which a
+      // finished game's row carries for a while (livescore_build._final_box), a player's: the arithmetic the build
+      // does at a final (livepicks.assemble_live_picks). A man in nobody's line waits for the record.
+      const cur = trackerCurrent(r, g), ml = r.market === "moneyline", line = ml ? 0 : r.line;
+      if (cur != null) {
+        if (!ml) out.current = cur;
+        if (out.status === "final_pending") {
+          out.status = cur === line ? "push_pending" : cur > line === (r.side !== "UNDER") ? "won_pending" : "lost_pending";
+        }
+      }
     }
     // THE NUMBER, on the same clock as the score. The fresher figure
     // always replaces the build's; the verdict moves only from
@@ -6788,22 +6800,22 @@ function renderLivePicks() {
           r.market === "strikeouts" ? "out of the game" : "won’t bat again"}</span>`;
     if (r.status === "won_pending")
       return `<span style="color:var(--good);font-weight:800">${icon('check')} WON</span>
-        <span class="lv-sub">${ml(r) ? "final" : `finished at ${r.current}`} — settles officially overnight</span>`;
+        <span class="lv-sub">${ml(r) ? "final" : `finished at ${r.current}`}</span>`;
     if (r.status === "lost_pending")
       return `<span style="color:var(--bad);font-weight:800">${icon('cross')} LOST</span>
-        <span class="lv-sub">${ml(r) ? "final" : `finished at ${r.current}`} — settles officially overnight</span>`;
+        <span class="lv-sub">${ml(r) ? "final" : `finished at ${r.current}`}</span>`;
     if (r.status === "push_pending")
       return `<span style="font-weight:800">${icon('dash')} PUSH</span>
         <span class="lv-sub">landed exactly on ${r.line}</span>`;
     if (r.status === "final_pending")
       return `<span style="color:var(--text-mute);font-weight:700">FINAL</span>
-        <span class="lv-sub">awaiting the overnight settle</span>`;
+        <span class="lv-sub">waiting on the official result</span>`;
     if (r.status === "upcoming")
       return `<span style="color:var(--text-mute);font-weight:700">UPCOMING</span>
         <span class="lv-sub">${escapeHtml(whenLabel(r.game.date, r.game.kickoff) || "today")}</span>`;
     if (r.status === "unmapped")
       return `<span style="color:var(--warn);font-weight:700">OPEN</span>
-        <span class="lv-sub">couldn’t map to a game this cycle — still settles overnight</span>`;
+        <span class="lv-sub">not matched to its game yet; it settles once that ends</span>`;
     if (r.current != null && r.market === "spread") {
       /* A spread's number is a MARGIN and its line is stored negated
          (see `trackerCurrent`): "up 7 · covering −3.5", or "down 3 ·
@@ -7018,8 +7030,7 @@ function renderLivePicks() {
             <span style="display:block;color:var(--text-mute);font-size:var(--fs-sm);margin-top:2px">${gameLine(r.game)}</span>
             ${situationLine(r)}
             ${!isLikelyBook(r.category) && !["report", "overunder"].includes(r.category) && offBoard(r) ? `<span style="display:block;font-size:var(--fs-xs);color:var(--warn);margin-top:2px">
-              ${icon('warn')} the price has moved off the bar since this was journaled — riding at
-              ${american(r.odds)} as placed (also listed under Tonight’s Picks).</span>` : ""}
+              ${icon('warn')} the price has moved since; this one stays at ${american(r.odds)}, as placed.</span>` : ""}
             ${progressBar(r)}
             ${winProb(r)}
             ${marketLine(r)}
@@ -7052,7 +7063,8 @@ function renderLivePicks() {
   const panel = (list, title, sub, empty, foot, lead = "", leadLive = 0, key = "") => {
     const active = list.filter((r) => r.phase !== "final");
     active.sort((a, b) => band(a) - band(b));   // stable: the list's order holds inside a band
-    const done = list.filter((r) => r.phase === "final");
+    const done = list.filter((r) => r.phase === "final").sort((a, b) => band(a) - band(b));
+    const [won, lost] = [0, 3].map((b) => done.filter((r) => band(r) === b).length);
     const n = active.filter((r) => r.phase === "live").length + leadLive;   // the live dot: live bets only
     const head = `
     <div class="section-title">${n
@@ -7067,8 +7079,8 @@ function renderLivePicks() {
       ${active.length ? shown.map(rowHTML).join("") + lvFold(`${key}:more`, `Show ${rest.length} more`, rest.map(rowHTML).join(""))
         : `<p style="padding:12px 14px;margin:0;color:var(--text-mute)">${done.length
             ? `Nothing still playing — every bet on this card has finished.` : empty}</p>`}
-      ${done.length ? lvFold(`${key}:done`, `${done.length} finished — waiting on
-          the official result<span class="lv-done-note">graded on the Record page</span>`, done.map(rowHTML).join(""), "lv-done") : ""}
+      ${done.length ? lvFold(`${key}:done`, `${done.length} finished${won + lost ? `: ${won} won, ${lost} lost`
+          : " — waiting on the official result"}<span class="lv-done-note">graded on the Record page</span>`, done.map(rowHTML).join(""), "lv-done") : ""}
       <p class="list-note" style="padding:8px 14px 10px;margin:0">${foot}</p>
     </div>`;
   };
@@ -7134,11 +7146,9 @@ function renderLivePicks() {
     `every edge bet on today’s card, all placed before their games, each followed live to the final.`,
     `No open ${escapeHtml(leagueNow)} edge bets on today’s card.`,
     `${edge.length} open edge ${pluralWord(edge.length, "bet")} on today’s card${elsewhere
-          ? ` · ${elsewhere} open on other boards — a different sport, or a week that has not been played yet.`
-            + ` This tab tracks THIS league’s card; the Record page counts them all`
-          : ""}. A bet journals the moment it’s recommended and stays here until it
-        settles, even if the pick later leaves the board because prices moved. Scores
-        update every few seconds while a game runs; every bet settles on the official results overnight.`, "", 0, "edge");
+          ? ` · ${elsewhere} open on other boards (another sport, or a week still to be played); the Record page counts them all`
+          : ""}. A bet stays here from the moment we recommend it until it settles, even if its price moves and it leaves the board. Scores
+        update every few seconds while a game runs; each bet settles once its game ends.`, "", 0, "edge");
   // Asked for again by the board, the scoreboard and the report read as each lands, most often with nothing new: what
   // is on the page stands (29 December 2026: seven draws of 11,800 elements on one opening of the tab).
   // The names a drawn face makes up for its own shading are new each time, and no news.
