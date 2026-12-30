@@ -593,6 +593,8 @@ def _role_line(r: dict) -> str:
 #: nflverse's week numbers past the regular season, by its length.
 PLAYOFF_WEEKS = {19: "wild-card round", 20: "divisional round", 21: "conference title game",
                  22: "Super Bowl"}
+#: …and in a player's season line, one game after another: "Wild card CIN 8-56 (9)", not "Wk 19 CIN" (30 December 2026).
+LOG_ROUNDS = {19: "Wild card", 20: "Divisional", 21: "Conference title", 22: "Super Bowl"}
 
 
 def _n(x) -> int:
@@ -616,11 +618,11 @@ def day_label(day: str, season: int, current: int) -> str:
 
 
 def week_label(season: int, week: int, current: int) -> str:
-    """"Wk 5" this season; "2025 wk 13" or "2025 wild-card round" before."""
+    """"Wk 5" or "Wild-card round" this season; "2025 wk 13" or "2025 wild-card round" before."""
     reg = 18 if int(season) >= 2021 else 17
     if int(week) > reg:
         name = PLAYOFF_WEEKS.get(int(week) + (1 if reg == 17 else 0), "playoffs")
-        return f"{season} {name}"
+        return f"{season} {name}" if int(season) != int(current) else name[0].upper() + name[1:]
     return f"Wk {week}" if int(season) == int(current) else f"{season} wk {week}"
 
 
@@ -815,7 +817,7 @@ def season_log(group: str, log: list) -> str:
     bits = []
     for g in log[:10]:
         s, wk = g.get("s") or {}, g.get("wk")
-        head = (f"Wk {wk}" if isinstance(wk, int) else str(wk or "")[5:]) + (f" {g['opp']}" if g.get("opp") else "")
+        head = (LOG_ROUNDS.get(wk) or f"Wk {wk}" if isinstance(wk, int) else str(wk or "")[5:]) + (f" {g['opp']}" if g.get("opp") else "")
         if group == "qb":
             line = f"{_n(s.get('pass_cmp'))}/{_n(s.get('pass_att'))}-{_n(s.get('pass_yds'))}"
             if (s.get("rush_yds") or 0) >= 15:
