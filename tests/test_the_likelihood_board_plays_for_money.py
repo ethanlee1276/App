@@ -568,6 +568,18 @@ def test_the_z_refuses_nonsense_rather_than_inventing_one():
         assert ledger._roi_z(*bad) is None, bad
 
 
+
+
+def test_the_top_chance_band_ends_at_100():
+    """30 December 2026: "More, by chance band" read "75–101%". The last band's top is 1.01 in the file, so that a
+    certain pick has a band (ledger LIKELY_BANDS); no chance is over 100%."""
+    from engine import ledger as L
+    top = max(hi for _lo, hi in L.LIKELY_BANDS)
+    got = _render_likely(_payload(bands=[{"lo": 0.75, "hi": top, "n": 121, "claimed": 0.8278, "actual": 0.7521, "roi": -0.01}]))
+    if got is not None:
+        assert "75–100%" in got and "101%" not in got, got[-900:]
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):

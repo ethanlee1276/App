@@ -1976,7 +1976,7 @@ function recLikelySection(lk, scope) {
   const pct = (x) => (x == null ? "—" : `${(x * 100).toFixed(1)}%`);
   const bands = (lk.bands || []).map((b) => `
     <div class="rl-row rl-cal ${b.actual >= b.claimed ? "won" : "lost"}">
-      <span class="rl-date">${(b.lo * 100).toFixed(0)}–${(b.hi * 100).toFixed(0)}%</span>
+      <span class="rl-date">${(b.lo * 100).toFixed(0)}–${(Math.min(1, b.hi) * 100).toFixed(0)}%</span>
       <span class="rl-main">said ${pct(b.claimed)} · hit <strong>${pct(b.actual)}</strong></span>
       <span class="rl-proc">${b.n} settled</span>
       <span class="rl-pnl ${toneOf(b.roi)}">${b.roi >= 0 ? "+" : ""}${(b.roi * 100).toFixed(1)}%</span>
