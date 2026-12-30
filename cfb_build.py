@@ -609,6 +609,8 @@ def attach_player_quotes(games: list[dict], priced: dict, cache_only: bool,
             payload, _quota = oddsapi.fetch_event_odds(
                 event_id, api_key, markets=PLAYER_MARKETS,
                 sport="cfb", ttl=1800, cache_only=this_cache)
+            if not this_cache and getattr(_quota, "stale", False):
+                live_ok, this_cache = False, True      # the feed never answered: the last copy, as old as its file
         except oddsapi.OddsAPIError:
             payload = None
             if not this_cache:

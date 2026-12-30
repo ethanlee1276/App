@@ -247,7 +247,7 @@ def main() -> None:
                         # pull: a cached payload is a re-read of a price
                         # already recorded, and appending it again would
                         # manufacture a "move" out of the cache.
-                        if args.odds:
+                        if args.odds and not getattr(_q, "stale", False):
                             snaps.append({"a": a, "b": b,
                                           "commence": ev.get("commence_time"),
                                           "books": books})

@@ -1061,6 +1061,10 @@ class Quota:
     used: str = "?"
     #: What THIS call cost by the API's own meter (`x-requests-last`).
     last: str = "?"
+    #: The ask FAILED and what came back is the last copy kept, as old as its file. Whoever dates a price by "I have
+    #: just bought it" asks this first (30 December 2026: a timed-out pull of a three-day-old copy priced college
+    #: football's board as zero seconds old, and went into the live line's history as the price of that minute).
+    stale: bool = False
 
 
 def _read_cached_json(path):
@@ -1172,7 +1176,7 @@ def _request(url: str, cache_name: str, ttl: int = 300,
     except Exception as exc:
         stale = _read_cached_json(path) if path.exists() else None
         if stale is not None:          # fall back to stale cache when offline
-            return stale, Quota()
+            return stale, Quota(stale=True)
         raise OddsAPIError(f"Odds API request failed: {exc}") from exc
 
     # READ BEFORE IT IS KEPT (`_not_prices`): anything but prices is an ask that failed, answered like one.
@@ -1183,7 +1187,7 @@ def _request(url: str, cache_name: str, ttl: int = 300,
         data = None
     if _not_prices(data, url, last):
         if last is not None and not _not_prices(last, url):
-            return last, Quota()
+            return last, Quota(stale=True)
         raise OddsAPIError(f"Odds API answered with something that is not prices: {len(body)} byte(s) starting "
                            f"{body.strip()[:60]!r}")
     if "includeLinks=true" in url:
