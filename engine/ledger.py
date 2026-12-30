@@ -13370,11 +13370,15 @@ def report_calendar(conn, since: str | None = None) -> dict:
     unit is never hidden inside a day of tenth-unit picks. Until then the parlays were left off because one ticket
     outweighs ten picks; the parts are how the page says so.
 
+    AND WHAT A NORMAL NIGHT IS (30 December 2026, engine/nightrange): ``night`` on a day with parlays, how many of them
+    our own chances said would land, the range 8 nights in 10 should fall in, and how many are still to be graded.
+
     Page-only (RECORD_PAGE_ONLY), like the Most Likely calendar."""
     cal = _book_calendar(conn, REPORT_BOOK, since, every=False)
+    nights: dict = {}
     try:
         from . import parlayledger
-        tickets = parlayledger.ticket_calendar(conn, since=since)
+        tickets = parlayledger.ticket_calendar(conn, since=since, nights=nights)
     except Exception as exc:                                  # noqa: BLE001
         print(f"  ⚠️  the game reports' tickets not put on their calendar ({type(exc).__name__}: {exc})")
         return cal
@@ -13395,6 +13399,10 @@ def report_calendar(conn, since: str | None = None) -> dict:
                 d["l"] += t["l"]
                 d["day_u"] = round(d["day_u"] + t["u"], 2)
             d["parts"] = {**({"picks": picks} if picks else {}), **parts}
+            # …and what its parlays should have landed (parlayledger.fill_nights, 30 December 2026): beside the parts, not
+            # one of them, since what is in ``parts`` is added up.
+            if (nights.get(scope) or {}).get(day):
+                d["night"] = nights[scope][day]
         # In the curve's own order: a week label sits at its week (`week_label_day`).
         c["days"] = sorted(by.values(), key=lambda d: week_label_day(d["date"]) or str(d["date"] or ""))
     return cal

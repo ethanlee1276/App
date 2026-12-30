@@ -970,6 +970,22 @@ def _ticket_tally(rows: list) -> dict:
 _ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+def _last_game(conn) -> tuple:
+    """``(SQL, its arguments)`` for a ticket ``p``'s ``legs_day``: the last game its legs were taken from, by their paper
+    rows' game day (a journal with no singles table beside it, a bare parlay store, has none, and each ticket sits on
+    its own day)."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bets'").fetchone() is None:
+        return "NULL", []
+    return ("(SELECT MAX(b.game_day) FROM parlay_legs l JOIN bets b ON b.sport=p.sport AND b.date=p.date "
+            "AND b.player=l.player AND b.market=l.market AND b.category=? WHERE l.parlay_id=p.id)"), [PARLAY_LEG_CATEGORY]
+
+
+def _last_day(t) -> str:
+    """A ticket read with its ``legs_day`` (`_last_game`) on its calendar day: that one, else `ticket_day`."""
+    last = str(t["legs_day"] or "")
+    return last if _ISO_DAY.match(last) else ticket_day(t)
+
+
 def _graded_tickets(conn, sources: dict | None = None, since: str | None = None, sport: str | None = None,
                     day: str | None = None) -> list:
     """Every ticket of ``sources`` ({kind: source}; each game's parlays, gameparlays.SOURCES, by default) the record
@@ -984,17 +1000,12 @@ def _graded_tickets(conn, sources: dict | None = None, since: str | None = None,
     except Exception:                                        # noqa: BLE001
         def is_benched(_sp):
             return False
-    # The last game its legs were taken from: their paper rows' game day (a journal with no singles table beside
-    # it, a bare parlay store, has none, and each ticket sits on its own day).
-    has_bets = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bets'").fetchone() is not None
-    last_game = ("(SELECT MAX(b.game_day) FROM parlay_legs l JOIN bets b ON b.sport=p.sport AND b.date=p.date "
-                 "AND b.player=l.player AND b.market=l.market AND b.category=? WHERE l.parlay_id=p.id)"
-                 if has_bets else "NULL")
+    last_game, category = _last_game(conn)
     out = []
     for kind, source in (SOURCES if sources is None else sources).items():
         q = (f"SELECT p.*, {last_game} AS legs_day FROM parlays p WHERE p.source=? AND p.{AT_START} "
              f"AND p.status IN ('won','lost')")
-        args: list = ([PARLAY_LEG_CATEGORY] if has_bets else []) + [source]
+        args: list = category + [source]
         if sport:
             q += " AND LOWER(p.sport)=?"
             args.append(str(sport).lower())
@@ -1002,8 +1013,7 @@ def _graded_tickets(conn, sources: dict | None = None, since: str | None = None,
             sp = str(t["sport"] or "").lower()
             if not sp or is_benched(sp) or retired(kind, sp):
                 continue
-            last = str(t["legs_day"] or "")
-            d = last if _ISO_DAY.match(last) else ticket_day(t)
+            d = _last_day(t)
             if since and d and d < since or day and d != day:
                 continue
             out.append(dict(t, kind=kind, sp=sp, day=d))
@@ -1031,13 +1041,17 @@ def ticket_totals(conn, sources: dict | None = None, since: str | None = None) -
 CALENDAR_PARTS = (("parlays", None), ("sgpx", "sgpx"))
 
 
-def ticket_calendar(conn, since: str | None = None) -> dict:
+def ticket_calendar(conn, since: str | None = None, nights: dict | None = None) -> dict:
     """THE GAME REPORTS' TICKETS ON THEIR CALENDAR (8 December 2026; Ethan, on the Record page's Report picks
     calendar: "make sure the units from the sgp and sgpx are being put on the calander too, not just the specific
     picks"). ``{scope: {day: {part: {"n", "w", "l", "u"}}}}`` for "all" (every league, less the bench) and each
     league with a graded ticket; ``part`` is "parlays" (each game's own) or "sgpx" (`CALENDAR_PARTS`), each ticket
-    on the day of its last game (`_graded_tickets`), at its own units."""
+    on the day of its last game (`_graded_tickets`), at its own units.
+
+    ``nights``, a dict handed in, is filled beside it with what each of those nights should have landed
+    (`fill_nights`), off the tickets this already reads; a failure there costs the sentence, never the calendar."""
     out: dict = {}
+    held: dict = {}
     for part, which in CALENDAR_PARTS:
         for t in _graded_tickets(conn, SGPX_SOURCES if which else None, since=since):
             if not _ISO_DAY.match(t["day"] or ""):
@@ -1048,6 +1062,63 @@ def ticket_calendar(conn, since: str | None = None) -> dict:
                 c["n"] += 1
                 c["w" if t["status"] == "won" else "l"] += 1
                 c["u"] = round(c["u"] + float(t["pnl_units"] or 0.0), 2)
+            held.setdefault((t["sp"], t["day"]), []).append((t["id"], t["modeled_joint"], t["status"] == "won"))
+    if nights is not None:
+        try:
+            nights.update(fill_nights(conn, held))
+        except Exception as exc:                             # noqa: BLE001
+            print(f"  ⚠️  what a normal night is not worked out ({type(exc).__name__}: {exc})")
+    return out
+
+
+def fill_nights(conn, held: dict) -> dict:
+    """WHAT EACH NIGHT SHOULD HAVE LANDED (30 December 2026, engine/nightrange): ``{scope: {day: night}}`` over the
+    graded tickets of ``held`` ({(league, day): [(id, our chance, landed)]}, `ticket_calendar`'s), for "all" and each
+    league. A night is ``n`` and ``w`` (graded and landed), ``open`` (that day's tickets still to be graded, if any: the
+    page keeps its verdict back), ``said`` and, from nightrange.MIN_FOR_RANGE tickets, ``lo`` and ``hi``
+    (nightrange.band on each ticket's own chance and its legs'), and ``long``, our chance of the least likely one that
+    landed (0 where none did). A night with a ticket we gave no chance has the first three alone.
+
+    0.06 s on a made-up journal of the record's size (7,000 graded tickets of 20,000 legs, among 28,000 parlays):
+    the legs are read by their tickets' own ids, never the whole table, and each league's sums are made once."""
+    from . import nightrange
+    from .gameparlays import SOURCES, retired
+    from .ledger import is_benched
+    ids = sorted(i for ts in held.values() for i, _, _ in ts)
+    legs: dict = {}
+    for at in range(0, len(ids), 500):
+        chunk = ids[at:at + 500]
+        for l in conn.execute("SELECT parlay_id, player, market, side, line, p_final FROM parlay_legs "
+                              f"WHERE parlay_id IN ({','.join('?' * len(chunk))})", chunk):
+            legs.setdefault(l[0], []).append(((str(l[1] or "").lower(), l[2], str(l[3] or "").upper(), l[4]), l[5]))
+    kinds = {source: kind for kind, source in {**SOURCES, **SGPX_SOURCES}.items()}
+    last_game, category = _last_game(conn)
+    waiting: Counter = Counter()
+    for t in conn.execute(f"SELECT p.sport, p.date, p.ts, p.source, {last_game} AS legs_day FROM parlays p "
+                          f"WHERE p.status='open' AND p.{AT_START} AND p.source IN ({','.join('?' * len(kinds))})",
+                          category + list(kinds)):
+        sp = str(t["sport"] or "").lower()
+        if not is_benched(sp) and not retired(kinds[t["source"]], sp):
+            waiting.update((("all", _last_day(t)), (sp, _last_day(t))))
+    nights: dict = {}
+    for (sp, day), ts in held.items():
+        won = [c for _, c, landed in ts if landed]
+        known = all(c for _, c, _ in ts)
+        said, spread = nightrange.sums([(c, legs.get(i, [])) for i, c, _ in ts]) if known else (0.0, 0.0)
+        for scope in ("all", sp):
+            x = nights.setdefault((scope, day), {"n": 0, "w": 0, "said": 0.0, "spread": 0.0, "known": True, "won": []})
+            x["n"] += len(ts)
+            x["w"] += len(won)
+            x["said"] += said
+            x["spread"] += spread
+            x["known"] = x["known"] and known
+            x["won"] += won
+    out: dict = {}
+    for (scope, day), x in nights.items():
+        night = {"n": x["n"], "w": x["w"], **({"open": waiting[scope, day]} if waiting[scope, day] else {})}
+        if x["known"]:
+            night.update(nightrange.band(x["n"], x["said"], x["spread"]), long=round(min(x["won"], default=0.0), 3))
+        out.setdefault(scope, {})[day] = night
     return out
 
 
