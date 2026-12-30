@@ -134,6 +134,12 @@ def test_markets_are_read_from_the_words():
         "Chiefs/Bills Over 47.5": ["total", False],
         "Yankees ML + Judge HR": ["parlays", False],
         "Something odd": None,
+        # A number is not a spread without its sign: every one of these was "spread" (30 December 2026), the range [+-−]
+        # in the reader running from the plus sign to the long minus with the digits in it.
+        "Scottie Scheffler top 10 finish": None,
+        "UFC 311 Makhachev": None,
+        "Nuggets +4": ["spread", False],
+        "Eagles \u22127": ["spread", False],
     }
     js = _node(f"const c = {json.dumps(list(cases))};"
                "console.log(JSON.stringify(c.map((d) => { const m = mbMarket(d); "

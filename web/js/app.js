@@ -17623,7 +17623,7 @@ function mbMarket(desc) {
   if (/\bteam total\b/i.test(d)) return { market: "team total", prop: false };
   if (/\b(ml|moneyline|money line|to win)\b/i.test(d)) return { market: "moneyline", prop: false };
   if (/\b(over|under)\b|\b[ou]\s?\d/i.test(d)) return { market: "total", prop: false };
-  if (/\bspread\b|\b(pk|pick ?em)\b|(^|\s)[+-−]\d+(\.5)?\b/i.test(d)) {
+  if (/\bspread\b|\b(pk|pick ?em)\b|(^|\s)[+\-−]\d+(\.5)?\b/i.test(d)) {
     return { market: "spread", prop: false };
   }
   return null;
