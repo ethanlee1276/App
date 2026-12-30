@@ -17921,7 +17921,14 @@ function mbAcctKey(b) {
 }
 
 function mbRowsFromText(text, fallbackBook) {
-  const rows = mbParseCSV(text);
+  const rows = mbParseCSV(text), was = {};
+  /* The day this import gave the same words until 30 December 2026. A file read in then and read in again now is known
+     by it (mbBulkShow): its evening bets stand in the book a day late, and each came in a second time under its right day. */
+  const dayItWas = (s) => {
+    const t = String(s || "").trim(), at = new Date(t);
+    if (/^\d{4}-\d\d-\d\d/.test(t)) return t.slice(0, 10);
+    return /^\d{1,2}\//.test(t) || isNaN(at) ? null : at.toISOString().slice(0, 10);
+  };
   if (rows.length < 2) {
     return { bets: [], skipped: [{ line: 1, reason: "need a header row "
              + "plus at least one bet row" }], mapping: {} };
@@ -17960,8 +17967,10 @@ function mbRowsFromText(text, fallbackBook) {
       ...(map.close != null && mbParseOdds(cell("close")) != null
         ? { close: mbParseOdds(cell("close")) } : {}),
     });
+    const b = bets[bets.length - 1], old = dayItWas(cell("date"));
+    if (old && old !== b.date) was[b.id] = old;
   }
-  return { bets, skipped, mapping: map };
+  return { bets, skipped, mapping: map, was };
 }
 
 /* Parsed-but-not-committed rows between Preview and Add. */
@@ -18024,6 +18033,8 @@ function mbBulkShow(text) {
   });
   const seen = new Set();
   const fresh = [], dupes = [], already = [];
+  const RIGHT_SINCE = Date.UTC(2026, 11, 31, 5);       // a row's id begins with the moment it was read in
+  let moved = 0;
   for (const b of parsed.bets) {
     const sig = mbSig(b);
     if (have.has(sig) || seen.has(sig)) { dupes.push(b); continue; }
@@ -18042,10 +18053,20 @@ function mbBulkShow(text) {
       dupes.push(b);
       continue;
     }
+    const late = (parsed.was || {})[b.id] && mbSig({ ...b, date: parsed.was[b.id] });
+    const same = late && have.has(late) && book.find((x) => mbSig(x) === late && Number(String(x.id).slice(0, 13)) < RIGHT_SINCE);
+    if (same) {                                        // read in before with its day one late: the same bet, on its day now
+      const at = (unclaimed.get(mbAcctKey(same)) || []).indexOf(same);
+      if (at >= 0) unclaimed.get(mbAcctKey(same)).splice(at, 1);
+      have.delete(late); same.date = b.date; have.add(sig); moved++;
+      if (String(same.result || "pending") === "pending" && b.result !== "pending") { same.result = b.result; already.push(b); }
+      dupes.push(b);
+      continue;
+    }
     seen.add(sig);
     fresh.push(b);
   }
-  if (already.length) mbSave(book);
+  if (already.length || moved) mbSave(book);
   _mbPending = fresh;
   _mbGraded = already.length;
   const mapped = Object.keys(parsed.mapping || {})

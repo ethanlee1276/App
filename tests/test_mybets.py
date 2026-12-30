@@ -320,6 +320,48 @@ console.log(JSON.stringify([said, mbAcctKey(typed) === mbAcctKey(row), mbMonth([
         assert got == [["2026-12-31"] * 9 + [None], True, 1], (zone, got)
 
 
+def test_a_file_read_in_before_its_days_were_right_does_not_come_in_twice():
+    """30 December 2026, found by the reader who tried the mend above before it went live: both checks for a bet already in
+    the book begin with its day. A history file imported before and imported again brought every evening bet in a second
+    time, its stake and its result counted twice; the old code had added nothing."""
+    node = shutil.which("node")
+    if not node:
+        print("      (skipped: no node)")
+        return
+    from _windows import block
+    app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+    csv = ('Date,Bet,Odds,Stake,Result\n"Dec 27, 2026 8:15 PM",Judge Over 1.5 Total Bases,-110,25,Won\n'
+           '"Dec 28, 2026 8:15 PM",Judge Over 1.5 Total Bases,-110,25,Lost\n"Dec 28, 2026 1:05 PM",Chiefs ML,-150,30,Lost\n'
+           '"2026-12-29T01:15:00Z",Lakers -4.5,-110,40,Won\n')
+    code = "\n".join([_slice("const MB_HEADERS", "function mbParseCSV")]
+                     + [block(app, f"function {f}(") for f in (
+                         "etToday", "mbParseCSV", "mbMapHeaders", "mbParseOdds", "mbParseStake", "mbParseDate",
+                         "mbNormResult", "mbAcctKey", "mbSig", "mbRowsFromText", "mbBulkShow")]) + f"""
+let S = [], _mbPending = null, _mbGraded = 0; const mbLoad = () => S, mbSave = (b) => {{ S = b; }}, bx = {{}};
+const oddsTxt = String, mbMoney = String, escapeHtml = String, plural = (n, w) => n + w, icon = () => "", window = {{}};
+const document = {{ getElementById: (k) => (k === "mb-bulk-preview" ? bx : null) }}, csv = {json.dumps(csv)}, out = [];
+const put = (text) => {{ mbBulkShow(text); S = S.concat(_mbPending); return S.map((b) => b.date.slice(5) + b.desc[0]).join(); }};
+for (const older of [true, false]) {{
+  const first = mbRowsFromText(csv, "Other");
+  S = first.bets.map((b, i) => (older ? {{ ...b, id: String(Date.UTC(2026, 11, 29)) + i, date: first.was[b.id] || b.date, result: i ? b.result : "pending" }} : b));
+  out.push([S.map((b) => b.date.slice(5) + b.desc[0]).join(), put(csv), put(csv), S[0].result]);
+}}
+S = [{{ ...mbRowsFromText(csv, "Other").bets[0], date: "2026-12-28", id: String(Date.UTC(2026, 11, 31, 6)) }}];
+out.push(put(csv.split("\\n").slice(0, 2).join("\\n")));
+console.log(JSON.stringify(out));"""
+    for zone in ("America/New_York", "UTC"):
+        got = subprocess.run([node, "-e", code], capture_output=True, text=True, env=dict(os.environ, TZ=zone))
+        assert got.returncode == 0, got.stderr[-600:]
+        older, newer, two = json.loads(got.stdout)
+        right = "12-27J,12-28J,12-28C,12-28L"
+        assert older[0] == ("12-28J,12-29J,12-28C,12-29L" if zone != "UTC" else "12-27J,12-28J,12-28C,12-29L"), older
+        assert older[1:3] == [right, right], (zone, older)
+        assert zone == "UTC" or older[3] == "win", "the bet that moved takes its result from the file too"
+        assert newer == [right, right, right, "win"], (zone, newer)
+        # Read in with the days right, the same words a day later are another bet, and stay one.
+        assert two == "12-28J,12-27J", (zone, two)
+
+
 def test_a_card_counts_the_legs_and_says_the_price_that_was_paid():
     """30 December 2026: a single "points + rebounds + assists" bet was a "3-leg parlay" on its card and in the table, its
     stat cut in three; a six-leg slip whose one-line name stops at 160 characters was a "4-leg parlay" in the table; and a

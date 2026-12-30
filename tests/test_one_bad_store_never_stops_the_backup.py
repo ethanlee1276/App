@@ -77,6 +77,17 @@ def test_a_file_written_to_while_it_is_packed_is_kept_and_a_failed_pack_is_said(
             assert got.returncode == (1 if missed else 0), (code, got.returncode)
 
 
+def test_a_folder_that_changes_while_it_is_measured_does_not_end_the_run():
+    du = shutil.which("du")
+    for count in (f'{du} "$@"\nexit 1\n', "exit 1\n"):        # one file gone as it counted; nothing counted at all
+        with T.Stub() as s:
+            _fill(s)
+            _tool(s, "du", count)
+            got = s.run(remote=s.remote)
+            assert got.returncode == 0 and _note(s)["missed"] == "", (got.returncode, got.stdout[-300:], got.stderr[-300:])
+            assert {"line_history_jsonl", "analytics"} <= set(_names(s.remote)), _names(s.remote)
+
+
 def test_a_restart_in_the_middle_leaves_no_broken_copy_that_passes_for_the_newest():
     with T.Stub() as s:
         _fill(s)

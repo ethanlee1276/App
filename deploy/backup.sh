@@ -601,8 +601,9 @@ for f in "${FILES[@]}"; do
   [[ -e "$ROOT/$f" ]] || continue
   tag="$(basename "$f" | tr '.' '_')"
   out="$DEST/${tag}-${STAMP}.tar.gz"
-  size_mb=$(du -sm "$ROOT/$f" | cut -f1); free_mb=$(df -Pm "$DEST" | awk 'NR==2 {print $4}')
-  if [[ "${size_mb:-0}" -ge "$MEASURE_MB" && "${free_mb:-0}" -lt $(( size_mb * 2 )) ]]; then
+  # du ends with 1 when a file goes while it counts, and did so in 11 of 3,365 counts beside a busy writer: never the run's end.
+  size_mb=$( { du -sm "$ROOT/$f" 2>/dev/null || true; } | cut -f1 ); free_mb=$(df -Pm "$DEST" | awk 'NR==2 {print $4}')
+  if [[ "${size_mb:-0}" -ge "$MEASURE_MB" && "${free_mb:-0}" -lt $(( ${size_mb:-0} * 2 )) ]]; then
     missed "$f" "it is ${size_mb} MB and ${free_mb} MB is free"; continue
   fi
   # tar's 1 is "it changed as we read it": the app adds to these all night, and what was read up to then is whole.
