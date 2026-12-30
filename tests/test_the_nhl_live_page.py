@@ -786,6 +786,11 @@ def test_the_page_in_a_browser_at_390_and_1280():
                     assert page.evaluate("document.querySelectorAll('details.gp-dr').length") == 3
                     rows = page.evaluate("[...document.querySelectorAll('details.gp-dr[open] .lb-play')].map((r) => r.textContent.replace(/\\s+/g, ' ').trim())")
                     assert len(rows) == 6 and "Mika Zibanejad wins the faceoff over Elias Lindholm" in rows[0], rows[:2]
+                    # A goal's row carries the score before its chat button, the others do not: the buttons still stand under one another.
+                    ends = page.evaluate("""(() => { const rows = [...document.querySelectorAll('details.gp-dr[open] .lb-play')].filter((r) => r.querySelector('.pr-chat'));
+                      if (rows[1] && !rows[1].querySelector('.lb-pscore')) rows[1].querySelector('.pr-chat').insertAdjacentHTML('beforebegin', '<span class="lb-pscore">3–1</span>');
+                      return rows.map((r) => [!!r.querySelector('.lb-pscore'), r.getBoundingClientRect().right - r.querySelector('.pr-chat').getBoundingClientRect().right]); })()""")
+                    assert {s for s, _ in ends} == {True, False} and all(abs(gap) <= 1 for _, gap in ends), ends
                     assert "Mika Zibanejad wins the faceoff over Elias Lindholm in the NYR end." in \
                         page.evaluate("document.querySelector('.gc-dv .gc-dv-said').textContent")
                     # The five views fit across a phone; nothing scrolls sideways.

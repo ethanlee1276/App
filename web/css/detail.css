@@ -1357,6 +1357,9 @@ details.gp-dr > :not(summary) { padding: 0 var(--sp-3) var(--sp-2); }
 /* Each row is a grid of its own, so its clock was as wide as its own text and the words began at 47, 55 or 63px ("Q2 0.9", "Q2 8:47",
    "Q2 10:15"; Chicago at Atlanta, 29 December 2026). The longest clock is 55px, 7.1 figures. */
 .gp-dr .lb-play .lb-inn { min-width: 7.1ch; }
+/* The chat button ends at the row's own edge with or without a score before it: on a hockey page 130 of 134 rows had it 8px in, the
+   four goals not. */
+.gp-dr .lb-play > .pr-chat { grid-column: -2; }
 .gp-door { width: 100%; margin-top: var(--sp-2); }
 
 /* ---------------- the compact bar ----------------
