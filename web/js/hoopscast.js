@@ -645,7 +645,9 @@
      "layup"; a three says so ("3-point pull-up jump shot"). */
   const SHOT_WORDS = [[/\blay up\b/g, "layup"], [/\balley oop\b/g, "alley-oop"], [/\bfade away\b/g, "fadeaway"], [/\bpullup\b/g, "pull-up"],
                       [/\bstep back\b/g, "step-back"], [/^layup shot putback$/, "putback layup"], [/^layup driving reverse$/, "driving reverse layup"],
-                      [/^jump shot bank$/, "bank shot"], [/\b(layup|dunk) shot\b/g, "$1"], [/^tip shot$/, "tip-in"]];
+                      [/^jump shot bank$/, "bank shot"], [/\b(layup|dunk) shot\b/g, "$1"], [/^tip shot$/, "tip-in"],
+                      // A shot the scorer has not named yet: "misses a no shot (default shot)" (29 December 2026).
+                      [/^no shot\b.*$/, "shot"]];
   function shotWords(p) {
     let w = lower(labelOf(p)) || "shot";
     SHOT_WORDS.forEach(([re, to]) => { w = w.replace(re, to); });
