@@ -367,14 +367,14 @@
     worn.nodes.forEach((n) => n.remove()); clearInterval(worn.clock); clearInterval(worn.lights); clearTimeout(worn.hello);
     noSign(); root.removeAttribute("data-look"); worn = null;
   }
-  /* The last hour of the year: a small clock under the bar, on every page. Its last minute is on the sign, and at
+  /* The last hour of the year: a small clock at the foot of the bar, on every page. Its last minute is on the sign, and at
      midnight the new year's look goes on with its fireworks, on whatever page is open. */
   function countdown() {
     const now = new Date(), s = secs(now);
     if (now.getMonth() !== 11 || now.getDate() !== 31) return wear();
     let tag = document.querySelector(".hol-tag");
-    if (s <= 3600 && s > 60 && !tag && !wall()) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
-    if (tag) { if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
+    if (s <= 3600 && s > 60 && !tag) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
+    if (tag) { tag.hidden = wall(); if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
     // Whoever opens the page in it, or comes back to it, has the count too, and the day's own sign does not take its place.
     if (s <= 60 && !worn.last && !unread()) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); }
     const clock = document.querySelector(".hol-sign .hol-clock b");

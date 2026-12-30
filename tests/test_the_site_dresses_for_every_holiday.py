@@ -493,6 +493,33 @@ def test_nothing_is_hung_before_the_looks_sheet_is_in_and_nothing_at_all_without
     _in_browser(day)
 
 
+def test_the_last_hours_clock_lies_over_nothing_that_is_read_or_tapped():
+    """It hung 18 pixels under the bar from 23:00 to 23:59: over the last of the Picks page's four buttons once the row was
+    pinned, and over two leagues' marks. And a page that turned into the sign-up kept it."""
+    def night(visit):
+        page = visit("2026-12-31T23:10:00")
+        _until(page, "!!document.querySelector('.hol-tag') && !!document.querySelector('.view.active .picks-switch a, .view.active .picks-switch button')")
+        _until(page, SIGN)
+        page.evaluate("document.querySelector('.hol-board').click(); for (let e = document.querySelector('.view.active .picks-switch'); (e = e.parentElement) && e !== document.body;) e.style.minHeight = '3000px'")
+        page.evaluate("window.scrollTo(0, document.querySelector('.view.active .picks-switch').getBoundingClientRect().top - 40)")
+        page.wait_for_timeout(900)
+        covered = """(() => { const t = document.querySelector('.hol-tag').getBoundingClientRect(), out = new Set();
+          for (let y = t.top + 1; y < t.bottom; y += 3) for (let x = t.left + 1; x < t.right; x += 4) {     // what a tap there would meet: words or a picture
+            const e = document.elementFromPoint(x, y); if (!e || e.closest('.topbar')) continue; if (e.closest('svg, img')) out.add(e.closest('svg, img').outerHTML.slice(0, 60));
+            for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) { const r = document.createRange(); r.selectNodeContents(n);
+              for (const q of r.getClientRects()) if (q.left <= x && q.right >= x && q.top <= y && q.bottom >= y) out.add(n.data.trim()); } }
+          return [...out]; })()"""
+        assert 60 < page.evaluate("document.querySelector('.view.active .picks-switch').getBoundingClientRect().top") < 66, "the row is not pinned: nothing is tested"
+        assert page.evaluate(covered) == [], page.evaluate(covered)
+        page.evaluate("window.scrollTo(0, 0)")
+        page.wait_for_timeout(700)
+        assert page.evaluate(covered) == [], page.evaluate(covered)
+        page.evaluate("document.body.classList.add('on-wall')")
+        _until(page, "!document.querySelector('.hol-tag').getClientRects().length", 2500)
+
+    _in_browser(night)
+
+
 if __name__ == "__main__":
     n = 0
     for name, fn in sorted(globals().items()):

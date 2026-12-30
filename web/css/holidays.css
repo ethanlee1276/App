@@ -39,9 +39,11 @@
 .hol-words > b.long { font-size: 18px; }
 .hol-clock b, .hol-tag { font-variant-numeric: tabular-nums; }
 .hol-clock b { color: var(--text); font-size: var(--fs-lg); }
-.hol-tag { position: fixed; right: 12px; top: calc(var(--hol-top) + 18px); z-index: 39; pointer-events: none;
-  padding: 5px 11px; border-radius: 999px; background: color-mix(in oklab, var(--brand) 22%, var(--panel)); color: var(--text);
-  font-size: var(--fs-xs); font-weight: 600; }
+/* The last hour's clock hangs at the foot of the bar, on the string: a little lower it lay for an hour over the last of
+   the Picks page's four buttons and the marks of two leagues. */
+.hol-tag { position: fixed; right: 12px; top: calc(var(--hol-top) - 9px); z-index: 42; pointer-events: none;
+  padding: 0 10px; border-radius: 999px; background: color-mix(in oklab, var(--brand) 22%, var(--panel)); color: var(--text);
+  font-size: var(--fs-xs); font-weight: 600; line-height: 20px; }
 @keyframes holDown {
   0% { transform: translateY(-170%) rotate(0); }
   45% { transform: translateY(0) rotate(-2.4deg); }
