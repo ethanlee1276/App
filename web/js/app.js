@@ -3902,8 +3902,10 @@ function renderStaleBar(ageMs, ago) {
   // all, and that is the more urgent sentence. Checked first for that
   // reason, and it is the only thing on the page that can say it —
   // every individual board can only report what it managed to load.
+  // …but not over the pages a stranger may open, which show no board (the Record says its own): a stranger, and a
+  // search engine (robots.txt), read "17 boards failed to load" above everything else (30 December 2026).
   const down = wireDown();
-  if (down.length) {
+  if (down.length && !ACCOUNT_OPEN.includes(state.view)) {
     host.hidden = false;
     staleWrite(host, `${icon("warn", 15)}
       <span><b>We could not reach the data for this page.</b>
