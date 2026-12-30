@@ -133,6 +133,8 @@ body.gch-on { overflow: hidden; }
 
 /* ── the list ───────────────────────────────────────────────────────────── */
 .gch-sheet > .gch-body { flex: 1 1 auto; min-height: 0; }
+/* What the others write, for whoever only hears the room (chat.js chatAloud). */
+.gch-said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 .gch-body { overflow-y: auto; overscroll-behavior: contain; padding: 8px 0 12px; display: flex; flex-direction: column; }
 .gch-body > :first-child { margin-top: auto; }
 .gch-empty { display: grid; gap: 4px; padding: 26px 16px; text-align: center; color: var(--text-mute);
