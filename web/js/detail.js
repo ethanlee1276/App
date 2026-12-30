@@ -2496,7 +2496,7 @@ function renderGamePage() {
   const gpFav = spreadFav(gl);
   const gpSp = (side) => gl.spread == null ? "—"
     : `${side === gpFav ? "−" : "+"}${Math.abs(gl.spread).toFixed(1)}`;
-  const gpMl = (v) => v == null ? "—" : oddsTxt(v);
+  const gpMl = (v) => v == null ? "—" : american(v);
   // NOT TWICE (the 2026-09-27 sweep): the hero already draws these three
   // markets (gpLines, the Home card's grid) for any game not yet final,
   // and the card below repeated the same six numbers straight under it.
@@ -6858,7 +6858,7 @@ function gpBoxCardHTML(league, team, groups, short) {
     if (!rows.length) return "";
     const tr = (r) => `<tr><th scope="row" title="${escapeAttr(r.name || "")}">${escapeHtml(short ? gpShortName(r.name) : (r.name || ""))}${
       r.pos ? ` <span class="gp-pos">${escapeHtml(r.pos)}</span>` : ""}</th>${(g.labels || []).map((_l, i) =>
-        `<td>${escapeHtml((r.cells || [])[i] == null ? "—" : String(r.cells[i]))}</td>`).join("")}</tr>`;
+        `<td>${escapeHtml((r.cells || [])[i] == null ? "—" : trueMinus(r.cells[i]))}</td>`).join("")}</tr>`;
     const head = `<thead><tr><th scope="col">${escapeHtml(g.title || "")}</th>${(g.labels || []).map((l) => `<th scope="col">${escapeHtml(l)}</th>`).join("")}</tr></thead>`;
     const key = `bx-${g.key}`;
     const extra = rows.length > GP_BOX_ROWS ? `<details class="gp-bx-more" data-gp-key="${escapeAttr(key)}"${gpOpenAttr(key, false)}><summary>All ${rows.length}</summary>
