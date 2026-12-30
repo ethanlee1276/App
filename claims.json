@@ -250,6 +250,7 @@
     "tests/test_the_record_has_an_outside_witness.py",
     "tests/test_the_record_has_windows.py",
     "tests/test_the_site_dresses_for_every_holiday.py",
+    "tests/test_the_weekly_measurements_take_turns.py",
     "tests/test_the_win_chance_is_never_a_hundred_while_it_is_played.py",
     "tests/test_the_year_is_told_with_its_losses.py",
     "tests/test_touchdown_pairs_come_from_our_research.py",
