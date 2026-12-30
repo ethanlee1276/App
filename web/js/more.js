@@ -4356,7 +4356,8 @@ async function renderUFC() {
                       ["Pushes", pushes, "var(--text-mute)"]];
       return `<div class="section-title">UFC record
           <span class="sub">— every journaled pick, graded from fight results after each card.
-          Its own bucket until it earns more.</span></div>
+          Its own bucket until it earns more.</span></div>${
+          u.each_fight_once ? `<p class="ls-note">${escapeHtml(u.each_fight_once.note)}</p>` : ""}
         <div class="ufc-record">
           <div class="stat-cards">
             ${statCardHTML("trophy", "Record", `${wins}-${losses}`,
@@ -4374,7 +4375,7 @@ async function renderUFC() {
             <div class="ufc-rb-head">Record breakdown</div>
             <div class="ufc-rb-body">
               ${donutRing(legend.map(([k, n, col]) => ({ label: k, value: n, color: col })),
-                          { caption: "Total fights",
+                          { caption: u.each_fight_once ? "Entries" : "Total fights",
                             alt: `${graded} graded: ${wins} won, ${losses} lost, ${pushes} pushed` })}
               <div class="ufc-rb-legend">
                 ${legend.map(([k, n, col]) => `<div class="urb-row">

@@ -3382,6 +3382,13 @@ function recHealthSection(h) {
     ${blind}`;
 }
 
+/* The fights' own record, said wherever the UFC's entries are counted (ledger._each_fight_once, 30 December 2026: 49
+   entries read 20-29 at +20.4%, and were 32 fights, 11-21 at -3.0%). Nothing once no fight is in the journal twice. */
+function recFightsNote(u) {
+  const once = u && u.each_fight_once;
+  return once ? `<p class="rec-win-note">${escapeHtml(once.note)}</p>` : "";
+}
+
 /* UFC record — journaled fight picks in their own probation bucket,
    graded from post-card results. */
 function recUfcSection(u) {
@@ -3408,7 +3415,7 @@ function recUfcSection(u) {
       their real prices (stakes an eighth to a quarter of Kelly) and settle automatically
       from ESPN’s fight results after each card. UFC earns its
       way like every other signal: its own bucket, its own ROI, and no place in the
-      headline record until a real sample says it belongs there.`)}
+      headline record until a real sample says it belongs there.`)}${recFightsNote(u)}
     <div class="stats rec-kpis">
       ${recTile("Flat-stake ROI", fmtRoi(u.roi),
                 `${(u.net_units || 0) >= 0 ? "+" : ""}${(u.net_units || 0).toFixed(2)}u on ${(u.units_staked || 0).toFixed(1)}u staked`,
@@ -4503,7 +4510,8 @@ async function renderRecord() {
      picks) says once, under its headline, that "All bets" leaves it out. */
   const ownNote = scoped && src.own_book
     ? `<p class="rec-win-note">${escapeHtml(recLg(scope))}’s
-        picks keep a record of their own. They aren’t counted in All bets until a real sample says they belong there.</p>`
+        picks keep a record of their own. They aren’t counted in All bets until a real sample says they belong there.</p>${
+        recFightsNote(recordOwnBook(d, scope))}`
     : "";
   /* The summary (app.js recordTableHTML) above the tabs, so every tab reads under the same number; the week moved
      into Overview, and who Zeno is into Zeno’s own row (8 December 2026). */

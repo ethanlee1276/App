@@ -3992,11 +3992,43 @@ def settle_ufc(conn, fetch_result=None, today=None) -> int:
     return settled
 
 
+def _each_fight_once(conn, since: str | None = None) -> dict | None:
+    """The settled fight picks with each fight once, at its first price: {"entries", "fights", "wins", "losses",
+    "net_units", "units_staked", "roi", "note"}, or None when no fight is in the journal twice.
+
+    The rows graded again under a later day of the same weekend (UFC_SAME_FIGHT_DAYS) are still counted by every other
+    figure, because a settled row is never changed; until they are retired the pages say the fights' own record too."""
+    rows = conn.execute("SELECT player, date, status, stake_units, pnl_units FROM bets WHERE category='ufc' "
+                        "AND status IN ('won','lost','push') AND stake_units > 0"
+                        + (" AND date >= ?" if since else "") + " ORDER BY date, id", (since,) if since else ()).fetchall()
+    first, kept = {}, []
+    for r in rows:
+        try:
+            day = datetime.date.fromisoformat(r["date"])
+        except (TypeError, ValueError):
+            continue
+        was = first.get(r["player"])
+        if was is None or (day - was).days > UFC_SAME_FIGHT_DAYS:
+            first[r["player"]] = day
+            kept.append(r)
+    if len(kept) == len(rows):
+        return None
+    won, lost = (sum(r["status"] == s for r in kept) for s in ("won", "lost"))
+    units, staked = (round(sum(r[k] or 0 for r in kept), 2) for k in ("pnl_units", "stake_units"))
+    roi = units / staked if staked else 0.0
+    note = (f"{len(rows)} entries for {len(kept)} fights: a pick that stayed up over a weekend was entered again each day "
+            f"until 30 December. With each fight once, at its first price: {won}-{lost}, {units:+.2f}u, {roi:+.1%}."
+            .replace(" -", " \u2212"))
+    return {"entries": len(rows), "fights": len(kept), "wins": won, "losses": lost, "net_units": units,
+            "units_staked": staked, "roi": round(roi, 4), "note": note}
+
+
 def ufc_report(conn, since: str | None = None) -> dict:
     """The UFC bucket's scoreboard — same shape the other probation
     buckets export, graded fight by fight."""
     p = performance(conn, category="ufc", since=since)
     p["recent"] = recent_settled(conn, limit=15, category="ufc", since=since)
+    p["each_fight_once"] = _each_fight_once(conn, since)
     return p
 
 
@@ -13295,6 +13327,9 @@ def product_lines(rec: dict) -> dict:
     x = line(ufc)
     if x:
         x["staked"] = round(float(ufc.get("units_staked") or 0.0), 2)
+        once = (rec.get("ufc_record") or {}).get("each_fight_once")
+        if once:
+            x["note"] = once["note"]        # 49 entries are 32 fights (_each_fight_once): the line says so too
         put("ufc", "ufc", x)
     return out
 

@@ -10,7 +10,10 @@ the first price, the same record is 11-21, -0.23 units, -3.0%.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -83,6 +86,82 @@ def test_the_bet_is_graded_from_its_bouts_own_day():
     assert asked == [("Ada Striker", "2026-12-12")], asked
     rep = ledger.ufc_report(conn)
     assert (rep["settled"], rep["wins"], rep["net_units"]) == (1, 1, 0.34), rep["net_units"]
+
+
+def _settled(conn, rows):
+    """Settled fight picks as the journal held them before the rule: (fighter, date, odds, won)."""
+    for name, day, odds, won in rows:
+        conn.execute("INSERT INTO bets (ts, sport, date, game_day, player, market, side, line, odds, stake_units, "
+                     "stake_dollars, status, category, pnl_units) VALUES (?, 'ufc', ?, ?, ?, 'moneyline', 'OVER', 0.5, ?, "
+                     "0.2, 0, ?, 'ufc', ?)", (day + "T12:00:00", day, day, name, odds, "won" if won else "lost",
+                                              round(0.2 * odds / 100, 4) if won else -0.2))
+    conn.commit()
+
+
+#: A man on three days, a man on two, a man once, and the first man again a month on: seven entries, four fights.
+WEEKENDS = [("Ada Striker", "2026-10-16", 180, True), ("Ada Striker", "2026-10-17", 180, True),
+            ("Ada Striker", "2026-10-18", 178, True), ("Bo Grappler", "2026-10-23", 144, False),
+            ("Bo Grappler", "2026-10-24", 150, False), ("Cy Clinch", "2026-10-24", 200, False),
+            ("Ada Striker", "2026-11-21", 120, False)]
+
+
+def test_the_report_says_the_fights_own_record():
+    conn = _conn()
+    _settled(conn, WEEKENDS)
+    rep = ledger.ufc_report(conn)
+    assert (rep["settled"], rep["wins"], rep["losses"]) == (7, 3, 4), "the settled rows are left as they are"
+    once = rep["each_fight_once"]
+    assert {k: once[k] for k in ("entries", "fights", "wins", "losses", "net_units", "units_staked", "roi")} == \
+        {"entries": 7, "fights": 4, "wins": 1, "losses": 3, "net_units": -0.24, "units_staked": 0.8, "roi": -0.3}, once
+    assert once["note"].startswith("7 entries for 4 fights: ") and once["note"].endswith("1-3, \u22120.24u, \u221230.0%."), once
+    alone = _conn()
+    _settled(alone, [WEEKENDS[0], WEEKENDS[3], WEEKENDS[6]])
+    assert ledger.ufc_report(alone)["each_fight_once"] is None, "nothing to say when every fight is in it once"
+
+
+def test_the_ufc_pages_own_line_says_it_too():
+    """"Fight picks, UFC: hit 40.8% ... +2.45u on 49 settled" leads the UFC page (web/js/prodline.js)."""
+    conn = _conn()
+    _settled(conn, WEEKENDS)
+    rep = ledger.ufc_report(conn)
+    lines = ledger.product_lines({"by_sport": {"ufc": {"overall": rep}}, "ufc_record": rep})
+    assert lines["ufc"]["ufc"]["note"] == rep["each_fight_once"]["note"]
+    assert "note" not in ledger.product_lines({"by_sport": {"ufc": {"overall": rep}}})["ufc"]["ufc"]
+    node = shutil.which("node")
+    if not node:
+        return
+    src = (ROOT / "web" / "js" / "prodline.js").read_text(encoding="utf-8")
+    fn = src[src.index("  function lineHTML("):src.index("\n  }\n", src.index("  function lineHTML(")) + 4]
+    js = ("const PL_MIN=100, PL_NAME={ufc:'Fight picks'}, pct=(x)=>(100*x).toFixed(1)+'%', units=String, esc=String;"
+          "const block=(r,p,s)=>r[p][s];" + fn + "console.log(lineHTML(" + json.dumps(lines) + ",'ufc','ufc'))")
+    out = subprocess.run([node, "-"], input=js, text=True, capture_output=True, timeout=60)
+    assert out.returncode == 0 and "7 entries for 4 fights" in out.stdout, out.stdout + out.stderr[-600:]
+
+
+def test_every_page_that_counts_the_entries_says_it():
+    """The Record's own section and its UFC side, run in node, and the UFC page's box."""
+    rec = (ROOT / "web" / "js" / "record.js").read_text(encoding="utf-8")
+    more = (ROOT / "web" / "js" / "more.js").read_text(encoding="utf-8")
+    assert "recFightsNote(recordOwnBook(d, scope))" in rec, "the UFC side of the Record, under its headline"
+    box = more[more.index('<div class="section-title">UFC record'):more.index('<div class="ufc-rb-head">Record breakdown')]
+    assert "escapeHtml(u.each_fight_once.note)" in box and "Total fights" not in box
+    assert 'caption: u.each_fight_once ? "Entries" : "Total fights"' in more, "seven entries are not seven fights"
+    node = shutil.which("node")
+    if not node:
+        return
+    fns = "".join(rec[rec.index(f"function {f}("):rec.index("\n}\n", rec.index(f"function {f}(")) + 3]
+                  for f in ("recFightsNote", "recUfcSection", "recordOwnBook"))
+    conn = _conn()
+    _settled(conn, WEEKENDS)
+    js = ("const escapeHtml=String, fmtRoi=String, icon=String, american=String, recDay=String, recRowDay=(b)=>b.date, "
+          "toneOf=()=>'', recTile=(a,b,c)=>`[${a}: ${b} · ${c}]`, recDisclosure=(a,b)=>b, panelEmpty=String;" + fns
+          + "const d={ufc_record:" + json.dumps(ledger.ufc_report(conn), default=str) + "};"
+          "console.log(recUfcSection(d.ufc_record)); console.log('SIDE'+recFightsNote(recordOwnBook(d,'ufc')));"
+          "console.log('NONE['+recFightsNote(recordOwnBook(d,'nfl'))+recFightsNote({settled:4})+']')")
+    out = subprocess.run([node, "-"], input=js, text=True, capture_output=True, timeout=60)
+    assert out.returncode == 0, out.stderr[-900:]
+    section, side = out.stdout.split("SIDE")
+    assert "7 entries for 4 fights" in section and "7 entries for 4 fights" in side and "NONE[]" in side, out.stdout[-600:]
 
 
 if __name__ == "__main__":
