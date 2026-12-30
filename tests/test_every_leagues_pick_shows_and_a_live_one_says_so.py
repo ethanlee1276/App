@@ -65,6 +65,7 @@ def _inplay(pick, data, now_iso, fast=None):
     {LT._fn("zonedInstant")}
     {LT._fn("gameStartMs")}
     {LT._fn("fastReads")}
+    {LT._fn("spoiledG")}
     {LT._fn("potdPhase")}
     {_line(APP, "const POTD_GAME_MS = ")}
     {LT._fn("potdClockWords")}
