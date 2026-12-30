@@ -27766,26 +27766,29 @@ async function fetchAllLive() {
           // `no-cache`: asked every time, a 304 when it has not moved.
           const rf = await quick;
           feed.down = !rf || rf.status !== 404;      // a file the server says is not there is not an outage (fetchJSON)
-          if (rf && rf.ok) {
-            const df = await rf.json();
-            feed = { ok: true, note: String(df.note || ""),
-                     stamp: String(df.generated_at || ""), board };
-            if (Array.isArray(df.games) && df.games.length) {
-              // MERGE, never replace. The fast file knows the score and
-              // the clock; the BOARD knows the odds grid and the live
-              // win-probability track. Wholesale replacement silently
-              // unplugged both the moment the fast loop shipped —
-              // Ethan, 2026-08-18: "the live probablility chart
-              // definitly doesnt show or work." Fast fields win where
-              // both speak (they are fresher); board-only fields
-              // survive.
-              const byKey = new Map(games.map((g) => [`${g.away}@${g.home}`, g]));
-              games = df.games.map((fg) => {
-                const bg = byKey.get(`${fg.away}@${fg.home}`);
-                return bg ? { ...bg, ...fg,
-                              live: { ...(bg.live || {}), ...(fg.live || {}) } } : fg;
-              });
-            }
+          let df = rf && rf.ok ? await rf.json().catch(() => null) : null;
+          if (df) feed = { ok: true, note: String(df.note || ""),
+                           stamp: String(df.generated_at || ""), board };
+          /* A LOST ANSWER NEVER TURNS THE SCORE BACK (30 December 2026). With the connection gone Chicago's 60-58 at Atlanta became the
+             50-44 its board was built with. The last scoreboard that came stays, unless the board in hand is the newer. */
+          const last = feed.down && (_liveFeedState[sport] || {}).last;
+          if (last && !(stampMs(d.generated_at) > stampMs(last.generated_at))) df = last;
+          if (df && Array.isArray(df.games) && df.games.length) {
+            feed.last = df;
+            // MERGE, never replace. The fast file knows the score and
+            // the clock; the BOARD knows the odds grid and the live
+            // win-probability track. Wholesale replacement silently
+            // unplugged both the moment the fast loop shipped —
+            // Ethan, 2026-08-18: "the live probablility chart
+            // definitly doesnt show or work." Fast fields win where
+            // both speak (they are fresher); board-only fields
+            // survive.
+            const byKey = new Map(games.map((g) => [`${g.away}@${g.home}`, g]));
+            games = df.games.map((fg) => {
+              const bg = byKey.get(`${fg.away}@${fg.home}`);
+              return bg ? { ...bg, ...fg,
+                            live: { ...(bg.live || {}), ...(fg.live || {}) } } : fg;
+            });
           }
         } catch (e) {}
         _liveFeedState[sport] = feed;

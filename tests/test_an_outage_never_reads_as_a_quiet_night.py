@@ -396,6 +396,35 @@ def test_the_live_tab_and_homes_strip_know_a_quiet_night_from_scores_that_did_no
     assert 'outageHTML("the live scores", "live")' in body[i:i + 250] and i < body.index("<b>No games live</b>"), "the quiet card comes first"
 
 
+def test_a_lost_answer_never_turns_the_live_tabs_score_back():
+    """30 December 2026, Chicago at Atlanta: 60-58 on the Live tab, and with the phone's connection gone 50-44, the score its board was built
+    with. The last scoreboard that came stays, with the board's odds, until a board newer than it is in hand (a board's stamp is the box's own
+    Eastern time). A league whose file is not there falls back to its board as before, and a scoreboard with no games is not kept."""
+    src = """
+      const LIVE_FEEDS = { nba: "b/nba" }, LIVE_FAST = { nba: "nba" }, SPORT_META = { nba: {} };
+      const LIVE_READ_MS = 4000, LIVE_IDLE_READ_MS = 30000, LIVE_BOARD_MS = 30000, LIVE_BOARD_WAIT_MS = 5, _boardFor = "";
+      let _liveAll = {}, _liveBoards = {}, _liveFeedState = {}, say = {};
+      const state = { view: "live", sport: "mlb", data: null }, settings = () => ({}), whenStill = (k, f) => f();
+      const applyTeamColors = () => {}, renderLiveBoard = () => {}, missed = () => {}, oneAsk = (k, go) => go();
+      async function fetch(u) { const a = say[u]; if (a === undefined) throw new Error("net");
+        return { ok: typeof a === "object", status: typeof a === "object" ? 200 : a, json: async () => { if (a.cut) throw new Error("net"); return a; } }; }
+      const row = (a, h, more) => ({ away: "CHI", home: "ATL", live: { state: "live", away_score: a, home_score: h }, ...more });
+      const board = (at, a, h) => ({ generated_at: at, games: [row(a, h, { odds: 1 })] }), fast = (a, h) => ({ generated_at: "2026-12-30T01:39:50Z", games: [row(a, h)] });
+    """ + _fn("stampMs") + "\n" + _fn("fetchAllLive") + """
+      const go = async (b, f) => { say = { "b/nba": b, nba: f }; _liveAll = { at: 0, games: [] }; _liveBoards = {};
+        return (await fetchAllLive()).map((x) => `${x.g.live.away_score}-${x.g.live.home_score}${x.g.odds ? "+odds" : ""}`).join() + (_liveFeedState.nba.ok ? "" : " (not loaded)"); };
+      const old = board("2026-12-29T20:20:00", 50, 44);
+    """
+    got = _node(src, """(async () => { const out = []; for (const [b, f] of [[old, fast(60, 58)], [old], [old, 503], [old, { cut: 1 }],
+      [board("2026-12-29T20:45:00", 71, 70)], [old, 404], [old, fast(62, 58)], [old, { generated_at: "2026-12-30T01:41:00Z", games: [] }], [old]]) out.push(await go(b, f));
+      process.stdout.write(JSON.stringify(out)); process.exit(0); })()""")
+    if got is None:
+        return
+    assert got[:4] == ["60-58+odds"] + ["60-58+odds (not loaded)"] * 3, (got[:4], "the score went back to the board's")
+    assert got[4] == "71-70+odds (not loaded)", (got[4], "a newer board is not held back by an older scoreboard")
+    assert got[5:] == ["50-44+odds (not loaded)", "62-58+odds", "50-44+odds", "50-44+odds (not loaded)"], (got[5:], "no file, and a file with no games, as before")
+
+
 def test_a_game_page_keeps_its_game_when_one_answer_is_lost():
     """30 December 2026, a phone whose connection drops for one of the page's five-second looks: the score, the plays and the strip of games
     gave way to "No play-by-play for this game yet". The last copy of that game stays. A game that has no file is still said to have none, and
