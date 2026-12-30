@@ -22702,7 +22702,7 @@ async function renderWhy() {
     ${sub ? `<div style="color:var(--text-mute);font-size:var(--fs-sm);margin-top:2px">${sub}</div>` : ""}</div>`;
   const proof = o && (o.settled || o.open)
     ? `<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
-        ${tile("Journaled record", `${o.wins}-${o.losses}-${o.pushes}`, `${o.open} open · every pick, no deletions`)}
+        ${tile("The picks we stake", `${o.wins}-${o.losses}-${o.pushes}`, `${o.open} open · none deleted`)}
         ${tile("Avg CLV", o.avg_clv == null ? "—" : (o.avg_clv >= 0 ? "+" : "") + o.avg_clv.toFixed(2) + " pts",
                "did the market move our way after we bet")}
         ${tile("Process record", procN ? `${proc.good || 0} good · ${proc.bad || 0} bad` : "—",
@@ -22739,8 +22739,8 @@ async function renderWhy() {
       ${pillar(icon("book", 22), "Graded in public", `Every recommended pick journals at its real book price the moment it appears and grades
         itself against the final result — wins, losses, closing-line value, and a calibration curve that says whether "60%" meant 60%.
         Long shots are tracked in a separate bucket, never blended into the headline record.`)}
-      ${pillar(icon("cross", 22), "Built to pass", `Approval gates, humility clamps toward the market, hard pick caps, and pass lists that
-        say why each game was skipped. "No qualifying plays tonight" is a correct output here — a service that must sell picks
+      ${pillar(icon("cross", 22), "Built to pass", `Approval gates, humility clamps toward the market, a limit on what one game and one slate can risk,
+        and pass lists that say why. "No qualifying plays tonight" is a correct output here — a service that must sell picks
         every night can never say it.`)}
     </div>
 
@@ -22756,7 +22756,7 @@ async function renderWhy() {
         ${vsRow("A record you have to take on faith", "A journal that logs every pick automatically at its real price — it cannot be groomed after the fact.")}
         ${vsRow("Graded on wins and losses only", "Graded on process too: a win that closed worse than we bet is flagged as lucky; a loss that beat the close was a good bet.")}
         ${vsRow("A black-box \"algorithm\"", "Named factors on every card, red marks on the negatives, and the pricing math open on this page.")}
-        ${vsRow("More picks when business is slow", "Hard caps and pass lists. The NBA engine maxes at 4 picks a slate; UFC passes on most of every card, with reasons.")}
+        ${vsRow("More picks when business is slow", "NFL, NBA and baseball stakes are halved after a 10-unit losing run, not doubled. UFC passes on most of every card, with reasons.")}
       </table>
     </div>
 
@@ -22764,7 +22764,7 @@ async function renderWhy() {
     <div class="card" style="padding:14px 18px">
       <ul style="margin:0;padding-left:18px;line-height:1.9;color:var(--text-body)">
         <li>No guarantees, locks, or "can’t-miss" anything — that language is how touts talk, and it’s always false.</li>
-        <li>No parlay pushing — the calculator below shows exactly what parlays cost, which is why books advertise them.</li>
+        <li>No parlay without its chance — each one we post says how often it should hit and the lowest price worth taking.</li>
         <li>No hiding losses — the Record page keeps every settled pick, and the lucky wins are labeled as lucky.</li>
         <li>No placing bets and no handling money — this recommends, journals, and grades. The decisions stay yours.</li>
         <li>No secret tier where better picks live — every pick the models publish is graded on the free Record page, wins and losses alike.</li>
