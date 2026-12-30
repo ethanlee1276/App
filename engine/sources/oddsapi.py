@@ -1067,6 +1067,41 @@ class Quota:
     stale: bool = False
 
 
+def _a_quote(row, quotable) -> bool:
+    """Is this row of a market one a price can be read from: a price a book could post, a line (where it has one) that
+    is a number, names that are words?"""
+    if not isinstance(row, dict) or not quotable(row.get("price")):
+        return False
+    if not all(row.get(k) is None or isinstance(row.get(k), str) for k in ("name", "description")):
+        return False
+    try:
+        return row.get("point") is None or abs(float(row["point"])) < 1e6
+    except (TypeError, ValueError):
+        return False
+
+
+def _readable(data):
+    """A payload with every row that is no price left out, whichever call it answers.
+
+    ONE ODD ROW WAS THE BOARD'S (30 December 2026, made to happen with a made-up feed). A price of 1, 0 or 1.91 (a
+    market shut in another odds format) read as +1, "beat" the -110 beside it and was the best price on the game's
+    card: the props' own shop refuses such a number (odds.is_quotable), the game lines never asked. A price in words,
+    a line that is no number or an empty list stopped the build, and every free build after it until the next pull."""
+    from ..odds import is_quotable
+    inside = data.get("data") if isinstance(data, dict) and "data" in data else data
+    if isinstance(inside, list):
+        inside[:] = [ev for ev in inside if isinstance(ev, dict)]
+    for ev in inside if isinstance(inside, list) else [inside]:
+        if not isinstance(ev, dict) or "bookmakers" not in ev:
+            continue
+        ev["bookmakers"] = [b for b in (ev["bookmakers"] or []) if isinstance(b, dict)]
+        for bm in ev["bookmakers"]:
+            bm["markets"] = [m for m in (bm.get("markets") or []) if isinstance(m, dict)]
+            for m in bm["markets"]:
+                m["outcomes"] = [o for o in (m.get("outcomes") or []) if _a_quote(o, is_quotable)]
+    return data
+
+
 def _read_cached_json(path):
     """Parse a cache file, or None when missing/empty/corrupt — a broken
     cache is a MISS, not a raw JSONDecodeError thrown past every caller
@@ -1120,7 +1155,7 @@ def _last_copy(path, url: str, why: str) -> tuple | None:
         return None
     print(f"  ⚠️  the odds feed failed ({why[:110]}): {path.name} answers with its last copy, "
           f"{(_path_age(path) or 0.0) / 60:.0f} min old")
-    return data, Quota(stale=True)
+    return _readable(data), Quota(stale=True)
 
 
 def _request(url: str, cache_name: str, ttl: int = 300,
@@ -1139,12 +1174,12 @@ def _request(url: str, cache_name: str, ttl: int = 300,
     if cache_only:
         cached = _read_cached_json(path) if path.exists() else None
         if cached is not None and not _not_prices(cached, url):
-            return cached, Quota()
+            return _readable(cached), Quota()
         raise OddsAPIError(f"no cached odds yet for {cache_name}")
     if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
         fresh = _read_cached_json(path)
         if fresh is not None and not _not_prices(fresh, url):
-            return fresh, Quota()
+            return _readable(fresh), Quota()
 
     try:
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -1236,7 +1271,7 @@ def _request(url: str, cache_name: str, ttl: int = 300,
                   est=est, billed=billed is not None, used=_count(quota.used))
     except Exception:      # budgeting must never break a fetch
         pass
-    return json.loads(body), quota
+    return _readable(json.loads(body)), quota
 
 
 # --- endpoints --------------------------------------------------------------
@@ -1645,8 +1680,8 @@ def newest_event_cache(event_id: str, sport: str = "nfl"):
             best = (mtime, path)
     if best is None:
         return None, None
-    payload = _read_cached_json(best[1])
-    return (best[1], payload) if payload is not None else (None, None)
+    payload = _readable(_read_cached_json(best[1]))
+    return (best[1], payload) if isinstance(payload, dict) else (None, None)
 
 
 def sport_cache_age(sport: str = "nfl", cache_tag: str = "",
@@ -3188,7 +3223,7 @@ def apply_odds_to_slate(slate, api_key: str | None = None,
     # …and tonight's whole slate, where it is bigger (`off_board_events`).
     night_pairs = {frozenset(p) for p in (getattr(slate, "night_pairs", None) or ())}
 
-    events = list_events(key, ttl=ttl, sport=sport, cache_only=cache_only)
+    events = [ev for ev in list_events(key, ttl=ttl, sport=sport, cache_only=cache_only) if ev.get("id")]
     # A pair can hold TWO games (MLB doubleheader) — keep them all, matched
     # to events by first-pitch time below. Collapsing to one game merged
     # both legs' prices under one line, silently.
