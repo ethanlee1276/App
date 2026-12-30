@@ -674,6 +674,16 @@ def test_a_shootouts_tries_are_on_the_page_and_count_for_nothing():
     assert [(r["period"], r["clock"], r["scoring"], r["away_score"]) for r in P["rows"][-4:]] == [(5, "", False, None)] * 4
     now = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", P["now"]))
     assert "Last play · SO" in now and "Mika Zibanejad does not score in the shootout." in now, now[:300]
+    # Its card in the play list counts the tries that went in, and leaves the score the game's.
+    page = (ROOT / "web" / "js" / "detail.js").read_text()
+    i = page.index("function gpPeriodsHTML(")
+    heads = _node(f"""const GP_REG = {{ nhl: 3 }}, gpPeriodName = (l, n) => (n === 5 ? "Shootout" : `period ${{n}}`), gpOpenAttr = () => "", pbpRoom = () => "",
+        playsHTML = () => "<i></i>";
+      {page[i:page.index(chr(10) + "}" + chr(10), i) + 2]}
+      return gpPeriodsHTML({json.dumps(doc)}, "nhl", {{ plays: {json.dumps(P["rows"])}, say: () => "" }});""")
+    heads = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip() for h in heads.split("</details>")]
+    assert heads[0] == "SO Shootout NYR 0, BOS 1 4 plays NYR 0 BOS 1", heads
+    assert heads[2] == "2 Period 2 NYR 0, BOS 1 3 plays NYR 0 BOS 1", heads
 
 
 # --- the parts it hands the page -----------------------------------------------------
