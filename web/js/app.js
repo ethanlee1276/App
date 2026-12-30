@@ -21655,11 +21655,16 @@ function openFfDossier(name) {
     });
   }
   const info = _ffDossierInfo(name);
-  ov.innerHTML = `<div class="ffd-card" role="dialog"
+  ov.innerHTML = `<div class="ffd-card" role="dialog" aria-modal="true"
     aria-label="Fantasy dossier: ${escapeAttr(name)}">${ffDossierHTML(info)}</div>`;
   ov.classList.add("open");
   document.body.classList.add("ffd-open");
   lockScroll(true);
+  // The keys go into the card, as into the other sheets (30 December 2026: they stayed on the page under it, so Tab
+  // never reached the card and a screen reader said nothing). Again after each drawing, which takes the button away.
+  const keys = () => { if (!ov.contains(document.activeElement)) ov.querySelector(".ffd-close").focus({ preventScroll: true }); };
+  if (!_ffdLet) _ffdLet = keysHold(ov);
+  keys();
   _ffDossierCharts(name, info.position);
   // The full page, when the profile API answers (Ethan's render,
   // 2026-08-18). The compact card above is already on screen, so a
@@ -21678,10 +21683,13 @@ function openFfDossier(name) {
     if (!ov.classList.contains("open")) return;
     card.classList.add("ffd-full");
     card.innerHTML = ffProfileHTML(p, info, bio);
+    keys();
   });
 }
 
+let _ffdLet = null;
 function closeFfDossier() {
+  if (_ffdLet) { _ffdLet(); _ffdLet = null; }
   const ov = document.getElementById("ffd-overlay");
   if (ov) ov.classList.remove("open");
   document.body.classList.remove("ffd-open");

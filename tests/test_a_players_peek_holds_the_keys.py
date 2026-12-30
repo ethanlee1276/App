@@ -33,8 +33,9 @@ def test_the_peek_takes_the_keys_and_gives_them_back():
     assert "if (_pkLet) { _pkLet(); _pkLet = null; }" in closing
     assert closing.index("_pkLet();") < closing.index('ov.classList.remove("open")'), "given back before it hides"
     assert "let _pkLet = null;" in APP
-    # the four sheets share the one helper (the first visit's tour, 9 December 2026, is the fourth)
-    assert APP.count("keysHold(") == 5, "the helper and its four sheets"
+    # the five sheets share the one helper (the first visit's tour, 9 December 2026, is the fourth; a player's Fantasy
+    # card, 30 December, the fifth: tests/test_the_fantasy_card_holds_the_keys.py)
+    assert APP.count("keysHold(") == 6, "the helper and its five sheets"
 
 
 def test_in_a_browser_the_keys_stay_in_the_peek_and_come_back_when_it_closes():
