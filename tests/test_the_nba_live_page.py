@@ -693,6 +693,11 @@ def test_the_page_in_a_browser_at_390_and_1280():
                     rows = page.evaluate("[...document.querySelectorAll('details.gp-dr[open] .lb-play')].map((r) => r.textContent.replace(/\\s+/g, ' ').trim())")
                     assert len(rows) == 8 and "Timeout, Celtics" in rows[0], rows[:2]
                     assert any("LeBron James makes a 3-point step-back jump shot" in r for r in rows), rows
+                    # Whatever the clock reads ("Q2 0.9", "Q2 10:15"), every row's words begin at one place.
+                    left = page.evaluate("""(() => [...document.querySelectorAll('details.gp-dr[open] .lb-play')].map((r, i) => {
+                      r.querySelector('.lb-inn').textContent = ['Q2 0.9', 'Q2 15.8', 'Q2 8:47', 'Q2 10:15'][i % 4];
+                      return r; }).map((r) => r.querySelector('.lb-what').getBoundingClientRect().left - r.getBoundingClientRect().left))()""")
+                    assert max(left) - min(left) <= 1, left
                     # The score wears the scorer's table and the ball; the newest play is on the shared card.
                     assert page.evaluate("document.querySelector('.pbp-sb-side.away .hc-bonus').textContent") == "Bonus"
                     assert "Al Horford grabs a defensive rebound." in page.evaluate("document.querySelector('.gc-dv .gc-dv-said').textContent")
