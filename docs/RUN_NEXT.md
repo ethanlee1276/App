@@ -12,6 +12,8 @@ Copy button.
 
 ## Pick up here (7 December 2026)
 
+30 December (09:30Z, newest): NOTHING NEW TO RUN. For whoever picks the work up: what is saved and not live (three audits on their own branches, Ask's second half, the year card) is the last part of that day's 09:30 entry in docs/CHATS.md.
+
 24 December: YOUR LIST IS AT THE TOP OF docs/WHEN_YOU_ARE_HOME.md, in order. New here: 01l, one read-only command for a few days from now (how the SGPX parlays built from later games are doing) and the switch that turns them off. Still waiting, and first: 01k, the web server's new settings (one write) and its two reads.
 
 21 December (13:30Z, newest): TWO READ-ONLY COMMANDS, 01j, any time. The first prints why adding a wallet address fails for you: every wallet call's answer code from the web server's own log, and the security log's line for each one the explorers failed. The second times one crypto build on the box, which runs every five minutes on the one CPU while the sports builds are already short of it. Neither changes anything. No chat has a shell on the box; only you can run these.

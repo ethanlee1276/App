@@ -54,6 +54,80 @@ or merged by the others.
 
 ## Entries
 
+### 2026-12-30, 09:30 UTC · The main chat · Ask answers from the reports and the whole record, a report says what is new since you last looked, and no player twice
+
+35 commits, all from the owner's "figure out what other audits can be done and what other work too do and start and finish it" and "make sure
+everything here is adding up". **No pick, no parlay and no price changes.**
+
+**New**
+- **A game report you come back to opens with what is new since you last looked**: who is out or back, the spread and the total, the starters,
+  the forecast, and that our picks are in. Each move once, from where you left it to where it is, six at most, then a button that opens the whole
+  list. Report Picks says "3 new since you last looked" on the game's row. What you had seen is kept on your own phone and nowhere else.
+- **"No player twice" on the Parlays page** leaves each player on one parlay, the best one, so one bad game can't lose you two. From 16 November
+  to 28 December one player's miss took down two or more of a night's three likeliest two-leg parlays on 41 of 115 nights.
+
+**Ask Qellys** (the first half of an audit of what it is handed before it answers)
+- **Asked about a game, it reads our report on it first**: every pick and all twelve parlays. It had been shown seven of the twelve, and a long
+  look-up was cut off in the middle without a word; nothing is cut in the middle now, and where a list is not whole it is told so.
+- **It can list what the site runs on**: every report's picks and the SGPX parlays, in every league. It knew only the older lists.
+- **It tells our record as the Record page tells it**: 7,332–8,636 and +889.95u on the record file of 30 December, where it had said 4,298–3,014
+  (the picks we stake alone). It says what that number is made of, any night or week book by book, whether a night was a normal one, which
+  parlays landed and which missed by how much, and what the prices needed. Its card is for the league that was asked about.
+- **A true sentence about our record is no longer struck out of an answer** because of the commas in "7,332–8,636".
+- A question about the weather carried 153,000 characters along, about eight cents each time; it carries 6,100 now.
+
+**Easier to use tonight**
+- **Game Lines in the menu lands on the game lines**, says so in one sentence on a night without a bet on one, and opens the plans for somebody
+  who isn't a member. On most nights it led nowhere.
+- **Report Picks opens on the games you can still bet.** It opened on a game already being played, whose picks were no longer for sale. Games still
+  to play stand first now, then the ones on now, then the finished ones.
+- **The Edge page opens on its picks.** Two long notes stood over the first one (914 pixels down on a phone, now 703).
+- **Your own slips stand first on the Live tab** while they are in play, with what each still needs.
+- **A Pick of the Day that costs more than our own chance says so**, and why it is still the pick: it is chosen because it is likely to land, not
+  because it is cheap. 24 of the 27 since 20 December did. The rule itself was replayed on 241 league-days and stays (68.0% won, 61.5% needed).
+- **Most Likely answers a cold run on the card.** "1/5" stood there in red with nothing said. Over 744 graded picks whose player had cleared the
+  number in none or one of the last five games, 62.0% landed where we had said 60.3%, and the prices needed 62.8%: as honest as the rest, no bargain.
+- **An empty Line Shopping page says when to look again.**
+
+**Sentences that were no longer true.** Every note, tip and Features row was held against the code:
+- The Edge page said no football catch had cleared the bar (345 had been staked), called football long shots "HR" and gave baseball a bar of 70
+  (it is 66). A sharp pick that came without its reason quoted "+13.5% against real closes", a baseball replay's figure, in every league.
+- The Features page had six rows that described an older site (the weekly pick'em is every league's winners, not NFL and college spreads). Its
+  "Game Lines" row opened Futures; it opens the Game Lines tab, and Futures has a row of its own.
+- The Record said no money was ever on the Most Likely lists; 6,905 of those picks carried a stake between 19 September and mid-December, and
+  it says that. Its Long Shots part named four of the seven kinds it holds and said "one a game at most"; it names them from its own file, and
+  says how they have come out: 9.7% landed where the prices needed 11.9%.
+- A league's page named the every-league correction where its picks carry their own. The free pick page's lock named pages that are gone. The
+  crypto page said "top 100" over 250 coins (web/index.html:1237 still says 100 until its script runs: for whoever holds that file).
+- No page prints the owner's first name, and 41 notes to ourselves inside the pages are no longer sent to every visitor (a first visit is 1.8 KB lighter).
+
+**docs/AUDIT_MAP.md** is new: one line for every part of the site, when somebody last went through it to find fault, and when it is due again.
+
+**The bar and the box**
+- On an iPad that shares its screen the site's name goes away (up to 660 px wide), and on an upright iPad it no longer runs
+  under the "Ask Qellys" button: once the bar says "Updated 59m ago" up to 26 px of it did.
+- The box: the eight small Wednesday jobs take turns behind the deep refit (engine/maintenance.SCOUTS). All nine started
+  within six seconds on one processor, and the refit never finished its week: on 29 December the round of the 23rd still
+  owed college football, the NBA and the NFL's props.
+- The box: how well each market sorts its players (engine/rankfit, which opens and shuts the Most Likely shelves) is the last of
+  those jobs now. It ran inside the web server, and this morning's update cut it off for the week. `python3 -m engine.rankfit
+  measure nhl`, which the hockey check tells you to run, did nothing until now.
+
+**For the owner to run:** nothing new. The list is at the top of docs/WHEN_YOU_ARE_HOME.md.
+
+**Stopped half way on purpose (the account's usage was running out), saved on GitHub, NOT live and not cleared for anybody's release:**
+- Three audits, each with its own notes in `docs/audit-notes/`: `claude/audit-adds-up-30-december` (does every number agree from page to page: 43
+  mends and one begun; next: Bankroll, the alerts' stake words, a player's own page), `claude/audit-everybody-30-december` (screen
+  reader, keyboard, newcomers: 18 mends), `claude/audit-breaks-30-december` (a source, a build or the box breaking: 28 mends and one
+  begun; next: a restart in the middle of a nightly job, the restore drill). Nobody but their builders has tried them. Before they go
+  live: finish the two open mends, one fresh reader each, join them one at a time, then the full gate. Commits marked HELD FILE touch files
+  another task holds. The UFC record's one-step correction waits for the owner's yes.
+- Ask, second half: a whole night, the live scores and the standings in short lines (they are too long to be handed over whole); its
+  instructions name hockey and college basketball and put the reports' picks first; a kind word and 1-800-GAMBLER for somebody in trouble.
+- Not started: alerts and emails, crypto, social (docs/AUDIT_MAP.md).
+- "2026, honestly", the year on one card, is built and switched off (`YEAR_CARD` in web/js/record.js). It needs the owner's yes and has to be
+  live by the morning of 31 December.
+
 ### 2026-12-30, 06:30 UTC · The main chat · a look for every holiday, three new things for members, faster pages, no NBA game short of three, and the site's first January
 
 231 commits. The owner asked for all of it between 28 and 30 December: the speed audit, more audits ("figure out what other audits can be done
