@@ -12093,12 +12093,18 @@ def likely_report(conn, since: str | None = None,
     # many of the settled rows were paper and when the money began.
     sp_row = conn.execute(
         "SELECT SUM(category='likely') paper, SUM(category='likely_live') money, "
-        f"MIN(CASE WHEN category='likely_live' THEN {day_expr()} END) money_from "
+        f"MIN(CASE WHEN category='likely_live' THEN {day_expr()} END) money_from, "
+        f"MAX(CASE WHEN category='likely_live' THEN {day_expr()} END) money_to "
         "FROM bets WHERE status IN ('won','lost') AND category IN ('likely','likely_live')"
         + win + sw, wargs + sargs).fetchone()
     p["paper_settled"] = int(sp_row["paper"] or 0)
     p["money_settled"] = int(sp_row["money"] or 0)
     p["money_from"] = sp_row["money_from"] or ""
+    # AND UNTIL WHEN, for a list that carries nothing now, with the graded picks it takes to be staked again: the page
+    # called a book "ZERO dollars" that had carried stakes from September to 14 December.
+    p["money_to"] = sp_row["money_to"] or ""
+    from .stakeplan import LIKELY_GO as _go
+    p["stake_bar"] = _go["n"]
     p["verdict"] = _likely_verdict(p)
     return p
 

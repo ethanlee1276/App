@@ -2038,10 +2038,21 @@ function recLikelySection(lk, scope) {
      "staked" over a book whose first weeks were paper (Ethan, 2026-10-02:
      "we are not telling the truth"); the count of each, and the day the
      money began, are said under it. */
-  const m0 = new Date(`${String(lk.money_from || "").slice(0, 10)}T12:00:00`);
-  const moneyFrom = Number.isFinite(m0.getTime())
-    ? m0.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  const dayOf = (s) => {
+    const t = new Date(`${String(s || "").slice(0, 10)}T12:00:00`);
+    return Number.isFinite(t.getTime()) ? t.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  };
+  const moneyFrom = dayOf(lk.money_from), moneyTo = dayOf(lk.money_to);
   const paperN = lk.paper_settled || 0, moneyN = lk.money_settled || 0;
+  const many = (n) => Number(n).toLocaleString("en-US");
+  /* STAKED ONCE, NOT NOW (30 December 2026). With no league staked, this section fell back on the words of a book that
+     never was: "journaled nightly at no risk", "ZERO dollars behind it", over 18,266 settled picks of which 6,905 had
+     carried 0.25u between 19 September and 14 December. */
+  const was = !money && moneyN > 0;
+  const span = !moneyFrom ? "" : moneyTo && moneyTo !== moneyFrom ? `from ${moneyFrom} to ${moneyTo}` : `from ${moneyFrom}`;
+  const wasMix = !was ? "" : paperN
+    ? `of the ${many(paperN + moneyN)} settled, ${many(paperN)} were on paper and ${many(moneyN)} had real money on them${span ? ` (${span})` : ""}`
+    : `all ${many(moneyN)} settled had real money on them${span ? ` (${span})` : ""}`;
   /* BEHIND ONE TAP (Ethan, 2026-10-02: "we honestly show too much" —
      "yeah do that"). The chance-band table and the per-sport game lines
      are the working under the record, not the record: folded, closed,
@@ -2056,15 +2067,16 @@ function recLikelySection(lk, scope) {
         <div class="card" style="padding:0;margin-top:6px">${bands}</div>` : ""}
       ${gameLines}</details>` : "";
   const mix = money && paperN && moneyN
-    ? ` Of the ${paperN + moneyN} settled, ${paperN} were on paper and ${moneyN} had real money on them${
+    ? ` Of the ${many(paperN + moneyN)} settled, ${many(paperN)} were on paper and ${many(moneyN)} had real money on them${
         moneyFrom ? ` (from ${moneyFrom})` : ""}.` : "";
   return `
     <div class="section-title">Most Likely — ${
-      money ? "staked picks" : "the paper record"}${
+      money ? "staked picks" : was ? "the record" : "the paper record"}${
       spName ? ` · ${escapeHtml(spName)}` : ""}
       <span class="sub">— ${money
         ? `the Most Likely list’s own picks, ${stake}u a row of real money on ${whose}, graded like every other
            bet.${mix} The board’s other picks are scored by tier above`
+        : was ? `journaled every night and graded like every other bet. No money is on it now; ${wasMix}`
         : "journaled nightly at no risk, graded like every other bet"}${
       spName ? `. ${escapeHtml(spName)} rows only — every number in this
       section is that league’s own` : ""}</span></div>
@@ -2079,7 +2091,17 @@ function recLikelySection(lk, scope) {
       printed was true, and whether betting it at the price shown makes money.
       A board can be perfectly calibrated and still lose to the vig — that is
       the expected outcome, not a contradiction — and the ROI column, not the
-      hit column, is the one that settles it.` : `The board claims to
+      hit column, is the one that settles it.` : was ? `The board claims to
+      rank who actually hits, and this is where that claim is checked: each of these
+      picks was written down before its game and graded on the same pass as
+      everything else. ${spName ? `${whose}’s list` : "Some leagues’ lists"} carried ${stake}u a pick of real
+      money${span ? ` ${span}` : ""}, on ${many(moneyN)} of them; ${spName ? "it carries none" : "none does"} today. A
+      list is staked again once it has clearly beaten the price over ${lk.stake_bar || 200}
+      graded picks or more. Two separate questions are being asked: whether the probability
+      we printed was true, and whether betting it at the price shown makes money.
+      A board can be perfectly calibrated and still lose to the vig — that is
+      the expected outcome, not a contradiction — so the ROI column, not the
+      hit column, is the one that decides it.` : `The board claims to
       rank who actually hits, and until it has a settled record that claim rests
       on a backtest. So the top of it is written down every night at a nominal
       stake with ZERO dollars behind it, and graded on the same pass as
@@ -2098,9 +2120,10 @@ function recLikelySection(lk, scope) {
                                   : "inside the noise band")
                       : "nothing settled yet",
                 { lead: true, tone: cal.n && cal.real && cal.gap < 0 ? "bad" : "" })}
-      ${recTile(money ? "ROI" : "Paper ROI",
+      ${recTile(money || was ? "ROI" : "Paper ROI",
                 lk.settled ? (lk.roi >= 0 ? "+" : "") + (lk.roi * 100).toFixed(1) + "%" : "—",
                 money ? `at the price shown · ${stake}u a row on ${whose}`
+                      : was ? "at the price shown · no money on it now"
                       : "at the price shown · no money staked",
                 { tone: toneOf(lk.roi) })}
       ${/* No W-L tile of its own (2026-11-19): the Most Likely record is said once, on the page's top tile. */ ""}
