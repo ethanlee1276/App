@@ -2777,6 +2777,64 @@ def _read_pid_file(module: str) -> dict | None:
         return None
 
 
+#: THE SMALL WEEKLY MEASUREMENTS TAKE TURNS, BEHIND THE REFIT (30 December 2026). They start with the deep refit on
+#: Wednesday, and all nine started within six seconds on the box's one CPU: on 23 December the eight ran 1 to 29 minutes
+#: beside it, inside the fifty it stops itself after, and on the 29th that round still owed college football, the NBA and
+#: the NFL's props; on the 30th the load read 12. Now one that would start beside the refit, the Lab or another of the
+#: eight waits in WAITING_NAME, and `launch_waiting` starts the first in line, each cycle, once none of those runs.
+SCOUTS = ("engine.scouthist", "engine.posspread", "engine.cfb.lineup", "engine.basefit", "engine.qblean",
+          "engine.chemfit", "engine.nhlattempts", "engine.nhlmatchups")
+WAITING_NAME = "weekly_waiting.json"
+
+
+def _waiting() -> list[str]:
+    """The measurements in line, first first. An unreadable file is an empty line."""
+    try:
+        d = json.loads((_child_dir() / WAITING_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [m for m in d if m in SCOUTS] if isinstance(d, list) else []
+
+
+def _keep_waiting(line: list[str]) -> None:
+    p = _child_dir() / WAITING_NAME
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(line), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _runs(module: str) -> bool:
+    c = _CHILDREN.get(module)
+    if c is not None and c["proc"].poll() is None:
+        return True
+    kept = _read_pid_file(module)
+    return bool(kept and _pid_runs(kept["pid"], module))
+
+
+def _ahead_of(module: str) -> str:
+    """What one of SCOUTS waits for now: a heavy job (HEAVY_WEEKLY) or another of the eight, or ""."""
+    return heavy_running() or next((m for m in SCOUTS if m != module and _runs(m)), "")
+
+
+def launch_waiting(log=print) -> list[str]:
+    """Start the first measurement in line (SCOUTS) once nothing it waits for runs; none into a restart
+    (`updater_waiting`), which would kill it. Every cycle, from `run_if_due`. Never raises."""
+    out: list[str] = []
+    try:
+        line = _waiting()
+        if not line or updater_waiting() or _ahead_of(line[0]):
+            return out
+        out = _spawn_module(line[0], log)
+        if not any(x.startswith("⚠️") for x in out):      # could not start: it keeps its place
+            _keep_waiting(line[1:])
+        for x in out:
+            log(f"  {x}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"  ⚠️  the weekly measurements in line not looked at: {exc}")
+    return out
+
+
 def _spawn_module(module: str, log, args: tuple = ()) -> list[str]:
     """Start ``python3 -m module`` as a niced, DETACHED child.
 
@@ -2803,6 +2861,15 @@ def _spawn_module(module: str, log, args: tuple = ()) -> list[str]:
     kept = _read_pid_file(module)
     if kept and _pid_runs(kept["pid"], module):
         return [f"{module}: still running from an earlier cycle (pid {kept['pid']}) — not started again"]
+    ahead = _ahead_of(module) if module in SCOUTS else ""
+    if ahead:
+        try:
+            line = _waiting()
+            if module not in line:
+                _keep_waiting(line + [module])
+            return [f"{module}: waits its turn behind {ahead}"]
+        except OSError as exc:                                 # no line to stand in: it starts now, as it did
+            log(f"  ⚠️  {module}: no place in line ({exc})")
     # -u: a child the kernel kills keeps its last lines in its log (a
     # buffered one left weekly_lab.log empty on the box, 2026-10-07).
     cmd = [sys.executable, "-u", "-m", module, *args]
@@ -3051,6 +3118,7 @@ def _run_board_learning(lconn, hconn, log) -> list[str]:
 def _run_deep_refit(log) -> list[str]:
     """The Wednesday deep fitters, out of process and detached.
     Injectable for tests, which must never spawn the real fitters.
+    The refit starts now; the eight beside it take turns behind it (SCOUTS).
 
     engine.qblean rides along too (step ABZ, 2026-11-22): each quarterback's career split between wide
     receivers, tight ends and backs, which a quarterback change on the next NFL build reads.
@@ -3428,6 +3496,8 @@ def run_if_due(force: bool = False, harvest: bool = True, log=print,
     # Every cycle, before the once-a-day gate: the weekly children an
     # earlier cycle started are logged when they finish, or cut off.
     reap_children(log)
+    # And the next of the small weekly measurements in line (SCOUTS).
+    launch_waiting(log)
     # And the throwaway lookups, every cycle (throttled inside): the meme
     # loop writes them every fifteen seconds, and once a day let 18 GB pile
     # up before anything looked (2026-10-01).
