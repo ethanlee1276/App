@@ -320,6 +320,43 @@ console.log(JSON.stringify([said, mbAcctKey(typed) === mbAcctKey(row), mbMonth([
         assert got == [["2026-12-31"] * 9 + [None], True, 1], (zone, got)
 
 
+def test_a_card_counts_the_legs_and_says_the_price_that_was_paid():
+    """30 December 2026: a single "points + rebounds + assists" bet was a "3-leg parlay" on its card and in the table, its
+    stat cut in three; a six-leg slip whose one-line name stops at 160 characters was a "4-leg parlay" in the table; and a
+    ticket paid without a pushed leg showed +900, $10 staked and +$45.00, which no reader could make add up."""
+    node = shutil.which("node")
+    if not node:
+        print("      (skipped: no node)")
+        return
+    from _windows import block
+    app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
+    acct = open(os.path.join(ROOT, "web", "js", "account.js"), encoding="utf-8").read()
+    own = acct[acct.index("  const resultTag = {"):acct.index("  const betTable = (rows)")]
+    long_ = "6-leg parlay: " + " + ".join(f"Shai Gilgeous-Alexander Over {n}.5 rebounds" for n in range(6))
+    bets = [{"id": 1, "desc": "Jokic Over 45.5 Points + Rebounds + Assists", "sport": "NBA", "stake": 25, "odds": -110, "result": "pending"},
+            {"id": 2, "desc": "2-leg parlay: Jokic Over 45.5 Pts + Reb + Ast + Murray Over 2.5 Threes", "src": "slip", "legs": [{}, {}],
+             "sport": "NBA", "stake": 10, "odds": 260, "result": "pending"},
+            {"id": 3, "desc": long_[:159] + "\u2026", "src": "slip", "legs": [{}] * 6, "sport": "NBA", "stake": 10, "odds": 4000, "result": "loss"},
+            {"id": 4, "desc": "Yankees ML + Judge HR", "sport": "MLB", "stake": 10, "odds": 500, "result": "push"},
+            {"id": 5, "desc": "2-leg parlay: A ML + B ML", "src": "slip", "legs": [{}, {}], "sport": "NFL", "stake": 10, "odds": 900,
+             "paid_odds": 450, "result": "win"}]
+    code = "\n".join(block(app, f"function {f}(") for f in ("mbDecimal", "mbProfit", "mbLegs", "mbMoney")) + f"""
+const escapeHtml = String, escapeAttr = String, icon = () => "", pcolor = () => "x", window = {{}}, MINUS = "\u2212";
+const oddsTxt = (o) => (o > 0 ? "+" : MINUS) + Math.abs(o), bets = {json.dumps(bets)};
+{own}
+const text = (h) => h.replace(/<button[^]*?<\\/button>/g, "").replace(/<[^>]+>/g, "|").replace(/\\s+/g, " ").replace(/(\\| ?)+/g, "|");
+console.log(JSON.stringify(bets.map((b) => [text(card(b)), text(tableRow(b))])));"""
+    out = subprocess.run([node, "-e", code], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr[-600:]
+    got = json.loads(out.stdout)
+    assert not [x for x in got[0] if "leg parlay" in x] and got[0][0].count("Points + Rebounds + Assists") == 1, got[0]
+    assert [("2-leg" in x, "4-leg" in x) for x in got[1]] == [(True, False)] * 2, got[1]
+    assert "|Murray Over 2.5 Threes|" in got[1][0], got[1]
+    assert all("|6-leg parlay|" in x for x in got[2]), got[2]
+    assert all("|2-leg parlay|" in x for x in got[3]) and "|Yankees ML|Judge HR|" in got[3][0], got[3]
+    assert all("+$45.00" in x and "paid at +450, a leg off" in x for x in got[4]) and not any("paid at" in x for r in got[:4] for x in r), got[4]
+
+
 def test_a_claimed_row_cannot_swallow_a_second_wager():
     """Two different bets can share a date, book, stake and price — a
     parlay and a straight at −110 for $25 on the same night. The preview

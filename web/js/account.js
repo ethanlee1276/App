@@ -670,9 +670,15 @@ function renderMyBets() {
     : (b.odds > 0 ? b.stake * b.odds / 100 : b.stake * 100 / Math.abs(b.odds));
   // A saved slip plays its night back (js/extras.js replayInto).
   const replayBtn = (b) => b.src === "slip" && b.result !== "pending" ? `<button class="mb-act" data-xt="replay" data-id="${escapeAttr(b.id || "")}">Replay</button>` : "";
+  // The legs a ticket's words name (app.js mbLegs: the plus in "points + rebounds + assists" joins none), and how many it
+  // has: a saved slip's own count, its one-line name being cut at 160 characters.
+  const legsOf = (b) => { const l = mbLegs(b.desc); return l.length > 1 ? l : null; };
+  const nLegs = (b, legs) => `${b.src === "slip" && (b.legs || []).length > 1 ? b.legs.length : legs.length}-leg parlay`;
+  // Won with a leg pushed or its man out: paid without that leg, so the money is not the printed price's.
+  const paidAt = (b) => b.result === "win" && b.paid_odds ? ` · paid at ${escapeHtml(oddsTxt(b.paid_odds))}, a leg off` : "";
   const card = (b) => {
     const [label, color] = resultTag[b.result] || resultTag.pending;
-    const legs = (b.desc || "").includes(" + ") ? (b.desc || "").split(" + ") : null;
+    const legs = legsOf(b);
     const actions = b.result === "pending"
       ? `<button class="mb-act win" data-act="mbResult" data-arg="${b.id}" data-arg2="win">Win</button>
          <button class="mb-act loss" data-act="mbResult" data-arg="${b.id}" data-arg2="loss">Loss</button>
@@ -684,12 +690,12 @@ function renderMyBets() {
     return `<article class="mbc ${b.result === "pending" ? "open" : escapeHtml(b.result)}"
         data-mbid="${escapeAttr(b.id || "")}">
       <div class="mbc-head">
-        <span class="mbc-title">${legs ? `${legs.length}-leg parlay` : escapeHtml(b.desc || "")}</span>
+        <span class="mbc-title">${legs ? nLegs(b, legs) : escapeHtml(b.desc || "")}</span>
         <span class="hd-o">${escapeHtml(oddsTxt(b.odds))}</span>
         <span class="hd-chip ${chipTone[b.result] || "warn"}">${label}</span></div>
       ${legs ? `<ul class="mbc-legs">${legs.map((l) =>
         `<li>${escapeHtml(l)}</li>`).join("")}</ul>` : ""}
-      <div class="mbc-sub">${escapeHtml(b.book || "")}${b.sport ? ` · ${escapeHtml(b.sport)}` : ""} · ${escapeHtml(b.date || "")}</div>
+      <div class="mbc-sub">${escapeHtml(b.book || "")}${b.sport ? ` · ${escapeHtml(b.sport)}` : ""} · ${escapeHtml(b.date || "")}${paidAt(b)}</div>
       <div class="mbc-foot"><span class="mbc-stake">${mbMoney(b.stake)} staked</span>
         <span class="mbc-outcome">${outcome}</span>
         <span class="mb-actions">${replayBtn(b)}${actions}
@@ -703,12 +709,12 @@ function renderMyBets() {
   // market label.
   const tableRow = (b) => {
     const [label, color] = resultTag[b.result] || resultTag.pending;
-    const legs = (b.desc || "").includes(" + ") ? (b.desc || "").split(" + ") : null;
-    const type = legs ? `${legs.length}-leg parlay` : (b.sport || "Single");
+    const legs = legsOf(b);
+    const type = legs ? nLegs(b, legs) : (b.sport || "Single");
     return `<tr data-mbid="${escapeAttr(b.id || "")}">
       <td>${escapeHtml(b.date || "")}</td>
       <td class="mbt-pick">${escapeHtml(b.desc || "")}
-        <span class="mbt-book">${escapeHtml(b.book || "")}</span></td>
+        <span class="mbt-book">${escapeHtml(b.book || "")}${paidAt(b)}</span></td>
       <td>${escapeHtml(type)}</td>
       <td class="num">${escapeHtml(oddsTxt(b.odds))}</td>
       <td class="num">${mbMoney(b.stake)}</td>
