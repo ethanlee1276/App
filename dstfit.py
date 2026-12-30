@@ -46,6 +46,7 @@ import sys
 
 from engine import dstproj
 from engine.db import connect
+from engine import wholefile
 
 
 def _weeks(spec: str) -> list[int]:
@@ -261,7 +262,7 @@ def main(argv=None) -> int:
     print(f"  League: {json.dumps(doc['league'])}")
     if args.save:
         dstproj.FIT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        dstproj.FIT_PATH.write_text(json.dumps(doc, indent=1))
+        wholefile.put(dstproj.FIT_PATH, json.dumps(doc, indent=1))
         print(f"  Saved: {dstproj.FIT_PATH}")
     return 0
 

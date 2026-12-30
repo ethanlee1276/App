@@ -36,6 +36,7 @@ import sys
 
 from engine.sources.fetch import CACHE_DIR, DataUnavailable
 from engine.sources import nflpreseason as pre
+from engine import wholefile
 
 
 def report(season: int, show_raw: bool = False) -> int:
@@ -176,7 +177,7 @@ def write_board(season: int, out: str) -> int:
     path = pathlib.Path(out)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = pre.board_payload(games, season)
-    path.write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    wholefile.put(path, json.dumps(payload, indent=1))
     span = f"{payload['first']} → {payload['last']}"
     print(f"  preseason      : {payload['total']} game(s), {span}, "
           f"{payload['complete']} final → {path}")

@@ -51,7 +51,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import modelstate as _modelstate
+from . import modelstate as _modelstate, wholefile
 
 DEFAULT_PATH = Path(_modelstate.path("hypotheses.json"))
 
@@ -356,7 +356,7 @@ def log_llm_spend(usage: dict, model: str, kind: str = "propose",
         rows = []
     rows.append(entry)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(rows, indent=1))
+    wholefile.put(p, json.dumps(rows, indent=1))
     return entry
 
 
@@ -563,7 +563,7 @@ def save(store: dict, path=None) -> Path:
     """
     p = Path(path if path is not None else DEFAULT_PATH)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(store, indent=1))
+    wholefile.put(p, json.dumps(store, indent=1))
     from .storecache import forget
     forget(p)
     _cache.clear()

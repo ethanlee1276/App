@@ -34,7 +34,7 @@ from __future__ import annotations
 import json
 import os
 
-from . import feedstate as _feedstate
+from . import feedstate as _feedstate, wholefile
 
 #: Beside the other feed state. Relative, like every feedstate path —
 #: builds run from the repo root.
@@ -95,10 +95,7 @@ def remember(pairs: dict, path: str | None = None) -> int:
             return 0
         current.update(clean)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = f"{path}.tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"teams": dict(sorted(current.items()))}, fh, indent=2)
-        os.replace(tmp, path)      # atomic: a torn map is worse than none
+        wholefile.put(path, json.dumps({"teams": dict(sorted(current.items()))}, indent=2))   # a torn map is worse than none
         return len(fresh)
     except OSError:
         return 0
@@ -149,10 +146,7 @@ def remember_ids(pairs: dict, path: str | None = None) -> int:
             current.pop(k, None)
         current.update(clean)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = f"{path}.tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"ids": dict(sorted(current.items()))}, fh, indent=2)
-        os.replace(tmp, path)      # atomic: a torn map is worse than none
+        wholefile.put(path, json.dumps({"ids": dict(sorted(current.items()))}, indent=2))     # a torn map is worse than none
         return len(fresh)
     except OSError:
         return 0

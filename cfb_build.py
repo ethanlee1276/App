@@ -609,6 +609,8 @@ def attach_player_quotes(games: list[dict], priced: dict, cache_only: bool,
             payload, _quota = oddsapi.fetch_event_odds(
                 event_id, api_key, markets=PLAYER_MARKETS,
                 sport="cfb", ttl=1800, cache_only=this_cache)
+            if not this_cache and getattr(_quota, "stale", False):
+                live_ok, this_cache = False, True      # the feed never answered: the last copy, as old as its file
         except oddsapi.OddsAPIError:
             payload = None
             if not this_cache:
@@ -662,6 +664,7 @@ def attach_player_quotes(games: list[dict], priced: dict, cache_only: bool,
             shown_stale_oldest = max(shown_stale_oldest, float(age or 0.0))
         if age is not None:
             oldest = age if oldest is None else max(oldest, age)
+        games[i]["props_age_s"] = age                        # on every player's row (oddsapi.player_price_stamp)
         pulled += 1
         quotes: dict = {}
         for (norm, _mkt), qs in oddsapi.parse_event_scorers(payload).items():
@@ -2013,6 +2016,7 @@ def main() -> None:
         # college football had no line moves, no "moved against the money" note and no close for its game bets.
         _ml = lines.get("moneyline") or (None, None)
         gd["home_ml"], gd["away_ml"] = (_ml[0] or None), (_ml[1] or None)
+        gd["price_age_s"], gd["price_stale"] = lines.get("price_age_s"), bool(lines.get("price_stale"))
     # A STARTED GAME'S PREGAME LINE, back off the tape (`lines_at_kickoff`).
     _kept = lines_at_kickoff(out["games"])
     if _kept:

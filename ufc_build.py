@@ -248,9 +248,10 @@ def main() -> None:
                         # already recorded, and appending it again would
                         # manufacture a "move" out of the cache.
                         if args.odds:
-                            snaps.append({"a": a, "b": b,
-                                          "commence": ev.get("commence_time"),
-                                          "books": books})
+                            if not getattr(_q, "stale", False):        # an ask that failed is a re-read too
+                                snaps.append({"a": a, "b": b,
+                                              "commence": ev.get("commence_time"),
+                                              "books": books})
                         # THE PICK OF THE DAY reads every book's pair and
                         # how old the payload is (`potd.fight_lines`).
                         bouts.append({"a": a, "b": b, "commence": ev.get("commence_time"),

@@ -49,7 +49,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from . import modelstate
+from . import modelstate, wholefile
 
 SEASONS = (2021, 2022, 2023, 2024, 2025, 2026)
 BASE_GAMES = 6
@@ -212,9 +212,9 @@ def save(res: dict, path=None) -> None:
     p = Path(path or _store())
     p.parent.mkdir(parents=True, exist_ok=True)
     proven = {k: v for k, v in res["effects"].items() if v["proven"]}
-    p.write_text(json.dumps({"version": 1, "proven": proven,
-                             "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")},
-                            indent=1), encoding="utf-8")
+    wholefile.put(p, json.dumps({"version": 1, "proven": proven,
+                                 "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")},
+                                indent=1))
 
 
 def main(argv=None) -> int:

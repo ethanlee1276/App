@@ -46,7 +46,7 @@ import math
 import time
 from pathlib import Path
 
-from . import feedstate as _feedstate
+from . import feedstate as _feedstate, wholefile
 from .crowd import ensure_tables
 
 STATE_PATH = Path(_feedstate.path("crowdfit.json"))
@@ -275,7 +275,7 @@ def run(conn, write: bool = True, crowd_conn=None) -> dict:
     if write:
         try:
             STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-            STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
+            wholefile.put(STATE_PATH, json.dumps(state, indent=2))
         except OSError:
             pass
     return state

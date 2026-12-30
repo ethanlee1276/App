@@ -21,7 +21,7 @@ until a team announces). This sandbox cannot reach ESPN; `ingest.py nhl
 """
 from __future__ import annotations
 
-from .fetch import DEFAULT_AGENT, DataUnavailable, fetch_json
+from .fetch import DEFAULT_AGENT, DataUnavailable, fetch_json, row_by_row
 
 SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard"
 
@@ -37,6 +37,7 @@ def _txt(v) -> str:
     return str(v or "").strip()
 
 
+@row_by_row("events")
 def parse_probables(payload: dict) -> dict:
     """{team abbreviation: {"name", "status"}} for every side ESPN names a
     goalie for. Status is "confirmed" or "probable"."""

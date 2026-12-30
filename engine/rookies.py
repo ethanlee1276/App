@@ -37,6 +37,8 @@ from __future__ import annotations
 import json
 import math
 
+from . import wholefile
+
 MARKETS = ("rec_yds", "receptions", "rush_yds")
 POSITIONS = ("WR", "TE", "RB")
 UNDRAFTED = 260
@@ -238,8 +240,7 @@ def save(res: dict) -> str:
     import os
     p = modelstate.path(STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(res, fh, indent=1)
+    wholefile.put(p, json.dumps(res, indent=1))
     return p
 
 

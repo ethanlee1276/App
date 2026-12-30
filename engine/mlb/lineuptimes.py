@@ -37,6 +37,8 @@ import json
 import time
 from pathlib import Path
 
+from .. import wholefile
+
 STORE = Path("data/cache/lineup_times.json")
 
 #: Beyond this, the observation is too coarse to call a boundary. Four
@@ -57,7 +59,7 @@ def _load(path: Path | None = None) -> dict:
 def _save(data: dict, path: Path | None = None) -> None:
     p = Path(path) if path else STORE
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+    wholefile.put(p, json.dumps(data, indent=1, sort_keys=True))
 
 
 def note_look(date: str, game_pk, posted: bool, ts: float | None = None,

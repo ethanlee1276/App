@@ -261,6 +261,8 @@ def _fetch(event_id: str, keys: list[str], league: str) -> dict:
     from .sources import oddsapi
     payload, _quota = oddsapi.fetch_event_odds(event_id, oddsapi.get_api_key(), markets=keys,
                                                sport=league, ttl=60, lane=oddsapi.SLIP_LANE)
+    if getattr(_quota, "stale", False):
+        raise oddsapi.OddsAPIError("the feed did not answer, and its last copy is not a price pulled just now")
     return payload
 
 

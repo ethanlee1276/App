@@ -33,6 +33,8 @@ import time
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
+from . import wholefile
+
 STATE_PATH = Path(__file__).parent.parent / "data" / "cache" / "odds_budget.json"
 
 # Never spend below this many CREDITS — leaves real room for manual pricing
@@ -283,7 +285,7 @@ def load(path: Path | str | None = None) -> BudgetState:
 def save(state: BudgetState, path: Path | str | None = None) -> None:
     path = Path(path or STATE_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state.to_dict(), indent=2))
+    wholefile.put(path, json.dumps(state.to_dict(), indent=2))
 
 
 # --- the spend ledger --------------------------------------------------------
@@ -797,7 +799,7 @@ def log_decision(lane: str | None, ok: bool, reason: str, credits: int | None = 
         # Bounded: the loop reaches this several times a minute, all day.
         if f.stat().st_size > 1_500_000:
             lines = f.read_text(encoding="utf-8").splitlines()[-DECISIONS_KEEP:]
-            f.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            wholefile.put(f, "\n".join(lines) + "\n")
     except Exception:                                        # noqa: BLE001
         pass
 
@@ -1677,8 +1679,14 @@ def should_refresh(requests_per_refresh: int, now: float | None = None,
     """
     now = now if now is not None else time.time()
     state = load(path)
+    # A CLOCK THAT RAN AHEAD AND WAS PUT RIGHT left stamps in the future, and no league bought a price until that hour
+    # came (30 December 2026): a last pull more than six hours from now (how long a price is current) is no last pull,
+    # and no wait is longer than the longest.
+    ahead = now + 6 * 3600
+    state.sport_last_refresh = {k: v for k, v in state.sport_last_refresh.items() if v <= ahead}
+    state.last_refresh_ts = state.last_refresh_ts if state.last_refresh_ts <= ahead else 0.0
     retry_at = state.retry_ts(sport)
-    if retry_at and now < retry_at:
+    if retry_at and now < retry_at <= now + max(FAILED_PULL_RETRY_S, SHORT_PULL_RETRY_S):
         return False, (f"last paid pull never reached the odds API or "
                        f"bought short — retrying ~{_fmt_clock(retry_at)}")
     window = prime_window(kickoffs, now)

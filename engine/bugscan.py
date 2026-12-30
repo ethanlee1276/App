@@ -53,6 +53,8 @@ import subprocess
 import time
 from collections import defaultdict
 
+from . import wholefile
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG_DIR = os.path.join(ROOT, "data", "logs")
 #: The crash log, and the size past which its older half is dropped.
@@ -192,8 +194,7 @@ def record_server(kind: str, exc: BaseException | None = None, where: str = "",
                 if size > SERVER_LOG_MAX // 2:
                     break
                 keep.append(ln)
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.writelines(reversed(keep))
+            wholefile.put(path, "".join(reversed(keep)))
         return True
     except Exception as exc:                                     # noqa: BLE001
         # A lost line must never cost the response it describes, but a

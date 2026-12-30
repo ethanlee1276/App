@@ -31,7 +31,7 @@ import re
 import time
 
 from ..nhlnames import by_position
-from .fetch import CACHE_DIR, DEFAULT_AGENT, fetch_json
+from .fetch import CACHE_DIR, DEFAULT_AGENT, fetch_json, reads, row_by_row
 
 ROOT = "https://site.api.espn.com/apis/site/v2/sports"
 
@@ -149,7 +149,8 @@ def fetch_injuries(league: str):
     # PACKED (step ACT, 22 November): the NFL's board is 8.8 MB a read unpacked, read every minute in an inactives
     # window; asked for gzip, ESPN sends it packed and fetch_json unpacks it.
     return fetch_json(LEAGUES[league], f"espn_injuries_{league}.json",
-                      ttl=ttl_for(league), user_agent=DEFAULT_AGENT, headers=GZIP)
+                      ttl=ttl_for(league), user_agent=DEFAULT_AGENT, headers=GZIP,
+                      good=reads(parse_injuries, "injuries", "injuries"))
 
 
 #: ESPN keeps a player in the injuries feed after he is cleared, with the
@@ -400,6 +401,7 @@ def newest_word(row: dict, now: dt.datetime | None = None) -> dict | None:
     return {"word": word, "day": day, "by": reported_by(row["comment"])}
 
 
+@row_by_row("injuries", "injuries")
 def parse_injuries(payload) -> list[dict]:
     """ESPN's envelope → flat rows, one per player designation.
 

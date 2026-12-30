@@ -37,6 +37,8 @@ from __future__ import annotations
 import json
 import math
 
+from . import wholefile
+
 PRACTICE = {"did not participate in practice": "DNP", "did not practice": "DNP", "dnp": "DNP",
             "limited participation in practice": "Limited", "limited": "Limited",
             "full participation in practice": "Full", "full": "Full"}
@@ -238,8 +240,7 @@ def save(res: dict) -> str:
         d = {}
     d[res["sport"]] = {k: res[k] for k in ("table", "clubs", "held_out", "seasons")}
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(d, fh, indent=1)
+    wholefile.put(p, json.dumps(d, indent=1))
     return p
 
 

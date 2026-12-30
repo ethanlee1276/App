@@ -122,7 +122,7 @@ def load(path=None) -> dict | None:
         m = json.loads(p.read_text())
     except (OSError, ValueError):
         return None
-    return m if m.get("cells") else None
+    return m if isinstance(m, dict) and m.get("cells") else None
 
 
 def fit_from_db(conn, seasons=None) -> dict:

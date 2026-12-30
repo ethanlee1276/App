@@ -288,7 +288,7 @@ def test_a_cached_board_looks_for_the_games_it_never_bought_by_name():
 
 def test_every_event_pull_is_written_by_the_one_request_that_names_it():
     src = (ROOT / "engine" / "sources" / "oddsapi.py").read_text(encoding="utf-8")
-    assert src.count("path.write_text(body)") == 1 and "path.write_text(body)\n    _name_pull(cache_name)\n" in src
+    assert src.count("_keep(path, body)") == 1 and "if _keep(path, body):\n        _name_pull(cache_name)\n" in src
     for p in list(ROOT.glob("*.py")) + list((ROOT / "engine").rglob("*.py")):
         text = p.read_text(encoding="utf-8")
         for line in text.splitlines():

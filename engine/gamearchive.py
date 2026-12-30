@@ -42,7 +42,7 @@ import os
 import re
 from pathlib import Path
 
-from .sources.fetch import CACHE_DIR, DEFAULT_AGENT, fetch_text
+from .sources.fetch import CACHE_DIR, DEFAULT_AGENT, fetch_espn_text, fetch_text
 
 #: The leagues ESPN's summary serves (livescores.ESPN_SCOREBOARD).
 ESPN_LEAGUES = ("nfl", "cfb", "nba", "wnba", "nhl", "cbb")
@@ -133,8 +133,10 @@ def day_games(league: str, day: _dt.date) -> list[dict]:
     query = SCOREBOARD_QUERY.get(league, "")
     url = (ESPN_SCOREBOARD[league] + (query + "&" if query else "?")
            + "dates=" + day.strftime("%Y%m%d"))
-    text = fetch_text(url, f"espn_{league}_day_{day:%Y%m%d}.json",
-                      ttl=_ttl_for(day), user_agent=DEFAULT_AGENT)
+    # Through ESPN's second door too: its first has refused the box since 2 December, and until the 30th every past
+    # game asked for by its day and its two sides answered "the game's feed did not answer".
+    text = fetch_espn_text(url, f"espn_{league}_day_{day:%Y%m%d}.json",
+                           ttl=_ttl_for(day), user_agent=DEFAULT_AGENT, fetch=fetch_text)
     return parse_espn_rows(json.loads(text), league)
 
 

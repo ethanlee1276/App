@@ -139,6 +139,20 @@ def test_the_roster_pull_keeps_every_face_current():
     assert N.load_rosters(path=out / N.ROSTER_FILE) == {"Connor McDavid": "EDM", "Stuart Skinner": "EDM"}
 
 
+def test_a_club_page_with_nobody_on_it_keeps_yesterdays_club():
+    """30 December 2026, the audit of what happens when something breaks: a page whose lists came empty, or under other
+    names, was saved as a club without players over yesterday's 23, and a man traded to it was back on his old club."""
+    import datetime
+    conn, _ = _ingest()
+    today, out = datetime.date.today().isoformat(), Path(tempfile.mkdtemp())
+    man = {"id": 8478402, "firstName": {"default": "Connor"}, "lastName": {"default": "McDavid"}, "positionCode": "C"}
+    N.refresh_rosters(conn, today, teams=("EDM",), fetch=lambda t: {"forwards": [man]}, out_dir=out)
+    for page in ({"forwards": [], "defensemen": [], "goalies": []}, {"forwardsList": [man]}, {}):
+        res = N.refresh_rosters(conn, today, teams=("EDM",), fetch=lambda t: page, out_dir=out)
+        assert N.load_rosters(path=out / N.ROSTER_FILE) == {"Connor McDavid": "EDM"}, page
+        assert res["failed"] == ["EDM"], res                 # and the nightly line names the club
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for name, fn in fns:

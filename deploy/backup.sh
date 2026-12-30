@@ -31,6 +31,13 @@
 #                  graded CLV against), the odds budget, the feed state and
 #                  the daily chain heads (engine/ledger.record_heads), as
 #                  dated tarballs beside the databases.
+#   shadow.db, data/models, data/push, data/unsub.key, data/built/report_archive, data/ufc_dossiers.json —
+#                  BACKED UP since 30 December 2026, when a restore was tried on a
+#                  made-up data folder and these did not come back: the forward
+#                  tests' own book, every fit the numbers rest on, the key every
+#                  phone's alerts are tied to, the key behind the unsubscribe link
+#                  in every email already sent, the finished reports, and the
+#                  fighters' notes, part of them typed by hand.
 #   web/data/    — skipped. Rebuilds from the pipeline.
 #
 # THE BACKUP API RATHER THAN `cp`. Copying a live SQLite file gets you a
@@ -53,14 +60,16 @@ KEEP="${QB_BACKUP_KEEP:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DBS=("data/accounts.db" "data/ledger.db" "data/zeno.db")
 # The small stores nothing else keeps; not at every deploy, like history.
-FEW=("crowd" "memeledger" "kalshi_trades" "analytics")
+FEW=("crowd" "memeledger" "kalshi_trades" "analytics" "shadow")
 if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then
   DBS+=("data/witness.db"); for _n in "${FEW[@]}"; do DBS+=("data/${_n}.db"); done; unset _n
 fi
 # Last: it takes minutes, and a run cut short has the rest by then.
 if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then DBS+=("data/history.db"); fi
 FILES=("data/cache/line_history.jsonl" "data/cache/odds_budget.json"
-       "data/forecast_heads.jsonl" "data/feedstate")
+       "data/forecast_heads.jsonl" "data/feedstate" "data/push" "data/unsub.key"
+       "data/ufc_dossiers.json")
+if [[ "${QB_BACKUP_HISTORY:-1}" != "0" ]]; then FILES+=("data/models" "data/built/report_archive"); fi
 
 # /etc/qellys/env IS WHERE THIS IS CONFIGURED, and until 2026-08-22 this
 # script was the one thing that never read it. `setenv.sh` writes there,
@@ -101,6 +110,7 @@ for _var in QB_BACKUP_REMOTE QB_BACKUP_KEEP_HISTORY; do
   fi
 done
 unset _var
+MISSED=""
 KEEP_BIG="${QB_BACKUP_KEEP_HISTORY:-3}"
 [[ "$KEEP_BIG" =~ ^[1-9][0-9]*$ ]] || KEEP_BIG=3
 
@@ -172,8 +182,11 @@ remote_kind() {
 # along as `why` (the second argument): printable ASCII only, quotes and
 # backslashes out, so it cannot break the JSON; any run of 20 or more
 # letters and digits (a key, a token) blanked; 240 characters at most.
+#
+# AND WHAT IT LEFT OUT (30 December 2026), as `missed`: see missed() below.
 note_run() {
-  { printf '{"at": %s, "offsite": "%s", "why": "%s"}\n' "$(date +%s)" "$1" "$(clean_why "${2:-}")" \
+  { printf '{"at": %s, "offsite": "%s", "why": "%s", "missed": "%s"}\n' "$(date +%s)" "$1" \
+      "$(clean_why "${2:-}")" "$(clean_why "${MISSED# }")" \
       > "$DEST/last_run.json.tmp" && mv -f "$DEST/last_run.json.tmp" "$DEST/last_run.json"; } 2>/dev/null || true
 }
 
@@ -528,10 +541,22 @@ pack_history() {
   fi
 }
 
+# ONE STORE THAT CANNOT BE COPIED COSTS ITSELF, NEVER THE NIGHT (30 December 2026). Under `set -e` the first failure
+# ended the run: with crowd.db unreadable, or one line added to a file while tar packed it, every store after it went
+# uncopied, nothing reached the offsite copy and nothing said so. What was left out is in the note the owner's phone
+# reads and in the exit code, once the rest is safe.
+missed() {
+  echo "FAILED: $1 was not backed up ($2); the rest of the run goes on"
+  MISSED="$MISSED $(basename "$1")"
+}
+rm -f "$DEST"/*.partial "$DEST"/*.partial.gz 2>/dev/null || true          # a killed run's, never a copy
+
 for db in "${DBS[@]}"; do
   [[ -f "$ROOT/$db" ]] || { echo "skip (absent): $db"; continue; }
   name="$(basename "$db" .db)"
-  out="$DEST/${name}-${STAMP}.db"
+  # Made under another name and renamed whole: a restart half way leaves no broken copy that passes for the newest.
+  copy="$DEST/${name}-${STAMP}.db.gz"
+  out="$DEST/${name}-${STAMP}.db.partial"
   # A BIG FILE SAYS IT IS STARTING, AND CHECKS THE DISK FIRST. history.db
   # runs to gigabytes; on the droplet its copy and gzip take minutes with
   # nothing printed, which read as a frozen deploy (2026-10-03), and the
@@ -553,7 +578,7 @@ for db in "${DBS[@]}"; do
     echo "backing up $db (${size_mb} MB — this takes a few minutes, nothing prints until it is done)"
   fi
   RAW="$out"
-  python3 - "$ROOT/$db" "$out" <<'PY'
+  if ! python3 - "$ROOT/$db" "$out" <<'PY'
 import sqlite3, sys
 src, dst = sys.argv[1], sys.argv[2]
 s = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
@@ -562,18 +587,30 @@ with d:
     s.backup(d)          # consistent even while the app is writing
 d.close(); s.close()
 PY
+  then missed "$db" "it could not be copied"; rm -f "$out"; RAW=""; continue; fi
   # The fastest gzip for the big one: its size is the cost that matters
   # on one core, and level 1 still shrinks a database by most of the way.
-  if [[ "$size_mb" -ge "$MEASURE_MB" ]]; then gzip -1 -f "$out"; else gzip -f "$out"; fi
-  rm -f "$out"; RAW=""
-  echo "backed up: $db -> ${out}.gz ($(du -h "${out}.gz" | cut -f1))"
+  if ! { if [[ "$size_mb" -ge "$MEASURE_MB" ]]; then gzip -1 -f "$out"; else gzip -f "$out"; fi; }; then
+    missed "$db" "it could not be packed"; rm -f "$out" "$out.gz"; RAW=""; continue
+  fi
+  mv -f "$out.gz" "$copy"; RAW=""
+  echo "backed up: $db -> $copy ($(du -h "$copy" | cut -f1))"
 done
 
 for f in "${FILES[@]}"; do
   [[ -e "$ROOT/$f" ]] || continue
   tag="$(basename "$f" | tr '.' '_')"
   out="$DEST/${tag}-${STAMP}.tar.gz"
-  tar -czf "$out" -C "$ROOT" "$f"
+  size_mb=$(du -sm "$ROOT/$f" | cut -f1); free_mb=$(df -Pm "$DEST" | awk 'NR==2 {print $4}')
+  if [[ "${size_mb:-0}" -ge "$MEASURE_MB" && "${free_mb:-0}" -lt $(( size_mb * 2 )) ]]; then
+    missed "$f" "it is ${size_mb} MB and ${free_mb} MB is free"; continue
+  fi
+  # tar's 1 is "it changed as we read it": the app adds to these all night, and what was read up to then is whole.
+  rc=0; tar -czf "$out.partial" -C "$ROOT" "$f" || rc=$?
+  if [[ "$rc" -gt 1 ]] || { [[ "$rc" -eq 1 ]] && ! tar -tzf "$out.partial" >/dev/null 2>&1; }; then
+    missed "$f" "tar ended with $rc"; rm -f "$out.partial"; continue
+  fi
+  mv -f "$out.partial" "$out"
   echo "backed up: $f -> $out ($(du -h "$out" | cut -f1))"
 done
 for f in "${FILES[@]}"; do
@@ -606,6 +643,12 @@ for name in accounts ledger zeno history witness "${FEW[@]}"; do
   rm -f "$DEST/${name}-"20[0-9][0-9][01][0-9][0-3][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.db 2>/dev/null || true
 done
 
+# A run that left something out still ends in a failure, as it did, but after the rest is safe.
+if [[ -n "$MISSED" ]]; then
+  push_remote || true
+  echo "NOT BACKED UP THIS RUN:$MISSED"
+  exit 1
+fi
 # `|| true` BECAUSE push_remote IS THE LAST COMMAND. Its return code was
 # becoming the script's exit status, so a down offsite remote failed the
 # whole script — and deploy.sh runs this under `set -e` as step 2, BEFORE

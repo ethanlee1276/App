@@ -35,6 +35,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import wholefile
+
 ROOT = Path(__file__).resolve().parents[1]
 STATE_PATH = ROOT / "data" / "cache" / "maintenance.json"
 
@@ -1546,7 +1548,8 @@ def settle_open(log=print, state_path: Path | None = None,
     now = now if now is not None else _time.time()
     state = _load_state(state_path)
     last = state.get("last_settle_ts")
-    if not force and isinstance(last, (int, float)) and now - last < SETTLE_EVERY_S:
+    # 0 <= : settled "tomorrow" (the box's clock ran ahead, then was put right) is not settled just now
+    if not force and isinstance(last, (int, float)) and 0 <= now - last < SETTLE_EVERY_S:
         return 0
 
     settled = 0
@@ -3090,8 +3093,7 @@ def fill_charts_if_owed(log=print, today: _dt.date | None = None, now: float | N
     out += spawn("engine.chartfill", log)
     try:
         state_path.parent.mkdir(parents=True, exist_ok=True)
-        state_path.write_text(json.dumps({"started": now, "owed": [list(w) for w in want]}),
-                              encoding="utf-8")
+        wholefile.put(state_path, json.dumps({"started": now, "owed": [list(w) for w in want]}))
     except OSError:
         pass
     for line in out:

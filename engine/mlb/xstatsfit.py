@@ -55,7 +55,7 @@ import math
 import sys
 from pathlib import Path
 
-from .. import modelstate
+from .. import modelstate, wholefile
 from . import xstats
 from .charts import HIT_BASES, NOT_AB
 
@@ -194,7 +194,7 @@ def save(res: dict, path=None) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     out = dict(res, version=1,
                at=_dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds"))
-    p.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    wholefile.put(p, json.dumps(out, indent=1))
     return p
 
 

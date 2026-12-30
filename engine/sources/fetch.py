@@ -9,9 +9,11 @@ decompresses ``.gz`` payloads.
 from __future__ import annotations
 
 import csv
+import functools
 import gzip
 import io
 import os
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -55,6 +57,10 @@ class DataUnavailable(RuntimeError):
     def __init__(self, *args, status: int | None = None):
         super().__init__(*args)
         self.status = status
+
+
+class NotTheFeed(DataUnavailable):
+    """The address answered, with something that is not its page (no JSON, an error's body, names nobody can read)."""
 
 
 def _status_of(exc: BaseException) -> int | None:
@@ -144,6 +150,8 @@ def copy_is_early(names, day: str, now: float | None = None, hours: float = CORR
 #: (engine/cryptolookup) writes one a coin and one a search, eight a minute at
 #: most: two days of those is all the last-copy answer needs.
 EPHEMERAL_CACHE = {"dex_pairs_": 3600, "rug_": 86400, "cg_search_": 2 * 86400, "cg_coin_": 2 * 86400}
+#: What a write cut off by a restart leaves beside the file it was for (`keep_copy`): cleared after a day.
+TMP_KEPT_S = 86400
 #: How often the cycle's prune may walk the directory.
 PRUNE_EVERY_S = 600
 _PRUNED_AT = [0.0]
@@ -165,7 +173,7 @@ def prune_ephemeral(cache_dir: Path | None = None, force: bool = False,
         with os.scandir(cache_dir or CACHE_DIR) as it:
             for e in it:
                 keep = next((age for pre, age in EPHEMERAL_CACHE.items()
-                             if e.name.startswith(pre)), None)
+                             if e.name.startswith(pre)), TMP_KEPT_S if e.name.endswith(".tmp") else None)
                 if keep is None or not e.is_file(follow_symlinks=False):
                     continue
                 try:
@@ -181,9 +189,81 @@ def prune_ephemeral(cache_dir: Path | None = None, force: bool = False,
     return {"ran": True, "removed": removed, "freed": freed}
 
 
+def keep_copy(path: Path, text: str) -> bool:
+    """Write ``text`` beside ``path``, then swap it in; False when it could not be written.
+
+    The copy on the disk is what every reader falls back on, so it is replaced whole or not at all. A plain write over
+    it on a full disk (1 October 2026) left nflverse's games.csv cut short, and every reader trusted the stub for its
+    whole TTL: the NFL board skipped its build for ten hours on a game day. The JSON readers still wrote that way until
+    30 December: a full disk, or a restart in the middle of a write, cost them the last good copy, and the disk's error
+    was raised at a caller who had asked for a page the feed had just answered. The name beside carries the writer
+    (process and thread), since two builds and the server fetch the same files at once."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident():x}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return False
+
+
+def not_the_file(text: str, cache_name: str, path: Path | None = None) -> str:
+    """Why an answer is not the file that was asked for, in words, or "" when it may be.
+
+    AN EMPTY PAGE IS NOT AN EMPTY TABLE (30 December 2026, made to happen with a stand-in feed). A host that is having
+    a bad minute answers 200 with nothing, with its own web page, or with half of the file, and that was kept over the
+    last good copy for the copy's whole time, twelve hours for nflverse's tables: an NFL injury report with nobody on
+    it holds nobody, and an empty roster has no club for anyone. Only what can't be right is turned away: nothing at
+    all; a web page where JSON or a table was asked for; JSON that never closes; a table with its header alone where
+    the copy has rows (a season's file gains rows, it never loses them all)."""
+    head = text[:400].lstrip("\ufeff \t\r\n").lower()
+    if not head:
+        return "an empty page"
+    if not cache_name.endswith((".json", ".csv")):
+        return ""
+    if head.startswith(("<!doctype html", "<html")):
+        return "a web page"
+    if cache_name.endswith(".json"):
+        return "half a page" if head[0] in "{[" and text.rstrip()[-1:] not in ("}", "]") else ""
+    if path is None or not path.exists():
+        return ""
+    if "\n" not in text.strip():
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            if fh.readline().strip() and fh.readline().strip():
+                return "a table without a single row"
+    # ITS LAST LINE HAS NO END AND TOO FEW COLUMNS: the table was cut on its way. The whole one we have stays; `fetch_csv`
+    # downloads again when there was none.
+    if text[-1:] not in "\r\n" and _columns(text[text.rfind("\n") + 1:]) < _columns(text[:text.find("\n")]):
+        return "a table cut short"
+    return ""
+
+
+def _columns(line: str) -> int:
+    return len(next(csv.reader([line]), []))
+
+
+def has_columns(*needs):
+    """``fetch_text``'s ``good`` for a table: what it lacks, in words, or "". One of ``needs`` may be a tuple: any will do.
+
+    A TABLE THAT LOST A COLUMN IS READ AS NOUGHTS (30 December 2026: the NFL's real build, one column of nflverse's
+    tables under another name at a time). Without "receiving_yards" every receiver had caught for 0 yards, without
+    "player_display_name" the season's games belonged to nobody and the board stood on last season's, and a schedule
+    without "away_team" published two games against no one: nothing stopped and nothing said so. nflverse has renamed
+    columns before ("recent_team", "interceptions")."""
+    def good(text: str) -> str:
+        have = set(next(csv.reader([text.lstrip("\ufeff").split("\n", 1)[0].strip()]), []))
+        gone = [n if isinstance(n, str) else n[0] for n in needs if not have & ({n} if isinstance(n, str) else set(n))]
+        return "a table without its " + ", ".join(gone) if gone else ""
+    return good
+
+
 def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
                timeout: int = 45, user_agent=USER_AGENT,
-               headers: dict | None = None) -> str:
+               headers: dict | None = None, good=None) -> str:
     """Return the text body of ``url``, caching it under ``cache_name``.
 
     If a fresh cache exists it is used. On a network failure a stale cache is
@@ -193,11 +273,15 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     page compressed only (Polymarket, 2026-11-14: "send the header
     Accept-Encoding: gzip") is asked for it, and a gzip body is unpacked
     below whoever asked.
+
+    ``good(text)``: what is wrong with the page in words, or "" (`has_columns`); a wrong one is not kept.
     """
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = _cache_path(cache_name)
 
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
+    # 0 <= : a copy dated in the future was written while the box's clock ran ahead, and nothing was asked for again
+    # until that hour came (30 December 2026).
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:
         return path.read_text(encoding="utf-8", errors="replace")
 
     try:
@@ -210,22 +294,11 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
         if url.endswith(".gz") or raw[:2] == b"\x1f\x8b":
             raw = gzip.decompress(raw)
         text = raw.decode("utf-8", errors="replace")
+        odd = not_the_file(text, cache_name, path) or (good(text) if good else "")
+        if odd:
+            raise ValueError(f"answered with {odd}, {len(raw)} byte(s)")      # the last copy, as for no answer
         STALE_SERVED.pop(cache_name, None)
-        # WRITTEN BESIDE, THEN SWAPPED IN. A plain write_text over the
-        # cache file on a full disk (2026-10-01) left nflverse's games.csv
-        # cut short, and every reader trusted the stub for its whole TTL:
-        # the NFL board skipped its build for ten hours on a game day. A
-        # failed write now leaves the last good copy whole; the fresh
-        # download is still returned to this caller.
-        tmp = path.with_name(path.name + ".tmp")
-        try:
-            tmp.write_text(text, encoding="utf-8")
-            os.replace(tmp, path)
-        except OSError:
-            try:
-                tmp.unlink()
-            except OSError:
-                pass
+        keep_copy(path, text)        # the fresh download is this caller's even when the disk would not take it
         return text
     except Exception as exc:  # network blocked / offline
         if path.exists():
@@ -290,7 +363,8 @@ def copy_age(cache_name: str, now: float | None = None) -> float | None:
 
 
 def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
-               timeout: int = 45, user_agent=USER_AGENT, headers: dict | None = None, stale_ok: bool = True):
+               timeout: int = 45, user_agent=USER_AGENT, headers: dict | None = None, stale_ok: bool = True,
+               good=None):
     """Fetch JSON, and refuse to cache anything that isn't.
 
     ``fetch_text`` writes whatever the server returned straight to disk. If
@@ -302,12 +376,14 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     So: parse first, cache second, and delete a cache entry that no longer
     parses. A poisoned cache should cost one request to recover from, not
     six hours.
+
+    ``good(page)``: a test only the page's own reader can make (`reads`); a page that fails it is not kept either.
     """
     import json as _json
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = _cache_path(cache_name)
 
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:         # 0 <= : see fetch_text
         try:
             return _json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
@@ -339,73 +415,160 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
     if stale_ok and url.startswith(ESPN_API_HOST):
         web = ESPN_WEB_HOST + url[len(ESPN_API_HOST):]
         doors = [web, url] if _API_RESTING_UNTIL[0] > time.time() else [url, web]
-    first_exc = None
-    text = got_from = None
+
+    def copy():
+        """The last copy, or None: there is none, or it does not parse (then it goes, and the next read asks)."""
+        try:
+            return _json.loads(path.read_text(encoding="utf-8"))
+        except OSError:
+            return None
+        except ValueError:
+            path.unlink(missing_ok=True)
+            return None
+
+    # AN ANSWER THAT IS NOT THE PAGE IS A DOOR THAT DID NOT ANSWER (30 December 2026, made to happen with a stand-in
+    # web). A 503 was answered with the last copy; a 200 that held a web page, nothing at all or half a page was raised
+    # past it, and `{}`, null or an error in JSON was kept OVER it. Only the web door's answers were looked at. With
+    # ESPN's first door open, one such answer from the injury board cost the NBA's board its list of who is out, and a
+    # man ruled out was picked again. Every door is now held to the same: the next door, then the last copy.
+    first_exc, old = None, copy()
     for where in doors:
         try:
-            text, got_from = read(where), where
-            break
+            text = read(where)
         except Exception as exc:                                      # noqa: BLE001
             first_exc = first_exc or exc
             if where.startswith(ESPN_API_HOST) and _status_of(exc) in (401, 403, 429):
                 _API_RESTING_UNTIL[0] = time.time() + API_REST_S
-    if text is None:
-        exc = first_exc
-        # ``stale_ok=False``: a refused read says so instead of answering with the last copy (espnhoops tries ESPN's
-        # other doors first, 3 December 2026).
-        if stale_ok and path.exists():
-            try:
-                return _json.loads(path.read_text(encoding="utf-8"))
-            except ValueError:
-                path.unlink(missing_ok=True)
-        raise DataUnavailable(f"Could not fetch {url}: {exc}",
-                              status=_status_of(exc)) from exc
-
-    try:
-        data = _json.loads(text)
-    except ValueError as exc:
-        if got_from != url and stale_ok and path.exists():
-            try:
-                return _json.loads(path.read_text(encoding="utf-8"))   # the other door's page was not JSON
-            except ValueError:
-                path.unlink(missing_ok=True)
-        head = text.strip()[:70].replace("\n", " ")
-        raise DataUnavailable(
-            f"{got_from} did not return JSON — got {len(text)} byte(s) starting "
-            f"{head!r}. Nothing was cached.") from exc
-    if got_from != url:
+            continue
         try:
-            old = _json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+            data = _json.loads(text)
         except ValueError:
-            old = None
-        if not_the_feed(data, old):
-            if old is not None:
-                return old
-            raise DataUnavailable(f"{got_from} answered with something other than {url}'s feed. Nothing was cached.")
-    path.write_text(text, encoding="utf-8")
-    return data
+            head = text.strip()[:70].replace("\n", " ")
+            first_exc = first_exc or NotTheFeed(
+                f"{where} did not return JSON — got {len(text)} byte(s) starting "
+                f"{head!r}. Nothing was cached.")
+            continue
+        if not_the_feed(data, old, where != url or url.startswith(ESPN_API_HOST)) or (good and not good(data)):
+            first_exc = first_exc or NotTheFeed(
+                f"{where} answered with something other than {url}'s feed. Nothing was cached.")
+            continue
+        keep_copy(path, text)
+        return data
+    # ``stale_ok=False``: a refused read says so instead of answering with the last copy (espnhoops tries ESPN's
+    # other doors first, 3 December 2026).
+    if stale_ok and old is not None:
+        return old
+    exc = first_exc
+    if isinstance(exc, DataUnavailable):
+        raise exc
+    raise DataUnavailable(f"Could not fetch {url}: {exc}",
+                          status=_status_of(exc)) from exc
 
 
 #: The keys of the error ESPN answers with in place of a page ({"code": 404, "message": ...}).
 _ERROR_KEYS = frozenset({"code", "message", "detail", "details", "error", "errors", "status", "statusCode",
-                         "description", "type", "timestamp", "path", "debug", "trace"})
+                         "description", "type", "timestamp", "path", "debug", "trace", "messageNumber", "traceId"})
 
 
-def not_the_feed(data, old) -> bool:
-    """True when an answer from ESPN's web door must not replace the copy the site API last gave under the same
-    name: an error body, a page sharing no top-level key with the copy, or one that empties every list the copy had
-    filled. The last is the one that matters: an injury board of nobody hurt, from a door the reader never used
-    before, would clear every Out on the site, where the old copy only keeps them (and says how old it is)."""
-    if not isinstance(data, (dict, list)):
+def not_the_feed(data, old, espn: bool = True) -> bool:
+    """True when an answer must not replace the last copy kept under the same name.
+
+    Any address, where there is a copy: null, a number or a word, nothing (``{}``), an error's own body, or a list
+    where the copy is a dictionary (or the other way about). ESPN's (``espn``): any of the first with or without a
+    copy, a page sharing no top-level key with the copy, or one that empties every list the copy had filled. The last
+    is the one that matters: an injury board of nobody hurt would clear every Out on the site, where the old copy only
+    keeps them (and says how old it is)."""
+    if not isinstance(data, (dict, list)) or (isinstance(data, dict) and (not data or set(data) <= _ERROR_KEYS)):
+        return espn or bool(old)
+    if old and isinstance(old, (dict, list)) and type(data) is not type(old):
         return True
-    if isinstance(data, dict) and (not data or set(data) <= _ERROR_KEYS):
-        return True
+    if not espn:
+        return False
     if not isinstance(old, dict) or not isinstance(data, dict) or not old:
         return False
     if not set(old) & set(data):
         return True
     filled = [k for k, v in old.items() if isinstance(v, list) and v]
     return bool(filled) and all(not data.get(k) for k in filled)
+
+
+#: What a row its parser was not written for raises. Never DataUnavailable: that is a read that failed already.
+ODD_ROW = (AttributeError, IndexError, KeyError, TypeError, ValueError)
+_ODD_SAID: set[str] = set()
+
+
+def _each_row(parse, page, keys: tuple) -> tuple:
+    """``(what the rows give together, rows read, rows left out)``, one row of ``page[keys[0]]`` at a time."""
+    rows = page.get(keys[0]) if keys and isinstance(page, dict) else None
+    if not isinstance(rows, list):
+        return None, 0, 1
+    out, read, lost = None, 0, 0
+    for row in rows:
+        def one(r):
+            return parse({**page, keys[0]: [r]})
+        try:
+            got, n, bad = one(row), 1, 0
+        except ODD_ROW:
+            got, n, bad = _each_row(one, row, keys[1:])      # its own rows, where it has some
+        read, lost = read + n, lost + bad
+        if got:
+            out = got if out is None else ({**out, **got} if isinstance(got, dict) else out + got)
+    return out, read, lost
+
+
+def row_by_row(*keys: str):
+    """A parser of a page of rows: ONE ROW IT CANNOT READ COSTS THAT ROW, NEVER THE PAGE (30 December 2026).
+
+    One game listed as null, or with a side that has no club yet, stopped a whole league's build, and the live scores of
+    every game with it: of 7,651 changes made to one row at a time over fourteen parsers, 421 ended that way.
+    ``keys`` name the page's list of rows, then the list inside a row where one man should not cost his club
+    ("injuries", "injuries"). The page is read whole first; only a page that will not be is read row by row, and what
+    was left out is printed (once a process for the same words). With no ``keys``, or when no row can be read, the page
+    is a failed read (:class:`DataUnavailable`), which every caller answers already: it keeps what it has, and says so.
+    A page that changed its shape must never pass for a day without a game."""
+    def wrap(parse):
+        @functools.wraps(parse)
+        def read(page, *args, **kwargs):
+            try:
+                return parse(page, *args, **kwargs)
+            except ODD_ROW as exc:
+                got, n, lost = _each_row(lambda p: parse(p, *args, **kwargs), page, keys)
+                why = f"{type(exc).__name__}: {str(exc)[:80]}"
+                if not got:
+                    raise DataUnavailable(f"{parse.__module__}.{parse.__name__} could not read the page "
+                                          f"({why})") from exc
+                said = f"  {parse.__module__}.{parse.__name__}: {lost} of {n + lost} row(s) could not be read and " \
+                       f"were left out ({why})"
+                if said not in _ODD_SAID:
+                    _ODD_SAID.add(said)
+                    print(said)
+                return got
+        return read
+    return wrap
+
+
+def _listed(page, keys: tuple) -> int:
+    rows = page.get(keys[0]) if isinstance(page, dict) else None
+    if not isinstance(rows, list):
+        return 0
+    return len(rows) if len(keys) == 1 else sum(_listed(row, keys[1:]) for row in rows)
+
+
+def reads(parse, *keys: str):
+    """``fetch_json``'s ``good`` for a page of rows (``keys`` as `row_by_row`'s): the page has its list, and where rows
+    are listed ``parse`` makes something of at least one.
+
+    A PAGE WHOSE FIELDS CHANGED THEIR NAMES IS STILL A PAGE (30 December 2026). One name at a time was changed in each
+    source of the NBA's and the NHL's builds: an injury board without its "status" left nobody out, so a man ruled out
+    was picked, and a schedule without its "competitors" read "offseason" over a full board. Nothing was said."""
+    def good(page) -> bool:
+        if not isinstance(page, dict) or not isinstance(page.get(keys[0]), list):
+            return False
+        try:
+            return bool(parse(page)) or not _listed(page, keys)
+        except DataUnavailable:
+            return False
+    return good
 
 
 def fetch_csv(url: str, cache_name: str, **kw) -> list[dict]:

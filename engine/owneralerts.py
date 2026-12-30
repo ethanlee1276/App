@@ -15,6 +15,10 @@ puts the same list at its top under "Needs you":
   update    the last automatic update failed (deploy/autoupdate)
   odds      fewer than ODDS_LEFT odds credits with two or more days of the
             month to go: the boards price less until the first
+  odds-feed  the odds feed has failed every ask for ownerdesk.ODDS_DOWN_H
+            hours (ownerdesk.feeds)
+  feed-nfl  one of the NFL's own tables has not loaded for
+            ownerdesk.TABLE_LATE_H hours: the board goes on from the last copy
   crashes   CRASHES_24H or more script errors on readers' screens in a day
   server    SERVER_ERRORS_24H or more errors inside the site in a day, from its
             own record (engine/bugscan.record_server)
@@ -22,6 +26,9 @@ puts the same list at its top under "Needs you":
             ownerdesk.NIGHTLY_LATE_H hours old (deploy/backup.sh, 4am)
   history   no copy of the odds history in ownerdesk.HISTORY_LATE_D days
   offsite   last night's run made its copy but not the offsite one
+  backup-missed  last night's run could not copy or pack something, and says what
+  backup-cut  no run has finished for ownerdesk.NIGHTLY_LATE_H hours, though the
+            accounts and the journal were copied: each one dies on the way
   weekly-zip  no weekly zip of the small files in ownerdesk.WEEKLY_LATE_D days
   signins   ownerdesk.SPRAY_HOUR failed sign-ins in the last hour
   codes     CODE_GUESSES wrong free codes in an hour, or CODE_GUESSERS accounts
@@ -165,6 +172,18 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
     if low:
         out.append({"key": "odds", "title": f"{int(o['remaining']):,} odds credits left",
                     "body": f"With {int(o['days_left'])} days of the month to go, the boards price less until the 1st."})
+    fd = h.get("feeds") if isinstance(h.get("feeds"), dict) else {}
+    if fd.get("odds"):
+        out.append({"key": "odds-feed",
+                    "title": f"The odds feed has failed for {_hours(float(fd['odds']['hours']) * 3600)} hours",
+                    "body": "The boards show the last prices with their age, and stop picking on a price after six hours. "
+                            f"It says: {fd['odds'].get('why') or 'nothing'}"})
+    if fd.get("tables"):
+        late = sorted(fd["tables"].items(), key=lambda kv: -kv[1])
+        out.append({"key": "feed-nfl", "title": f"The NFL's {late[0][0]} last loaded {int(late[0][1] // 24)} days ago",
+                    "body": ("Late: " + ", ".join(f"{what} ({_hours(x * 3600)} hours)" for what, x in late)
+                             + ". The feed is down, or its file changed and we cannot read it. The board goes on from the "
+                               "last good copy, without the newest games. The NFL build's log says why.")})
     # The backups (engine/ownerdesk.backups): the nightly copies of the two
     # databases that cannot be rebuilt, the offsite leg, the weekly zip.
     # A weekly zip went missing for four weeks in October with nothing to
@@ -196,6 +215,15 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
                              if why else
                              "The copy on this disk was made; the offsite leg failed. "
                              "./deploy/backup.sh --test-remote on the box says why.")})
+    if run.get("missed") and recent:
+        out.append({"key": "backup-missed", "title": f"Last night's backup left out {run['missed']}"[:120],
+                    "body": "It could not be copied or packed. The rest was. /var/log/qellys-backup.log on the box says "
+                            "why, and ./deploy/backup.sh tries again."})
+    # A run that dies on the way leaves no note, and its accounts and journal are fresh on this disk: copied first.
+    if run and not late and float(run.get("age_h") or 0) >= OD.NIGHTLY_LATE_H:
+        out.append({"key": "backup-cut", "title": f"No backup has finished for {_hours(float(run['age_h']) * 3600)} hours",
+                    "body": "Each one starts and stops before the offsite copy. /var/log/qellys-backup.log on the box "
+                            "says where."})
     w = b.get("weekly") or {}
     if w and float(w.get("age_d") or 0) >= OD.WEEKLY_LATE_D:
         out.append({"key": "weekly-zip", "title": f"No weekly backup zip in {int(float(w['age_d']))} days",

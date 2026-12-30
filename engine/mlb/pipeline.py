@@ -12,6 +12,7 @@ from pathlib import Path
 from ..pipeline import order_key as _order_key
 from ..rules import RuleConfig, game_has_started
 from ..models import live_to_dict
+from ..sources.oddsapi import game_price_stamp, player_price_stamp
 from .. import stagetime as _st
 from ..stagetime import stage as _stage
 from ..gamebets import (
@@ -646,6 +647,7 @@ def _game_to_dict(g, results: list[dict] | None = None) -> dict:
         # Real moneyline prices ride along (0 = not offered): the team-form
         # sampler journals the hot side at the price someone could bet.
         "home_ml": g.home_ml, "away_ml": g.away_ml,
+        **game_price_stamp(g),
         # The announced plate umpire and his measured K tilt, for the
         # daily-moments feed ("Ump assigned: Hernandez behind the plate")
         # — announced hours before first pitch, which is exactly why the
@@ -975,6 +977,8 @@ def run_mlb_slate(slate: MLBSlate | str | Path,
                            else None))
         decision = apply_mlb_rules(rec, prop, game, proj, config)
         d = _rec_to_dict(rec, prop, decision, proj)
+        if rec.has_market:
+            d.update(player_price_stamp(game))               # how old this price is, on every row
         il = il_map.get(normalize_name(prop.player))
         if il and il.get("on_il"):
             # A projected lineup can't know he's hurt; the wire does.

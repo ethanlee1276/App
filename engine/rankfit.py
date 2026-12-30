@@ -133,7 +133,8 @@ def auc(pairs) -> float | None:
 def load(path: Path | str = STORE) -> dict:
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f) or {}
+            got = json.load(f)
+        return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         return {}
 

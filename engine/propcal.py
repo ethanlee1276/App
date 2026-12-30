@@ -52,6 +52,8 @@ from __future__ import annotations
 
 import math
 
+from . import wholefile
+
 #: Book-priced settled props a market needs before its correction is
 #: trusted. Deliberately higher than `calibrate.fit`'s own floor of 200:
 #: a correction fitted here overrides one that is already live, and the
@@ -340,7 +342,7 @@ def save_pairs(by_market: dict, season, path=None):
                        for m, v in by_market.items()}}
     dest = pairs_path(path)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(out))
+    wholefile.put(dest, json.dumps(out))
     return dest
 
 

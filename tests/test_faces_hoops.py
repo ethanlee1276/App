@@ -145,7 +145,7 @@ def test_identity_is_collected_once_per_player_per_game():
     player per game is 300k pointless statements over a six-season backfill."""
     import inspect
     src = inspect.getsource(eh.ingest_day)
-    i = src.index("for row in parse_summary(summary):")
+    i = src.index("for row in players:")
     j = src.index("for market, value in row[\"stats\"].items():")
     assert "arows.append" in src[i:j], (
         "the asset write moved inside the per-market loop")

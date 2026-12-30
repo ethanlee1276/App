@@ -396,6 +396,45 @@ def _league_playing(league: str) -> bool:
         return True                                          # unknown: judged by its age alone
 
 
+#: An NFL table older than this has missed three asks running (hours): each is asked for twice a day (fetch.DEFAULT_TTL).
+TABLE_LATE_H = 36
+#: The odds feed is down when at least this many asks running have failed, over this many hours, the newest within the
+#: hour. A lane that got no answer asks again five minutes later (oddsbudget.FAILED_PULL_RETRY_S), so an outage passes
+#: both bars; one bad answer before the night and one after it do not, and at night nobody asks.
+ODDS_DOWN_ASKS, ODDS_DOWN_H = 4, 2
+
+
+def feeds(now: float | None = None) -> dict:
+    """THE FEEDS THAT STOPPED, for `owneralerts.problems` (30 December 2026, the audit of what happens when something
+    breaks). A feed that fails or changes its page is answered with its last good copy, and nothing said so: the page
+    shows a price's age, the heartbeat the injury boards' and the news', nobody the NFL's own tables'. ``tables``:
+    ``{what: hours since it last loaded}`` for the ones past TABLE_LATE_H while the league plays; ``odds``: ``{"hours",
+    "why"}`` while the odds feed fails us (oddsapi.DOWN_FILE), None while it answers and when it is only the month's
+    credits that are gone (the line above says that)."""
+    import datetime as dt
+    from . import oddsbudget as OB
+    from .pipeline import nfl_season_of
+    from .sources import oddsapi
+    from .sources.fetch import copy_age
+    t = time.time() if now is None else float(now)
+    out: dict = {"tables": {}, "odds": None}
+    if _league_playing("nfl"):
+        yr = nfl_season_of(dt.datetime.fromtimestamp(t).date().isoformat())
+        for what, name in (("schedule", "games.csv"), ("player stats", f"player_stats_{yr}.csv"),
+                           ("rosters", f"roster_{yr}.csv"), ("snap counts", f"snap_counts_{yr}.csv")):
+            age = copy_age(name, t)
+            if age is not None and age > TABLE_LATE_H * 3600:
+                out["tables"][what] = round(age / 3600, 1)
+    try:
+        down = json.loads((oddsapi.CACHE_DIR / oddsapi.DOWN_FILE).read_text(encoding="utf-8"))
+        hours, newest = (t - float(down["since"])) / 3600, t - float(down["at"])
+        if int(down["asks"]) >= ODDS_DOWN_ASKS and hours >= ODDS_DOWN_H and newest < 3600 and OB.load().remaining > 0:
+            out["odds"] = {"hours": round(hours, 1), "why": str(down.get("why") or "")[:120]}
+    except (OSError, ValueError, TypeError, KeyError):       # no note: the feed answers
+        pass
+    return out
+
+
 def health(now: float | None = None) -> dict:
     """The box's own state: crashes, builds, stale boards, the updater, the
     settle pass, odds credits, disk. The service journal is not read from a
@@ -455,6 +494,7 @@ def health(now: float | None = None) -> dict:
     out["boards"] = ages
     out["odds_by"] = _section(odds_by_league, t)
     out["backups"] = _section(backups, t)
+    out["feeds"] = _section(feeds, t)
     out["security"] = _section(security, t)
     out["mail"] = _section(mail, t)
     out["weekly"] = _section(weekly, t)
@@ -585,6 +625,8 @@ def backups(now: float | None = None, nightly: Path | None = None, weekly: Path 
             # cleaned by the script (deploy/backup.sh note_run).
             if run.get("why"):
                 out["run"]["why"] = str(run["why"])[:240]
+            if run.get("missed"):
+                out["run"]["missed"] = str(run["missed"])[:240]
         except (OSError, ValueError, KeyError, TypeError):
             pass
     try:

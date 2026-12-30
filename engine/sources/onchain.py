@@ -30,7 +30,7 @@ import time
 import urllib.request
 
 from .coins import _num, _pos, _text
-from .fetch import CACHE_DIR, USER_AGENT, DataUnavailable, fetch_json
+from .fetch import CACHE_DIR, USER_AGENT, DataUnavailable, fetch_json, keep_copy
 
 HYPERLIQUID = "https://api.hyperliquid.xyz/info"
 LLAMA = "https://api.llama.fi"
@@ -92,7 +92,7 @@ def _post_json(url: str, body: dict, cache_name: str, ttl: int, timeout: int = T
                 path.unlink(missing_ok=True)
         raise DataUnavailable(f"{url}: {exc}", status=getattr(exc, "code", None)) from exc
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    keep_copy(path, text)
     return data
 
 

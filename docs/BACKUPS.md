@@ -10,8 +10,14 @@ These cannot be rebuilt if the droplet dies:
 | `data/witness.db` | the outside proof that each pick was written down before its game |
 | four tables of `data/history.db` | every sportsbook price we stored, when each injury was first seen, how honest the odds were run by run, and the crews |
 | `data/crowd.db`, `memeledger.db`, `kalshi_trades.db`, `analytics.db` | smaller records nothing else keeps |
+| `data/shadow.db` | the tests that run beside the site before a switch is turned on |
+| `data/models/` | every fit the numbers rest on. They are made on the box now, over weeks of nights |
+| `data/push/`, `data/unsub.key` | the key every phone's alerts are tied to, and the one behind the unsubscribe link in every email already sent |
+| `data/built/report_archive/` | the finished reports, kept for good |
+| `data/ufc_dossiers.json` | the fighters' notes, part of them typed by hand |
 
-Everything else regenerates from the pipeline.
+Everything else is made again by the site. The keys in `/etc/qellys/env` are in
+no backup: see "What is not backed up".
 
 `./deploy/backup.sh` copies them nightly. It keeps 14 of the first four and
 3 of the rest, on the same disk as the databases, and sends the folder to the
@@ -201,12 +207,48 @@ python3 deploy/historykeep.py restore /tmp/history-keep-20261229T040000Z.jsonl.g
 Stop the service first — restoring under a running
 writer gets you a file neither version agrees with.
 
+## A whole new box
+
+The box is gone and only the offsite copy is left. In order:
+
+1. Set the new box up as `deploy/README.md` says, down to the service, and put
+   your keys back in `/etc/qellys/env` from your own copy of them.
+2. Install rclone and give it the bucket's key (steps 2 and 3 of "Backblaze B2"
+   above).
+3. Put the data back. The newest night wins. A test runs these lines as they
+   stand on a made-up data folder (`tests/test_a_lost_box_comes_back_from_its_backup.py`):
+
+```bash
+cd /srv/qellys
+sudo systemctl stop qellys
+R=$(mktemp -d)                                    # the last two nights: a few GB, most of it the odds history
+rclone copy --max-age 48h b2:qellys-backups/db "$R"
+for f in "$R"/*.db.gz; do n=$(basename "$f"); n=${n%-20*}; rm -f data/$n.db-wal data/$n.db-shm; gunzip -c "$f" > data/$n.db; done
+for f in "$R"/*.tar.gz; do tar -xzf "$f"; done
+for f in "$R"/history-keep-*.jsonl.gz; do if [ -e "$f" ]; then python3 deploy/historykeep.py restore "$f" data/history.db; fi; done
+rm -rf "$R"
+sudo chown -R qellys:qellys data
+sudo systemctl start qellys
+```
+
+4. `python3 launch.py --check` says what is there. Everyone's account, the
+   record, the fits and the phones' alerts are as they were at 4am. If the odds
+   history came back packed, the games and player logs around it are read again
+   with `ingest.py` ("Seeding a new box" in `deploy/README.md`), which takes
+   hours; until then the boards say less.
+5. Point the domain at the new address, run `./deploy/backup.sh` once, and make
+   it nightly again (step 6 above).
+
 ---
 
 ## What is not backed up, and why
 
 * **The rest of `data/history.db`** when the disk cannot hold a whole
   copy: games and player logs, which `ingest.py` reads again.
+* **`/etc/qellys/env`** — the keys themselves (payments, email, odds,
+  alerts). A backup that held them would hand them to whoever reads it. Keep a
+  copy of that file in your password manager: without it the box comes back
+  and can take no payment and send no email.
 * **`web/data/*.json`** — rebuilds from the pipeline on the next run.
 * **Stripe** — holds its own records. If the box is lost, subscriptions
   keep billing and keep their history; what is lost on our side is the

@@ -67,6 +67,7 @@ import os
 import time
 
 from . import model as M
+from .. import wholefile
 
 STORE = "nhl_endgame.json"
 #: Regulation, in seconds.
@@ -444,8 +445,7 @@ def save(res: dict) -> str:
     from .. import modelstate
     p = modelstate.path(STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(res, fh, indent=1, sort_keys=True)
+    wholefile.put(p, json.dumps(res, indent=1, sort_keys=True))
     return p
 
 
@@ -467,6 +467,7 @@ def load() -> dict:
             data = json.load(fh)
     except (OSError, ValueError):
         data = {}
+    data = data if isinstance(data, dict) else {}
     _CACHE.update(stamp=stamp, data=data)
     return data
 

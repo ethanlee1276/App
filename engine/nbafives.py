@@ -84,9 +84,10 @@ def _save(d: dict) -> None:
 
 def _page(game_id: str) -> dict:
     from .sources import espnhoops as E
-    from .sources.fetch import fetch_text
-    return json.loads(fetch_text(f"{E._base('nba')}/summary?event={game_id}", f"fives_nba_{game_id}.json", ttl=60,
-                                 timeout=TIMEOUT_S, user_agent=E.OUR_AGENT))
+    from .sources.fetch import fetch_espn_text, fetch_text
+    return json.loads(fetch_espn_text(f"{E._base('nba')}/summary?event={game_id}", f"fives_nba_{game_id}.json", ttl=60,
+                                      user_agent=E.OUR_AGENT,
+                                      fetch=lambda *a, **k: fetch_text(*a, timeout=TIMEOUT_S, **k)))
 
 
 def _slate(day: str) -> list:

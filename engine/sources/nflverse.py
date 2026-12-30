@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .fetch import (fetch_csv, load_local_csv, CACHE_DIR, DataUnavailable,
+from .fetch import (fetch_csv, load_local_csv, CACHE_DIR, DataUnavailable, has_columns,
                     release_unavailable)
 from .. import carry as _carry
 from .. import ideagate as _ideagate
@@ -183,6 +183,16 @@ def _cut_short(rows: list[dict]) -> bool:
     return None in last or any(v is None for v in last.values())
 
 
+#: The columns a schedule, a week's stats and a roster are nothing without (`fetch.has_columns`). The stats' other name
+#: for a man ("J.Chase") and the roster's ("Ja'Marr") match nobody, so neither stands in for the whole one.
+SCHEDULE_NEEDS = has_columns("season", "week", "game_type", "gameday", "home_team", "away_team")
+STATS_NEEDS = has_columns("player_display_name", ("team", "recent_team"), ("opponent_team", "opponent"), "position",
+                          "week", "targets",
+                          *(MARKET_COLUMNS[m] for m in (PASS_YDS, PASS_TD, PASS_ATT, RUSH_YDS, RUSH_ATT, REC_YDS,
+                                                        RECEPTIONS)))
+ROSTER_NEEDS = has_columns(("full_name", "player_name"), "team", "status")
+
+
 def load_schedules(force: bool = False) -> list[dict]:
     """nflverse's games.csv, every season. `force` downloads it again.
 
@@ -194,12 +204,12 @@ def load_schedules(force: bool = False) -> list[dict]:
     is kept only if it reads whole."""
     import time
     if force:
-        return fetch_csv(SCHEDULES_URL, "games.csv", ttl=0)
-    rows = fetch_csv(SCHEDULES_URL, "games.csv")
+        return fetch_csv(SCHEDULES_URL, "games.csv", ttl=0, good=SCHEDULE_NEEDS)
+    rows = fetch_csv(SCHEDULES_URL, "games.csv", good=SCHEDULE_NEEDS)
     if _cut_short(rows) and time.time() - _SCHEDULE_REFETCHED[0] > SCHEDULE_REFETCH_EVERY_S:
         _SCHEDULE_REFETCHED[0] = time.time()
         try:
-            again = fetch_csv(SCHEDULES_URL, "games.csv", ttl=0)
+            again = fetch_csv(SCHEDULES_URL, "games.csv", ttl=0, good=SCHEDULE_NEEDS)
             if not _cut_short(again):
                 return again
         except Exception:                                     # noqa: BLE001
@@ -339,7 +349,8 @@ def load_weekly_stats(season: int, ttl: int | None = None) -> list[dict]:
     last_err = None
     for url in _weekly_stats_urls(season):
         try:
-            return fetch_csv(url, f"player_stats_{season}.csv", **({"ttl": ttl} if ttl is not None else {}))
+            return fetch_csv(url, f"player_stats_{season}.csv", good=STATS_NEEDS,
+                             **({"ttl": ttl} if ttl is not None else {}))
         except DataUnavailable as exc:
             last_err = exc
 
@@ -376,7 +387,7 @@ def load_rosters(season: int) -> list[dict]:
     last_err = None
     for url in _roster_urls(season):
         try:
-            return fetch_csv(url, f"roster_{season}.csv")
+            return fetch_csv(url, f"roster_{season}.csv", good=ROSTER_NEEDS)
         except DataUnavailable as exc:
             last_err = exc
     raise DataUnavailable(

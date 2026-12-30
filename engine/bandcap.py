@@ -32,7 +32,7 @@ import json
 import math
 from pathlib import Path
 
-from . import modelstate
+from . import modelstate, wholefile
 
 BAND = (0.454, 0.600)            # +120 (45.45%) in, +121 out; −149 in, −150 out
 OUTSIDE = (0.600, 0.750)         # −150 to −300
@@ -102,14 +102,15 @@ def judge(rows: list[dict]) -> dict:
 def save(res: dict, path=None) -> None:
     p = Path(path or modelstate.path(STORE))
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({**res, "band": list(BAND),
-                             "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
-                             .isoformat(timespec="seconds")}, indent=1), encoding="utf-8")
+    wholefile.put(p, json.dumps({**res, "band": list(BAND),
+                                 "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
+                                 .isoformat(timespec="seconds")}, indent=1))
 
 
 def verdict(path=None) -> dict | None:
     try:
-        return json.loads(Path(path or modelstate.path(STORE)).read_text(encoding="utf-8"))
+        got = json.loads(Path(path or modelstate.path(STORE)).read_text(encoding="utf-8"))
+        return got if isinstance(got, dict) else None
     except (OSError, ValueError):
         return None
 

@@ -33,6 +33,8 @@ import datetime as _dt
 import json
 from pathlib import Path
 
+from .. import wholefile
+
 STORE_FILE = Path("data") / "cfb_qb_status.json"
 
 CONFIRMED = "confirmed"      # the listed starter is playing
@@ -65,7 +67,7 @@ def record(team: str, game_date: str, state: str = CONFIRMED,
            "recorded_at": _dt.datetime.now().isoformat(timespec="seconds")}
     store.setdefault(_key(team), {})[game_date] = rec
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(store, indent=2, sort_keys=True))
+    wholefile.put(p, json.dumps(store, indent=2, sort_keys=True))
     return rec
 
 

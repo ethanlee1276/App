@@ -63,6 +63,7 @@ import time
 from pathlib import Path
 
 from engine import activity as ACT
+from engine import wholefile
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = ROOT / "data" / "engagement_model.json"
@@ -374,7 +375,7 @@ def fit(conn, now: float | None = None, save: bool = False, path: Path | None = 
            "heldout": {k: got[k] for k in ("brier_model", "brier_rule", "fitted", "tested", "as_of")}}
     p = Path(path or MODEL)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    wholefile.put(p, json.dumps(doc, indent=1))
     return dict(got, saved=True, model=doc)
 
 

@@ -10834,10 +10834,9 @@ function priceAgeChip(r) {
   // be able to see which of the two he is looking at without doing the
   // arithmetic himself.
   if ((r || {}).price_stale || s > PRICE_FRESH_S) {
-    return `<span class="price-age warn" title="This price is older than our
-      freshness bar. It is a real quote from the book named, but it may have
-      moved since — we show it rather than leave the board empty, and we do
-      not recommend it until a fresh pull confirms it.">· priced ${ago} — may have moved</span>`;
+    return `<span class="price-age warn" title="This price is more than six hours
+      old. It is a real quote from the book named, but it may have moved since:
+      check it there before you bet.">· priced ${ago} — may have moved</span>`;
   }
   return `<span class="price-age" title="When the pull behind this price ran${
     r.priced_from ? ` (${escapeHtml(r.priced_from)} pull)` : ""}">· priced ${ago}</span>`;

@@ -49,7 +49,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 
-from .fetch import CACHE_DIR, DEFAULT_AGENT, DataUnavailable, fetch_text
+from .fetch import CACHE_DIR, DEFAULT_AGENT, DataUnavailable, fetch_espn_text, fetch_text
 from .livescores import ESPN_NFL, _abbr
 
 #: ESPN's season types. 1 is preseason, 2 regular, 3 postseason.
@@ -91,8 +91,8 @@ def fetch_scoreboard(season: int, seasontype: int = PRESEASON,
                      week: int | None = None) -> dict:
     """The raw ESPN payload, cached to disk before anything reads it."""
     name = f"espn_nfl_{season}_t{seasontype}" + (f"_w{week}" if week else "") + ".json"
-    text = fetch_text(_url(season, seasontype, week), name,
-                      ttl=SCHEDULE_TTL, user_agent=DEFAULT_AGENT)
+    text = fetch_espn_text(_url(season, seasontype, week), name,
+                           ttl=SCHEDULE_TTL, user_agent=DEFAULT_AGENT, fetch=fetch_text)
     try:
         return json.loads(text)
     except ValueError as exc:
@@ -182,8 +182,8 @@ def _range_url(season: int) -> str:
 
 def _by_date_range(season: int) -> list[dict]:
     name = f"espn_nfl_{season}_range.json"
-    text = fetch_text(_range_url(season), name, ttl=SCHEDULE_TTL,
-                      user_agent=DEFAULT_AGENT)
+    text = fetch_espn_text(_range_url(season), name, ttl=SCHEDULE_TTL,
+                           user_agent=DEFAULT_AGENT, fetch=fetch_text)
     try:
         data = json.loads(text)
     except ValueError as exc:
@@ -388,8 +388,8 @@ def fetch_boxscore(game_id: str) -> dict:
     second round of requests.
     """
     name = f"espn_nfl_box_{game_id}.json"
-    text = fetch_text(boxscore_url(game_id), name, ttl=BOXSCORE_TTL,
-                      user_agent=DEFAULT_AGENT)
+    text = fetch_espn_text(boxscore_url(game_id), name, ttl=BOXSCORE_TTL,
+                           user_agent=DEFAULT_AGENT, fetch=fetch_text)
     try:
         return json.loads(text)
     except ValueError as exc:

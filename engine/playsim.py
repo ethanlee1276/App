@@ -51,6 +51,8 @@ import random
 import time
 from array import array
 
+from . import wholefile
+
 MARKETS = ("pass_att", "pass_cmp", "pass_yds", "targets", "receptions", "rec_yds", "rush_att", "rush_yds")
 #: The NFL logs kept carries as `carries` before the carries prop gave them
 #: their market's name too (2026-09-27, engine/ingest NFL_USAGE_MARKETS);
@@ -526,8 +528,7 @@ def save(res: dict) -> str:
     import os
     p = modelstate.path(STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(res, fh, indent=1)
+    wholefile.put(p, json.dumps(res, indent=1))
     return p
 
 

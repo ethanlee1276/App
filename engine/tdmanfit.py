@@ -49,7 +49,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from . import modelstate
+from . import modelstate, wholefile
 
 SEASONS = (2022, 2023, 2024, 2025)
 MAN_MIN_TGTS, ZONE_MIN_TGTS = 10, 20
@@ -277,9 +277,9 @@ def measure(conn, seasons=SEASONS, loader=load) -> dict:
 def save(res: dict, path=None) -> None:
     p = Path(path or _store())
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"version": STORE_VERSION, "proven": res if res["passed"] else None,
-                             "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
-                             .isoformat(timespec="seconds")}, indent=1), encoding="utf-8")
+    wholefile.put(p, json.dumps({"version": STORE_VERSION, "proven": res if res["passed"] else None,
+                                 "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
+                                 .isoformat(timespec="seconds")}, indent=1))
 
 
 def report(res: dict) -> str:

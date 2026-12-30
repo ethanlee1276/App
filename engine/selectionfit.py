@@ -104,7 +104,7 @@ import json
 import math
 from pathlib import Path
 
-from . import modelstate as _modelstate
+from . import modelstate as _modelstate, wholefile
 
 DEFAULT_PATH = Path(_modelstate.path("selection.json"))
 
@@ -735,7 +735,7 @@ def refresh(lconn, path=None, min_settled: int = MIN_SETTLED,
                              for k, v in (stored.get("sports") or {}).items()}}
     if not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(out, indent=2))
+        wholefile.put(path, json.dumps(out, indent=2))
         from .storecache import forget
         forget(path)
         reset_cache()
@@ -756,7 +756,7 @@ def load(path=None) -> dict:
         return hit[1]
     try:
         blob = json.loads(path.read_text())
-        if not isinstance(blob, dict):
+        if not isinstance(blob, dict) or not isinstance(blob.get("sports") or {}, dict):
             blob = {}
     except (ValueError, OSError):
         blob = {}

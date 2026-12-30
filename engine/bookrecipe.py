@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import math
 
+from . import wholefile
 from .models import PASS_YDS, RUSH_YDS, REC_YDS, RECEPTIONS
 
 MARKETS = (PASS_YDS, RUSH_YDS, REC_YDS, RECEPTIONS)
@@ -260,8 +261,7 @@ def save(res: dict) -> str:
         d = {}
     d[res["sport"]] = res["markets"]
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(d, fh, indent=1)
+    wholefile.put(p, json.dumps(d, indent=1))
     return p
 
 

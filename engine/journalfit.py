@@ -37,6 +37,8 @@ import datetime as _dt
 import json
 from pathlib import Path
 
+from . import wholefile
+
 MIN_SAMPLES = 200
 
 #: Marks a correction as this fitter's own, so a later pass can tell it
@@ -255,7 +257,7 @@ def fit_temperatures(lconn, path=None, min_samples: int = MIN_SAMPLES,
         wrote = True
     if wrote and not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(stored, indent=2))
+        wholefile.put(path, json.dumps(stored, indent=2))
         cal.reset_cache()
     return out
 
@@ -338,7 +340,7 @@ def fit_memory(lconn, path=None, min_samples: int = MIN_SAMPLES,
                               "mae_corrected": round(mae_corr, 4)})
     if wrote and not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(stored, indent=1))
+        wholefile.put(path, json.dumps(stored, indent=1))
         pf._cache.clear()
     return out
 

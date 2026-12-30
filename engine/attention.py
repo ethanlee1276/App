@@ -47,6 +47,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import wholefile
+
 API = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/"
        "all-access/user/{title}/daily/{start}/{end}")
 SEARCH = "https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&srsearch={q}"
@@ -120,8 +122,7 @@ def start_cooldown(now: float | None = None) -> None:
     p = _cooldown_path()
     try:
         os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-        with open(p, "w") as fh:
-            json.dump({"until": (now if now is not None else time.time()) + COOLDOWN_SECONDS}, fh)
+        wholefile.put(p, json.dumps({"until": (now if now is not None else time.time()) + COOLDOWN_SECONDS}))
     except OSError:
         pass
 
@@ -455,8 +456,7 @@ def save_verdict(sport: str, v: dict) -> str:
         d = {}
     d[sport] = v
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(d, fh, indent=1)
+    wholefile.put(p, json.dumps(d, indent=1))
     return p
 
 

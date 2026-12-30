@@ -39,6 +39,8 @@ import os
 import statistics
 from collections import defaultdict
 
+from .. import wholefile
+
 STORE = "nba_minutes_window.json"
 #: Earlier games this season a man needs before his game is scored, and
 #: before this season's games alone can be his base (the base's own floor).
@@ -141,10 +143,7 @@ def window_for(conn, sport: str, date: str) -> dict:
     try:
         path = _path()
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=1)
-        os.replace(tmp, path)
+        wholefile.put(path, json.dumps(data, indent=1))
     except OSError:
         pass
     return m

@@ -35,7 +35,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from .fetch import CACHE_DIR, DataUnavailable
+from .fetch import CACHE_DIR, DataUnavailable, keep_copy, not_the_feed
 
 SEARCH = "https://site.web.api.espn.com/apis/search/v2?query={q}&limit=10"
 V3_STATS = ("https://site.web.api.espn.com/apis/common/v3/sports/mma/"
@@ -56,8 +56,11 @@ def _get_json(url: str, cache_name: str, ttl: int = _TTL) -> dict:
     global _last_fetch
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = CACHE_DIR / cache_name
-    if path.exists() and (time.time() - path.stat().st_mtime) < ttl:
-        return json.loads(path.read_text(encoding="utf-8"))
+    if path.exists() and 0 <= time.time() - path.stat().st_mtime < ttl:         # 0 <= : see fetch.fetch_text
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            pass                                     # a copy cut short is no copy: ask again
     try:
         wait = FETCH_PAUSE_S - (time.time() - _last_fetch)
         if wait > 0:
@@ -67,11 +70,20 @@ def _get_json(url: str, cache_name: str, ttl: int = _TTL) -> dict:
             text = resp.read().decode("utf-8", errors="replace")
         _last_fetch = time.time()
         data = json.loads(text)
-        path.write_text(text, encoding="utf-8")
+        try:
+            old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        except ValueError:
+            old = None
+        if not_the_feed(data, old, espn=False):      # null, {}, a list, an error's own body: never over the good copy
+            raise ValueError("the answer is not the table that was asked for")
+        keep_copy(path, text)
         return data
     except Exception as exc:  # noqa: BLE001 — offline → stale cache or raise
         if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
         raise DataUnavailable(f"Could not fetch {url}: {exc}") from exc
 
 

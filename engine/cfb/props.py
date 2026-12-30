@@ -268,6 +268,7 @@ def _game_objects(games: list[dict], ratings: dict | None = None) -> tuple[dict,
         # keeps an empty `teams` map on purpose.
         game.home_name = str(g.get("home_name") or "")
         game.away_name = str(g.get("away_name") or "")
+        game.props_age_s = g.get("props_age_s")              # `oddsapi.player_price_stamp`
         out.append(game)
     return teams, out
 

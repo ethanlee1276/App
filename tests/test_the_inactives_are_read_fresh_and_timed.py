@@ -60,7 +60,7 @@ def test_the_board_is_believed_a_minute_in_the_window_only():
     assert E.nfl_kickoffs(copy) == [T0], "read off the copy's own dates"
     assert E.nfl_kickoffs(copy.with_name("none.json")) == [], "no copy: no window"
     src = (ROOT / "engine" / "sources" / "espninjuries.py").read_text(encoding="utf-8")
-    assert "ttl=ttl_for(league), user_agent=DEFAULT_AGENT, headers=GZIP)" in src
+    assert "ttl=ttl_for(league), user_agent=DEFAULT_AGENT, headers=GZIP" in src
 
 
 def test_a_man_is_found_inactive_whatever_the_pages_shape():
@@ -318,7 +318,7 @@ def test_the_board_is_asked_for_packed_pages():
     assert {k.lower(): v for k, v in seen[1].items()}.get("accept-encoding") == "gzip", seen
     assert status == "ok" and page == {"injuries": []} and size == len(body)
     src = (ROOT / "engine" / "sources" / "espninjuries.py").read_text(encoding="utf-8")
-    assert "user_agent=DEFAULT_AGENT, headers=GZIP)" in src, "the board read asks for it"
+    assert "user_agent=DEFAULT_AGENT, headers=GZIP" in src, "the board read asks for it"
 
 
 def _lists(clubs, filed):

@@ -31,6 +31,8 @@ import datetime as _dt
 import json
 from pathlib import Path
 
+from .. import wholefile
+
 # Days. Under SHORT there was no full camp; over LONG the rust is real.
 # The middle band is an ordinary preparation cycle and scores full marks.
 SHORT_TURNAROUND = 45
@@ -112,7 +114,7 @@ def record_gym(name: str, gym: str, today: str | None = None,
     rec["gym"] = gym or (hist[-1]["gym"] if hist else "")
     store[name] = rec
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(store, indent=2, sort_keys=True))
+    wholefile.put(p, json.dumps(store, indent=2, sort_keys=True))
     return {"gym": rec["gym"], "changed_from": changed_from,
             "changed": bool(changed_from)}
 

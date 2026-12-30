@@ -40,7 +40,8 @@ def _call(headers: dict, url: str = URL, name: str = "odds_event_nba_e1.json") -
             self.headers = headers
 
         def read(self):
-            return json.dumps({"id": "e1", "bookmakers": []}).encode()
+            game = {"id": "e1", "bookmakers": []}          # one game's address answers one game, the league's a list
+            return json.dumps(game if "/events/" in url else [game]).encode()
 
         def __enter__(self):
             return self

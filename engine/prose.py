@@ -39,7 +39,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import modelstate as _modelstate
+from . import modelstate as _modelstate, wholefile
 
 from . import hypotheses as hyp
 
@@ -292,7 +292,7 @@ def _load_list(path: Path) -> list:
 
 def _save_list(rows: list, path: Path, keep: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rows[-keep:], indent=1))
+    wholefile.put(path, json.dumps(rows[-keep:], indent=1))
 
 
 # --- lane one: the nightly postmortem ----------------------------------------

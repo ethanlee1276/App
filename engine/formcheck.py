@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import math
 
+from . import wholefile
+
 #: Games of in-season history a player-week needs before it is scored. A
 #: predictor with one prior game is measuring the log's noise, not the
 #: model — and `compute_form`'s own windows do not separate until there
@@ -515,8 +517,7 @@ def save_scoreboard(results: list, sport: str = "nfl", path=None) -> str:
             "candidates": out["candidates"], "compared_on": out.get("compared_on"),
             "at": _dt.datetime.now().isoformat(timespec="seconds")}
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(stored, fh, indent=1)
+    wholefile.put(p, json.dumps(stored, indent=1))
     from .storecache import forget
     forget(p)
     return p

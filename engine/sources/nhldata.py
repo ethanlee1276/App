@@ -33,8 +33,9 @@ from __future__ import annotations
 
 import json
 
+from .. import wholefile
 from ..nhlnames import own_name
-from .fetch import fetch_json, DataUnavailable, copy_is_early
+from .fetch import fetch_json, DataUnavailable, copy_is_early, reads, row_by_row
 
 API = "https://api-web.nhle.com/v1"
 #: Game types kept: regular season and playoffs. 1 is preseason, 4 the
@@ -55,7 +56,8 @@ GOALIE_MARKETS = ("saves", "shots_against", "goals_against", "toi", "started")
 
 
 def fetch_score(date: str, ttl: int = 1800) -> dict:
-    return fetch_json(f"{API}/score/{date}", f"nhl_score_{date}.json", ttl=ttl)
+    return fetch_json(f"{API}/score/{date}", f"nhl_score_{date}.json", ttl=ttl, good=reads(
+        lambda page: [g for g in parse_score_day(page) if g["type"] and g["home"] and g["away"]], "games"))
 
 
 def fetch_boxscore(game_id, ttl: int = 30 * 86400) -> dict:
@@ -95,6 +97,7 @@ def parse_toi(t) -> float:
         return 0.0
 
 
+@row_by_row("games")
 def parse_score_day(payload: dict) -> list[dict]:
     """The day's games: id, type, state, teams, start, and the final score
     only when the game is over (a live score is never a result)."""
@@ -151,6 +154,7 @@ def _saves(g: dict) -> tuple[float, float]:
     return 0.0, 0.0
 
 
+@row_by_row()                 # a box that cannot be read whole is that game waiting, never a man who did not play
 def parse_boxscore(box: dict) -> list[dict]:
     """One row per player who dressed: id, team, opponent, home, position,
     and the stat line (skater or goalie)."""
@@ -215,6 +219,7 @@ def parse_player(landing: dict) -> dict:
             "position": str(p.get("position") or "")}
 
 
+@row_by_row()
 def parse_roster(payload: dict, team: str) -> list[dict]:
     """[{pid, name, position, headshot, team}] from /roster/{team}/current."""
     out = []
@@ -258,7 +263,8 @@ def refresh_rosters(conn, date: str, teams=TEAMS, fetch=fetch_roster, out_dir=No
     photo address carries the SEASON and the TEAM, so every trade and every
     new season left a face behind. One roster call per club (32 a day)
     re-states every current player's photo, and the day's rosters are kept
-    in ROSTER_FILE for the board. A club whose call fails keeps yesterday's."""
+    in ROSTER_FILE for the board. A club whose call fails, or answers with
+    nobody on it, keeps yesterday's."""
     import json as _json
     from pathlib import Path as _P
     from .. import db
@@ -267,6 +273,9 @@ def refresh_rosters(conn, date: str, teams=TEAMS, fetch=fetch_roster, out_dir=No
         try:
             players = parse_roster(fetch(team), team)
         except DataUnavailable:
+            failed.append(team)
+            continue
+        if not players:                 # a club has players: the page changed or came empty, and yesterday's stands
             failed.append(team)
             continue
         roster[team] = [{"name": p["name"], "pid": p["pid"], "position": p["position"]} for p in players]
@@ -286,7 +295,7 @@ def refresh_rosters(conn, date: str, teams=TEAMS, fetch=fetch_roster, out_dir=No
         except (OSError, ValueError):
             pass
         old.update(roster)
-        path.write_text(_json.dumps({"date": date, "teams": old}))
+        wholefile.put(path, _json.dumps({"date": date, "teams": old}))
     # Two men on today's rosters under one name: each needs his own (engine/nhlnames.OWN_NAME).
     ids: dict = {}
     for r in rows:

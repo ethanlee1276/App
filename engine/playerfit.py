@@ -41,7 +41,7 @@ import datetime as _dt
 import json
 from pathlib import Path
 
-from . import modelstate as _modelstate
+from . import modelstate as _modelstate, wholefile
 
 DEFAULT_PATH = Path(_modelstate.path("playerfit.json"))
 
@@ -177,7 +177,7 @@ def save(fits: dict[str, PlayerFit], path=None) -> Path:
         stored = {}
     stored.update({k: f.to_dict() for k, f in fits.items()})
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(stored, indent=1))
+    wholefile.put(p, json.dumps(stored, indent=1))
     from .storecache import forget
     forget(p)
     return p

@@ -1200,6 +1200,7 @@ def price_props(slate: Slate, config: RuleConfig | None = None,
     _SLATE_DATE["date"] = str(getattr(slate, "date", "") or "")
 
     from .fantasy import _short_key
+    from .sources.oddsapi import player_price_stamp
     vol_map = (nfl_usage or {}).get("volume") or {}
 
     results = []
@@ -1224,15 +1225,12 @@ def price_props(slate: Slate, config: RuleConfig | None = None,
                             game=game, sport=sport)
         decision = apply_rules(rec, prop, game, config)
         d = _rec_to_dict(rec, prop, decision, proj, sport)
-        # HOW OLD THE PRICE ON THIS ROW IS. The book line a prop was
-        # evaluated against came off the same event payload as its game's
-        # markets, so the game's stamp dates it (engine.models.Game
-        # .price_age_s). A proxy-priced row carries None: there is no
-        # book price on it to date.
-        _pg = slate.game_for(prop)
-        d["price_age_s"] = (getattr(_pg, "price_age_s", None)
-                            if rec.has_market else None)
-        d["priced_from"] = (getattr(_pg, "priced_from", "") or "") if rec.has_market else ""
+        # HOW OLD THE PRICE ON THIS ROW IS: the age of the pull the player's
+        # price came off (`oddsapi.player_price_stamp`), never the game
+        # lines'. A proxy-priced row carries None: there is no book price
+        # on it to date.
+        d.update(player_price_stamp(slate.game_for(prop)) if rec.has_market
+                 else {"price_age_s": None, "priced_from": ""})
         if team_notes and prop.market in (PASS_YDS, REC_YDS, RECEPTIONS):
             note = team_notes.get(prop.team)
             if note:

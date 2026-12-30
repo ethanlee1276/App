@@ -53,7 +53,7 @@ import os
 import re
 from collections import defaultdict
 
-from . import modelstate
+from . import modelstate, wholefile
 
 #: Tendencies from this season on: the referee leads the same crew for a
 #: season, and crews are reshuffled most winters, so older seasons describe
@@ -214,8 +214,7 @@ def set_by_hand(season: int, week: int, pairs: list) -> dict:
             raise ValueError(f"expected AWAY@HOME=Name, got {text!r}")
         wk[game.strip().upper()] = name.strip()
     os.makedirs(os.path.dirname(_set_path()) or ".", exist_ok=True)
-    with open(_set_path(), "w", encoding="utf-8") as fh:
-        json.dump(store, fh, indent=1)
+    wholefile.put(_set_path(), json.dumps(store, indent=1))
     return wk
 
 

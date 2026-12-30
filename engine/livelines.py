@@ -459,6 +459,8 @@ def pull_and_record(sport: str, teams: dict, api_key: str | None = None,
             cache_tag="live")
     except Exception as exc:                                  # noqa: BLE001
         return 0, f"live odds unavailable: {exc}"
+    if getattr(_quota, "stale", False):
+        return 0, "live odds unavailable: the feed did not answer (its last copy is not a price of this minute)"
     rows = snapshot_rows(events, teams, sport, ts=now, now=now)
     if not rows:
         return 0, "no live game had a two-sided price"

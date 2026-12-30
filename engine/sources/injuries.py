@@ -40,7 +40,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from .fetch import (fetch_csv, load_local_csv, CACHE_DIR, DataUnavailable,
+from .fetch import (fetch_csv, load_local_csv, CACHE_DIR, DataUnavailable, has_columns,
                     release_unavailable)
 from .nflverse import _s  # shared "first non-empty key" helper
 from ..models import Injury
@@ -73,6 +73,11 @@ POSITION_ROLE = {
 }
 
 
+#: The columns the report is nothing without: with none of these three names for the status it lists nobody as out.
+REPORT_NEEDS = has_columns(("full_name", "player_name", "player_display_name"), ("team", "recent_team"), "week",
+                           ("report_status", "game_status", "status"))
+
+
 def load_injuries(season: int) -> list[dict]:
     """Weekly injury reports for a season, from release URLs or a local CSV."""
     local = CACHE_DIR / f"injuries_{season}.csv"
@@ -83,7 +88,7 @@ def load_injuries(season: int) -> list[dict]:
     last_err = None
     for url in _injuries_urls(season):
         try:
-            return fetch_csv(url, f"injuries_{season}.csv")
+            return fetch_csv(url, f"injuries_{season}.csv", good=REPORT_NEEDS)
         except DataUnavailable as exc:
             last_err = exc
     raise release_unavailable(

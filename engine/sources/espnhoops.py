@@ -28,9 +28,9 @@ confident nonsense. Mapping by name costs nothing and cannot drift.
 from __future__ import annotations
 
 from . import fetch as _fetch
-from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable
+from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable, NotTheFeed, reads, row_by_row
 from .names import tidy_team_name
-from .. import divisions as _divisions
+from .. import divisions as _divisions, wholefile
 
 ROOT = "https://site.api.espn.com/apis/site/v2/sports"
 
@@ -190,6 +190,7 @@ def _venue(raw) -> dict:
     return {k: v for k, v in out.items() if v}
 
 
+@row_by_row("events")
 def parse_scoreboard(payload: dict, league: str = "") -> list[dict]:
     """One day's games: ids, teams, finals.
 
@@ -303,6 +304,7 @@ def parse_scoreboard(payload: dict, league: str = "") -> list[dict]:
     return out
 
 
+@row_by_row()                 # a box that cannot be read whole is that game waiting, never a man who did not play
 def parse_summary(payload: dict) -> list[dict]:
     """A game summary → per-player stat rows.
 
@@ -429,11 +431,11 @@ def fetch_scoreboard(date: str, ttl: int | None = None,
     query = SCOREBOARD_QUERY.get(league, "&limit=60")
     q = f"dates={day}{query}"
     return _espn_json(f"{_base(league)}/scoreboard?{q}", f"espn_{league}_{day}.json", ttl, [
-        (f"{_web_base(league)}/scoreboard?{q}", _has("events")),
+        (f"{_web_base(league)}/scoreboard?{q}", _games(league)),
         (CDN_CORE.format(sport=CDN_SPORT.get(league, league), page="scoreboard", query=q),
-         lambda d: _has("events")((d.get("content") or {}).get("sbData") or {})),
-        (f"{_base(league)}/scoreboard?{q}", _has("events"), OUR_AGENT),
-        (f"{_web_base(league)}/scoreboard?{q}", _has("events"), OUR_AGENT)])
+         lambda d: _games(league)((d.get("content") or {}).get("sbData") or {})),
+        (f"{_base(league)}/scoreboard?{q}", _games(league), OUR_AGENT),
+        (f"{_web_base(league)}/scoreboard?{q}", _games(league), OUR_AGENT)])
 
 
 def fetch_summary(game_id: str, ttl: int = 30 * 24 * 3600,
@@ -487,6 +489,12 @@ def _has(key: str):
     return lambda d: d if isinstance(d, dict) and d.get(key) is not None else None
 
 
+def _games(league: str):
+    """The scoreboard's own test: the page lists its games, and where it lists any, one of them can be read."""
+    good = reads(lambda page: parse_scoreboard(page, league), "events")
+    return lambda d: d if good(d) else None
+
+
 def _rests() -> dict:
     import json
     try:
@@ -501,7 +509,7 @@ def _rest(host: str, now: float) -> None:
     got[host] = now + ALT_REST_S
     try:
         _fetch.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        _fetch._cache_path(_REST_FILE).write_text(json.dumps(got), encoding="utf-8")
+        wholefile.put(_fetch._cache_path(_REST_FILE), json.dumps(got))
     except OSError:
         pass                                    # resting is a courtesy; a pass that cannot write it asks again
 
@@ -514,9 +522,15 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
     import json
     import time
     now, rests = time.time(), _rests()
-    tries = [(url, cache_name, lambda d: d, DEFAULT_AGENT)] + [
+    # The first door is read by the web door's own test (the same page), as every other door is: a page whose games
+    # had gone by another name came back as a night without any, and the board read "offseason" (30 December 2026).
+    tries = [(url, cache_name, doors[0][1] if doors else (lambda d: d), DEFAULT_AGENT)] + [
         (d[0], cache_name.replace(".json", f"_door{n}.json"), d[1], d[2] if len(d) > 2 else DEFAULT_AGENT)
         for n, d in enumerate(doors, 1)]
+
+    def shaped(unwrap, page):
+        """The page in the site API's shape, or None for one that isn't (every page of ESPN's is a dictionary)."""
+        return unwrap(page) if isinstance(page, dict) else None
 
     def taken(name):
         try:
@@ -529,7 +543,7 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
         if not path.exists() or (fresh and now - path.stat().st_mtime >= ttl):
             return None
         try:
-            return unwrap(json.loads(path.read_text(encoding="utf-8")))
+            return shaped(unwrap, json.loads(path.read_text(encoding="utf-8")))
         except ValueError:
             return None
     # THE NEWEST COPY ANSWERS, whichever door it came through (28 December 2026): a box score read again after its
@@ -546,10 +560,11 @@ def _espn_json(url: str, cache_name: str, ttl: int, doors: list) -> dict:
         if rests.get(key, 0) > now:
             continue
         try:
-            got = unwrap(fetch_json(door, name, ttl=ttl, user_agent=agent, stale_ok=False))
+            got = shaped(unwrap, fetch_json(door, name, ttl=ttl, user_agent=agent, stale_ok=False,
+                                            good=lambda page: shaped(unwrap, page) is not None))
         except DataUnavailable as exc:
             first = first or exc
-            _seen(key, getattr(exc, "status", None), now)
+            _seen(key, "shape" if isinstance(exc, NotTheFeed) else getattr(exc, "status", None), now)
             if getattr(exc, "status", None) in (401, 403, 429):
                 _rest(key, now)
                 rests[key] = now + ALT_REST_S
@@ -592,7 +607,7 @@ def _seen(key: str, status, now: float) -> None:
     got[key] = {"status": status, "at": round(now)}
     try:
         _fetch.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(got), encoding="utf-8")
+        wholefile.put(path, json.dumps(got))
     except OSError:
         pass
 
@@ -672,6 +687,7 @@ def ingest_day(conn, date: str, league: str = "wnba",
             # A copy taken before the league finished correcting the day is asked for once more (`copy_is_early`).
             again = {"ttl": 0} if _fetch.copy_is_early(_box_copies(league, g["game_id"]), date) else {}
             summary = fetch_summary(g["game_id"], league=league, **again)
+            players = parse_summary(summary)
         except DataUnavailable as exc:
             result["skipped"].append(f"{league} box {g['game_id']}: {exc}")
             continue
@@ -700,7 +716,7 @@ def ingest_day(conn, date: str, league: str = "wnba",
         by_id = {g.get("home_id"): g["home"], g.get("away_id"): g["away"]}
         by_id.pop(None, None)
         by_id.pop("", None)
-        for row in parse_summary(summary):
+        for row in players:
             row = dict(row, team=(by_id.get(row.get("team_id")) or club(row["team"])
                                   if league == "cbb" else club(row["team"])))
             # Identity once per player per game, not once per market — the

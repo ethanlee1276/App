@@ -63,7 +63,7 @@ import json
 import os
 from pathlib import Path
 
-from . import modelstate as _modelstate
+from . import modelstate as _modelstate, wholefile
 
 DEFAULT_PATH = Path(_modelstate.path("formfit.json"))
 #: Each market's grid as far as a cut-off run scored it (`GridCheckpoint`).
@@ -391,7 +391,7 @@ def retire(sport: str, path=None) -> list[str]:
     if gone:
         for k in gone:
             stored.pop(k, None)
-        p.write_text(json.dumps(stored, indent=1))
+        wholefile.put(p, json.dumps(stored, indent=1))
         from .storecache import forget
         forget(p)
         _cache.clear()

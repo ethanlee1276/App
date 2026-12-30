@@ -277,7 +277,7 @@ def test_the_odds_request_asks_for_links_and_banks_them():
     src = (ROOT / "engine" / "sources" / "oddsapi.py").read_text()
     assert src.count("_ask_for_links(params)") == 2, "both the board pull and the event pull"
     i = src.index('if "includeLinks=true" in url:')
-    assert src.index("betlinks.bank(body, cache_name, cache_dir=CACHE_DIR)") < src.index("path.write_text(body)", i)
+    assert src.index("betlinks.bank(body, cache_name, cache_dir=CACHE_DIR)") < src.index("_keep(path, body)", i)
     fut = src[src.index("def fetch_outrights"):src.index("def parse_outrights")]
     assert "_ask_for_links" not in fut, "the futures request stays one market, one region, nothing else"
     gate_src = (ROOT / "engine" / "gate.py").read_text()

@@ -49,6 +49,7 @@ from engine.sources import coins as C                                 # noqa: E4
 from engine.sources import cryptonews as N                            # noqa: E402
 from engine.sources import onchain as OC                              # noqa: E402
 from engine.sources.fetch import DataUnavailable                      # noqa: E402
+from engine import wholefile
 
 STATE_DIR = ROOT / "data" / "crypto"
 DAILY_DIR = STATE_DIR / "daily"
@@ -1466,7 +1467,7 @@ def write_files(board: dict, out: Path) -> dict:
         if digest != last or not target.exists():
             gate.publish(reads_full, target, target.name)
             mark.parent.mkdir(parents=True, exist_ok=True)
-            mark.write_text(digest, encoding="utf-8")
+            wholefile.put(mark, digest)
     if index is not None:
         target = out.parent / "crypto_index.json"
         fresh = index.pop("fresh", False)

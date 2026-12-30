@@ -50,7 +50,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from . import modelstate
+from . import modelstate, wholefile
 
 KNEE_P = 0.40
 MIN_T = 2.0
@@ -153,9 +153,9 @@ def measure(conn) -> dict:
 def save(res: dict, path=None) -> None:
     p = Path(path or _store())
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"version": STORE_VERSION, **res,
-                             "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
-                             .isoformat(timespec="seconds")}, indent=1), encoding="utf-8")
+    wholefile.put(p, json.dumps({"version": STORE_VERSION, **res,
+                                 "at": _dt.datetime.now(_dt.timezone.utc).replace(tzinfo=None)
+                                 .isoformat(timespec="seconds")}, indent=1))
 
 
 def report(res: dict) -> str:

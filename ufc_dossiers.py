@@ -30,6 +30,7 @@ from pathlib import Path
 
 from engine.secrets import load_local_secrets
 from engine.sources.fetch import DataUnavailable
+from engine import wholefile
 
 DOSSIERS = Path("data/ufc_dossiers.json")
 README = ("Drafted by ufc_dossiers.py from UFCStats.com + your own edits. "
@@ -184,10 +185,10 @@ def draft(names: list[str], refresh: bool = False, limit: int | None = None,
                 print(f"  📍 {name} changed camps: "
                       f"{moved['changed_from']} → {moved['gym']}")
         drafted.append(name)
-        DOSSIERS.write_text(json.dumps(book, indent=2))   # save as we go
+        wholefile.put(DOSSIERS, json.dumps(book, indent=2))   # save as we go
 
     book[UNFOUND_KEY] = unfound
-    DOSSIERS.write_text(json.dumps(book, indent=2))
+    wholefile.put(DOSSIERS, json.dumps(book, indent=2))
     return book, drafted, kept, missing
 
 
@@ -217,7 +218,7 @@ def forget_unfound() -> list[str]:
     names = sorted(_unfound(book))
     if names:
         book[UNFOUND_KEY] = {}
-        DOSSIERS.write_text(json.dumps(book, indent=2))
+        wholefile.put(DOSSIERS, json.dumps(book, indent=2))
     return names
 
 
@@ -247,7 +248,7 @@ def _review(args) -> None:
             return
         book[name]["red_flags"] = []
         book[name]["flags_cleared_by_hand"] = True
-        DOSSIERS.write_text(json.dumps(book, indent=2))
+        wholefile.put(DOSSIERS, json.dumps(book, indent=2))
         print(f"Cleared {len(had)} red flag(s) on {name}:")
         for f in had:
             print(f"    - {f}")

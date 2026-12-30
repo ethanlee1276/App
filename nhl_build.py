@@ -594,7 +594,9 @@ def game_bets(g, teams: dict, ctx: dict | None = None, league: dict | None = Non
                              headline=f"{side} {float(tot):g} goals", credible=cred, other_odds=other,
                              raw_win=raw))
     from engine.nhl import edgehunter as EH
+    from engine.sources.oddsapi import game_price_stamp
     for c in out:
+        c.update(game_price_stamp(g))
         for attr in ("home_ml_book", "away_ml_book", "home_spread_book", "away_spread_book",
                      "total_over_book", "total_under_book"):
             if getattr(g, attr, None):
@@ -1109,6 +1111,8 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     goal_proj: dict = {}
     recs, census = price_slate(slate, games, players, league, teams, assets, date, ctx=ctx, xs=xs,
                                goal_out=goal_proj, att_fit=att_fit)
+    from engine.sources.oddsapi import game_price_stamp, stamp_player_rows
+    stamp_player_rows(recs, slate.games)                    # how old each price is: the page and the Pick of the Day ask
     _pt = _clock.lap("board", "price slate", _pt)
     # LINE COMBINATIONS (engine/nhl/lines): who each skater plays with, off
     # the shift charts of his team's newest games. A row says it, and a
@@ -1175,7 +1179,8 @@ def build(date: str, games: list[dict], conn, attach_odds=None, injuries: dict |
     for gd in out["games"]:
         g = by_pair.get((gd["home"], gd["away"]))
         if g is not None:
-            gd.update(spread=g.spread, total=g.total, home_ml=g.home_ml or None, away_ml=g.away_ml or None)
+            gd.update(spread=g.spread, total=g.total, home_ml=g.home_ml or None, away_ml=g.away_ml or None,
+                      **game_price_stamp(g))
         t = sc["tapes"].get(f"{gd['away']}@{gd['home']}")
         if t:
             for team in (gd["away"], gd["home"]):

@@ -62,6 +62,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from .. import wholefile
 from .fetch import CACHE_DIR, DataUnavailable
 
 AUTH_URL = "https://api.login.yahoo.com/oauth2/request_auth"
@@ -380,7 +381,7 @@ def api_get(path: str, ttl: int = TTL, token_path: str | Path | None = None,
             raise DataUnavailable(
                 f"Yahoo did not return JSON for {path} — got {len(text)} "
                 f"byte(s). Nothing was cached.") from exc
-        cache.write_text(text, encoding="utf-8")
+        wholefile.put(cache, text)
         return data
     raise DataUnavailable(f"Yahoo read failed for {path}: {last}")
 

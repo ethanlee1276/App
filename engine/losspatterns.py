@@ -40,7 +40,7 @@ import json
 import math
 from pathlib import Path
 
-from . import modelstate as _modelstate
+from . import modelstate as _modelstate, wholefile
 
 DEFAULT_PATH = Path(_modelstate.path("losspatterns.json"))
 
@@ -1025,7 +1025,7 @@ def save(result: dict, path=None) -> Path:
     from .storecache import forget
     p = Path(path if path is not None else DEFAULT_PATH)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(result, indent=1))
+    wholefile.put(p, json.dumps(result, indent=1))
     forget(p)
     return p
 

@@ -49,7 +49,7 @@ import json
 import os
 import time
 
-from . import feedstate as _feedstate
+from . import feedstate as _feedstate, wholefile
 
 from .odds import american_to_prob
 
@@ -247,8 +247,7 @@ def fit(conn, sport: str = "nfl", market: str = "anytime_td") -> dict | None:
         state = {}
     state[f"{sport}:{market}"] = entry
     os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
-    with open(STATE_PATH, "w", encoding="utf-8") as fh:
-        json.dump(state, fh, indent=2)
+    wholefile.put(STATE_PATH, json.dumps(state, indent=2))
     _cache.clear()
     return entry
 

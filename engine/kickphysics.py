@@ -42,6 +42,8 @@ from __future__ import annotations
 import json
 import math
 
+from . import wholefile
+
 R_DRY = 287.05          # J/(kg·K), dry air
 R_VAP = 461.495         # J/(kg·K), water vapour
 RHO_SEA = 1.225         # kg/m³ at sea level, 15 °C (59 °F), dry
@@ -275,8 +277,7 @@ def save(res: dict, sport: str = "nfl") -> str:
         d = {}
     d[sport] = res
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(d, fh, indent=1)
+    wholefile.put(p, json.dumps(d, indent=1))
     return p
 
 
@@ -284,7 +285,9 @@ def load(sport: str = "nfl") -> dict:
     from . import modelstate
     try:
         with open(modelstate.path(STORE)) as fh:
-            return json.load(fh).get(sport) or {}
+            got = json.load(fh)
+        got = got.get(sport) if isinstance(got, dict) else None
+        return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         return {}
 
@@ -311,8 +314,7 @@ def set_bearing(team: str, deg: float, source: str) -> str:
     d[str(team).upper()] = {"deg": float(deg) % 180.0, "source": source}
     p = modelstate.path(BEARINGS_STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(d, fh, indent=1, sort_keys=True)
+    wholefile.put(p, json.dumps(d, indent=1, sort_keys=True))
     return p
 
 
