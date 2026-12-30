@@ -5442,7 +5442,7 @@ const GP_START_WORD = { mlb: "First pitch", nba: "Tip-off", wnba: "Tip-off", cbb
 function pbpBoardMidHTML(d, league, lv, opts) {
   if (lv.state === "final") {
     const extra = league === "mlb" ? ((d.current || {}).inning > 9 ? `F/${(d.current || {}).inning}` : "")
-      : /OT/i.test(String(lv.period || "")) ? "OT" : "";
+      : (/\d*OT|SO$/i.exec(String(lv.period || "")) || [""])[0];           // "Final/2OT" and "Final/SO" are the feed's own words
     return `<span class="pbp-sb-per">Final</span><b class="pbp-sb-clock">${escapeHtml(extra)}</b>`;
   }
   if (lv.state !== "live") {
@@ -6531,7 +6531,7 @@ function gpLineHTML(d, league, lv) {
    have gone under it, so the two rows never show at once. */
 let _gpStuck = false, _gpTabsStuck = false, _gpObs = null, _gpTabsObs = null;
 function gpClockWord(league, lv) {
-  if (lv.state === "final") return /OT/i.test(String(lv.period || "")) ? "Final/OT" : /SO$/.test(lv.period || "") ? "Final/SO" : "Final";
+  if (lv.state === "final") { const x = /\d*OT|SO$/i.exec(String(lv.period || "")); return x ? `Final/${x[0]}` : "Final"; }
   if (lv.state !== "live") return pbpTime(lv.start_time) || "";
   const hold = liveHoldWord(lv);
   if (hold) return hold.split(/\s[—-]\s/)[0];

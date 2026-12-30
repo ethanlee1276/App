@@ -203,8 +203,8 @@ def test_a_hockey_page_has_one_clock_and_a_break_says_its_name():
 
 def test_overtime_and_the_shootout_go_by_their_names_in_every_place_that_says_the_clock():
     """Nashville at Tampa Bay, 30 December 2026, 02:54:56Z, in its shootout: the Live tab's card and the bar that stays read "P5 0:00", the
-    page's chip "P5", over plays that said "OT 0:10", and the score card "Shootout 0:00". Thirteen files of that night carry P5, twelve with a clock
-    of 0:00: a shootout has none. A P5 with a running clock is the playoffs' second overtime."""
+    page's chip "P5", over plays that said "OT 0:10", and the score card "Shootout 0:00". Thirteen files of that night carry P5, eleven with a clock
+    of 0:00 and two with none: a shootout has none. A P5 with a running clock is the playoffs' second overtime."""
     kick = RINK[RINK.index("live: lv.state === \"live\" && per"):RINK.index("} : null,", RINK.index("live: lv.state === \"live\" && per"))] + "} : null"
     got = _node(_fn(APP, "liveSaid") + _fn(APP, "liveHoldWord") + _fn(DET, "gpClockWord") + """
       const pbpTime = (t) => t || "", L = (period, clock, x) => ({ state: "live", period, clock, ...(x || {}) });
@@ -217,7 +217,7 @@ def test_overtime_and_the_shootout_go_by_their_names_in_every_place_that_says_th
     if got is not None:
         assert got["said"] == [["P3", "0:59"], ["OT", "4:50"], ["SO", ""], ["SO", ""], ["2OT", "11:02"], ["3OT", "3:00"], ["Q4", "0:07.9"],
                                ["Top 9th", ""], ["", ""]], got["said"]
-        assert got["bar"] == ["SO", "OT 4:50", "End of SO", "Final/SO", "Final/OT", "Final"], got["bar"]
+        assert got["bar"] == ["SO", "OT 4:50", "End of SO", "Final/SO", "Final/2OT", "Final"], got["bar"]
         assert got["kit"] == [{"period": "P5", "clock": ""}, {"period": "P4", "clock": "4:50"}], "the score card's own clock: %r" % got["kit"]
     # The Live tab's card, the board's live list, its cards and its strip, the held badge and the Pick of the Day's strip.
     assert len(re.findall(r"(?<!function )liveSaid\(", APP)) == 6, "a place that says a live clock without the one way of saying it"
