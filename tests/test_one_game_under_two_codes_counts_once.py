@@ -93,6 +93,20 @@ def test_a_school_with_two_codes_has_one_page():
     assert teamdex._codes("nfl", "BUF") == ("BUF",) and teamdex._own("nfl", "BUFF") == "BUFF"
 
 
+def test_a_college_teams_rank_is_among_teams_that_play_the_season():
+    """Live: Buffalo's defense "29th of 242", and Montana St, 21-7 winners of the one game on file, first of them all."""
+    conn = db.connect(":memory:")
+    four = ("UGA", "TEX", "OSU", "PSU")
+    games = [_row(f"2026-10-{3 + 7 * w:02d}", four[(w + 1) % 4], four[w % 4], 20 + w, 30) for w in range(4)]
+    games += [_row(f"2026-11-{3 + 7 * w:02d}", four[w % 4], four[(w + 2) % 4], 24, 17 + w) for w in range(4)]
+    conn_rows = games + [_row("2026-09-05", "MTST", "PSU", 21, 7)]
+    db.upsert_games(conn, conn_rows)
+    conn.commit()
+    now = {t: teamdex.profile(conn, "cfb", t)["seasons"][0] for t in four + ("MTST",)}
+    assert {now[t]["teams_ranked"] for t in now} == {4} and sorted(now[t]["defense_rank"] for t in four) == [1, 2, 3, 4], now
+    assert now["MTST"]["defense_rank"] is None and now["MTST"]["record"] == "1-0", "it keeps its own numbers, unranked"
+
+
 def test_college_football_asks_for_fbs_when_the_bare_table_is_empty():
     asked = []
 

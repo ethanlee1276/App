@@ -516,6 +516,11 @@ def profile(conn, sport: str, team: str) -> dict:
         if sport == "cbb":
             from . import cbbteams
             field = {t: v for t, v in table.items() if cbbteams.is_division_one(t)}
+        elif sport == "cfb":
+            # Football's among the teams that play the season: "29th of 242" (30 December 2026) counted a hundred small
+            # schools with one game or two against a big one, and one of them led the defenses.
+            most = max(v["games"] for v in table.values())
+            field = {t: v for t, v in table.items() if 2 * v["games"] >= most}
         off = _ranked(field, "pf_per_game", False)
         dfn = _ranked(field, "pa_per_game", True)
         rows.append({**table[team], "season": season,
