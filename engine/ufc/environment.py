@@ -37,6 +37,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .. import wholefile
+
 # Where the card is, recorded once per event. The odds feed carries no
 # venue, and this is one fact per card rather than one per fight — the
 # same bargain as weigh-ins, and cheaper.
@@ -57,7 +59,7 @@ def record_card(event_date: str, venue: str = "", city: str = "",
     rec = {"venue": venue.strip(), "city": city.strip()}
     store[event_date] = rec
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(store, indent=2, sort_keys=True))
+    wholefile.put(p, json.dumps(store, indent=2, sort_keys=True))
     return rec
 
 

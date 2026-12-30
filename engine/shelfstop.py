@@ -48,6 +48,8 @@ import datetime as _dt
 import json
 from pathlib import Path
 
+from . import wholefile
+
 #: Settled, staked rows before a shelf can be judged at all. Above the
 #: likelihood breaker's per-band floor of 60 because a shelf that is
 #: stopped stops earning, and below its whole-book 100 because a shelf
@@ -149,7 +151,7 @@ def save(result: dict, path=None) -> Path:
     from .storecache import forget
     p = Path(path if path is not None else DEFAULT_PATH)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(result, indent=1))
+    wholefile.put(p, json.dumps(result, indent=1))
     forget(p)
     return p
 

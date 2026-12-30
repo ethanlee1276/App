@@ -54,6 +54,7 @@ from pathlib import Path
 
 from .models import (PASS_YDS, REC_YDS, PASS_CMP, RECEPTIONS, RUSH_YDS,
                      RUSH_REC_YDS, PASS_RUSH_YDS, ANYTIME_TD)
+from . import wholefile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -683,7 +684,7 @@ def save(result: dict) -> Path:
     d[result["sport"]] = {"fit": result.get("fit_all") or {}, "verdict": result.get("verdict") or {},
                           "seasons": result.get("seasons"), "test": result.get("test")}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(d, indent=1, sort_keys=True))
+    wholefile.put(path, json.dumps(d, indent=1, sort_keys=True))
     return path
 
 

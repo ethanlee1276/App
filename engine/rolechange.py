@@ -38,6 +38,8 @@ from __future__ import annotations
 import json
 import math
 
+from . import wholefile
+
 #: share key -> (what it is, the log market on top, the team total it is a share of)
 SHARES = {"tgt": ("Target share", "targets"), "car": ("Carry share", "carries"), "snap": ("Snap share", "snap_pct")}
 #: The share each priced market rides on.
@@ -219,8 +221,7 @@ def save(res: dict) -> str:
     import os
     p = modelstate.path(STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(res, fh, indent=1)
+    wholefile.put(p, json.dumps(res, indent=1))
     return p
 
 

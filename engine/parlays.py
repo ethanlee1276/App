@@ -98,6 +98,8 @@ import itertools
 import math
 from dataclasses import dataclass, field
 
+from . import wholefile
+
 # --- §0.2 the hard ceiling, §1.3 the thresholds ------------------------------
 MAX_LEGS = 3
 # How many ranked constructions the page shows. One is a play (§10.2);
@@ -2382,8 +2384,7 @@ def arbitrate_slate(root, boards: dict | None = None) -> dict:
                 # data/built/ existed). Write back in place — but NEVER
                 # through publish(), which would file this already-public
                 # board as the subscribers' full copy and destroy it.
-                public.write_text(json.dumps(data, indent=2),
-                                  encoding="utf-8")
+                wholefile.put(public, json.dumps(data, indent=2))
             else:
                 gate.publish(data, public, public.name)
     return {"boards": len(loaded), "play": best[1] if best else None,

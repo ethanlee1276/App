@@ -39,6 +39,8 @@ import math
 import os
 import sys
 
+from . import wholefile
+
 #: engine/simcourt.ZONES, in its order: at the rim, the rest of the paint, mid-range, the corner three, above the break.
 ZONES = ("ra", "paint", "mid", "corner3", "above3")
 ZONE_INDEX = {z: i for i, z in enumerate(ZONES)}
@@ -307,8 +309,7 @@ def _path(name: str) -> str:
 def save(res: dict) -> str:
     p = _path(STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(res, fh, indent=1)
+    wholefile.put(p, json.dumps(res, indent=1))
     return p
 
 
@@ -355,8 +356,7 @@ def factors(conn, league: str = "nba", m: float = DEF_PRIORS[0], rows: list | No
     kept[key] = {"stamp": stamp, "factors": out}
     try:
         os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-        with open(p, "w") as fh:
-            json.dump(kept, fh)
+        wholefile.put(p, json.dumps(kept))
     except OSError:
         pass
     return out

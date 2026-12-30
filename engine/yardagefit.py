@@ -184,6 +184,7 @@ import sqlite3
 import sys
 from collections import defaultdict
 
+from . import wholefile
 from .db import DEFAULT_DB
 from .form import WINDOW_WEIGHTS
 from .projection import CV_FLOOR
@@ -887,7 +888,7 @@ def save_fits(conn, models_dir=None) -> dict:
             out[market] = got
     path = store_path(models_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=2, sort_keys=True))
+    wholefile.put(path, json.dumps(out, indent=2, sort_keys=True))
     return out
 
 

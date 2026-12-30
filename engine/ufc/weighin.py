@@ -30,6 +30,8 @@ import datetime as _dt
 import json
 from pathlib import Path
 
+from .. import wholefile
+
 # Championship limits in pounds. Non-title bouts get a one-pound
 # allowance, which is why "155.5 at lightweight" is fine on a Fight Night
 # and a miss on a title fight — the same number, two different answers.
@@ -99,7 +101,7 @@ def record(name: str, weight: float, division: str,
         "recorded_at": today or _dt.date.today().isoformat(),
     }
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(store, indent=2, sort_keys=True))
+    wholefile.put(p, json.dumps(store, indent=2, sort_keys=True))
     return res
 
 

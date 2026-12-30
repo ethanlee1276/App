@@ -46,6 +46,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import wholefile
+
 API = "https://external-api.juicereel.com"
 CLIENT_ID_ENV = "QB_JUICEREEL_CLIENT_ID"
 CLIENT_SECRET_ENV = "QB_JUICEREEL_CLIENT_SECRET"
@@ -105,7 +107,7 @@ def load_checkpoint(path=None) -> dict:
 def save_checkpoint(state: dict, path=None) -> None:
     p = Path(path or CHECKPOINT)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(state, indent=1), encoding="utf-8")
+    wholefile.put(p, json.dumps(state, indent=1))
 
 
 # --- one Juice Reel bet → one store row ----------------------------------------

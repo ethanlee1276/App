@@ -43,6 +43,8 @@ import datetime as _dt
 import json
 import math
 
+from . import wholefile
+
 #: Rungs a curve needs before it is a curve.
 MIN_RUNGS = 3
 #: "The middle agrees" and "an end parts", in chance.
@@ -321,8 +323,7 @@ def save_verdict(res: dict) -> str:
         d = {}
     d[res["sport"]] = {k: res[k] for k in ("settled", "excess", "logscore", "holds")}
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(d, fh, indent=1)
+    wholefile.put(p, json.dumps(d, indent=1))
     return p
 
 

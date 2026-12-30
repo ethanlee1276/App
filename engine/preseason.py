@@ -27,6 +27,7 @@ import datetime as _dt
 import json
 from pathlib import Path
 
+from . import wholefile
 from .offseason import FANTASY_POSITIONS, _canon_team
 from .sources.fetch import CACHE_DIR
 
@@ -86,7 +87,7 @@ def record_snapshot(blob: dict, today: str, path=None) -> dict[str, dict]:
         pass
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(store))
+        wholefile.put(p, json.dumps(store))
     except OSError:
         pass                       # a read-only disk loses history, not the build
     return store

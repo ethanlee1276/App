@@ -33,6 +33,8 @@ from __future__ import annotations
 import json
 import math
 
+from . import wholefile
+
 LEVELS = (0.5, 0.8)
 GRID = [i / 100 for i in range(1, 100)]
 MIN_FIT = 100
@@ -165,8 +167,7 @@ def save(res: dict) -> str:
     import os
     p = modelstate.path(STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(res, fh, indent=1)
+    wholefile.put(p, json.dumps(res, indent=1))
     return p
 
 

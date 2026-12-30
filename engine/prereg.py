@@ -46,7 +46,7 @@ import json
 import re
 from pathlib import Path
 
-from . import modelstate as _modelstate
+from . import modelstate as _modelstate, wholefile
 
 DEFAULT_PATH = Path(_modelstate.path("prereg.json"))
 
@@ -117,7 +117,7 @@ def load(path=None) -> dict:
 def save(store: dict, path=None) -> Path:
     p = Path(path if path is not None else DEFAULT_PATH)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(store, indent=2))
+    wholefile.put(p, json.dumps(store, indent=2))
     return p
 
 

@@ -30,7 +30,7 @@ from __future__ import annotations
 from . import fetch as _fetch
 from .fetch import DEFAULT_AGENT, fetch_json, DataUnavailable, NotTheFeed, reads, row_by_row
 from .names import tidy_team_name
-from .. import divisions as _divisions
+from .. import divisions as _divisions, wholefile
 
 ROOT = "https://site.api.espn.com/apis/site/v2/sports"
 
@@ -509,7 +509,7 @@ def _rest(host: str, now: float) -> None:
     got[host] = now + ALT_REST_S
     try:
         _fetch.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        _fetch._cache_path(_REST_FILE).write_text(json.dumps(got), encoding="utf-8")
+        wholefile.put(_fetch._cache_path(_REST_FILE), json.dumps(got))
     except OSError:
         pass                                    # resting is a courtesy; a pass that cannot write it asks again
 
@@ -607,7 +607,7 @@ def _seen(key: str, status, now: float) -> None:
     got[key] = {"status": status, "at": round(now)}
     try:
         _fetch.CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(got), encoding="utf-8")
+        wholefile.put(path, json.dumps(got))
     except OSError:
         pass
 

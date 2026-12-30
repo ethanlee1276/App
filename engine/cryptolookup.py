@@ -37,7 +37,7 @@ import threading
 import time
 import urllib.parse
 
-from . import cryptocycle as Y
+from . import cryptocycle as Y, wholefile
 from . import cryptoread as R
 from . import cryptotech as T
 from .sources import coins as C
@@ -92,7 +92,7 @@ def _get(url: str, name: str, ttl: int, fetch=None):
             data = fetch(url)
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(data), encoding="utf-8")
+                wholefile.put(path, json.dumps(data))
             except OSError:
                 pass
             return data

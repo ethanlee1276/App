@@ -74,6 +74,7 @@ from engine.backtest import _norm
 from engine.pipeline import price_props, td_chances
 from engine.rules import RuleConfig
 from engine.sources import nflverse as N
+from engine import wholefile
 
 ROOT = Path(__file__).resolve().parent
 POSITIONS = ("QB", "RB", "WR", "TE")
@@ -469,8 +470,7 @@ def save(res: dict) -> str:
     from engine import modelstate
     path = modelstate.path(FW.STORE)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as fh:
-        json.dump(res, fh, indent=1, sort_keys=True)
+    wholefile.put(path, json.dumps(res, indent=1, sort_keys=True))
     return str(path)
 
 

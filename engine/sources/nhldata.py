@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 
+from .. import wholefile
 from ..nhlnames import own_name
 from .fetch import fetch_json, DataUnavailable, copy_is_early, reads, row_by_row
 
@@ -290,7 +291,7 @@ def refresh_rosters(conn, date: str, teams=TEAMS, fetch=fetch_roster, out_dir=No
         except (OSError, ValueError):
             pass
         old.update(roster)
-        path.write_text(_json.dumps({"date": date, "teams": old}))
+        wholefile.put(path, _json.dumps({"date": date, "teams": old}))
     # Two men on today's rosters under one name: each needs his own (engine/nhlnames.OWN_NAME).
     ids: dict = {}
     for r in rows:

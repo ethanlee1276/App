@@ -35,6 +35,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import wholefile
+
 ROOT = Path(__file__).resolve().parents[1]
 STATE_PATH = ROOT / "data" / "cache" / "maintenance.json"
 
@@ -3089,8 +3091,7 @@ def fill_charts_if_owed(log=print, today: _dt.date | None = None, now: float | N
     out += spawn("engine.chartfill", log)
     try:
         state_path.parent.mkdir(parents=True, exist_ok=True)
-        state_path.write_text(json.dumps({"started": now, "owed": [list(w) for w in want]}),
-                              encoding="utf-8")
+        wholefile.put(state_path, json.dumps({"started": now, "owed": [list(w) for w in want]}))
     except OSError:
         pass
     for line in out:

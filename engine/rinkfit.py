@@ -43,6 +43,8 @@ import math
 import os
 import sys
 
+from . import wholefile
+
 #: engine/nhl/charts.BANDS, in its order: the crease (under 10 feet), the slot (10 to 20), the high slot and circles
 #: (20 to 35), the point (35 and out). The edges are kept here so the engine (engine/simrink) needs no chart module.
 BANDS = ("crease", "slot", "high", "point")
@@ -284,8 +286,7 @@ def _path(name: str) -> str:
 def save(res: dict) -> str:
     p = _path(STORE)
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-    with open(p, "w") as fh:
-        json.dump(res, fh, indent=1)
+    wholefile.put(p, json.dumps(res, indent=1))
     return p
 
 
@@ -329,8 +330,7 @@ def factors(conn, m: float = DEF_PRIORS[0], rows: list | None = None) -> dict:
     kept[key] = {"stamp": stamp, "factors": out}
     try:
         os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
-        with open(p, "w") as fh:
-            json.dump(kept, fh)
+        wholefile.put(p, json.dumps(kept))
     except OSError:
         pass
     return out

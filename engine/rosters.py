@@ -23,6 +23,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from . import wholefile
+
 # The fantasy skill positions plus the rest of an actual roster. A page
 # called "active roster" that only lists four positions is not one.
 OFFENCE = ("QB", "RB", "FB", "WR", "TE", "OL", "OT", "OG", "C")
@@ -1002,7 +1004,7 @@ def record_teams(blob: dict | None, today: str, path=None) -> dict:
         pass
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(store))
+        wholefile.put(p, json.dumps(store))
     except OSError:
         pass                      # a read-only disk loses history, not the build
     return store
