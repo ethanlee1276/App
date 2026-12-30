@@ -23,7 +23,7 @@ def test_the_price_follows_the_day_and_the_flexible_track_is_last():
     assert [r.split() for r in rows] == [["icon", "main", "main", "main", "pnl"], [".", "date", "odds", "proc", "proc"]], rows
     # The verdict runs on under the units: in its own 70 px "beat close" took a second line on every lost row (29 December).
     cols = re.search(r"grid-template-columns: ([^;]+);", body).group(1)
-    assert cols == "20px auto auto minmax(0, 1fr) 72px", cols
+    assert cols == "20px auto auto minmax(0, 1fr) minmax(72px, max-content)", cols      # wider only for bigger letters
 
 
 def test_a_dot_is_drawn_only_before_something():
