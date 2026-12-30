@@ -569,7 +569,8 @@ def cfb(conn) -> SportCoverage:
     # reported as "Fitted on 4,005 CFB games". A prior wearing a fitted
     # label is the one number on the board nobody would think to check.
     import datetime as _dt
-    season = _dt.date.today().year
+    from .seasons import season_of
+    season = season_of("cfb", _dt.date.today().isoformat())
     # EVERY SEASON, like the build's own variance fit. A current-season
     # map is two teams in August and cannot produce a single residual, so
     # this scan reported the sport's measured variance as MISSING while
