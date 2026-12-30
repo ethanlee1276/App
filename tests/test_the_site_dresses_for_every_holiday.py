@@ -6,11 +6,11 @@ holidays ... literally all of them get themes too", and "There should NOT be a s
 wouldn't take over forever, just around those holiday times". So every day to the end of 2031 is worked out here a second
 time (the Hebrew calendar by its own arithmetic, the moon's months against the moon) and held against both lists of
 days, the look's own and the short one app.js asks by; no look lasts longer than Christmas's twelve days; and there is
-no switch for it. What falls is drawn in a worker, rests while somebody types or nobody is there, and is given up by a
-phone it is too much for.
+no switch for it. What falls is drawn in a worker, comes down once a day with the day's sign, is over in five seconds
+(ten as the year turns), rests while somebody types, and is given up by a phone it is too much for.
 
 CONTROL: a day either way in one row of either list, a look left out, a picture's name misspelled, a sky that never
-rests, one that runs on in a hidden tab, one that keeps its first seconds' number of pieces: each fails its own test.
+ends, one that runs on in a hidden tab, one that falls again at every visit: each fails its own test.
 
     QB_BROWSER_TESTS=1 python3 tests/test_the_site_dresses_for_every_holiday.py
 """
@@ -290,44 +290,44 @@ const run = (s, step) => { for (const end = clock + s * 1000; clock < end;) { cl
 """ + body + "\nconsole.log(JSON.stringify(out));")
 
 
-def test_the_sky_is_full_for_ten_seconds_and_then_thin_and_fireworks_open():
-    got = _sky("run(3); out.first = look(); let most = 0; for (let i = 0; i < 60; i++) { run(.1); most = Math.max(most, look().booms); } out.most = most; run(24); out.later = look();")
+def test_the_sky_is_a_few_seconds_and_then_nothing():
+    """The owner, 30 December 2026: "the constant fireworks and sparkles all on the screen is disracting so we need to
+    tone that down". It had gone on for as long as a page was open: 11 pieces and a firework every twenty seconds."""
+    got = _sky("run(3); out.first = look(); let most = 0; for (let i = 0; i < 20; i++) { run(.1); most = Math.max(most, look().booms); } out.most = most; run(3); out.later = look(); out.asked = queue.length; drew.length = 0; tell({ away: false }); run(60); out.drawn = drew.length;")
     if got is None:
         return
-    assert got["first"]["pieces"] >= 26 and 10 <= got["later"]["pieces"] <= 13, got
-    assert got["most"] >= 1, "no firework ever opened"
-    assert got["later"]["going"] and got["later"]["quiet"] > .99
+    assert 8 <= got["first"]["pieces"] <= 16 and got["first"]["quiet"] > .9, got["first"]
+    assert 1 <= got["most"] <= 6, "three fireworks, and each may open with a second ring"
+    assert got["later"]["ended"] and got["asked"] == 0 and got["drawn"] == 0, "seven seconds in there is nothing on the page"
 
 
-def test_the_sky_rests_while_nobody_looks_and_takes_up_again():
-    got = _sky("""run(4); tell({ away: true }); run(3); out.away = look(); out.asked = queue.length; drew.length = 0; run(5); out.drawn = drew.length;
-tell({ away: false }); run(2); out.back = look(); tell({ away: true }); run(3); tell({ midnight: 1 }); run(4); out.midnight = look(); run(14); out.after = look();""")
+def test_the_sky_rests_while_somebody_types_and_midnight_is_for_everybody():
+    got = _sky("""run(2); tell({ away: true }); run(3); out.away = look(); out.asked = queue.length; drew.length = 0; run(5); out.drawn = drew.length;
+tell({ away: false }); run(1); out.back = look(); run(6); out.end = look();""")
     if got is None:
         return
-    assert not got["away"]["going"] and got["asked"] == 0 and got["drawn"] == 0, got["away"]
-    assert got["back"]["going"] and got["back"]["quiet"] > .9
-    # As well when it is past its first ten seconds, which it nearly always is.
-    late = _sky("run(14); tell({ away: true }); run(3); out.away = look(); tell({ away: false }); run(3); out.back = look();")
-    assert not late["away"]["going"] and late["back"]["quiet"] > .9 and late["back"]["t"] > late["away"]["t"] + 2, late
-    # Midnight is for everybody, a hand on the keyboard or not; then it rests again.
-    assert got["midnight"]["going"] and got["midnight"]["pieces"] > 40 and not got["after"]["going"], got["midnight"]
+    assert not got["away"]["going"] and not got["away"]["ended"] and got["asked"] == 0 and got["drawn"] == 0, got["away"]
+    assert got["back"]["going"] and got["back"]["quiet"] > .9 and got["end"]["ended"], got
+    late = _sky("tell({ away: true }); run(1.5); out.midnight = look(); run(5); out.still = look(); run(6); out.after = look();", "{ midnight: true }")
+    assert late["midnight"]["going"] and late["midnight"]["pieces"] > 20 and late["midnight"]["quiet"] > .9, late["midnight"]
+    assert late["still"]["going"] and late["after"]["ended"], "ten seconds of it, once a year"
 
 
 def test_a_phone_it_is_too_much_for_gets_a_third_and_then_none():
-    got = _sky("run(3, 70); run(9, 70); out.third = look(); run(12, 70); out.none = look(); out.asked = queue.length;")
+    got = _sky("run(2.8, 70); out.third = look(); run(1.4, 70); out.none = look(); out.asked = queue.length;")
     if got is None:
         return
     assert got["third"]["cut"] == .34 and not got["third"]["ended"], got["third"]
-    assert got["none"]["ended"] and got["asked"] == 0, got["none"]
-    fine = _sky("run(20, 16); out.fine = look();")
+    assert got["none"]["ended"] and got["asked"] == 0 and got["none"]["t"] < 4.5, got["none"]
+    fine = _sky("run(4.5, 16); out.fine = look();")
     assert fine["fine"]["cut"] == 1 and not fine["fine"]["ended"]
 
 
-def test_a_browser_that_cannot_hand_its_canvas_over_gets_the_first_seconds_only():
-    got = _sky("run(5); out.first = look(); run(40); out.end = look(); out.asked = queue.length;", "{ short: true }")
+def test_a_browser_that_cannot_hand_its_canvas_over_gets_half_of_it():
+    got = _sky("run(3); out.first = look(); run(5); out.end = look(); out.asked = queue.length;", "{ short: true }")
     if got is None:
         return
-    assert got["first"]["pieces"] >= 13 and got["end"]["ended"] and got["asked"] == 0, got
+    assert 4 <= got["first"]["pieces"] <= 8 and got["end"]["ended"] and got["asked"] == 0, got
     assert "transferControlToOffscreen" in LOOKS and "short: !over" in LOOKS
 
 
@@ -405,7 +405,7 @@ def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
         _until(page, "/Welcome to 2027/.test((document.querySelector('.hol-sign') || {}).innerText || '')")
         page.wait_for_timeout(1500)
         sky = page.evaluate("QBHoliday.worn().sky.look()")
-        assert sky["going"] and sky["pieces"] > 40 and page.evaluate("QBHoliday.worn().looks[0].day") == 0, sky
+        assert sky["going"] and sky["pieces"] > 20 and page.evaluate("QBHoliday.worn().looks[0].day") == 0, sky
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie, canvas.hol-sky').length") == 4
         page.locator(".hol-board").tap()
@@ -426,6 +426,32 @@ def test_in_a_browser_the_year_turns_and_an_ordinary_day_asks_for_nothing():
         assert page.asked == [] and page.evaluate("document.querySelectorAll('[class^=hol-]').length") == 0, page.asked
 
     _in_browser(night)
+
+
+def test_it_falls_once_a_day_and_then_the_page_is_still():
+    """Whoever comes back the same day, or goes on reading, has the lights, the hat and the sign's day, and nothing moving."""
+    def day(visit):
+        page = visit("2026-12-30T12:00:00")
+        _until(page, "!!document.querySelector('canvas.hol-sky')", 6000)
+        assert page.evaluate("document.querySelector('.hol-string').classList.contains('tw')")
+        _until(page, "!document.querySelector('canvas.hol-sky')", 11000)
+        assert not page.evaluate("document.querySelector('.hol-string').classList.contains('tw')"), "the lights go on blinking"
+        page.reload()
+        _until(page, "!!document.querySelector('.hol-string')")
+        page.wait_for_timeout(2500)
+        assert page.evaluate("document.querySelectorAll('canvas.hol-sky, .hol-sign, .hol-string.tw').length") == 0, "it falls again at every visit"
+        assert page.evaluate("document.querySelectorAll('.hol-string, .hol-crown, .hol-lie').length") == 3
+        page.context.close()
+        # The last evening's sign comes at every visit, for its count; what falls does not.
+        page = visit("2026-12-31T20:00:00")
+        _until(page, "!!document.querySelector('canvas.hol-sky')", 6000)
+        page.evaluate("sessionStorage.clear()")
+        page.reload()
+        _until(page, SIGN)
+        page.wait_for_timeout(600)
+        assert page.evaluate("document.querySelectorAll('canvas.hol-sky').length") == 0
+
+    _in_browser(day)
 
 
 def test_the_last_minute_of_the_year_is_counted_to_its_end_for_whoever_comes_in_it():
@@ -488,7 +514,7 @@ def test_the_sign_waits_until_somebody_can_read_it():
             r.fulfill(status=200, content_type="application/json", body='{"paywall": true, "account_wall": true, "entitled": false}')
         _until(page, "document.body.classList.contains('on-wall') && QBHoliday.worn().looks[0].day === 0")
         page.wait_for_timeout(1200)
-        assert not page.evaluate(SIGN) and page.evaluate("QBHoliday.worn().sky.look()")["going"], "midnight on the sign-up page"
+        assert not page.evaluate(SIGN) and page.evaluate("QBHoliday.worn().sky") is None, "midnight on the sign-up page: it waits for whoever goes in"
 
     _in_browser(day)
 
@@ -523,7 +549,7 @@ def test_nothing_is_hung_before_the_looks_sheet_is_in_and_nothing_at_all_without
         page.wait_for_timeout(700)
         assert sheet and page.evaluate("document.querySelectorAll('[class^=hol-], canvas.hol-sky').length") == 0, "hung without its sheet"
         sheet.pop().fulfill(status=200, content_type="text/css", body=CSS)
-        _until(page, "getComputedStyle(document.querySelector('canvas.hol-sky') || document.body).position === 'fixed'", 3000)
+        _until(page, "getComputedStyle(document.querySelector('canvas.hol-sky') || document.body).position === 'fixed'", 4000)
         page.context.close()
         page = visit("2026-12-30T12:00:00", sheet=sheet)
         _until(page, "!!window.QBHoliday")
@@ -561,23 +587,19 @@ def test_the_last_hours_clock_lies_over_nothing_that_is_read_or_tapped():
     _in_browser(night)
 
 
-def test_the_year_is_counted_on_the_second_and_the_sky_wakes_for_its_last_minute():
+def test_the_year_is_counted_on_the_second():
     """The count had a beat of its own, begun when the page was opened: midnight rang up to a second late, and a beat that
-    fell on the second's edge showed one number twice and left the next out. And whoever watched the count without
-    touching the phone (two minutes: the sky rests) watched it under an empty sky."""
+    fell on the second's edge showed one number twice and left the next out."""
     def night(visit):
         page = visit("2026-12-31T23:50:00")
         _until(page, "/2027 in/.test((document.querySelector('.hol-tag') || {}).textContent || '')")
         page.wait_for_timeout(11000)                                           # as a page that has been open for a while
         page.evaluate("__go('2026-12-31T23:55:00')")
-        _until(page, "QBHoliday.worn().sky.look().then((s) => !s.going)")
+        assert page.evaluate("QBHoliday.worn().sky") is None, "something still falls eleven seconds in"
         # From the beat the page has, to the worst place on the second: .95 past it.
         page.evaluate("""() => { window.said = []; const see = (e, f) => { const o = new MutationObserver(() => f(o)); o.observe(e, { childList: true, subtree: true, characterData: true }); };
           see(document.querySelector(".hol-tag"), (o) => { o.disconnect(); __go("2026-12-31T23:59:52.950"); see(document.body, () => { const c = document.querySelector(".hol-sign .hol-clock b"), t = c && c.textContent; if (t && said[said.length - 1] !== t) said.push(t); }); });
           window.rung = new Promise((ok) => { const t = setInterval(() => { if (QBHoliday.worn().looks[0].day === 0) { clearInterval(t); ok(new Date() - new Date(2027, 0, 1)); } }, 5); }); }""")
-        page.wait_for_timeout(2500)
-        sky = page.evaluate("QBHoliday.worn().sky.look()")
-        assert sky["going"] and sky["quiet"] > .5, f"an empty sky over the last minute: {sky}"
         late = page.evaluate("rung")
         assert 0 <= late < 400, f"midnight rang {late} ms late"
         assert page.evaluate("said.slice(-5).join()") == "0:05,0:04,0:03,0:02,0:01", page.evaluate("said.join()")

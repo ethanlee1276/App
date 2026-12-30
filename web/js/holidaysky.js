@@ -2,24 +2,27 @@
    page. This file runs beside the page, in a worker with the canvas handed to it, so nothing here can hold up a scroll
    or a tap: drawn on the page's own thread the same sky took 610 ms of every second on a phone four times slower than
    the machine it was measured on, and 17 ms with the page alone. A browser that cannot hand a canvas over runs it on
-   the page for the first ten seconds only.
+   the page, with half the pieces.
+
+   A few seconds of it, once a day, and then it is gone. It went on for as long as a page was open, thinner, with another
+   firework every twenty seconds, and the owner had it on the screen for three hours: "the constant fireworks and
+   sparkles all on the screen is disracting so we need to tone that down" (30 December 2026).
 
    One canvas and not a layer a piece: an iPhone keeps every moving layer in the graphics memory whose running out once
    restarted the owner's phone (css/styles.css, .topbar), and a canvas of a phone's screen is one of 3 MB. */
 (function (self) {
   "use strict";
-  const HELLO_S = 10;                                  // the first seconds, when everything falls
-  const REST = .42;                                    // the share that goes on falling after them, at half the frames
-  const LATE = [16, 26];                               // seconds between two fireworks after them, at the top of a page only
+  const HELLO_S = 5, MIDNIGHT_S = 10;                  // how long it lasts: with a day's sign, and as the year turns
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const raf = self.requestAnimationFrame ? (f) => self.requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16);
-  /* conf: { w, h, r, light, short, burst, show: [colours] or null, fall: [{ n, s, v, sway, spin, flip, up, across, blink,
+  /* conf: { w, h, r, light, short, midnight, burst, show: [colours] or null, fall: [{ n, s, v, sway, spin, flip, up, across, blink,
      paper: [colours] or null, pics: [numbers] }] }. A picture's number has nothing on it until its picture has come. */
   self.QBSky = function (canvas, conf) {
     const cx = canvas.getContext("2d"), light = conf.light, specs = conf.fall, pics = {};
-    let W = 0, H = 0, R = conf.r, pieces = [], booms = [], shells = [], dues = [], t = 0, last = 0, cut = conf.short ? .5 : 1, quiet = 0, nextShell = 0;
-    let away = false, top = true, party = 0, going = false, ended = false, frames = 0, late = 0, cost = 0;
+    let W = 0, H = 0, R = conf.r, pieces = [], booms = [], shells = [], dues = [], t = 0, last = 0, cut = conf.short ? .5 : 1, quiet = 0;
+    const LAST = conf.midnight ? MIDNIGHT_S : HELLO_S;
+    let away = false, going = false, ended = false, frames = 0, late = 0, cost = 0;
     const size = (w, h) => { W = w; H = h; canvas.width = Math.round(w * R); canvas.height = Math.round(h * R); };
     const born = (f, anywhere) => {
       const deep = Math.random(), s = f.s[0] + (f.s[1] - f.s[0]) * deep * deep, turns = f.paper || f.spin;
@@ -29,8 +32,8 @@
       else if (!anywhere) p.y = f.up ? H + 24 : -24;
       return p;
     };
-    // How many, by the screen: 26 of a look's first kind on a phone of 390 by 844, about 50 on a computer.
-    const want = (f) => f.n * .045 * Math.sqrt(W * H) * cut * (t < HELLO_S ? 1 : conf.short ? 0 : Math.max(REST, 1 - (t - HELLO_S) / 6));
+    // How many, by the screen: 14 of a look's first kind on a phone of 390 by 844, about 27 on a computer.
+    const want = (f) => (t < LAST ? f.n * .024 * Math.sqrt(W * H) * cut : 0);
     const wanted = () => specs.reduce((n, f) => n + want(f), 0);
     const fill = (anywhere) => { for (const f of specs) for (let have = pieces.filter((p) => p.f === f).length; have < want(f); have++) pieces.push(born(f, anywhere)); };
     const later = (s, fn) => dues.push([t + s, fn]);
@@ -104,15 +107,12 @@
     const frame = (now) => {
       if (ended) return;
       const gap = last ? now - last : 16;
-      // Every other frame. The first one after a rest has none before it, and is drawn: skipped, it was skipped for ever.
-      if (last && t > HELLO_S && !booms.length && !shells.length && gap < 30) return raf(frame);
-      const dt = Math.min(.05, gap / 1000), began = performance.now(), out = away && t >= party;
-      last = now; t += dt;
-      quiet += ((out ? 0 : 1) - quiet) * Math.min(1, dt * 5);
+      const dt = Math.min(.05, gap / 1000), began = performance.now(), out = t > LAST || (away && !conf.midnight);
+      last = now; t += Math.min(.25, gap / 1000);
+      quiet += ((out ? 0 : 1) - quiet) * Math.min(1, dt * (t > LAST ? 3 : 5));
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, canvas.width, canvas.height);
-      if (out && quiet < .02) { going = false; return; }                             // told to go on, it goes on
+      if (out && quiet < .02) { going = false; return t > LAST ? end() : undefined; }          // over, or told to hold still
       for (let i = dues.length; i--;) if (dues[i][0] <= t) dues.splice(i, 1)[0][1]();
-      if (conf.show && !conf.short && t > HELLO_S && t > nextShell) { if (nextShell && top && quiet > .9) launch(rnd(W * .15, W * .85), rnd(H * .12, H * .3), .8); nextShell = t + rnd(...LATE); }
       fill(false);
       pieces = pieces.filter((p) => drawPiece(p, dt));
       cx.setTransform(R, 0, 0, R, 0, 0); cx.lineCap = "round";
@@ -120,24 +120,22 @@
       shells = shells.filter((s) => drawShell(s, dt));
       booms = booms.filter((b) => drawBoom(b, dt));
       cx.globalCompositeOperation = "source-over"; cx.globalAlpha = 1;
-      if (conf.short && t > HELLO_S && !pieces.length && !booms.length && !shells.length) return end();
-      /* Too much for this phone? A hundred frames from the third second on: more than 12 ms of its own a frame, or two
+      /* Too much for this phone? Twenty frames from the first second on: more than 12 ms of its own a frame, or two
          frames in three later than a twentieth of a second, and there is a third of it; again, and there is none. */
-      if (t > 3 && frames < 100) {
+      if (t > 1 && frames < 20) {
         frames++; cost += performance.now() - began; if (gap > 50) late++;
-        if (frames === 100 && (cost / 100 > 12 || late > 66)) { if (cut < 1) return end(); cut = .34; pieces.length = Math.ceil(pieces.length / 3); frames = late = cost = 0; }
+        if (frames === 20 && (cost / 20 > 12 || late > 13)) { if (cut < 1) return end(); cut = .34; pieces.length = Math.ceil(pieces.length / 3); frames = late = cost = 0; }
       }
       raf(frame);
     };
     const end = () => { ended = true; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, canvas.width, canvas.height); };
-    size(conf.w, conf.h); fill(true); show(W < 700 ? 6 : 9, 6); if (conf.burst) burst(W < 700 ? 46 : 80);
+    size(conf.w, conf.h); fill(true); if (conf.midnight) show(W < 700 ? 8 : 12, 8); else show(W < 700 ? 3 : 4, 2.6);
+    if (conf.burst || conf.midnight) burst((W < 700 ? 20 : 34) * (conf.midnight ? 2 : 1));
     go();
     return (m) => {                                    // what the page has to say
       if (m.pic) pics[m.pic.i] = m.pic.from;
       if (m.size) size(...m.size);
-      if ("top" in m) top = m.top;
       if ("away" in m) { away = m.away; go(); }
-      if (m.midnight) { party = t + 13; go(); show(18, 10); burst(W < 700 ? 60 : 110); later(4, () => burst(W < 700 ? 40 : 70)); }
       if (m.stop) end();
       if (m.look) return { pieces: pieces.length, booms: booms.length, shells: shells.length, pics: Object.keys(pics).length, t: +t.toFixed(1), quiet: +quiet.toFixed(2), cut, W, H, R, going, ended,
         ms: +(cost / Math.max(1, frames)).toFixed(2), late, frames };

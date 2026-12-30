@@ -8,8 +8,7 @@
 .hol-string { position: fixed; left: 0; right: 0; top: calc(var(--hol-top) - 9px); height: 24px; z-index: 41;
   pointer-events: none; background-repeat: repeat-x; background-position: 50% 0; transition: opacity .25s, transform .25s; }
 .hol-string.up { opacity: 0; transform: translateY(-12px); }
-/* The lights: every other one, turn about, for seven seconds in every fifteen (js: "tw"). Twinkling without a rest cost
-   a slow phone twice the page itself. */
+/* The lights: every other one, turn about, for seven seconds as the day's sign comes down (js: "tw"), and still after. */
 .hol-string i { position: absolute; inset: 0; background-repeat: repeat-x; background-position: 50% 0; opacity: .6; }
 .hol-string.tw i { animation: holTwinkle 3.4s ease-in-out 2; }
 .hol-string.tw i + i { animation-direction: reverse; }

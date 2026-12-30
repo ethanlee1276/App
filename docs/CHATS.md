@@ -56,8 +56,12 @@ or merged by the others.
 
 ### 2026-12-30, 09:30 UTC · The main chat · Ask answers from the reports and the whole record, a report says what is new since you last looked, and no player twice
 
-35 commits, all from the owner's "figure out what other audits can be done and what other work too do and start and finish it" and "make sure
+36 commits, all from the owner's "figure out what other audits can be done and what other work too do and start and finish it" and "make sure
 everything here is adding up". **No pick, no parlay and no price changes.**
+
+**Calmer holidays.** The owner, with the New Year's look up since the morning: "the constant fireworks and sparkles all on the screen is
+disracting so we need to tone that down". In every look, what falls is now half as much and lasts five seconds, once a day, together with
+the day's sign; then it is gone. The lights, the hat and the sign stay. Only as the year turns are there ten seconds of it.
 
 **New**
 - **A game report you come back to opens with what is new since you last looked**: who is out or back, the spread and the total, the starters,

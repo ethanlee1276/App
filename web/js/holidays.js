@@ -208,20 +208,20 @@
   };
 
   /* ------------------------------------------------------------------ the sky (js/holidaysky.js draws it, beside the page)
-     The page only says how large the screen is, what the pieces look like, and when to hold still: while something is
-     typed, on the pages with a moving picture of their own, in a tab nobody sees, and once nobody has touched the
-     page for two minutes. */
-  const UNTOUCHED_MS = 120000;
+     It comes with the day's sign, once a day, for five seconds, and as the year turns for ten; then its canvas goes. The
+     page only says how large the screen is, what the pieces look like, and when to hold still: while something is typed,
+     on the pages with a moving picture of their own, in a tab nobody sees. */
+  const SKY_MS = 9000, NIGHT_MS = 14000;
   // On the light page a firework of white, cream or pale blue is not seen: the same one, deeper.
   const DEEP = { [WHITE]: "#8E9AAB", "#FFE7A8": "#D9960A", [GOLD]: "#D9960A", "#9FD0FF": BLUE, "#6FA8FF": BLUE };
   const sparks = (look) => (look.show || []).map((c) => (lightLook() && DEEP[c]) || c);
-  function sky(looks) {
+  function sky(looks, midnight) {
     const lead = LOOKS[looks[0].key], light = lightLook();
     const fall = lead.fall.concat(...looks.slice(1).filter((k) => k.day === 0 && looks[0].key !== "newyear").map((k) => LOOKS[k.key].fall.map((f) => Object.assign({}, f, { n: f.n * .7 }))));
     if (!fall.length && !lead.show) return null;       // a day of remembrance: nothing falls
     const cv = document.createElement("canvas");
     cv.className = "hol-sky"; cv.setAttribute("aria-hidden", "true");
-    let W = 0, H = 0, R = 1, tell = null, over = null, touched = Date.now(), said = "";
+    let W = 0, H = 0, R = 1, tell = null, over = null, said = "";
     const waiting = [], say = (m) => (tell ? tell(m) : waiting.push(m));
     const size = () => {
       const w = root.clientWidth, h = Math.max(window.innerHeight, root.clientHeight);
@@ -250,7 +250,7 @@
       return i;
     };
     over = cv.transferControlToOffscreen && window.Worker ? new Worker("js/holidaysky.js") : null;
-    const conf = { w: W, h: H, r: R, light, short: !over, burst: !!lead.burst, show: lead.show ? sparks(lead) : null, fall: fall.map((f) => {
+    const conf = { w: W, h: H, r: R, light, short: !over, midnight: !!midnight, burst: !!lead.burst, show: lead.show ? sparks(lead) : null, fall: fall.map((f) => {
       const c = (light && f.l) || f.c;
       return Object.assign({}, f, { a: 0, c: 0, l: 0, paper: f.a === "paper" ? c : null, pics: f.a === "paper" ? null : c.map((x) => picture(f, x)) });
     }) };
@@ -262,22 +262,23 @@
     } else loadRoom("js/holidaysky.js").then((ok) => ok && window.QBSky && ready(window.QBSky(cv, conf)));
     const away = () => {
       const v = typeof state !== "undefined" && state ? state.view : "", e = document.activeElement;
-      return document.hidden || v === "pbp" || v === "sim" || Date.now() - touched > UNTOUCHED_MS || !!(e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(checkbox|radio|range|button)$/.test(e.type));
+      return document.hidden || v === "pbp" || v === "sim" || !!(e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(checkbox|radio|range|button)$/.test(e.type));
     };
-    const heed = () => { const m = { away: away(), top: window.scrollY < 160 }, s = JSON.stringify(m); if (s !== said) { said = s; say(m); } };
-    const touch = () => { const was = touched; touched = Date.now(); if (touched - was > UNTOUCHED_MS) heed(); }, TOUCHES = ["pointerdown", "pointermove", "keydown", "scroll"], HEEDS = ["focusin", "focusout", "hashchange"];
+    const heed = () => { const m = { away: away() }, s = JSON.stringify(m); if (s !== said) { said = s; say(m); } };
+    const HEEDS = ["focusin", "focusout", "hashchange"];
     const stop = () => {
-      clearInterval(beat); window.removeEventListener("resize", size); document.removeEventListener("visibilitychange", heed);
-      TOUCHES.forEach((e) => window.removeEventListener(e, touch)); HEEDS.forEach((e) => window.removeEventListener(e, heed));
+      clearInterval(beat); clearTimeout(done); window.removeEventListener("resize", size); document.removeEventListener("visibilitychange", heed);
+      HEEDS.forEach((e) => window.removeEventListener(e, heed));
       if (over) over.terminate(); else say({ stop: 1 });
-      cv.remove();
+      cv.remove(); if (worn && worn.sky === it) worn.sky = null;
     };
-    const beat = setInterval(heed, 1000);
+    const beat = setInterval(heed, 1000), done = setTimeout(stop, midnight ? NIGHT_MS : SKY_MS);
     window.addEventListener("resize", size, { passive: true }); document.addEventListener("visibilitychange", heed);
-    TOUCHES.forEach((e) => window.addEventListener(e, touch, { passive: true })); HEEDS.forEach((e) => window.addEventListener(e, heed));
+    HEEDS.forEach((e) => window.addEventListener(e, heed));
     document.body.appendChild(cv); heed();
-    return { stop, wake: touch, midnight: () => { touch(); say({ midnight: 1 }); },
+    const it = { stop,
       look: () => new Promise((ok) => { if (!over) return ok(tell ? tell({ look: 1 }) : null); over.onmessage = (e) => ok(e.data); say({ look: 1 }); }) };
+    return it;
   }
 
   /* ------------------------------------------------------------------ the string under the top bar
@@ -317,7 +318,8 @@
 
   /* ------------------------------------------------------------------ putting a look on */
   const SEEN = "qb_look";                              // the day this device has read its sign for
-  let worn = null, read = "";
+  const FELL = "qb_look_fell";                         // the day something last fell on it
+  let worn = null, read = "", skied = "";
   const el = (cls, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; };
   const wall = () => !!document.querySelector(".on-wall");   // on <html> it is boot.js's guess, until the server has answered
   /* Where the top bar ends (the sign-up page has none: the string hangs from the edge), and how high the phone's
@@ -376,7 +378,7 @@
   function takeOff() {
     if (!worn) return;
     if (worn.sky) worn.sky.stop();
-    worn.nodes.forEach((n) => n.remove()); clearInterval(worn.clock); clearInterval(worn.lights); clearTimeout(worn.hello);
+    worn.nodes.forEach((n) => n.remove()); clearInterval(worn.clock); clearTimeout(worn.hello);
     noSign(); root.removeAttribute("data-look"); worn = null;
   }
   /* The last hour of the year: a small clock at the foot of the bar, on every page. Its last minute is on the sign, and at
@@ -388,7 +390,7 @@
     if (s <= 3600 && s > 60 && !tag) { tag = el("hol-tag"); tag.setAttribute("aria-hidden", "true"); document.body.appendChild(tag); worn.nodes.push(tag); }
     if (tag) { tag.hidden = wall(); if (s > 60) tag.textContent = `${now.getFullYear() + 1} in ${left(now)}`; else tag.remove(); }
     // Whoever opens the page in it, or comes back to it, has the count too, and the day's own sign does not take its place.
-    if (s <= 60 && !worn.last && !unread()) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); if (worn.sky) worn.sky.wake(); }
+    if (s <= 60 && !worn.last && !unread()) { worn.last = 1; clearTimeout(worn.hello); sign(signHTML(worn.looks, now), 0); }
     const clock = document.querySelector(".hol-sign .hol-clock b");
     if (clock) clock.textContent = left(now);
   }
@@ -412,7 +414,7 @@
     root.setAttribute("data-look", looks[0].key);
     const add = (cls, html, style) => { const n = el(cls, html); n.setAttribute("aria-hidden", "true"); Object.assign(n.style, style); document.body.appendChild(n); nodes.push(n); return n; };
     const line = add("hol-string", tile.glows.map((g) => `<i style="background-image:url('${g}')"></i>`).join(""), { backgroundImage: `url("${tile.base}")` });
-    line.classList.toggle("up", window.scrollY > FOLD_AT); line.classList.toggle("tw", !!lead.glow);
+    line.classList.toggle("up", window.scrollY > FOLD_AT);
     line.addEventListener("animationend", () => line.classList.remove("tw"));
     if (lead.lie) add("hol-lie", "", { backgroundImage: `url("${lieTile(lead)}")` });
     const home = document.getElementById("brand-home"), mark = document.getElementById("brand-logo"), [a, c, x, y, s, r] = lead.crown;
@@ -422,17 +424,19 @@
       hat.style.cssText = `left:${mark.offsetLeft + x * k}px;top:${mark.offsetTop + y * k}px;transform:rotate(${r}deg)`;
       home.appendChild(hat); nodes.push(hat);
     }
-    let falls = null;
-    if (!calm()) try { falls = sky(looks); } catch (e) { /* no canvas or no worker to be had: the rest of the look stays */ }
-    worn = { id, looks, nodes, sky: falls, clock: 0, hello: 0, last: 0,
-      lights: lead.glow ? setInterval(() => { if (!document.hidden && window.scrollY <= FOLD_AT) line.classList.add("tw"); }, 15000) : 0 };
+    worn = { id, looks, nodes, sky: null, clock: 0, hello: 0, last: 0 };
     place();
     const eve = isEve(looks), day = `${looks[0].key}${looks[0].day}:${now.toDateString()}`, shelf = () => (eve ? sessionStorage : localStorage);
     let seen = ""; try { seen = shelf().getItem(SEEN) || ""; } catch (e) { /* no storage: at every visit */ }
     const greet = () => {                              // the day's sign, once, and only when it can be read
       if (eve && !asked && secs(new Date()) <= 60) return;                     // the last minute has its own (countdown)
       if (unread()) { worn.hello = setTimeout(greet, 500); return; }
-      if (midnight && worn.sky) worn.sky.midnight();
+      // What falls comes down with it, and the string's lights go round: once a day, though the last evening's sign comes at every visit.
+      let fell = ""; try { fell = localStorage.getItem(FELL) || ""; localStorage.setItem(FELL, day); } catch (e) { /* the same */ }
+      if (midnight || named || (fell !== day && skied !== day)) {
+        skied = day; line.classList.toggle("tw", !!lead.glow);
+        if (!calm()) try { worn.sky = sky(looks, midnight); } catch (e) { /* no canvas or no worker to be had: the rest of the look stays */ }
+      }
       sign(signHTML(looks, named ? date : new Date()), midnight ? 10000 : eve ? 9000 : 6500);
       read = day; try { shelf().setItem(SEEN, day); } catch (e) { /* the same */ }
     };
