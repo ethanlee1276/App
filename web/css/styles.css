@@ -8176,6 +8176,9 @@ input:-webkit-autofill:focus {
   border-color: var(--brand-solid); }
 .pw-buy:hover, .co-go:hover { background: var(--brand-2);
   border-color: transparent; color: var(--brand-ink); }
+/* Every .btn is a faint fill further down, and the longer plans' Choose stood in the gold's dark ink on it: 1.5 to 1 at
+   night, white on white by day (30 December 2026). */
+.btn.pw-buy, .btn.pw-buy:hover { background-color: var(--brand-solid); }
 
 /* THE RESULTS STRIP IN THE HERO, above the price.
    Its own block rather than `.pw-proof` reused: the proof card is a
