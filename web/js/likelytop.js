@@ -16,7 +16,13 @@
 
    WHAT WE EXPECT, WHERE THE CARD HAD NO REASON. A pick whose matchup says nothing read "the model has no matchup step
    for this market" on its card. It says what we project and what the bet needs instead, and nothing when our projection
-   sits on the wrong side of the line (the chance is then the market's as much as ours). */
+   sits on the wrong side of the line (the chance is then the market's as much as ours).
+
+   A COLD RUN IS ANSWERED (30 December 2026). "1/5 L5" stood in red over a pick with nothing said about it. Every graded
+   pick since 20 October whose player had cleared his number in none or one of his last five games, in the NBA, the NHL,
+   the NFL and college basketball: 744, won 62.0% where we had said 60.3 (overs 429, 62.0 and 60.8; unders 315, 61.9 and
+   59.6). So a run like that is no reason to leave the pick, and its card says so. Not said of a goal or a touchdown
+   scorer, who misses most nights by nature, nor in a league it was not measured in. */
 (function () {
   const TEN_W = 58, TEN_H = 18;
   let on = false;                                   // only while the Most Likely page draws itself
@@ -29,10 +35,11 @@
     return p == null ? "" : `<line class="lkt-need" x1="41" y1="24" x2="47" y2="24" transform="rotate(${(360 * p).toFixed(1)} 24 24)"/>`;
   }
 
+  const recent = (r) => (r.recent_values || []).filter((v) => v != null && v !== "").map(Number).filter(Number.isFinite);   // newest first
   // The last ten games against tonight's number, oldest first: "" under five games, or for a bet with no number.
   function tenHTML(r) {
     const line = r.line == null ? NaN : Number(r.line);
-    const vals = (r.recent_values || []).filter((v) => v != null && v !== "").map(Number).filter(Number.isFinite).slice(0, 10).reverse();
+    const vals = recent(r).slice(0, 10).reverse();
     if (r.kind === "game" || vals.length < 5 || !Number.isFinite(line)) return "";
     const under = String(r.side || "over").toLowerCase() === "under";
     const top = Math.max(line, ...vals) || 1, slot = TEN_W / vals.length;
@@ -69,6 +76,18 @@
     return `We expect ${ours}. This needs ${said === 0 ? "none" : `${said} or ${under ? "fewer" : "more"}`}.`;
   }
 
+  // The picks a cold run was measured on (above): the leagues, and the bets that are not long odds by nature.
+  const COLD_IN = ["nba", "nhl", "nfl", "cbb"], RARE = ["goals", "anytime_td"];
+  function coldText(r) {
+    const line = r.line == null ? NaN : Number(r.line), five = recent(r).slice(0, 5);
+    if (r.kind === "game" || !COLD_IN.includes(state.sport) || RARE.includes(r.market) || !(r.model_prob >= .5) || five.length < 5
+      || !Number.isFinite(line)) return "";
+    const under = String(r.side || "over").toLowerCase() === "under";
+    if (five.filter((v) => (under ? v < line : v > line)).length > 1) return "";
+    return under ? "Over this number lately. Unders like that have still won as often as we said."
+      : "Cold lately. Picks this cold have still won as often as we said.";
+  }
+
   // "vs MIA 8:30 PM", with the day when it is not today: the row's own start, else its game's on the board.
   function whenText(r) {
     if (r.kind === "game") return whenOf(r);
@@ -95,10 +114,8 @@
   const ring = obRingHTML, card = obCardHTML, why = obWhyLine, page = renderLikely;
   window.obRingHTML = (r) => (on ? ring(r).replace("</svg>", `${markSVG(r)}</svg>`) : ring(r));
   window.obWhyLine = (r) => {
-    const own = why(r);
-    if (own || !on) return own;
-    const t = expectText(r);
-    return t ? `<span class="ob-plain ob-why1">${escapeHtml(t)}</span>` : "";
+    const own = why(r), said = (t) => (t ? `<span class="ob-plain ob-why1">${escapeHtml(t)}</span>` : "");
+    return on ? (own || said(expectText(r))) + said(coldText(r)) : own;
   };
   window.obCardHTML = (r, rank, opts) => {
     const html = card(r, rank, opts);
@@ -112,6 +129,6 @@
     on = true;
     try { return page(...a); } finally { on = false; }
   };
-  window.QBLikelyTop = { needs, tenHTML, expectText, whenText, isPotd };
+  window.QBLikelyTop = { needs, tenHTML, expectText, coldText, whenText, isPotd };
   if (state.view === "likely") window.renderLikely();
 })();

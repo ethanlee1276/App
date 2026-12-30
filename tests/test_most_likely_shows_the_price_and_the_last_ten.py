@@ -63,6 +63,28 @@ ROW = {"player": "A", "team": "ATL", "opponent": "CHI", "game": "ATL@CHI", "mark
        "odds": -187, "model_prob": .62, "projection": 3.39, "recent_values": [1, 4, 5, 2, 6, 4, 3, 2, 4, 2, 9, 9]}
 
 
+def test_a_cold_run_is_answered_on_the_card():
+    """744 graded picks on players who had cleared the number in none or one of their last five won 62.0%, where we had said
+    60.3: the card of such a pick says so under its reason, for the bets and the leagues it was measured in."""
+    cold = dict(ROW, recent_values=[1, 2, 5, 2, 1, 4, 3, 2, 4, 2])
+    rows = {"cold": cold, "cold with a reason": dict(cold, why="<i>His minutes are up.</i>"), "two of five": dict(cold, recent_values=[1, 4, 5, 2, 1, 4]),
+            "hot, an under": dict(cold, side="under", recent_values=[4, 5, 3, 3, 1]), "cold, an under": dict(cold, side="under"),
+            "a push is no win": dict(cold, line=2, recent_values=[2, 2, 5, 2, 1]), "four games": dict(cold, recent_values=[1, 2, 2, 1]),
+            "a goal": dict(cold, market="goals"), "a touchdown": dict(cold, market="anytime_td"), "a long shot": dict(cold, model_prob=.41),
+            "a game": dict(cold, kind="game")}
+    got = _node(f"const R = {json.dumps(rows)}, out = {{}}; state.sport = 'nba'; for (const k in R) {{ rows = [R[k]]; out[k] = renderLikely(); }}"
+                "state.sport = 'cfb'; rows = [R.cold]; out['a league it was not measured in'] = renderLikely();"
+                "state.sport = 'nba'; out['another page'] = obCardHTML(R.cold); console.log(JSON.stringify(out))")
+    if got is None:
+        return
+    over = '<span class="ob-plain ob-why1">Cold lately. Picks this cold have still won as often as we said.</span>'
+    under = '<span class="ob-plain ob-why1">Over this number lately. Unders like that have still won as often as we said.</span>'
+    assert {k for k, v in got.items() if over in v} == {"cold", "cold with a reason", "a push is no win"}, got
+    assert [k for k, v in got.items() if under in v] == ["hot, an under"], got
+    assert "We expect 3.4. This needs 3 or more.</span>" + over in got["cold"], "after what we expect"
+    assert "<i>His minutes are up.</i>" + over in got["cold with a reason"], "and after a reason of the pick's own"
+
+
 def test_the_ring_is_marked_at_the_chance_the_price_needs():
     got = _node(f"rows = [{json.dumps(ROW)}, {json.dumps(dict(ROW, odds=None))}]; console.log(JSON.stringify(renderLikely()))")
     if got is None:
