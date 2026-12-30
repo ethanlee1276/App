@@ -11001,6 +11001,7 @@ body { letter-spacing: -.006em; -webkit-font-smoothing: antialiased; -moz-osx-fo
 @media (max-width: 760px) {
   .ob-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who ring" "odds ring" "checks checks"; row-gap: 8px; }
   .ob-odds { flex-direction: row; justify-self: start; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 999px; }
+  .ob-check, .ob-odds > small { white-space: normal; }   /* at twice the text size they pushed "Bet it" off the screen */
 }
 /* A fold's cover screen (280-340px): the ring beside the name left it a
    sliver, so the name takes the card's width and the ring moves down beside

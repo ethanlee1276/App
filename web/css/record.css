@@ -199,7 +199,7 @@
   /* The price follows the day (28 December 2026): after the flexible track it stood at the row's far side between two
      dots with nothing to join, "2026-W16 ·     · -111". */
   .rl-row, .pm-rows .rl-row {
-    grid-template-columns: 20px auto auto minmax(0, 1fr) 72px;
+    grid-template-columns: 20px auto auto minmax(0, 1fr) minmax(72px, max-content);
     grid-template-areas: "icon main main main pnl"
                          ".    date odds proc proc";
     row-gap: 3px; padding: 10px 12px 10px 11px;
