@@ -712,14 +712,17 @@ def clutch_line(doc: dict, play: dict) -> tuple:
     home, away = str(doc.get("home") or ""), str(doc.get("away") or "")
     a, h = play.get("away_score"), play.get("home_score")
     score = f"{away} {a}\u2013{h} {home}" if isinstance(a, int) and isinstance(h, int) else f"{away} at {home}"
-    who = play.get("batter") or next(iter(play.get("players") or []), "") or ""
+    # An unassisted basket names its man as `player` and carries no `players` (128 of the 461 baskets recorded on
+    # 29 December 2026): its alert read "Jump Shot, Q1, 9:23", with nobody's name on it.
+    who = play.get("batter") or play.get("player") or next(iter(play.get("players") or []), "") or ""
     if play.get("inning"):
         when = f"{'bottom' if play.get('half') == 'B' else 'top'} of the {_ordinal(int(play['inning']))}"
     elif play.get("period"):
         per = int(play["period"])
         lg = doc.get("league")
-        when = (f"overtime" if (lg == "nhl" and per > 3) or (lg != "nhl" and per > 4)
-                else f"period {per}" if lg == "nhl" else f"Q{per}")
+        # College basketball plays two halves: a basket 45 seconds before its half-time was "Q1, 0:45".
+        when = ("overtime" if per > {"nhl": 3, "cbb": 2}.get(lg, 4)
+                else f"period {per}" if lg == "nhl" else f"{_ordinal(per)} half" if lg == "cbb" else f"Q{per}")
         if play.get("clock"):
             when += f", {play['clock']}"
     else:
@@ -736,7 +739,7 @@ def clutch_line(doc: dict, play: dict) -> tuple:
 
 def _follows(watches: list, doc: dict, play: dict, leagues: dict | None = None) -> bool:
     sides = {str(doc.get("home") or "").upper(), str(doc.get("away") or "").upper()} - {""}
-    names = [play.get("batter"), play.get("pitcher")] + list(play.get("players") or [])
+    names = [play.get("batter"), play.get("pitcher"), play.get("player")] + list(play.get("players") or [])
     folded = {AL._fold(n) for n in names if n}
     for w in watches:
         if w.get("kind") == "team" and AL.team_hit(w.get("value"), doc.get("league"), sides, leagues):
