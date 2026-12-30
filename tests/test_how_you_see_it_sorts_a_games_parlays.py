@@ -160,16 +160,8 @@ def test_somebody_signed_out_never_gets_the_numbers():
     assert got == ["", "", '<div class="bp-see" data-bp-see="0"></div>'], got
 
 
-def test_in_a_browser_the_cards_move_and_come_back():
-    if os.environ.get("QB_BROWSER_TESTS") != "1":
-        print("      (skipped: set QB_BROWSER_TESTS=1)")
-        return
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
-        print("      (skipped: no Playwright)")
-        return
-    import rendercheck
+def _board():
+    """One NFL game with its parlays, as a member's page gets it, each parlay with known chances by kind of game."""
     from engine import gameparlays as GP
     from engine import scriptodds as K
     EG = __import__("test_each_game_gets_its_parlays")
@@ -184,7 +176,20 @@ def test_in_a_browser_the_cards_move_and_come_back():
     assert (board["games"][0].get("kinds") or {}).get("fav") == "NYG", board["games"][0].get("kinds")
     GP.attach_ranked(board, "nfl")
     board.pop("locked", None)
-    body, (srv, port) = json.dumps(board), rendercheck._serve()
+    return board
+
+
+def test_in_a_browser_the_cards_move_and_come_back():
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import rendercheck
+    body, (srv, port) = json.dumps(_board()), rendercheck._serve()
     kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
     if os.path.exists("/opt/pw-browsers/chromium"):
         kw["executable_path"] = "/opt/pw-browsers/chromium"
@@ -240,6 +245,58 @@ def test_in_a_browser_the_cards_move_and_come_back():
                 assert not errors, errors
                 if os.environ.get("QB_SHOT"):
                     page.screenshot(path=os.environ["QB_SHOT"])
+            finally:
+                browser.close()
+    finally:
+        srv.shutdown()
+
+
+def test_in_a_browser_another_league_chosen_while_the_script_loads_keeps_its_own_clubs():
+    """The buttons come with js/report.js. A reader who goes from the NFL to hockey while that file is on its way gets
+    hockey's: Chicago is the Blackhawks there and Philadelphia the Flyers, not the Bears and the Eagles."""
+    if os.environ.get("QB_BROWSER_TESTS") != "1":
+        print("      (skipped: set QB_BROWSER_TESTS=1)")
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("      (skipped: no Playwright)")
+        return
+    import rendercheck
+    body = json.dumps(_board()).replace("NYG", "PHI").replace("WAS", "CHI")       # one board for both leagues: each has these clubs
+    srv, port = rendercheck._serve()
+    kw = {"args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]}
+    if os.path.exists("/opt/pw-browsers/chromium"):
+        kw["executable_path"] = "/opt/pw-browsers/chromium"
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(**kw)
+            try:
+                page = browser.new_context(viewport={"width": 390, "height": 800}, service_workers="block", bypass_csp=True).new_page()
+                errors, base, held = [], f"http://127.0.0.1:{port}/", []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+
+                def route(r):
+                    u = r.request.url
+                    if not u.startswith(base):
+                        return r.abort()
+                    if "recommendations" in u or "/data/nhl.json" in u:
+                        return r.fulfill(status=200, content_type="application/json", body=body)
+                    return held.append(r) if "/js/report.js" in u else r.continue_()
+                page.route("**/*", route)
+                page.goto(f"{base}index.html?sport=nfl#bestparlays", wait_until="domcontentloaded")
+                page.locator('#bestparlays-body [data-subtab="games"]').first.click(timeout=20000)
+                page.wait_for_selector("#bestparlays-body .bp-game-sec", timeout=20000)
+                page.evaluate("document.querySelector('.sport-btn[data-sport=\"nhl\"]').click()")
+                page.wait_for_function("(document.querySelector('#bestparlays-body .bp-game-h') || {}).textContent.includes('Flyers')", timeout=20000)
+                assert held and not page.query_selector("#bestparlays-body .gr-see-b"), "the script is still on its way"
+                for r in held:
+                    r.continue_()
+                page.wait_for_selector("#bestparlays-body .bp-game-sec .gr-see-b", state="attached", timeout=20000)
+                got = page.evaluate("""() => [document.querySelector('#bestparlays-body [data-gr-see]').dataset.grSee.split('|')[0],
+                  [...document.querySelectorAll('#bestparlays-body .bp-game-sec .gr-see-b b')].map((b) => b.textContent).join(' / ')]""")
+                assert got[0] == "nhl" and "Flyers by" in got[1] and "Blackhawks by" in got[1] and "goals" in got[1], got
+                assert not errors, errors
             finally:
                 browser.close()
     finally:
