@@ -75,6 +75,8 @@ class Record:
     home_losses: int = 0
     away_wins: int = 0
     away_losses: int = 0
+    home_ties: int = 0                  # as `ties`: hockey's overtime losses
+    away_ties: int = 0
     streak: int = 0                     # + wins, - losses
     #: Hockey's first tiebreaker after points: wins inside sixty minutes.
     #: Counted for a points league only (`_row` drops it elsewhere).
@@ -363,6 +365,8 @@ def compute(conn, sport: str, season: int | None = None,
                 outcome = "W"
             elif mine < theirs and past_regulation:
                 me.ties += 1
+                me.home_ties += at_home
+                me.away_ties += (not at_home)
                 outcome = "T"
             elif mine < theirs:
                 me.losses += 1
@@ -371,6 +375,8 @@ def compute(conn, sport: str, season: int | None = None,
                 outcome = "L"
             else:
                 me.ties += 1
+                me.home_ties += at_home
+                me.away_ties += (not at_home)
                 outcome = "T"
             me.results.append(outcome)
 
@@ -378,13 +384,15 @@ def compute(conn, sport: str, season: int | None = None,
         rec.last10 = rec.results[-10:]
         # A streak is the current run only, and a tie ENDS one rather than
         # extending it — "W4" through a tie would be a claim about form
-        # that the results do not support.
+        # that the results do not support. Hockey's "T" is an overtime loss:
+        # a run of its own, as the league counts it (Tampa Bay read "—" on the
+        # race page and L1 on Standings, 30 December 2026).
         run, last = 0, ""
         for ch in reversed(rec.results):
-            if ch == "T" or (last and ch != last):
+            if (ch == "T" and sport not in OTL_SPORTS) or (last and ch != last):
                 break
             last, run = ch, run + 1
-        rec.streak = run if last == "W" else -run if last == "L" else 0
+        rec.streak = run if last == "W" else -run if last else 0
 
     return {
         "sport": sport,
@@ -439,6 +447,7 @@ def from_feed(sport: str, rows: list[dict], season: int,
         rec.home_losses = int(r.get("home_losses") or 0)
         rec.away_wins = int(r.get("away_wins") or 0)
         rec.away_losses = int(r.get("away_losses") or 0)
+        rec.home_ties, rec.away_ties = int(r.get("home_ties") or 0), int(r.get("away_ties") or 0)
         rec.streak = int(r.get("streak") or 0)
         rec.last10_text = str(r.get("last10") or "")
         table[key] = rec
@@ -517,6 +526,11 @@ def _grouped(sport: str, table: dict[str, Record]) -> list[dict]:
     return out
 
 
+def _wlt(sport: str, w: int, l: int, t: int) -> str:
+    """"8-6", and "8-6-1" with a tie in it; hockey's third number is always there."""
+    return f"{w}-{l}" + (f"-{t}" if t or sport in OTL_SPORTS else "")
+
+
 def _row(sport: str, rank: int, r: Record) -> dict:
     d = asdict(r)
     n = max(1, r.games)
@@ -524,17 +538,14 @@ def _row(sport: str, rank: int, r: Record) -> dict:
         "rank": rank, "games": r.games, "pct": r.pct, "diff": r.diff,
         "pf_per_game": round(r.points_for / n, 1),
         "pa_per_game": round(r.points_against / n, 1),
-        "record": (f"{r.wins}-{r.losses}"
-                   + (f"-{r.ties}" if r.ties or sport in OTL_SPORTS else "")),
-        "home": f"{r.home_wins}-{r.home_losses}",
-        "away": f"{r.away_wins}-{r.away_losses}",
+        "record": _wlt(sport, r.wins, r.losses, r.ties),
+        "home": _wlt(sport, r.home_wins, r.home_losses, r.home_ties),
+        "away": _wlt(sport, r.away_wins, r.away_losses, r.away_ties),
         "streak_label": ("—" if not r.streak else
                          f"{'W' if r.streak > 0 else 'L'}{abs(r.streak)}"),
         "last10_label": (
             r.last10_text if r.last10_text
-            else (f"{r.last10.count('W')}-{r.last10.count('L')}"
-                  + (f"-{r.last10.count('T')}"
-                     if r.last10.count('T') else "")) if r.last10
+            else _wlt(sport, *(r.last10.count(k) for k in "WLT")) if r.last10
             else "—"),
     })
     if sport in OTL_SPORTS:

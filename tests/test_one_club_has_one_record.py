@@ -57,6 +57,52 @@ def test_the_nba_cup_final_is_in_nobodys_record():
     assert sorted(nbacup.FINALS) == list(range(2023, nbacup.SEASON + 1)), "a new season's Cup needs its final here"
 
 
+def _sums(t):
+    """Home and road records, added up number by number."""
+    home, away = ([int(x) for x in (t[k] + "-0").split("-")[:3]] for k in ("home", "away"))
+    return [a + b for a, b in zip(home, away)]
+
+
+def test_a_tie_is_in_the_home_or_the_road_record_too():
+    """30 December 2026, live: Pittsburgh 8-6-1 with 6-1 at home and 2-5 away, a game short; Ottawa 24-11-5 with 13-8
+    and 11-8, five overtime losses among its losses there and nowhere else on the row."""
+    stats = lambda **kw: [{"name": k, "value": v} for k, v in kw.items()]                              # noqa: E731
+    feed = {"standings": {"entries": [{"team": {"abbreviation": "PIT"}, "stats": stats(wins=8, losses=6, ties=1) + [
+        {"name": "Home", "type": "home", "displayValue": "6-1"}, {"name": "Road", "type": "road", "displayValue": "2-5-1"}]}]}}
+    pit = _records(standings.from_feed("nfl", leaguestandings.parse_espn(feed), 2026))["PIT"]
+    assert (pit["record"], pit["home"], pit["away"]) == ("8-6-1", "6-1", "2-5-1") and _sums(pit) == [8, 6, 1], pit
+    ott = {"teamAbbrev": {"default": "OTT"}, "seasonId": "20262027", "wins": 24, "losses": 11, "otLosses": 5, "homeWins": 13,
+           "homeLosses": 5, "homeOtLosses": 3, "roadWins": 11, "roadLosses": 6, "roadOtLosses": 2, "streakCode": "W",
+           "streakCount": 1, "l10Wins": 8, "l10Losses": 2, "l10OtLosses": 0}
+    ott = _records(standings.from_feed("nhl", leaguestandings.parse_nhl({"standings": [ott]}, 2026), 2026))["OTT"]
+    assert (ott["record"], ott["home"], ott["away"]) == ("24-11-5", "13-5-3", "11-6-2") and _sums(ott) == [24, 11, 5], ott
+    # Our own count keeps the same three numbers.
+    ot = '{"ended_in": "OT"}'
+    conn = _book([_game("nfl", 2026, "2026-09-13", "PIT", "BAL", 20, 20), _game("nfl", 2026, "2026-09-20", "CLE", "PIT", 10, 20),
+                  _game("nhl", 2026, "2026-10-10", "TBL", "OTT", 2, 3), _game("nhl", 2026, "2026-10-12", "OTT", "TBL", 3, 2, ot),
+                  _game("nhl", 2026, "2026-10-14", "TBL", "MTL", 3, 4, ot)])
+    pit = _records(standings.compute(conn, "nfl", season=2026, today="2026-12-30"))["PIT"]
+    assert (pit["record"], pit["home"], pit["away"], pit["streak_label"]) == ("1-0-1", "1-0", "0-0-1", "W1"), pit
+    tbl = _records(standings.compute(conn, "nhl", season=2026, today="2026-12-30"))["TBL"]
+    assert (tbl["record"], tbl["home"], tbl["away"]) == ("0-1-2", "0-0-1", "0-1-1"), tbl
+
+
+def test_a_hockey_clubs_form_reads_the_same_on_both_pages():
+    """The race page (our count) had Tampa Bay's streak as a dash after an overtime loss, where Standings (the league's)
+    had L1, and ten clubs' last ten as "8-2" where Standings had "8-2-0"."""
+    ot = '{"ended_in": "SO"}'
+    games = [_game("nhl", 2026, f"2026-11-{d:02d}", "MTL", "TBL", 1, 2) for d in range(1, 9)]             # eight won
+    games += [_game("nhl", 2026, "2026-11-10", "MTL", "TBL", 4, 1), _game("nhl", 2026, "2026-11-12", "TBL", "MTL", 1, 4)]
+    before = _records(standings.compute(_book(games), "nhl", season=2026, today="2026-12-30"))["TBL"]
+    assert (before["last10_label"], before["streak_label"]) == ("8-2-0", "L2"), before
+    after = _records(standings.compute(_book(games + [_game("nhl", 2026, "2026-11-14", "MTL", "TBL", 3, 2, ot)]), "nhl",
+                                       season=2026, today="2026-12-30"))["TBL"]
+    assert (after["last10_label"], after["streak_label"], after["points"]) == ("7-2-1", "L1", 17), after
+    # A tie in football is still no run of anything.
+    nfl = _book([_game("nfl", 2026, "2026-09-13", "PIT", "BAL", 20, 10), _game("nfl", 2026, "2026-09-20", "PIT", "CLE", 20, 20)])
+    assert _records(standings.compute(nfl, "nfl", season=2026, today="2026-12-30"))["PIT"]["streak_label"] == "—"
+
+
 def test_a_college_team_has_one_record_on_the_race_page():
     """The twelve had Georgia 12-1 and the SEC's table under it 11-1: the title game was in one and not the other."""
     from engine import cfprace
