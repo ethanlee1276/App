@@ -188,6 +188,18 @@ def test_a_college_card_says_its_halves():
     assert got == [{"moment": "End of the 1st half"}, {"moment": "End of the 1st quarter"}], got
 
 
+def test_the_end_of_the_game_is_not_the_end_of_the_quarter_said_twice():
+    """29 December 2026, Milwaukee at Oklahoma City: ESPN closes a game with two rows, "End Period" and "End Game", and the page said "End of the
+    4th quarter" for both, one under the other."""
+    end = {"kind": "hoops", "team": "", "player": "", "event": "End Period", "period": 4, "clock": "0.0"}
+    over = dict(end, event="End Game")
+    got = _node(f"""const say = Q.cardSay({{ home: "OKC", away: "MIL", players: [] }}, "nba");
+      return [{json.dumps(end)}, {json.dumps(over)}, {json.dumps(dict(end, period=5))}, {json.dumps(dict(over, period=5))}].map((p) => say(p).moment);""")
+    if got is None:
+        return
+    assert got == ["End of the 4th quarter", "End of the game", "End of OT", "End of the game"], got
+
+
 RC = (ROOT / "web" / "js" / "rinkcast.js").read_text(encoding="utf-8")
 
 
