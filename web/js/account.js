@@ -3058,7 +3058,7 @@ function flTonightHTML(fl) {
     <div class="fl-tonight-h"><span class="fl-tag">${iconMark("gem", 12)}Members</span>
       <b>${n ? `${plural(n, "pick")} posted today` : "Tonight’s picks post before every game"}</b></div>
     <div class="fl-locks">${cards}</div>
-    ${night ? `<p class="fl-night">Last night <b>${night.w}–${night.l}${night.p ? `–${night.p}` : ""}</b>
+    ${night ? `<p class="fl-night">Last night’s Edge picks <b>${night.w}–${night.l}${night.p ? `–${night.p}` : ""}</b>
       <span class="${night.units >= 0 ? "pos" : "neg"}">${night.units >= 0 ? "+" : "−"}${Math.abs(Number(night.units)).toFixed(1)}u</span>
       · graded on the <a href="#record">Record</a></p>` : ""}
   </section>`;
@@ -3239,7 +3239,7 @@ const WF_LEAGUE = { nfl: "NFL", cfb: "College football", nba: "NBA", cbb: "Colle
 // [icon, title, line, open to a free account (1) or members only (0)]
 const WF_FEATURES = [
   ["play", "Every game, live", "Scores, play-by-play in plain words, a flash on every touchdown and goal, and a chat for every game.", 1],
-  ["star", "Pick of the Day", "One bet a day in every league, priced against a sharp book and graded in public.", 1],
+  ["star", "Pick of the Day", "One bet a day in each league, the one we think is likeliest to hit, graded in public.", 1],
   ["chart", "The Record", "Every pick we post, graded at the price we found it, with a profit calendar.", 1],
   ["trophy", "Playoff races", "The races drawn as brackets: who is in if it started today and what the next games swing.", 1],
   ["football", "Fantasy and your bets", "Start or sit help for your own league, your lineups, and a tracker for the bets you place.", 1],
