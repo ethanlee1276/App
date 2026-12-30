@@ -3571,7 +3571,8 @@ function pbpBigHTML() {
    The period keeps the file's own name for it: overtime is P4 (livescore_build.NHL_PERIOD). */
 function pbpOneClock(d) {
   const lv = (d || {}).live || {}, k = (d || {}).rink || {}, c = k.clock || {}, n = Number(c.period) || 0;
-  if (lv.state === "live" && lv.period === "P5" && k.game_type !== 3) return { ...d, live: { ...lv, clock: "" } };
+  // Which kind of game is only on the league's block; with no block, a clock that still runs is a playoff's second overtime.
+  if (lv.state === "live" && lv.period === "P5" && (k.game_type ? k.game_type !== 3 : !/[1-9]/.test(lv.clock || ""))) return { ...d, live: { ...lv, clock: "" } };
   if (lv.state !== "live" || lv.hold || c.intermission || !c.left || !n || (n > 4 && k.game_type !== 3)) return d;
   return { ...d, live: { ...lv, period: `P${n}`, clock: String(c.left).replace(/^0(\d:)/, "$1") } };
 }

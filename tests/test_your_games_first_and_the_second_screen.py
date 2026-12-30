@@ -201,6 +201,18 @@ def test_a_hockey_page_has_one_clock_and_a_break_says_its_name():
     assert page.index("d = tvHeld.d;") < page.index("d = pbpOneClock(d);") < page.index("PBP_BIG.d = d;"), "before the page or the second screen reads it"
 
 
+def test_a_playoffs_second_overtime_keeps_its_clock_when_the_leagues_own_block_is_missing():
+    """Whether a P5 is a shootout or a playoff's second overtime is on the league's block, and a page's file can be without one (Nashville at
+    Tampa Bay's had none at 02:58:54Z on 30 December 2026). With its clock taken away, a second overtime reads as a shootout everywhere."""
+    lv = lambda clock: {"home": "TBL", "away": "NSH", "live": {"state": "live", "period": "P5", "clock": clock, "home_score": 3, "away_score": 3}}
+    docs = [lv("11:02"), lv("0:00"), {**lv("5:00"), "rink": {"game_type": 2}}, {**lv("11:02"), "rink": {"game_type": 3}}]
+    got = _node(_fn(DET, "pbpOneClock") + _fn(APP, "liveSaid") + f"""
+      console.log(JSON.stringify({json.dumps(docs)}.map((d) => liveSaid(pbpOneClock(d).live).join(" ").trim())));""")
+    if got is None:
+        return
+    assert got == ["2OT 11:02", "SO", "SO", "2OT 11:02"], got
+
+
 def test_overtime_and_the_shootout_go_by_their_names_in_every_place_that_says_the_clock():
     """Nashville at Tampa Bay, 30 December 2026, 02:54:56Z, in its shootout: the Live tab's card and the bar that stays read "P5 0:00", the
     page's chip "P5", over plays that said "OT 0:10", and the score card "Shootout 0:00". Thirteen files of that night carry P5, eleven with a clock
