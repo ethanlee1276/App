@@ -253,7 +253,9 @@ def read_skater(name: str, p: dict, team: str, opp: str, teams: dict, ctx: dict,
     elif ppg >= 3:
         notes.append(f"{int(ppg)} power-play goals in the last 20 — on the top unit")
     if len(sog) >= 5:
-        notes.append(f"{sum(sog[:5]) / 5:.1f} shots a game over the last five, {sum(sog) / len(sog):.1f} over the last ten")
+        n = len(sog)                                  # five to ten games: the second average says how many it is of
+        notes.append(f"{sum(sog[:5]) / 5:.1f} shots a game over the last five"
+                     + (f", {sum(sog) / n:.1f} over the last {'ten' if n == 10 else n}" if n > 5 else ""))
     if xp and xp.get("iff"):
         luck = xp["goals"] - xp["ixg"]
         notes.append(f"{xp['ixg']:.1f} expected goals, {xp['goals']} scored over the last {xp['games']}"

@@ -68,6 +68,18 @@ def test_a_weak_starter_is_a_reason_and_a_lopsided_game_is_one_against():
     assert any("lopsided" in x for x in g["con"]), g["con"]
 
 
+def test_a_form_line_says_how_many_games_it_is_of():
+    """In October a man with six games read "3.0 shots a game over the last five, 2.7 over the last ten"."""
+    lines = {}
+    for n in (4, 5, 6, 12):
+        p = {"position": "C", "games": [{"toi": 20.0, "sog": 1.0 if i == 5 else 3.0} for i in range(n)]}
+        r = S.read_skater("Connor McDavid", p, "EDM", "CGY", {}, {}, {"sv": 0.9})
+        lines[n] = [x for x in r["notes"] if "shots a game" in x]
+    assert lines == {4: [], 5: ["3.0 shots a game over the last five"],
+                     6: ["3.0 shots a game over the last five, 2.7 over the last 6"],
+                     12: ["3.0 shots a game over the last five, 2.8 over the last ten"]}, lines
+
+
 def test_the_reads_reach_the_one_boards_matchup_check():
     assert likelyboard.MATCHUP_SOURCE["nhl"] == "scan"
     out, _ = _built()
