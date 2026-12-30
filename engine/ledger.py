@@ -12363,14 +12363,16 @@ def explain_open(conn, hist_conn, today: str | None = None) -> dict:
         # came out as NO_RESULTS — with "check the feeds" as the advice.
         pm = (b["category"] if "category" in b.keys() else "") == "predmarket"
         ev = predmarket_event_date(b["player"]) if pm else None
+        day = str((b["game_day"] if "game_day" in b.keys() else "") or b["date"] or "")
         item = {"id": b["id"], "sport": b["sport"], "date": b["date"],
                 "market": b["market"], "player": b["player"],
                 "side": b["side"] if "side" in b.keys() else None,
                 "line": b["line"] if "line" in b.keys() else None,
                 # For a contract, "the day is over" means the EVENT is
                 # over — its date column is the day the desk picked it.
+                # An NFL pick's is its week: the day is its game's.
                 "stale": (bool(ev) and ev < today) if pm
-                else bool(b["date"]) and (b["date"] or "") < today}
+                else bool(_ISO_DAY.match(day)) and day < today}
         if pm:
             item["event_date"] = ev
         buckets["exchange" if pm else _reason(b)].append(item)
