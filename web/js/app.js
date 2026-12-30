@@ -29267,7 +29267,7 @@ function lineTrackHTML(g, opts = {}) {
       ${sparkline(vals, { w: 268, h: 52, line: 50, labels: t.labels,
                           stroke: "var(--brand)", minSpan: 20, unit: "%" })}
       <p class="lb-track-foot">${t.points} price${t.points === 1 ? "" : "s"}
-        pulled since first pitch · de‑vigged across the books quoting both
+        pulled since the start · de‑vigged across the books quoting both
         sides · the market’s number, not ours</p>
     </div>`;
 }
