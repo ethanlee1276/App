@@ -14,8 +14,17 @@ precision the sentence shows it:
   * ``52.4%`` is accounted for by 0.524 (a fraction) or by 52.4;
   * ``+2.1u`` by 2.13 (shown to one decimal);
   * ``14-3`` only by a won/lost pair of 14 and 3 in the pack — or the sum
-    of the pairs beside each other, which is how a column says "the night";
-  * ``-110`` by -110.
+    of the pairs beside each other, which is how a column says "the night" —
+    or by a line of the pack that says "14-3" itself;
+  * ``-110`` by -110;
+  * a rate or a total worked out in the sentence itself, from a record or a
+    count it states and the pack holds: "114-65 (63.7%)", "65 of 193, 34%".
+
+HOW A NUMBER IS WRITTEN IS NOT A CLAIM (30 December 2026). "Our record is
+7,332-8,636" was read as 332-8 and 636 and struck out, and Ask answered
+"I can't state that figure" to the question it is asked most. A comma in a
+thousand and an en dash in a record are read for what they are, and a value
+that ends in a 5 (8.65%) may be shown rounded either way.
 
 A sentence with no numbers is never touched. Dropped sentences are
 returned, and `log_drops` writes them to ``data/llm_drops.jsonl`` with the
@@ -48,7 +57,13 @@ _MONTHS = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|"
 # numbers, so "14-3" is one record rather than 14 and -3.
 _DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{4}-W\d{1,2}\b")
 _MONTH_DAY = re.compile(_MONTHS + r"\s+\d{1,2}(?:st|nd|rd|th)?\b", re.I)
-_RECORD = re.compile(r"(?<![\d.])(\d{1,4})-(\d{1,4})(?:-(\d{1,4}))?(?!\d|\.\d|%)")
+_DASH = r"[-\u2010-\u2013]"
+_RECORD = re.compile(rf"(?<![\d.])(\d{{1,5}}){_DASH}(\d{{1,5}})(?:{_DASH}(\d{{1,5}}))?(?!\d|\.\d|%)")
+#: The comma of a thousand: "7,332" is 7332, and "at 3, 5 and 7" keeps its commas.
+_COMMA = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
+#: A count as a sentence states it: "65 of 193 landed", "20 for 48", "7,332 wins and 8,636 losses".
+_OF = re.compile(r"(?<![\w.])(\d+)(?:\s+(?:out\s+)?of\s+(?:the\s+|our\s+)?|\s+for\s+|-for-)(\d+)(?!\w|\.\d)", re.I)
+_WON_LOST = re.compile(r"(?<![\w.])(\d+)\s+(?:wins?|won)\W+(?:and\s+)?(\d+)\s+(?:loss(?:es)?|lost)\b", re.I)
 # A number glued to letters ("49ers", "3rd", "7pm") is a name or a word,
 # not a claim; a unit ("2.1u", "52%", "3 units") is part of the number.
 _NUMBER = re.compile(r"(?<![\w.])([+\-\u2212]?)(\d[\d,]*(?:\.\d+)?)"
@@ -65,11 +80,15 @@ def _flatten(obj, out: list, pairs: list) -> None:
         out.append(float(obj))
         return
     if isinstance(obj, str):
-        for m in re.finditer(r"[+-]?\d+(?:\.\d+)?", obj):
+        s = _COMMA.sub("", obj)
+        for m in re.finditer(r"[+-]?\d+(?:\.\d+)?", s):
             try:
                 out.append(float(m.group(0)))
             except ValueError:
                 pass
+        # A record said in a line ("4298-3014, +86.82u") is a record.
+        for w, lo, p in _RECORD.findall(s):
+            pairs.append((int(w), int(lo), int(p) if p else None))
         return
     if isinstance(obj, dict):
         w = obj.get("won", obj.get("wins", obj.get("w")))
@@ -124,12 +143,12 @@ def _decimals(s: str) -> int:
 
 
 def _value_ok(token: float, dec: int, pct: bool, ok: dict) -> bool:
-    t = abs(token)
+    t, half = abs(token), 0.5 * 10 ** -dec + 1e-9
     for v in ok["values"]:
         a = abs(v)
-        if round(a, dec) == t:
+        if abs(a - t) <= half:
             return True
-        if pct and round(a * 100, dec) == t:
+        if pct and abs(a * 100 - t) <= half:
             return True
         # A pack number already in percent, shown as a fraction, is rare
         # enough not to allow — the reverse (fraction → percent) is the norm.
@@ -138,7 +157,7 @@ def _value_ok(token: float, dec: int, pct: bool, ok: dict) -> bool:
 
 def numbers_in(text: str) -> list[dict]:
     """The number claims in ``text``: ``{"raw", "kind", ...}`` each."""
-    s = str(text or "")
+    s = _COMMA.sub("", str(text or ""))
     claims: list[dict] = []
     masked = s
     for rx in (_DATE, _MONTH_DAY):
@@ -148,6 +167,9 @@ def numbers_in(text: str) -> list[dict]:
         claims.append({"raw": m.group(0), "kind": "record",
                        "pair": (int(a), int(b)) + ((int(c),) if c else ())})
     masked = _RECORD.sub(lambda m: " " * len(m.group(0)), masked)
+    for m in _WON_LOST.finditer(masked):
+        claims.append({"raw": m.group(0), "kind": "record", "pair": (int(m.group(1)), int(m.group(2)))})
+    masked = _WON_LOST.sub(lambda m: " " * len(m.group(0)), masked)
     for m in _NUMBER.finditer(masked):
         sign, body, unit = m.group(1), m.group(2), (m.group(3) or "").lower()
         raw = m.group(0).strip()
@@ -176,6 +198,20 @@ def sentences(text: str) -> list[str]:
     return [p for p in _SENTENCE.split(str(text or "").strip()) if p]
 
 
+def _worked_out(sent: str, claims: list, ok: dict) -> dict:
+    """What a sentence works out from the counts it states itself: a record's settled total and its win rate, a count's
+    share. Nothing else is arithmetic it may do. (A record the pack does not hold has lost its sentence already; a count to
+    ten is a counting word, so a share is given only of counts the pack holds.)"""
+    vals = []
+    held = lambda n: _value_ok(n, 0, False, ok)  # noqa: E731
+    for w, lo, *push in (c["pair"] for c in claims if c["kind"] == "record"):
+        if w + lo:
+            vals += [float(w + lo + sum(push)), w / (w + lo)]
+    counts = [(int(a), int(b)) for a, b in _OF.findall(_COMMA.sub("", sent))]
+    vals += [a / b for a, b in counts if 0 < b >= a and held(a) and held(b)]
+    return {"values": vals, "pairs": set()}
+
+
 def scrub(text: str, pack, ok: dict | None = None,
           only=None) -> tuple[str, list[dict]]:
     """``(kept text, dropped)``. ``only``, when given, is a predicate on a
@@ -187,7 +223,11 @@ def scrub(text: str, pack, ok: dict | None = None,
         if only is not None and not only(sent):
             kept.append(sent)
             continue
-        bad = [c["raw"] for c in numbers_in(sent) if not _claim_ok(c, ok)]
+        claims = numbers_in(sent)
+        bad = [c for c in claims if not _claim_ok(c, ok)]
+        if bad:
+            own = _worked_out(sent, claims, ok)
+            bad = [c["raw"] for c in bad if not _claim_ok(c, own)]
         if bad:
             dropped.append({"sentence": sent, "numbers": bad})
         else:

@@ -106,6 +106,49 @@ def test_ask_checks_only_what_it_says_about_our_record():
     assert dropped and "41-30" in dropped[0]["numbers"]
 
 
+# --- how a number is written (30 December 2026) --------------------------------
+#: A season's record the way Ask is handed it: a dict for the headline, a line for what it is made of.
+BIG = {"all_bets": {"wins": 7332, "losses": 8636, "net_units": 889.95, "roi": 0.0865,
+                    "made_of": {"the picks we stake": "4298-3014 (58.8%), +86.82u", "game parlays": "1780 of 5745 landed (31.0%), +559.63u"}},
+       "last_night": {"picks": {"wins": 114, "losses": 65, "pushes": 2}, "sgpx": {"landed": 539, "of": 1731}, "since": "2026-08-06"}}
+
+
+def _kept(text):
+    return numcheck.scrub(text, BIG)[0] == text
+
+
+def test_a_thousand_with_its_comma_and_a_record_with_a_dash_are_the_same_numbers():
+    """"Our record is 7,332-8,636" was read as 332-8 and 636, struck out, and Ask said it could not state the figure."""
+    for text in ("Our record is 7,332-8,636.", "Our record is 7,332\u20138,636, up 889.95 units.", "Our record is 7332-8636.",
+                 "Of 15,968 bets we've won 7,332-8,636."):
+        assert _kept(text), text
+    for text in ("Our record is 7,331-8,636.", "Our record is 7,332\u20138,635.", "Our record is 332-8.", "Our record is 636\u2013332."):
+        assert not _kept(text), text
+
+
+def test_a_record_a_line_of_the_data_states_is_a_record():
+    assert _kept("The picks we stake are 4,298-3,014.") and _kept("The picks we stake are 4298-3014 for +86.8 units.")
+    for dash in "-\u2013":
+        assert not _kept(f"The picks we stake are 3,014{dash}4,298."), "won and lost the other way round"
+    assert not _kept("We went 8-6 that week."), "2026-08-06 is a day, not a record"
+
+
+def test_a_sentence_may_work_out_a_rate_or_a_total_from_the_counts_it_states():
+    for text in ("The report picks went 114-65 (63.7%).", "The report picks went 114-65, or 64%, on 179 bets.",
+                 "We landed 539 of 1,731 SGPX, 31.1%.", "We landed 539 out of 1,731, a 31.1% rate.",
+                 "The board has 7,332 wins and 8,636 losses, 45.9%."):
+        assert _kept(text), text
+    for text in ("The report picks hit 63.7%.", "The report picks went 114-65 (66.7%).", "We landed 540 of 1,731, 31.2%.",
+                 "The report picks went 115-65 (63.9%).", "We landed 3 of 4 parlays, 75%.",
+                 "The board has 8,636 wins and 7,332 losses."):
+        assert not _kept(text), text
+
+
+def test_a_value_ending_in_a_five_may_be_rounded_either_way():
+    assert _kept("The ROI is 8.6%.") and _kept("The ROI is 8.7%.") and _kept("The ROI is 9%.")
+    assert not _kept("The ROI is 8.8%.") and not _kept("The ROI is 8.5%.")
+
+
 # --- the lanes ---------------------------------------------------------------
 class _Canned:
     """Stands in for `prose._call`: no paid request in a test."""
