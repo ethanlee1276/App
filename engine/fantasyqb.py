@@ -62,7 +62,8 @@ def kick(doc: dict, charts: dict, faces=None) -> list:
             his = have[0]
             his.update(player=now, headshot=(faces(now) if faces else "") or "", status="", practice="", injury="",
                        play=1.0, play_source="", expected=his.get("ppr"),
-                       reasons=[{"key": "kick", "why": "Kicks for the club now: first on its depth chart"}])
+                       reasons=[{"key": "kick", "why": "Kicks for the club now" + (
+                           ": first on its depth chart" if now == men[0] else "")}])
         elif len(have) == 1:
             continue
         players = [p for p in players if p is his or p not in have]
@@ -108,13 +109,15 @@ def _row(name: str, team: str, game: dict, n: int, totals: dict, *, play: float,
     from . import fantasyweek as fw
     comp = {k: round(v, 2) for k, v in line(n, totals).items()}
     comp["rec_td"] = 0.0
-    own = (f"Our number comes from his {n} start{'' if n == 1 else 's'} this season and what fill-in quarterbacks usually "
-           "score" if n else "He has not started this season, so our number is what fill-in quarterbacks usually score")
+    # Said as what was counted: a long day off the bench counts, so "his 2 starts" was untrue of Cade Klubnik (none).
+    own = (f"Our number comes from the {'one game' if n == 1 else f'{n} games'} he threw {START_ATT} passes or more in this "
+           "season, and what fill-in quarterbacks usually score" if n else
+           f"He has not thrown {START_ATT} passes in a game this season, so our number is what fill-in quarterbacks usually score")
     row = {"player": name, "team": team, "opponent": (game or {}).get("opponent"), "position": "QB", "headshot": face,
            "proj": comp, "volume": {}, "half": 0.0, "standard": 0.0, "play": round(play, 4), "play_source": source,
            "status": status, "practice": "", "injury": "", "td_prob": None, "td_quoted": False, "matchup": None,
            "script": None, "reasons": [{"key": "qb", "why": f"{why}. {own}"}], "missing": [],
-           "sources": {k: "his starts this season" if n else "the usual fill-in" for k in comp}, "stand_in": n}
+           "sources": {k: "his long days this season" if n else "the usual fill-in" for k in comp}, "stand_in": n}
     if game and (game.get("date") or game.get("kickoff")):
         home = bool(game.get("home"))
         row["game"] = {"date": game.get("date"), "kickoff": game.get("kickoff"),
@@ -151,8 +154,10 @@ def add(doc: dict, charts: dict, changes: dict | None, read, faces=None) -> list
             status = said.get((team, _norm(men[0])), "").upper()
             play, source = play_chance(status)
             n, totals = read(men[0])
+            top = _same(men[0], next(iter((charts or {}).get(team) or []), ""))      # else the watch named him, or the first is out
             first = _row(men[0], team, game, n, totals, play=play, source=source, status=status,
-                         why="First on the depth chart this week", face=(faces(men[0]) if faces else "") or "")
+                         why="First on the depth chart this week" if top else "Expected to start this week",
+                         face=(faces(men[0]) if faces else "") or "")
             new.append(first)
         doubt = first or max(mine, key=lambda p: float(p.get("play") or 0))
         if not 0 < float(doubt.get("play") or 0) < 1:

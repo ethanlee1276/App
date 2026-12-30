@@ -152,6 +152,29 @@ def test_the_build_adds_them_before_the_week_is_published_and_no_pick_reads_them
                 assert "fantasyqb" not in open(os.path.join(folder, f), encoding="utf-8").read(), f"{f} reads it"
 
 
+def test_the_words_say_what_was_counted_and_no_more():
+    """29 December 2026, off the game logs and the snap counts: Cade Klubnik threw 20 and 27 passes in two games he came
+    into off the bench, and the page said "his 2 starts this season". And a man is first on the chart only when he is."""
+    said = lambda n: Q._row("One Man", "ATL", GAME, n, {k: n * v for k, v in Q.USUAL.items()}, play=1.0, source="",      # noqa: E731
+                            status="", why="W")["reasons"][0]["why"]
+    assert "the 2 games he threw 15 passes or more in this season" in said(2) and "the one game he threw" in said(1), said(2)
+    assert said(0).startswith("W. He has not thrown 15 passes in a game this season"), said(0)
+    assert not [n for n in range(4) if "start" in said(n)], [said(n) for n in range(4)]
+    chart, hurt = ["First Man", "Next Man"], {"First Man": {"team": "ATL", "status": "Out"}}
+    for charts, listed, watch, want in ((chart, {}, {}, "First on the depth chart this week"),
+                                        (chart, hurt, {}, "Expected to start this week"),
+                                        (chart, {}, {"ATL": {"replacement": "Next Man"}}, "Expected to start this week")):
+        doc = _doc(listed=listed)
+        why = Q.add(doc, {"ATL": charts}, watch, _none)[0]["reasons"][0]["why"]
+        assert why.startswith(want + ". "), (want, why)
+    foot = {"player": "Old Foot", "team": "ATL", "position": "K", "ppr": 7.0, "expected": 7.0, "play": 1.0}
+    for listed, want in (({}, "Kicks for the club now: first on its depth chart"),
+                         ({"First Man": {"team": "ATL", "status": "Out"}}, "Kicks for the club now")):
+        doc = _doc([foot], listed)
+        Q.kick(doc, {"ATL": chart})
+        assert doc["players"][0]["reasons"][0]["why"] == want, doc["players"][0]
+
+
 if __name__ == "__main__":
     ran = 0
     for name, fn in sorted(globals().items()):
