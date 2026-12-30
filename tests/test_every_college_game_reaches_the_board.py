@@ -18,6 +18,8 @@ board is under that on any day. What these hold:
   * a conference that cannot be fetched is named and the rest still join;
   * a game with no FBS team on a conference's page stays out (a group id
     that names an FCS league adds nothing);
+  * an all-star game (the Hula Bowl, the Senior Bowl) is not on it: no
+    school plays in one;
   * the day's fetch asks each conference with its own cache file; the live
     board fills in the same way, its conference pages held at least a
     minute, and the NFL's live board asks once, as before;
@@ -128,6 +130,20 @@ def test_a_game_with_no_fbs_team_stays_out():
     assert new == {"202"}, new
     assert "20" not in cfbdata.FBS_CONFERENCE_GROUPS, "an unconfirmed id is not asked"
     assert set(cfbdata.FBS_CONFERENCE_GROUPS) <= set(cfbdata.CONFERENCE_IDS)
+
+
+def test_an_all_star_game_is_no_college_game():
+    """30 December 2026: the Hula Bowl is on 9 January 2027 and the Senior Bowl on the 30th, five days after the title game.
+    The college build, given the second as ESPN writes it, put "National @ American" up with a report of its own."""
+    def ev(eid, away, home):
+        return {"id": str(eid), "date": "2027-01-30T19:30Z", "competitions": [{"neutralSite": True, "competitors": [
+            {"homeAway": ha, "team": {"id": str(eid) + ha, "abbreviation": n[:4].upper(), "displayName": n, "location": n}}
+            for ha, n in (("home", home), ("away", away))]}]}
+    stars = [("National", "American"), ("Team Kai", "Team \u02bb\u0100ina"), ("West Team", "East Team")]
+    schools = [("East Carolina Pirates", "West Virginia Mountaineers"), ("North Texas Mean Green", "American")]
+    board = {"events": [ev(i, a, h) for i, (a, h) in enumerate(stars + schools)]}
+    got = [(g["away_name"], g["home_name"]) for g in cfbdata.parse_scoreboard(board)]
+    assert got == schools, got
 
 
 def test_the_days_fetch_asks_each_conference_with_its_own_cache():

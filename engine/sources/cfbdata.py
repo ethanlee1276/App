@@ -519,6 +519,17 @@ def _team_key(team: dict) -> str:
     return f"espn:{ident}" if ident else ""
 
 
+#: The sides of college's all-star games, none of them a school's: the Senior Bowl's National and American, the Hula
+#: Bowl's Kai and Aina, the Shrine Bowl's East and West. The Hula Bowl is on 9 January 2027, the Senior Bowl on the 30th.
+ALL_STAR_SIDES = frozenset({"american", "national", "east", "west", "north", "south", "kai", "aina"})
+
+
+def all_star_side(name) -> bool:
+    """"National", "West Team", "Team Kai": a side picked for an all-star game."""
+    plain = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode().lower()
+    return " ".join(w for w in re.findall("[a-z]+", plain) if w != "team") in ALL_STAR_SIDES
+
+
 def parse_scoreboard(payload: dict,
                      conferences: dict[str, str] | None = None) -> list[dict]:
     """An ESPN scoreboard payload → the game dicts the CFB model reads.
@@ -561,6 +572,10 @@ def parse_scoreboard(payload: dict,
         # an event carrying neither an abbreviation nor an id — genuinely
         # unidentifiable, rather than merely not-FBS.
         if not home or not away or not home["abbr"] or not away["abbr"]:
+            continue
+        # AN ALL-STAR GAME IS NO COLLEGE GAME (30 December 2026): on 30 January the board would have held "National @
+        # American" with a report asking who plays in this bowl.
+        if all_star_side(home["name"]) and all_star_side(away["name"]):
             continue
 
         status = (comp.get("status") or ev.get("status") or {})
