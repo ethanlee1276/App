@@ -47,7 +47,8 @@ PIPELINE = (ROOT / "engine" / "pipeline.py").read_text()
 def _et(minutes):
     """(date, "HH:MM") in Eastern, `minutes` from now — the bare clock an
     NFL game row carries beside its date."""
-    t = dt.datetime.now(ET) + dt.timedelta(minutes=minutes)
+    # Counted on the world's clock, then read in Eastern: on 14 March 2027 the wall clock is an hour ahead of itself.
+    t = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=minutes)).astimezone(ET)
     return t.strftime("%Y-%m-%d"), t.strftime("%H:%M")
 
 

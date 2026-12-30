@@ -23,6 +23,9 @@ from engine import db as _db
 from engine import statlogs
 from engine.models import MARKET_LABELS
 
+#: The season the cards call this one: it turns on 1 March, when 2026's weeks begin to say their year.
+THIS_SEASON = statlogs._season_now("nfl")
+
 
 def _fixture():
     """A temp history DB with two NFL players across several markets."""
@@ -34,7 +37,7 @@ def _fixture():
     # N_GAMES cap to bite, spread over two seasons so ordering is tested
     # where it can actually break (season first, then zero-padded week).
     for wk in range(1, 13):
-        season = 2025 if wk > 4 else 2026
+        season = THIS_SEASON - 1 if wk > 4 else THIS_SEASON
         rows.append(dict(sport="nfl", season=season, period=f"{wk:03d}",
                          game_id=f"G{season}{wk}", player="Test Back",
                          team="GB", opponent="CHI", position="RB", home=wk % 2,
@@ -46,7 +49,7 @@ def _fixture():
     # Two games only — under MIN_GAMES, must be dropped, because a
     # two-bar chart is an anecdote wearing chart clothes.
     for wk in (1, 2):
-        rows.append(dict(sport="nfl", season=2026, period=f"{wk:03d}",
+        rows.append(dict(sport="nfl", season=THIS_SEASON, period=f"{wk:03d}",
                          game_id=f"T{wk}", player="Thin Sample", team="DET",
                          opponent="MIN", position="WR", home=1,
                          market="rec_yds", value=40 + wk))
@@ -69,15 +72,16 @@ def test_every_ingested_market_ships_for_a_board_player():
     out = statlogs.for_board([{"player": "Test Back"}], "nfl", db_path=path)
     per = out["Test Back"]
     assert set(per) == {"Rushing Yards", "Receptions"}
-    # Capped at N_GAMES, newest first: season 2026 weeks 4..1 lead, then
-    # 2025 weeks 12..7 — twelve games ingested, ten shipped.
+    # Capped at N_GAMES, newest first: this season's weeks 4..1 lead, then
+    # last season's 12..7 — twelve games ingested, ten shipped.
     rush = per["Rushing Yards"]
     assert len(rush) == statlogs.N_GAMES
     assert rush[0]["week"] == 4 and rush[1]["week"] == 3
     assert all(isinstance(g["week"], int) for g in rush)
     assert all(set(g) == {"opponent", "home", "value", "week"} for g in rush[:4])
     # Last season's weeks say their season (step AFH): "’25 Wk 12" on the card.
-    assert all(set(g) == {"opponent", "home", "value", "week", "season"} and g["season"] == 2025 for g in rush[4:])
+    assert all(set(g) == {"opponent", "home", "value", "week", "season"} and g["season"] == THIS_SEASON - 1
+               for g in rush[4:])
 
 
 def test_two_games_is_an_anecdote_and_ships_nothing():
