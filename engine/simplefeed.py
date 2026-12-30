@@ -129,9 +129,13 @@ def _started(g: dict | None, now) -> bool:
 
 def _leg(l: dict) -> dict:
     out = {k: l[k] for k in LEG_KEYS if l.get(k) not in (None, "", [])}
-    p = _num(l.get("p"))
+    p, own = _num(l.get("p")), _num(l.get("p_own"))
     if p is not None:
         out["p"] = round(p, 4)
+        # A ticket counts a leg at the lower of our chance and the book's (gameparlays `book_capped`): 69% on the ticket and
+        # 73% on the same bet's own card, one after the other on this page (30 December 2026). The page says why.
+        if own is not None:
+            out["own"] = round(own, 4)
     why = _why(l.get("why") if isinstance(l.get("why"), list) else [l.get("why")])
     if why:
         out["why"] = why[:1]

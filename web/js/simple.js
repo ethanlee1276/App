@@ -151,12 +151,19 @@ const sfNewsKey = () => ((_sf.data || {}).parlays || []).filter((c) => !sfStarte
 const sfNewsHTML = (n) => (n ? window.QBReport.legNewsHTML(n, "sf-leg-news") : "");
 const sfOutHTML = (outs) => (outs.length ? `<p class="sf-out">${escapeHtml(window.QBReport.outWords(outs))}</p>` : "");
 
+/* A leg reads lower on its ticket than on its own card where the book's chance is the lower of the two. */
+function sfHeldHTML(legs) {
+  const held = legs.filter((l) => l.own != null && l.p != null);
+  return held.length ? `<li>Each leg counts at the lower of our chance and the book’s: ${
+    held.map((l) => `${escapeHtml(l.player)} ${sfPct(l.p)} (ours ${sfPct(l.own)})`).join("; ")}</li>` : "";
+}
+
 function sfParlayHTML(c, best) {
   const legs = c.legs || [], news = sfNews(c), outs = sfOuts(c);
   const n = _sf.bets.push({ legs, mains: c.mains || null,
     what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
   const href = sfGamePath(c);
-  const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("");
+  const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("") + sfHeldHTML(legs);
   const book = c.book_words || (c.book ? `${c.book} has every leg` : "");
   return `<article class="sf-card sf-parlay tier-${escapeAttr(c.tier)}" data-sf-id="${escapeAttr(c.id || "")}">
     ${sfHeadHTML(c, c.joint, "all legs hit")}
@@ -184,7 +191,7 @@ function sfSgpxHTML(c, best) {
   const legs = c.legs || [], news = sfNews(c), outs = sfOuts(c);
   const n = _sf.bets.push({ legs, mains: c.mains || null,
     what: `${c.title} · ${legs.map((l) => `${l.player} ${sfWhat(l)}`).join(" + ")}` }) - 1;
-  const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("");
+  const why = legs.map((l) => (l.why || [])[0] ? `<li><b>${escapeHtml(l.player)}:</b> ${escapeHtml(l.why[0])}</li>` : "").join("") + sfHeldHTML(legs);
   const book = c.book_words || (c.book ? `${c.book} has every leg` : "");
   const game = (g) => { const [a, h] = String(g || "").split("@"); return a && h ? `${sfTeam(c.sport, a)} at ${sfTeam(c.sport, h)}` : ""; };
   return `<article class="sf-card sf-parlay sf-sgpx" data-sf-id="${escapeAttr(c.id || "")}">
