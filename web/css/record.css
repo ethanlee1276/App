@@ -674,13 +674,14 @@
 .ry-card b { color: var(--text); font-weight: 700; }
 .ry-card .pos { color: var(--good); }
 .ry-card .neg { color: var(--bad); }
-/* the number by the tiles' own width, not the screen's: at 669 the page keeps a rail beside them */
-.ry-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0; container-type: inline-size; }
-.ry-night { display: grid; align-content: start; gap: 4px; padding: 12px; border: 0; border-radius: var(--radius-sm); background: var(--panel-2);
+/* the number by the tiles' own width, not the screen's: at 669 the page keeps a rail beside them. Half each, side by side,
+   while both numbers fit (each may use its own right edge); with larger letters one over the other, still at one size */
+.ry-two { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; container-type: inline-size; }
+.ry-night { flex: 1 1 calc(50% - 4px); display: grid; align-content: start; gap: 4px; padding: 12px; border: 0; border-radius: var(--radius-sm); background: var(--panel-2);
   color: var(--text); font: inherit; font-size: var(--fs-sm); line-height: var(--lh-snug); text-align: left; cursor: pointer; }
 .ry-night i { font-style: normal; font-size: var(--fs-xs); color: var(--text-dim); }
 .ry-night i, .ry-night span { text-wrap: balance; }
-.ry-night b { font: 700 26px/var(--lh-tight) var(--font-headline); font-size: clamp(22px, 8.1cqi, 38px); white-space: nowrap; }
+.ry-night b { margin-right: -10px; font: 700 26px/var(--lh-tight) var(--font-headline); font-size: clamp(22px, 8.1cqi, 38px); white-space: nowrap; }
 .ry-night u, .ry-day { color: var(--text-dim); font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 3px; }
 .ry-night u { margin-top: 4px; }
 .ry-facts, .ry-wrong { padding: 0; list-style: none; }
@@ -708,7 +709,7 @@ details.ry-card { padding-block: 2px; }
 @media (min-width: 1000px) {
   .ry-night { grid-template-columns: auto minmax(0, 1fr); gap: 4px 28px; }
   .ry-night i:first-child { grid-column: 1 / -1; }
-  .ry-night b { grid-row: 2 / span 3; align-self: center; font-size: 54px; }
+  .ry-night b { grid-row: 2 / span 3; align-self: center; margin-right: 0; font-size: 54px; }
   .ry-night u { margin-top: 0; }
 }
 .rec-cal #rc-day { scroll-margin-top: calc(var(--topbar-h) + 64px); }
