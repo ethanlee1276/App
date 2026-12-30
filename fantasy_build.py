@@ -294,8 +294,9 @@ def main() -> None:
             # The start/sit half: share x the market's implied team
             # total, tilted by pass-rate over expectation. A different
             # question from "who to add", off the same two boards.
+            # (``taken``: how many at each position are left out, for the page to say)
             "streamers": waivers.streamers(everyone, fantasy.game_scripts(conn), injuries=hurt,
-                                           skip=waivers.taken(everyone)),
+                                           skip=waivers.taken(everyone)) | {"taken": waivers.TAKEN},
             "scripts": fantasy.game_scripts(conn),
             # Calendar dates for every unplayed game — the scripts carry
             # the market's read per matchup, the schedule says WHEN, and

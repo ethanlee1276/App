@@ -9,6 +9,7 @@ McCaffrey as the next man up behind a third back out since October, so a job has
 
 Run directly: `python3 tests/test_a_lost_job_names_the_man_who_gets_the_work.py`
 """
+import json
 import os
 import sqlite3
 import subprocess
@@ -140,6 +141,44 @@ def test_a_share_reads_the_same_in_the_words_and_beside_them():
     apart = [(i / 1000, a, b) for i, (a, b) in enumerate(zip(ours, r.stdout.split())) if a != b]
     assert len(ours) == 1001 and not apart, apart[:5]
     assert WV._whole(0.105) == "11%" and WV._whole(None) == "0%"
+
+
+def _said(board, taken):
+    """The two lists' own words for this file, drawn by the page's own functions."""
+    page, app = (open(os.path.join(ROOT, "web", "js", n), encoding="utf-8").read() for n in ("fantasy.js", "app.js"))
+
+    def fn(name, src):
+        start = src.index(f"function {name}(")
+        return src[start:src.index("\n}\n", start) + 3]
+    call = "waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)"
+    assert call in page, "the room draws them so"
+    js = ("const escapeHtml = (s) => String(s), ffRow = () => '', waiverRowHTML = () => '', panelEmpty = () => '', ffPos = (p) => p, "
+          "ffListed = () => '', nflName = (t) => t;"
+          + fn("pluralWord", app) + fn("plural", app) + fn("waiverBoardHTML", page) + fn("streamerHTML", page)
+          + "const d = " + json.dumps({"waivers": board, "streamers": {"RB": [{"player": "Sean Tucker"}], **taken}})
+          + f"; console.log(({call}).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' '));")
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr[-600:]
+    return r.stdout
+
+
+def test_the_page_says_the_rules_the_lists_were_made_by():
+    """"The top 36 backs" and "missed two games" were typed on the page a second time, and stood above lists built before
+    either rule: the file says its own rules, and a file with none is given no claim."""
+    build = open(os.path.join(ROOT, "fantasy_build.py"), encoding="utf-8").read()
+    assert 'skip=waivers.taken(everyone)) | {"taken": waivers.TAKEN}' in build, "said by the build that leaves them out"
+    now, was = _said(_board()[0], {"taken": WV.TAKEN}), (WV.TAKEN, WV.JOB_MISSED)
+    assert "Good spots this week, stars left out" in now and "and has missed 2 games at most." in now, now
+    assert "The top 36 backs, 48 receivers and 12 tight ends by points a game are not listed" in now, now
+    try:
+        WV.TAKEN, WV.JOB_MISSED = {"RB": 30, "WR": 40, "TE": 10}, 1
+        moved = _said(_board()[0], {"taken": WV.TAKEN})
+    finally:
+        WV.TAKEN, WV.JOB_MISSED = was
+    assert "The top 30 backs, 40 receivers and 10 tight ends" in moved and "missed 1 game at most" in moved, moved
+    before = _said({k: v for k, v in _board()[0].items() if k != "missed"}, {})
+    assert "Good spots this week \u2014 a real share of the work, on a team expected to score " in before, before
+    assert "stars" not in before and "has missed" not in before and "undefined" not in before, before
 
 
 if __name__ == "__main__":

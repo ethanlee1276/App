@@ -776,8 +776,8 @@ function waiverBoardHTML(w) {
       (rows || []).length ? rows.map(waiverRowHTML).join("")
                           : panelEmpty(empty)}</div>`;
   return sec("A starter is out: who gets the work",
-             "a player with a real share of his team\u2019s carries or targets is out, and has missed two games "
-             + "at most. The next man in line, the one with the most work first",
+             `a player with a real share of his team\u2019s carries or targets is out${
+               w.missed ? `, and has missed ${plural(w.missed, "game")} at most` : ""}. The next man in line, the one with the most work first`,
              w.vacancies,
              "No back, receiver or tight end with a real share of the work is newly out.")
     + sec("Roles on the rise",
@@ -801,14 +801,15 @@ function waiverBoardHTML(w) {
    Both inputs show on every row so the ranking can be argued with. */
 function streamerHTML(st) {
   const POS = ["RB", "WR", "TE"];
+  const taken = (st || {}).taken;      // how many at each position are left out: most leagues have them (engine/waivers.TAKEN)
   const have = POS.filter((p) => ((st || {})[p] || []).length);
   if (!have.length) return "";
   const row = (r, p) => ffRow({ player: r.player, team: r.team, position: p, headshot: r.headshot, chips: ffListed(r),
                                 meta: `vs ${nflName(r.opponent)}`, why: r.why,
                                 num: r.score == null ? "\u2014" : r.score.toFixed(1), unit: "spot" });
-  return `<div class="section-title minor">Good spots this week, stars left out
-      <span class="sub">— a real share of the work, on a team expected to score. The top 36 backs,
-        48 receivers and 12 tight ends by points a game are not listed: most leagues have them</span></div>
+  return `<div class="section-title minor">Good spots this week${taken ? ", stars left out" : ""}
+      <span class="sub">— a real share of the work, on a team expected to score${taken ? `. The top ${taken.RB} backs,
+        ${taken.WR} receivers and ${taken.TE} tight ends by points a game are not listed: most leagues have them` : ""}</span></div>
     <div class="ffr-cols">${have.map((p) => `
       <div class="card ffr-list"><div class="ffr-group">${ffPos(p)} ${
         { RB: "Running backs", WR: "Receivers", TE: "Tight ends" }[p]}</div>

@@ -376,6 +376,8 @@ def board(usage: list[dict], injuries: list[dict] | None = None,
         "rising": ris,
         # Every injured skill player and his heirs, for the injuries page.
         "next_up": next_up(injuries or [], whole, held=held),
+        # The first list's own rule, for the page to say: a file built before it has none, and the page then claims none.
+        "missed": JOB_MISSED,
         "note": ("Role changes, not availability — the site cannot see "
                  "your league, so it never guesses who is on your wire. "
                  "Both lists are measured from our own usage data: who "
