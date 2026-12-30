@@ -201,6 +201,12 @@ def test_the_ncaa_tournament_for_a_member_and_for_a_reader_without_a_plan():
         assert part in html, part
     assert "member-lock" not in html, "a member sees no lock"
     assert "School T000" in html, "the schools by name"
+    # The top line, read out: "2807 games played", "Selection Sunday Sun, Mar 14", "Detroit, Ford Field" until 30
+    # December 2026.
+    lede = html[html.index('<p class="rc-note rc-lede">'):html.index("</p>", html.index('<p class="rc-note rc-lede">'))]
+    assert f"{d['played']:,} game" in lede, lede
+    assert re.search(r"Selection Sunday, Mar \d+ ·", lede), lede
+    assert re.search(r"the Final Four\s+2027-04-\d\d, Ford Field, Detroit\.", lede), lede
     top = d["teams"][0]["team"]
     c = d["chances"][top]["title"]
     said = f"{round(c * 100)}%" if 0.005 <= c < 0.995 else ">99%"

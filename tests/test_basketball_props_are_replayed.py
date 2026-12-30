@@ -177,7 +177,7 @@ def test_record_json_carries_the_replay_and_the_page_renders_it():
     i = app.index("const REPLAY_SPORT = ")
     j = app.index("\n}\n", app.index("function recReplaySection(", i)) + 3
     code = app[i:j]
-    js = ("const escapeHtml = (s) => String(s).replace(/[<>&\"]/g, '');\n" + code +
+    js = ("const escapeHtml = (s) => String(s).replace(/[<>&\"]/g, ''); const formatStamp = (t) => String(t);\n" + code +
           "\nconsole.log(JSON.stringify([recReplaySection(" + json.dumps({
               "nba": {"n": 1234, "brier": 0.241, "skill": 0.031, "basis": "naive"},
               "generated_at": "2026-09-30"}) + ", null),"

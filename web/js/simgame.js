@@ -1471,7 +1471,7 @@
         <div class="sg-more" id="sg-more"></div>
         <p class="sg-foot">A simulation, not a pick: each team’s points average what tonight’s line implies, and each player’s share,
           yards and touchdown chance are pulled to our board’s own projections. The counts below sit beside our picks, never in place of them.
-          ${sim.built_at ? `Played ${esc(String(sim.built_at).replace("T", " ").slice(0, 16))}.` : ""}</p>
+          ${sim.built_at ? `Played ${esc(formatStamp(sim.built_at))}.` : ""}</p>
       </div>`;
     wire(st);
     sizeCanvas(st);

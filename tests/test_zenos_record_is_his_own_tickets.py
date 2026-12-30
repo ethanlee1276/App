@@ -605,6 +605,7 @@ def _render(kind, z, scope=""):
     harness = """
 const MINUS="\\u2212", SPORT_META={nfl:{name:"NFL"}};
 const escapeHtml=(x)=>String(x==null?"":x), icon=()=>"", american=(o)=>(o>0?"+":"")+o;
+const formatStamp=(t)=>String(t);
 const plural=(n,w)=>n+" "+w+(n===1?"":"s");
 let cache=null; const loadRecordOnce=async()=>cache;
 const doc={el:{},getElementById(id){return this.el[id];}};

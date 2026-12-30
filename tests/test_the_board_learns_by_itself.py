@@ -169,6 +169,7 @@ def test_the_settle_pass_runs_it_and_the_record_page_draws_it():
                                                                                "claimed": 0.75}}}}}
     k = app.index("function recLg(")
     prog = ("const escapeHtml = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');\n"
+            "const formatStamp = (t) => String(t);\n"
             + app[k:app.index("\n}\n", k) + 3] + fn +
             f"\nconsole.log(recBoardLearningSection({json.dumps(sample)}, 'nfl'));"
             f"\nconsole.log('MLB:' + recBoardLearningSection({json.dumps(sample)}, 'mlb').length);")

@@ -587,7 +587,7 @@ async function labFreeHTML() {
       happened. It measures forecasting, not profit.`)}
     <div class="section-title">How well each model forecast past games
       <span class="sub">— every prop it would have priced${rp.generated_at
-        ? `, replayed ${escapeHtml(rp.generated_at)}` : ""}</span></div>
+        ? `, replayed ${escapeHtml(formatStamp(rp.generated_at))}` : ""}</span></div>
     ${table}
     <p class="mini" style="opacity:.7;margin-top:8px">Brier is the squared miss of each chance
       (lower is better). Skill is how much better than always guessing the base rate; above
@@ -1021,7 +1021,7 @@ async function renderZeno() {
       <div class="hd-card">${settled.slice(FOLD).map((r) => zenoTicketRow(r, true)).join("")}</div></details>` : ""}` : ""}
     ${locked ? "" : `<p class="list-note">
       "Copy" puts the selection, price and book on your clipboard to paste into your own app.
-      Prices move; what you get may not be what Zeno got.${z.last_import ? ` Last synced ${escapeHtml(String(z.last_import).replace("T", " ").slice(0, 16))} UTC.` : ""}</p>`}
+      Prices move; what you get may not be what Zeno got.${z.last_import ? ` Last synced ${escapeHtml(formatStamp(`${String(z.last_import).replace(/Z$/, "")}Z`))}.` : ""}</p>`}
     ${zenoOwnerHTML(tix)}`;
   sweepRings(host);
   bindZenoOwner(host, tix);
@@ -3371,7 +3371,7 @@ function teamLiveRosterHTML(d) {
     appearances: "who has played in the games we hold" })[r.source] || "the published roster";
   return `<div class="section-title">Roster · ${players.length} players
       <span class="sub">— from ${escapeHtml(src)}${r.generated_at
-        ? `, updated ${escapeHtml(String(r.generated_at).replace("T", " ").slice(0, 16))}` : ""}.
+        ? `, updated ${escapeHtml(formatStamp(r.generated_at))}` : ""}.
       Tap a name for the player’s page.</span></div>
     ${groups.map((g) => `<div class="section-title minor">${escapeHtml(g.pos)}</div>
       <div class="rank-scroll"><table class="rank-table"><thead><tr><th>Name</th>${

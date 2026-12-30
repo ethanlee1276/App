@@ -436,7 +436,7 @@
           each man lands, from his own numbers — strikes landed and absorbed a minute, his defence, his takedowns and his
           takedown defence, his control and his submission attempts, his power and his chin, his late-round fade — in
           this card's cage. Three judges score every round. The counts below sit beside our picks, never in place of them.
-          ${sim.built_at ? `Fought ${esc(String(sim.built_at).replace("T", " ").slice(0, 16))}.` : ""}</p>
+          ${sim.built_at ? `Fought ${esc(formatStamp(sim.built_at))}.` : ""}</p>
       </div>`;
     st.svg = el.querySelector(".sft-oct");
     st.man = [0, 1].map((i) => {

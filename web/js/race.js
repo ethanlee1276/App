@@ -34,6 +34,12 @@ function rcDay(iso) {
   const s = String(iso || "").slice(0, 10);
   return (typeof formatGameDate === "function" && formatGameDate(s)) || s;
 }
+/* "Updated Dec 29, 7:36 AM EST.": when this page's numbers were worked out, in the reader's own zone.
+   It read "Built 2026-12-29 07:36." until 30 December 2026. */
+function rcBuilt(d) {
+  const at = d && d.generated_at && typeof formatStamp === "function" ? formatStamp(d.generated_at) : "—";
+  return at === "—" ? "" : `Updated ${escapeHtml(at)}.`;
+}
 /* "Jan 17", where two or three days share a line. */
 function rcShortDay(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
@@ -502,7 +508,7 @@ function cfpPlayoffHTML(d, locked) {
     <div class="rc-cq">${rcFieldHTML("cfb", seeds, (t) => fell[t], (t) => (fell[t] ? `Out in ${ROUND[fell[t]] || "the playoff"}` : t === b.champion ? "Won the title" : ""),
       (t) => locked || fell[t] || b.champion)}</div>
     ${cfpStandingsHTML(d)}
-    ${d.generated_at ? `<p class="rc-note">Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.</p>` : ""}`;
+    ${rcBuilt(d) ? `<p class="rc-note">${rcBuilt(d)}</p>` : ""}`;
 }
 
 function cfpHTML(d) {
@@ -520,7 +526,7 @@ function cfpHTML(d) {
       committee — a team’s rating plus ${a.win_points || 8} points for every win above what an elite team would manage
       against the same schedule, and ${a.champ_points || 4} for a title. Those two weights are assumptions, not a fit to
       past committees. Title games are between the two best conference records, ties to the better rating.`}
-      ${d.generated_at ? `Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.` : ""}</p>`;
+      ${rcBuilt(d)}</p>`;
 }
 
 /* ---------------- the NFL ----------------
@@ -956,7 +962,7 @@ function nflPlayoffHTML(d, locked) {
     ${rcNflStandingsHTML(d)}
     <p class="rc-note">Ties in the standings are broken by ${escapeHtml(d.tiebreakers || "the league’s own steps")}.
       ${locked || b.champion ? "" : "Each game left is played at our win chance off the same ratings as the Futures page, with every result so far kept."}
-      ${d.generated_at ? `Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.` : ""}</p>`;
+      ${rcBuilt(d)}</p>`;
 }
 
 function nflHTML(d) {
@@ -980,7 +986,7 @@ function nflHTML(d) {
       they are for the rest of the season, and no game is drawn as a tie. The playoffs are played out too: the Wild Card round
       at the higher seed, the divisional round reseeded, the Super Bowl on neutral ground. A club reads “In” only once it is
       proved in; until then the most a chance says is &gt;99%.`}
-      ${d.generated_at ? `Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.` : ""}</p>`;
+      ${rcBuilt(d)}</p>`;
 }
 
 /* ---------------- the NBA's and the NHL's playoff races ----------------
@@ -1258,7 +1264,7 @@ function seasonRaceHTML(sport, d) {
     <p class="rc-note">Ties are broken by ${escapeHtml(d.tiebreakers || "the league’s own steps")}. The table is ${escapeHtml(d.source || "counted from our games")}.
       ${locked ? "" : `Each game left is played at our win chance off the ratings the Futures page uses; they stay where they
       are for the rest of the season. The playoffs are played out too, in the league’s own format.`}
-      ${d.generated_at ? `Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.` : ""}</p>`;
+      ${rcBuilt(d)}</p>`;
 }
 
 /* ---------------- the NBA Cup ---------------- */
@@ -1407,7 +1413,7 @@ function cupHTML(d) {
     ${(d.bracket || {}).champion ? "" : locked ? memberLockHTML("Our chances are for members",
       "Every team’s chance to win its group, take the wild card, reach the final and win the Cup — every group game left at our price and margin, and our line on every knockout game.")
       : cupOddsHTML(d)}
-    ${d.generated_at ? `<p class="rc-note">Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.</p>` : ""}`;
+    ${rcBuilt(d) ? `<p class="rc-note">${rcBuilt(d)}</p>` : ""}`;
 }
 
 /* ---------------- college basketball: the NCAA tournament ----------------
@@ -1466,7 +1472,7 @@ function ncFieldHTML(d) {
   return `<div class="section-title">If the season ended today
       <span class="sub">— ${auto} conference leaders as the automatic bids (“auto”), the rest at large by our selection score, seeded on the S-curve${poll}.</span></div>
     <div class="rc-bk-wrap rc-stage"><div class="rc-rgs">${region(0)}${region(1)}
-      <div class="rc-rg-c">${rcCupSVG()}<p><b>The Final Four</b>The four regions’ winners${d.site ? ` in ${escapeHtml(d.site)}` : ""}${
+      <div class="rc-rg-c">${rcCupSVG()}<p><b>The Final Four</b>The four regions’ winners${d.site ? ` at ${escapeHtml(d.site)}` : ""}${
         day("f4") ? `, ${day("f4")}` : ""}${day("final") ? `; the title game ${day("final")}` : ""}.</p></div>
       ${region(2)}${region(3)}</div></div>`;
 }
@@ -1633,10 +1639,10 @@ function ncBracketHTML(d, locked) {
 
 function ncNoteHTML(d, locked) {
   const a = d.assumptions || {};
-  const built = d.generated_at ? ` Built ${escapeHtml(String(d.generated_at).replace("T", " ").slice(0, 16))}.` : "";
+  const built = rcBuilt(d) ? ` ${rcBuilt(d)}` : "";
   return `<p class="rc-note">The 2026–27 tournament: 68 teams, every Division I conference’s tournament champion and
       the committee’s at-large picks, seeded 1–16 in four regions; the First Four in Dayton, then six rounds to the
-      title game in ${escapeHtml(d.site || "the Final Four’s city")}. ${locked ? "" : `Our selection score is a stand-in for the
+      title game ${d.site ? `at ${escapeHtml(d.site)}` : "in the Final Four’s city"}. ${locked ? "" : `Our selection score is a stand-in for the
       committee: our rating plus ${a.resume_points || 1.5} points for every win above what the
       ${a.bubble_rank || 45}th-best team would manage against the same schedule. On the last three seasons it named 104 of
       the 110 teams the committee took at large and seeded the field within 0.7 of a line on average. Conference
@@ -1650,8 +1656,8 @@ function ncaaHTML(d) {
   const locked = rcLocked(d);
   if (d.bracket && d.bracket.set) return ncBracketHTML(d, locked) + ncConfHTML(d, locked) + ncNoteHTML(d, locked);
   const nt = d.nights || {};
-  return `<p class="rc-note rc-lede">${plural(d.played || 0, "game")} played, ${Number(d.games_left || 0).toLocaleString()} left
-      before the conference tournaments · Selection Sunday ${escapeHtml(rcDay(nt.selection))} · the Final Four
+  return `<p class="rc-note rc-lede">${plural(Number(d.played || 0).toLocaleString(), "game")} played, ${Number(d.games_left || 0).toLocaleString()} left
+      before the conference tournaments · Selection Sunday, ${escapeHtml(rcShortDay(nt.selection))} · the Final Four
       ${escapeHtml(rcDay([].concat(nt.f4 || [])[0]))}${d.site ? `, ${escapeHtml(d.site)}` : ""}.</p>
     ${ncFieldHTML(d)}
     ${ncBubbleHTML(d)}

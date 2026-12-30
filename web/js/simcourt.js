@@ -520,7 +520,7 @@
           the prediction markets' total say, each player plays the minutes and gets the numbers our board projects for him,
           and every try is one of the shooter's own, from his own spots, made as often as he makes them from there. The
           counts below sit beside our picks, never in place of them.
-          ${sim.built_at ? `Played ${esc(String(sim.built_at).replace("T", " ").slice(0, 16))}.` : ""}</p>
+          ${sim.built_at ? `Played ${esc(formatStamp(sim.built_at))}.` : ""}</p>
       </div>`;
     wire(st);
     const stage = el.querySelector("#scr-stage");

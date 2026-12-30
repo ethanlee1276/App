@@ -261,6 +261,7 @@ def test_the_record_page_says_what_agreeing_picks_win():
     off = dict(base, agree={"on": True, "passed": False, "agreeing": 2900, "groups": {}})
     k = app.index("function recLg(")
     prog = ("const escapeHtml = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');\n"
+            "const formatStamp = (t) => String(t);\n"
             + app[k:app.index("\n}\n", k) + 3] + fn
             + f"\nconsole.log(recBoardLearningSection({json.dumps({'nba': on})}, 'nba'));"
             + f"\nconsole.log('OFF:' + recBoardLearningSection({json.dumps({'nba': off})}, 'nba'));"

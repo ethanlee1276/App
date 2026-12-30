@@ -115,7 +115,7 @@ NIGHTS = {2026: {"selection": "2027-03-14",
                  "r64": ("2027-03-18", "2027-03-19"), "r32": ("2027-03-20", "2027-03-21"),
                  "s16": ("2027-03-25", "2027-03-26"), "e8": ("2027-03-27", "2027-03-28"),
                  "f4": ("2027-04-03",), "final": ("2027-04-05",)}}
-FINAL_FOUR_SITE = {2026: "Detroit, Ford Field"}
+FINAL_FOUR_SITE = {2026: "Ford Field, Detroit"}
 #: The race runs from the season's first day to two days after the title.
 SEASON_START = (11, 1)
 AFTER_TITLE_DAYS = 2

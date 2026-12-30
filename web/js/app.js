@@ -338,7 +338,9 @@ function formatStamp(iso, kind) {
     const [y, m, d] = String(iso).split("-").map(Number);
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
-  const t = Date.parse(String(iso || ""));
+  // A stamp that names no zone is the box's own clock, US Eastern (stampMs). Read as the reader's clock,
+  // "Updated 7:36 AM" was up to three hours out for everybody outside the East (30 December 2026).
+  const t = stampMs(iso);
   if (!Number.isFinite(t)) return "—";
   const o = kind === "time" ? { hour: "numeric", minute: "2-digit", timeZoneName: "short" }
     : kind === "date" ? { month: "short", day: "numeric", year: "numeric" }
@@ -4049,7 +4051,7 @@ function renderDataSource(d) {
   // "Sample data" in the corner as a label, not as a warning.
   el.innerHTML = `<span class="src-dot"></span>${live ? "Live data" : "Demo data"}`;
   el.title = live
-    ? (d.built_at ? `Real data · built ${d.built_at.replace("T", " ")}` : "Real live data")
+    ? (d.built_at ? `Real data · built ${formatStamp(d.built_at)}` : "Real live data")
     : "Demo — example games and prices, not today’s board";
 }
 

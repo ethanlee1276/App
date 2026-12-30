@@ -2710,7 +2710,7 @@ function recSelfTuningSection(st, sport) {
           → <span style="color:var(--${t.improved ? "good" : "warn"})">${((t.last || {}).ece ?? 0).toFixed(3)}</span></span>
         <span style="opacity:.5">${t.runs} sweep${t.runs === 1 ? "" : "s"}${t.same_code ? "" : " · across code versions"}</span>
       </div>`)).join("");
-  const lastRefit = st.last_refit ? st.last_refit.replace("T", " ") : "—";
+  const lastRefit = formatStamp(st.last_refit);
   return `
     <div class="section-title">The model tunes itself
       <span class="sub">— a market is fitted once it clears 200 settled bets, and
@@ -2825,7 +2825,7 @@ function recBoardLearningSection(bl, sport) {
           <span>hit ${pct(r.hit)} · said ${pct(r.said)}</span>
           <span style="color:${tone(r.verdict)}">${escapeHtml(r.verdict || "")}</span></div>
         ${cuts}${scout}${held}
-        <div class="mini" style="padding:8px 14px 2px;opacity:.75">What it corrected by itself · last run ${escapeHtml((e.at || "").replace("T", " "))} UTC</div>
+        <div class="mini" style="padding:8px 14px 2px;opacity:.75">What it corrected by itself · last run ${escapeHtml(formatStamp(e.at ? `${String(e.at).replace(/Z$/, "")}Z` : ""))}</div>
         ${corrected}${agree}
       </div>`;
   }).join("");
@@ -3181,7 +3181,7 @@ function recReplaySection(rp, scope) {
         · <span style="color:var(--${good ? "good" : "warn"})">skill ${pct(r.skill)}</span></span>
     </div>`;
   }).join("");
-  const when = rp.generated_at ? ` Replayed ${escapeHtml(rp.generated_at)}.` : "";
+  const when = rp.generated_at ? ` Replayed ${escapeHtml(formatStamp(rp.generated_at))}.` : "";
   return `<div class="section-title minor">Replay over stored history
       <span class="sub">— every prop the model would have priced, not just the ones we bet</span></div>
     <div class="rec-block">${rows}
