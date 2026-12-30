@@ -465,6 +465,37 @@
 .grl { margin: 0 0 18px; }
 .grl-tally { margin: -4px 0 10px; font-size: var(--fs-sm); color: var(--text-dim); }
 .grl-game { padding: 12px 14px; margin: 0 0 10px; }
+/* WHO WE NEED NOW (js/report.js needNow, over the tab's panels): how our parlays in play stand, in a sentence and a
+   strip in its three colours, then the bets they still need, a row each as the parlays below draw a leg. */
+.need-box { margin: 0 0 22px; }
+.card.need { gap: 0; padding: 14px 14px 12px; }
+.need [hidden] { display: none; }
+.need-sum { margin: 0; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.need-sum b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.need-sum .n-alive { color: var(--brand-2); }
+.need-sum .n-won { color: var(--good); }
+.need-sum .n-lost { color: var(--bad); }
+.need-bar { display: flex; gap: 3px; height: 6px; margin: 10px 0 0; }
+.need-bar i { flex: var(--n, 0) 0 0; border-radius: 3px; background: var(--gold); }
+.need-bar .won { background: var(--good); }
+.need-bar .lost { background: var(--bad); }
+.need .need-list { gap: 15px 36px; margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.need .need-list:empty { margin: 0; }
+.need-list .grl-leg { min-width: 0; }
+.need-list .grl-leg-m { flex-wrap: wrap; }
+.need-foot { display: flex; flex-wrap: wrap; gap: 1px 10px; margin: 3px 0 0 30px; font-size: var(--fs-xs); color: var(--text-dim); }
+.need-foot b { color: var(--text); }
+.need-game { flex: 1 0 100%; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+@media (min-width: 1200px) { .need-game { flex: 0 1 auto; margin-left: auto; } }
+.need .need-all { width: 100%; margin: 18px 0 4px; }
+.need-folds { display: grid; gap: 0 36px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); align-items: start; margin-top: 4px; }
+.need-fold > summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-size: var(--fs-sm); font-weight: 700; color: var(--text-dim); }
+.need-fold[open] > summary { color: var(--text); }
+.need-fold.none > summary { list-style: none; pointer-events: none; color: var(--text-mute); }
+.need-fold.none > summary::-webkit-details-marker { display: none; }
+.need-fold .need-list { grid-template-columns: 1fr; margin: 4px 0 16px; }
+.need-fold .need-game { flex: 0 1 auto; }
+.need-small { margin: 4px 0 0; font-size: var(--fs-xs); line-height: var(--lh-snug); color: var(--text-mute); }
 .grl-game-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--fs-md); }
 .grl-game-h b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .grl-clock { font-size: var(--fs-sm); color: var(--text-dim); }
