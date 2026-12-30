@@ -140,6 +140,19 @@ def test_the_second_screen_says_the_game_big_and_your_legs():
     assert "<span>BOS</span><b>–</b>" in got["c"] and "<span>LAL</span><b>–</b>" in got["c"], got["c"]
 
 
+def test_leaving_the_game_by_the_back_button_closes_the_second_screen():
+    """Nashville at Tampa Bay, 30 December 2026: opened from the Live tab, then the phone's Back. The page under it changed and the second screen
+    stayed over it, "OT 1:55" standing still, until its cross was found. Escape closed it, and the arenas' full view closes on the same signal."""
+    i = DET.index('if (typeof document !== "undefined" && typeof document.addEventListener === "function" && !window._bigBound) {')
+    got = _node("""
+      const on = {}, listen = { addEventListener: (k, f) => (on[k] = f) }; let paints = 0;
+      const document = listen, window = { ...listen }, PBP_BIG = { on: true, score: "" }, pbpBigPaint = () => paints++, state = {}, track = () => {};
+    """ + DET[i:DET.index("\n}\n", i) + 2] + """
+      if (on.hashchange) on.hashchange(); const left = [PBP_BIG.on, paints]; if (on.hashchange) on.hashchange();
+      PBP_BIG.on = true; on.keydown({ key: "Escape" }); console.log(JSON.stringify([left, paints, PBP_BIG.on]));""")
+    assert got in (None, [[False, 1], 2, False]), "Back leaves the second screen over the next page: %r" % got
+
+
 def test_the_last_play_is_said_as_the_list_under_it_says_it():
     """Rows as Chicago at Atlanta, Montreal at Columbus and Clemson against Oklahoma State sent them on 29 December 2026."""
     nba = {"home": "ATL", "away": "CHI", "players": [{"player": "Josh Giddey", "team": "CHI"}]}
