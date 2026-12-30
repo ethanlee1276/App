@@ -136,6 +136,9 @@
   };
   const svg = (inner, w = 24, h = 24, box = `0 0 ${w} ${h}`) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${box}">${inner}</svg>`;
   const uri = (s) => `data:image/svg+xml,${encodeURIComponent(s)}`;
+  /* A white picture (a dove, a star, a pennant) has a thin grey edge on the light look: without it, it was not there. */
+  const lightLook = () => root.getAttribute("data-theme") === "light";
+  const drawn = (a, c) => (lightLook() && c.length && [1, 3, 5].every((i) => parseInt(c[0].slice(i, i + 2), 16) > 212) ? `<g stroke="#8592A6" stroke-width=".9">${ART[a](...c)}</g>` : ART[a](...c));
 
   /* ------------------------------------------------------------------ the looks
      fall: what comes down (or up, or across): `a` its picture ("paper" is confetti, "soft" a snow dot), `c` its colours,
@@ -206,7 +209,6 @@
      typed, on the pages with a moving picture of their own, in a tab nobody sees, and once nobody has touched the
      page for two minutes. */
   const UNTOUCHED_MS = 120000;
-  const lightLook = () => root.getAttribute("data-theme") === "light";
   function sky(looks) {
     const lead = LOOKS[looks[0].key], light = lightLook();
     const fall = lead.fall.concat(...looks.slice(1).filter((k) => k.day === 0 && looks[0].key !== "newyear").map((k) => LOOKS[k.key].fall.map((f) => Object.assign({}, f, { n: f.n * .7 }))));
@@ -282,7 +284,7 @@
     look.hang.forEach(([a, ...c], i) => {
       const x = (i + .5) * STEP, k = (x % w) / w, y = 1 + (look.flat ? 4 : 24) * k * (1 - k), big = a === "bead" ? .42 : a === "pennant" || a === "papel" ? .62 : .58;
       const w2 = 24 * big, tilt = a === "pennant" || a === "papel" ? (k - .5) * (look.flat ? 0 : -14) : (i % 2 ? 6 : -5);
-      hung += `<g transform="translate(${(x - w2 / 2).toFixed(2)} ${(y - .4).toFixed(2)}) rotate(${tilt.toFixed(1)} ${w2 / 2} 0) scale(${big})">${ART[a](...c)}</g>`;
+      hung += `<g transform="translate(${(x - w2 / 2).toFixed(2)} ${(y - .4).toFixed(2)}) rotate(${tilt.toFixed(1)} ${w2 / 2} 0) scale(${big})">${drawn(a, c)}</g>`;
       if (look.glow) glow += `<circle cx="${x}" cy="${(y + w2 * .62).toFixed(1)}" r="9" fill="url(#g${i})" class="g"/><radialGradient id="g${i}"><stop offset="0" stop-color="${look.glow === 1 ? c[0] : look.glow}" stop-opacity=".75"/><stop offset="1" stop-color="${look.glow === 1 ? c[0] : look.glow}" stop-opacity="0"/></radialGradient>`;
     });
     const part = (odd) => glow.split("<circle").slice(1).filter((x, i) => i % 2 === odd).map((x) => `<circle${x}`).join("");
@@ -301,7 +303,7 @@
     for (let i = 0; i < n; i++) {                      // laid by the counting numbers, so that it lies the same on every page
       const [a, ...c] = look.lie[(i * 7) % look.lie.length], q = (i * 0.618) % 1, up = /tulip|candle|egg|diya|pumpkin/.test(a);
       const s = (a === "paper" ? 7 : up ? 15 : 12) + q * 4, x = i * w / n + q * 6, y = h - s * (up ? .98 : .74) + (q - .3) * 2, r = up ? (q - .5) * 16 : q * 330;
-      const one = a === "paper" ? `<rect x="7" y="3" width="10" height="17" fill="${c[0]}"/>` : ART[a](...c);
+      const one = a === "paper" ? `<rect x="7" y="3" width="10" height="17" fill="${c[0]}"/>` : drawn(a, c);
       for (const dx of x + s > w ? [0, -w] : [0]) out += `<g transform="translate(${(x + dx).toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(0)} ${s / 2} ${s / 2}) scale(${(s / 24).toFixed(3)})">${one}</g>`;
     }
     return uri(svg(out, w, h, `0 0 ${w} ${h}`));
@@ -329,7 +331,7 @@
   function signHTML(looks, date) {
     const [head, line] = words(looks[0], date), [a, c] = LOOKS[looks[0].key].crown;
     const also = looks[1] ? words(looks[1], date)[0] : "";
-    return `<span class="hol-pic" aria-hidden="true">${svg(ART[a](...c), 38, 38, "0 0 24 24")}</span><span class="hol-words"><b${head.length > 22 ? ' class="long"' : ""}>${head}</b>${
+    return `<span class="hol-pic" aria-hidden="true">${svg(drawn(a, c), 38, 38, "0 0 24 24")}</span><span class="hol-words"><b${head.length > 22 ? ' class="long"' : ""}>${head}</b>${
       isEve(looks) ? `<span class="hol-clock" aria-hidden="true">${date.getFullYear() + 1} in <b>${left(date)}</b></span>` : line ? `<span>${line}</span>` : ""}${also ? `<span>${also}</span>` : ""}</span>`;
   }
   // Seconds to midnight, on the reader's own clock.
@@ -405,7 +407,7 @@
     if (lead.lie) add("hol-lie", "", { backgroundImage: `url("${lieTile(lead)}")` });
     const home = document.getElementById("brand-home"), mark = document.getElementById("brand-logo"), [a, c, x, y, s, r] = lead.crown;
     if (home && mark) {                                // the places are for a mark of 44 pixels, a phone's
-      const k = (mark.offsetWidth || 44) / 44, hat = el("hol-crown", svg(ART[a](...c), s * k, s * k, "0 0 24 24"), "span");
+      const k = (mark.offsetWidth || 44) / 44, hat = el("hol-crown", svg(drawn(a, c), s * k, s * k, "0 0 24 24"), "span");
       hat.setAttribute("aria-hidden", "true");
       hat.style.cssText = `left:${mark.offsetLeft + x * k}px;top:${mark.offsetTop + y * k}px;transform:rotate(${r}deg)`;
       home.appendChild(hat); nodes.push(hat);

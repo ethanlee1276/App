@@ -224,6 +224,19 @@ const eve = Q.signHTML([{ key: "newyear", day: -1 }], new Date(2026, 11, 31, 23,
     assert 'class="hol-clock" aria-hidden="true">2027 in <b>0:08</b>' in got["eve"], got["eve"][-200:]
 
 
+def test_a_white_picture_can_be_seen_on_the_light_look():
+    """Martin Luther King Jr. Day's doves, Juneteenth's star and the white pennants were white on near-white there."""
+    got = _look("""
+const seen = (theme) => { global.document.documentElement.getAttribute = () => theme; const n = {};
+  for (const [k, L] of Object.entries(Q.LOOKS)) n[k] = [decodeURIComponent(Q.stringTile(L).base), Q.signHTML([{ key: k, day: 0 }], new Date(2027, 5, 1))].map((s) => s.split('stroke="#8592A6"').length - 1);
+  return n; };
+out.light = seen("light"); out.dark = seen(null);""")
+    if got is None:
+        return
+    assert got["light"]["mlk"] == [2, 1] and got["light"]["juneteenth"] == [1, 1] and got["light"]["july4"][0] == 1, got["light"]
+    assert got["light"]["xmas"] == [0, 0] and not any(any(v) for v in got["dark"].values()), got["dark"]
+
+
 def test_nothing_of_a_look_can_be_tapped_but_its_sign():
     for cls in ("hol-sky", "hol-string", "hol-lie", "hol-crown", "hol-sign", "hol-tag"):
         rule = re.search(r"^\." + cls + r" \{([^}]*)\}", CSS, re.M | re.S)
