@@ -343,9 +343,10 @@ def parse_advanced(rows: list) -> dict[str, dict]:
 def fetch_advanced(year: int, api_key: str | None = None) -> dict[str, dict]:
     # A finished season's table never changes: one call, kept the season.
     # Only the season in play refreshes twice a day (CFBD's free tier is
-    # a thousand calls a month).
-    import datetime as _dt
-    ttl = ADVANCED_TTL if year >= _dt.date.today().year else SEASON_TTL
+    # a thousand calls a month). In January that is still last autumn's: by the
+    # calendar's year the playoff's games stopped landing on New Year's Day.
+    from ..seasons import finished
+    ttl = SEASON_TTL if finished("cfb", int(year)) else ADVANCED_TTL
     return parse_advanced(_get("/stats/season/advanced",
                                {"year": year, "excludeGarbageTime": "true"},
                                f"cfbd_advanced_{year}.json", api_key, ttl=ttl))

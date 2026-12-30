@@ -188,6 +188,28 @@ def test_a_month_old_empty_entry_needs_no_manual_deletion():
     raise AssertionError("still serving the poisoned entry")
 
 
+def test_the_season_being_played_is_read_twice_a_day_in_january_too():
+    """The advanced numbers' life was picked by the calendar's year: on 1
+    January 2027 the season being played (2026) read as a finished one, and
+    its table was kept for thirty days. The semifinals' and the final's
+    reports would have stood on New Year's Eve's numbers."""
+    import datetime
+    from unittest import mock
+    lives = {}
+    for day in ((2026, 12, 31), (2027, 1, 1), (2027, 1, 25), (2027, 2, 1), (2027, 9, 4)):
+        class _Day(datetime.date):
+            @classmethod
+            def today(cls, _day=day):
+                return cls(*_day)
+        for year in (2025, 2026):
+            with mock.patch("datetime.date", _Day), mock.patch.object(
+                    C, "_get", lambda *a, ttl=None, **k: lives.setdefault((day, year), ttl) and None or []):
+                C.fetch_advanced(year)
+    playing = {k for k, ttl in lives.items() if ttl == C.ADVANCED_TTL}
+    assert playing == {((2026, 12, 31), 2026), ((2027, 1, 1), 2026), ((2027, 1, 25), 2026)}, playing
+    assert all(lives[k] == C.SEASON_TTL for k in lives if k not in playing), lives
+
+
 def test_no_test_in_this_file_can_reach_the_network():
     """THE REGRESSION GUARD. Every read goes through `_get`, and `_get`
     holds the socket shut. A test added later that calls `C._get`
