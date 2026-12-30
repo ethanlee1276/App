@@ -189,10 +189,10 @@ def test_a_list_made_without_the_injury_report_does_not_say_nobody_is_out():
     usage = [{"player": "Sean Tucker", "team": "TB", "position": "RB", "last": 0.79, "delta": 0.5, "weeks": 9, "metric": "carry share"}]
     quiet = FB._waiver_board(usage, [{"player": "Some Guard", "team": "TB", "pos": "OG", "status": "Out"}], usage, {})
     blind = FB._waiver_board(usage, [], usage, {})
-    assert "is newly out." in _said(quiet, {}) and "missing from this update" not in _said(quiet, {})
+    assert "is newly out." in _said(quiet, {}) and "no injury list in this update" not in _said(quiet, {})
     for board in (blind, {k: v for k, v in quiet.items() if k != "missed"}):
         said = _said(board, {})
-        assert "Who is out is missing from this update" in said and "newly out" not in said, said
+        assert "There is no injury list in this update" in said and "newly out" not in said, said
     assert "unreadable" in blind["note"] and not blind["vacancies"] and blind["rising"]
 
 
