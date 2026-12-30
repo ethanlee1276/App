@@ -3563,11 +3563,13 @@ function pbpBigHTML() {
   const wp = typeof last.wp === "number" ? last.wp : null;
   const legs = (PBP_ACT.list || []).flatMap((t) => t.legs || []);
   const side = (team, score) => `<div><span>${escapeHtml(team || "")}</span><b>${escapeHtml(score == null ? "–" : score)}</b></div>`;
+  // Hockey's overtime is P4 in the file: OT here, as on the arena's boards (2OT and on in the playoffs, SO for a shootout).
+  const per = /^P[4-9]$/.test(lv.period || "") ? pbpArenaPeriod(lv, "nhl", d) : lv.period;
   return `<div class="pbp-big-in">
     <button type="button" class="pbp-big-x" data-big="off" aria-label="Close the second screen">${icon("cross", 18)}</button>
     <div class="pbp-big-score">${side(d.away_abbr || d.away, scoreShown(lv) ? lv.away_score : null)}${
       side(d.home_abbr || d.home, scoreShown(lv) ? lv.home_score : null)}</div>
-    <p class="pbp-big-clock">${escapeHtml((lv.state === "live" && lv.hold) || [lv.period, lv.clock].filter(Boolean).join(" · ") || (lv.state === "final" ? "Final" : ""))}</p>
+    <p class="pbp-big-clock">${escapeHtml((lv.state === "live" && lv.hold) || [per, lv.clock].filter(Boolean).join(" · ") || (lv.state === "final" ? "Final" : ""))}</p>
     ${said ? `<p class="pbp-big-last">${said}</p>` : ""}
     ${wp != null && lv.state !== "final" ? `<p class="pbp-big-wp">${escapeHtml((wp >= 50 ? d.home_abbr || d.home : d.away_abbr || d.away) || "")} ${Math.abs(wp - 50) >= 49.5 ? "&gt;99" : Math.round(wp >= 50 ? wp : 100 - wp)}% to win</p>` : ""}
     ${legs.length ? `<ul class="pbp-big-legs">${legs.map(pbpLegLine).join("")}</ul>` : ""}
@@ -3575,11 +3577,12 @@ function pbpBigHTML() {
 }
 /* ONE CLOCK ON A HOCKEY GAME'S PAGE (30 December 2026). Its file carries the league's own clock beside the scoreboard's, 12 and 6 seconds
    apart in two files of that night: the score showed the one, the arena's boards and the second screen the other. In a break the
-   scoreboard says so itself and there is no clock to show (the league's then counts down to the next period). */
+   scoreboard says so itself and there is no clock to show (the league's then counts down to the next period), and a shootout has none.
+   The period keeps the file's own name for it: overtime is P4 (livescore_build.NHL_PERIOD). */
 function pbpOneClock(d) {
-  const lv = (d || {}).live || {}, c = ((d || {}).rink || {}).clock || {}, period = ["", "P1", "P2", "P3", "OT"][Number(c.period) || 0];
-  if (lv.state !== "live" || lv.hold || c.intermission || !period || !c.left) return d;
-  return { ...d, live: { ...lv, period, clock: String(c.left).replace(/^0(\d:)/, "$1") } };
+  const lv = (d || {}).live || {}, k = (d || {}).rink || {}, c = k.clock || {}, n = Number(c.period) || 0;
+  if (lv.state !== "live" || lv.hold || c.intermission || !c.left || !n || (n > 4 && k.game_type !== 3)) return d;
+  return { ...d, live: { ...lv, period: `P${n}`, clock: String(c.left).replace(/^0(\d:)/, "$1") } };
 }
 async function pbpBigLock(on) {
   try {

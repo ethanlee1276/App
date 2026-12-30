@@ -177,21 +177,24 @@ def test_a_hockey_page_has_one_clock_and_a_break_says_its_name():
     def nhl(left, n=2, clock="8:35", inter=False, **live):
         return {"home": "CBJ", "away": "MTL", "live": {"state": "live", "period": "P2", "clock": clock, "home_score": 1, "away_score": 3, **live},
                 "rink": {"clock": {"period": n, "left": left, "intermission": inter}}}
-    docs = [nhl("08:29"), nhl("12:04", 3, "0:00"), nhl("04:50", 4, "0:00"), nhl("00:27", 1, "", True, period="P1", hold="End of 1st Period"),
+    so = nhl("00:00", 5, "", period="P5")
+    docs = [nhl("08:29"), nhl("12:04", 3, "0:00"), nhl("04:50", 4, "0:00"), nhl("00:27", 1, "", True, period="P1", hold="End of 1st Period"), so,
+            {**so, "rink": {"clock": {"period": 5, "left": "11:02"}, "game_type": 3}},
             nhl("08:29", state="final", period="Final"), {"home": "ATL", "away": "CHI", "live": {"state": "live", "period": "Q2", "clock": "1:04"}}, None]
     half = {"home": "ATL", "away": "CHI", "live": {"state": "live", "period": "Q2", "clock": "", "hold": "Halftime", "home_score": 44, "away_score": 50}, "plays": []}
     got = _node("""const escapeHtml = (s) => String(s), icon = () => "", tvDelay = () => 0, PBP_ACT = { list: [] }, pbpLegLine = () => "";
       const state = { pbp: { league: "nba" } }, PBP_FOOTBALL = new Set(["nfl"]), liveWords = (sport, g) => ({ plays: g.plays || [], say: null });
-      """ + _fn(APP, "scoreShown") + DET[DET.index("const PBP_BIG = {"):DET.index("async function pbpBigLock(")] + f"""
+      """ + _fn(APP, "scoreShown") + _fn(DET, "pbpArenaPeriod") + DET[DET.index("const PBP_BIG = {"):DET.index("async function pbpBigLock(")] + f"""
       const docs = {json.dumps(docs)}, one = docs.map(pbpOneClock);
       const big = (d) => {{ PBP_BIG.d = d; return /pbp-big-clock">([^<]*)</.exec(pbpBigHTML())[1]; }};
       console.log(JSON.stringify({{ clocks: one.map((d) => d && [d.live.period, d.live.clock]), same: one.map((d, i) => d === docs[i]),
-        big: [one[0], one[3], {json.dumps(half)}].map(big) }}));""")
+        big: [one[0], one[2], one[3], one[4], one[5], {json.dumps(half)}].map(big) }}));""")
     if got is None:
         return
-    assert got["clocks"][:3] == [["P2", "8:29"], ["P3", "12:04"], ["OT", "4:50"]], got["clocks"]
-    assert got["same"] == [False, False, False, True, True, True, True], "a break, a final, another sport and no file are left alone: %r" % got["same"]
-    assert got["big"] == ["P2 · 8:29", "End of 1st Period", "Halftime"], got["big"]
+    assert got["clocks"][:3] == [["P2", "8:29"], ["P3", "12:04"], ["P4", "4:50"]], "the file's own name for overtime: %r" % got["clocks"]
+    assert got["same"] == [False, False, False, True, True, False, True, True, True], \
+        "a break, a shootout, a final, another sport and no file are left alone: %r" % got["same"]
+    assert got["big"] == ["P2 · 8:29", "OT · 4:50", "End of 1st Period", "SO", "2OT · 11:02", "Halftime"], got["big"]
     page = DET[DET.index("async function renderPbpPage("):]
     assert page.index("d = tvHeld.d;") < page.index("d = pbpOneClock(d);") < page.index("PBP_BIG.d = d;"), "before the page or the second screen reads it"
 
