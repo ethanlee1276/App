@@ -228,6 +228,10 @@ def leadtime(conn, category: str = "main", since: str | None = None) -> dict:
             "avg_clv_pts": round(100.0 * sum(clvs) / n, 2) if n else None,
             "beat_close": round(sum(1 for c in clvs if c > 0) / n, 4)
             if n else None,
+            # Closed at the very price we took (30 December 2026). "43%" beside "beats the close" read as a mistake: a
+            # bet nobody moved is neither, and there are most of them in the last two hours.
+            "level_close": round(sum(1 for c in clvs if c == 0) / n, 4)
+            if n else None,
             "verdict": (None if n < CLV_MIN_N else
                         "beats the close" if sum(clvs) / n > 0 else
                         "loses to the close"),

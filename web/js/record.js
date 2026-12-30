@@ -1901,9 +1901,11 @@ function recLeadtimeSection(lt) {
       <td>${escapeHtml(b.label)}</td>
       <td class="num">${b.settled}</td>
       <td class="num">${b.with_close}</td>
-      <td class="num ${b.avg_clv > 0 ? "pos" : b.avg_clv < 0 ? "neg" : ""}">${
-        b.avg_clv == null ? "—" : (b.avg_clv >= 0 ? "+" : "") + b.avg_clv.toFixed(2)}</td>
-      <td class="num">${b.beat_close == null ? "—" : (b.beat_close * 100).toFixed(0) + "%"}</td>
+      ${/* In points, as the words under it say (avg_clv_pts): `avg_clv` is the fraction, and +1.61 points read "+0.02"
+             until 30 December 2026. */""}<td class="num ${b.avg_clv > 0 ? "pos" : b.avg_clv < 0 ? "neg" : ""}">${
+        b.avg_clv == null ? "—" : `${b.avg_clv >= 0 ? "+" : ""}${(b.avg_clv_pts ?? b.avg_clv * 100).toFixed(1)}`}</td>
+      <td class="num">${b.beat_close == null ? "—" : (b.beat_close * 100).toFixed(0) + "%"}${
+        b.level_close == null ? "" : ` <span class="mini">${(b.level_close * 100).toFixed(0)}% level</span>`}</td>
       <td>${b.verdict ? escapeHtml(b.verdict)
             : `<span class="mini" style="opacity:.6">needs ${got.min_n} closes</span>`}</td>
     </tr>`).join("");
@@ -1921,6 +1923,8 @@ function recLeadtimeSection(lt) {
   return `${body}
     <div class="ls-note">Positive CLV means the market moved toward our
     side after we bet — we got the better number, in probability points.
+    The verdict reads that average; “beat close” is the share of bets it moved
+    for, and many close at the very price we took.
     Beating the close persistently is the earliest sign a book earns;
     if the early buckets earn it and the late ones don’t, the finding is
     an instruction: bet sooner.</div>`;
