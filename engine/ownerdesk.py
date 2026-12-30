@@ -625,6 +625,8 @@ def backups(now: float | None = None, nightly: Path | None = None, weekly: Path 
             # cleaned by the script (deploy/backup.sh note_run).
             if run.get("why"):
                 out["run"]["why"] = str(run["why"])[:240]
+            if run.get("missed"):
+                out["run"]["missed"] = str(run["missed"])[:240]
         except (OSError, ValueError, KeyError, TypeError):
             pass
     try:

@@ -26,6 +26,9 @@ puts the same list at its top under "Needs you":
             ownerdesk.NIGHTLY_LATE_H hours old (deploy/backup.sh, 4am)
   history   no copy of the odds history in ownerdesk.HISTORY_LATE_D days
   offsite   last night's run made its copy but not the offsite one
+  backup-missed  last night's run could not copy or pack something, and says what
+  backup-cut  no run has finished for ownerdesk.NIGHTLY_LATE_H hours, though the
+            accounts and the journal were copied: each one dies on the way
   weekly-zip  no weekly zip of the small files in ownerdesk.WEEKLY_LATE_D days
   signins   ownerdesk.SPRAY_HOUR failed sign-ins in the last hour
   codes     CODE_GUESSES wrong free codes in an hour, or CODE_GUESSERS accounts
@@ -212,6 +215,15 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
                              if why else
                              "The copy on this disk was made; the offsite leg failed. "
                              "./deploy/backup.sh --test-remote on the box says why.")})
+    if run.get("missed") and recent:
+        out.append({"key": "backup-missed", "title": f"Last night's backup left out {run['missed']}"[:120],
+                    "body": "It could not be copied or packed. The rest was. /var/log/qellys-backup.log on the box says "
+                            "why, and ./deploy/backup.sh tries again."})
+    # A run that dies on the way leaves no note, and its accounts and journal are fresh on this disk: copied first.
+    if run and not late and float(run.get("age_h") or 0) >= OD.NIGHTLY_LATE_H:
+        out.append({"key": "backup-cut", "title": f"No backup has finished for {_hours(float(run['age_h']) * 3600)} hours",
+                    "body": "Each one starts and stops before the offsite copy. /var/log/qellys-backup.log on the box "
+                            "says where."})
     w = b.get("weekly") or {}
     if w and float(w.get("age_d") or 0) >= OD.WEEKLY_LATE_D:
         out.append({"key": "weekly-zip", "title": f"No weekly backup zip in {int(float(w['age_d']))} days",
