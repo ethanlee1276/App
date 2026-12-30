@@ -130,7 +130,7 @@ def test_the_page_draws_a_place_a_crest_a_name_and_why():
 def test_the_line_under_it_is_plain_words():
     from engine import playoffs
     conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE games (sport, season, period, home, away, home_score, away_score)")
+    conn.execute("CREATE TABLE games (sport, season, period, home, away, home_score, away_score, extra, game_id)")
     note = playoffs.bracket(conn, "nfl", 2026, "2026-12-29")["note"]
     assert note == "No playoff game is on file yet. The bracket is drawn here from the games, once they are played.", note
 

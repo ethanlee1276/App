@@ -124,6 +124,22 @@ def _race(sport: str, out_dir: Path, day: str) -> dict | None:
     return race if 0 <= old <= 2 else None
 
 
+def _field(sport: str, season: int, out_dir: Path) -> dict | None:
+    """The college playoff's teams and nights, off the race page's file beside this one, once its field is set (None
+    before, and for every other league): what tells a playoff game from a bowl (engine/playoffs._rounds)."""
+    name = {"cfb": "cfp_race.json", "cbb": "ncaa_race.json"}.get(sport)
+    try:
+        race = json.loads((Path(out_dir) / name).read_text(encoding="utf-8")) if name else {}
+        b = race.get("bracket") or {}
+        if race.get("season") != season or not b.get("set"):
+            return None
+        seeds = b.get("seeds") or ()
+        return {"teams": [s["team"] if isinstance(s, dict) else s for s in seeds],
+                "nights": b.get("nights") or race.get("nights") or {}}
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return None
+
+
 def build(sport: str, season: int | None = None,
           today: str | None = None, out_dir: Path = OUT_DIR) -> dict:
     day = today or datetime.date.today().isoformat()
@@ -189,11 +205,11 @@ def build(sport: str, season: int | None = None,
             # waits on the season ahead, as on 2026-08-24; the one before
             # it rides beside the wait under its own key, labelled final,
             # and never as the current state of the league.
-            final = _final_table(conn, sport, season - 1, day, confs)
+            final = _final_table(conn, sport, season - 1, day, confs, out_dir)
         else:
             table = _played_table(conn, sport, season, day, start, confs)
             final = None
-        bracket = playoffs.bracket(conn, sport, season=season, today=day)
+        bracket = playoffs.bracket(conn, sport, season=season, today=day, field=_field(sport, season, out_dir))
         # Ethan, 2026-09-05: "under pressure data for teams, like clutch
         # win % and reliability % and comeback % and choke %". Counted
         # from the same finished games as the table, on the same
@@ -284,7 +300,7 @@ def _counted_note(table: dict) -> str:
 FINAL_KEYS = ("season", "groups", "source", "games_counted", "score_label", "order_note", "feed_error")
 
 
-def _final_table(conn, sport: str, season: int, day: str, confs: dict | None) -> dict | None:
+def _final_table(conn, sport: str, season: int, day: str, confs: dict | None, out_dir: Path = OUT_DIR) -> dict | None:
     """The finished ``season`` as it ended — its table, and its postseason
     when one was played — or None when nothing of it is on file.
 
@@ -306,7 +322,7 @@ def _final_table(conn, sport: str, season: int, day: str, confs: dict | None) ->
     out["team_count"] = teams
     if table.get("source") == "computed":
         out["note"] = _counted_note(table)
-    bracket = playoffs.bracket(conn, sport, season=season, today=day)
+    bracket = playoffs.bracket(conn, sport, season=season, today=day, field=_field(sport, season, out_dir))
     if bracket.get("started"):
         out["bracket"] = bracket
     return out
