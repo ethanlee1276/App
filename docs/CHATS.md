@@ -56,7 +56,7 @@ or merged by the others.
 
 ### 2026-12-30, 06:30 UTC · The main chat · a look for every holiday, three new things for members, faster pages, no NBA game short of three, and the site's first January
 
-229 commits. The owner asked for all of it between 28 and 30 December: the speed audit, more audits ("figure out what other audits can be done
+231 commits. The owner asked for all of it between 28 and 30 December: the speed audit, more audits ("figure out what other audits can be done
 ... start and finish it"), "fresh and new ideas too and add to site", and a look for every holiday. Every part was built by one agent and then
 tried by another that had not built it, and the main chat read every change. **No pick and no price changes. Three things change about
 parlays, and they come first.**
@@ -115,7 +115,7 @@ Eve, New Year's Day, week 18, the playoffs and into March. The NFL files its pic
 - **Futures.** College football's page is the playoff page's own run now. It had picked a field of twelve by wins, so its chances were not the
   playoff page's, and a team already knocked out could still win the title. Once their playoffs begin, both football leagues' pages show the
   seeds and the rounds left, for the teams still in them.
-- Thirteen tests that would have gone red on New Year's Day or a date after it carry their own date now.
+- Eight tests that would have gone red on New Year's Day or a date after it (the last on 14 March) no longer do.
 
 **Fantasy, for the weeks its leagues are won and lost**
 - Every club has the quarterback who starts for it (three of 32 had none in week 17) and the man behind a doubtful one, and one kicker a club.
