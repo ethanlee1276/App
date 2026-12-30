@@ -340,12 +340,13 @@ def indexes(conn, nfl_season: int, roster: list, cfb_season: int) -> dict:
 
 def main(argv=None) -> int:
     import argparse
-    import datetime as _dt
     ap = argparse.ArgumentParser(description="Rookies from their college line and draft slot; transfers' carryover")
     ap.add_argument("--seasons", type=int, nargs="*", help="NFL rookie classes to read (default: the last six, this season included)")
     ap.add_argument("--save", action="store_true", help="keep the fits and this season's lookups for the pick page")
     a = ap.parse_args(argv)
-    year = _dt.date.today().year
+    # The season being played, not the calendar's year: in January and February it is still last autumn's (nfl_season_of).
+    from .pipeline import nfl_season_of
+    year = nfl_season_of(None)
     seasons = a.seasons or list(range(year - 5, year + 1))
     from . import db as _db
     from .sources.nflverse import load_rosters
@@ -355,7 +356,9 @@ def main(argv=None) -> int:
         try:
             res.update(indexes(conn, year, load_rosters(year), year))
         except Exception as exc:                              # noqa: BLE001
-            print(f"  ⚠️  this season's lookups unavailable: {exc}")
+            # Last week's lookups stand: saved without them, the pick page loses every rookie and transfer it had.
+            res.update({k: v for k, v in load().items() if k in ("rookie_index", "transfer_index")})
+            print(f"  ⚠️  this season's lookups unavailable, the last ones kept: {exc}")
     finally:
         conn.close()
     print(f"Rookies and transfers, rookie classes {seasons}")

@@ -185,7 +185,7 @@ console.log(JSON.stringify({{ since: recBetsLocal(rows, {{ since: "2026-12-28" }
     assert "rows = (recent || []).filter((b) => recRowDay(b) === date);" in REC, "a tapped day finds its football"
 
 
-def _run():
+if __name__ == "__main__":
     n = 0
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
@@ -193,7 +193,3 @@ def _run():
             print(f"  ok  {name}")
             n += 1
     print(f"\n{n} tests passed.")
-
-
-if __name__ == "__main__":
-    _run()

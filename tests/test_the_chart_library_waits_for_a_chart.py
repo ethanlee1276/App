@@ -280,12 +280,8 @@ def test_the_record_brings_it_when_the_charts_room_is_opened():
     _run("?sport=nba#record", {"data/record": rec}, act, seconds=2.5)
 
 
-def _run_all():
+if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in tests:
         fn()
     print(f"{len(tests)} tests passed.")
-
-
-if __name__ == "__main__":
-    _run_all()

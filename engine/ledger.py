@@ -8990,7 +8990,9 @@ def record_split(conn, split: str, sport: str | None = None, market: str | tuple
         q += f" AND market IN ({','.join('?' * len(keys))})"; args += list(keys)
     if side:
         q += " AND UPPER(side)=?"; args.append(str(side).upper())
-    q += " AND date >= ?"; args.append(since or RECORD_EPOCH)
+    q += " AND date >= ?"; args.append(min(since or RECORD_EPOCH, RECORD_EPOCH))
+    if since and since > RECORD_EPOCH:              # a narrower window goes by the day of the game (`settled_page`)
+        q += f" AND {day_expr()} >= ?"; args.append(since)
     acc: dict = {}
     for r in conn.execute(q, args).fetchall():
         b = acc.setdefault(split_bucket(split, r), {"w": 0, "l": 0, "p": 0, "u": 0.0, "s": 0.0, "be": [], "said": []})
@@ -12362,14 +12364,16 @@ def explain_open(conn, hist_conn, today: str | None = None) -> dict:
         # came out as NO_RESULTS — with "check the feeds" as the advice.
         pm = (b["category"] if "category" in b.keys() else "") == "predmarket"
         ev = predmarket_event_date(b["player"]) if pm else None
+        day = str((b["game_day"] if "game_day" in b.keys() else "") or b["date"] or "")
         item = {"id": b["id"], "sport": b["sport"], "date": b["date"],
                 "market": b["market"], "player": b["player"],
                 "side": b["side"] if "side" in b.keys() else None,
                 "line": b["line"] if "line" in b.keys() else None,
                 # For a contract, "the day is over" means the EVENT is
                 # over — its date column is the day the desk picked it.
+                # An NFL pick's is its week: the day is its game's.
                 "stale": (bool(ev) and ev < today) if pm
-                else bool(b["date"]) and (b["date"] or "") < today}
+                else bool(_ISO_DAY.match(day)) and day < today}
         if pm:
             item["event_date"] = ev
         buckets["exchange" if pm else _reason(b)].append(item)

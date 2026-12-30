@@ -870,7 +870,7 @@ function researchBoxHTML() {
   return `<div class="section-title"><span class="st-ico">${icon("chart", 15)}</span>Research picks
       <span class="sub">— paste a report’s picks before kickoff; graded after the games</span></div>
     <form class="card mb-form zeno-research" autocomplete="off">
-      <div class="mb-form-row"><label>Season<input name="season" inputmode="numeric" value="${new Date().getFullYear()}" required/></label>
+      <div class="mb-form-row"><label>Season<input name="season" inputmode="numeric" value="${new Date(Date.now() - 60 * 864e5).getFullYear()}" required/></label>
         <label>Week<input name="week" inputmode="numeric" placeholder="5" required/></label></div>
       <div class="mb-form-row"><label class="mb-grow">One pick a line: Source | Player | TEAM | market | over/under | line | chance | price
         <textarea name="text" rows="5" placeholder="TD scan | Chase Brown | CIN | anytime td | over | 0.5 | 60-62% | -145"></textarea></label></div>

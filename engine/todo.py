@@ -318,9 +318,11 @@ def book_items(conn=None, hist=None, today: str = "") -> list[Item]:
 
     today = today or _dt.date.today().isoformat()
     try:
+        # The day of the game: the NFL files by week, and "2026-W18" is text from before every day of 2027.
+        from .ledger import day_expr
         stale = conn.execute(
-            "SELECT COUNT(DISTINCT date) FROM bets WHERE status='open' "
-            "AND date < ?", (today,)).fetchone()[0]
+            f"SELECT COUNT(DISTINCT {day_expr()}) FROM bets WHERE status='open' "
+            f"AND {day_expr()} GLOB '????-??-??' AND {day_expr()} < ?", (today,)).fetchone()[0]
     except Exception:                                          # noqa: BLE001
         stale = None
 

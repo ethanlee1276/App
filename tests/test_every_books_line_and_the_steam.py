@@ -98,14 +98,21 @@ def test_the_tape_keeps_every_book_for_men_with_an_open_pick():
     with tempfile.TemporaryDirectory() as tmp:
         ledger = Path(tmp) / "ledger.db"
         c = sqlite3.connect(ledger)
-        c.execute("CREATE TABLE bets (sport, date, player, status)")
-        c.executemany("INSERT INTO bets VALUES (?,?,?,?)", [
-            ("nfl", "2026-10-15", "Josh Allen", "open"), ("nfl", "2026-10-15", "Settled Man", "won"),
-            ("nfl", "2026-10-01", "Old Pick", "open"), ("nba", "2026-10-15", "Other League", "open")])
+        c.execute("CREATE TABLE bets (sport, date, game_day, player, status)")
+        # The NFL files by week, with the day of the game beside it; every other league by the day.
+        c.executemany("INSERT INTO bets VALUES (?,?,?,?,?)", [
+            ("nfl", "2026-W06", "2026-10-15", "Josh Allen", "open"), ("nfl", "2026-W06", "2026-10-15", "Settled Man", "won"),
+            ("nfl", "2026-W04", "2026-10-01", "Old Pick", "open"), ("nba", "2026-10-15", "2026-10-15", "Other League", "open"),
+            ("nba", "2026-10-15", None, "No Day Beside It", "open"), ("nfl", "2026-W18", "2027-01-10", "Week Eighteen", "open")])
         c.commit()
         c.close()
         got = PT.posted("nfl", NOW, path=ledger)
-        assert got == {PT._norm("Josh Allen")}, got
+        assert got == {PT._norm("Josh Allen"), PT._norm("Week Eighteen")}, got
+        assert PT.posted("nba", NOW, path=ledger) == {PT._norm("Other League"), PT._norm("No Day Beside It")}
+        # "2026-W18" is text from before every day of 2027: from 3 January no football pick was watched at all.
+        for day in ((2027, 1, 3), (2027, 1, 10)):
+            late = PT.posted("nfl", dt.datetime(*day, 15, tzinfo=dt.timezone.utc), path=ledger)
+            assert late == {PT._norm("Week Eighteen")}, (day, late)
         assert PT.posted("nfl", NOW, path=Path(tmp) / "missing.db") == set()
         assert not (Path(tmp) / "missing.db").exists(), "the journal is never created"
 

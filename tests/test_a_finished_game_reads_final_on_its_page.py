@@ -240,13 +240,16 @@ def test_the_page_reads_a_file_left_live_from_the_archive():
 
 def test_a_final_says_the_day_it_was_played():
     js = (_fn(APP, "function utcMs(") + _fn(APP, "function formatGameDate(") + _fn(DETAIL, "function pbpPlayedOn("))
-    got = _node(js + """
-      console.log(JSON.stringify([
-        pbpPlayedOn({ live: { state: "final", start_time: "2026-11-22T00:30Z" } }),
-        pbpPlayedOn({ date: "2026-11-16", live: { state: "final" } }),
-        pbpPlayedOn({ live: { state: "final" } })]));""")
-    if got is not None:
-        assert got[0] == "Sat, Nov 21" and got[1] == "Mon, Nov 16" and got[2] == "", got
+    # The page's own clock, set by the test: the year is said once it is not this one, so from New Year's Day it is.
+    clock = "const _D = Date; globalThis.Date = class extends _D { constructor(...a) { a.length ? super(...a) : super(%s); } };"
+    for now, year in (("2026-12-31T17:00:00Z", ""), ("2027-01-01T17:00:00Z", ", 2026")):
+        got = _node(clock % json.dumps(now) + js + """
+          console.log(JSON.stringify([
+            pbpPlayedOn({ live: { state: "final", start_time: "2026-11-22T00:30Z" } }),
+            pbpPlayedOn({ date: "2026-11-16", live: { state: "final" } }),
+            pbpPlayedOn({ live: { state: "final" } })]));""")
+        if got is not None:
+            assert got == ["Sat, Nov 21" + year, "Mon, Nov 16" + year, ""], (now, got)
     assert ('const ago = d.archive || lv.state === "final" ? pbpPlayedOn(d) || pbpAgo(d.generated_at)'
             " : pbpAgo(d.generated_at);") in DETAIL
 

@@ -63,6 +63,8 @@ def _db(n=5):
         _, out = A.create_user(conn, f"{who}@example.com", GOOD, confirmed=True)
         ids.append(out["id"])
         SF.profile_set(conn, out["id"], who, "")
+    conn.execute("UPDATE users SET created_at=?", (NOON,))    # joined in the first season, whatever day the test is run
+    conn.commit()
     return conn, ids
 
 

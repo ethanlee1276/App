@@ -48,6 +48,7 @@ def _db():
         _, out = A.create_user(conn, f"{who}@example.com", GOOD, confirmed=True)
         ids.append(out["id"])
         assert SF.profile_set(conn, out["id"], handle, "")[0] == 200, handle
+    conn.execute("UPDATE users SET created_at=?", (T0,))      # joined in the first season, whatever day the test is run
     conn.execute("UPDATE feed_profiles SET founder=1, handle='owner' WHERE user_id=?", (ids[0],))
     conn.execute("UPDATE feed_profiles SET verified=1, handle='qellys_book' WHERE user_id=?", (ids[1],))
     conn.commit()

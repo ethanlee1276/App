@@ -264,15 +264,17 @@ def posted(sport: str, now: _dt.datetime | None = None, path=None) -> set:
     import sqlite3
     from pathlib import Path
     try:
+        from .ledger import DEFAULT_DB, day_expr
         if path is None:
-            from .ledger import DEFAULT_DB as path
+            path = DEFAULT_DB
         if not Path(path).exists():
             return set()
         n = now or _dt.datetime.now(_dt.timezone.utc)
         since = (n - _dt.timedelta(days=POSTED_DAYS)).strftime("%Y-%m-%d")
         conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
         try:
-            rows = conn.execute("SELECT DISTINCT player FROM bets WHERE sport=? AND status='open' AND date >= ?",
+            # The day of the game: the NFL files by week, and "2026-W18" is text from before every day of 2027.
+            rows = conn.execute(f"SELECT DISTINCT player FROM bets WHERE sport=? AND status='open' AND {day_expr()} >= ?",
                                 (sport, since)).fetchall()
         finally:
             conn.close()

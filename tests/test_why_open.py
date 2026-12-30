@@ -176,6 +176,27 @@ def test_settle_all_with_nothing_by_date_still_runs_the_repair_audit():
         assert needle in rbody, f"repair audit lost {needle}"
 
 
+def test_a_football_pick_still_to_be_played_is_not_overdue_in_january():
+    """The NFL files a pick under its week, and "2026-W18" is text from before every day of 2027: from New Year's Day
+    the two lists the owner reads would have called next Sunday's picks past due. The day is the game's own."""
+    from engine import todo
+    conn = ledger.connect(":memory:")
+    for i, (week, played) in enumerate((("2026-W17", "2026-12-31"), ("2026-W17", "2027-01-03"), ("2026-W18", "2027-01-10"),
+                                        ("2026-W18", None))):
+        conn.execute("INSERT INTO bets (ts, sport, date, game_day, player, market, side, line, odds, stake_units, status, category) "
+                     "VALUES ('t','nfl',?,?,?,'rec_yds','OVER',50.5,-110,1,'open','main')", (week, played, f"P{i}"))
+    conn.commit()
+
+    def overdue(today):
+        rep = ledger.explain_open(conn, hist_db.connect(":memory:"), today=today)
+        told = next(i for i in todo.book_items(conn, today=today) if i.name == "open picks on past days")
+        return sorted(x["player"] for v in rep["buckets"].values() for x in v if x["stale"]), told.state, told.evidence
+    assert overdue("2026-12-31")[:2] == ([], todo.DONE)
+    assert overdue("2027-01-01") == (["P0"], todo.TODO, "1 day(s) before today still hold open picks (4 open in total)")
+    assert overdue("2027-01-11")[0] == ["P0", "P1", "P2"], "a pick with no day is not called late either way"
+    conn.close()
+
+
 def test_reasons_table_covers_every_bucket():
     """Every key explain_open can return must have human copy, or the CLI
     prints a bare slug.

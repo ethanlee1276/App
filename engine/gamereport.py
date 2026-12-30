@@ -419,7 +419,8 @@ def _season_of(result: dict, g: dict | None = None) -> int:
         except ValueError:
             continue
         return y - 1 if "-W" not in d and d[5:7] in ("01", "02") else y
-    return _dt.date.today().year
+    from .pipeline import nfl_season_of
+    return nfl_season_of(None)
 
 
 def _week_of(result: dict) -> int | None:

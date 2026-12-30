@@ -47,7 +47,7 @@ def _app():
 
 def _empty_state():
     src = _app()
-    i = src.index('el.innerHTML = state.data.status === "unreachable"')
+    i = src.index(': state.data.status === "unreachable"')
     return src[i:src.index("// Nothing else to show", i)]
 
 

@@ -135,6 +135,31 @@ def test_the_section_reads_this_weeks_report_and_the_pages_draw_it():
     assert "Who is on the injury report" in got["g"] and "Travis Kelce" in got["g"]
 
 
+def test_in_january_the_job_still_reads_the_season_being_played():
+    """The Thursday job of 7 January 2027 took the calendar's year for the season: it asked for a 2027 injury file and
+    dropped 2021 from the table every club's "questionable" is judged on."""
+    import datetime
+    from engine import db as D
+    from engine.sources import injuries as I
+    keep = (datetime.date, I.load_injuries, D.connect)
+    got = {}
+    try:
+        for day in ((2026, 12, 31), (2027, 1, 7), (2027, 2, 18), (2027, 3, 11)):
+            class _Day(datetime.date):
+                @classmethod
+                def today(cls, _day=day):
+                    return cls(*_day)
+            asked = []
+            datetime.date, I.load_injuries = _Day, lambda season, *a, **k: asked.append(season) or []
+            D.connect = lambda *a, **k: keep[2](":memory:")
+            assert P.main([]) == 0
+            got[day[:2]] = asked
+    finally:
+        datetime.date, I.load_injuries, D.connect = keep
+    now = [2021, 2022, 2023, 2024, 2025, 2026]
+    assert got == {(2026, 12): now, (2027, 1): now, (2027, 2): now, (2027, 3): [y + 1 for y in now]}, got
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):

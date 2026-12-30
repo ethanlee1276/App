@@ -146,6 +146,68 @@ def test_the_pick_page_shows_his_college_line_translated():
     assert "Measured · does not hold" in h
 
 
+def _thursday_run(day, rosters_on_file, before=None):
+    """The weekly job, whole (`main(["--save"])`), on ``day``: the seasons it asked nflverse for, and what it left saved.
+    ``rosters_on_file``: the seasons nflverse has a roster of."""
+    import datetime
+    from engine.sources import nflverse as NV
+
+    class _Day(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls(*day)
+
+    asked = []
+
+    def rosters(season):
+        asked.append(season)
+        if season not in rosters_on_file:
+            raise NV.DataUnavailable(f"HTTP Error 404: roster_{season}.csv")
+        return [{"season": season, "rookie_year": season, "position": "WR", "full_name": "Tet McMillan", "draft_number": "8"}]
+
+    d = tempfile.mkdtemp()
+    conn = D.connect(os.path.join(d, "h.db"))
+    for w in range(1, 9):
+        _log(conn, "cfb", 2025, w, "Tet McMillan", "Arizona", "rec_yds", 100.0)
+        _log(conn, "cfb", 2025, w, "Mover", "Toledo", "rush_yds", 80.0)
+        _log(conn, "cfb", 2026, w, "Mover", "Oregon", "rush_yds", 60.0)
+    conn.commit()
+    keep = (datetime.date, NV.load_rosters, D.connect, os.environ.get("QB_MODELS_DIR"))
+    os.environ["QB_MODELS_DIR"] = os.path.join(d, "models")
+    datetime.date, NV.load_rosters, D.connect = _Day, rosters, lambda *a, **k: conn
+    try:
+        if before:
+            R.save(before)
+        assert R.main(["--save"]) == 0
+        return sorted(set(asked)), R.load()
+    finally:
+        datetime.date, NV.load_rosters, D.connect = keep[:3]
+        if keep[3] is None:
+            os.environ.pop("QB_MODELS_DIR", None)
+        else:
+            os.environ["QB_MODELS_DIR"] = keep[3]
+        shutil.rmtree(d)
+
+
+def test_in_january_the_season_is_still_last_autumns():
+    """The Thursday job of 7 January 2027 took the calendar's year for the season, asked nflverse for a 2027 roster it
+    will not have until March, and saved the file without the lookups: no rookie and no transfer on any pick page."""
+    have = range(2020, 2027)
+    for day in ((2026, 12, 31), (2027, 1, 7), (2027, 2, 11)):
+        asked, saved = _thursday_run(day, have)
+        assert asked == [2021, 2022, 2023, 2024, 2025, 2026], (day, asked)
+        assert set(saved["rookie_index"]) == {"tet mcmillan"} and set(saved["transfer_index"]) == {"mover"}, (day, saved)
+    asked, _ = _thursday_run((2027, 3, 11), have)
+    assert asked[-1] == 2027, "from March the new season, as before"
+
+
+def test_a_roster_that_cannot_be_read_keeps_the_last_lookups():
+    last = {"rookies": {}, "transfers": {}, "rookie_index": {"a rookie": {"name": "A Rookie"}},
+            "transfer_index": {"a transfer": {"old": {}}}}
+    _, saved = _thursday_run((2026, 12, 31), range(2020, 2026), before=last)
+    assert saved["rookie_index"] == last["rookie_index"] and saved["transfer_index"] == last["transfer_index"], saved
+
+
 if __name__ == "__main__":
     fails = ran = 0
     for name, fn in sorted(globals().items()):
