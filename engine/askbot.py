@@ -2685,15 +2685,17 @@ def futures(sport: str = "", team: str = "", limit=None, data_dir=None, prefer: 
     teams = [t for t in f.get("teams") or [] if isinstance(t, dict)]
     if not teams:
         return {"found": False, "note": f"no {s.upper()} futures on our board"}
+    def called(t):
+        return t.get("name") or T.label(t.get("team"), s)        # a school's own row says its name; its code alone does not
     if team:
         codes = _codes_for(team, s)
-        teams = [t for t in teams if t.get("team") in codes or _norm(team).strip() in _norm(T.label(t.get("team"), s))]
+        teams = [t for t in teams if t.get("team") in codes or _norm(team).strip() in _norm(called(t))]
     rows = []
     for t in teams[:_limit(limit)]:
         # Hockey's table is W-L-OT and points (engine/futuresdata.project
         # restores the third column): a club two points clear is not the
         # same answer as one two wins clear.
-        row = {"team": T.label(t.get("team"), s),
+        row = {"team": called(t),
                "record": f"{t.get('wins', 0)}-{t.get('losses', 0)}"
                          + (f"-{t['otl']}" if t.get("otl") is not None else "")}
         if f.get("points_league") and t.get("points") is not None:
@@ -2707,6 +2709,7 @@ def futures(sport: str = "", team: str = "", limit=None, data_dir=None, prefer: 
             if t.get("proj_wins_lo") is not None and t.get("proj_wins_hi") is not None:
                 row["projected_range"] = f"{_n(round(float(t['proj_wins_lo']), 1))}-{_n(round(float(t['proj_wins_hi']), 1))}"
         for k, name in (("p_playoffs", "playoffs"), ("p_division", "division"), ("p_conference", "conference"),
+                        ("p_semifinals", "semifinals"), ("p_conf_final", "conference_final"), ("p_final", "final"),
                         ("p_title", "title")):
             if t.get(k) is not None:
                 row[f"{name}_chance"] = round(float(t[k]), 3)

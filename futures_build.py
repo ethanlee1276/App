@@ -75,10 +75,28 @@ def build(sport: str, conn, trials: int = 20000, live_odds: bool = False) -> dic
     if sport == "cbb":
         from engine import ncaarace
         return ncaarace.futures_from_race(str(OUT / "ncaa_race.json"), live_odds=live_odds)
+    race = None
+    if sport == "cfb":
+        # THE PLAYOFF PAGE'S OWN RUN, from the season's first Saturday to its champion (engine/cfprace.futures_payload).
+        # Then the season to come, as soon as its schedule is out; until it is, the page says who won.
+        from engine import cfprace
+        race = cfprace.futures_from_race(str(OUT / "cfp_race.json"), live_odds=live_odds)
+        if race and not race["champion"]:
+            return race
     out = FD.project(conn, sport, trials=trials, live_odds=live_odds)
+    if race and not out.get("fixtures_remaining"):
+        return race
+    if sport == "cfb":
+        # College football has no divisions, and this run knows no conferences: a chance at either would be made up.
+        board = (gate.full_board("cfb.json") or {}).get("teams") or {}
+        for t in out["teams"]:
+            t.update(p_division=None, p_conference=None, name=(board.get(t["team"]) or {}).get("nick") or t["team"])
+        out.update(labels={"group": "Conf", "div": "Playoff", "po": " "}, columns={"div": "p_playoffs", "po": None})
     left = out.pop("games_left", {}) or {}
     markets = []
-    for market, label in SEASON_MARKETS.get(sport, []):
+    # With the regular season played out nothing is left to project, and the logs go on through the playoffs: a season's
+    # total would grow with every round.
+    for market, label in SEASON_MARKETS.get(sport, []) if any(left.values()) else []:
         try:
             rows = FD.player_season_totals(conn, sport, market,
                                            season=out.get("season"),
@@ -104,6 +122,12 @@ RACE_HOW = (
     "chances are the playoff page's own: the league's real tiebreakers, and 100% or 0% only for what the records already "
     "prove. Assumed, and worth knowing: ratings hold for the rest of the season, with no injuries, trades or regression; "
     "every game is independent; and home advantage is one constant per sport.")
+#: And in the NFL's playoffs.
+PLAYOFF_HOW = (
+    "The field is set, so only the bracket is left. Each game still to play is one draw from the two clubs' ratings plus "
+    "home advantage, the Super Bowl on a neutral field. The chances are the playoff page's own, with every result so far "
+    "kept: 100% and 0% are only for what has happened. Assumed, and worth knowing: ratings hold through the playoffs, "
+    "with no injuries.")
 
 
 def as_the_race_says(sport: str, data: dict) -> dict:
@@ -113,8 +137,10 @@ def as_the_race_says(sport: str, data: dict) -> dict:
     page proves who is in and who is out (engine/clinch); this run only counts how often it happened, by simpler
     tiebreakers, so a club that was in in every one of 20,000 seasons read "100%" here and ">99%" there. ONE CHANCE,
     ONE NUMBER: the race's, where the league has a race of this season; and in a league without one, this run's own
-    share stops short of 100% while there is a game left to play."""
+    share stops short of 100% while there is a game left to play. A board that is its race's own run already says so."""
     from engine.clinch import NEAR
+    if data.get("race_built"):
+        return data
     race = gate.full_board(f"{sport}_race.json") or {}
     if race.get("season") != data.get("season"):
         race = {}
@@ -133,10 +159,26 @@ def as_the_race_says(sport: str, data: dict) -> dict:
     if said:
         data["how"], data["trials"] = RACE_HOW, race.get("sims") or data.get("trials")
         data["teams"].sort(key=lambda t: -(t.get("p_title") or 0))
-    if sport == "nfl" and (race.get("bracket") or {}).get("set"):
-        # In the playoffs the schedule this run reads is played out, and the page said "0 games left to play".
+    br = race.get("bracket") or {}
+    if sport == "nfl" and br.get("set"):
+        # IN THE PLAYOFFS the schedule this run reads is played out, and the page said "0 games left to play". Its columns
+        # were settled too: the division, "Playoff 100%", and wins that could not change. They are the rounds left now, for
+        # the clubs still in it (with a champion: for all fourteen, how far each one went).
+        from engine.futures import rounds_left
         from engine.nflrace import bracket_games
-        data["fixtures_remaining"] = sum(not g["done"] for g in bracket_games(race["bracket"]))
+        from engine.teamdex import label
+        won, clubs = br.get("champion"), data["teams"]
+        for t in clubs:
+            his = said.get(t["team"]) or {}
+            t["seed"], t["p_conf_final"] = his.get("seed"), his.get("championship")
+        clubs.sort(key=lambda t: (-(t.get("p_title") or 0), -(t.get("p_conference") or 0), -(t["p_conf_final"] or 0),
+                                  t["seed"] or 99, t["team"]))
+        still = [t for t in clubs if (t["seed"] if won else t.get("p_title"))]
+        data.update(
+            fixtures_remaining=sum(not g["done"] for g in bracket_games(br)), champion=won, note="", how=PLAYOFF_HOW,
+            rows_shown=len(still), **rounds_left(still, [("Conf final", "p_conf_final"), ("Super Bowl", "p_conference")]),
+            sub=(f"the {race['season']} season is over: the {label(won, 'nfl').split()[-1]} won the Super Bowl." if won else
+                 f"each club’s chance to get there, over {race.get('sims') or 0:,} simulated playoffs."))
     return data
 
 

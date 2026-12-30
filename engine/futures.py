@@ -126,7 +126,21 @@ SHAPES = {
     # cards (`_nhl_bracket`), every round best of seven, the bracket fixed.
     "nhl": LeagueShape("NHL", berths=8, divisions_seed=True, series_len=7,
                        final_len=7, reseed=False),
+    # The College Football Playoff: twelve of everybody, the top four resting. Only for a season not begun
+    # (futures_build.build): once one is, its page is the playoff race's own run, which names the twelve as they are named.
+    "cfb": LeagueShape("CFB", berths=12, divisions_seed=False, byes=4),
 }
+
+
+
+def rounds_left(still: list, rounds: list) -> dict:
+    """What the Futures page's two columns hold in a playoff: the last two of ``rounds`` ((heading, key), in order) that
+    a team in ``still`` has yet to reach. A round all of them have reached is no news, and its column stands blank."""
+    left = [(name, k) for name, k in rounds if any((t.get(k) or 0) < 1.0 for t in still)][-2:]
+    left += [(" ", None)] * (2 - len(left))
+    return {"labels": {"proj": "Seed", "div": left[0][0], "po": left[1][0]},
+            "columns": {"proj": "seed", "div": left[0][1], "po": left[1][1]}}
+
 
 #: An eight-team conference bracket in playing order, by seed index:
 #: 1 v 8 and 4 v 5 feed one semifinal, 2 v 7 and 3 v 6 the other.

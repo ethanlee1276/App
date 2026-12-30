@@ -53,8 +53,15 @@ result read off the scoreboard by the two sides in it, the champion — facts,
 and free — with our line on each game still to play (`bracket_lines`) and
 each team's chance to reach each round and win it all (`chances`), paid.
 
+THE FUTURES PAGE IS THIS RUN TOO (30 December 2026; `futures_payload`), as
+college basketball's is its own race's. It had a run of its own, which filled
+a field of six by wins alone and played that, whoever the committee had named:
+a team outside the twelve could stand at 100% for the playoff, a team in it at
+far less, and one already beaten could still win the title.
+
 PURE BELOW `publish`: games, ratings and a clock in, a payload out — tested
-without a network (tests/test_the_playoff_race.py, tests/test_the_cfp_bracket.py).
+without a network (tests/test_the_playoff_race.py, tests/test_the_cfp_bracket.py,
+tests/test_college_footballs_futures_are_its_playoffs.py).
 """
 
 from __future__ import annotations
@@ -908,12 +915,180 @@ def publish(ratings: dict, fit, day: _dt.date, teams: dict | None = None,
     out["generated_at"] = _dt.datetime.now().isoformat(timespec="seconds")
     p.parent.mkdir(parents=True, exist_ok=True)
     gate.publish(out, p, p.name)
+    # The Futures page beside it, off the same run, so the two never say two numbers for one chance. Prices already kept
+    # only (a build never spends), and never at the race's expense.
+    try:
+        fut = write_futures(out, p.with_name("futures_cfb.json"), full_names(teams))
+    except Exception as exc:                                  # noqa: BLE001
+        fut = f"futures not written ({type(exc).__name__}: {exc})"
     if out.get("bracket"):
         br = out["bracket"]
-        done = sum(1 for r in ("first_round", "quarterfinals", "semifinals") for g in br[r] if g["done"])
-        return (f"playoff bracket: {done + int(br['final']['done'])} of 11 games played"
-                + (f" — {br['champion']} the champion" if br.get("champion") else ""))
+        return (f"playoff bracket: {sum(g['done'] for g in bracket_games(br))} of 11 games played"
+                + (f" — {br['champion']} the champion" if br.get("champion") else "") + f"; {fut}")
     top = ", ".join(f"{r['team']} {out['chances'][r['team']]['playoff']:.0%}"
                     for r in out["teams"][:4] if r["team"] in out["chances"])
     return (f"playoff race: {len(out['teams'])} contenders over {out['games_left']} "
-            f"games left ({out['poll'].get('name')}) — {top}")
+            f"games left ({out['poll'].get('name')}) — {top}; {fut}")
+
+
+# --- the Futures page, off the same run -----------------------------------------------------------
+#: What the page says of itself. "Not from reading a price" and the rest is every futures page's (futures_build.DOCTRINE).
+FUTURES_DOCTRINE = (
+    "Every number here is the playoff page's own: the rest of the college season played out thousands of times, the "
+    "twelve named and the bracket played, not from reading a price. Futures are the market a book posts earliest and "
+    "revisits least, which is where the edge argument comes from — and the market least likely to hold a sure thing, "
+    "because the horizon is months and the stake is tied up for all of it.")
+RACE_HOW = (
+    "Each game left is one draw at the win chance the college board prices with: ratings adjusted for every opponent, "
+    "and home field off a neutral site. The two best conference records meet for each conference's title. The twelve are "
+    "the four big conferences' champions, the best team of the other six, Notre Dame if it is in the top twelve, and the "
+    "rest by our stand-in for the committee, which no model has. Assumed, and worth knowing: ratings hold for the rest "
+    "of the season, with no injuries, and every game is independent.")
+BRACKET_HOW = (
+    "The twelve are named, so only the bracket is left. Each game still to play is one draw at our win chance, the first "
+    "round at the higher seed and the rest on neutral fields, and every result so far is kept: 100% and 0% are only for "
+    "what has happened. Assumed, and worth knowing: ratings hold through the playoff, with no injuries.")
+#: Rows the page lists while the season is on.
+FUTURES_ROWS = 25
+ROUNDS = ("first_round", "quarterfinals", "semifinals")
+
+
+def bracket_games(br: dict) -> list:
+    """The playoff's eleven games, first round to final."""
+    return [g for rnd in ROUNDS for g in br[rnd]] + [br["final"]]
+
+
+def full_names(teams: dict | None) -> dict:
+    """{a school's whole name, as a book writes it: its code}, off the board's own teams."""
+    return {i["name"]: t for t, i in (teams or {}).items() if isinstance(i, dict) and i.get("name")}
+
+
+def win_band(ps: list) -> tuple:
+    """(10th, 90th percentile) of how many of these games are won, each its own draw: worked out, not played out."""
+    dist = [1.0]
+    for p in ps:
+        dist = [(dist[k] * (1.0 - p) if k < len(dist) else 0.0) + (dist[k - 1] * p if k else 0.0)
+                for k in range(len(dist) + 1)]
+
+    def at(q):
+        return next((k for k in range(len(dist)) if sum(dist[:k + 1]) >= q - 1e-9), len(dist) - 1)
+    return at(0.10), at(0.90)
+
+
+def _wl(record) -> tuple:
+    w, l = (int(x) for x in str(record or "0-0").split("-")[:2])
+    return w, l
+
+
+def futures_payload(race: dict, prices: dict | None = None, price_note: str = "") -> dict:
+    """The Futures page's shape (futuresdata.project's) off a race: every contender's record, projected wins with a
+    band, and its chances; from selection day the twelve, each one's chance to reach each round left and win it."""
+    from .cfb.talent import prior_weight
+    from .futures import rounds_left
+    prices, ch, br = prices or {}, race.get("chances") or {}, race.get("bracket") or {}
+    champs, sims = race.get("champions") or {}, int(race.get("sims") or 0)
+    rows, share = [], 0.0
+
+    def row(r, w, l, **chance):
+        conf = r.get("conference") or ""
+        return {"team": r["team"], "name": r.get("name") or r["team"],
+                "conference": "Independent" if conf == INDEPENDENTS else conf, "wins": w, "losses": l,
+                "p_division": None, **chance}                 # college football has no divisions
+
+    if br.get("set"):
+        done = [g for g in bracket_games(br) if g["done"]]
+        for s in br["seeds"]:
+            t, c, (w, l) = s["team"], ch.get(s["team"]) or {}, _wl(s.get("record"))
+            w += sum(g["winner"] == t for g in done)
+            l += sum(t in (g["home"], g["away"]) and g["winner"] != t for g in done)
+            rows.append(row(s, w, l, seed=s["seed"], p_playoffs=1.0, p_semifinals=c.get("semifinals"),
+                            p_conference=(float(champs[s["conference"]] == t) if s.get("conference") in champs else None),
+                            p_final=c.get("final"), p_title=c.get("title") or 0.0))
+        rows.sort(key=lambda r: (-r["p_title"], -(r["p_final"] or 0), -(r["p_semifinals"] or 0), r["seed"]))
+        won = next((s["name"] for s in br["seeds"] if s["team"] == br.get("champion")), "")
+        left = sum(not g["done"] for g in bracket_games(br))
+        # Those still in it, as the playoff page lists them; with a champion, all twelve and how far each one went.
+        still = [r for r in rows if won or r["p_title"]]
+        said = {**rounds_left(still, [("Semis", "p_semifinals"), ("Final", "p_final")]), "how": BRACKET_HOW,
+                "sub": (f"the {race.get('season')} season is over: {won} won the title." if won else
+                        f"each team’s chance to get there, over {sims:,} simulated playoffs.")}
+        shown_rows = len(still)
+    else:
+        table = [sum(_wl(r.get("all"))) for t in (race.get("standings") or {}).values() for r in t]
+        share = prior_weight(round(sum(table) / len(table))) if table else 0.0
+        for r in race.get("teams") or []:
+            c = ch.get(r["team"])
+            if not c:
+                continue
+            w, l = _wl(r.get("record"))
+            lo, hi = win_band([float(g["p"]) for g in (race.get("remaining") or {}).get(r["team"]) or []])
+            rows.append(row(r, w, l, proj_wins=float(c["proj"][0]), proj_wins_lo=w + lo, proj_wins_hi=w + hi,
+                            p_playoffs=c["playoff"], p_conference=c["conf"], p_title=c["title"]))
+        rows.sort(key=lambda r: (-r["p_title"], -r["p_playoffs"], -(r["p_conference"] or 0), r["team"]))
+        # The games on the schedule, and the title games with a champion still to come.
+        left = int(race.get("games_left") or 0) + sum(c in P4 + G6 and c not in champs for c in race.get("standings") or {})
+        # The playoff first: a phone has room for one of the two.
+        said = {"labels": {"div": "Playoff", "po": "Conf title"},
+                "columns": {"div": "p_playoffs", "po": "p_conference"}, "how": RACE_HOW}
+        shown_rows = FUTURES_ROWS
+    for r in rows:
+        p = prices.get(r["team"])
+        if p:
+            r.update(title_odds=p["odds"], title_book=p["book"], title_implied=p["implied"],
+                     title_edge_pts=round((r["p_title"] - p["implied"]) * 100, 1))
+    out = {"sport": "cfb", "season": race.get("season"), "teams": rows, "trials": sims, "fixtures_remaining": left,
+           "champion": br.get("champion"), "prior_share": round(share, 2),
+           "note": ("no team has played enough yet: every rating here is last season’s and what each roster brings back"
+                    if share >= 0.5 else ""),
+           "priced": len([r for r in rows if r.get("title_odds") is not None]), "rows_shown": shown_rows,
+           "doctrine": FUTURES_DOCTRINE, "season_totals": [], "race_built": race.get("generated_at"),
+           "generated_at": _dt.datetime.now().isoformat(timespec="seconds"), **said}
+    out["labels"]["group"] = "Conf"
+    if price_note and not out["priced"]:
+        out["price_note"] = price_note
+    return out
+
+
+def title_prices(names: dict, cache_only: bool = True) -> tuple:
+    """(``{team: {"odds", "book", "implied"}}``, why it is empty): the national title's best price per school, matched by
+    whole name, never guessed (`oddsapi.parse_outrights`). Kept prices only unless asked: a build never spends."""
+    try:
+        from .sources import oddsapi
+        payload, _ = oddsapi.fetch_outrights("cfb", cache_only=cache_only)
+        got = oddsapi.parse_outrights(payload, names)
+    except Exception as exc:                                  # noqa: BLE001
+        return {}, f"{type(exc).__name__}: {exc}"
+    if got:
+        return got, ""
+    return {}, ("no title prices kept yet — futures_build.py cfb --odds pulls them" if cache_only
+                else "the futures market answered with no prices for college football")
+
+
+def write_futures(race: dict, path, names: dict | None = None) -> str:
+    """futures_cfb.json off ``race``, through the gate (paid whole). Returns the build log's part."""
+    from pathlib import Path
+    from . import gate
+    prices, why = title_prices(names or {})
+    out = futures_payload(race, prices, why)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    gate.publish(out, path, path.name)
+    return f"futures: {len(out['teams'])} team(s), {out['priced']} priced"
+
+
+def futures_from_race(race_path: str = "web/data/cfp_race.json", live_odds: bool = False,
+                      today: _dt.date | None = None) -> dict | None:
+    """The Futures payload off the race last built (its full copy), for futures_build.py; with ``live_odds`` the
+    one-credit title pull. None when there is no race of the season ``today`` belongs to."""
+    import json
+    from pathlib import Path
+    from . import gate
+    try:
+        race = json.loads(Path(gate.board_source(Path(race_path))).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not race.get("chances") or race.get("season") != season_of(today or _dt.date.today()):
+        return None
+    names = full_names((gate.full_board("cfb.json") or {}).get("teams"))
+    prices, why = title_prices(names, cache_only=not live_odds)
+    return futures_payload(race, prices, why)
