@@ -122,6 +122,38 @@ PLAYS = [
 ]
 
 
+#: What ESPN calls a play, and what the page says. Every one of these was in the games recorded on 29 December 2026.
+FEEDS_SHORTHAND = [
+    ("Alley Oop Layup", {"shot": True, "scoring": True, "points": 2, "points_attempted": 2}, "makes an alley-oop layup"),
+    ("Running Alley Oop Dunk", {"shot": True, "scoring": True, "points": 2, "points_attempted": 2}, "makes a running alley-oop dunk"),
+    ("Layup Running Reverse", {"shot": True, "scoring": True, "points": 2, "points_attempted": 2}, "makes a running reverse layup"),
+    ("Layup Driving Reverse", {"shot": True, "scoring": False, "points_attempted": 2}, "misses a driving reverse layup"),
+    ("Out of Bounds - Step Turnover", {}, "turns it over: stepped out of bounds"),
+    ("Out of Bounds - Bad Pass Turnover", {}, "turns it over: bad pass out of bounds"),
+    ("Out of Bounds - Lost Ball Turnover", {}, "turns it over: lost ball out of bounds"),
+    ("Bad Pass Turnover", {}, "turns it over: bad pass"),
+    ("Free Throw - Technical", {"shot": True, "scoring": True, "points": 1, "points_attempted": 1}, "makes a technical free throw"),
+    ("Free Throw - 1 of 2", {"shot": True, "scoring": True, "points": 1, "points_attempted": 1}, "makes free throw 1 of 2"),
+]
+
+
+def test_the_feeds_shorthand_is_said_in_words():
+    """"makes a alley-oop layup", "makes a layup running reverse", "turns it over: out of bounds - step" and
+    "coach's challenge (stands)" were on the game pages on 29 December 2026."""
+    plays = [dict({"kind": "hoops", "team": "CHA", "player": "Sion James", "event": e, "period": 2, "clock": "4:40"}, **more)
+             for e, more, _ in FEEDS_SHORTHAND]
+    plays += [{"kind": "hoops", "team": "", "player": "", "event": e, "period": 2, "clock": "4:40"}
+              for e in ("Coach's Challenge (Stands)", "Ref-Initiated Review (Overturned)", "No Foul")]
+    got = _node(f"const say = Q.cardSay({json.dumps(CARD)}, 'nba'); return {json.dumps(plays)}.map(say);")
+    if got is None:
+        print("      (skipped: no node)")
+        return
+    for (event, _, want), g in zip(FEEDS_SHORTHAND, got):
+        assert g == {"html": f"<b>Sion James</b> {want}"}, (event, g)
+    assert [g["html"].replace("&#39;", "'") for g in got[len(FEEDS_SHORTHAND):]] == [
+        "Coach's challenge, the call stands", "Ref-initiated review, the call is overturned", "No foul"], got[len(FEEDS_SHORTHAND):]
+
+
 def test_a_cards_plays_are_said_as_the_game_page_says_them():
     got = _node(f"const say = Q.cardSay({json.dumps(CARD)}, 'nba'); return {json.dumps(PLAYS)}.map(say);")
     if got is None:
