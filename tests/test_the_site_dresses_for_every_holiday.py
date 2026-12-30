@@ -212,6 +212,7 @@ for (const [key, , before, after] of Q.DAYS) {
 const say = (y, m, d) => { const x = new Date(y, m - 1, d, 20), k = Q.looksOn(x); return k.map((l) => Q.LOOKS[l.key].say(l.day, x).filter(Boolean).join(" · ")); };
 out.said = [say(2026, 12, 30), say(2027, 1, 1), say(2027, 2, 6), say(2027, 2, 12), say(2028, 2, 12), say(2027, 12, 18), say(2027, 12, 25), say(2031, 12, 16)];
 out.holy = [say(2027, 4, 22), say(2028, 5, 5)];
+out.easter = [say(2027, 3, 26), say(2027, 3, 27), say(2027, 3, 28)]; out.king = decodeURIComponent(Q.stringTile(Q.LOOKS.mlk).base);
 out.left = [Q.left(new Date(2026, 11, 31, 23, 59, 52)), Q.left(new Date(2026, 11, 31, 21, 0, 3)), Q.left(new Date(2026, 11, 31, 23, 17, 0))];
 const eve = Q.signHTML([{ key: "newyear", day: -1 }], new Date(2026, 11, 31, 23, 59, 52)); out.eve = eve;""")
     if got is None:
@@ -222,6 +223,9 @@ const eve = Q.signHTML([{ key: "newyear", day: -1 }], new Date(2026, 11, 31, 23,
                            ["Merry Christmas", "Happy Hanukkah · Tonight is night 2 of 8"], ["9 days to Christmas", "Happy Hanukkah · Tonight is night 8 of 8"]], got["said"]
     # A holy day leads a light one that falls on it.
     assert got["holy"] == [["Happy Passover", "Happy Earth Day"], ["Eid Mubarak · Happy Eid al-Adha", "Happy Cinco de Mayo"]], got["holy"]
+    # Good Friday is not a happy day, and no bead of Martin Luther King Jr. Day is brown.
+    assert got["easter"] == [["Easter is Sunday"], ["Happy Easter weekend"], ["Happy Easter"]], got["easter"]
+    assert "7A4A24" not in got["king"] and got["king"].count("<") > 20
     assert got["left"] == ["0:08", "2:59:57", "43:00"], got["left"]
     # The clock says a new second every second: it is not read out by a screen reader.
     assert 'class="hol-clock" aria-hidden="true">2027 in <b>0:08</b>' in got["eve"], got["eve"][-200:]
