@@ -42,7 +42,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .fetch import CACHE_DIR, DataUnavailable
+from .fetch import CACHE_DIR, DataUnavailable, keep_copy
 from ..secrets import load_local_secrets
 
 BASE = "https://api.collegefootballdata.com"
@@ -148,11 +148,12 @@ def _get(path: str, params: dict, cache_name: str,
                 return cached
         raise CFBDUnavailable(f"CFBD request failed: {exc}") from exc
 
-    path_c.write_text(body)
     try:
-        return json.loads(body)
+        got = json.loads(body)               # read before it is kept: a page that isn't JSON never replaces the copy
     except ValueError as exc:
         raise CFBDUnavailable("CFBD returned something that isn't JSON") from exc
+    keep_copy(path_c, body)
+    return got
 
 
 # --- parsers (pure) ---------------------------------------------------------

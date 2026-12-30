@@ -12,6 +12,7 @@ import csv
 import gzip
 import io
 import os
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -144,6 +145,8 @@ def copy_is_early(names, day: str, now: float | None = None, hours: float = CORR
 #: (engine/cryptolookup) writes one a coin and one a search, eight a minute at
 #: most: two days of those is all the last-copy answer needs.
 EPHEMERAL_CACHE = {"dex_pairs_": 3600, "rug_": 86400, "cg_search_": 2 * 86400, "cg_coin_": 2 * 86400}
+#: What a write cut off by a restart leaves beside the file it was for (`keep_copy`): cleared after a day.
+TMP_KEPT_S = 86400
 #: How often the cycle's prune may walk the directory.
 PRUNE_EVERY_S = 600
 _PRUNED_AT = [0.0]
@@ -165,7 +168,7 @@ def prune_ephemeral(cache_dir: Path | None = None, force: bool = False,
         with os.scandir(cache_dir or CACHE_DIR) as it:
             for e in it:
                 keep = next((age for pre, age in EPHEMERAL_CACHE.items()
-                             if e.name.startswith(pre)), None)
+                             if e.name.startswith(pre)), TMP_KEPT_S if e.name.endswith(".tmp") else None)
                 if keep is None or not e.is_file(follow_symlinks=False):
                     continue
                 try:
@@ -179,6 +182,28 @@ def prune_ephemeral(cache_dir: Path | None = None, force: bool = False,
     except OSError:
         pass
     return {"ran": True, "removed": removed, "freed": freed}
+
+
+def keep_copy(path: Path, text: str) -> bool:
+    """Write ``text`` beside ``path``, then swap it in; False when it could not be written.
+
+    The copy on the disk is what every reader falls back on, so it is replaced whole or not at all. A plain write over
+    it on a full disk (1 October 2026) left nflverse's games.csv cut short, and every reader trusted the stub for its
+    whole TTL: the NFL board skipped its build for ten hours on a game day. The JSON readers still wrote that way until
+    30 December: a full disk, or a restart in the middle of a write, cost them the last good copy, and the disk's error
+    was raised at a caller who had asked for a page the feed had just answered. The name beside carries the writer
+    (process and thread), since two builds and the server fetch the same files at once."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident():x}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return False
 
 
 def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
@@ -211,21 +236,7 @@ def fetch_text(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
             raw = gzip.decompress(raw)
         text = raw.decode("utf-8", errors="replace")
         STALE_SERVED.pop(cache_name, None)
-        # WRITTEN BESIDE, THEN SWAPPED IN. A plain write_text over the
-        # cache file on a full disk (2026-10-01) left nflverse's games.csv
-        # cut short, and every reader trusted the stub for its whole TTL:
-        # the NFL board skipped its build for ten hours on a game day. A
-        # failed write now leaves the last good copy whole; the fresh
-        # download is still returned to this caller.
-        tmp = path.with_name(path.name + ".tmp")
-        try:
-            tmp.write_text(text, encoding="utf-8")
-            os.replace(tmp, path)
-        except OSError:
-            try:
-                tmp.unlink()
-            except OSError:
-                pass
+        keep_copy(path, text)        # the fresh download is this caller's even when the disk would not take it
         return text
     except Exception as exc:  # network blocked / offline
         if path.exists():
@@ -382,7 +393,7 @@ def fetch_json(url: str, cache_name: str, ttl: int = DEFAULT_TTL,
             if old is not None:
                 return old
             raise DataUnavailable(f"{got_from} answered with something other than {url}'s feed. Nothing was cached.")
-    path.write_text(text, encoding="utf-8")
+    keep_copy(path, text)
     return data
 
 

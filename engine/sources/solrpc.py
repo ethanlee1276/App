@@ -41,7 +41,7 @@ import re
 import time
 import urllib.request
 
-from .fetch import CACHE_DIR, DataUnavailable
+from .fetch import CACHE_DIR, DataUnavailable, keep_copy
 
 RPC_URL = "https://api.mainnet-beta.solana.com"
 #: Concentration drifts in minutes, not seconds; the public RPC is shared.
@@ -116,7 +116,7 @@ def _rpc_batch(calls: list[tuple[str, list]], cache_name: str,
                 path.unlink(missing_ok=True)
         raise DataUnavailable(f"Solana RPC: {exc}",
                               status=getattr(exc, "code", None)) from exc
-    path.write_text(text, encoding="utf-8")
+    keep_copy(path, text)
     return data
 
 
