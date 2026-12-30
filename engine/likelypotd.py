@@ -87,6 +87,24 @@ def adopted() -> bool:
 SWITCH_ENV = "QB_LIKELY_POTD"
 
 
+#: NO PICK OF THE DAY OFF AN OLD PRICE. OFF: it changes which pick goes up, so it waits for the owner's word (True here,
+#: or QB_POTD_FRESH_PRICE=on on the box). The rule is written down since 14 October 2026 (docs/PICK_OF_THE_DAY.md, "the
+#: price is older than the freshness bar", potd.STALE_PRICE) and lived in the selector the Likely pick took over from on
+#: 16 December, which never asked. With the month's credits gone, a fixture NBA board put a Pick of the Day on the record
+#: off a price 40 hours old (30 December). On, such a row is passed over for the next one, and a day of nothing but old
+#: prices names no pick until fresh ones come in. An ordinary day is as before: hoops and hockey buy at 7am, noon and
+#: 6pm Eastern, football at 7, noon, 3 and 6, so no daytime price reaches six hours.
+FRESH_PRICE_ONLY = False
+FRESH_PRICE_ENV = "QB_POTD_FRESH_PRICE"
+
+
+def fresh_price_only() -> bool:
+    """Is the switch above on, here or in the environment?"""
+    import os
+    said = os.environ.get(FRESH_PRICE_ENV, "").strip().lower()
+    return said in ("on", "1", "true", "yes") or (FRESH_PRICE_ONLY and said not in ("off", "0", "false", "no"))
+
+
 def on(sport: str | None = None) -> bool:
     """Is the Likely Pick of the Day the Pick of the Day (for ``sport``, when given)? Never raises."""
     import os

@@ -753,6 +753,13 @@ game lines carry both, the Most Likely game rows already carried the age,
 and a row with no age is a price the build just fetched. The game lines
 also date a row by the game's own date where the slate game has one.
 
+**Since 16 December the Likely pick chooses, and it never asked** (found 30 December 2026). With the odds feed's month
+of credits gone, an NBA board on fixtures put a Pick of the Day on the record off a price 40 hours old. The same rule is
+built for it and is OFF until the owner says so: `likelypotd.FRESH_PRICE_ONLY`, or `QB_POTD_FRESH_PRICE=on` on the box.
+On, a row priced more than six hours ago is passed over for the next, and a day of nothing but old prices names no pick
+until fresh ones come in. On an ordinary day it changes nothing: hoops and hockey buy at 7am, noon and 6pm Eastern,
+football at 7, noon, 3 and 6.
+
 ### 3m. The fight card names one too
 
 Ethan, 2026-10-14, "do 1-11", to "A Pick of the Day for the UFC card?":

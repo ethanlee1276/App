@@ -332,9 +332,26 @@ def log_alts(sconn, result: dict, sport: str, now=None) -> int:
     return n
 
 
+def _old_price(r: dict, now) -> bool:
+    """Is the price a reader can take on this row past the freshness bar (likelypotd.FRESH_PRICE_ONLY)? A pick already
+    up is asked about today's price at its number (likely's ``now_priced_at``), not the one it went up at."""
+    from . import potd
+    from .sources import oddsapi
+    at = r.get("now_priced_at") if r.get("locked") else None
+    if at is None:
+        return not r.get("locked") and potd._price_is_stale(r)
+    try:
+        pulled = _dt.datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if pulled.tzinfo:
+        pulled = pulled.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+    return not oddsapi.price_is_current((now - pulled).total_seconds(), oddsapi._max_prop_price_age())
+
+
 def likely_pick(result: dict, sport: str, now=None) -> tuple:
     """``(row, "")`` — the Likely Pick of the Day on this build's one board — or ``(None, why there is none)``."""
-    from . import ledger, potd
+    from . import ledger, likelypotd, potd
     now = _clock(now)
     today = potd.slate_day(now)
     if potd.off_day(sport, today):
@@ -344,6 +361,7 @@ def likely_pick(result: dict, sport: str, now=None) -> tuple:
         return None, "the one board is empty"
     from . import stakes
     kick, final = ledger._kickoff_map(result), stakes.of_board(result) if sport == "nfl" else {}
+    fresh_only, old = likelypotd.fresh_price_only(), 0
     for r in rows:
         if final and stakes.no_over(final, r):                 # posted before his team was in: it stays up, and is not today's
             continue
@@ -360,7 +378,12 @@ def likely_pick(result: dict, sport: str, now=None) -> tuple:
             continue
         if potd._started(r, now) or ledger.in_play_reason(r, kick, now=now, strict=True):
             continue
+        if fresh_only and _old_price(r, now):
+            old += 1
+            continue
         return r, ""
+    if old:
+        return None, "our newest prices are more than six hours old, and the pick goes up when fresh ones come in"
     return None, f"nothing on the one board at {POTD_MIN_ODDS}..+{POTD_MAX_ODDS} at FanDuel or DraftKings"
 
 
