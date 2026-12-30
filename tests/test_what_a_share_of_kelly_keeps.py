@@ -2,7 +2,7 @@
 
 Why us said a quarter to a fifth of Kelly "gives up little growth" and that "the engines here stake fractional Kelly for
 exactly that reason". The Toolbox said a quarter to a tenth "keeps most of the growth". A quarter keeps about 44% of
-it, a fifth 36%, a tenth 19%. And the size of a pick has come off its price since 31 October (engine/staking.py: Kelly
+it, a fifth 36%, a tenth 19%. And the size of a pick has come off its price since 12 August (engine/staking.py: Kelly
 only says no); the UFC's picks alone are a share of Kelly (engine/ufc/grade.py).
 
     python3 tests/test_what_a_share_of_kelly_keeps.py

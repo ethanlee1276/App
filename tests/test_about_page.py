@@ -62,7 +62,8 @@ def test_the_freshness_chip_hides_on_a_page_with_no_data():
 def test_it_says_plainly_that_this_is_not_a_sportsbook():
     src = _about_source()
     assert "not a sportsbook" in src
-    assert "no money changes hands" in src
+    # "No money changes hands on this site" until 30 December 2026: a plan is sold here since November.
+    assert "no betting money changes hands" in src
     assert "take no bets" in src.lower()
 
 

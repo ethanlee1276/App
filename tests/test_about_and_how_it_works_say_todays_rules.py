@@ -32,6 +32,18 @@ def _page(name):
 ABOUT, HOW = _page("renderAbout"), _page("renderMethodology")
 
 
+def test_about_and_the_terms_say_the_same_of_the_plan():
+    """About said "no money changes hands on this site", "we ... process no payments" and "a private analytics tool"
+    beside a checkout; the Terms say what is sold, and who handles the card. Before the change this fails on About."""
+    terms = re.sub(r"\s+", " ", (ROOT / "web" / "terms.html").read_text(encoding="utf-8"))
+    assert "analytics tool</b>, sold as a software subscription." in terms and "Payments are processed by <b>Stripe" in terms
+    assert "This is an analytics tool, sold as a software subscription." in ABOUT
+    assert "What you can buy is a software subscription, and Stripe processes its payments." in ABOUT
+    for old in ("process no payments", "no money changes hands", "private analytics tool"):
+        assert old not in ABOUT, old
+    assert "We take no bets and hold no betting money." in ABOUT and "no betting money changes hands" in ABOUT
+
+
 def test_the_stake_is_said_as_it_is_set():
     assert round(staking.units_for_price(-110), 2) == 1.0 and staking.units_for_price(200) < staking.units_for_price(-110)
     for page in (ABOUT, HOW):

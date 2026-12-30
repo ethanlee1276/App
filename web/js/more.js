@@ -4997,7 +4997,7 @@ function renderAbout() {
       included.</strong></p>
 
       <p>It is an analytics tool, not a sportsbook and not a tipster. You
-      cannot place a bet here and no money changes hands on this site. The
+      cannot place a bet here and no betting money changes hands. The
       model estimates its own probability for each outcome and compares it to
       the live prices at ten books. When our number and the book’s number
       disagree by enough to survive our own margin for error, the Edge page
@@ -5218,8 +5218,9 @@ function renderAbout() {
             not with the NFL, MLB, NBA, WNBA, NHL, UFC, the NCAA or any team,
             school or league. Book names appear only to identify where a price
             was quoted. All trademarks belong to their owners.</li>
-          <li><strong>We take no bets, hold no money and process no
-            payments.</strong> No part of this site is a wagering service.</li>
+          <li><strong>We take no bets and hold no betting money.</strong> No
+            part of this site is a wagering service. What you can buy is a
+            software subscription, and Stripe processes its payments.</li>
           <li><strong>Prices change.</strong> Odds shown were correct when
             fetched and may be stale by the time you read them. The
             timestamp on each page tells you how old the data is — check it.
@@ -5228,7 +5229,8 @@ function renderAbout() {
             and models can be miscalibrated. Everything here is provided as-is,
             with no guarantee of accuracy or fitness for any purpose, and we
             accept no liability for losses arising from its use.</li>
-          <li><strong>Personal use.</strong> This is a private analytics tool.
+          <li><strong>Personal use.</strong> This is an analytics tool, sold
+            as a software subscription.
             It is not a licensed gambling operator or a paid tipping service,
             and nothing on it is an offer to provide one.</li>
         </ul>`,
