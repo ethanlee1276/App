@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from engine import oddsbudget, owneralerts as OA, ownerdesk as OD         # noqa: E402
-from engine.sources import fetch as F, oddsapi                           # noqa: E402
+from engine.sources import espninjuries, fetch as F, oddsapi             # noqa: E402
 
 URL = "https://api.the-odds-api.com/v4/sports/basketball_nba/odds?apiKey=SECRETKEY&markets=h2h"
 GAMES = [{"id": "1", "sport_key": "basketball_nba", "commence_time": "2026-12-31T00:00:00Z", "home_team": "A",
@@ -40,8 +40,8 @@ class _Box:
         d = Path(tempfile.mkdtemp())
         self.dir, self.t0 = d, time.time()
         self.was = (oddsapi.CACHE_DIR, F.CACHE_DIR, oddsbudget.STATE_PATH, urllib.request.urlopen, time.time,
-                    OD._league_playing)
-        oddsapi.CACHE_DIR = F.CACHE_DIR = d
+                    OD._league_playing, espninjuries.CACHE_DIR)
+        oddsapi.CACHE_DIR = F.CACHE_DIR = espninjuries.CACHE_DIR = d
         oddsbudget.STATE_PATH = d / "odds_budget.json"
         oddsbudget.save(oddsbudget.BudgetState(remaining=9000), oddsbudget.STATE_PATH)
         OD._league_playing = lambda league: True
@@ -51,7 +51,7 @@ class _Box:
 
     def __exit__(self, *a):
         (oddsapi.CACHE_DIR, F.CACHE_DIR, oddsbudget.STATE_PATH, urllib.request.urlopen, time.time,
-         OD._league_playing) = self.was
+         OD._league_playing, espninjuries.CACHE_DIR) = self.was
 
     def ask(self, hours: float):
         now = self.t0 + hours * 3600
@@ -110,6 +110,19 @@ def test_an_nfl_table_that_stopped_loading_is_told_while_the_league_plays():
         assert "schedule" not in got[0]["body"], got
         OD._league_playing = lambda league: False
         assert OD.feeds(box.t0)["tables"] == {}
+
+
+def test_an_injury_list_that_stopped_is_told_while_the_league_plays():
+    with _Box() as box:
+        for league, hours in (("nba", 9), ("nhl", 7), ("nfl", 5), ("mlb", 200)):
+            path = espninjuries._cache_file(league)
+            path.write_text("{}")
+            os.utime(path, (box.t0 - hours * 3600,) * 2)
+        OD._league_playing = lambda league: league != "mlb"
+        got = OA.problems({"feeds": OD.feeds(box.t0)}, now=box.t0)
+        assert [p["key"] for p in got] == ["feed-injuries"], got
+        assert got[0]["title"] == "The NBA injury list is 9 hours old", got
+        assert "NHL (7 hours)" in got[0]["body"] and "NFL" not in got[0]["body"] and "MLB" not in got[0]["body"], got
 
 
 def test_the_desk_asks_for_them():

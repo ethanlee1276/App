@@ -408,16 +408,22 @@ def feeds(now: float | None = None) -> dict:
     """THE FEEDS THAT STOPPED, for `owneralerts.problems` (30 December 2026, the audit of what happens when something
     breaks). A feed that fails or changes its page is answered with its last good copy, and nothing said so: the page
     shows a price's age, the heartbeat the injury boards' and the news', nobody the NFL's own tables'. ``tables``:
-    ``{what: hours since it last loaded}`` for the ones past TABLE_LATE_H while the league plays; ``odds``: ``{"hours",
+    ``{what: hours since it last loaded}`` for the ones past TABLE_LATE_H while the league plays; ``injuries``: the same by
+    league for ESPN's lists, at the heartbeat's own bar (livecheck.INJURY_MAX_H); ``odds``: ``{"hours",
     "why"}`` while the odds feed fails us (oddsapi.DOWN_FILE), None while it answers and when it is only the month's
     credits that are gone (the line above says that)."""
     import datetime as dt
     from . import oddsbudget as OB
     from .pipeline import nfl_season_of
-    from .sources import oddsapi
+    from .livecheck import INJURY_MAX_H
+    from .sources import espninjuries, oddsapi
     from .sources.fetch import copy_age
     t = time.time() if now is None else float(now)
-    out: dict = {"tables": {}, "odds": None}
+    out: dict = {"tables": {}, "odds": None, "injuries": {}}
+    for league in espninjuries.LEAGUES:
+        age = espninjuries.cache_age_s(league)
+        if age is not None and age > INJURY_MAX_H * 3600 and _league_playing(league):
+            out["injuries"][league] = round(age / 3600, 1)
     if _league_playing("nfl"):
         yr = nfl_season_of(dt.datetime.fromtimestamp(t).date().isoformat())
         for what, name in (("schedule", "games.csv"), ("player stats", f"player_stats_{yr}.csv"),

@@ -19,6 +19,8 @@ puts the same list at its top under "Needs you":
             hours (ownerdesk.feeds)
   feed-nfl  one of the NFL's own tables has not loaded for
             ownerdesk.TABLE_LATE_H hours: the board goes on from the last copy
+  feed-injuries  the injury list of a league that is playing is older than
+            livecheck.INJURY_MAX_H hours: a man ruled out since can be picked
   crashes   CRASHES_24H or more script errors on readers' screens in a day
   server    SERVER_ERRORS_24H or more errors inside the site in a day, from its
             own record (engine/bugscan.record_server)
@@ -184,6 +186,13 @@ def problems(h: dict, data_dir: Path | None = None, now: float | None = None) ->
                     "body": ("Late: " + ", ".join(f"{what} ({_hours(x * 3600)} hours)" for what, x in late)
                              + ". The feed is down, or its file changed and we cannot read it. The board goes on from the "
                                "last good copy, without the newest games. The NFL build's log says why.")})
+    if fd.get("injuries"):
+        late = sorted(fd["injuries"].items(), key=lambda kv: -kv[1])
+        name = lambda lg: LABELS.get(lg, str(lg).upper())
+        out.append({"key": "feed-injuries", "title": f"The {name(late[0][0])} injury list is {_hours(late[0][1] * 3600)} hours old",
+                    "body": ("A player ruled out since then can still be picked. Late: "
+                             + ", ".join(f"{name(lg)} ({_hours(x * 3600)} hours)" for lg, x in late)
+                             + ". ESPN has not answered, or its page changed and we cannot read it.")})
     # The backups (engine/ownerdesk.backups): the nightly copies of the two
     # databases that cannot be rebuilt, the offsite leg, the weekly zip.
     # A weekly zip went missing for four weeks in October with nothing to

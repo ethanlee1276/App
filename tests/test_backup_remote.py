@@ -115,7 +115,8 @@ class Stub:
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def run(self, *args, remote=None, with_rsync=True):
-        env = dict(os.environ, QB_BACKUP_DIR=self.backups)
+        # A lock of its own: on the box's one (/tmp/qellys-backup.lock) two of these tests at once met, and one was skipped.
+        env = dict(os.environ, QB_BACKUP_DIR=self.backups, QB_BACKUP_LOCK=os.path.join(self.tree, "backup.lock"))
         if remote is not None:
             env["QB_BACKUP_REMOTE"] = remote
         else:
