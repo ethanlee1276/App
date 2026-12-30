@@ -132,7 +132,8 @@ def _by_kind(row: dict, league: str) -> float:
                 2.5 if "dunk" in e else
                 2.0 if any(w in e for w in ("block", "steal", "technical", "flagrant")) else 1.0)
     else:
-        base = 6.0 if kind == "goal" or "goal" in e else 2.0 if "penalty" in e else 1.0
+        # A goal the feed says did not count (a shootout's: espnplays) is none of the game's.
+        base = 6.0 if (kind == "goal" or "goal" in e) and row.get("scoring") is not False else 2.0 if "penalty" in e else 1.0
     after = _score(row)
     close = after is not None and abs(after[1] - after[0]) <= _CLOSE.get(league, 3)
     return base * _late(row, league) * (1.2 if close else 1.0)
