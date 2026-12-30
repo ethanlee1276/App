@@ -127,6 +127,18 @@ def test_each_day_says_what_its_parlays_should_have_landed():
     assert "2026-11-28" not in days
 
 
+def test_the_longest_shot_that_landed_had_every_leg_played():
+    """On 29 November a parlay of three at 3 in 100 landed on two, its third man out: that was no 3 in 100 shot."""
+    conn = _journal()
+    _parlay(conn, "won", [("Bo", 0.5, 0.3), ("Al", 0.5, 0.3), ("Sat out", 0.5, 0.35)], day="2026-12-02", chance=0.031)
+    conn.execute("UPDATE parlays SET legs_won=2, legs_void=1 WHERE modeled_joint=0.031")
+    night = {d["date"]: d for d in L.report_calendar(conn)["all"]["days"]}["2026-12-02"]["night"]
+    assert (night["n"], night["w"], night["said"]) == (4, 2, 1.01), "it counts with the others, landed and said"
+    assert night["long"] == 0.08, night
+    conn.execute("UPDATE parlays SET legs_won=3, legs_void=0 WHERE modeled_joint=0.031")
+    assert {d["date"]: d for d in L.report_calendar(conn)["all"]["days"]}["2026-12-02"]["night"]["long"] == 0.031
+
+
 def test_a_failure_costs_the_sentence_and_not_the_calendar():
     conn, whole = _journal(), L.report_calendar(_journal())
     old, said = N.sums, io.StringIO()
