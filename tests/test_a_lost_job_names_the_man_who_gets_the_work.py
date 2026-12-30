@@ -152,7 +152,7 @@ def _said(board, taken):
         return src[start:src.index("\n}\n", start) + 3]
     call = "waiverBoardHTML(d.waivers) + streamerHTML(d.streamers)"
     assert call in page, "the room draws them so"
-    js = ("const escapeHtml = (s) => String(s), ffRow = () => '', waiverRowHTML = () => '', panelEmpty = () => '', ffPos = (p) => p, "
+    js = ("const escapeHtml = (s) => String(s), ffRow = () => '', waiverRowHTML = () => '', panelEmpty = (t) => t, ffPos = (p) => p, "
           "ffListed = () => '', nflName = (t) => t;"
           + fn("pluralWord", app) + fn("plural", app) + fn("waiverBoardHTML", page) + fn("streamerHTML", page)
           + "const d = " + json.dumps({"waivers": board, "streamers": {"RB": [{"player": "Sean Tucker"}], **taken}})
@@ -179,6 +179,20 @@ def test_the_page_says_the_rules_the_lists_were_made_by():
     before = _said({k: v for k, v in _board()[0].items() if k != "missed"}, {})
     assert "Good spots this week \u2014 a real share of the work, on a team expected to score " in before, before
     assert "stars" not in before and "has missed" not in before and "undefined" not in before, before
+
+
+def test_a_list_made_without_the_injury_report_does_not_say_nobody_is_out():
+    """With the injury file unread, and for a file saved before this list worked, the page said "No back, receiver or tight
+    end with a real share of the work is newly out" (30 December 2026: Bucky Irving and Kyle Monangai were)."""
+    import fantasy_build as FB
+    usage = [{"player": "Sean Tucker", "team": "TB", "position": "RB", "last": 0.79, "delta": 0.5, "weeks": 9, "metric": "carry share"}]
+    quiet = FB._waiver_board(usage, [{"player": "Some Guard", "team": "TB", "pos": "OG", "status": "Out"}], usage, {})
+    blind = FB._waiver_board(usage, [], usage, {})
+    assert "is newly out." in _said(quiet, {}) and "could not read" not in _said(quiet, {})
+    for board in (blind, {k: v for k, v in quiet.items() if k != "missed"}):
+        said = _said(board, {})
+        assert "We could not read who is out for this update" in said and "newly out" not in said, said
+    assert "unreadable" in blind["note"] and not blind["vacancies"] and blind["rising"]
 
 
 if __name__ == "__main__":

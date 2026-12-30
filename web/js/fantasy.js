@@ -779,7 +779,10 @@ function waiverBoardHTML(w) {
              `a player with a real share of his team\u2019s carries or targets is out${
                w.missed ? `, and has missed ${plural(w.missed, "game")} at most` : ""}. The next man in line, the one with the most work first`,
              w.vacancies,
-             "No back, receiver or tight end with a real share of the work is newly out.")
+             // `missed` comes with a list made from the injury report. Without it nobody was looked up, and "nobody is
+             // out" stood over a week with a starter out (30 December 2026).
+             w.missed ? "No back, receiver or tight end with a real share of the work is newly out."
+               : "We could not read who is out for this update, so nobody is named here.")
     + sec("Roles on the rise",
           "a bigger share of the team\u2019s carries or targets in the last game than in the four before. "
           + "A share of the work lasts from week to week better than yards do",

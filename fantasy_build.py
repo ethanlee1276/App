@@ -146,6 +146,7 @@ def _waiver_board(usage: list[dict], rows: list[dict], everyone: list[dict] | No
     if not rows:
         board["note"] += (" The injury board was unreadable this build, so "
                           "only the rising-role half is shown.")
+        board["missed"] = None                  # the first list has no rule to state: the page says it could not read who is out
     return board
 
 
