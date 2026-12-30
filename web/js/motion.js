@@ -402,6 +402,25 @@ function whNote(view, el) {
   return { key: _whAt, el, sel, nth: [...view.querySelectorAll(sel)].indexOf(el) };
 }
 const whAgain = (view, was) => (was.el.isConnected ? was.el : view.querySelectorAll(was.sel)[was.nth] || null);
+//: THE SEARCH. What it finds is drawn on the page below, without a word, and from the bar's own box it was some forty
+//: presses of Tab away. Once the typing stops the first thing found is said, and Enter goes to it.
+const WH_BOXES = "#nav-search-input, #player-search";
+let _whSaid = null, _whHunt = 0;
+function whSay(words) { if (_whSaid) _whSaid.textContent = words; }
+function whFound() {
+  const box = document.getElementById("player-search"), v = whView();
+  return (box && v && v.contains(box) && [...v.querySelectorAll("a[href], button")].find((b) =>
+    b.getClientRects().length && box.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) || null;
+}
+function whHunt(box, tries) {
+  clearTimeout(_whHunt);
+  if (!box.value.trim()) { whSay(""); return; }
+  _whHunt = setTimeout(() => {
+    const hit = whFound();
+    if (!hit && tries > 1) { whHunt(box, tries - 1); return; }        // the longer list is still on its way
+    whSay(hit ? `First found: ${(hit.getAttribute("aria-label") || hit.innerText).replace(/[›\s]+/g, " ").trim()}. Enter goes to it.` : "Nothing found.");
+  }, 1000);
+}
 function whStart() {
   if (typeof MutationObserver === "undefined" || !document.body) return;
   const views = [...document.querySelectorAll(".view")];
@@ -424,7 +443,16 @@ function whStart() {
   skip.className = "hp-skip";
   skip.textContent = "Skip to the page";
   skip.addEventListener("click", () => { const v = whView(); if (v) whPut([...whLeads(v), v]); });
+  _whSaid = document.createElement("p");
+  _whSaid.className = "hp-said";
+  _whSaid.setAttribute("role", "status");
   // In the bar, which goes inert with the rest of the page when a sheet opens.
-  (document.querySelector(".topbar") || document.body).prepend(skip);
+  (document.querySelector(".topbar") || document.body).prepend(skip, _whSaid);
+  document.addEventListener("input", (e) => { if (e.target.matches && e.target.matches(WH_BOXES)) whHunt(e.target, 3); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.matches || !e.target.matches(WH_BOXES) || !e.target.value.trim()) return;
+    const hit = whFound();
+    if (hit) { e.preventDefault(); hit.focus(); }
+  });
 }
 whStart();

@@ -6,6 +6,8 @@ called "Qellys Book · multi-sport betting model", and Home, Parlays, Live and F
 hearPage makes the titles headings, names the page in its tab, takes the keys to its title, back to the link that was left
 when the way back is taken, and to the same button again when a live refresh drew it anew; the first Tab skips the menu.
 Somebody typing keeps the keys. Nothing is drawn differently.
+The search drew what it found without a word, and from the bar's box it was some forty presses of Tab away: the first thing
+found is said once the typing stops, and Enter goes to it.
 
     python3 tests/test_a_page_says_where_you_are.py      (QB_BROWSER_TESTS=1 for the browser half)
 """
@@ -105,6 +107,15 @@ def test_in_a_browser_the_keys_go_with_the_page():
                 page.wait_for_timeout(500)
                 got["redrawn"] = page.evaluate(at)
                 got["redrawn"]["new"] = page.evaluate("() => document.activeElement !== window.zzWas")
+                # The search: what it finds is said, and Enter goes to it.
+                page.evaluate("() => { document.activeElement.blur(); }")
+                page.keyboard.press("/")
+                page.keyboard.type("rams", delay=30)
+                said = "() => { const e = document.querySelector('.topbar > .hp-said'); return [e.textContent, e.getAttribute('role'), e.offsetWidth]; }"
+                page.wait_for_function("() => document.querySelector('.topbar > .hp-said').textContent", timeout=8000)
+                got["search"] = {**page.evaluate(at), "said": page.evaluate(said)}
+                page.keyboard.press("Enter")
+                got["hit"] = page.evaluate(at)
                 # Somebody typing keeps the keys.
                 page.evaluate("""() => { const i = document.createElement('input'); i.id = 'typing';
                   document.querySelector('.shell').prepend(i); i.focus(); location.hash = '#potd'; }""")
@@ -124,6 +135,10 @@ def test_in_a_browser_the_keys_go_with_the_page():
     assert got["potd"]["title"].startswith("Pick of the Day") and got["potd"]["on"] == "page", got["potd"]
     assert got["back"]["id"] == "mine" and got["back"]["title"].startswith("Parlays"), ("back, and on nothing", got["back"])
     assert got["redrawn"]["words"] == "two" and got["redrawn"]["new"], ("a refresh threw the keys off the page", got["redrawn"])
+    assert got["search"]["id"] == "nav-search-input" and got["search"]["view"] == "view-players", got["search"]
+    words, role, wide = got["search"]["said"]
+    assert words.startswith("First found: ") and "Rams" in words and role == "status" and wide <= 1, ("the search is silent", got["search"])
+    assert got["hit"]["on"] == "page" and got["hit"]["id"] != "player-search", ("Enter in the search goes nowhere", got["hit"])
     assert got["typing"]["id"] == "typing" and got["typing"]["view"] == "view-potd", ("taken from somebody typing", got["typing"])
     assert not errors, errors
 
