@@ -6227,11 +6227,16 @@ async function renderBestBets() {
       metric: `+${(s.gap_pts || 0).toFixed(1)}pt`,
       why: `one book lagging the field — beat the close 64.8% of 30k quotes${staleRec} · paper-tracked at 0.1u` });
   }
+  /* EVERY LEAGUE'S LONG SHOTS stand here (first touchdowns, triple-doubles, home runs). Until 30 December every one was
+     tagged "HR" and quoted the home-run tier's first 214 bets, +11%: the tier's 521 to the end of September are 5.5
+     units down. So the row says what it is and how this league's own long shots have done. */
+  const ls = ((rec.longshots || {}).by_sport || {})[state.sport] || {};
+  const lsRec = ls.n ? `, ${ls.w} of ${ls.n} hit so far (${trueMinus(`${ls.net_u >= 0 ? "+" : ""}${Number(ls.net_u).toFixed(1)}u`)})` : "";
   for (const p of sig.hr.slice(0, 2)) {
-    signals.push({ tag: "HR",
+    signals.push({ tag: "LONG",
       label: `${p.player} — ${p.market_label} ${american(p.odds)} (${p.book})`,
       metric: pct(p.model_prob),
-      why: "strict HR tier (+11% ROI over its first 214) · tracked in the long-shot bucket, never a headline pick" });
+      why: `a long shot, kept in its own record${lsRec} · never a headline pick` });
   }
   const signalsBlock = signals.length ? `
     <details class="rec-disclose" style="margin-top:10px">
@@ -6389,7 +6394,7 @@ const CENSUS_GATE_NAMES = { no_real_price: "no real book price yet",
   calibration: "market’s calibration unreliable — closed until refit",
   tier_edge_bar: "edge under the tier’s minimum",
   price_net: "price doesn’t clear break-even",
-  quality_under_70: "quality grade under 70",
+  quality_under_70: "quality grade under 66",     // baseball's alone, whose bar this is
   awaiting_lineup: "cleared every gate — waiting on the lineup card (shown as On deck)",
   held_by_rules: "held by rules (IL, live game, juice)",
   // The football boards' funnel names its gates by KEY, straight off
@@ -10094,7 +10099,10 @@ function tierChip(r) {
 
 function qualityChip(r) {
   if (r.quality == null) return "";
-  return `<span class="chip" title="Unified bet quality 0–100: post-haircut edge 40% · usage stability 15% · market movement 15% · game-script fit 10% · matchup 10% · weather 10%. Below 70 is never a bet.">
+  const mlb = state.sport === "mlb";   // engine/mlb/quality.py weighs it its own way, and its bar is 66
+  return `<span class="chip" title="Bet quality 0–100: our edge after its haircut 40% · ${mlb
+    ? "the starter 15% · the lineup 15% · market movement 10% · park and weather 10% · matchup 10%"
+    : "usage stability 15% · market movement 15% · game-script fit 10% · matchup 10% · weather 10%"}. Below ${mlb ? 66 : 70} is never a bet.">
     Q ${r.quality}/100</span>`;
 }
 
@@ -16894,7 +16902,7 @@ function edgePropRow(r) {
       market: r.market_label || r.market || "Props",
       // The check means "on the Recommended page RIGHT NOW", so it must apply the
       // user's sliders — the build-time flag can disagree with them.
-      ev: r.ev_per_unit, grade: ehGrade(r), rec: passesFilters(r),
+      ev: r.ev_per_unit, grade: ehGrade(r), rec: passesFilters(r), tier: r.tier, clears: !!r.recommended,
       open: propAttrs(r),
       // Ethan, 2026-08-13: "we need to show headshots on this page." Every
       // other board leads with the player; this one was a wall of text,
@@ -16985,18 +16993,16 @@ function edgeRowHTML(r, i) {
 // THE PAGE ITSELF (js/overunder.js): drawn when opened (OFFSCREEN_PAGES' onVisit), never in the background.
 function renderProps(...a) { return roomCall(renderProps, "renderProps", "js/overunder.js", "css/overunder.css", a); }
 
-/* WHY NFL YARDAGE AND CATCHES ARE NEVER CHECKED HERE — the bar kept, and
-   said. The input audit (2026-09-24) found that our graded record shows
-   the model overstating these edges, so each is shrunk before it meets its
-   tier's bar (engine/quality.TIER_MIN_EDGE: 2.5% catches, 3% yardage), and
-   none has cleared it since. Lowering the bar would stake edges our own
-   record says are not real; Ethan was asked, and on 2026-09-25 the work
-   went ahead with the bar as it is — so the page says so rather than
-   leaving a reader to wonder where the yardage bets went. */
-const NFL_YARDAGE_NOTE = ` NFL yardage and catches props sit on this list but are not
-    checked: our graded record shows the model overstates their edges, so each is
-    shrunk before it meets the 2.5–3% bar, and so far none has cleared it. The same
-    props are ranked on Most Likely.`;
+/* WHY FEW NFL YARDAGE AND CATCHES PROPS ARE CHECKED HERE. The input audit (2026-09-24) found that our graded record
+   shows the model overstating these edges, so each is shrunk before it meets its tier's bar (engine/quality.TIER_MIN_EDGE:
+   2.5% catches, 3% yardage); the bar was kept on 2026-09-25. The note said "so far none has cleared it" from then to
+   30 December, while 295 catches bets were staked from week 4 to week 16: it counts the rows in front of it now. */
+function nflYardageNote(rows) {
+  const ty = rows.filter((r) => r.tier && r.tier < 3), n = ty.filter((r) => r.clears).length;
+  return ty.length ? ` NFL yardage and catches: our graded record shows the model overstates these edges, so each is
+    shrunk before it meets the 2.5–3% bar. ${n ? `${n} of the ${ty.length} here clear${n === 1 ? "s" : ""} it.`
+      : `None of the ${ty.length} here clears it.`} The same props are ranked on Most Likely.` : "";
+}
 
 function renderEdgeBoard() {
   const host = document.getElementById("edge-board");
@@ -17040,7 +17046,7 @@ function renderEdgeBoard() {
   note.innerHTML = `<b>${plays}</b> clear your current sliders · ${basis(rows.length)}. One side of every two-way
     market always prices positive — the two sides' edges sum to zero by
     construction — so the length of this list is not a signal. Checked = a tracked
-    bet; everything else is a watchlist.${state.sport === "nfl" ? NFL_YARDAGE_NOTE : ""}`;
+    bet; everything else is a watchlist.${state.sport === "nfl" ? nflYardageNote(rows) : ""}`;
   // The render's market grid (Ethan, 2026-08-11): one tile per market
   // actually priced tonight, its count real, tap to filter the board.
   const byMarket = {};

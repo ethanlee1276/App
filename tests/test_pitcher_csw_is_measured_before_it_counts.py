@@ -104,17 +104,19 @@ def test_the_pipeline_asks_only_when_shipped():
     assert "if _csw_on:" in src
 
 
-def test_the_nfl_edge_board_says_why_yardage_is_never_checked():
+def test_the_nfl_edge_board_says_what_bar_yardage_meets():
     """The other half of the same backlog (2026-09-25): the NFL yardage edge
     bar stays — lowering it would stake edges the record says are not real —
-    and the Edge board now says so, with the bars engine/quality ships."""
+    and the Edge board says so, with the bars engine/quality ships. Its "none
+    has cleared it" went on 30 December, when 295 catches bets had: the count
+    is tests/test_the_edge_page_says_what_is_true_now.py's."""
     from engine.quality import TIER_MIN_EDGE
     app = open(os.path.join(ROOT, "web", "js", "app.js"), encoding="utf-8").read()
-    i = app.index("const NFL_YARDAGE_NOTE = ")
-    note = app[i:app.index("`;", i)]
+    i = app.index("function nflYardageNote(")
+    note = app[i:app.index("\n}\n", i)]
     assert f"{TIER_MIN_EDGE[1] * 100:g}–{TIER_MIN_EDGE[2] * 100:g}% bar" in note, note
     assert "ranked on Most Likely" in note
-    assert '${state.sport === "nfl" ? NFL_YARDAGE_NOTE : ""}' in app
+    assert '${state.sport === "nfl" ? nflYardageNote(rows) : ""}' in app
 
 
 if __name__ == "__main__":
