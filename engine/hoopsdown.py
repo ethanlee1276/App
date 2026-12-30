@@ -26,7 +26,7 @@ import json
 import os
 import time
 
-from . import feedstate as _feedstate
+from . import feedstate as _feedstate, wholefile
 from .pricedplayers import _same
 
 ENV = "QB_HOOPS_DOWN"
@@ -132,10 +132,7 @@ def note(league: str, day: str, found: dict, now: float | None = None) -> int:
     for d in [d for d in days if d < floor]:
         del days[d]
     os.makedirs(os.path.dirname(path()) or ".", exist_ok=True)
-    tmp = path() + ".tmp"
-    with open(tmp, "w") as fh:
-        json.dump(data, fh, separators=(",", ":"))
-    os.replace(tmp, path())
+    wholefile.put(path(), json.dumps(data, separators=(",", ":")))
     return len(kept)
 
 

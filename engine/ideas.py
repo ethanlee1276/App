@@ -30,9 +30,10 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
-import os
 import time
 from pathlib import Path
+
+from . import wholefile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -120,9 +121,7 @@ def write(sport: str, data: dict, where=None) -> Path:
     """Atomically, so the server never reads half a file."""
     p = path_for(sport, where)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, separators=(",", ":"), default=str))
-    os.replace(tmp, p)
+    wholefile.put(p, json.dumps(data, separators=(",", ":"), default=str))
     return p
 
 

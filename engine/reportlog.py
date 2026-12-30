@@ -35,8 +35,9 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
-import os
 from pathlib import Path
+
+from . import wholefile
 
 #: The bars a number must move by before it is a change.
 LINE_STEP = 0.5
@@ -336,10 +337,7 @@ def read(path) -> dict:
 def _write(path, data: dict) -> None:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".tmp")
-    with open(tmp, "w") as fh:
-        json.dump(data, fh, separators=(",", ":"))
-    os.replace(tmp, p)
+    wholefile.put(p, json.dumps(data, separators=(",", ":")))
 
 
 def update(path, snapshots: dict, at: str, today: _dt.date | None = None) -> dict:

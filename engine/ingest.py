@@ -1359,12 +1359,9 @@ def remap_cfb_team_keys_paced(conn, id_to_abbr: dict | None = None,
         return None
     out = remap_cfb_team_keys(conn, mapping)
     try:
-        import os
-        tmp = f"{path}.tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            _json.dump({"at": now, "map": mark, "teams": out.get("teams", 0),
-                        "unmapped": len(out.get("unmapped") or [])}, fh)
-        os.replace(tmp, path)
+        from . import wholefile
+        wholefile.put(path, _json.dumps({"at": now, "map": mark, "teams": out.get("teams", 0),
+                                         "unmapped": len(out.get("unmapped") or [])}))
     except OSError:
         pass
     return out
