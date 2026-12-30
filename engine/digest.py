@@ -422,15 +422,15 @@ def morning(entitled: bool = True, web: Path = WEB,
         return None
     n = len(rows)
     leagues = sorted({r["league"] for r in rows})
-    subject = (f"Today's card: {n} pick{'' if n == 1 else 's'} "
+    subject = (f"Today's card: {n} Edge pick{'' if n == 1 else 's'} "
                f"({', '.join(leagues)})")
     if not entitled:
-        text = (f"{n} pick{'' if n == 1 else 's'} on the board today across "
+        text = (f"{n} Edge pick{'' if n == 1 else 's'} on the board today across "
                 f"{', '.join(leagues)}.\n\n"
                 "They are behind the subscription — the record that says "
                 "whether they are worth it is not:\n"
                 f"{SITE}/record\n")
-        body = (f"<p><b>{n} pick{'' if n == 1 else 's'}</b> on the board today "
+        body = (f"<p><b>{n} Edge pick{'' if n == 1 else 's'}</b> on the board today "
                 f"across {_esc(', '.join(leagues))}.</p>"
                 "<p>They are behind the subscription. The record that says "
                 "whether they are worth it is not — "
@@ -450,11 +450,11 @@ def morning(entitled: bool = True, web: Path = WEB,
             f'<td style="padding:6px 12px 6px 0">{_esc(pick)}</td>'
             f'<td style="padding:6px 0"><b>{_esc(_price(r["odds"]))}</b></td></tr>')
     more = n - len(shown)
-    text = (f"{n} pick{'' if n == 1 else 's'} on the board today.\n\n"
+    text = (f"{n} Edge pick{'' if n == 1 else 's'} on the board today.\n\n"
             + "\n".join(lines)
             + (f"\n\n  …and {more} more on the board.\n" if more else "\n")
             + f"\nThe full card, with the reasoning on every one:\n{SITE}\n")
-    body = (f"<p><b>{n} pick{'' if n == 1 else 's'}</b> on the board today.</p>"
+    body = (f"<p><b>{n} Edge pick{'' if n == 1 else 's'}</b> on the board today.</p>"
             f'<table style="border-collapse:collapse">{"".join(html_rows)}</table>'
             + (f'<p style="color:#8b8178">…and {more} more on the board.</p>'
                if more else "")

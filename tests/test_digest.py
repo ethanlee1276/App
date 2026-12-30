@@ -73,7 +73,7 @@ def test_an_unentitled_digest_carries_counts_and_not_picks():
     try:
         msg = D.morning(entitled=False, web=web, token="t")
         blob = (msg["subject"] + msg["text"] + msg["html"]).lower()
-        assert "2 pick" in blob, "it does not even say how many are behind it"
+        assert "2 edge pick" in blob, "it does not even say how many are behind it"
         for leak in ("juan soto", "aaron judge", "home runs", "+320", "over"):
             assert leak not in blob, f"the locked digest leaks {leak!r}"
     finally:

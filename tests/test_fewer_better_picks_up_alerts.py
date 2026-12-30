@@ -46,7 +46,7 @@ def _conn():
 def test_several_boards_are_one_line():
     m = PA.merge_posted([_posted("nba", "NBA", 6), _posted("nhl", "NHL", 4), _posted("nfl", "NFL", 8)])
     assert m["title"] == "Picks are up: NBA, NHL and NFL", m
-    assert m["body"].startswith("NBA 6 · NHL 4 · NFL 8 on the board"), m
+    assert m["body"].startswith("Edge picks: NBA 6 · NHL 4 · NFL 8. "), m
     assert m["url"] == "/?sport=nba#recommended" and m["kind"] == "posted"
     one = _posted("nba", "NBA", 6)
     assert PA.merge_posted([one]) is one and PA.merge_posted([]) == {}
