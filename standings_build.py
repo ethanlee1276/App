@@ -124,6 +124,18 @@ def _race(sport: str, out_dir: Path, day: str) -> dict | None:
     return race if 0 <= old <= 2 else None
 
 
+def _seeds_by(table: dict, race: dict | None) -> str:
+    """Whose order the places are in, for the words above them: the race page's ("race", the league's tiebreakers) or our
+    own ("table"); and "set" when the race file has no game left to play: from 11 January 2027 the NFL's places are who is
+    in, five days before the first playoff game, and the page still said "If the season ended today"."""
+    from engine import standings
+    if not table.get("projected_seeds"):
+        return ""
+    if not standings._race_places(table, race):
+        return "table"
+    return "set" if race.get("games_left") == 0 else "race"
+
+
 def _field(sport: str, season: int, out_dir: Path) -> dict | None:
     """The college playoff's teams and nights, off the race page's file beside this one, once its field is set (None
     before, and for every other league): what tells a playoff game from a bowl (engine/playoffs._rounds)."""
@@ -228,9 +240,7 @@ def build(sport: str, season: int | None = None,
     table["projected_seeds"] = (
         [] if bracket["started"] or not teams
         else standings.conference_seeds(table, race))
-    # Whose order it is, for the words above it: the race page's (the league's tiebreakers) or our own.
-    table["seeds_by"] = ("" if not table["projected_seeds"]
-                         else "race" if standings._race_places(table, race) else "table")
+    table["seeds_by"] = _seeds_by(table, race)
     table["team_count"] = teams
     table["note"] = "" if teams else _empty_note(sport, season, day)
     # Said as data, not only prose: the page labels the header off this

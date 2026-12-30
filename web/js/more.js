@@ -2029,9 +2029,12 @@ function bracketHTML(b) {
 function seedsHTML(seeds, by) {
   if (!seeds || !seeds.length) return "";
   const meta = (typeof teamsForSport === "function" ? teamsForSport(state.sport) : {}) || {};
-  return `<div class="section-title">If the season ended today
-      <span class="sub">— who would be in the playoffs on the records above, and in which place. A PROJECTION, not a
-      bracket: nothing here has been played. ${by === "race"
+  const set = by === "set";                           // the last game of the season is in: these are the places
+  return `<div class="section-title">${set ? "Who is in" : "If the season ended today"}
+      <span class="sub">— ${set
+        ? "the regular season is over, and these are the places it gave. The bracket stands here from the first playoff game."
+        : `who would be in the playoffs on the records above, and in which place. A PROJECTION, not a
+      bracket: nothing here has been played.`} ${by !== "table"
         ? "Ties are broken the way the league breaks them, as on the playoff race page."
         : "Ties go by our own order, not the league’s official tiebreakers."}</span></div>
     <div class="rec-buckets">${seeds.map((c) => `<div class="card std-seeds">
@@ -2044,7 +2047,8 @@ function seedsHTML(seeds, by) {
         <span class="std-n std-rec">${escapeHtml(t.record)}</span>
       </div>`).join("")}
     </div>`).join("")}</div>
-    ${by === "race" ? `<p class="ls-note"><a href="#race">See who can still get in, and how likely each team is</a></p>` : ""}`;
+    ${by === "table" ? "" : `<p class="ls-note"><a href="#race">${set ? "See how far each team is likely to go"
+      : "See who can still get in, and how likely each team is"}</a></p>`}`;
 }        // "player|team" → the entry, for the page being drawn
 let _nextUpAt = 0, _nextUpBoard = null;
 
