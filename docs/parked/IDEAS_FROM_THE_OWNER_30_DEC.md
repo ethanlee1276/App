@@ -107,3 +107,10 @@ So the main page is not redesigned: it is the model, and the other pages are bro
 suggested above. Idea 1 shrinks to which part of the main page comes first at what hour, in its look of today, and only
 if the owner wants it. Every idea here has one test before it is built: does it make the site easier to use? If it adds
 a button or a page and takes none away, it waits.
+
+Sorted by that test, and saved at the owner's word ("Ok save those"); still ideas only, each needs the owner's go:
+- First: one pick card everywhere; fewer doors (nothing deleted); the chance as dots; tap any number (the explanation
+  stays hidden until it is asked for).
+- Wait, because they add more to the site: the Sunday issue, game night mode, the Sim Games in 3D.
+- The start: one page, Parlays or Most Likely, drawn as a picture in the main page's style and shown to the owner
+  before anything on the site changes.
