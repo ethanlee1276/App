@@ -60,3 +60,40 @@ the owner's go before anything is built.
   has to say it is an illustration.
 - One sport first, tried on real phones before the rest. Basketball: a small court, ten players, months of season left.
   Football last, with 22 players moving.
+
+## Ideas only, asked for by the owner on 31 December: "cool ideas like that" and then "dive deeper"
+
+None is approved to build. Each needs the owner's go, and a look at what is already there first (docs/IDEAS.md and
+IDEAS_JUDGED.md hold earlier rounds). None changes a pick, a parlay or a price. No subscriptions or paid services, no
+do-it-yourself parlay builder, no constant movement on the screen.
+
+First round, "Yes add all of those":
+- Clean up the three most-used pages: one big thing a screen, more empty space, the same style everywhere.
+- Shot maps: where a player shoots from, hot and cold, beside their points pick (the NBA shot locations are stored).
+- Bet story: a full-screen story tapped through: the pick, why, the matchup, the price.
+- "Watch it hit": a short clip of a winning parlay's legs turning green, ready to post.
+- A posted parlay in the sims: the simulated games fly by, each leg green or red, ending on how often it hit
+  (docs/IDEAS.md scored "Watch the pick hit" low in December: weigh that).
+- Slide the line: drag a player's number and the chance follows the finger.
+- A live momentum wave (the live win chance is already there; the wave is the new part).
+- Game night mode: one full screen for a TV or a tablet.
+- Listen to the report, read out loud.
+- A game's page in its two teams' colours.
+
+Second round, the deeper ones:
+1. A front page that changes with the day: last night in the morning, tonight in the afternoon, live at night, the
+   recap late. One job a screen.
+2. One room a game: the report, the sim, the parlays, the live game, the chat and the result in one place that moves
+   from before to live to after.
+3. Fewer doors: the 54 pages grouped behind about five.
+4. Tap any number: where it came from, in one sentence and the three things that moved it most.
+5. The life of a pick: posted, moved, news, closed, played, settled, on one line.
+6. Why it lost: one honest sentence after each loss (minutes cut, a blowout, or just a miss).
+7. Nights like this: the past games most like tonight's, and what the player did in them.
+8. If they sit: before the news, what changes on tonight's picks if a doubtful star is out.
+9. Your five: five of tonight's posted picks for this member, by their teams, their style and their stake.
+10. See the chance: 100 dots with 62 lit, the same drawing everywhere.
+11. Tonight as one picture: each game a lane by start time, each pick a dot that fills in as it settles.
+12. One pick card everywhere, which grows open where it is.
+13. The Sunday issue: the NFL slate as a magazine, a cover and pages to swipe, with a free cover page to share.
+The order suggested: 3, 1 and 12 together as one redesign, shown as pictures first; then 2; then 4 and 6.
