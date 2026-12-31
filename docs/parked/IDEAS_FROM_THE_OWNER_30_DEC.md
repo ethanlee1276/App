@@ -43,3 +43,20 @@ parlay each day). The section of decisions only the owner can make is still open
 
 The order above stands (the 76 teams, the NBA front page, the bracket); this list fits around it. The document's file
 names and its notes on the members' pages are best guesses: check them against the live code first.
+
+## An idea only, not approved to build: the Sim Games in 3D
+
+The owner asked about it and said to add it to this list: "3d simulations for the game simulations, and if you could
+make that work and run smooth and fast on any device". It comes after March Madness and the NBA front page, and needs
+the owner's go before anything is built.
+
+- A new way to watch the one game each sim already shows (engine/simcourt, simdiamond, simrink, simfight and the rest);
+  no new simulation, and the picks do not change.
+- A court, field, rink or ring the reader can turn; simple figures in team colours with a number or a headshot; the
+  ball or puck, the score, the clock and camera angles. Not the look of a video game.
+- Loaded only when it is opened and drawn by the reader's own device, so the box does nothing more. The detail drops by
+  itself when a device struggles, and one that cannot draw it keeps the page there is now.
+- The sims say what happens, not where every player runs: the movement in between would be made up to fit, and the page
+  has to say it is an illustration.
+- One sport first, tried on real phones before the rest. Basketball: a small court, ten players, months of season left.
+  Football last, with 22 players moving.
