@@ -97,3 +97,13 @@ Second round, the deeper ones:
 12. One pick card everywhere, which grows open where it is.
 13. The Sunday issue: the NFL slate as a magazine, a cover and pages to swipe, with a free cover page to share.
 The order suggested: 3, 1 and 12 together as one redesign, shown as pictures first; then 2; then 4 and 6.
+
+### The owner's answer to the second round: keep the main page's look
+
+"remember we wanna keep the site user friendly and also I feel like our main page is already unique and doesn't look
+like other site so maybe that is our high point idk"
+
+So the main page is not redesigned: it is the model, and the other pages are brought up to it. This replaces the order
+suggested above. Idea 1 shrinks to which part of the main page comes first at what hour, in its look of today, and only
+if the owner wants it. Every idea here has one test before it is built: does it make the site easier to use? If it adds
+a button or a page and takes none away, it waits.
