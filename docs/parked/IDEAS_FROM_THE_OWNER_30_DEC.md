@@ -118,6 +118,6 @@ Sorted by that test, and saved at the owner's word ("Ok save those"); still idea
 ## Approved, for after the reset: later SGPX parlays in the other leagues
 
 The owner, 31 December: "make sure that is fix for ALL sports. NBA and NFL and CFB is the most important so fix those
-three then mark the rest down for when usage resets". The three are done (engine/sgpx.py REUSE_SPORTS). Left: hockey,
+three then mark the rest down for when usage resets". The three are done (engine/sgpx.py REUSE_SPORTS: the legs, and every game left on one to bet). Left: hockey,
 college basketball, the WNBA and baseball. Add each to REUSE_SPORTS, replay a real day of it (each can be on more
 parlays a day: hockey's scorers and a 40-game college Saturday first), and read how the three did by then.
