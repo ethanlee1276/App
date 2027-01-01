@@ -121,3 +121,42 @@ The owner, 31 December: "make sure that is fix for ALL sports. NBA and NFL and C
 three then mark the rest down for when usage resets". The three are done (engine/sgpx.py REUSE_SPORTS: the legs, and every game left on one to bet). Left: hockey,
 college basketball, the WNBA and baseball. Add each to REUSE_SPORTS, replay a real day of it (each can be on more
 parlays a day: hockey's scorers and a 40-game college Saturday first), and read how the three did by then.
+
+## Third round, asked for on 31 December: better picks, more people, a faster and better site
+
+The owner: "We just want to make the site better. We want better pics to go out ... brainstorm and put it on the list of
+shit to do once our usage resets." Ideas only. Check what exists first; whatever changes which picks post is built
+switched off, shown on the record, and asked. Nothing paid. Simpler, not busier; the main page keeps its look.
+
+Better picks
+1. A Monday report card: every league and kind of bet, what it won or lost, and what to raise, cut or leave, for the
+   owner's yes or no.
+2. New versions of a model run unseen beside the live one, and replace it only once they have beaten it on real games.
+3. Judge a kind of pick by whether the price moved our way before the game, not only by wins: it tells sooner.
+4. News speed: measure the minutes from an injury report to our picks changing, then cut them.
+5. Learn from misses: sort each loss into minutes, role, blowout or bad luck, and fix only what repeats.
+
+Never a gap
+6. A gap alarm: a game near its start with no picks, no parlays or no SGPX tells the owner before a reader sees it.
+7. A "something looks off" button that sends the page, the time and a picture.
+
+More people
+8. Free game preview pages made to be found in a search, each with one real pick and its result afterwards.
+9. Last night's card, win or lose, ready to post each morning in one tap (extends the Social kit).
+10. The first minute: a new visitor sees one real pick, why, and our true record before any sign-up.
+11. See where visitors leave, counted on our own server with no names kept, and fix the worst page first.
+12. Bring a friend: both get free days (the owner's call, it touches billing).
+
+Runs better
+13. Updates with no restart, so a fix can go up during games.
+14. A private copy of the site to look at a change on before it is live.
+15. Shorter test runs: about 30 to 45 minutes each now.
+16. Loading time measured on readers' real phones, with a limit no page may pass.
+17. A practice restore of the backups.
+
+Feels better
+18. The site opens where you left it: league, page, place on the page.
+19. Every screen works with one thumb; the main buttons are in its reach.
+20. Pages that never jump while they load.
+
+Suggested start: 6, 1, 8, 13, 2.
