@@ -195,6 +195,13 @@ MAX_SHARED = 1
 REUSE_SPORTS = ("nba", "nfl", "cfb")
 REUSE_ENV = "QB_SGPX_REUSE"
 LATER_USES = 4
+#: EVERY GAME LEFT IS ON ONE TO BET (31 December 2026). The owner: "fix it too where we always have parlays and sgpx parlays for
+#: all games ... we need to have bets out. And obv we don't wanna force bets". In REUSE_SPORTS a game that has posted its
+#: picks and is on no SGPX ticket still to be bet, with another game left beside it, gets a two-leg one: its likeliest
+#: leg that fits and another game's, its report's own picks first, else any leg of the parlays it posted. None is made
+#: of anything a game did not post, at a number the books have left, or of a player ruled out.
+COVER_ENV = "QB_SGPX_EVERY_GAME"
+COVER_KIND, COVER_MARK, COVER_LEGS = "props2", " game", 3
 #: The likeliest legs of each kind a slot's tickets are made from.
 MAX_POOL = 14
 #: The kinds, in the order a report says them: three-leg and two-leg player props, then touchdown scorers (step
@@ -279,6 +286,11 @@ def reuses(sport: str) -> bool:
     """May this league's later tickets take a leg that started ones used up (REUSE_SPORTS, QB_SGPX_REUSE)?"""
     return (str(sport or "").lower() in REUSE_SPORTS
             and str(os.environ.get(REUSE_ENV, "on")).strip().lower() not in ("off", "0", "false", "no"))
+
+
+def covers(sport: str) -> bool:
+    """Does every game left get a ticket still to be bet in this league (COVER_KIND, QB_SGPX_EVERY_GAME)?"""
+    return reuses(sport) and str(os.environ.get(COVER_ENV, "on")).strip().lower() not in ("off", "0", "false", "no")
 
 
 def _early_caveat(sport: str, early: list) -> str:
@@ -768,11 +780,11 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
         return any(leg.get("sgpx_early") for leg in legs) and any(
             at is not None and max(at, now) <= by for at in posts.values())
 
-    def pool_of(kind: str, early: bool, up: list, used: dict) -> list:
+    def pool_of(kind: str, early: bool, up: list, used: dict, posted_any: bool = False) -> list:
         """The legs a ticket may take, each game's own picks as it posted them, or as built where it has yet to:
         none its report did not pick or under the chance a report builds a leg to, none of a player since ruled out,
         none the books have taken down or moved off its number, and never the other side of a leg on a ticket ``up`` or
-        likelier here."""
+        likelier here. ``posted_any``: every leg of each game's posted parlays, uncut (`cover`)."""
         legs, least = [], LEG_FLOOR if POOLS[kind] == "props" else 0.0
         for x in ahead:
             at = posts[_label(x)]
@@ -781,7 +793,7 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
             mine_now = legs_in(x, kind)
             listed = bool(index) and at is None and any(_side_quotes(leg, index) for leg in mine_now)
             for leg in mine_now:
-                if (leg.get("filler") or float(leg["p"]) < least or used.get(_bet(leg), 0) >= MAX_USES
+                if (not posted_any and (leg.get("filler") or float(leg["p"]) < least) or used.get(_bet(leg), 0) >= MAX_USES
                         or _prop(leg)[0][0] in gone or (at is None and index and _moved_off(leg, index, listed))):
                     continue
                 if at is not None:
@@ -793,7 +805,46 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
             if (prop, not high) not in sides:
                 sides.add((prop, high))
                 kept.append(leg)
-        return _fair_share(kept, lambda leg: (window[leg["sgpx_game"]], bool(leg.get("sgpx_early"))))
+        return kept if posted_any else _fair_share(kept, lambda leg: (window[leg["sgpx_game"]], bool(leg.get("sgpx_early"))))
+
+    def cover(new: dict) -> list:
+        """A two-leg ticket for each game that has posted its picks and is on none still to be bet (COVER_ENV)."""
+        mine_ = list(day.get(COVER_KIND) or []) + list(new.get(COVER_KIND) or [])
+        up = [t for k in KINDS for t in list(day.get(k) or []) + list(new.get(k) or []) + [t for e in others for t in e.get(k) or []]
+              if not _is_begun(t, starts, now)]
+        # A window still to start has tickets of its own to post first.
+        own = {i for i, s in enumerate(mine) if i in under_way or any(e.get("key") == s["key"] for e in others)}
+        got: list = []
+        for x in sorted(ahead, key=lambda x: (start[_label(x)], _label(x))):
+            game = _label(x)
+            if posts[game] is not None or any(leg.get("sgpx_game") == game for t in up + got for leg in t.get("legs") or []):
+                continue
+            used = _uses_today(mine_ + got, [t for t in mine_ if not _is_begun(t, starts, now)] + got, sport)
+            legs = pool_of(COVER_KIND, True, up + got, used, posted_any=True)
+            best: dict = {}
+            for leg in sorted(legs, key=lambda leg: (bool(leg.get("filler")) or float(leg["p"]) < LEG_FLOOR, -float(leg["p"]))):
+                if len(best.setdefault(leg["sgpx_game"], [])) < COVER_LEGS:
+                    best[leg["sgpx_game"]].append(leg)
+            made = []
+            for c in ((a, b) for a in best.get(game) or [] for g, bs in best.items() if g != game for b in bs):
+                ws = {window[leg["sgpx_game"]] for leg in c}
+                if (len(ws) < DAY_MIN_WINDOWS and not ws <= own) or waits(c):
+                    continue
+                t = ticket(sport, list(c), by_game, memo)
+                if t:
+                    late = sorted({leg["sgpx_game"] for leg in t["legs"] if leg.get("sgpx_early")})
+                    if late:
+                        t["caveats"].insert(0, _early_caveat(sport, late))
+                    made.append((sum(1 for leg in c if leg.get("filler") or float(leg["p"]) < LEG_FLOOR), bool(late), t))
+            for weak, late in sorted({(w, e) for w, e, _ in made}):
+                pick = choose([t for w, e, t in made if (w, e) == (weak, late)], 1, rank=rank, beside=up + got, counted=used, key=_bet)
+                if pick:
+                    got += pick
+                    break
+        _price_books(got, books, sport)
+        for t in got:
+            t["later"], t["posted_at"] = after + COVER_MARK, now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        return got
 
     out: dict = {}
     full: dict = {}                                          # has each kind posted all a day may (LATER_DAY_MAX)?
@@ -803,7 +854,7 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
         beside = open_ + [t for e in others for t in e.get(kind) or [] if not _is_begun(t, starts, now)]
         got: list = []
         used = _uses_today(mine_, open_, sport)
-        need = PER_KIND - max(len(open_), sum(1 for t in mine_ if t.get("later") == after))
+        need = PER_KIND - max(sum(1 for t in open_ if not str(t.get("later") or "").endswith(COVER_MARK)), sum(1 for t in mine_ if t.get("later") == after))
         if rule_on("late_cap"):
             need = min(need, LATER_DAY_MAX - len(mine_))
         # The games that have posted their picks first, then beside one that has not; and each of those first with
@@ -833,6 +884,10 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
             out[kind] = got
         if mine_ or got:
             full[kind] = rule_on("late_cap") and len(mine_ + got) >= LATER_DAY_MAX
+    if covers(sport):
+        got = cover(out)
+        if got:
+            out[COVER_KIND] = list(out.get(COVER_KIND) or []) + got
     # What the page says until then: only of a wait with tickets at the end of it.
     if ready is not None and not (full and all(full.values())) and len({window[g] for g in window if start[g] - lead >= ready}) >= DAY_MIN_WINDOWS:
         return out, _next_note(_day_name(nxt["start"]), nxt, ready)

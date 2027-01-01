@@ -54,10 +54,11 @@ or merged by the others.
 
 ## Entries
 
-### 2027-01-01, 06:45 UTC · The main chat · new SGPX parlays keep coming for the later games
+### 2027-01-01, 06:45 UTC · The main chat · new SGPX parlays keep coming, and every game left is on one
 
 - NBA, NFL and CFB: as the day's games start, new SGPX parlays post from the ones left, and they are no longer short of legs. Parlays already started used to use up the later games' best picks.
-- A pick can be on two SGPX parlays of a kind still open to bet, and four of a kind in a day (it was two in a day). Nothing else about how a parlay is chosen changed, and none is made from picks a report did not choose.
+- A pick can be on two SGPX parlays of a kind still open to bet, and four of a kind in a day (it was two in a day). Nothing else about how those are chosen changed.
+- Every game left that has posted its picks is on at least one SGPX parlay still open to bet, while another game is left beside it: a two-leg one is made for a game with none, from its report's own picks first, else from the other legs of the parlays it posted. Off on its own: `QB_SGPX_EVERY_GAME off`.
 - One game left on its own still gets no SGPX: it takes two.
 - To turn it off without a push: `sudo ./deploy/setenv.sh QB_SGPX_REUSE off`, then `sudo systemctl restart qellys`.
 - For the owner to run: nothing.

@@ -236,6 +236,19 @@ def test_new_ones_go_beside_the_ones_still_open():
             assert max(uses) <= S.MAX_USES and len(mine) <= S.PER_KIND, (k, uses)
 
 
+def _sets_only(fn):
+    """The sets alone, without the ticket a game with none gets (test_every_game_left_is_on_one_to_bet)."""
+    def run():
+        os.environ[S.COVER_ENV] = "off"
+        try:
+            fn()
+        finally:
+            os.environ.pop(S.COVER_ENV)
+    run.__name__ = fn.__name__
+    return run
+
+
+@_sets_only
 def test_a_staggered_night_gets_one_set_a_window_started():
     d = Day("nba", TIPS)
     d.build("18:05")
@@ -307,18 +320,52 @@ def test_the_last_games_are_not_short_because_started_parlays_used_up_their_best
 
 
 def test_a_leg_its_report_did_not_pick_is_never_taken():
-    d = Day("nba", TIPS, filler={"B1@J1", "C1@K1"})
-    d.build("18:05")
-    d.build("19:05")
-    d.build("20:05")
-    legs = {leg["sgpx_game"] for t in d.tickets(later=True) for leg in t["legs"]}
-    assert legs and not legs & {"B1@J1", "C1@K1"}, legs
-    none = Day("nba", TIPS, filler={f"{a}@{h}" for a, h, _t in TIPS})
-    none.build("18:05")
-    assert none.tickets(), "the day's first tickets are chosen as they always were"
-    for clock in ("19:05", "20:05"):
-        none.build(clock)
-        assert not none.tickets(later=True), "nothing the reports picked: no ticket made up"
+    """But to keep a game on one (the next test)."""
+    os.environ[S.COVER_ENV] = "off"
+    try:
+        d = Day("nba", TIPS, filler={"B1@J1", "C1@K1"})
+        d.build("18:05")
+        d.build("19:05")
+        d.build("20:05")
+        legs = {leg["sgpx_game"] for t in d.tickets(later=True) for leg in t["legs"]}
+        assert legs and not legs & {"B1@J1", "C1@K1"}, legs
+        none = Day("nba", TIPS, filler={f"{a}@{h}" for a, h, _t in TIPS})
+        none.build("18:05")
+        assert none.tickets(), "the day's first tickets are chosen as they always were"
+        for clock in ("19:05", "20:05"):
+            none.build(clock)
+            assert not none.tickets(later=True), "nothing the reports picked: no ticket made up"
+    finally:
+        os.environ.pop(S.COVER_ENV)
+
+
+def test_every_game_left_is_on_one_to_bet():
+    """The owner, 31 December 2026: "we always have parlays and sgpx parlays for all games ... we need to have bets out". From
+    the day's first start, a game with its picks up and another left beside it is on a ticket still to be bet at every
+    build, though no report picked any leg of its own; and it is made of what its game posted, or it is not made."""
+    def bare(sport, slate, looks):
+        d = Day(sport, slate, filler={f"{a}@{h}" for a, h, _t in slate})
+        out = []
+        d.build("14:12" if sport == "nba" else "11:46")
+        for clock in looks:
+            d.build(clock)
+            now, lead = _at(clock), dt.timedelta(minutes=(75 if sport == "nfl" else 90) - S.BUILD_GAP_MIN)
+            left = {g for g, t in d.start.items() if t >= now + dt.timedelta(minutes=S.LATER_LEAD_MIN)}
+            on = {leg["sgpx_game"] for e in d.entries for k in S.KINDS for t in e.get(k) or [] if not t.get("begun") for leg in t["legs"]}
+            out += [(clock, g) for g in sorted(left - on) if len(left) > 1 and d.start[g] - now <= lead]
+        mine = [t for t in d.tickets(later=True) if t["later"].endswith(S.COVER_MARK)]
+        assert all(len(t["legs"]) == 2 and len({leg["sgpx_game"] for leg in t["legs"]}) == 2 for t in mine), mine
+        return out, mine
+    night = ("15:04", "15:35", "16:09", "16:50", "17:01", "17:20", "18:06", "18:50", "19:20", "19:44")
+    sunday = ("13:10", "15:14", "15:50", "16:06")
+    got, mine = bare("nba", NINE, night)
+    assert got == [] and mine, got
+    assert bare("nfl", SUNDAY, sunday)[0] == []
+    os.environ[S.COVER_ENV] = "off"
+    try:
+        assert len(bare("nba", NINE, night)[0]) >= 5, "without it games stand with none"
+    finally:
+        os.environ.pop(S.COVER_ENV)
 
 
 def test_a_leg_that_cannot_be_bet_now_is_never_taken():
@@ -363,7 +410,8 @@ def test_a_moved_line_is_the_same_bet():
     d.build("20:05")
     for k in ("props", "props2"):
         mine = [frozenset(leg["player"] for leg in t["legs"]) for t in d.day[k]]
-        assert len(mine) == 9 and len(set(mine)) == 9, ("posted twice at two numbers", k, mine)
+        sets = [t for t in d.day[k] if not str(t.get("later") or "").endswith(S.COVER_MARK)]
+        assert len(sets) == 9 and len(set(mine)) == len(mine), ("posted twice at two numbers", k, mine)
         assert max(sum(p in x for x in mine) for p in set().union(*mine)) <= S.LATER_USES, (k, mine)
 
 
@@ -465,7 +513,7 @@ def test_off_and_on_the_record():
     wrote = PL.log_sgpx(conn, {"slots": d.entries}, "nba", "2030-12-16", games)
     rows = conn.execute("SELECT source, fill, COUNT(*) FROM parlays WHERE source LIKE 'sgpx_day%' "
                         "GROUP BY source, fill ORDER BY source, fill").fetchall()
-    assert wrote and [tuple(r) for r in rows] == [("sgpx_day2_props", None, 3), ("sgpx_day2_props", "later", 3),
+    assert wrote and [tuple(r) for r in rows] == [("sgpx_day2_props", None, 3), ("sgpx_day2_props", "later", 4),      # a set, and the one game with none
                                                   ("sgpx_day_props", None, 3), ("sgpx_day_props", "later", 3)], (
         [tuple(r) for r in rows])
 
