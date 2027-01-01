@@ -54,6 +54,11 @@ or merged by the others.
 
 ## Entries
 
+### 2027-01-01, 16:00 UTC · The main chat · everything the owner has to run is one command
+
+- Nothing on the site changes. The owner asked for every waiting command as one: `tools/waiting.sh` runs the lot, and asks before it changes a setting or spends odds credits.
+- **For the owner to run:** `cd /srv/qellys && sudo bash tools/waiting.sh`, and later the same with `--show`, pasted back (docs/RUN_NEXT.md, step 0).
+
 ### 2027-01-01, 06:45 UTC · The main chat · new SGPX parlays keep coming, and every game left is on one
 
 - NBA, NFL and CFB: as the day's games start, new SGPX parlays post from the ones left, and they are no longer short of legs. Parlays already started used to use up the later games' best picks.

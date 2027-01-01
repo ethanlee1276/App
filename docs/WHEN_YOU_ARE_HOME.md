@@ -14,7 +14,26 @@ file is only what is outstanding right now, and lines get deleted from it
 as they are done. Pruned to that on 2026-10-02 (audit #13): every
 answered or finished block moved there, word for word.
 
-### Your list, 29 December 2026 (this is the current one)
+### Your list, 1 January 2027 (this is the current one)
+
+**On the box: one command.** It replaces steps 1, 2, 3 and 5 of the list below; docs/RUN_NEXT.md, step 0, says what is in it.
+
+```bash
+cd /srv/qellys && sudo bash tools/waiting.sh
+```
+
+Later, paste back what this prints:
+
+```bash
+cd /srv/qellys && sudo bash tools/waiting.sh --show
+```
+
+**By hand, in this order** (the numbers are the list's below): Cloudflare's proxy back on, after the command above (4); in
+Backblaze, "Keep only the last version of the file", if the desk says the offsite copy failed; alerts turned on, on your
+phone, and whether the hourly visitors alert arrives (9); a look over who gets the paid side free, and a new free-year code
+(7); a free service that says when the site is down (8). A bigger disk and a second processor (6) cost money: your call.
+
+### Your list, 29 December 2026 (older; what is still open is above)
 
 In order. Steps 1 and 4 change something and step 3 spends odds credits after asking; the rest only read. What was still open
 on the 24 December list is in here.

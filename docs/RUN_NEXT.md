@@ -10,7 +10,30 @@ The owner's desk shows this same list on your phone, under **Commands
 waiting for you**: each step folded under its heading, each command with a
 Copy button.
 
+## 0. Everything that waits, in one command (1 January 2027)
+
+This is the whole list: every read below that was never pasted back, the three settings, and the one look-up that spends odds
+credits. It asks two questions (type `y` or `n`), then works by itself for two hours or more, one thing at a time behind the
+site; you can close the window. Start it between 4 AM and 8 PM Eastern.
+
+```bash
+cd /srv/qellys && sudo bash tools/waiting.sh
+```
+
+Later, this prints what it found. Paste all of it into the chat once its last line says ALL DONE:
+
+```bash
+cd /srv/qellys && sudo bash tools/waiting.sh --show
+```
+
+It changes three things, only on your `y`: the web server's new settings (01k; checked first, the old ones kept beside them),
+Stripe telling us about chargebacks (01f), and the NBA's starting fives looked up before the tip (01n). The site restarts once.
+On your second `y` it spends about 1,750 of the month's 100,000 odds credits (01o). Everything else only reads: 01a to 01g,
+01i to 01n, 00u to 00z. Not in it: 01h (done), and anything marked done or no longer needed.
+
 ## Pick up here (7 December 2026)
+
+1 January (newest): EVERYTHING WAITING IS NOW ONE COMMAND, in the section above. What only you can do by hand is at the top of docs/WHEN_YOU_ARE_HOME.md.
 
 30 December (09:30Z, newest): NOTHING NEW TO RUN. For whoever picks the work up: what is left (Ask's second half, the year card, two half-finished mends) is the last part of that day's 11:00 and 09:30 entries in docs/CHATS.md.
 
