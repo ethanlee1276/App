@@ -84,6 +84,7 @@ The rules above come first; these add to them. The repo is **public**.
 - Live reads are paced GETs of public paths only, User-Agent `qellys-check/1.0`.
 
 **Where things stand**
+- `docs/START_HERE.md`: **everything that is left, in order.** Pick the work up there; the files below are its detail.
 - `docs/RUN_NEXT.md`: pick up here, and the commands waiting for the owner.
 - `docs/AUDIT_2026-12_CHANGES.md`: the changes log of the December audit.
 - `docs/AUDIT_2026-12_PLAN.md`, `docs/NEXT.md`, `docs/IDEAS.md`, `docs/DESIGN_QUEUE.md`: the backlog.

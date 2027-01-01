@@ -1,0 +1,16 @@
+# LOG of the Fantasy checker (key: a_fant_chk)
+- 30 Dec 02:12Z started, branch local/a-fantasy at fe6a1367, base 295b53d6.
+- 02:18Z B and A confirmed and mended: 064473f2 (Start A or B), d65bc4d1 (to-do words), 80c9fa41 (comments named fantasyqb: guard test failed on my two, mended).
+- 02:23Z 435 neighbouring test files run: all exit 0 (runs/wide/_codes.txt). Rerun the ones naming what I changed at the end.
+- 02:25Z raw retake: 13 waiver rows and 15 good spots match the game logs; 4 rows are 1 to 2 points high where a fullback had the ball (live file the same, older than the branch). 32 clubs: right quarterback, one kicker each, all as the depth chart. FAULT: "his 2 starts" of Klubnik were none by the snap counts: 5f980f4d.
+- 02:28Z old, half, odd-named, empty, no-connection files: no error, no undefined, names escaped. "nobody is newly out" over an unread injury list: 4c17de36. Strip between rounds: next commit.
+- 02:29Z my own slip: tests/test_every_club... failed at 5f980f4d (one line asked for the old words): 3bb03ff5. Ask no longer told a backup or a rested man is hurt: bff82c1d. "Who is out is missing from this update": f679b1fe.
+- 02:38Z final run of 492 neighbouring files: all exit 0 (runs/final). After the last commit the 64 naming the page's file or Ask's card again: all 0 (runs/last). Browser half of 16 page tests: all 0 (runs/brow), five of them had skipped for want of node's playwright, run again with it (runs/brow5).
+- Cost: one added quarterback 1 to 4 ms by the index; roster file read once when a face is needed. The jump on a computer (0.46) is the same before the branch.
+- Left: 320 px usage names, week 18 free chance, the backup graded as "if he plays".
+- 02:45Z usage table names on a 320 px phone: CSS and tests/test_usage_names_fit_a_small_phone.py (static and drawn, both fail on the old sheet).
+- 02:47Z browser: test_proseflow fails before the branch too (more.js, the Live page's "Nothing out of line right now", a flex row that splits a paragraph; it only runs where Node can find playwright). test_rendercheck failed once under load and passed three times since.
+- Week 18's rest chance: on the free page by the Fantasy room's own rule (a player's chance to play is free, and the backup's is the whole chance). Left for the main chat.
+- 02:50Z 22e6ea91 usage names on a small phone. Last run at that commit: 18 files, 183 tests, all exit 0; the 480 files that read the style sheets all exit 0.
+- My own commits, old code against new: every one fails on the code before it except 3bb03ff5 (a test's words only) and 80c9fa41 (comments only). 5f980f4d fails its own file until 3bb03ff5: they go together.
+- 02:53Z finished. My server and runners are stopped.

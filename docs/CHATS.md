@@ -54,6 +54,12 @@ or merged by the others.
 
 ## Entries
 
+### 2027-01-01, 17:00 UTC · The main chat · everything that is left is in one place: docs/START_HERE.md
+
+- Nothing on the site changes. Every list, idea, unfinished piece of work and date is in docs/START_HERE.md, in the order to do it; the notes behind it are in docs/parked/.
+- The two branches that lived on one machine only are on GitHub: `claude/live-night-30-december` and `claude/nfl-late-season`.
+- **For the owner to run:** nothing new.
+
 ### 2027-01-01, 16:00 UTC · The main chat · everything the owner has to run is one command
 
 - Nothing on the site changes. The owner asked for every waiting command as one: `tools/waiting.sh` runs the lot, and asks before it changes a setting or spends odds credits.

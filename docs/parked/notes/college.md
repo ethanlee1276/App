@@ -1,0 +1,11 @@
+# college builder log (29 Dec 2026)
+- commit helper: commit.sh (message on stdin); seltests.sh PATTERN runs tests that mention it. ctl/ = old copies for controls.
+- FOUND: cfb_build asked every season read for day.year; from 1 January that is 2027 (no games). Fixed with season_of.
+- ESPN's college FOOTBALL injury list is empty too on 29 Dec (live injuries.json: cfb 0 rows). So nobody says who sits in a bowl but the books.
+- b1/b3.py: 2026 bowls to 26 Dec. Healthy season leader (played 3 of last 4), team has >=3 men with a price: no price -> 28 of 31 did not play; a price -> 12 of 151 did not. Playoff 2/2 and 2/51.
+- six seasons, share who did not play: ordinary bowl QB 22.9 RB1 22.6 RB2 19.8 REC1 26.8 REC2 24.2 REC3 19.3 (n 326-381 each); playoff 2.6 5.5 6.1 6.8 7.2 14.9 (n 66-77).
+- 6c67a12b January fix. sel2 (168 files) after bowls: one fail, a source window in sec_injuries; block moved to _bowl_blocks.
+- Item 6: 4590 closes 2021-25: 26.1/26.1; own steps beat NFL's both ways in 18 of 36 halves; 6909 graded props logloss .6458 v .6485 v price .6512.
+- Item 4 second look (two number sets, 2 versions looked at): all posted 820: 0 votes 416 -57.6u, 1-2 votes 404 +32.2u, but mostly over/under side (shuffled within day/market/side as good 17%). Legs our tickets rode: 0 votes 72 -0.9u, 1-2 171 +9.3u. since 16 Dec flat. As a chance: weight .50 (.22), ours .04 (.59).
+- Item 2: team TDs ~ points^1.083 (.017) on 9177 team-games (NFL 1.34) -> no bend. Replay of college TD chain 55,922 player-games 2021-25: said = real at every level of own TDs; own TDs add .03-.07 (nothing). Posted TD bets said 38.1 hit 32.1 need 34.6 = picked where we disagree with the price. price+own TDs rule: yes 973 +153u (early 713 +68.7, late 260 +84.6), 13 of 15 weeks, placebo 0/1000.
+- Item 4 conference play: first-year men no late gain (Jan pts .980 of form v returning 1.005); 25+ min men on <8-man rotations 1.017 of their minutes v .975 on 10+; none of it sorts our settled picks. Overs in conference games after 8 Dec 54 +4.6u v others 145 -23.7u: too few.
