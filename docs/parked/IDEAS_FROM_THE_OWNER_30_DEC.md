@@ -192,3 +192,38 @@ Keeping it simple
 12. Every feature earns its place. Count what gets used; each season fold away what does not (the owner decides).
 
 Suggested start: 9, then 1, then 2, then 5.
+
+The owner on the fourth round: "I like those as well. Add those to the ideas."
+
+## Fifth round (31 December): keeping people, and a big moment for every sport. Ideas only; check what exists first
+
+The owner: "user retention, keeping users on the site, maybe scanning users' data to figure out like best time to send
+notifications ... a March Madness feature ... and for playoffs for each sport".
+
+Keeping people
+1. Alerts at your time: learn from when a person opens the site and which alerts they tap; start from game times.
+2. Only your teams, players and leagues, learned from what you open, and changeable by you.
+3. An alert budget: a few a day at most, ranked; one never tapped goes quiet by itself.
+4. Alerts worth opening: a leg's player ruled out, a better price on a saved pick, your parlay down to its last leg.
+5. "While you were away": how your saved picks did, what changed, what is next, in one screen.
+6. The first week: day 1 a pick and why, day 2 how it did, day 3 follow a team, day 7 your week.
+7. Your own week every Monday: saved picks, best call, worst call.
+8. Who is drifting: a regular who stops gets one useful message, not a stream. Count who returns after 1, 7, 30 days.
+9. Between seasons: when a person's sport ends, show when it returns and the one they would like next.
+Rules for all of it: off switch and "why am I getting this" on every alert, quiet hours, what we learned shown and
+erasable, kept on our own server and never sold, no alert that urges a bet after a loss, no streak for betting.
+
+A big moment for every sport (one event page built once, dressed for each)
+10. March Madness: fill a bracket beside ours, live as games end; upset finder; each team's path; "who is still alive";
+    a daily card of the day's games; conference tournaments the week before. Ready by Selection Sunday, 14 March.
+11. NFL playoffs and the Super Bowl: a page a round; a Super Bowl hub with every prop by player and a party sheet of
+    yes/no questions to play with friends, free.
+12. College football playoff: the same page for the title game.
+13. NBA and NHL playoffs: a page a series: chances after every game, what changed since the last one, who guards whom,
+    the tired team, the goalie's run.
+14. MLB October: starters lined up through the series, bullpens' rest, the chance after each game.
+15. WNBA playoffs, and UFC big cards: a fight-week page. March Madness has a women's bracket too, if our data allows.
+16. Trade deadlines and drafts: what a move changes for both teams' players, within minutes.
+17. A year calendar of all of these, each with a date to be ready by, so none is rushed.
+
+Suggested start: 17, then 11 (soonest), 10, then 1 with 3 and its rules.
