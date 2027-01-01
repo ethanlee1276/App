@@ -54,6 +54,14 @@ or merged by the others.
 
 ## Entries
 
+### 2027-01-01, 06:45 UTC · The main chat · new SGPX parlays keep coming for the later games
+
+- NBA, NFL and CFB: as the day's games start, new SGPX parlays post from the ones left, and they are no longer short of legs. Parlays already started used to use up the later games' best picks.
+- A pick can be on two SGPX parlays of a kind still open to bet, and four of a kind in a day (it was two in a day). Nothing else about how a parlay is chosen changed, and none is made from picks a report did not choose.
+- One game left on its own still gets no SGPX: it takes two.
+- To turn it off without a push: `sudo ./deploy/setenv.sh QB_SGPX_REUSE off`, then `sudo systemctl restart qellys`.
+- For the owner to run: nothing.
+
 ### 2026-12-30, 15:45 UTC · The main chat · the arena behind a page's title is sharp, and of the sport you are on
 
 - The picture behind the title of the Record, Live and the picks pages is drawn at the size of a phone's screen; it was a small one stretched.

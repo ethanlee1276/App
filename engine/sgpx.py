@@ -107,7 +107,7 @@ started nothing took their place, however many games were left. Now, once a wind
 tickets are topped back up to PER_KIND a kind still to be bet (`later_tickets`), numbered on from the day's others:
 
   * THE SAME PICKS, CHOSEN THE SAME WAY. The legs of the games' own posted parlays, the likeliest MAX_POOL with places
-    kept for each window's, through `ticket` and `choose` with the same caps. A leg rides at most MAX_USES of the day's
+    kept for each window's, through `ticket` and `choose` with the same caps (REUSE_SPORTS' own below). A leg rides at most MAX_USES of the day's
     tickets of a kind all day, the ones under way counted too, whatever number it has moved to: counted over the open
     ones alone, one leg was on 7 of a kind on a replayed Christmas. Stricter on what may be a leg: none its report did
     not pick, there only to fill its game out (gameparlays "filler"; such legs hit 62% where the reports' picks hit 75%,
@@ -186,6 +186,15 @@ MAX_PER_GAME = 2
 MIN_GAMES = 2
 MAX_USES = 2
 MAX_SHARED = 1
+#: A LATER TICKET MAY TAKE A LEG THE STARTED ONES USED UP (31 December 2026). The owner, at 7:32 PM on an NBA night of 8 and
+#: 9 PM games still to play: "there is no new parlays being created for the later games in the day so fix that". The
+#: day's first tickets, and each set after, took the later games' best legs, MAX_USES each, and a ticket nobody can bet
+#: any more went on counting: that night played through with three picks a game posted one new three-leg ticket at 6:32
+#: PM where three fit, and with one or two picks a game none. In these leagues a leg is on at most MAX_USES of the
+#: tickets still open, and LATER_USES of a kind all day (uncounted, one was on 7 on a replayed Christmas).
+REUSE_SPORTS = ("nba", "nfl", "cfb")
+REUSE_ENV = "QB_SGPX_REUSE"
+LATER_USES = 4
 #: The likeliest legs of each kind a slot's tickets are made from.
 MAX_POOL = 14
 #: The kinds, in the order a report says them: three-leg and two-leg player props, then touchdown scorers (step
@@ -264,6 +273,12 @@ def early_windows(sport: str) -> bool:
 def later_on() -> bool:
     """Do new day tickets post from the later games once the day's first have started (QB_SGPX_LATER)?"""
     return str(os.environ.get(LATER_ENV, "on")).strip().lower() not in ("off", "0", "false", "no")
+
+
+def reuses(sport: str) -> bool:
+    """May this league's later tickets take a leg that started ones used up (REUSE_SPORTS, QB_SGPX_REUSE)?"""
+    return (str(sport or "").lower() in REUSE_SPORTS
+            and str(os.environ.get(REUSE_ENV, "on")).strip().lower() not in ("off", "0", "false", "no"))
 
 
 def _early_caveat(sport: str, early: list) -> str:
@@ -462,14 +477,24 @@ def _uses(tickets, key=None) -> dict:
     return out
 
 
-def choose(tickets: list[dict], n: int = PER_KIND, rank=None, beside=(), counted=(), key=None) -> list[dict]:
+def _uses_today(mine: list, open_: list, sport: str) -> dict:
+    """What a later ticket counts a leg's uses as, MAX_USES the most: those on the day's tickets of its kind; in
+    REUSE_SPORTS those on the ones still open, and it is used up once LATER_USES of the day's have had it."""
+    day = _uses(mine, _bet)
+    if not reuses(sport):
+        return day
+    now = _uses(open_, _bet)
+    return {i: max(now.get(i, 0), n - (LATER_USES - MAX_USES)) for i, n in day.items()}
+
+
+def choose(tickets: list[dict], n: int = PER_KIND, rank=None, beside=(), counted=None, key=None) -> list[dict]:
     """The likeliest ``n``, each leg on at most MAX_USES of them and no two sharing more than MAX_SHARED legs;
     ``rank`` (gameparlays.book_ranker) puts the tickets one book prices whole first. Chosen beside tickets already up
-    (`later_tickets`), the new ones share no more than that with any of ``beside`` either, and a leg's uses count the
-    ones in ``counted``; ``key`` says which legs are one (gameparlays._leg_id, else `_bet`)."""
+    (`later_tickets`), the new ones share no more than that with any of ``beside`` either, and a leg's uses start
+    from ``counted`` ({leg: its uses}); ``key`` says which legs are one (gameparlays._leg_id, else `_bet`)."""
     from .gameparlays import _leg_id
     key, br = key or _leg_id, rank or (lambda t: 0)
-    chosen, ids, uses = [], [{key(leg) for leg in t.get("legs") or []} for t in beside], _uses(counted, key)
+    chosen, ids, uses = [], [{key(leg) for leg in t.get("legs") or []} for t in beside], dict(counted or {})
     for t in sorted(tickets, key=lambda t: (br(t), -float(t["joint"]), -(t.get("ev_at_naive") or -9.0),
                                             [str(_leg_id(leg)) for leg in t["legs"]])):
         mine = {key(leg) for leg in t["legs"]}
@@ -777,6 +802,7 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
         open_ = [t for t in mine_ if not _is_begun(t, starts, now)]
         beside = open_ + [t for e in others for t in e.get(kind) or [] if not _is_begun(t, starts, now)]
         got: list = []
+        used = _uses_today(mine_, open_, sport)
         need = PER_KIND - max(len(open_), sum(1 for t in mine_ if t.get("later") == after))
         if rule_on("late_cap"):
             need = min(need, LATER_DAY_MAX - len(mine_))
@@ -785,7 +811,7 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
         for near, early in ((False, False), (False, True), (True, False), (True, True)):
             if len(got) >= need:
                 break
-            pool = pool_of(kind, early, beside + got, _uses(mine_ + got, _bet))
+            pool = pool_of(kind, early, beside + got, used)
             made = []
             for c in itertools.combinations(pool, SIZES[kind]):
                 n_early = sum(1 for leg in c if leg.get("sgpx_early"))
@@ -798,7 +824,8 @@ def later_tickets(sport: str, mine: list, day: dict, others: list, result: dict,
                     if games:
                         t["caveats"].insert(0, _early_caveat(sport, games))
                     made.append(t)
-            got += choose(made, need - len(got), rank=rank, beside=beside + got, counted=mine_ + got, key=_bet)
+            got += choose(made, need - len(got), rank=rank, beside=beside + got, counted=used, key=_bet)
+            used = _uses_today(mine_ + got, open_ + got, sport)
         if got:
             _price_books(got, books, sport)
             for t in got:

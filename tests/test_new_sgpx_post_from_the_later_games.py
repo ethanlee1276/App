@@ -249,7 +249,9 @@ def test_a_staggered_night_gets_one_set_a_window_started():
             for t in d.day[k]:                               # all day, the ones under way counted too
                 for i in _who(t):
                     uses[i] = uses.get(i, 0) + 1
-            assert max(uses.values(), default=0) <= S.MAX_USES, (clock, k, uses)
+            assert max(uses.values(), default=0) <= S.LATER_USES, (clock, k, uses)
+            still = [i for t in d.open(k) for i in _who(t)]  # and no more than two of those still to be bet
+            assert max((still.count(i) for i in still), default=0) <= S.MAX_USES, (clock, k, still)
         for t in d.tickets(later=True):
             seen.setdefault(str(_who(t)), clock)
             if seen[str(_who(t))] == clock:
@@ -261,6 +263,47 @@ def test_a_staggered_night_gets_one_set_a_window_started():
     assert sorted({t["later"] for t in new}) == ["2030-12-17T00:00Z", "2030-12-17T01:00Z"]
     every = [str(_who(t)) for t in d.tickets()]
     assert len(set(every)) == len(every), "no ticket posted twice"
+
+
+NINE = [("LAC", "CLE", "15:00"), ("MIL", "ATL", "15:00"), ("ORL", "IND", "15:30"), ("SAS", "CHA", "16:00"), ("DEN", "MIN", "17:00"),
+        ("BKN", "SAC", "18:00"), ("LAL", "NOP", "20:00"), ("MIA", "OKC", "20:00"), ("NYK", "PHX", "21:00")]
+SUNDAY = ([(f"A{i}", f"H{i}", "13:00") for i in range(7)] + [("B0", "J0", "16:05"), ("B1", "J1", "16:25"), ("B2", "J2", "16:25"),
+                                                           ("C", "K", "20:20")])
+
+
+def _late(sport, slate, clocks, last, picks=2):
+    """{kind: how many new ones the build at ``last`` posts}, each game's report with ``picks`` picks of its own."""
+    def few(leg):
+        if int(leg["player"].split(" P")[1]) >= picks:
+            leg["filler"] = True
+    d = Day(sport, slate, change=few)
+    for clock in clocks:
+        d.build(clock)
+    was = {k: len(d.day.get(k) or []) for k in ("props", "props2")}
+    d.build(last)
+    return {k: len(d.day.get(k) or []) - n for k, n in was.items()}
+
+
+def test_the_last_games_are_not_short_because_started_parlays_used_up_their_best_legs():
+    """The owner, 31 December 2026, 7:32 PM, an NBA night of nine with its 8, 8 and 9 PM games to play: "there is no new parlays
+    being created for the later games in the day". Parlays already started had had each later game's two picks twice."""
+    night = ("14:12", "15:04", "16:09", "16:35", "17:01", "17:45", "18:06")
+    assert _late("nba", NINE, night, "18:32") == {"props": 2, "props2": 3}
+    for sport, slate, before, last in (("nfl", SUNDAY, ("11:46", "13:10", "15:14"), "16:06"),
+                                       ("cfb", SATURDAY, ("10:33", "12:10", "14:40"), "15:32")):
+        got = _late(sport, slate, before, last)
+        assert min(got.values()) >= 2, (sport, got)
+        os.environ[S.REUSE_ENV] = "off"
+        try:
+            assert sum(_late(sport, slate, before, last).values()) < sum(got.values()), sport
+        finally:
+            os.environ.pop(S.REUSE_ENV)
+    os.environ[S.REUSE_ENV] = "off"
+    try:
+        assert _late("nba", NINE, night, "18:32")["props"] == 0, "as it was that night"
+    finally:
+        os.environ.pop(S.REUSE_ENV)
+    assert not any(S.reuses(x) for x in ("nhl", "cbb", "wnba", "mlb")), "the owner's three leagues first"
 
 
 def test_a_leg_its_report_did_not_pick_is_never_taken():
@@ -321,7 +364,7 @@ def test_a_moved_line_is_the_same_bet():
     for k in ("props", "props2"):
         mine = [frozenset(leg["player"] for leg in t["legs"]) for t in d.day[k]]
         assert len(mine) == 9 and len(set(mine)) == 9, ("posted twice at two numbers", k, mine)
-        assert max(sum(p in x for x in mine) for p in set().union(*mine)) <= S.MAX_USES, (k, mine)
+        assert max(sum(p in x for x in mine) for p in set().union(*mine)) <= S.LATER_USES, (k, mine)
 
 
 def test_the_other_side_of_an_open_ticket_is_never_taken():
