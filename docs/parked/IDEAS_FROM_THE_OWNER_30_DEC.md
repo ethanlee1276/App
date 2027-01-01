@@ -160,3 +160,35 @@ Feels better
 20. Pages that never jump while they load.
 
 Suggested start: 6, 1, 8, 13, 2.
+
+The owner on the third round: "I like all of those. So save everything on the list ... but think deeper." (Liked, for the
+list. Anything that changes which picks post, or billing, is still asked first.)
+
+## Fourth round, deeper (31 December). Ideas only; check what exists first
+
+Where better picks would really come from
+1. The slow book. Our stored prices say which book moves last, by league and kind of bet. When the others have moved and
+   one has not, that is the pick, and that is where to bet it. Test on the stored history first; stay in the odds budget.
+2. The night as one portfolio. Add up what rides on each player, game and story across every pick and parlay, and cap it,
+   so one bad game cannot sink a night. Later SGPX can now put one leg on four of a kind: start there.
+3. Where the error is. Split each league's misses into playing time, rate and matchup, then work only on the largest.
+4. Knowing when we do not know. A new team, a first start back, a backup quarterback: say "we know less here" and ask
+   more of the pick before it posts.
+
+Why people would come, and come back
+5. One card at one time. The same hour every day, three picks, the same look; the next day at that hour, how they did.
+6. Beat Qellys. A free public season: anyone calls our picks right or wrong, one table. No prizes. Builds on "You vs the
+   model".
+7. Every shared link shows its own pick and, later, its result in the picture the chat app draws.
+8. A small live card other people can put on their own site or page, with a link back to us.
+
+Why it would not break
+9. The dress rehearsal. Replay a real past day, sped up, on a private copy before each update: every league, every start
+   time, midnight and New Year. Both of 31 December's faults (no late SGPX, a date a day ahead) would show there.
+10. One number, one place. Each figure worked out once and read by every page, and a nightly check that no two disagree.
+11. A second source for everything that matters, used by itself when the first is late, and the page says so.
+
+Keeping it simple
+12. Every feature earns its place. Count what gets used; each season fold away what does not (the owner decides).
+
+Suggested start: 9, then 1, then 2, then 5.
