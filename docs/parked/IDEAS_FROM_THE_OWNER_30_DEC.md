@@ -227,3 +227,41 @@ A big moment for every sport (one event page built once, dressed for each)
 17. A year calendar of all of these, each with a date to be ready by, so none is rushed.
 
 Suggested start: 17, then 11 (soonest), 10, then 1 with 3 and its rules.
+
+The owner on the fifth round: "Yes, I like all those ideas. Add those to the list as well."
+
+## Sixth round (31 December): fantasy legacy, what others have, what nobody seems to have. Ideas only
+
+The owner: "connect your fantasy accounts and it'll show all your past fantasy leagues and scores and where you did good
+and bad and your legacy score ... what other sports sites have ... that we're missing ... and also ideas that sites don't
+have". Have already: Sleeper leagues read with no login; ESPN (public leagues) and Yahoo (their own consent page) readers
+written 15 August (docs/FANTASY_PLATFORMS.md; check whether either has been run for real). No past-season history found in
+the code. Others doing it: League Legacy (Yahoo, Sleeper). Never ask for another site's password or cookies.
+
+Fantasy legacy
+1. Your whole history: every league and season in one place: record, titles, playoff trips, points.
+2. A legacy score from 0 to 100 with its parts shown: titles, finishes against league size, points against the league's
+   average, seasons played. Luck kept apart.
+3. Good and bad: best and worst draft picks, trades a season later, points left on the bench, waiver wins.
+4. Lucky or good: your record had you played everyone every week.
+5. Rivalries: head to head with each friend, biggest win, worst loss.
+6. A league trophy room with all-time records, and one picture to send the group chat (one person brings ten).
+7. What your habits cost you, used next season: "you draft quarterbacks two rounds early". Ties to the draft page.
+Order: Sleeper first (each season names the one before it, to confirm), then Yahoo, then ESPN public leagues.
+
+What others have
+8. Bets arriving by themselves from the sportsbooks (Pikkit, Action Network's BetSync, Juice Reel). Ours are saved by
+   hand or from a slip. Needs a paid go-between or a book login, so not now: first make the slip picture one tap.
+9. A public page for each member's record, if they turn it on. 10. Following other members. 11. A group room for a few
+   friends with its own table. 12. A real app in the stores (costs money; the owner's call).
+Read docs/COMPETITIVE_RECIPE.md first and refresh its comparison: it dates from August.
+
+What we have not seen elsewhere (two quick searches, not proof)
+13. Fantasy and bets on one screen: the players you need tonight, and where a bet and your lineup pull apart.
+14. "Should I still take it?" Any pick at the price you see now: yes, no, or wait for this number.
+15. Your betting twin: what you are good and bad at from your own saved bets, and "skip these".
+16. The argument: for each big pick, the best case against it, as strong as the case for.
+17. Time machine: any past date as the board stood then, with how it ended.
+18. A season of receipts: every pick's time and price locked when posted, so anybody can check nothing was changed.
+
+Suggested start: 1 to 6 on Sleeper as one piece, before August's drafts; 14; 13.
