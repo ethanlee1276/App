@@ -44,7 +44,8 @@ AB.UFC_PATH = str(_TMP / "no_fighters.json")
 AB.ROSTER_DIR = str(_TMP / "rosters")
 AB.PAID_DIR = str(PAID)
 os.makedirs(AB.ROSTER_DIR, exist_ok=True)
-TODAY = dt.date.today()
+from zoneinfo import ZoneInfo                                # noqa: E402
+TODAY = dt.datetime.now(ZoneInfo("America/New_York")).date()  # the site's day: by this machine's, from 7 PM Eastern it is tomorrow
 AGO = lambda n: (TODAY - dt.timedelta(days=n)).isoformat()    # noqa: E731
 
 
